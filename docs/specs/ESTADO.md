@@ -43,14 +43,14 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 031-auditoria-consulta | B | hecha | — | Mergeada en `main` (4bb0a50, PR #7). CI verde con la suite completa. Migración 0088 (siguiente libre: 0089). Detalle: `031-*/cierre.md` |
 | 032-envio-sire-ticket | A | bloqueada | — | RF-104 · HU-27. Aprobada 2026-11-24 (P-1 a P-10 con la recomendación). Bloqueada hasta la spec del formato oficial de importación (P-1). Depende de 041, ya verificada (2026-11-28). |
 | 033-catalogo-global-icb | A | pendiente | — | RF-084, 087. Curado por super-admin + conteos anónimos desde N estudios (D4 = a). |
-| 034-lupa-ventas | C | pendiente | — | Nota [lupa de ventas]. Antes de 035. |
+| 034-lupa-ventas | C | borrador | — | Nota [lupa de ventas]. P-1 a P-3 resueltas por el usuario (2026-11-28); a la espera de su aprobación. Antes de 035. |
 | 035-cruce-emitidos-sol | B | pendiente | — | RF-054 · HU-13. |
 | 036-superadmin-estudios | C | pendiente | — | RF-008. |
 | 037-eliminar-cliente | A | pendiente | — | RF-038 + purga de auditoría (RNF-020/021). |
 | 038-diseno-visual | C | hecha | — | Mergeada en `main` (d1cc8fd). Modo oscuro fuera (P-1). Detalle: `038-*/cierre.md` |
 | 039-actualizar-next | D | hecha | — | Decisión del usuario 2026-11-17. `next` → 16.4.5 (GHSA-mfr8-8qww-v76h). CI verde con E2E. Detalle: `039-*/cierre.md` |
 | 040-avisos-dependencias | C | hecha | — | Decisión del usuario 2026-11-17. `pnpm audit --prod` de 6 avisos a 0. CI verde con E2E. Detalle: `040-*/cierre.md` |
-| 041-sire-real-lectura | A | verificada | — | SIRE real de solo lectura (`SIRE_CLIENT=http`). Rama `claude/bold-gauss-nzljd6` sin mergear; sin migraciones; prueba de contrato corrida por el usuario en 2 RUC. Detalle: `041-*/cierre.md` |
+| 041-sire-real-lectura | A | hecha | — | Mergeada en `main` (029a43b, PR #9). SIRE real de solo lectura (`SIRE_CLIENT=http`); sin migraciones; prueba de contrato corrida por el usuario en 2 RUC. Detalle: `041-*/cierre.md` |
 | 042-acelerar-desarrollo | D | hecha | — | Merge b3255e5 (PR #2). CI completo 2 h 46 min → 27–31 min; nivel 1 en spec/* 6–7 min; cobertura única por app; ESTADO liviano. Detalle: `042-acelerar-desarrollo/cierre.md` |
 
 ## Hallazgos adversariales abiertos
