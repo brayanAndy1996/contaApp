@@ -1,4 +1,4 @@
-import { Controller, Get, Header, Inject, Param, Req, StreamableFile } from "@nestjs/common";
+import { Body, Controller, Get, Header, HttpCode, Inject, Param, Post, Req, StreamableFile } from "@nestjs/common";
 import type { DetalleVentaDto } from "@contapp/shared";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { Sesion } from "../auth/guards/decoradores.js";
@@ -50,5 +50,23 @@ export class LupaVentasController {
       disposition: `attachment; filename="${nombre}"`,
       length: bytes.length,
     });
+  }
+
+  /**
+   * HU-22: el XML crudo del comprobante (≤ 1 MiB: más es 413 antes del controlador). 200 con el detalle ya completo. Cualquier estado
+   * del periodo; cliente archivado: 409. 422 `xml_invalido` | `xml_incompleto` | `xml_ajeno`, 409 `xml_existente`.
+   */
+  @Permiso("sire.clasificar")
+  @Post(":ventaId/xml")
+  @HttpCode(200)
+  subir(
+    @Sesion() sesion: SesionResuelta,
+    @Req() req: PeticionAcceso,
+    @Param("clienteId") clienteId: string,
+    @Param("periodo") periodo: string,
+    @Param("ventaId") ventaId: string,
+    @Body() cuerpo: unknown,
+  ): Promise<DetalleVentaDto> {
+    return this.servicio.subir(sesion, alcanceDe(req.acceso), clienteId, periodo, ventaId, cuerpo);
   }
 }

@@ -9,7 +9,7 @@ Nivel C (spec aprobada en bloque; P-1 a P-3 = (a)), sin `plan.md`. Flujo 04 §1.
 | T1 | Contratos: `DetalleVentaDto` en `shared` e identidad de venta en `domain` | backend | sonnet | — | — | — | [x] |
 | T2 | Armazón del modal a `components/lupa/` (compras sin cambio de comportamiento) | frontend | sonnet | — ∥ T1 | — | — | [x] |
 | T3 | Backend de lectura: `GET detalle` y `GET xml` de ventas | backend | sonnet | T1 ∥ T2, T5, T6 | — | — | [x] |
-| T4 | Backend de escritura: `POST xml` de ventas | backend | sonnet | T3 ∥ T5, T6 | — | — | [ ] |
+| T4 | Backend de escritura: `POST xml` de ventas | backend | sonnet | T3 ∥ T5, T6 | — | — | [x] |
 | T5 | Lupa de ventas en la grilla | frontend | sonnet | T1, T2 ∥ T3, T4, T6 | — | — | [x] |
 | T6 | «Subir XML» en «Pendiente» de la lupa de compras | frontend | sonnet | T2 ∥ T3, T4, T5 | — | — | [x] |
 | T7 | Casos HU-40 de las 3 rutas nuevas (**requiere aprobación del usuario**: prueba ajena) | tester | sonnet | T4 ∥ T5, T6 | — | — | [ ] |
@@ -43,7 +43,7 @@ Reglas comunes:
 - **Hacer**: `lupa.controller.ts`, `lupa.service.ts` y `detalle-venta.ts` (puro) en `modules/ventas`: `GET :ventaId/detalle` y `GET :ventaId/xml` con `ClienteScopeGuard` y `clientes.ver`; XML por identidad (emisor = RUC del cliente); comparación sin convertir moneda, nota de crédito en negativo, aviso de moneda; adjunto con `nosniff` solo bajo `xml/{tenant}/{cliente}/`. Lectura nueva en `packages/db/src/ventas/` solo si hace falta.
 - **Hecho cuando**: `lupa-lectura.int.spec.ts` y `detalle-venta.spec.ts` nuevos en verde: CA-1 (B001-290 sin XML: «Consumidor final», origen, marcas, `sin_xml`), CA-2 (descarga), CA-5 (USD/USD, PEN/USD con aviso, NC negativa, redondeo USD), CA-7 (404 ajena en las 2 rutas, logs sin canarios), CA-8 (`no_aplica`); suite de `ventas` y `compras` verdes; typecheck y lint OK.
 
-## T4 · [ ] Backend de escritura (backend · sonnet)
+## T4 · [x] Backend de escritura (backend · sonnet)
 - **Contexto**: `spec.md` (D-1, D-3, D-4), los archivos de T3 en `modules/ventas`, `apps/backend/src/modules/compras/{xml.controller,xml.service,xml-entrada,errores-xml}.ts`, `apps/backend/src/app.ts` (lista de cuerpo crudo, ~línea 108), `packages/db/src/xml/documentos.ts` (`guardarDocumentoXml`), `packages/storage/src/ruta.ts`.
 - **Hacer**: `POST :ventaId/xml` (`sire.clasificar`, cuerpo crudo ≤ 1 MiB en `app.ts`): `leerXml`, `compararIdentidadVenta` → 422 `xml_ajeno {campos}`; `guardarDocumentoXml` con `rutaXml`; 409 `xml_existente` si hay `real`/`subido`; 409 con cliente archivado; `xml_invalido`, `xml_incompleto`, 413 como 016. No re-evalúa compras.
 - **Hecho cuando**: `lupa-escritura.int.spec.ts` nuevo en verde: CA-2 (subir y el detalle ya trae ítems y 7 columnas), CA-3 (cada campo ajeno; consumidor final sin receptor; no-XML y `<!DOCTYPE` → `xml_invalido` sin fila ni archivo), CA-4 (409 y 0 `compra_evaluacion`), CA-7 (404 ajena, 403 sin permiso, 409 archivado, logs sin canarios); suites de `ventas`, `compras` y `storage` verdes salvo `hu40-api` (T7); typecheck y lint OK.
