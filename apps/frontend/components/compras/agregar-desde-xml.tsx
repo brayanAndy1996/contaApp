@@ -20,7 +20,7 @@ import {
 import { conMiles } from "../../lib/montos-compras";
 import { cn } from "../../lib/utils";
 import type { AlAvisar } from "./accion-compras";
-import { ItemsXml } from "./items-xml";
+import { ItemsXml } from "../lupa/items-xml";
 import {
   Alert,
   AlertDescription,

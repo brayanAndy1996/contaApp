@@ -24,7 +24,7 @@ import { conMiles, sumar, validarMonto } from "../../lib/montos-compras";
 import { cn } from "../../lib/utils";
 import type { AlAvisar } from "./accion-compras";
 import { AgregarDesdeXml } from "./agregar-desde-xml";
-import { SelectorXml } from "./subir-xml";
+import { SelectorXml } from "../lupa/selector-xml";
 import { Alert, AlertDescription, Button, Input, Label, Select, anilloFoco, cifra, panelDialogo } from "../ui";
 
 // Diálogo «Agregar compra» (spec 015, D-11, P-7, HU-18, CA-11). Comprobante, proveedor, fecha, moneda, tipo de

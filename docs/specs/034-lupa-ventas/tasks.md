@@ -7,7 +7,7 @@ Nivel C (spec aprobada en bloque; P-1 a P-3 = (a)), sin `plan.md`. Flujo 04 §1.
 | #  | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 | -- | ----- | --- | ------ | ---------- | --- | --- | ------ |
 | T1 | Contratos: `DetalleVentaDto` en `shared` e identidad de venta en `domain` | backend | sonnet | — | — | — | [x] |
-| T2 | Armazón del modal a `components/lupa/` (compras sin cambio de comportamiento) | frontend | sonnet | — ∥ T1 | — | — | [ ] |
+| T2 | Armazón del modal a `components/lupa/` (compras sin cambio de comportamiento) | frontend | sonnet | — ∥ T1 | — | — | [x] |
 | T3 | Backend de lectura: `GET detalle` y `GET xml` de ventas | backend | sonnet | T1 ∥ T2, T5, T6 | — | — | [ ] |
 | T4 | Backend de escritura: `POST xml` de ventas | backend | sonnet | T3 ∥ T5, T6 | — | — | [ ] |
 | T5 | Lupa de ventas en la grilla | frontend | sonnet | T1, T2 ∥ T3, T4, T6 | — | — | [ ] |
@@ -33,7 +33,7 @@ Reglas comunes:
 - **Hacer**: `packages/shared/src/xml/detalle-venta.ts`: esquema zod y tipo `DetalleVentaDto` (cabecera, ítems con `itemXmlSchema`, `COLUMNAS_COMPARACION_VENTA` de 7 columnas, `comparacion[]`, `xml` = `disponible{origen, subidoPor?, subidoEn?, avisoMoneda?}` | `sin_xml` | `no_aplica`) y el error `xml_ajeno {campos}`. En `ubl/identidad.ts`, función pura nueva `compararIdentidadVenta` (D-3) sin tocar `compararIdentidad`. Exportar ambos.
 - **Hecho cuando**: `detalle-venta.spec.ts` y `identidad-venta.spec.ts` nuevos (feliz + error; consumidor final `-` y tipo `0` no comparan receptor; B001-292 contra B001-290 da `numero`) en verde; `identidad.spec.ts` sin cambios y verde; typecheck y lint de `shared` y `domain` OK.
 
-## T2 · [ ] Armazón del modal (frontend · sonnet)
+## T2 · [x] Armazón del modal (frontend · sonnet)
 - **Contexto**: `spec.md` (D-6), `apps/frontend/components/compras/{lupa-compra,comparacion-xml,items-xml,subir-xml}.tsx`, `apps/frontend/compras.estatico.spec.ts` (solo sus reglas).
 - **Hacer**: mover a `components/lupa/` el armazón (foco atrapado, ← → Esc, devolución de foco), `ItemsXml`, `ComparacionXml` (parametrizada por columnas) y `SelectorXml`; compras los importa desde ahí. `LupaCompra` sigue exportada desde `./lupa-compra` (las pruebas la importan así). Nuevo `apps/frontend/lupa.estatico.spec.ts` con las reglas de `compras.estatico` para `components/lupa/` (sin editar el original).
 - **Hecho cuando**: CA-10: `lupa-compra*.spec.tsx`, `lupa-correcciones`, `subir-xml`, `agregar-desde-xml`, `lupa-gastos`, `compras/lupa.avisos-t1`, `compras/page.integracion` y `compras.estatico` en verde **sin modificarlos**; `armazon-lupa.spec.tsx` nuevo (feliz: ← → y Esc; error: sin origen de foco no falla); typecheck y lint OK.
