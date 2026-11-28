@@ -1,6 +1,6 @@
 # Spec 034 · Lupa de ventas
 
-Estado: borrador
+Estado: aprobada
 Nivel de riesgo: C — §2.1: (1) no: no cambia montos, reglas ni el archivo de 012b; (2) sí, acotado: rutas nuevas con el guard, parser y storage de 016 ya atacados; (3) no; (4) no: el parser no cambia. P-1 y P-2 resueltas en (a) lo mantienen en C.
 Cubre: RF-090 a RF-093, RF-096, RF-098, RF-099 (ventas) · HU-20, HU-22 · notas [lupa de ventas] de ESTADO y (d) de 016 T24.
 
