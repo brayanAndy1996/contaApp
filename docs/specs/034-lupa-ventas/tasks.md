@@ -10,7 +10,7 @@ Nivel C (spec aprobada en bloque; P-1 a P-3 = (a)), sin `plan.md`. Flujo 04 §1.
 | T2 | Armazón del modal a `components/lupa/` (compras sin cambio de comportamiento) | frontend | sonnet | — ∥ T1 | — | — | [x] |
 | T3 | Backend de lectura: `GET detalle` y `GET xml` de ventas | backend | sonnet | T1 ∥ T2, T5, T6 | — | — | [~] |
 | T4 | Backend de escritura: `POST xml` de ventas | backend | sonnet | T3 ∥ T5, T6 | — | — | [ ] |
-| T5 | Lupa de ventas en la grilla | frontend | sonnet | T1, T2 ∥ T3, T4, T6 | — | — | [ ] |
+| T5 | Lupa de ventas en la grilla | frontend | sonnet | T1, T2 ∥ T3, T4, T6 | — | — | [x] |
 | T6 | «Subir XML» en «Pendiente» de la lupa de compras | frontend | sonnet | T2 ∥ T3, T4, T5 | — | — | [x] |
 | T7 | Casos HU-40 de las 3 rutas nuevas (**requiere aprobación del usuario**: prueba ajena) | tester | sonnet | T4 ∥ T5, T6 | — | — | [ ] |
 | T8 | Verificar CA-1 a CA-10 y casos reales con evidencia; CI, lint y tipos | tester | sonnet | T4–T7 | — | — | [ ] |
@@ -48,7 +48,7 @@ Reglas comunes:
 - **Hacer**: `POST :ventaId/xml` (`sire.clasificar`, cuerpo crudo ≤ 1 MiB en `app.ts`): `leerXml`, `compararIdentidadVenta` → 422 `xml_ajeno {campos}`; `guardarDocumentoXml` con `rutaXml`; 409 `xml_existente` si hay `real`/`subido`; 409 con cliente archivado; `xml_invalido`, `xml_incompleto`, 413 como 016. No re-evalúa compras.
 - **Hecho cuando**: `lupa-escritura.int.spec.ts` nuevo en verde: CA-2 (subir y el detalle ya trae ítems y 7 columnas), CA-3 (cada campo ajeno; consumidor final sin receptor; no-XML y `<!DOCTYPE` → `xml_invalido` sin fila ni archivo), CA-4 (409 y 0 `compra_evaluacion`), CA-7 (404 ajena, 403 sin permiso, 409 archivado, logs sin canarios); suites de `ventas`, `compras` y `storage` verdes salvo `hu40-api` (T7); typecheck y lint OK.
 
-## T5 · [ ] Lupa de ventas (frontend · sonnet)
+## T5 · [x] Lupa de ventas (frontend · sonnet)
 - **Contexto**: `spec.md` (D-1, D-2, D-6), `apps/frontend/components/lupa/*` (de T2), `apps/frontend/components/compras/lupa-compra.tsx` (modelo), `apps/frontend/components/ventas/grilla-ventas.tsx`, `apps/frontend/app/(app)/clientes/[clienteId]/ventas/page.tsx`, `apps/frontend/lib/{ventas,lupa-compras}.ts`, `apps/frontend/pruebas/ventas.ts`, `packages/shared/src/xml/detalle-venta.ts`, `apps/frontend/ventas.estatico.spec.ts` (solo reglas).
 - **Hacer**: botón lupa por fila en `grilla-ventas.tsx`; `components/ventas/lupa-venta.tsx` con el armazón, cabecera, `ItemsXml`, `ComparacionXml` (columnas de venta) y `SelectorXml`; `lib/lupa-ventas.ts` (rutas, mensajes); ← → en el orden de la grilla, Enter no hace nada; tras subir, recarga el detalle sin recargar la página; sin acciones de fila (P-3).
 - **Hecho cuando**: `lupa-venta.spec.tsx` nuevo en verde: CA-1, CA-2 (UI), CA-6, CA-7 (sin permiso no hay «Subir XML»; `<script>` en glosa como texto), CA-8 (dice por qué); `ventas.estatico` y las pruebas de `ventas/` existentes en verde sin modificarlas (si una falla por la columna nueva: `requiere usuario`); typecheck y lint OK.

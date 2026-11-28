@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Search } from "lucide-react";
 import type { VentaDto } from "@contapp/shared";
+import { MENSAJES_LUPA_VENTA as LUPA } from "../../lib/lupa-ventas";
 import { MENSAJES_VENTAS as M, NOMBRE_TIPO_COMPROBANTE } from "../../lib/ventas";
 import {
   Badge,
@@ -49,6 +51,7 @@ const BOTON_FILA =
 
 function FilaVenta({
   v,
+  alAbrirLupa,
   alQuitar,
   alExcluir,
   alRestaurar,
@@ -56,6 +59,7 @@ function FilaVenta({
   resaltada,
 }: {
   v: VentaDto;
+  alAbrirLupa?: (v: VentaDto) => void;
   alQuitar?: (v: VentaDto) => void;
   alExcluir?: (v: VentaDto) => void;
   alRestaurar?: (v: VentaDto) => void;
@@ -76,6 +80,18 @@ function FilaVenta({
       </TableCell>
       <TableCell className={`${CELDA} font-mono`}>
         {v.serie}-{v.numero}
+        {alAbrirLupa && (
+          <Button
+            type="button"
+            variant="secundario"
+            aria-label={LUPA.abrir(clave)}
+            title={LUPA.abrir(clave)}
+            onClick={() => alAbrirLupa(v)}
+            className={`${BOTON_FILA} font-sans`}
+          >
+            <Search aria-hidden />
+          </Button>
+        )}
         {v.origen === "manual" && (
           <Badge tono="neutro" className="ml-2 h-5 px-2 font-sans">
             Manual
@@ -156,6 +172,7 @@ function FilaVenta({
 
 export function GrillaVentas({
   filas,
+  alAbrirLupa,
   alQuitar,
   alExcluir,
   alRestaurar,
@@ -164,6 +181,8 @@ export function GrillaVentas({
   resaltada = null,
 }: {
   filas: VentaDto[];
+  /** Lupa del comprobante (spec 034): un botón por fila; sin esta función no hay botón. */
+  alAbrirLupa?: (v: VentaDto) => void;
   /** «Quitar» solo en las ventas de origen `manual` y solo si la pantalla lo pasa (`sire.clasificar`, cliente activo). */
   alQuitar?: (v: VentaDto) => void;
   /** «Excluir» (012b, D12) en las ventas para las que `puedeExcluir` dice sí; sin esta función no hay botón. */
@@ -236,6 +255,7 @@ export function GrillaVentas({
             <FilaVenta
               key={v.id}
               v={v}
+              alAbrirLupa={alAbrirLupa}
               alQuitar={alQuitar}
               alExcluir={alExcluir && (!puedeExcluir || puedeExcluir(v)) ? alExcluir : undefined}
               alRestaurar={alRestaurar}
