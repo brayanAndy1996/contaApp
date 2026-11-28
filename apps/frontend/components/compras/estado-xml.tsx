@@ -204,10 +204,15 @@ export function EstadoXmlLupa({
       </>
     );
   } else if (xml.estado === "pendiente") {
+    // Spec 034 D-7: en «Pendiente» también se puede subir el XML. Al subir se recarga el detalle: el estado deja de ser
+    // `pendiente` y el efecto de arriba deja de seguir el trabajo; el que termina después omite el XML vigente.
     cuerpo = (
-      <p role="status" className="text-sm text-tinta-media">
-        {L.xml.pendiente}
-      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <p role="status" className="text-sm text-tinta-media">
+          {L.xml.pendiente}
+        </p>
+        {puedeEscribir && subir}
+      </div>
     );
   } else if (xml.estado === "sin_solicitar") {
     cuerpo = (

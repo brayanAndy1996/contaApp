@@ -11,7 +11,7 @@ Nivel C (spec aprobada en bloque; P-1 a P-3 = (a)), sin `plan.md`. Flujo 04 §1.
 | T3 | Backend de lectura: `GET detalle` y `GET xml` de ventas | backend | sonnet | T1 ∥ T2, T5, T6 | — | — | [ ] |
 | T4 | Backend de escritura: `POST xml` de ventas | backend | sonnet | T3 ∥ T5, T6 | — | — | [ ] |
 | T5 | Lupa de ventas en la grilla | frontend | sonnet | T1, T2 ∥ T3, T4, T6 | — | — | [ ] |
-| T6 | «Subir XML» en «Pendiente» de la lupa de compras | frontend | sonnet | T2 ∥ T3, T4, T5 | — | — | [ ] |
+| T6 | «Subir XML» en «Pendiente» de la lupa de compras | frontend | sonnet | T2 ∥ T3, T4, T5 | — | — | [x] |
 | T7 | Casos HU-40 de las 3 rutas nuevas (**requiere aprobación del usuario**: prueba ajena) | tester | sonnet | T4 ∥ T5, T6 | — | — | [ ] |
 | T8 | Verificar CA-1 a CA-10 y casos reales con evidencia; CI, lint y tipos | tester | sonnet | T4–T7 | — | — | [ ] |
 | T9 | Cierre: `cierre.md`, `ESTADO.md`, commit y push | devops | haiku | T8 | — | — | [ ] |
@@ -53,7 +53,7 @@ Reglas comunes:
 - **Hacer**: botón lupa por fila en `grilla-ventas.tsx`; `components/ventas/lupa-venta.tsx` con el armazón, cabecera, `ItemsXml`, `ComparacionXml` (columnas de venta) y `SelectorXml`; `lib/lupa-ventas.ts` (rutas, mensajes); ← → en el orden de la grilla, Enter no hace nada; tras subir, recarga el detalle sin recargar la página; sin acciones de fila (P-3).
 - **Hecho cuando**: `lupa-venta.spec.tsx` nuevo en verde: CA-1, CA-2 (UI), CA-6, CA-7 (sin permiso no hay «Subir XML»; `<script>` en glosa como texto), CA-8 (dice por qué); `ventas.estatico` y las pruebas de `ventas/` existentes en verde sin modificarlas (si una falla por la columna nueva: `requiere usuario`); typecheck y lint OK.
 
-## T6 · [ ] «Subir XML» en «Pendiente» de compras (frontend · sonnet)
+## T6 · [x] «Subir XML» en «Pendiente» de compras (frontend · sonnet)
 - **Contexto**: `spec.md` (D-7), `apps/frontend/components/compras/estado-xml.tsx`, `apps/frontend/components/compras/subir-xml.spec.tsx` (solo como modelo de montaje), `apps/frontend/pruebas/lupa-compras.ts`.
 - **Hacer**: en la rama `pendiente` de `estado-xml.tsx`, ofrecer `subir` si `puedeEscribir`; al subir, recargar el detalle y dejar de seguir el trabajo.
 - **Hecho cuando**: `estado-xml.pendiente.spec.tsx` nuevo en verde: CA-9 UI (feliz: «Pendiente» ofrece «Subir XML» y tras subir muestra el XML; error: sin `sire.clasificar` no se ofrece); CA-10 (las pruebas de T2) sigue en verde; typecheck y lint OK.
