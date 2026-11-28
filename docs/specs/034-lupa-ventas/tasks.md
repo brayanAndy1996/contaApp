@@ -8,7 +8,7 @@ Nivel C (spec aprobada en bloque; P-1 a P-3 = (a)), sin `plan.md`. Flujo 04 §1.
 | -- | ----- | --- | ------ | ---------- | --- | --- | ------ |
 | T1 | Contratos: `DetalleVentaDto` en `shared` e identidad de venta en `domain` | backend | sonnet | — | — | — | [x] |
 | T2 | Armazón del modal a `components/lupa/` (compras sin cambio de comportamiento) | frontend | sonnet | — ∥ T1 | — | — | [x] |
-| T3 | Backend de lectura: `GET detalle` y `GET xml` de ventas | backend | sonnet | T1 ∥ T2, T5, T6 | — | — | [~] |
+| T3 | Backend de lectura: `GET detalle` y `GET xml` de ventas | backend | sonnet | T1 ∥ T2, T5, T6 | — | — | [x] |
 | T4 | Backend de escritura: `POST xml` de ventas | backend | sonnet | T3 ∥ T5, T6 | — | — | [ ] |
 | T5 | Lupa de ventas en la grilla | frontend | sonnet | T1, T2 ∥ T3, T4, T6 | — | — | [x] |
 | T6 | «Subir XML» en «Pendiente» de la lupa de compras | frontend | sonnet | T2 ∥ T3, T4, T5 | — | — | [x] |
@@ -38,7 +38,7 @@ Reglas comunes:
 - **Hacer**: mover a `components/lupa/` el armazón (foco atrapado, ← → Esc, devolución de foco), `ItemsXml`, `ComparacionXml` (parametrizada por columnas) y `SelectorXml`; compras los importa desde ahí. `LupaCompra` sigue exportada desde `./lupa-compra` (las pruebas la importan así). Nuevo `apps/frontend/lupa.estatico.spec.ts` con las reglas de `compras.estatico` para `components/lupa/` (sin editar el original).
 - **Hecho cuando**: CA-10: `lupa-compra*.spec.tsx`, `lupa-correcciones`, `subir-xml`, `agregar-desde-xml`, `lupa-gastos`, `compras/lupa.avisos-t1`, `compras/page.integracion` y `compras.estatico` en verde **sin modificarlos**; `armazon-lupa.spec.tsx` nuevo (feliz: ← → y Esc; error: sin origen de foco no falla); typecheck y lint OK.
 
-## T3 · [~] Backend de lectura (backend · sonnet)
+## T3 · [x] Backend de lectura (backend · sonnet)
 - **Contexto**: `spec.md` (D-1, D-2, D-5, D-8), `apps/backend/src/modules/compras/{detalle.controller,detalle.service,detalle,xml.controller,xml.service}.ts`, `apps/backend/src/modules/ventas/{ventas.controller,ventas.module,errores}.ts`, `packages/db/src/ventas/lectura.ts`, `packages/db/src/xml/documentos.ts` (`leerXmlVigente`), `apps/backend/test/{soporte-ventas,soporte-xml}.ts`.
 - **Hacer**: `lupa.controller.ts`, `lupa.service.ts` y `detalle-venta.ts` (puro) en `modules/ventas`: `GET :ventaId/detalle` y `GET :ventaId/xml` con `ClienteScopeGuard` y `clientes.ver`; XML por identidad (emisor = RUC del cliente); comparación sin convertir moneda, nota de crédito en negativo, aviso de moneda; adjunto con `nosniff` solo bajo `xml/{tenant}/{cliente}/`. Lectura nueva en `packages/db/src/ventas/` solo si hace falta.
 - **Hecho cuando**: `lupa-lectura.int.spec.ts` y `detalle-venta.spec.ts` nuevos en verde: CA-1 (B001-290 sin XML: «Consumidor final», origen, marcas, `sin_xml`), CA-2 (descarga), CA-5 (USD/USD, PEN/USD con aviso, NC negativa, redondeo USD), CA-7 (404 ajena en las 2 rutas, logs sin canarios), CA-8 (`no_aplica`); suite de `ventas` y `compras` verdes; typecheck y lint OK.
