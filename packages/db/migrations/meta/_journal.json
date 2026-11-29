@@ -659,6 +659,13 @@
       "when": 1795958521168,
       "tag": "0093_catalogo_r2",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1795970333549,
+      "tag": "0094_estudios_listar",
+      "breakpoints": true
     }
   ]
 }
