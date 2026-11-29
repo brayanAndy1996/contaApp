@@ -117,7 +117,7 @@ describe("PUT /estudio/reglas-motor/:codigo (CA-8)", () => {
     expect(r.headers["cache-control"]).toMatch(/no-store/);
     const e = await estado(lectura);
     expect(e[codigo]).toBe(false);
-    expect(Object.entries(e).filter(([, activa]) => activa)).toHaveLength(6);
+    expect(Object.entries(e).filter(([, activa]) => activa)).toHaveLength(7);
     expect(await guardadas(E.tenantId)).toEqual([{ codigo, activa: false }]);
   });
 

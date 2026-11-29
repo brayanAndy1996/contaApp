@@ -18,7 +18,7 @@ describe("acciones de auditoría de 035", () => {
     expect(ACCIONES_AUDITORIA.filter((a) => a.startsWith("ventas.")).sort()).toEqual([...NUEVAS].sort());
   });
   it("el catálogo queda en 66, sin repetidos y todas con forma entidad.hecho", () => {
-    expect(ACCIONES_AUDITORIA).toHaveLength(66);
+    expect(ACCIONES_AUDITORIA).toHaveLength(68);
     expect(new Set(ACCIONES_AUDITORIA).size).toBe(ACCIONES_AUDITORIA.length);
     for (const a of ACCIONES_AUDITORIA) expect(a).toMatch(/^[a-z]+\.[a-z_]+$/);
   });

@@ -22,7 +22,7 @@ describe("CATALOGO_REGLAS_MOTOR (RF-089, P-8)", () => {
       expect(typeof r.descripcion).toBe("string");
       expect(r.descripcion.trim().length).toBeGreaterThan(0);
     }
-    expect(new Set(CATALOGO_REGLAS_MOTOR.map((r) => r.descripcion)).size).toBe(7);
+    expect(new Set(CATALOGO_REGLAS_MOTOR.map((r) => r.descripcion)).size).toBe(8);
   });
 
   it("la prevalidación de 012 no figura: ni como código ni en las descripciones", () => {
