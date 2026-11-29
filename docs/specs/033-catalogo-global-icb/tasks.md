@@ -20,7 +20,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | T12 | Backend: rutas del catálogo, marcas y confirmación al aceptar | backend | sonnet | T5, T7, T8, T10 ∥ T11, T13 | ✓ | — | [~] |
 | T13 | Frontend: catálogo, historial, señales, chip R-ICB | frontend | sonnet | T6, T7 ∥ T11, T12 | ✓ | — | [x] |
 | T14 | Casos HU-40 de `/plataforma/catalogo*` (**requiere aprobación del usuario**) | tester | sonnet | T12 ∥ T13, T15 | — | — | [ ] |
-| T15 | E2E: marcar RUC → hallazgo en la descarga siguiente | tester | sonnet | T11, T12, T13 | — | — | [ ] |
+| T15 | E2E: marcar RUC → hallazgo en la descarga siguiente | tester | sonnet | T11, T12, T13 | — | — | [x] |
 | T16 | Ronda adversarial 1 (~15 pruebas) | adversario | opus | T11, T12, T13 ∥ T14, T15 | — | ✓ | [ ] |
 | T17 | Corregir ronda 1 | backend / frontend | según archivo | T16 | — | ✓ | [ ] |
 | T18 | Ronda adversarial 2 (solo si T16 dejó hallazgos media/alta) | adversario | opus | T17 | — | ✓ | [ ] |
@@ -120,7 +120,7 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hacer**: con la aprobación registrada, 5 casos (`GET`, `POST`, `PUT :ruc`, `GET :ruc/historial`, `GET senales`): 403 a usuarios de estudio; tablas intactas.
 - **Hecho cuando**: `hu40-api.int.spec.ts` verde en `contapp_033t14`; commit `test(033): … (aprobado por el usuario)` (CA-6).
 
-## T15 · [ ] E2E (tester · sonnet · dep T11, T12, T13)
+## T15 · [x] E2E (tester · sonnet · dep T11, T12, T13)
 - **Contexto**: `spec.md` (CA-9), `tests/e2e/flujos/{soporte,cruce-sol}.e2e.ts` (modelo), página de T13.
 - **Hacer**: nuevo `tests/e2e/flujos/catalogo.e2e.ts`: super-admin marca un RUC 20 como emisor de ISC → el estudio descarga → hallazgo R-ISC visible.
 - **Hecho cuando**: verde local o, sin navegadores, typecheck y lint OK y lo corre el CI del PR (CA-9).
