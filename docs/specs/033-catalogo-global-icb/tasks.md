@@ -24,7 +24,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | T16 | Ronda adversarial 1 (~15 pruebas) | adversario | opus | T11, T12, T13 ∥ T14, T15 | — | ✓ | [x] |
 | T17 | Corregir ronda 1 | backend / frontend | según archivo | T16 | — | ✓ | [x] |
 | T18 | Ronda adversarial 2 (solo si T16 dejó hallazgos media/alta) | adversario | opus | T17 | — | ✓ | [x] |
-| T19 | Corregir ronda 2 (si hubo T18) | backend / frontend | según archivo | T18 | — | ✓ | [ ] |
+| T19 | Corregir ronda 2 (si hubo T18) | backend / frontend | según archivo | T18 | — | ✓ | [x] |
 | T20 | Verificar CA-1..CA-10 con evidencia; coberturas de CI; `db:migrate` ×2 | tester | sonnet | T14, T15, T17 (T19) | — | — | [ ] |
 | T21 | Revisión final contra la spec | arquitecto | opus | T20 | — | — | [ ] |
 | T22 | Cierre: coberturas, `cierre.md`, `ESTADO.md`, commit y push | devops | haiku | T21 | — | — | [ ] |
@@ -141,10 +141,11 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hacer**: ≤ 10 pruebas en `*-r2.adv.spec.ts` sobre lo corregido y vecindad.
 - **Hecho cuando**: hallazgos listados; si no hay media/alta, no hay T19.
 
-## T19 · [ ] Corregir ronda 2 (como T17 · dep T18)
+## T19 · [x] Corregir ronda 2 (como T17 · dep T18)
 - **Contexto**: hallazgos de T18 y sus pruebas.
 - **Hacer**: corregir; SQL en `0093_catalogo_r2.sql`.
 - **Hecho cuando**: pruebas de T18 verdes; suites tocadas verdes.
+- **Nota**: T19 (0093: auditoría de plan/suscripción, solo inserción de confirmaciones, razón social visible; commits 2d4fe0f, 1ac0a5f, 17baa32, e3eddc8, 00349c8, 3840870).
 
 ## T20 · [ ] Verificar (tester · sonnet · dep T14, T15, T17, T19 si hubo)
 - **Contexto**: `spec.md` (criterios y casos reales), `tasks.md`, pruebas nuevas de T1–T19, `.github/workflows/ci.yml` (pasos `cobertura-*`), `docs/specs/035-cruce-emitidos-sol/resultados.md` (forma).
