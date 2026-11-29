@@ -5,6 +5,7 @@
 //  proveedor marcado en la columna de alertas; al desactivar la marca, el estudio que descarga después ya no lo ve (D-6:
 //  rige desde la siguiente evaluación). El catálogo es global: la prueba lo deja como lo encontró (borra la fila al
 //  terminar, con la conexión de migraciones) y la marca vive el menor tiempo posible.
+import type { Locator, Page } from "@playwright/test";
 import { Pool } from "pg";
 import {
   PERIODO,
@@ -55,6 +56,16 @@ async function quitarProveedor(ruc: string): Promise<void> {
     await pool.end();
   }
 }
+
+/**
+ * La fila del proveedor en la tabla del catálogo (aria-label «Proveedores del catálogo»), no en cualquier `row` de la página:
+ * el panel «Historial del proveedor» es otra tabla cuya fila «creado» también contiene el RUC (clave `ruc` del JSON).
+ */
+const filaCatalogo = (page: Page, ruc: string): Locator =>
+  page
+    .getByRole("table", { name: "Proveedores del catálogo", exact: true })
+    .getByRole("row")
+    .filter({ hasText: ruc });
 
 const test = base.extend<{ cuentas: SiembraCuenta; proveedor: string }>({
   // La cuenta del super-admin se borra al terminar (junto con su historial del catálogo).
@@ -130,11 +141,11 @@ test.describe("E-14 · catálogo global de proveedores", () => {
       await expect(estado(page, "Proveedor agregado al catálogo.")).toHaveCount(
         1,
       );
-      const filaCatalogo = page.getByRole("row").filter({ hasText: proveedor });
-      await expect(filaCatalogo).toHaveCount(1);
-      await expect(filaCatalogo).toContainText(RAZON_SOCIAL);
-      await expect(filaCatalogo).toContainText("ISC");
-      await expect(filaCatalogo).toContainText("Activa");
+      const marcada = filaCatalogo(page, proveedor);
+      await expect(marcada).toHaveCount(1);
+      await expect(marcada).toContainText(RAZON_SOCIAL);
+      await expect(marcada).toContainText("ISC");
+      await expect(marcada).toContainText("Activa");
     });
 
     await test.step("un estudio que descarga después ve el hallazgo R-ISC del proveedor marcado", async () => {
@@ -167,9 +178,8 @@ test.describe("E-14 · catálogo global de proveedores", () => {
         .getByRole("button", { name: `Desactivar ${proveedor}` })
         .click();
       await expect(estado(page, "Proveedor actualizado.")).toHaveCount(1);
-      await expect(
-        page.getByRole("row").filter({ hasText: proveedor }),
-      ).toContainText("Inactiva");
+      // El historial sigue abierto: la fila del catálogo se acota a su tabla.
+      await expect(filaCatalogo(page, proveedor)).toContainText("Inactiva");
 
       const { page: compras } = await estudioConComprasDescargadas(
         siembra,
