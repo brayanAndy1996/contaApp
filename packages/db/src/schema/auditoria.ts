@@ -89,6 +89,10 @@ export const ACCIONES_AUDITORIA_BD = [
   // (actor usuario de plataforma; datos solo ids y códigos de plan).
   "plataforma.suscripcion_asignada",
   "plataforma.plan_editado",
+  // Spec 037 (0095): eliminación definitiva de un cliente archivado, por `cliente_eliminacion_solicitar` y `_cancelar` (actor
+  // usuario; datos = {purgaEn}). `cliente.eliminado` (ya estaba) la registra la purga.
+  "cliente.eliminacion_solicitada",
+  "cliente.eliminacion_cancelada",
 ] as const;
 
 const lista = (valores: readonly string[]) => sql.raw(valores.map((v) => `'${v}'`).join(", "));

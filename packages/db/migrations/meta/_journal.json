@@ -666,6 +666,13 @@
       "when": 1795970333549,
       "tag": "0094_estudios_listar",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1795988120997,
+      "tag": "0095_cliente_eliminacion",
+      "breakpoints": true
     }
   ]
 }

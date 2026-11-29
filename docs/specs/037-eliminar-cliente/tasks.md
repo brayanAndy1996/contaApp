@@ -13,7 +13,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T5  | Pruebas HTTP de `/clientes/:id/eliminacion` y del 409 en plazo (rojo) | tester | sonnet | T1 ∥ T3, T4, T6 | ✓ | — | [x] |
 | T6  | Pruebas de componentes: modal, banner, Historial, campanas (rojo) | tester | sonnet | T1 ∥ T3–T5 | ✓ | — | [x] |
 | T7  | Contratos `shared`, `storage`, `queue` | backend | sonnet | T1 ∥ T8 | ✓ | — | [x] |
-| T8  | Migración 0095 (1): rol `contapp_purgador`, grants, políticas, triggers, tabla, CHECK | backend | opus | T2 ∥ T7 | ✓ | — | [ ] |
+| T8  | Migración 0095 (1): rol `contapp_purgador`, grants, políticas, triggers, tabla, CHECK | backend | opus | T2 ∥ T7 | ✓ | — | [x] |
 | T9  | Migración 0095 (2): funciones, `interno.cliente_purgar`, anonimización, retención; drizzle y repositorios | backend | opus | T3, T8 | ✓ | — | [ ] |
 | T10 | Worker: procesador `cliente.purgar` | backend | sonnet | T4, T7, T9 ∥ T11, T12 | ✓ | — | [ ] |
 | T11 | Backend: rutas, interceptor del 409, `ClienteDto.eliminacion` | backend | sonnet | T5, T7, T9 ∥ T10, T12 | ✓ | — | [ ] |
@@ -84,7 +84,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: DTOs y `ClienteDto.eliminacion?`; 2 acciones; tipo `cliente_eliminacion`; `StoragePurga`, `prefijosCliente`, `crearStoragePurga`; `cliente.purgar` y `programarPurgaClientes`.
 - **Hecho cuando**: T1 verde; suites de `shared`, `storage`, `queue`; `pnpm cobertura:storage` ≥ 90 % por archivo; typecheck y lint OK (CA-5).
 
-## T8 · [ ] Migración 0095 (1) (backend · opus · TDD · ∥ T7 · dep T2)
+## T8 · [x] Migración 0095 (1) (backend · opus · TDD · ∥ T7 · dep T2)
 - **Contexto**: `plan.md#contratos` (BD), pruebas de T2, `packages/db/migrations/{0000_roles,0018_trabajos_rls,0041_auditoria,0043_notificacion,0065_prorrata_tablas,0092_catalogo_r1,0093_catalogo_r2}.sql`, `meta/_journal.json`, `packages/db/src/schema/{clientes,auditoria,notificaciones}.ts`.
 - **Hacer**: confirmar 0095 libre; `0095_cliente_eliminacion.sql` repetible: rol, grants, políticas, tabla, trigger de reactivar, `CREATE OR REPLACE` de las funciones de solo inserción (lista desde `pg_trigger` de las tablas de purga) y de `auditoria`, TRUNCATE por sentencia donde falte, CHECK (70 y tipo); drizzle.
 - **Hecho cuando**: T2 verde en `contapp_037t8` (incluidas las ajenas aprobadas); `db:migrate` ×2 sin cambios (CA-4, CA-6).
