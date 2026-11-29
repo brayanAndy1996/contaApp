@@ -9,7 +9,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T1  | Pruebas de contratos: `shared`, `StoragePurga`, `cliente.purgar` (rojo) | tester | sonnet | — ∥ T2 | ✓ | — | [x] |
 | T2  | Pruebas de BD (1): rol, grants, políticas, triggers, inventario (rojo) | tester | opus | — ∥ T1 | ✓ | — | [x] |
 | T3  | Pruebas de BD (2): solicitar, cancelar, purgar, anonimizar, retención, concurrencia (rojo) | tester | opus | T2 ∥ T4–T6 | ✓ | — | [ ] |
-| T4  | Pruebas del worker `cliente.purgar` (rojo) | tester | sonnet | T1 ∥ T3, T5, T6 | ✓ | — | [ ] |
+| T4  | Pruebas del worker `cliente.purgar` (rojo) | tester | sonnet | T1 ∥ T3, T5, T6 | ✓ | — | [x] |
 | T5  | Pruebas HTTP de `/clientes/:id/eliminacion` y del 409 en plazo (rojo) | tester | sonnet | T1 ∥ T3, T4, T6 | ✓ | — | [x] |
 | T6  | Pruebas de componentes: modal, banner, Historial, campanas (rojo) | tester | sonnet | T1 ∥ T3–T5 | ✓ | — | [x] |
 | T7  | Contratos `shared`, `storage`, `queue` | backend | sonnet | T1 ∥ T8 | ✓ | — | [x] |
@@ -64,7 +64,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: nuevos `tests/aislamiento/cliente-eliminacion-{funciones,purga,anonimizar,concurrencia,retencion}.spec.ts`: Dueño sí / Administrador, rol propio total y desactivado no; RUC ≠ → 22023 sin cambios; repetir = misma fecha; cancelar en/fuera de plazo; reactivar en plazo → P0001; CA-3 (0 filas de A, hash de B y C iguales); CA-7 (anonimizado, centinelas ausentes, 3 acciones con actor); CA-8 (`ejecutando` → `esperando`; carreras con `Promise.all` sin 40P01; dos purgas = una); CA-9; CA-10 (RUC reusable, cupo igual); CA-11 (solo > 5 años); despacho de un archivado → cancelado. `packages/db/src/clientes/{eliminacion,purga}.spec.ts` con tx falsa.
 - **Hecho cuando**: en rojo contra `contapp_037t3` por ausencia de las funciones (CA-1..CA-3, CA-7..CA-11).
 
-## T4 · [ ] Pruebas del worker (tester · sonnet · TDD · ∥ T3, T5, T6 · dep T1)
+## T4 · [x] Pruebas del worker (tester · sonnet · TDD · ∥ T3, T5, T6 · dep T1)
 - **Contexto**: `spec.md` (D-3, D-4, D-8, CA-5, CA-8, CA-9, CA-11), `apps/worker/src/trabajos/procesadores/{auth-purgar.ts,auth-purgar.int.spec.ts}` (modelo), `apps/worker/src/trabajos/iniciar.ts` (~395–450), `apps/worker/test/{xml,bd}.ts`.
 - **Hacer**: nuevos `apps/worker/test/purga.ts` (doble de `StoragePurga` con fallo programable), `procesadores/purgar-clientes.spec.ts` y `purgar-clientes.int.spec.ts`: storage solo tras el commit; fallo → sin marcar y reintento al día siguiente hasta marcar; `esperando` no toca storage; dos ejecuciones = una; retención; logs con ids y conteos, sin centinelas. **Requiere aprobación del usuario**: `apps/worker/src/trabajos/iniciar.spec.ts:13-19` (agregar `programarPurgaClientes: vi.fn(async () => undefined)` al doble de la cola de sistema).
 - **Hecho cuando**: en rojo por ausencia; suite del worker verde salvo lo nuevo (CA-5, CA-8, CA-11).
