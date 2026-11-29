@@ -9,10 +9,10 @@ Nivel B (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para B: pr
 | T1  | Pruebas de contratos: puerto y mock `SolEmitidos`, cola, `shared`, acciones (rojo) | tester | sonnet | — ∥ T2, T3 | ✓ | — | [x] |
 | T2  | Pruebas de dominio `cruzarEmitidos` (rojo) | tester | sonnet | — ∥ T1, T3 | ✓ | — | [x] |
 | T3  | Pruebas de BD: 0089, función, RLS, repositorio (rojo) | tester | sonnet | — ∥ T1, T2 | ✓ | — | [x] |
-| T4  | Pruebas del worker `sol.ventas.cruzar` (rojo) | tester | sonnet | T1 ∥ T5, T6, T7–T9 | ✓ | — | [ ] |
+| T4  | Pruebas del worker `sol.ventas.cruzar` (rojo) | tester | sonnet | T1 ∥ T5, T6, T7–T9 | ✓ | — | [x] |
 | T5  | Pruebas HTTP de `cruce-sol` (rojo) | tester | sonnet | T1 ∥ T4, T6, T7–T9 | ✓ | — | [ ] |
 | T6  | Pruebas de componentes: tarjeta y prellenado (rojo) | tester | sonnet | T1 ∥ T4, T5, T7–T9 | ✓ | — | [x] |
-| T7  | Puerto, mock y fixture; cola; `shared`; acciones | backend | sonnet | T1 ∥ T8, T9 | ✓ | — | [ ] |
+| T7  | Puerto, mock y fixture; cola; `shared`; acciones | backend | sonnet | T1 ∥ T8, T9 | ✓ | — | [x] |
 | T8  | Dominio `packages/domain/src/cruce-ventas/` | backend | sonnet | T2 ∥ T7, T9 | ✓ | — | [x] |
 | T9  | Migración 0089, esquema drizzle y `packages/db/src/ventas/cruce.ts` | backend | opus | T3 ∥ T7, T8 | ✓ | — | [ ] |
 | T10 | Worker: procesador `sol.ventas.cruzar` | backend | sonnet | T4, T7, T9 ∥ T11, T12 | ✓ | — | [ ] |
@@ -54,7 +54,7 @@ Reglas comunes:
 - **Hacer**: nuevos `tests/aislamiento/venta-cruce-{tablas,funcion}.spec.ts` y `venta-cruce-soporte.ts`: RLS `FORCE`, sin `withTenant` 0 filas; `UPDATE`/`DELETE`/`INSERT` directo → 42501 con backend y worker; función: otro cliente/otro estudio → `P0002` sin filas; fila inválida o 20 001 → `22023` y nada escrito; no toca `venta`; dos llamadas → dos encabezados; auditoría `ventas.cruce_ejecutado` solo con conteos; montos `NUMERIC(14,2)` y nulos. Nuevo `packages/db/src/ventas/cruce.spec.ts` (repositorio con tx falsa). **Requiere aprobación del usuario**: registrar `venta_cruce_registrar(uuid,character,uuid,jsonb)` con `ejecuta: "contapp_worker"` en `escalada.adv.spec.ts`.
 - **Hecho cuando**: en rojo contra `contapp_035t3` migrada como superusuario; `catalogo.spec.ts` de 002 sigue verde (CA-4, CA-7).
 
-## T4 · [ ] Pruebas del worker (tester · sonnet · TDD · ∥ T5, T6 · dep T1)
+## T4 · [x] Pruebas del worker (tester · sonnet · TDD · ∥ T5, T6 · dep T1)
 - **Contexto**: `spec.md` (D-3, D-9, CA-4, CA-8), `apps/worker/src/trabajos/procesadores/obtener-declaraciones.ts` (modelo), `obtener-declaraciones.int.spec.ts` (modelo), `credencial-sol.ts`, `apps/worker/test/prorrata.ts` (modelo de doble), `apps/worker/src/trabajos/iniciar.ts` (`DepsTrabajos`).
 - **Hacer**: nuevos `apps/worker/test/cruce-ventas.ts` (doble `EmitidosControlado implements SolEmitidos`), `cruzar-emitidos.spec.ts` y `cruzar-emitidos.int.spec.ts`: feliz (encabezado + filas, `resultado` con conteos); fila ilegible → `ErrorDatos`, nada escrito; 20 001 → `cruce_demasiado_grande`; `ErrorTransitorio` se reintenta; `ErrorCredencial` → 023 D-9; lee SOL fuera de transacción; canarios ausentes de logs, errores y `resultado`.
 - **Hecho cuando**: en rojo por ausencia del procesador (CA-4, CA-8).
@@ -69,7 +69,7 @@ Reglas comunes:
 - **Hacer**: nuevos `apps/frontend/pruebas/cruce-ventas.ts`, `components/ventas/cruce-sol.spec.tsx` (sigue el trabajo; faltantes con «Agregar»; vacío «Todo lo emitido en SOL está en la propuesta»; anulados sin «Agregar»; sin `sire.descargar` sin botón; `<script>` como texto; tras agregar recarga y sale de la lista) y `agregar-venta.prellenado.spec.tsx` (USD 3.752 y 07 negativa prellenadas; 409 y 400 de 013 mostrados).
 - **Hecho cuando**: en rojo por ausencia; pruebas de `ventas/` y `page.*.spec.tsx` existentes verdes (CA-1, CA-2, CA-5, CA-6, CA-8 UI).
 
-## T7 · [ ] Contratos (backend · sonnet · TDD · ∥ T8, T9 · dep T1)
+## T7 · [x] Contratos (backend · sonnet · TDD · ∥ T8, T9 · dep T1)
 - **Contexto**: `plan.md` (Archivos, Contratos), pruebas de T1, `packages/sunat/src/{puertos,index}.ts`, `packages/sunat/src/mock/{sol-portal.mock,sire-api-client.mock,ruta-fixture}.ts`, `packages/queue/src/catalogo.ts` (~líneas 290–310), `packages/shared/src/ventas/{esquemas,index}.ts`, `packages/shared/src/auditoria/acciones.ts`, `fixtures/LEEME.md`.
 - **Hacer**: `SolEmitidos` y `ComprobanteEmitidoSol`; `MockSolEmitidos` + `fixtures/sol/emitidos/20700000002/202610.json` + fila en `LEEME.md`; `SOL_VENTAS_CRUZAR`; `packages/shared/src/ventas/cruce.ts`; las 2 acciones (y etiquetas en `apps/frontend/lib/auditoria.ts` solo si el tipo lo exige: anotarlo).
 - **Hecho cuando**: pruebas de T1 verdes; suites de `sunat`, `queue`, `shared` verdes; typecheck y lint OK.

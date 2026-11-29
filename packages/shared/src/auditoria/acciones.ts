@@ -78,6 +78,10 @@ export const ACCIONES_AUDITORIA = [
   "rol.creado",
   "rol.editado",
   "rol.eliminado",
+  // Spec 035: cruce de ventas con SOL. `cruce_solicitado` (actor usuario) la registra el backend al encolar; `cruce_ejecutado` (actor trabajo),
+  // la función `venta_cruce_registrar` (solo conteos).
+  "ventas.cruce_solicitado",
+  "ventas.cruce_ejecutado",
 ] as const;
 
 export type AccionAuditoria = (typeof ACCIONES_AUDITORIA)[number];

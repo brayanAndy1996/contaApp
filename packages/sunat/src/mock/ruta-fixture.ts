@@ -91,6 +91,19 @@ export function leerFixtureCiiu(dir: string): Promise<string | null> {
   return leerArchivoAcotado(dir, "ciiu.json");
 }
 
+/** Carpeta de fixtures de emitidos SOL por defecto (`fixtures/sol/emitidos`), resuelta desde este archivo, no desde el `cwd`. */
+export function dirFixturesSolEmitidosPorDefecto(): string {
+  return resolve(__dirname, "../../../../fixtures/sol/emitidos");
+}
+
+/**
+ * Lee `{dir}/{ruc}/{periodo}.json` (spec 035) con las defensas de siempre (dentro de `dir`, archivo regular, tope de
+ * `TOPE_BYTES_FIXTURE`). `ruc` y `periodo` deben venir ya validados por quien llama. `null` si no existe.
+ */
+export function leerFixtureSolEmitidos(dir: string, ruc: string, periodo: string): Promise<string | null> {
+  return leerArchivoAcotado(dir, join(ruc, `${periodo}.json`));
+}
+
 async function leerArchivoAcotado(
   dir: string,
   nombre: string,
