@@ -22,7 +22,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | T14 | Casos HU-40 de `/plataforma/catalogo*` (**requiere aprobación del usuario**) | tester | sonnet | T12 ∥ T13, T15 | — | — | [ ] |
 | T15 | E2E: marcar RUC → hallazgo en la descarga siguiente | tester | sonnet | T11, T12, T13 | — | — | [x] |
 | T16 | Ronda adversarial 1 (~15 pruebas) | adversario | opus | T11, T12, T13 ∥ T14, T15 | — | ✓ | [x] |
-| T17 | Corregir ronda 1 | backend / frontend | según archivo | T16 | — | ✓ | [ ] |
+| T17 | Corregir ronda 1 | backend / frontend | según archivo | T16 | — | ✓ | [x] |
 | T18 | Ronda adversarial 2 (solo si T16 dejó hallazgos media/alta) | adversario | opus | T17 | — | ✓ | [ ] |
 | T19 | Corregir ronda 2 (si hubo T18) | backend / frontend | según archivo | T18 | — | ✓ | [ ] |
 | T20 | Verificar CA-1..CA-10 con evidencia; coberturas de CI; `db:migrate` ×2 | tester | sonnet | T14, T15, T17 (T19) | — | — | [ ] |
@@ -131,7 +131,7 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hacer**: ~15 pruebas en `tests/aislamiento/catalogo-r1.adv.spec.ts`, `packages/domain/src/reglas/r-icb-r1.adv.spec.ts` y `modules/plataforma/catalogo-r1.adv.int.spec.ts` sobre los puntos críticos de arriba; severidad por hallazgo.
 - **Hecho cuando**: pruebas comprometidas; lista de hallazgos (id, severidad, `archivo:línea`) al orquestador.
 
-## T17 · [ ] Corregir ronda 1 (backend/frontend · opus en SQL 0092+ y k-anonimidad, sonnet el resto · dep T16)
+## T17 · [x] Corregir ronda 1 (backend/frontend · opus en SQL 0092+ y k-anonimidad, sonnet el resto · dep T16)
 - **Contexto**: hallazgos de T16, sus `*.adv.spec.ts`, solo los archivos señalados.
 - **Hacer**: corregir sin tocar las `*.adv.spec.ts`; SQL en `0092_catalogo_r1.sql` (repetible); si un hallazgo exige cambiar la spec, parar y pedir al usuario.
 - **Hecho cuando**: `*.adv.spec.ts` de T16 verdes; suites tocadas verdes.
