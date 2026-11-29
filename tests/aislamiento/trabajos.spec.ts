@@ -370,9 +370,11 @@ describe("privilegios exactos de job_registro por rol y columna (CA-15, D2)", ()
         where at.attrelid = to_regclass('public.job_registro') and at.attnum > 0 and a2.grantee <> c2.relowner
         order by 1`,
     );
+    // Ajuste de 037 (T2, aprobado por el usuario 2026-11-29): contapp_purgador (SELECT y DELETE, purga del cliente).
     expect(r.map((x) => x.quien)).toEqual([
       "contapp_backend",
       "contapp_enumerador",
+      "contapp_purgador",
       "contapp_worker",
     ]);
   });

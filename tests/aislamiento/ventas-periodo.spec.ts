@@ -191,8 +191,10 @@ describe("0039 · venta_periodo: forma igual a compra_periodo (P-1)", () => {
   });
 
   it("grants exactos: backend y worker SELECT e INSERT y UPDATE solo de (estado, marcado_por, marcado_en); sin DELETE ni TRUNCATE; nadie mas", async () => {
+    // Ajuste de 037 (T2, aprobado por el usuario 2026-11-29): contapp_purgador SELECT y DELETE (purga del cliente).
     expect(await grantsTabla(admin, "venta_periodo")).toEqual({
       contapp_backend: ["INSERT", "SELECT"],
+      contapp_purgador: ["DELETE", "SELECT"],
       contapp_worker: ["INSERT", "SELECT"],
     });
     const cols = ["estado", "marcado_en", "marcado_por"];

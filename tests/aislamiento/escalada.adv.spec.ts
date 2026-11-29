@@ -65,6 +65,8 @@ const FIRMA_BLOQUEAR_REEVALUAR = "bloquear_compras_reevaluar(uuid[])";
 // search_path = pg_catalog, pg_temp y sin EXECUTE para PUBLIC (se verifica abajo, una por una).
 const REGISTRADOR = "contapp_registrador";
 const MIGRATOR = "contapp_migrator";
+// Spec 037 (T2, aprobado por el usuario 2026-11-29): dueño de las dos `interno.*` de la purga (rol NOLOGIN sin BYPASSRLS ni miembros).
+const PURGADOR = "contapp_purgador";
 // Spec 025 (T3): firma (regprocedure) y unico rol de la app con EXECUTE de cada funcion de las migraciones 0062 y 0063.
 const FUNCIONES_025: { firma: string; ejecuta: string }[] = [
   { firma: "reglas_importacion_iniciar(uuid,character[])", ejecuta: "contapp_backend" },
@@ -95,6 +97,16 @@ const FUNCIONES_035: { firma: string; ejecuta: string }[] = [
 const FUNCIONES_033: { firma: string; ejecuta: string }[] = [
   { firma: "correccion_confirmar(uuid,text)", ejecuta: "contapp_backend" },
   { firma: "catalogo_senales(bytea)", ejecuta: "contapp_backend" },
+];
+// Spec 037 (T2, aprobado por el usuario 2026-11-29): firma (regprocedure) y unico rol de la app con EXECUTE de las cinco funciones de `public`
+// de la migracion 0095 (plan 037, Contratos: BD). El EXECUTE exacto lo comprueba cliente-purga-roles.spec.ts; las dos `interno.*` (dueño
+// contapp_purgador, EXECUTE solo contapp_migrator) entran en FUNCIONES_017.
+const FUNCIONES_037: { firma: string; ejecuta: string }[] = [
+  { firma: "cliente_eliminacion_solicitar(uuid,text)", ejecuta: "contapp_backend" },
+  { firma: "cliente_eliminacion_cancelar(uuid)", ejecuta: "contapp_backend" },
+  { firma: "cliente_eliminacion_purgar(uuid)", ejecuta: "contapp_worker" },
+  { firma: "cliente_eliminacion_archivos_purgados(uuid)", ejecuta: "contapp_worker" },
+  { firma: "auditoria_retencion_purgar()", ejecuta: "contapp_worker" },
 ];
 // Spec 027 (T3): firma (regprocedure) y unico rol de la app con EXECUTE de cada funcion de `public` de las migraciones 0070 y 0072 (plan 027,
 // Contratos: BD). Las cuatro de plataforma (esquema `auth`, dueño contapp_auth, EXECUTE solo contapp_backend) entran por FUNCIONES_AUTH.
@@ -181,6 +193,11 @@ const FUNCIONES_017: { firma: string; dueno: string }[] = [
   // Spec 036 (T2/T3, migracion 0094, Decision T2 aprobada por el usuario 2026-11-29): uso de un estudio para el listado de plataforma
   // (EXECUTE solo contapp_auth). `auth.estudios_listar` ya existia en FUNCIONES_AUTH y conserva dueño y grants.
   { firma: "estudio_uso_plataforma(uuid)", dueno: MIGRATOR },
+  // Spec 037 (T2, migracion 0095, aprobado por el usuario 2026-11-29): las dos de la purga (dueño contapp_purgador; EXECUTE solo
+  // contapp_migrator, las llaman las publicas del worker) y las cinco publicas de FUNCIONES_037 (dueño contapp_migrator).
+  { firma: "interno.cliente_purgar(uuid)", dueno: PURGADOR },
+  { firma: "interno.auditoria_retener()", dueno: PURGADOR },
+  ...FUNCIONES_037.map((f) => ({ firma: f.firma, dueno: MIGRATOR })),
 ];
 // Spec 030 (T6, migracion 0082): las funciones del esquema `acceso` (todas SECURITY DEFINER de contapp_migrator con search_path fijo) y el rol
 // de la app que ejecuta cada una (ninguno: solo las usan otras funciones definer). permisos_membresia la ejecuta ademas contapp_worker (T17a: revalida
