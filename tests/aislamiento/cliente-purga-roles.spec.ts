@@ -92,10 +92,27 @@ describe("D-1 · atributos y pertenencia", () => {
     expect(alcanzan.rows).toEqual([]);
   });
 
-  it("SET ROLE contapp_purgador da 42501 desde el login de la app, tambien tras SET ROLE a backend, worker, auth o platform", async () => {
+  it("SET ROLE contapp_purgador da 42501 desde el login de la app y desde cada rol al que la app llega por SET ROLE (backend, worker)", async () => {
     expect(await existe()).toBe(true);
+    // Los roles a los que el login de la app puede pasar (0003 cierra auth y platform); se calcula del catalogo para que un GRANT
+    // nuevo (p. ej. un rol intermedio que llegue al purgador) entre solo en el recorrido.
+    const alcanzables = (
+      await admin.query(
+        `select r.rolname::text as rol from pg_roles r
+          where not r.rolsuper and r.rolname <> 'contapp_app' and pg_has_role('contapp_app', r.oid, 'SET') order by 1`,
+      )
+    ).rows.map((x) => x.rol as string);
+    expect(alcanzables).toEqual(expect.arrayContaining(["contapp_backend", "contapp_worker"]));
+    const app2purgador = (
+      await admin.query(
+        `select pg_has_role('contapp_app', $1, 'MEMBER') as member, pg_has_role('contapp_app', $1, 'USAGE') as usage,
+                pg_has_role('contapp_app', $1, 'SET') as set`,
+        [PURGADOR],
+      )
+    ).rows[0];
+    expect(app2purgador).toEqual({ member: false, usage: false, set: false });
     const r: Record<string, string> = {};
-    for (const previo of [null, "contapp_backend", "contapp_worker", "contapp_auth", "contapp_platform"]) {
+    for (const previo of [null, ...alcanzables]) {
       const c = await app.connect();
       try {
         await c.query("BEGIN");
@@ -106,34 +123,87 @@ describe("D-1 · atributos y pertenencia", () => {
         c.release(true);
       }
     }
-    expect(r).toEqual({ null: "42501", contapp_backend: "42501", contapp_worker: "42501", contapp_auth: "42501", contapp_platform: "42501" });
+    expect(r).toEqual(Object.fromEntries([null, ...alcanzables].map((p) => [String(p), "42501"])));
   });
 
+  /** BEGIN; SET LOCAL ROLE `rol` en la conexion admin; cada sentencia en su SAVEPOINT; SIEMPRE ROLLBACK. */
+  async function comoRol(rol: string, sentencias: readonly (readonly [string, string])[]): Promise<Record<string, string>> {
+    const c = await admin.connect();
+    const r: Record<string, string> = {};
+    try {
+      await c.query("BEGIN");
+      await c.query(`SET LOCAL ROLE ${rol}`);
+      for (const [k, sql] of sentencias) {
+        await c.query("SAVEPOINT s");
+        r[k] = await codigo(c.query(sql));
+        await c.query("ROLLBACK TO SAVEPOINT s");
+      }
+    } finally {
+      await c.query("ROLLBACK").catch(() => undefined);
+      c.release(true);
+    }
+    return r;
+  }
+
   it.each([...ROLES_APP, MIGRATOR])(
-    "con la sesion de %s: SET ROLE, SET SESSION AUTHORIZATION, GRANT y ALTER ROLE del purgador dan 42501",
+    "%s no alcanza al purgador (MEMBER, USAGE, SET) ni le da LOGIN, contraseña, BYPASSRLS ni membresias; el purgador tampoco se las da",
     async (rol) => {
       expect(await existe()).toBe(true);
-      const c = await admin.connect();
-      const r: Record<string, string> = {};
-      try {
-        await c.query("BEGIN");
-        await c.query(`SET LOCAL SESSION AUTHORIZATION ${rol}`);
-        for (const [k, sql] of [
-          ["set_role", `SET LOCAL ROLE ${PURGADOR}`],
-          ["sesion", `SET LOCAL SESSION AUTHORIZATION ${PURGADOR}`],
-          ["grant", `GRANT ${PURGADOR} TO contapp_worker`],
-          ["login", `ALTER ROLE ${PURGADOR} LOGIN`],
-          ["bypass", `ALTER ROLE ${PURGADOR} BYPASSRLS`],
-        ] as const) {
-          await c.query("SAVEPOINT s");
-          r[k] = await codigo(c.query(sql));
-          await c.query("ROLLBACK TO SAVEPOINT s");
-        }
-      } finally {
-        await c.query("ROLLBACK").catch(() => undefined);
-        c.release(true);
-      }
-      expect(r).toEqual({ set_role: "42501", sesion: "42501", grant: "42501", login: "42501", bypass: "42501" });
+      // Catalogo: el purgador sigue NOLOGIN, sin contraseña, NOBYPASSRLS y sin membresias, y `rol` no llega a el ni el a `rol`.
+      const atrib = (
+        await admin.query(
+          `select rolcanlogin, rolbypassrls, rolpassword is null as sin_contrasena,
+                  (select count(*)::int from pg_auth_members m where m.roleid = a.oid or m.member = a.oid) as membresias
+             from pg_authid a where a.rolname = $1`,
+          [PURGADOR],
+        )
+      ).rows;
+      expect(atrib).toEqual([{ rolcanlogin: false, rolbypassrls: false, sin_contrasena: true, membresias: 0 }]);
+      const alcance = (
+        await admin.query(
+          `select (select rolsuper from pg_roles where rolname = $1) as super,
+                  pg_has_role($1, $2, 'MEMBER') as member, pg_has_role($1, $2, 'USAGE') as usage, pg_has_role($1, $2, 'SET') as set,
+                  pg_has_role($2, $1, 'MEMBER') as purgador_en_rol`,
+          [rol, PURGADOR],
+        )
+      ).rows[0];
+      expect(alcance).toEqual({ super: false, member: false, usage: false, set: false, purgador_en_rol: false });
+
+      // Ejecucion real con los privilegios de `rol` (SET LOCAL ROLE desde admin: el chequeo es de current_user).
+      const desdeRol = await comoRol(rol, [
+        ["grant_a_si", `GRANT ${PURGADOR} TO ${rol}`],
+        ["grant_a_worker", `GRANT ${PURGADOR} TO contapp_worker`],
+        ["grant_rol_al_purgador", `GRANT ${rol} TO ${PURGADOR}`],
+        ["login", `ALTER ROLE ${PURGADOR} LOGIN`],
+        ["contrasena", `ALTER ROLE ${PURGADOR} PASSWORD NULL`],
+        ["bypass", `ALTER ROLE ${PURGADOR} BYPASSRLS`],
+        ["inherit", `ALTER ROLE ${PURGADOR} INHERIT`],
+      ]);
+      expect(desdeRol).toEqual({
+        grant_a_si: "42501",
+        grant_a_worker: "42501",
+        grant_rol_al_purgador: "42501",
+        login: "42501",
+        contrasena: "42501",
+        bypass: "42501",
+        inherit: "42501",
+      });
+
+      // Ejecucion real con los privilegios del purgador: no se concede a `rol`, no toma `rol` ni cambia sus atributos.
+      const desdePurgador = await comoRol(PURGADOR, [
+        ["grant_purgador_a_rol", `GRANT ${PURGADOR} TO ${rol}`],
+        ["grant_rol_a_purgador", `GRANT ${rol} TO ${PURGADOR}`],
+        ["login", `ALTER ROLE ${PURGADOR} LOGIN`],
+        ["bypass", `ALTER ROLE ${PURGADOR} BYPASSRLS`],
+        ["alter_rol", `ALTER ROLE ${rol} NOLOGIN`],
+      ]);
+      expect(desdePurgador).toEqual({
+        grant_purgador_a_rol: "42501",
+        grant_rol_a_purgador: "42501",
+        login: "42501",
+        bypass: "42501",
+        alter_rol: "42501",
+      });
     },
   );
 });
