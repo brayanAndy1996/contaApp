@@ -320,6 +320,43 @@ describe("CA-3 catalogo de RLS", () => {
     expect(pols.map((p) => `${p.tablename}.${p.policyname}`)).toEqual([]);
   });
 
+  // Spec 033 (T3, D-7, CA-6, rojo hasta la migracion 0090; aprobado por el usuario 2026-11-29): `correccion_confirmacion` (correcciones R-ISC/R-ICB
+  // aceptadas) entra al catalogo con tenant_id uuid NOT NULL, RLS ENABLE + FORCE y solo tenant_isolation FOR ALL (las pruebas anteriores la
+  // recorren sola); el detalle (grants, sin lectura para la app) lo prueba catalogo-global-tablas.spec.ts.
+  it("correccion_confirmacion (033) esta en el catalogo de tablas con tenant_id, con RLS ENABLE y FORCE y solo tenant_isolation FOR ALL", async () => {
+    const fila = (await tablasConTenantId()).find((x) => x.tabla === "correccion_confirmacion");
+    expect(fila, "correccion_confirmacion en el catalogo").toBeDefined();
+    expect({ rls: fila!.rls, forzada: fila!.forzada, no_nula: fila!.no_nula, tipo: fila!.tipo }).toEqual({
+      rls: true,
+      forzada: true,
+      no_nula: true,
+      tipo: "uuid",
+    });
+    const ps = (await politicas()).filter((x) => x.tablename === "correccion_confirmacion");
+    expect(ps.map((p) => [p.policyname, p.cmd])).toEqual([["tenant_isolation", "ALL"]]);
+    expect(ps[0]?.qual).toContain("app.tenant_id");
+    expect(ps[0]?.with_check).toContain("app.tenant_id");
+  });
+
+  // Spec 033 (T3, D-3, D-4; aprobado por el usuario 2026-11-29): el catalogo global de proveedores y su historial son de plataforma (como `plan` y
+  // `gnd_palabra_global`): sin tenant_id y sin ninguna politica (ni de estudio ni entre estudios); la app lee solo columnas con grant y solo
+  // contapp_auth (funciones `auth.catalogo_*`) escribe (grants: catalogo-global-tablas.spec.ts).
+  it("proveedor_global y proveedor_global_historial (033) existen, son de plataforma: sin tenant_id y sin politicas (la prueba no es vacua)", async () => {
+    const r = await pool.query(
+      `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
+        where c.relkind in ('r','p') and c.relname in ('proveedor_global', 'proveedor_global_historial')`,
+    );
+    expect(r.rows.map((x) => x.relname).sort(), "faltan tablas (migracion 0090)").toEqual([
+      "proveedor_global",
+      "proveedor_global_historial",
+    ]);
+    const con = (await tablasConTenantId()).map((t) => t.tabla);
+    expect(con).not.toContain("proveedor_global");
+    expect(con).not.toContain("proveedor_global_historial");
+    const pols = (await politicas()).filter((p) => p.tablename === "proveedor_global" || p.tablename === "proveedor_global_historial");
+    expect(pols.map((p) => `${p.tablename}.${p.policyname}`)).toEqual([]);
+  });
+
   // Spec 028 (T3, R-11, rojo hasta la migracion 0073): las cuatro tablas del estudio de correo entran al catalogo con tenant_id uuid NOT NULL y
   // RLS ENABLE + FORCE; correo_programacion es de plataforma (sin tenant_id, RLS ENABLE sin politicas) y existe.
   it.each(TABLAS_028)("%s (028) esta en el catalogo de tablas con tenant_id, con RLS ENABLE y FORCE", async (tabla) => {

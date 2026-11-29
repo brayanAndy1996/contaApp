@@ -8,7 +8,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | --- | ----- | --- | ------ | ---------- | --- | --- | ------ |
 | T1  | Pruebas de contratos `shared` (códigos, DTOs del catálogo) (rojo) | tester | sonnet | — ∥ T2, T3 | ✓ | — | [x] |
 | T2  | Pruebas de dominio: R-ICB y marcas en el contexto (rojo) | tester | sonnet | — ∥ T1, T3 | ✓ | — | [x] |
-| T3  | Pruebas de BD: tablas, RLS, funciones, k-anonimidad (rojo) | tester | opus | — ∥ T1, T2 | ✓ | — | [ ] |
+| T3  | Pruebas de BD: tablas, RLS, funciones, k-anonimidad (rojo) | tester | opus | — ∥ T1, T2 | ✓ | — | [x] |
 | T4  | Pruebas del worker: marcas en cada evaluación, logs, rendimiento (rojo) | tester | sonnet | T1 ∥ T5, T6 | ✓ | — | [ ] |
 | T5  | Pruebas HTTP: `/plataforma/catalogo*`, aceptar → confirmación (rojo) | tester | sonnet | T1 ∥ T4, T6 | ✓ | — | [ ] |
 | T6  | Pruebas de componentes: catálogo, señales, chip R-ICB (rojo) | tester | sonnet | T1 ∥ T4, T5 | ✓ | — | [ ] |
@@ -59,7 +59,7 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hacer**: nuevos `reglas/r-icb.spec.ts` (variantes F001-3064 con 1.50 en otros, no gravado y BI DG 101.50; NC negativa; no cabe; original/simulado/moneda mezclada; marca sin XML → aviso; apagada; R-ISC + R-ICB sin doble BI; R-RED), `tests/casos-reales/icbper.spec.ts`, `compras/evaluar-marcas-033.spec.ts` (San Juan con y sin marca; aceptar sin marca → `revisar_de_nuevo`). **Requiere aprobación del usuario**: `reglas/motor.spec.ts:42-43` y `reglas/catalogo.spec.ts:8-9` (`"R-ICB"` tras `"R-ISC"`); `ronda2b.adv.spec.ts:71-127` solo si T8 exporta un valor nuevo (plan: ninguno).
 - **Hecho cuando**: rojo por ausencia de R-ICB; resto de `domain` verde (CA-1, CA-2, CA-3).
 
-## T3 · [ ] Pruebas de BD y k-anonimidad (tester · opus · TDD · ∥ T1, T2 · dep —)
+## T3 · [x] Pruebas de BD y k-anonimidad (tester · opus · TDD · ∥ T1, T2 · dep —)
 - **Contexto**: `spec.md` (D-1, D-3, D-4, D-7, CA-4..CA-7, CA-10), `plan.md#contratos` (BD), `packages/db/migrations/{0049_regla_confirmacion,0070_gnd_funciones,0080_cuenta_segura_r1}.sql` (patrones), `tests/aislamiento/{reglas-soporte,reglas-tablas.spec,venta-cruce-funcion.spec}.ts` (modelo), `tests/aislamiento/escalada.adv.spec.ts` (~60–100, FUNCIONES_AUTH), `tests/aislamiento/catalogo.spec.ts` (~300–325).
 - **Hacer**: nuevos `tests/aislamiento/catalogo-global-{soporte.ts,tablas.spec.ts,plataforma.spec.ts,senales.spec.ts,confirmar.spec.ts}` y `senales.rendimiento.spec.ts` (200 estudios < 2 s): CRUD con 409 por versión e historial; RUC ≠ 20, razón/nota inválidas → 22023; estudio, roles de app y sesión `pendiente` → 42501; CA-5 completo; CA-6 (42501 al leer ambas tablas, `app.tenant_id` igual antes y después, también tras error; `pg_policies` sin políticas entre estudios); CA-7; `packages/db/src/catalogo/*.spec.ts`. **Requiere aprobación del usuario**: `escalada.adv.spec.ts` (FUNCIONES_033: `correccion_confirmar(uuid,text)` y `catalogo_senales(bytea)` → `contapp_backend`; 4 `auth.catalogo_*` en FUNCIONES_AUTH y su conteo) y `catalogo.spec.ts` (proveedor_global e historial como de plataforma; `correccion_confirmacion` con tenant).
 - **Hecho cuando**: en rojo contra `contapp_033t3`; `catalogo.spec.ts` y `escalada` solo fallan por lo nuevo (CA-4..CA-7, CA-10).

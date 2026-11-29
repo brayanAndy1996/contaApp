@@ -120,6 +120,18 @@ export const FUNCIONES_AUTH_CUENTA = [
  */
 export const FUNCIONES_AUTH_ROLES = ["totp_activo"] as const;
 
+/**
+ * Spec 033 (T3, plan Contratos: BD; migracion 0091; aprobado por el usuario 2026-11-29): las cuatro funciones de plataforma del catalogo
+ * global de proveedores (esquema `auth`, dueño contapp_auth, EXECUTE solo contapp_backend, como las `gnd_global_*` de 027). Se suman a
+ * FUNCIONES_AUTH = 47 + 4 = 51: hasta 0091 `auth.spec.ts`, `auth-r2a.adv.spec.ts` y `escalada.adv.spec.ts` fallan por ellas.
+ */
+export const FUNCIONES_AUTH_CATALOGO = [
+  "catalogo_crear",
+  "catalogo_editar",
+  "catalogo_historial",
+  "catalogo_listar",
+] as const;
+
 /** Spec 029 (U5): la funcion de auth que ejecuta solo contapp_migrator (el operador) y NO contapp_backend. Ajuste de 030: y totp_activo. */
 export const FUNCIONES_AUTH_SOLO_MIGRATOR = ["totp_restablecer", ...FUNCIONES_AUTH_ROLES] as const;
 
@@ -130,6 +142,7 @@ export const FUNCIONES_AUTH = [
   ...FUNCIONES_AUTH_CORREO,
   ...FUNCIONES_AUTH_CUENTA,
   ...FUNCIONES_AUTH_ROLES,
+  ...FUNCIONES_AUTH_CATALOGO,
 ] as const;
 
 /** Spec 008: funciones de `auth` que ejecuta contapp_worker (y no contapp_backend). */
