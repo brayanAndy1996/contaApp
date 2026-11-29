@@ -17,7 +17,7 @@ Nivel B (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para B: pr
 | T9  | Migración 0089, esquema drizzle y `packages/db/src/ventas/cruce.ts` | backend | opus | T3 ∥ T7, T8 | ✓ | — | [[x] |
 | T10 | Worker: procesador `sol.ventas.cruzar` | backend | sonnet | T4, T7, T9 ∥ T11, T12 | ✓ | — | [x] |
 | T11 | Backend: rutas `cruce-sol` | backend | sonnet | T5, T7, T8, T9 ∥ T10, T12 | ✓ | — | [ ] |
-| T12 | Frontend: tarjeta «Cruce con SOL», «Agregar» prellenado, anulados | frontend | sonnet | T6, T7 ∥ T10, T11 | ✓ | — | [ ] |
+| T12 | Frontend: tarjeta «Cruce con SOL», «Agregar» prellenado, anulados | frontend | sonnet | T6, T7 ∥ T10, T11 | ✓ | — | [x] |
 | T13 | Casos HU-40 de las 2 rutas nuevas (**requiere aprobación del usuario**) | tester | sonnet | T11 ∥ T12 | — | — | [ ] |
 | T14 | E2E: cruzar → B001-291 → agregar | tester | sonnet | T10, T11, T12 | — | — | [ ] |
 | T15 | Verificar CA-1..CA-9 con evidencia; suites, cobertura, `db:migrate` ×2 | tester | sonnet | T13, T14 | — | — | [ ] |
@@ -95,7 +95,7 @@ Reglas comunes:
 - **Hacer**: `cruce.controller.ts` y `cruce.service.ts` (POST encola en una tx con las comprobaciones de 026 D-5 y audita; GET lee el último cruce y las ventas del periodo y aplica `cruzarEmitidos`); registrar en `ventas.module.ts`.
 - **Hecho cuando**: `cruce-sol.int.spec.ts` verde en `contapp_035t11`; suite de `ventas` verde salvo «toda ruta tiene caso» (T13); typecheck y lint OK (CA-1..CA-3, CA-5..CA-8).
 
-## T12 · [ ] Frontend (frontend · sonnet · TDD · ∥ T10, T11 · dep T6, T7)
+## T12 · [x] Frontend (frontend · sonnet · TDD · ∥ T10, T11 · dep T6, T7)
 - **Contexto**: pruebas de T6, `apps/frontend/components/ventas/{agregar-venta,descarga-ventas,correlatividad-ventas}.tsx`, `app/(app)/clientes/[clienteId]/ventas/page.tsx`, `apps/frontend/lib/{ventas,trabajos,acceso}.ts`, `packages/shared/src/ventas/cruce.ts`.
 - **Hacer**: `components/ventas/cruce-sol.tsx` y `lib/cruce-ventas.ts`; prop `prellenado` en `AgregarVenta` sin cambiar su comportamiento sin ella; tarjeta en la página; tras agregar recarga cruce, grilla y correlatividad.
 - **Hecho cuando**: pruebas de T6 verdes; `ventas.estatico`, `diseno.estatico` y pruebas de ventas existentes verdes sin modificarlas; typecheck y lint OK.
