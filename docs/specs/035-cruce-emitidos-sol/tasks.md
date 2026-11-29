@@ -18,7 +18,7 @@ Nivel B (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para B: pr
 | T10 | Worker: procesador `sol.ventas.cruzar` | backend | sonnet | T4, T7, T9 ∥ T11, T12 | ✓ | — | [x] |
 | T11 | Backend: rutas `cruce-sol` | backend | sonnet | T5, T7, T8, T9 ∥ T10, T12 | ✓ | — | [x] |
 | T12 | Frontend: tarjeta «Cruce con SOL», «Agregar» prellenado, anulados | frontend | sonnet | T6, T7 ∥ T10, T11 | ✓ | — | [x] |
-| T13 | Casos HU-40 de las 2 rutas nuevas (**requiere aprobación del usuario**) | tester | sonnet | T11 ∥ T12 | — | — | [ ] |
+| T13 | Casos HU-40 de las 2 rutas nuevas (**requiere aprobación del usuario**) | tester | sonnet | T11 ∥ T12 | — | — | [x] |
 | T14 | E2E: cruzar → B001-291 → agregar | tester | sonnet | T10, T11, T12 | — | — | [ ] |
 | T15 | Verificar CA-1..CA-9 con evidencia; suites, cobertura, `db:migrate` ×2 | tester | sonnet | T13, T14 | — | — | [ ] |
 | T16 | Cierre: `cierre.md`, `tasks.md`, `ESTADO.md`, commit y push | devops | haiku | T15 | — | — | [ ] |
@@ -100,7 +100,7 @@ Reglas comunes:
 - **Hacer**: `components/ventas/cruce-sol.tsx` y `lib/cruce-ventas.ts`; prop `prellenado` en `AgregarVenta` sin cambiar su comportamiento sin ella; tarjeta en la página; tras agregar recarga cruce, grilla y correlatividad.
 - **Hecho cuando**: pruebas de T6 verdes; `ventas.estatico`, `diseno.estatico` y pruebas de ventas existentes verdes sin modificarlas; typecheck y lint OK.
 
-## T13 · [ ] Casos HU-40 (tester · sonnet · ∥ T12 · dep T11) — requiere aprobación del usuario
+## T13 · [x] Casos HU-40 (tester · sonnet · ∥ T12 · dep T11) — requiere aprobación del usuario
 - **Contexto**: `apps/backend/src/aislamiento/hu40-api.int.spec.ts` (casos de ventas ~770–880 y «toda ruta registrada tiene un caso», ~3626), `apps/backend/src/modules/ventas/cruce.controller.ts`.
 - **Hacer**: con la aprobación registrada, agregar 2 casos (`POST` y `GET …/ventas/cruce-sol`) con ids de B desde A, como los de 034; sin tocar otros.
 - **Hecho cuando**: `hu40-api.int.spec.ts` verde en `contapp_035t13`, incluida «toda ruta tiene caso»; commit `test(035): … (aprobado por el usuario)` (CA-6, CA-7).

@@ -780,6 +780,17 @@ async function sinXmlNiTrabajosEnB(c: Contexto): Promise<void> {
   expect(f[0]).toEqual({ xml: 0, obtenciones: 0, trabajosXml: 0 });
 }
 
+/** 035 (T13): las rutas de `cruce-sol` no dejan cruce, emitidos ni trabajo `sol.ventas.cruzar` en los clientes de B. */
+async function sinCruceNiTrabajosEnB(c: Contexto): Promise<void> {
+  const f = await h.sql(
+    `select (select count(*)::int from venta_cruce where cliente_id = any($1::uuid[])) as cruces,
+            (select count(*)::int from venta_cruce_emitido e join venta_cruce x on x.id = e.cruce_id where x.cliente_id = any($1::uuid[])) as emitidos,
+            (select count(*)::int from job_registro where cliente_id = any($1::uuid[]) and tipo = 'sol.ventas.cruzar') as trabajos`,
+    [c.ajeno.clientes],
+  );
+  expect(f[0]).toEqual({ cruces: 0, emitidos: 0, trabajos: 0 });
+}
+
 /**
  * 014 (T10): las 23 rutas de compras. El estudio sale de la sesión y `:clienteId` pasa por `ClienteScopeGuard`: un cliente de B
  * (o un id de otra cosa de B) desde A da 404 antes de leer, escribir o encolar. Las lecturas no devuelven nada de B; las
@@ -3013,6 +3024,28 @@ const CASOS: Caso[] = [
         binario: new TextEncoder().encode('<?xml version="1.0"?><Invoice/>'),
       })),
     extra: sinXmlNiTrabajosEnB,
+  },
+  {
+    // 035 (T13): solicitar el cruce con SOL (`sire.descargar`, 202 `{ trabajoId }` en el estudio propio). Con un cliente de B (o un
+    // id de otra cosa de B) desde A da el mismo 404 antes de encolar: ningún cruce, emitido ni trabajo en B.
+    ruta: "POST /clientes/:clienteId/periodos/:periodo/ventas/cruce-sol",
+    esperado: E404,
+    construir: (c) =>
+      idsDeCliente(c.ajeno).map((id) => ({
+        metodo: "POST" as const,
+        ruta: `/clientes/${id}/periodos/202610/ventas/cruce-sol`,
+      })),
+    extra: sinCruceNiTrabajosEnB,
+  },
+  {
+    // 035 (T13): leer el último cruce (`clientes.ver`, 200 en el estudio propio). Mismo 404 desde otro estudio; no deja efectos en B.
+    ruta: "GET /clientes/:clienteId/periodos/:periodo/ventas/cruce-sol",
+    esperado: E404,
+    construir: (c) =>
+      idsDeCliente(c.ajeno).map((id) => ({
+        ruta: `/clientes/${id}/periodos/202610/ventas/cruce-sol`,
+      })),
+    extra: sinCruceNiTrabajosEnB,
   },
   ...casosCompras(),
   ...casosArchivos(),
