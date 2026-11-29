@@ -82,7 +82,9 @@ export function abrirLimpieza(): LimpiezaCatalogo {
   const sql: LimpiezaCatalogo["sql"] = async (texto, valores) => (await db.pool.query(texto, valores)).rows;
   return {
     ruc: () => {
-      const r = `2033${String(randomInt(0, 10_000_000)).padStart(7, "0")}`;
+      const base = `2033${String(randomInt(0, 1_000_000)).padStart(6, "0")}`;
+      const suma = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2].reduce((a, w, i) => a + w * Number(base[i]), 0);
+      const r = `${base}${(11 - (suma % 11)) % 10}`;
       rucs.add(r);
       return r;
     },

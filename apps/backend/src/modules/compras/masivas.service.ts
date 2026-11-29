@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
   aplicarMasiva,
+  confirmarCorreccion,
   leerHallazgosVigentes,
   type Alcance,
   type ContappDb,
@@ -113,6 +114,10 @@ export class MasivasComprasService {
           xmlSimuladoEnReglas: entorno.xmlSimuladoEnReglas,
           reglasApagadas: entorno.reglasApagadas,
           ...(entorno.gastos === undefined ? {} : { gastos: entorno.gastos }),
+          marcas: entorno.marcas,
+          alAceptarMover: async (compra, senal) => {
+            await confirmarCorreccion(tx, { compraId: compra, senal });
+          },
           enMasa: true,
           regla,
           confirmar: false,
