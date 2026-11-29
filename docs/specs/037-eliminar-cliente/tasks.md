@@ -12,7 +12,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T4  | Pruebas del worker `cliente.purgar` (rojo) | tester | sonnet | T1 ∥ T3, T5, T6 | ✓ | — | [ ] |
 | T5  | Pruebas HTTP de `/clientes/:id/eliminacion` y del 409 en plazo (rojo) | tester | sonnet | T1 ∥ T3, T4, T6 | ✓ | — | [ ] |
 | T6  | Pruebas de componentes: modal, banner, Historial, campanas (rojo) | tester | sonnet | T1 ∥ T3–T5 | ✓ | — | [ ] |
-| T7  | Contratos `shared`, `storage`, `queue` | backend | sonnet | T1 ∥ T8 | ✓ | — | [ ] |
+| T7  | Contratos `shared`, `storage`, `queue` | backend | sonnet | T1 ∥ T8 | ✓ | — | [x] |
 | T8  | Migración 0095 (1): rol `contapp_purgador`, grants, políticas, triggers, tabla, CHECK | backend | opus | T2 ∥ T7 | ✓ | — | [ ] |
 | T9  | Migración 0095 (2): funciones, `interno.cliente_purgar`, anonimización, retención; drizzle y repositorios | backend | opus | T3, T8 | ✓ | — | [ ] |
 | T10 | Worker: procesador `cliente.purgar` | backend | sonnet | T4, T7, T9 ∥ T11, T12 | ✓ | — | [ ] |
@@ -79,7 +79,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: nuevos `components/clientes/{eliminar-cliente,banner-eliminacion}.spec.tsx`, `app/(app)/clientes/[clienteId]/page.eliminacion.spec.tsx` y `components/notificaciones/cliente-eliminacion.spec.tsx`: solo el Dueño ve «Eliminar definitivamente» (archivado); modal deshabilitado hasta escribir el RUC exacto, 422 mostrado; banner con fecha y «Cancelar» (solo Dueño); fila `{"anonimizado": true}` y «Cliente eliminado» en el Historial; 3 fases de campana; `<script>` como texto. Mocks con el contrato real de `plan.md#contratos`.
 - **Hecho cuando**: nuevas en rojo por ausencia; pruebas existentes de `clientes/` y de notificaciones verdes (CA-7 UI, CA-12).
 
-## T7 · [ ] Contratos (backend · sonnet · TDD · ∥ T8 · dep T1)
+## T7 · [x] Contratos (backend · sonnet · TDD · ∥ T8 · dep T1)
 - **Contexto**: pruebas de T1, `plan.md#contratos` (Shared, Storage, Cola), `packages/shared/src/{clientes,auditoria,notificaciones}/*.ts` (no spec), `packages/storage/src/{puerto,local,mock,ruta,index}.ts`, `packages/queue/src/worker/index.ts`, `packages/storage/vitest.config.mts`.
 - **Hacer**: DTOs y `ClienteDto.eliminacion?`; 2 acciones; tipo `cliente_eliminacion`; `StoragePurga`, `prefijosCliente`, `crearStoragePurga`; `cliente.purgar` y `programarPurgaClientes`.
 - **Hecho cuando**: T1 verde; suites de `shared`, `storage`, `queue`; `pnpm cobertura:storage` ≥ 90 % por archivo; typecheck y lint OK (CA-5).

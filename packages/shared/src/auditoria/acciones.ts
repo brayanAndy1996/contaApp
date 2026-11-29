@@ -86,6 +86,10 @@ export const ACCIONES_AUDITORIA = [
   // y `auth.plan_editar` (en cada estudio suscrito al plan); actor = usuario de plataforma; datos solo ids y códigos de plan.
   "plataforma.suscripcion_asignada",
   "plataforma.plan_editado",
+  // Spec 037: eliminación de clientes. Las registran `cliente_eliminacion_solicitar` y `cliente_eliminacion_cancelar` (`datos = {purgaEn}`);
+  // `cliente.eliminado` (R1) queda como la huella de la purga.
+  "cliente.eliminacion_solicitada",
+  "cliente.eliminacion_cancelada",
 ] as const;
 
 export type AccionAuditoria = (typeof ACCIONES_AUDITORIA)[number];

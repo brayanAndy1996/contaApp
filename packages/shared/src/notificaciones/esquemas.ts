@@ -4,7 +4,7 @@ import { CATEGORIAS_CRITICAS_BUZON } from "../buzon/esquemas.js";
 
 // Spec 017 (D-8, D-11, D-12; P-3, P-5; CA-12). Notificaciones y aviso en vivo. Los `params` son códigos y números,
 // discriminados por `tipo` y estrictos: nunca viaja un secreto, un RUC ni una razón social dentro de ellos.
-export const TIPOS_NOTIFICACION = ["credencial_invalida", "trabajo_terminado", "plan_limite", "buzon_critico"] as const;
+export const TIPOS_NOTIFICACION = ["credencial_invalida", "trabajo_terminado", "plan_limite", "buzon_critico", "cliente_eliminacion"] as const;
 export type TipoNotificacion = (typeof TIPOS_NOTIFICACION)[number];
 
 const fechaIso = z.iso.datetime();
@@ -26,6 +26,12 @@ const paramsPlanLimite = z.strictObject({
 // Spec 023 (D-7, D-10): solo código de categoría crítica e id del mensaje; nunca asunto, RUC ni remitente.
 const paramsBuzonCritico = z.strictObject({ categoria: z.enum(CATEGORIAS_CRITICAS_BUZON), mensajeId: z.uuid() });
 
+// Spec 037 (D-7): solo la fase y la fecha de la purga; la de `completada` va sin cliente ni RUC.
+const paramsClienteEliminacion = z.strictObject({
+  fase: z.enum(["solicitada", "cancelada", "completada"]),
+  purgaEn: fechaIso.optional(),
+});
+
 const baseNotificacion = z.object({
   id: z.uuid(),
   creadaEn: fechaIso,
@@ -39,6 +45,7 @@ export const notificacionSchema = z.discriminatedUnion("tipo", [
   baseNotificacion.extend({ tipo: z.literal("trabajo_terminado"), params: paramsTrabajoTerminado }),
   baseNotificacion.extend({ tipo: z.literal("plan_limite"), params: paramsPlanLimite }),
   baseNotificacion.extend({ tipo: z.literal("buzon_critico"), params: paramsBuzonCritico }),
+  baseNotificacion.extend({ tipo: z.literal("cliente_eliminacion"), params: paramsClienteEliminacion }),
 ]);
 export type Notificacion = z.infer<typeof notificacionSchema>;
 

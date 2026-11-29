@@ -178,12 +178,16 @@ export const payloadSistemaSchema = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("buzon.programar") }).strict(),
   // Spec 028 (R-5): tick del ciclo de correo; solo pide el ciclo, la hora del resumen la decide la BD.
   z.object({ tipo: z.literal("correo.programar") }).strict(),
+  // Spec 037 (D-3): purga diaria de clientes eliminados; sin tenant ni cliente: el worker descubre qué purgar en la BD.
+  z.object({ tipo: z.literal("cliente.purgar") }).strict(),
 ]);
 export type PayloadSistema = z.infer<typeof payloadSistemaSchema>;
 
 /** Purga diaria a las 03:30 de Lima (CA-13). */
 export const PURGA_PATRON = "30 3 * * *";
 export const PURGA_TZ = "America/Lima";
+/** Purga diaria de clientes eliminados a las 04:10 de Lima (spec 037). */
+export const PURGA_CLIENTES_PATRON = "10 4 * * *";
 /** Tick del programador del buzón: cada minuto (spec 023, D-5). */
 export const BUZON_TICK_MS = 60_000;
 /** Tick del ciclo de correo: cada minuto (spec 028, R-5). */
@@ -203,6 +207,8 @@ export interface ColaSistema {
   programarBuzon(): Promise<void>;
   /** Registra (idempotente, id fijo) `correo.programar` como repetible cada 60 s: N workers dejan UN repetible. */
   programarCorreo(): Promise<void>;
+  /** Registra (idempotente, id fijo) `cliente.purgar` como repetible diario 04:10 Lima: N workers dejan UN repetible (spec 037). */
+  programarPurgaClientes(): Promise<void>;
   cerrar(): Promise<void>;
 }
 
@@ -247,6 +253,17 @@ export function crearColaSistema(o: OpcionesColas): ColaSistema {
         {
           name: "correo.programar",
           data: { tipo: "correo.programar" },
+          opts: OPCIONES_JOB_SISTEMA,
+        },
+      );
+    },
+    programarPurgaClientes: async () => {
+      await cola().upsertJobScheduler(
+        "cliente.purgar",
+        { pattern: PURGA_CLIENTES_PATRON, tz: PURGA_TZ },
+        {
+          name: "cliente.purgar",
+          data: { tipo: "cliente.purgar" },
           opts: OPCIONES_JOB_SISTEMA,
         },
       );

@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { lstat, mkdir, open, realpath, rename, unlink } from "node:fs/promises";
+import { lstat, mkdir, open, readdir, realpath, rename, rmdir, unlink } from "node:fs/promises";
 import { basename, dirname, join, sep } from "node:path";
 import { ArchivoNoEncontradoError, RutaStorageError, StorageIOError } from "./errores.js";
 import type { StorageProvider } from "./puerto.js";
-import { validarRuta } from "./ruta.js";
+import type { StoragePurga } from "./purga.js";
+import { validarPrefijoCliente, validarRuta } from "./ruta.js";
 
 function codigoFs(e: unknown): string | undefined {
   return typeof e === "object" && e !== null && "code" in e
@@ -31,7 +32,7 @@ function sanear(e: unknown): Error {
  * `realpath` en cada acceso: una ruta cuya resolución real sale de la raíz (enlace simbólico) se rechaza.
  * Ningún error incluye rutas ni contenido.
  */
-export class LocalStorage implements StorageProvider {
+export class LocalStorage implements StorageProvider, StoragePurga {
   constructor(readonly raiz: string = "./storage") {}
 
   async guardar(ruta: string, bytes: Uint8Array): Promise<void> {
@@ -108,6 +109,59 @@ export class LocalStorage implements StorageProvider {
     } catch (e) {
       throw sanear(e);
     }
+  }
+
+  /**
+   * Borra todo bajo `{area}/{tenant}/{cliente}/` sin seguir enlaces simbólicos: cada tramo se comprueba con `lstat` y un enlace
+   * (en el prefijo o dentro de él) nunca se atraviesa; los de dentro se quitan como enlace, sin tocar su destino.
+   */
+  async eliminarPrefijo(prefijo: string): Promise<number> {
+    try {
+      validarPrefijoCliente(prefijo);
+      let dir: string;
+      try {
+        dir = await realpath(this.raiz);
+      } catch (e) {
+        if (esAusente(e)) return 0;
+        throw e;
+      }
+      for (const parte of prefijo.split("/").filter((p) => p !== "")) {
+        dir = join(dir, parte);
+        const st = await lstat(dir).catch((e: unknown) => {
+          if (esAusente(e)) return null;
+          throw e;
+        });
+        if (st === null) return 0;
+        if (st.isSymbolicLink() || !st.isDirectory()) throw new RutaStorageError();
+      }
+      const n = await this.vaciar(dir);
+      await rmdir(dir).catch(() => undefined);
+      return n;
+    } catch (e) {
+      throw sanear(e);
+    }
+  }
+
+  /** Borra el contenido de `dir` (ya verificado, no enlace); subcarpetas reales se vacían, los enlaces se quitan sin seguirlos. */
+  private async vaciar(dir: string): Promise<number> {
+    let n = 0;
+    const entradas = await readdir(dir, { withFileTypes: true }).catch((e: unknown) => {
+      if (esAusente(e)) return [];
+      throw e;
+    });
+    for (const entrada of entradas) {
+      const ruta = join(dir, entrada.name);
+      if (entrada.isDirectory()) {
+        n += await this.vaciar(ruta);
+        await rmdir(ruta).catch(() => undefined);
+      } else {
+        await unlink(ruta).catch((e: unknown) => {
+          if (!esAusente(e)) throw e;
+        });
+        n += 1;
+      }
+    }
+    return n;
   }
 
   private async baseExistente(): Promise<string> {

@@ -58,6 +58,14 @@ export interface ClienteDto {
   credenciales: { sol: EstadoCredencial; sire_api: EstadoCredencial };
   /** Spec 024 (D-9): solo con `buzon.ver`. */
   buzon?: IndicadorBuzon;
+  /** Spec 037: solo si hay una eliminación pendiente; ausente si no. */
+  eliminacion?: EliminacionClienteDto;
+}
+
+/** Spec 037: eliminación pendiente de un cliente archivado (fechas ISO; `purgaEn` = `solicitadaEn` + 7 días). */
+export interface EliminacionClienteDto {
+  solicitadaEn: string;
+  purgaEn: string;
 }
 
 const RAZON_SOCIAL_MAX = 200;

@@ -3,8 +3,10 @@ import { ConfiguracionStorageError } from "./errores.js";
 import { LocalStorage } from "./local.js";
 import { MockStorage } from "./mock.js";
 import type { StorageProvider } from "./puerto.js";
+import type { StoragePurga } from "./purga.js";
 
 export type { StorageProvider } from "./puerto.js";
+export type { StoragePurga } from "./purga.js";
 export {
   ArchivoAlteradoError,
   ArchivoNoEncontradoError,
@@ -12,7 +14,7 @@ export {
   RutaStorageError,
   StorageIOError,
 } from "./errores.js";
-export { rutaArchivo, rutaBuzon, rutaXml, validarRuta } from "./ruta.js";
+export { rutaArchivo, rutaBuzon, rutaXml, validarRuta, prefijosCliente } from "./ruta.js";
 export { leerVerificado, sha256Hex } from "./hash.js";
 export { MockStorage } from "./mock.js";
 export { LocalStorage } from "./local.js";
@@ -48,4 +50,12 @@ export function crearStorage(env: Entorno, logger?: LoggerStorage): StorageProvi
     logger?.warn("STORAGE en mock en producción (PERMITIR_ADAPTADORES_MOCK=1)");
   }
   return new MockStorage();
+}
+
+/**
+ * Puerto de purga del entorno (spec 037): misma elección y mismas guardas que `crearStorage` (`STORAGE`, `STORAGE_DIR`).
+ * Con `STORAGE=mock` es un `MockStorage` nuevo (vacío): solo sirve a las pruebas; en producción hay que usar `local`.
+ */
+export function crearStoragePurga(env: Entorno, logger?: LoggerStorage): StoragePurga {
+  return crearStorage(env, logger) as StorageProvider & StoragePurga;
 }
