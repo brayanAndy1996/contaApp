@@ -14,7 +14,7 @@ Nivel B (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para B: pr
 | T6  | Pruebas de componentes: tarjeta y prellenado (rojo) | tester | sonnet | T1 ∥ T4, T5, T7–T9 | ✓ | — | [x] |
 | T7  | Puerto, mock y fixture; cola; `shared`; acciones | backend | sonnet | T1 ∥ T8, T9 | ✓ | — | [x] |
 | T8  | Dominio `packages/domain/src/cruce-ventas/` | backend | sonnet | T2 ∥ T7, T9 | ✓ | — | [x] |
-| T9  | Migración 0089, esquema drizzle y `packages/db/src/ventas/cruce.ts` | backend | opus | T3 ∥ T7, T8 | ✓ | — | [ ] |
+| T9  | Migración 0089, esquema drizzle y `packages/db/src/ventas/cruce.ts` | backend | opus | T3 ∥ T7, T8 | ✓ | — | [[x] |
 | T10 | Worker: procesador `sol.ventas.cruzar` | backend | sonnet | T4, T7, T9 ∥ T11, T12 | ✓ | — | [ ] |
 | T11 | Backend: rutas `cruce-sol` | backend | sonnet | T5, T7, T8, T9 ∥ T10, T12 | ✓ | — | [ ] |
 | T12 | Frontend: tarjeta «Cruce con SOL», «Agregar» prellenado, anulados | frontend | sonnet | T6, T7 ∥ T10, T11 | ✓ | — | [ ] |
@@ -79,10 +79,11 @@ Reglas comunes:
 - **Hacer**: `packages/domain/src/cruce-ventas/{cruce,index}.ts` puro (sin IO) y export; nada más exportado sin anotarlo.
 - **Hecho cuando**: `cruce.spec.ts` y `ronda2b.adv.spec.ts` verdes; suite de `domain`, typecheck y lint OK (CA-3).
 
-## T9 · [ ] Migración y repositorio (backend · opus · TDD · ∥ T7, T8 · dep T3)
+## T9 · [x] Migración y repositorio (backend · opus · TDD · ∥ T7, T8 · dep T3)
 - **Contexto**: `plan.md#contratos` (BD), pruebas de T3, `packages/db/migrations/{0065_prorrata_tablas,0066_prorrata_funciones,0082_roles_propios}.sql`, `packages/db/migrations/meta/_journal.json`, `packages/db/src/schema/{ventas,auditoria}.ts`, `packages/db/src/prorrata/declaraciones.ts`, `packages/db/src/index.ts`.
 - **Hacer**: confirmar que 0089 está libre (`ls` + diario); `0089_venta_cruce.sql` repetible (tablas, RLS, grants, función, CHECK de auditoría), diario y snapshot; drizzle; `packages/db/src/ventas/cruce.ts` (`registrarCruce`, `leerUltimoCruce`) y export. Medir 20 000 filas y anotar el tiempo.
 - **Hecho cuando**: pruebas de T3 verdes en `contapp_035t9`; `db:migrate` ×2 sin cambios; suites de `db` y aislamiento verdes salvo ajenas ya aprobadas (CA-4, CA-7).
+- **Nota (T9)**: 20 000 emitidos en ~0,8 s (20 001 rechazados en ~0,25 s) en `contapp_035t9`. Exportados `ventaCruce`, `ventaCruceEmitido`, `registrarCruce`, `leerUltimoCruce`, `TOPE_EMITIDOS_CRUCE` y los tipos `EmitidoNuevo`, `CruceLeido`, `RegistrarCruceEntrada`.
 
 ## T10 · [ ] Worker (backend · sonnet · TDD · ∥ T11, T12 · dep T4, T7, T9)
 - **Contexto**: pruebas de T4, `apps/worker/src/trabajos/procesadores/{obtener-declaraciones,credencial-sol}.ts`, `apps/worker/src/trabajos/iniciar.ts`, `packages/db/src/ventas/cruce.ts`.

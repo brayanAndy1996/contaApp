@@ -81,6 +81,10 @@ export const ACCIONES_AUDITORIA_BD = [
   "rol.creado",
   "rol.editado",
   "rol.eliminado",
+  // Spec 035 (0089): cruce de ventas con los emitidos en SOL. Solicitado por el backend (actor usuario); ejecutado por
+  // `venta_cruce_registrar` (actor trabajo; datos solo conteos).
+  "ventas.cruce_solicitado",
+  "ventas.cruce_ejecutado",
 ] as const;
 
 const lista = (valores: readonly string[]) => sql.raw(valores.map((v) => `'${v}'`).join(", "));

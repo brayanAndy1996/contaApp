@@ -624,6 +624,13 @@
       "when": 1795755374490,
       "tag": "0088_auditoria_consulta",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1795920620221,
+      "tag": "0089_venta_cruce",
+      "breakpoints": true
     }
   ]
 }

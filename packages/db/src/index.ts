@@ -277,6 +277,11 @@ export { venta, ventaExclusion, ventaPeriodo, ventaSaltoJustificado } from "./sc
 export { fijarEstadoPeriodoVentas, leerEstadoPeriodoVentas } from "./ventas/periodo";
 export { exclusionVigente, excluirVenta, restaurarVenta } from "./ventas/exclusion";
 export { leerExcluidasVentas, leerFilasReemplazoVentas } from "./ventas/filas-reemplazo";
+// Spec 035: cruce de ventas con los emitidos en SOL (tablas solo de inserción y función acotada de 0089). Registrar con la `tx` del
+// worker; leer el último cruce con la del backend.
+export { ventaCruce, ventaCruceEmitido } from "./schema/ventas";
+export { leerUltimoCruce, registrarCruce, TOPE_EMITIDOS_CRUCE } from "./ventas/cruce";
+export type { CruceLeido, EmitidoNuevo, RegistrarCruceEntrada } from "./ventas/cruce";
 // Spec 014: repositorios de compras (versiones inmutables con compare-and-set, operaciones con deshacer y rehacer, estado del
 // periodo y lecturas del persistidor y de 012b; `evaluar`, `transformar` y `aFila` se inyectan porque este paquete no depende de
 // `domain`) y las tablas de drizzle (versiones, operaciones, hallazgos y estado del periodo).
