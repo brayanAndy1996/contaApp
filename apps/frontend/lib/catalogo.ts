@@ -239,13 +239,14 @@ export function textoDeCambio(valores: Record<string, unknown> | null): string {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Llamadas (respuestas `{items: […]}`)
+// Llamadas (el backend responde `{proveedores}`, `{senales}` y, en el historial, `{items}`)
 // ---------------------------------------------------------------------------------------------
 
-function esquemaItems<T>(esquema: Esquema<T>): Esquema<T[]> {
+/** Lista envuelta en la clave que usa el backend para cada endpoint (`proveedores`, `senales` o `items`). */
+function esquemaLista<T>(clave: "proveedores" | "senales" | "items", esquema: Esquema<T>): Esquema<T[]> {
   return {
     safeParse(valor) {
-      const items = (valor as { items?: unknown } | null)?.items;
+      const items = (valor as Record<string, unknown> | null)?.[clave];
       if (!Array.isArray(items)) return { success: false };
       const datos: T[] = [];
       for (const elemento of items as unknown[]) {
@@ -267,13 +268,13 @@ const rutaProveedor = (ruc: string): string => `${BASE}/${encodeURIComponent(ruc
 export const leerCatalogo = (busqueda?: string) =>
   llamar(
     busqueda === undefined || busqueda === "" ? BASE : `${BASE}?busqueda=${encodeURIComponent(busqueda)}`,
-    esquemaItems(proveedorGlobalDtoSchema),
+    esquemaLista("proveedores", proveedorGlobalDtoSchema),
   );
 
-export const leerSenales = () => llamar(`${BASE}/senales`, esquemaItems(senalCatalogoDtoSchema));
+export const leerSenales = () => llamar(`${BASE}/senales`, esquemaLista("senales", senalCatalogoDtoSchema));
 
 export const leerHistorialProveedor = (ruc: string) =>
-  llamar(`${rutaProveedor(ruc)}/historial`, esquemaItems(historialCatalogoDtoSchema));
+  llamar(`${rutaProveedor(ruc)}/historial`, esquemaLista("items", historialCatalogoDtoSchema));
 
 export const agregarProveedor = (cuerpo: CrearProveedorGlobal) =>
   llamar<undefined>(BASE, null, { method: "POST", body: cuerpo });
