@@ -19,7 +19,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | T11 | Worker: marcas en descarga, reevaluar, XML y archivo | backend | sonnet | T4, T8, T10 ∥ T12, T13 | ✓ | — | [x] |
 | T12 | Backend: rutas del catálogo, marcas y confirmación al aceptar | backend | sonnet | T5, T7, T8, T10 ∥ T11, T13 | ✓ | — | [x] |
 | T13 | Frontend: catálogo, historial, señales, chip R-ICB | frontend | sonnet | T6, T7 ∥ T11, T12 | ✓ | — | [x] |
-| T14 | Casos HU-40 de `/plataforma/catalogo*` (**requiere aprobación del usuario**) | tester | sonnet | T12 ∥ T13, T15 | — | — | [ ] |
+| T14 | Casos HU-40 de `/plataforma/catalogo*` (**requiere aprobación del usuario**) | tester | sonnet | T12 ∥ T13, T15 | — | — | [x] |
 | T15 | E2E: marcar RUC → hallazgo en la descarga siguiente | tester | sonnet | T11, T12, T13 | — | — | [x] |
 | T16 | Ronda adversarial 1 (~15 pruebas) | adversario | opus | T11, T12, T13 ∥ T14, T15 | — | ✓ | [x] |
 | T17 | Corregir ronda 1 | backend / frontend | según archivo | T16 | — | ✓ | [x] |
@@ -116,7 +116,7 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hacer**: `admin/catalogo/page.tsx`, `components/plataforma/catalogo-*.tsx`, `lib/catalogo.ts`, enlace en `admin/page.tsx`; chip R-ICB y textos en `reglas-motor.tsx`.
 - **Hecho cuando**: T6 verde; `diseno.estatico` y pruebas existentes verdes salvo las aprobadas; typecheck y lint OK (CA-9).
 
-## T14 · [ ] Casos HU-40 (tester · sonnet · ∥ T13, T15 · dep T12) — requiere aprobación del usuario
+## T14 · [x] Casos HU-40 (tester · sonnet · ∥ T13, T15 · dep T12) — requiere aprobación del usuario
 - **Contexto**: `apps/backend/src/aislamiento/hu40-api.int.spec.ts` (casos `/plataforma/diccionario*` ~1941 y «toda ruta tiene caso»), `modules/plataforma/catalogo.controller.ts`.
 - **Hacer**: con la aprobación registrada, 5 casos (`GET`, `POST`, `PUT :ruc`, `GET :ruc/historial`, `GET senales`): 403 a usuarios de estudio; tablas intactas.
 - **Hecho cuando**: `hu40-api.int.spec.ts` verde en `contapp_033t14`; commit `test(033): … (aprobado por el usuario)` (CA-6).

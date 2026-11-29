@@ -567,7 +567,7 @@ describe("D15 · auth.limite_consumir('registro_confirmar_ip') y el CHECK de tip
 // Ajuste de 030 (T6, migracion 0082): suma `auth.totp_activo` (FUNCIONES_AUTH_ROLES): 46 + 1 = 47.
 describe("Ajustes de soporte (T13a): FUNCIONES_AUTH (28 de 006 + 4 de 027 + 1 de 028 + 13 de 029 + 1 de 030) y 0025 no agrega sobrecargas", () => {
   it("la lista de pruebas tiene 47 funciones y la BD tiene exactamente esas, una por nombre", async () => {
-    expect(FUNCIONES_AUTH).toHaveLength(47);
+    expect(FUNCIONES_AUTH).toHaveLength(52); // 033: +4 catalogo_* y +1 plataforma_vigente
     const r = await adm(
       `select p.proname, count(*)::int as n from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where n.nspname = 'auth' group by p.proname order by 1`,

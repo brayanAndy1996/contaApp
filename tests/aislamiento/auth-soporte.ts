@@ -132,8 +132,15 @@ export const FUNCIONES_AUTH_CATALOGO = [
   "catalogo_listar",
 ] as const;
 
-/** Spec 029 (U5): la funcion de auth que ejecuta solo contapp_migrator (el operador) y NO contapp_backend. Ajuste de 030: y totp_activo. */
-export const FUNCIONES_AUTH_SOLO_MIGRATOR = ["totp_restablecer", ...FUNCIONES_AUTH_ROLES] as const;
+/**
+ * Spec 033 (migracion 0093; aprobado por el usuario 2026-11-29): `auth.plataforma_vigente(bytea)` valida que la sesion sea de un
+ * super-admin vigente. Dueño contapp_auth y EXECUTE solo contapp_migrator (no contapp_backend); NO es de FUNCIONES_AUTH_CATALOGO.
+ * FUNCIONES_AUTH = 51 + 1 = 52.
+ */
+export const FUNCIONES_AUTH_CATALOGO_MIGRATOR = ["plataforma_vigente"] as const;
+
+/** Spec 029 (U5): la funcion de auth que ejecuta solo contapp_migrator (el operador) y NO contapp_backend. Ajuste de 030: y totp_activo; de 033: y plataforma_vigente. */
+export const FUNCIONES_AUTH_SOLO_MIGRATOR = ["totp_restablecer", ...FUNCIONES_AUTH_ROLES, ...FUNCIONES_AUTH_CATALOGO_MIGRATOR] as const;
 
 export const FUNCIONES_AUTH = [
   ...FUNCIONES_AUTH_VIGENTES,
@@ -143,6 +150,7 @@ export const FUNCIONES_AUTH = [
   ...FUNCIONES_AUTH_CUENTA,
   ...FUNCIONES_AUTH_ROLES,
   ...FUNCIONES_AUTH_CATALOGO,
+  ...FUNCIONES_AUTH_CATALOGO_MIGRATOR,
 ] as const;
 
 /** Spec 008: funciones de `auth` que ejecuta contapp_worker (y no contapp_backend). */

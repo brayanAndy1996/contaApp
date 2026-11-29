@@ -1110,7 +1110,7 @@ function casosNotificaciones(): Caso[] {
  * nunca un dato ni un cambio en B; la asistente (sin reglas.gestionar) recibe 403 en toda escritura, antes de mirar el recurso. */
 const NO_ENCONTRADO = { codigo: "no_encontrado" };
 const PERMISO_DENEGADO = { codigo: "permiso_denegado" };
-const CODIGOS_MOTOR = ["R-ISC", "R-MIX", "R-RED", "R-NEW", "R-GP", "R-STD", "R-HIS"]; // 025: R-STD antes de R-HIS
+const CODIGOS_MOTOR = ["R-ISC", "R-ICB", "R-MIX", "R-RED", "R-NEW", "R-GP", "R-STD", "R-HIS"]; // 025: R-STD antes de R-HIS; 033: R-ICB tras R-ISC
 
 /** Pares (cliente, regla) con ids del otro estudio solos y mezclados con los propios; ninguno existe para quien llama. */
 const paresDeRegla = (c: Contexto): [string, string][] => [
@@ -2197,6 +2197,38 @@ function casosGastos(): Caso[] {
       },
     },
     { ruta: "GET /plataforma/diccionario/historial", esperado: todos(403), construir: () => [{ ruta: "/plataforma/diccionario/historial?limite=10" }] },
+    // Catálogo global de proveedores (033): `@SinEstudio` + `@SoloPlataforma`; ningún usuario de estudio llega a las funciones.
+    { ruta: "GET /plataforma/catalogo", esperado: todos(403), construir: () => [{ ruta: "/plataforma/catalogo?busqueda=hu40" }] },
+    {
+      ruta: "POST /plataforma/catalogo",
+      esperado: todos(403),
+      construir: (c) => [
+        {
+          metodo: "POST",
+          ruta: "/plataforma/catalogo",
+          cuerpo: { ruc: "20999999990", razonSocial: `HU40 CATALOGO ${sufijo}`, tenantId: c.ajeno.tenantId },
+        },
+      ],
+      extra: async () => {
+        expect(await h.sql("select 1 from proveedor_global where razon_social like $1", [`HU40 CATALOGO ${sufijo}%`])).toHaveLength(0);
+      },
+    },
+    {
+      ruta: "PUT /plataforma/catalogo/:ruc",
+      esperado: todos(403),
+      construir: (c) => [
+        { metodo: "PUT", ruta: "/plataforma/catalogo/20999999990", cuerpo: { razonSocial: "HU40 AJENO", version: 1, tenantId: c.ajeno.tenantId } },
+      ],
+      extra: async () => {
+        expect(await h.sql("select 1 from proveedor_global where razon_social = 'HU40 AJENO'")).toHaveLength(0);
+      },
+    },
+    {
+      ruta: "GET /plataforma/catalogo/:ruc/historial",
+      esperado: todos(403),
+      construir: () => [{ ruta: "/plataforma/catalogo/20999999990/historial?limite=10" }],
+    },
+    { ruta: "GET /plataforma/catalogo/senales", esperado: todos(403), construir: () => [{ ruta: "/plataforma/catalogo/senales" }] },
   ];
 }
 
