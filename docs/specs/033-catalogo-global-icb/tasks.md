@@ -2,7 +2,7 @@
 
 Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario` · `devops` | modelo `opus` · `sonnet` · `haiku` | `TDD` pruebas primero | `ADV` ronda adversarial | `∥` puede ir en paralelo con las indicadas (no comparten archivos) | estado `[ ]` pendiente · `[~]` en curso · `[x]` hecha
 
-Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pruebas primero (rojo) → implementar (verde) → atacar (ADV) → corregir → verificar → revisión final → cerrar. CA, D y P = `spec.md`; contratos = `plan.md#contratos`. Migraciones **0090–0091**; rondas **0092+**.
+Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pruebas primero (rojo) → implementar (verde) → atacar (ADV) → corregir → verificar → revisión final → cerrar. CA, D y P = `spec.md`; contratos = `plan.md#contratos`. Migraciones **0090–0093**; siguiente libre **0094**.
 
 | #   | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 | --- | ----- | --- | ------ | ---------- | --- | --- | ------ |
@@ -13,7 +13,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | T5  | Pruebas HTTP: `/plataforma/catalogo*`, aceptar → confirmación (rojo) | tester | sonnet | T1 ∥ T4, T6 | ✓ | — | [x] |
 | T6  | Pruebas de componentes: catálogo, señales, chip R-ICB (rojo) | tester | sonnet | T1 ∥ T4, T5 | ✓ | — | [x] |
 | T7  | Contratos `shared` | backend | sonnet | T1 ∥ T8, T9 | ✓ | — | [x] |
-| T8  | Dominio: R-ICB, `ORDEN_REGLAS`, marcas en evaluar/aceptar | backend | sonnet | T2 ∥ T7, T9 | ✓ | — | [ ] |
+| T8  | Dominio: R-ICB, `ORDEN_REGLAS`, marcas en evaluar/aceptar | backend | sonnet | T2 ∥ T7, T9 | ✓ | — | [x] |
 | T9  | Migración 0090 (tablas, CHECK, `correccion_confirmar`) y drizzle | backend | opus | T3 ∥ T7, T8 | ✓ | — | [x] |
 | T10 | Migración 0091 (funciones de plataforma y `catalogo_senales`) y repositorios | backend | opus | T9 | ✓ | — | [x] |
 | T11 | Worker: marcas en descarga, reevaluar, XML y archivo | backend | sonnet | T4, T8, T10 ∥ T12, T13 | ✓ | — | [x] |
@@ -26,8 +26,8 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | T18 | Ronda adversarial 2 (solo si T16 dejó hallazgos media/alta) | adversario | opus | T17 | — | ✓ | [x] |
 | T19 | Corregir ronda 2 (si hubo T18) | backend / frontend | según archivo | T18 | — | ✓ | [x] |
 | T20 | Verificar CA-1..CA-10 con evidencia; coberturas de CI; `db:migrate` ×2 | tester | sonnet | T14, T15, T17 (T19) | — | — | [x] |
-| T21 | Revisión final contra la spec | arquitecto | opus | T20 | — | — | [ ] |
-| T22 | Cierre: coberturas, `cierre.md`, `ESTADO.md`, commit y push | devops | haiku | T21 | — | — | [ ] |
+| T21 | Revisión final contra la spec | arquitecto | opus | T20 | — | — | [x] |
+| T22 | Cierre: coberturas, `cierre.md`, `ESTADO.md`, commit y push | devops | haiku | T21 | — | — | [x] |
 
 Paralelismo (dentro de una oleada no se comparten archivos):
 - **Oleada 1**: T1 (`packages/shared`) ∥ T2 (`packages/domain`) ∥ T3 (`tests/aislamiento/`, `packages/db/src/catalogo/*.spec.ts`).
@@ -84,7 +84,7 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hacer**: `R-ICB` en las listas; `packages/shared/src/plataforma/catalogo.ts` y export; sin acciones de auditoría nuevas.
 - **Hecho cuando**: T1 verde; suite de `shared`, typecheck y lint OK (CA-4).
 
-## T8 · [ ] Dominio (backend · sonnet · TDD · ∥ T7, T9 · dep T2)
+## T8 · [x] Dominio (backend · sonnet · TDD · ∥ T7, T9 · dep T2)
 - **Contexto**: pruebas de T2, `plan.md#contratos` (Dominio), `packages/domain/src/reglas/{r-isc,tipos,entrada,motor,catalogo,explicaciones}.ts`, `packages/domain/src/compras/{evaluar,aceptar}.ts`.
 - **Hacer**: `reglas/r-icb.ts` puro; `ORDEN_REGLAS` y catálogo con R-ICB; `proveedoresIcbper` opcional validado en `entrada.ts`; opciones de marcas en `crearEvaluarCompras` y `aceptar` (sin marca = `[]`). Nada exportado sin anotarlo.
 - **Hecho cuando**: T2 verde; suite de `domain` (incluidas `*.adv.spec.ts` de 011/021) y lint sin `number` OK (CA-1..CA-3).
@@ -153,12 +153,12 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hecho cuando**: todo verde y tabla al orquestador; CA y archivos < 90 % listados.
 - **Nota**: CA-1..CA-11 cumplidos (`resultados.md`, sección T20); `errores-catalogo.ts` rompía `cobertura:backend` y se cubrió con pruebas nuevas; queda pendiente del usuario `apps/backend/src/modules/archivos/previo-gastos.spec.ts` (027; mock de `leerMarcasProveedores`) además de las rojas de frontend ya conocidas; E2E lo corre el CI del PR.
 
-## T21 · [ ] Revisión final (arquitecto · opus · dep T20)
+## T21 · [x] Revisión final (arquitecto · opus · dep T20)
 - **Contexto**: `spec.md`, `plan.md`, `resultados.md`, diff de 033 (`git diff main...HEAD -- <rutas de 033>`).
 - **Hacer**: cada D y CA contra evidencia; desvíos del plan; pruebas ajenas cambiadas = solo las aprobadas.
 - **Hecho cuando**: veredicto y faltantes al orquestador (≤ 10 líneas).
 
-## T22 · [ ] Cierre (devops · haiku · dep T21)
+## T22 · [x] Cierre (devops · haiku · dep T21)
 - **Contexto**: `docs/specs/_plantilla/cierre.md`, `docs/specs/ESTADO.md` (fila 033, notas [033], [R2] y [siguientes]), `tasks.md`, `resultados.md`.
 - **Hacer**: correr de nuevo `pnpm cobertura:{dominio,reglas,db,backend,worker}` y listar archivos < 90 %; `cierre.md` (P-1..P-5, CA, rondas ADV, aprobaciones de ajenas); ESTADO: 033 «verificada», siguiente migración libre; tareas `[x]`.
 - **Hecho cuando**: coberturas ≥ 90 % por archivo; commit `chore(033): cierre` y push a `claude/keen-hawking-90vup4`; `git status` limpio en rutas de 033.

@@ -13,7 +13,7 @@ El super-admin marca emisores ISC/ICBPER guiado por conteos anónimos; las marca
 - Una función arma `proveedoresIsc`/`proveedoresIcbper` para todo llamador de `evaluarReglas` (D-6).
 - Señales k-anónimas (D-4, D-7; P-2).
 - Pantallas: super-admin (buscar, editar, historial, «Señales» con «Marcar»); estudio: chip R-ICB, origen «catálogo», interruptor del aporte.
-- Migraciones 0090–0091; rondas 0092+ (0093 audita `suscripcion_asignar` y `plan_editar`, H-6).
+- Migraciones 0090–0091; rondas 0092 (H-3..H-5) y 0093 (H-6, H-8, H-10, H-11; audita `suscripcion_asignar` y `plan_editar`).
 
 ## Fuera de alcance
 - Que el estudio vea conteos, catálogo o «destino típico»; promoción automática; N configurable.
@@ -21,8 +21,8 @@ El super-admin marca emisores ISC/ICBPER guiado por conteos anónimos; las marca
 
 ## Decisiones de diseño
 - **D-1** La app lee solo `ruc`, marcas y `activa` de los RUC evaluados, en `withTenant()`.
-- **D-2 R-ICB.** Con XML que respalda (criterio de R-ISC), `dif = xml.icbper − icbper ≠ 0`. Origen: primera de `otrosTributos`, `noGravado` o BI del único destino con BI ≠ 0, con signo de `dif` y |monto| ≥ |dif| → mover `dif` exacto, sin confirmación; si nada cabe, sin sugerencia. Sin XML no dispara, salvo emisor ICBPER marcado con ICBPER = 0: aviso (011 D-2). Va tras R-ISC; lee origen e `icbper` (obsolescencia).
-- **D-3 Catálogo.** Solo RUC 20 (CHECK), razón social opcional (≤ 200, sin control, como 0061), marcas, nota, `activa`, versión (409 `version_cambiada`). Historial: actor, acción, antes, después; sin semilla.
+- **D-2 R-ICB.** Con XML que respalda (criterio de R-ISC), `dif = xml.icbper − icbper ≠ 0`. Origen: primera de `otrosTributos`, `noGravado` o BI del único destino con BI ≠ 0, con signo de `dif` y |monto| ≥ |dif| (la BI cede solo si conserva el gravado del XML más el ISC del XML aún no movido; H-2) → mover `dif` exacto, sin confirmación; si nada cabe, sin sugerencia. Sin XML no dispara, salvo emisor ICBPER marcado con ICBPER = 0: aviso (011 D-2). Va tras R-ISC; lee origen e `icbper` (obsolescencia).
+- **D-3 Catálogo.** Solo RUC 20 (CHECK), razón social opcional (1..200, sin Cc/Cf/Zl/Zp y con algún carácter que no sea espacio ni ignorable; H-4, H-11), marcas, nota (≤ 500, sin Cc/Cf/Zl/Zp; H-3), `activa`, versión (409 `version_cambiada`). Historial: actor, acción, antes, después; sin semilla.
 - **D-4 Conteos.** Función `SECURITY DEFINER` de `contapp_migrator` (sin `BYPASSRLS`), `EXECUTE` solo a `contapp_backend`; revalida sesión, `admin_plataforma` y factor (029). Recorre solo estudios con plan pagado vigente, fijando y restaurando `app.tenant_id` uno a uno (patrón 0049); **ninguna política entre estudios**. Cuenta estudios distintos por (RUC, señal); devuelve solo celdas con n ≥ 3 (constante de migración), suprimidas aparte; nunca tenant, cliente, fechas ni nº de confirmaciones; sin ventana ni filtros. Excluye reglas eliminadas (021 P-9) y estudios con aporte apagado, incluido lo previo (sin borrar).
 - **D-6** Rige desde la siguiente evaluación, sin cambiar lo guardado; aceptar sin marca vigente → «revisar de nuevo» (021 H-T25-1).
 - **D-7** Aceptar un `mover` de R-ISC/R-ICB (individual o masivo) con RUC 20 y aporte encendido inserta en `correccion_confirmacion` (estudio, cliente, RUC, señal, compra; única por compra y señal): solo inserción (también para el dueño de la tabla), RLS FORCE, sin montos ni usuario, sin lectura para la app.
