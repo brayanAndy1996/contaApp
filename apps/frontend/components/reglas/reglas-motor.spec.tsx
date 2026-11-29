@@ -65,8 +65,8 @@ describe("<ReglasMotor /> · lista (CA-8, P-8)", () => {
       expect(screen.getAllByText(descripcionDe(codigo), { exact: false }).length).toBeGreaterThan(0);
     }
     expect((await aporte()).getAttribute("aria-checked")).toBe("false");
-    // Siete reglas (025 suma R-STD) + el aporte; ningún interruptor de la prevalidación.
-    expect(screen.getAllByRole("switch")).toHaveLength(8);
+    // Ocho reglas (025 suma R-STD, 033 suma R-ICB) + el aporte; ningún interruptor de la prevalidación.
+    expect(screen.getAllByRole("switch")).toHaveLength(9);
     expect(document.body.textContent).not.toMatch(/prevalidaci[oó]n/i);
     expect(screen.queryByText(R.soloAlcanceGlobal)).toBeNull();
   });
@@ -139,7 +139,7 @@ describe("<ReglasMotor /> · sin rol global (P-8, RF-089)", () => {
 
     await interruptor("R-ISC");
     const todos = screen.getAllByRole("switch") as HTMLInputElement[];
-    expect(todos).toHaveLength(8);
+    expect(todos).toHaveLength(9);
     expect(todos.every((el) => el.disabled || el.getAttribute("aria-disabled") === "true")).toBe(true);
     expect(screen.getByText(R.soloAlcanceGlobal)).toBeTruthy();
 
