@@ -25,6 +25,22 @@ export interface UsoPlanDto {
   usuarios: { usados: number; pendientes: number; limite: number | null };
 }
 
+/**
+ * Fila del listado de estudios del super-admin (spec 036). Sin precios ni datos que
+ * identifiquen clientes o personas (D-6). Fechas en ISO 8601. `limite` es el límite
+ * efectivo de RUCs (plan + extra contratados); `null` si el estudio no tiene suscripción.
+ */
+export interface EstudioPlataformaDto {
+  id: string;
+  nombre: string;
+  plan: { codigo: string; nombre: string } | null;
+  estado: "prueba" | "activa" | null;
+  rucs: { usados: number; limite: number | null; extraContratados: number | null };
+  usuarios: { activos: number; maximo: number | null };
+  ultimoUso: string | null;
+  pruebaVenceEn: string | null;
+}
+
 /** Plan sin identificador: lo que el super-admin envía al crear o reemplazar (activo ya resuelto). */
 export type PlanEntrada = Omit<PlanDto, "id">;
 

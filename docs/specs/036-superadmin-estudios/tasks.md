@@ -6,7 +6,7 @@ Nivel C (spec aprobada en bloque el 2026-11-29; P-1..P-6 = (a)). Flujo 04 §1.3 
 
 | #  | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 | -- | ----- | --- | ------ | ---------- | --- | --- | ------ |
-| T1 | `EstudioPlataformaDto` en `packages/shared` | backend | sonnet | — ∥ T2 | — | — | [ ] |
+| T1 | `EstudioPlataformaDto` en `packages/shared` | backend | sonnet | — ∥ T2 | — | — | [x] |
 | T2 | Migración 0094: `auth.estudios_listar` con conteos, límites, último uso y vencimiento | backend | opus | — ∥ T1 | — | — | [ ] |
 | T3 | Pruebas de BD de la función nueva (aislamiento, `pendiente`) | tester | sonnet | T2 ∥ T4, T5 | — | — | [ ] |
 | T4 | Repositorio, servicio (`limiteEfectivoRucs`) y ruta `GET /plataforma/estudios` | backend | sonnet | T1, T2 ∥ T3, T5 | — | — | [ ] |
@@ -24,7 +24,7 @@ Reglas comunes:
 - **Pruebas ajenas** (de otras specs): solo las listadas abajo como «requiere aprobación del usuario», y solo el literal indicado (claves y objetos de la forma antigua), sin quitar aserciones. Cualquier otra que falle por 036: parar e informar `requiere usuario` con `archivo:línea`.
 - Ninguna columna, log ni respuesta con RUC, razón social, correos, credenciales ni precios (D-6). Toda consulta de negocio en `withTenant()`; esta es de plataforma (`withAuth`), como hoy. Checks: responder solo fallos (`archivo:línea · mensaje`) o «OK» + conteo; suites completas solo en T6.
 
-## T1 · [ ] DTO compartido (backend · sonnet · ∥ T2 · dep —)
+## T1 · [x] DTO compartido (backend · sonnet · ∥ T2 · dep —)
 - **Contexto**: `spec.md` (Alcance, D-2, D-4, D-6), `packages/shared/src/planes/esquemas.ts` (`PlanDto`, `UsoPlanDto`), `packages/shared/src/planes/index.ts`, `apps/backend/src/modules/plataforma/plataforma.service.ts:21-26`.
 - **Hacer**: `EstudioPlataformaDto` en `esquemas.ts`: `{id, nombre, plan: {codigo, nombre}|null, estado: "prueba"|"activa"|null, rucs: {usados: number, limite: number|null, extraContratados: number|null}, usuarios: {activos: number, maximo: number|null}, ultimoUso: string|null, pruebaVenceEn: string|null}` (fechas ISO); exportado desde el índice. Sin runtime, sin pruebas (solo tipo).
 - **Hecho cuando**: `pnpm --filter @contapp/shared build`, typecheck y lint OK (base de CA-6).
