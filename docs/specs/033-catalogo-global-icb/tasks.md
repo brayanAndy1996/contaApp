@@ -9,7 +9,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | T1  | Pruebas de contratos `shared` (códigos, DTOs del catálogo) (rojo) | tester | sonnet | — ∥ T2, T3 | ✓ | — | [x] |
 | T2  | Pruebas de dominio: R-ICB y marcas en el contexto (rojo) | tester | sonnet | — ∥ T1, T3 | ✓ | — | [x] |
 | T3  | Pruebas de BD: tablas, RLS, funciones, k-anonimidad (rojo) | tester | opus | — ∥ T1, T2 | ✓ | — | [x] |
-| T4  | Pruebas del worker: marcas en cada evaluación, logs, rendimiento (rojo) | tester | sonnet | T1 ∥ T5, T6 | ✓ | — | [ ] |
+| T4  | Pruebas del worker: marcas en cada evaluación, logs, rendimiento (rojo) | tester | sonnet | T1 ∥ T5, T6 | ✓ | — | [x] |
 | T5  | Pruebas HTTP: `/plataforma/catalogo*`, aceptar → confirmación (rojo) | tester | sonnet | T1 ∥ T4, T6 | ✓ | — | [ ] |
 | T6  | Pruebas de componentes: catálogo, señales, chip R-ICB (rojo) | tester | sonnet | T1 ∥ T4, T5 | ✓ | — | [x] |
 | T7  | Contratos `shared` | backend | sonnet | T1 ∥ T8, T9 | ✓ | — | [x] |
@@ -64,7 +64,7 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hacer**: nuevos `tests/aislamiento/catalogo-global-{soporte.ts,tablas.spec.ts,plataforma.spec.ts,senales.spec.ts,confirmar.spec.ts}` y `senales.rendimiento.spec.ts` (200 estudios < 2 s): CRUD con 409 por versión e historial; RUC ≠ 20, razón/nota inválidas → 22023; estudio, roles de app y sesión `pendiente` → 42501; CA-5 completo; CA-6 (42501 al leer ambas tablas, `app.tenant_id` igual antes y después, también tras error; `pg_policies` sin políticas entre estudios); CA-7; `packages/db/src/catalogo/*.spec.ts`. **Requiere aprobación del usuario**: `escalada.adv.spec.ts` (FUNCIONES_033: `correccion_confirmar(uuid,text)` y `catalogo_senales(bytea)` → `contapp_backend`; 4 `auth.catalogo_*` en FUNCIONES_AUTH y su conteo) y `catalogo.spec.ts` (proveedor_global e historial como de plataforma; `correccion_confirmacion` con tenant).
 - **Hecho cuando**: en rojo contra `contapp_033t3`; `catalogo.spec.ts` y `escalada` solo fallan por lo nuevo (CA-4..CA-7, CA-10).
 
-## T4 · [ ] Pruebas del worker (tester · sonnet · TDD · ∥ T5, T6 · dep T1)
+## T4 · [x] Pruebas del worker (tester · sonnet · TDD · ∥ T5, T6 · dep T1)
 - **Contexto**: `spec.md` (D-1, D-6, D-8, CA-3, CA-8, CA-10), `apps/worker/src/trabajos/persistidores/{compras,compras-evaluar}.ts`, `procesadores/{reevaluar-periodo,obtener-xml,generar-archivo}.ts`, `apps/worker/src/trabajos/procesadores/reevaluar-periodo.int.spec.ts` (modelo).
 - **Hacer**: nuevos `persistidores/compras-catalogo-033.int.spec.ts` (marca ISC/ICBPER → hallazgo en descarga, reevaluar, XML y archivo; inactiva o RUC ajeno → nada; `proveedor_global` sin tenant leído en `withTenant`), `compras-catalogo.rendimiento.int.spec.ts` (5 000 compras, 10 000 entradas ≤ 1,2×) y canarios de RUC, razón social y montos en logs y `resultado`.
 - **Hecho cuando**: en rojo por ausencia; suite del worker verde salvo lo nuevo (CA-3, CA-8, CA-10).
