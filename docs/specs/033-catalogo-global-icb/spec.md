@@ -5,7 +5,7 @@ Riesgo: **A** (04 §2.1, las 4 sí).
 Cubre: RF-084, RF-087, RF-081, RF-089 · notas [033] y [R2] de `ESTADO.md` · 021 D-3, P-9, P-10.
 
 ## Objetivo
-El super-admin marca proveedores emisores de ISC o ICBPER, guiado por conteos anónimos; las marcas alimentan R-ISC y la nueva R-ICB sin exponer ningún estudio.
+El super-admin marca emisores de ISC o ICBPER guiado por conteos anónimos; las marcas alimentan R-ISC y la nueva R-ICB sin exponer estudios.
 
 ## Alcance
 - **R-ICB** pura en `domain/reglas` (D-2), apagable por estudio.
@@ -53,3 +53,6 @@ k-anonimidad (umbral, celdas pequeñas, encender/apagar el aporte, eliminar regl
 - **P-3** El estudio solo ve marcas (vía R-ISC/R-ICB).
 - **P-4** Solo cuentan estudios con plan pagado vigente (anti-Sybil).
 - **P-5** Apagar el aporte retira lo previo del conteo (sin borrar).
+
+## Límites aceptados (2026-11-29)
+- **H-1** (adversarial 1): el super-admin puede romper k = 3 con `auth.suscripcion_asignar` (pasar un estudio a gratuito y comparar conteos, o dar plan con precio sin cobro a 2 estudios). Aceptado: es el operador de confianza (ya asigna planes y ve todos los estudios); el cambio de plan queda auditado y P-4 sigue frenando estudios falsos de terceros.
