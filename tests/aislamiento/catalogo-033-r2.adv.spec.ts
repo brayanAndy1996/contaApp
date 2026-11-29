@@ -96,24 +96,47 @@ describe("T18 · premisas del límite aceptado H-1 (spec «Límites aceptados»)
     });
   });
 
-  it("H-7: una sesión `pendiente` del super-admin (sin segundo factor) no ejecuta suscripcion_asignar ni plan_editar en la BD, como las auth.catalogo_* y catalogo_senales", async () => {
+  // CARACTERIZACIÓN de un límite ACEPTADO (no es un fallo abierto): spec 033 «Límites aceptados (2026-11-29)», H-7, y la nota [029]
+  // de docs/specs/ESTADO.md («las funciones previas a 029 (plan, …, suscripcion_asignar, …) aceptan una sesión pendiente; el guard
+  // HTTP las cubre»). Documenta el comportamiento actual: en la BD la sesión `pendiente` pasa por las dos palancas de H-1 (y queda
+  // auditada con su actor, CA-11), mientras las de 033 la rechazan. Si alguien cierra (o amplía) el límite, esta prueba se pone en
+  // rojo a propósito: actualizar antes la spec (Límites aceptados) y la nota [029].
+  it("H-7 (límite aceptado, spec «Límites aceptados» y [029]): la sesión `pendiente` del super-admin pasa por suscripcion_asignar y plan_editar en la BD (auditada), pero no por catalogo_* ni catalogo_senales", async () => {
     const x = await ec.estudioCon({ precio: "69.00" });
     const planX = await ec.planDe("69.00");
     const gratis = await ec.planDe("0.00");
     const p = await ec.administrador("pendiente");
-    const r: Record<string, string> = {};
-    r.asignar = cod(await llamar(app, SQL_ASIGNAR, [p.token, x, gratis], { revertir: true }));
-    r.plan_editar = cod(await llamar(app, SQL_PLAN_EDITAR, await editarPlanArgs(p.token, planX, "0.00"), { revertir: true }));
+    const r: Record<string, string | number> = {};
+    // Las dos palancas en una transacción siempre revertida; las filas de auditoría se cuentan dentro de ella.
+    const c = await admin.connect();
+    try {
+      await c.query("BEGIN");
+      await c.query("SET LOCAL ROLE contapp_backend");
+      r.asignar = cod(await enSavepoint(c, SQL_ASIGNAR, [p.token, x, gratis]));
+      r.plan_editar = cod(await enSavepoint(c, SQL_PLAN_EDITAR, await editarPlanArgs(p.token, gratis, "0.00")));
+      await c.query("RESET ROLE");
+      const a = await c.query(
+        "select accion, count(*)::int as n from auditoria where usuario_id = $1 and tenant_id = $2 group by accion order by accion",
+        [p.id, x],
+      );
+      for (const f of a.rows) r[`auditada.${f.accion}`] = f.n;
+    } finally {
+      await c.query("ROLLBACK").catch(() => undefined);
+      c.release();
+    }
     r.senales = cod(await llamar(app, SQL.senales, [p.token], { revertir: true }));
     r.crear = cod(await llamar(app, SQL.crear, [p.token, ec.rucNuevo(), null, true, false, null], { revertir: true }));
     r.listar = cod(await llamar(app, SQL.listar, [p.token, null, 10], { revertir: true }));
-    expect(r, "0080 (CA-2 de 029) dejó plataforma_yo sin `pendiente`; las palancas de H-1 siguen aceptándola").toEqual({
-      asignar: "42501",
-      plan_editar: "42501",
+    expect(r, "límite aceptado H-7 / [029]: si cambia, actualizar spec 033 «Límites aceptados» y ESTADO.md [029]").toEqual({
+      asignar: "ok",
+      plan_editar: "ok",
+      "auditada.plataforma.suscripcion_asignada": 1,
+      "auditada.plataforma.plan_editado": 1,
       senales: "42501",
       crear: "42501",
       listar: "42501",
     });
+    expect((await admin.query("select plan_id from suscripcion where tenant_id = $1", [x])).rows[0].plan_id, "todo se revirtió").toBe(planX);
   });
 });
 
@@ -160,19 +183,27 @@ describe("T18 · solo inserción de correccion_confirmacion (D-7) y del historia
 
 // =================================================================================================
 describe("T18 · k-anonimidad y app.tenant_id (D-4, CA-5, CA-6)", () => {
-  it("3 estudios con plan pagado del MISMO dueño no forman una celda k = 3: deja ver la confirmación de una sola persona", async () => {
+  // CARACTERIZACIÓN de un límite ACEPTADO (no es un fallo abierto): spec 033 «Límites aceptados (2026-11-29)», H-9 («cuenta
+  // estudios, no personas: 3 estudios pagados de un dueño dan n = 3 y destapan su propia señal. Aceptado.»). Modelo de la spec: se
+  // cuentan estudios distintos. Documenta el comportamiento actual y se pone en rojo si catalogo_senales pasa a contar personas (o
+  // deja de exigir 3 estudios) sin actualizar antes la spec.
+  it("H-9 (límite aceptado, spec «Límites aceptados»): k = 3 cuenta estudios, no personas: 3 estudios pagados del MISMO dueño forman la celda (n = 3) y 2 no", async () => {
     const dueno = await ec.ea.cuenta();
     const estudios = [await ec.estudioCon(), await ec.estudioCon(), await ec.estudioCon()];
     for (const e of estudios) await ec.ea.membresia(e, dueno.id, "dueno");
     const ruc = ec.rucNuevo();
     await confirman(ruc, "DGNG", estudios);
-    // Control: 3 estudios de dueños distintos sí forman la celda.
+    // El umbral sigue siendo de estudios: 2 estudios del mismo dueño no bastan.
+    const dos = ec.rucNuevo();
+    await confirman(dos, "DGNG", estudios.slice(0, 2));
+    // Control: 3 estudios de dueños distintos forman la celda igual.
     const control = ec.rucNuevo();
     const otros = [await ec.estudioCon(), await ec.estudioCon(), await ec.estudioCon()];
     for (const e of otros) await ec.ea.miembro(e, "dueno");
     await confirman(control, "DGNG", otros);
     expect(await celdas(control), "control").toEqual([`${control}|DGNG|3`]);
-    expect(await celdas(ruc), "k cuenta tenants, no personas: el super-admin ve el dueño (listarEstudios) y lo que confirmó").toEqual([]);
+    expect(await celdas(dos), "2 estudios (un dueño) quedan bajo k = 3").toEqual([]);
+    expect(await celdas(ruc), "límite aceptado H-9: si cambia, actualizar spec 033 «Límites aceptados»").toEqual([`${ruc}|DGNG|3`]);
   });
 
   it("app.tenant_id queda igual tras señales con éxito, con sesión inválida y con un error a mitad del recorrido; la RLS posterior ve solo ese estudio y el orden es fijo", async () => {
@@ -274,5 +305,87 @@ describe("T18 · razón social y nota: contrato de shared frente a auth.catalogo
     }
     expect.soft(divergen, "el formulario y la API (shared) deben decir lo mismo que la BD").toEqual([]);
     expect.soft(invisiblesAceptados, "una razón social sin ningún carácter visible se ve vacía en la pantalla y en el historial").toEqual([]);
+  });
+});
+
+// =================================================================================================
+describe("T20 · CA-11 (H-6): auditoría de suscripcion_asignar y plan_editar (0093)", () => {
+  it("CA-11: fila por estudio con el actor de la sesión (no el app.user_id del llamador), estudio y plan, sin secretos; sesión inválida o de estudio no audita; la fila va en la transacción de la llamada y se revierte con ella; el contexto se restaura", async () => {
+    const planA = await ec.planDe("79.00");
+    const planB = await ec.planDe("89.00");
+    const [x, y] = [await ec.estudioCon({ precio: "79.00" }), await ec.estudioCon({ precio: "79.00" })];
+    const z = await ec.estudioCon({ precio: "89.00" });
+    const ajeno = await ec.ea.cuenta();
+    const codigoDe = async (id: string): Promise<string> => (await admin.query("select codigo from plan where id = $1", [id])).rows[0].codigo;
+    const [codA, codB] = [await codigoDe(planA), await codigoDe(planB)];
+    const auditoria = async (): Promise<any[]> =>
+      (
+        await admin.query(
+          `select tenant_id, accion, actor_tipo, usuario_id, trabajo_id, cliente_id, entidad, entidad_id, datos from auditoria
+            where tenant_id = any($1::uuid[]) and accion in ('plataforma.suscripcion_asignada', 'plataforma.plan_editado')
+            order by accion, tenant_id`,
+          [[x, y, z]],
+        )
+      ).rows;
+    const planDe = async (t: string): Promise<string> => (await admin.query("select plan_id from suscripcion where tenant_id = $1", [t])).rows[0].plan_id;
+
+    // 1) Sesiones que no son de plataforma: 42501 y ninguna fila.
+    const r: Record<string, string> = {};
+    for (const [k, token] of [["invalida", Buffer.alloc(32, 9)], ["estudio", await ec.sesionDeEstudio()]] as const) {
+      r[`${k}.asignar`] = cod(await llamar(app, SQL_ASIGNAR, [token, x, planB]));
+      r[`${k}.plan_editar`] = cod(await llamar(app, SQL_PLAN_EDITAR, await editarPlanArgs(token, planA, "79.00")));
+    }
+    // 2) Fallos y reversiones: la fila no sobrevive a la llamada.
+    r["falla_misma_sentencia"] = cod(await llamar(app, "select s.tenant_id, 1/0 from auth.suscripcion_asignar($1::bytea, $2::uuid, $3::uuid, 0) s", [adm.token, x, planB]));
+    r["revertida"] = cod(await llamar(app, SQL_ASIGNAR, [adm.token, x, planB], { revertir: true }));
+    r["plan_editar_revertida"] = cod(await llamar(app, SQL_PLAN_EDITAR, await editarPlanArgs(adm.token, planA, "79.00"), { revertir: true }));
+    const dup = await editarPlanArgs(adm.token, planA, "79.00");
+    dup[2] = codB; // código de otro plan: falla el UPDATE antes de auditar
+    r["plan_editar_duplicado"] = cod(await llamar(app, SQL_PLAN_EDITAR, dup));
+    expect(r).toEqual({
+      "invalida.asignar": "42501",
+      "invalida.plan_editar": "42501",
+      "estudio.asignar": "42501",
+      "estudio.plan_editar": "42501",
+      falla_misma_sentencia: "22012",
+      revertida: "ok",
+      plan_editar_revertida: "ok",
+      plan_editar_duplicado: "23505",
+    });
+    expect(await auditoria(), "ni sesión ajena ni llamada revertida dejan fila").toEqual([]);
+    expect([await planDe(x), await codigoDe(planA)], "nada cambió").toEqual([planA, codA]);
+
+    // 3) Llamadas válidas en una transacción con app.tenant_id = z y app.user_id = otra cuenta: la fila no se ve fuera antes del COMMIT.
+    const c = await app.connect();
+    const ctx: Record<string, unknown> = {};
+    try {
+      await c.query("BEGIN");
+      await c.query("SET LOCAL ROLE contapp_backend");
+      await c.query("select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", [z, ajeno.id]);
+      ctx.asignar = cod(await enSavepoint(c, SQL_ASIGNAR, [adm.token, x, planB]));
+      ctx.plan_editar = cod(await enSavepoint(c, SQL_PLAN_EDITAR, await editarPlanArgs(adm.token, planB, "89.00")));
+      ctx.tenant = await tenantDeSesion(c);
+      ctx.usuario = (await c.query("select current_setting('app.user_id', true) as u")).rows[0].u;
+      ctx.fuera_antes_commit = (await auditoria()).length;
+      await c.query("COMMIT");
+    } finally {
+      await c.query("ROLLBACK").catch(() => undefined);
+      c.release();
+    }
+    expect(ctx).toEqual({ asignar: "ok", plan_editar: "ok", tenant: z, usuario: ajeno.id, fuera_antes_commit: 0 });
+    const suscripcionX = (await admin.query("select id from suscripcion where tenant_id = $1", [x])).rows[0].id;
+    const comun = { actor_tipo: "usuario", usuario_id: adm.id, trabajo_id: null, cliente_id: null };
+    expect(await auditoria(), "asignar: 1 fila en X; plan_editar(B): 1 fila por estudio suscrito a B (X y Z), ninguna en Y (plan A)").toEqual([
+      ...[x, z].sort().map((t) => ({
+        ...comun, tenant_id: t, accion: "plataforma.plan_editado", entidad: "plan", entidad_id: planB,
+        datos: { plan_id: planB, plan_codigo: codB, plan_codigo_anterior: codB },
+      })),
+      {
+        ...comun, tenant_id: x, accion: "plataforma.suscripcion_asignada", entidad: "suscripcion", entidad_id: suscripcionX,
+        datos: { plan_id: planB, plan_codigo: codB, plan_anterior_id: planA, plan_anterior_codigo: codA },
+      },
+    ]);
+    const texto = JSON.stringify(await auditoria());
+    expect(texto.includes(adm.token.toString("hex")) || /precio|nombre|razon|token|secret/i.test(texto), "sin secretos ni precios").toBe(false);
   });
 });
