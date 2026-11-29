@@ -68,6 +68,17 @@ export const EJECUTA = "contapp_worker";
 export const SQL_REGISTRAR =
   "select public.venta_cruce_registrar($1::uuid, $2::char(6), $3::uuid, $4::jsonb) as id";
 
+/**
+ * Funcion de 0089 para la auditoria de la SOLICITUD del cruce (la llama el backend; ningun rol del backend escribe en `auditoria`):
+ * `venta_cruce_auditar_solicitud(p_cliente uuid, p_periodo character) RETURNS void`, SECURITY DEFINER de contapp_migrator, EXECUTE solo
+ * contapp_backend; llama a `auditoria_registrar` con `ventas.cruce_solicitado`, actor usuario (`app.user_id`) y datos `{periodo}`.
+ */
+export const FIRMA_AUDITAR = "venta_cruce_auditar_solicitud(uuid,character)";
+export const EJECUTA_AUDITAR = "contapp_backend";
+export const SQL_AUDITAR =
+  "select public.venta_cruce_auditar_solicitud($1::uuid, $2::char(6))";
+export const ACCION_SOLICITADA = "ventas.cruce_solicitado";
+
 export const TIPO_TRABAJO = "sol.ventas.cruzar";
 export const TOPE = 20_000;
 

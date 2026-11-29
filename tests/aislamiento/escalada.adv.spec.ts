@@ -87,6 +87,8 @@ const FUNCIONES_026: { firma: string; ejecuta: string }[] = [
 // Spec 035 (T3): firma (regprocedure) y unico rol de la app con EXECUTE de la funcion de la migracion 0089 (plan 035, Contratos: BD).
 const FUNCIONES_035: { firma: string; ejecuta: string }[] = [
   { firma: "venta_cruce_registrar(uuid,character,uuid,jsonb)", ejecuta: "contapp_worker" },
+  // Spec 035 (T11): la auditoria de la solicitud del cruce la escribe una funcion acotada del backend (ningun rol del backend escribe en `auditoria`).
+  { firma: "venta_cruce_auditar_solicitud(uuid,character)", ejecuta: "contapp_backend" },
 ];
 // Spec 027 (T3): firma (regprocedure) y unico rol de la app con EXECUTE de cada funcion de `public` de las migraciones 0070 y 0072 (plan 027,
 // Contratos: BD). Las cuatro de plataforma (esquema `auth`, dueño contapp_auth, EXECUTE solo contapp_backend) entran por FUNCIONES_AUTH.
