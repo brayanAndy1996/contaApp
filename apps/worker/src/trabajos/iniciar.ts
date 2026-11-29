@@ -30,12 +30,14 @@ import {
   MockSireApiClient,
   MockSireAuth,
   MockSolAuth,
+  MockSolEmitidos,
   MockSolPortal,
   MockXmlProvider,
   type ConsultaRuc,
   type SireApiClient,
   type SireAuth,
   type SolAuth,
+  type SolEmitidos,
   type SolPortal,
   type XmlProvider,
 } from "@contapp/sunat";
@@ -48,6 +50,7 @@ import { NotificadorEventos } from "./notificador.js";
 import { abrirMensaje } from "./procesadores/abrir-mensaje.js";
 import { authPurgar } from "./procesadores/auth-purgar.js";
 import { consultarRuc } from "./procesadores/consultar-ruc.js";
+import { cruzarEmitidosSol } from "./procesadores/cruzar-emitidos.js";
 import { descargarPropuesta } from "./procesadores/descargar-propuesta.js";
 import { enviarCorreo } from "./procesadores/enviar-correo.js";
 import { generarArchivo } from "./procesadores/generar-archivo.js";
@@ -106,6 +109,8 @@ export interface DepsTrabajos {
   solAuth?: SolAuth;
   /** Puerto de `sol.buzon.revisar`, `sol.buzon.abrir` (023) y `sol.declaraciones.descargar` (026); por defecto el mock. */
   solPortal?: SolPortal;
+  /** Puerto de `sol.ventas.cruzar` (035): comprobantes emitidos que lista SOL; por defecto el mock. */
+  solEmitidos?: SolEmitidos;
   credencialesSire?: CredencialesSire;
   /** Puerto de `xml.obtener` (016); por defecto el mock. */
   xmlProvider?: XmlProvider;
@@ -349,6 +354,12 @@ export async function iniciarTrabajos(
               db,
               servicio,
               solPortal,
+            }),
+            // 035: cruce de ventas con los emitidos en SOL (cola `sol`, credencial SOL): lee fuera de transacción y escribe una vez.
+            "sol.ventas.cruzar": cruzarEmitidosSol({
+              db,
+              servicio,
+              solEmitidos: deps.solEmitidos ?? new MockSolEmitidos(),
             }),
           }
         : {}),
