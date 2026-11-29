@@ -64,7 +64,7 @@ describe("CruceVentasDto (035 D-6): sin_cruce y listo", () => {
     expect(ok(listo({ faltantes: [emitido({ tipo: "01", serie: "F002", numero: "3", clave: "01|F002|3", moneda: "USD", tipoCambio: "3.752", total: "0.18" })] }))).toBe(true);
     expect(ok(listo({ faltantes: [emitido({ tipoDocReceptor: null, nombreReceptor: null, docReceptor: "-" })] }))).toBe(true);
   });
-  it.each(["sin_cruce", "listo"])("rechaza el estado %s mal escrito o ausente", (_e) => {
+  it.each(["sin_cruce", "listo"])("rechaza el estado %s mal escrito o ausente", () => {
     for (const malo of [{}, { estado: "Listo" }, { estado: "pendiente" }, { estado: "listo " }, { estado: null }, { estado: 1 }]) expect(ok(malo)).toBe(false);
   });
   it("listo exige fecha, conteos, faltantes y anulados", () => {

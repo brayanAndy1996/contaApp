@@ -245,7 +245,7 @@ describe("MockSolEmitidos · orden de origen: inyectar -> fixture en disco -> ge
     mkdirSync(join(dir, RUC_A));
     writeFileSync(join(dir, RUC_A, `${PERIODO}.json`), JSON.stringify({ filas: [fila({ serie: "B777", numero: "1" })] }));
     writeFileSync(join(dir, RUC_A, "202609.json"), JSON.stringify({ filas: [] }));
-    writeFileSync(join(dir, RUC_A, "202608.json"), JSON.stringify({ filas: [fila({ total: 118 })] }));
+    writeFileSync(join(dir, RUC_A, "202608.json"), JSON.stringify({ filas: [{ ...fila(), total: 118 }] }));
     writeFileSync(join(dir, RUC_A, "202607.json"), "{no es json");
     writeFileSync(join(dir, RUC_A, "202606.json"), JSON.stringify({ filas: [fila()], relleno: "x".repeat(1_048_577) }));
   });
