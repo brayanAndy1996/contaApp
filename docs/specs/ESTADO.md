@@ -57,7 +57,11 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 
 Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 
-Ninguno.
+- [033] H-1 · media (de diseño) · `0091_catalogo_funciones.sql:254` y `0025_planes_ronda1.sql:346` — el super-admin puede romper el k = 3 con sus funciones (cambiar el plan de un estudio y ver la celda; asignar plan con precio a estudios sin cobro). Pendiente de decisión del usuario sobre la spec.
+- [033] H-2 · media · `packages/domain/src/reglas/r-icb.ts:39-53` — `biRetieneGravado` no suma el ISC; R-ICB/R-ISC pueden sobre-restar la BI (viola CA-2). En corrección (T17).
+- [033] H-3 · baja · `0091:84,125` y `shared/src/plataforma/catalogo.ts:18-19` — la nota acepta marcas bidi. En corrección (T17).
+- [033] H-4 · baja · `0091:84,125` y `shared/src/plataforma/catalogo.ts:18-19` — la razón social acepta U+2028/U+2029. En corrección (T17).
+- [033] H-5 · baja · `0090_catalogo_global.sql:128` — el trigger de solo-inserción del historial no cubre TRUNCATE. En corrección (T17).
 
 ## Decisiones pendientes del usuario
 
