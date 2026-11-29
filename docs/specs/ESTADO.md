@@ -42,10 +42,10 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 030-roles-personalizados | A | hecha | — | Rama sin mergear (sobre 029). Migraciones 0082–0087 (siguiente libre: 0088). Ronda 1: 2 altos, 3 medios, 4 bajos; ronda 2: 1 alto, 1 medio, 1 bajo; todos resueltos. Detalle: `030-*/cierre.md` |
 | 031-auditoria-consulta | B | hecha | — | Mergeada en `main` (4bb0a50, PR #7). CI verde con la suite completa. Migración 0088 (siguiente libre: 0089). Detalle: `031-*/cierre.md` |
 | 032-envio-sire-ticket | A | bloqueada | — | RF-104 · HU-27. Aprobada 2026-11-24 (P-1 a P-10 con la recomendación). Bloqueada hasta la spec del formato oficial de importación (P-1). Depende de 041, ya verificada (2026-11-28). |
-| 033-catalogo-global-icb | A | verificada | — | Rama `claude/keen-hawking-90vup4` sin mergear; migraciones 0090–0093 (siguiente libre: 0094). Pendiente del usuario: pruebas del frontend en 3 archivos (R-1). Detalle: `033-*/cierre.md` |
+| 033-catalogo-global-icb | A | hecha | — | Mergeada en `main` junto con 035 y 036 (PR único). Migraciones 0090–0093. 2 rondas ADV; H-1, H-7, H-9 aceptados. Detalle: `033-*/cierre.md` |
 | 034-lupa-ventas | C | hecha | — | Mergeada en `main` (24e62ba, PR #10). Sin migraciones (siguiente libre: 0089). CI verde con E2E (cobertura packages/* con 1 re-run por ruido de runner). Detalle: `034-*/cierre.md` |
-| 035-cruce-emitidos-sol | B | verificada | — | Rama `claude/keen-hawking-90vup4` sin mergear; migración 0089 (siguiente libre: 0090). CA-1 a CA-9 verificados; E2E y CI de GitHub pendientes del PR. Detalle: `035-*/cierre.md` |
-| 036-superadmin-estudios | C | verificada | — | Rama `claude/keen-hawking-90vup4` sin mergear; migración 0094 (siguiente libre: 0095). CA-1 a CA-8 verificados. Detalle: `036-*/cierre.md` |
+| 035-cruce-emitidos-sol | B | hecha | — | Mergeada en `main` junto con 033 y 036 (PR único). Migración 0089 (siguiente libre: 0095). E2E validado en el CI del PR. Detalle: `035-*/cierre.md` |
+| 036-superadmin-estudios | C | hecha | — | Mergeada en `main` junto con 035 y 033 (PR único). Migración 0094 (siguiente libre: 0095). Detalle: `036-*/cierre.md` |
 | 037-eliminar-cliente | A | pendiente | — | RF-038 + purga de auditoría (RNF-020/021). |
 | 038-diseno-visual | C | hecha | — | Mergeada en `main` (d1cc8fd). Modo oscuro fuera (P-1). Detalle: `038-*/cierre.md` |
 | 039-actualizar-next | D | hecha | — | Decisión del usuario 2026-11-17. `next` → 16.4.5 (GHSA-mfr8-8qww-v76h). CI verde con E2E. Detalle: `039-*/cierre.md` |
