@@ -7,7 +7,7 @@ Nivel B (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para B: pr
 | #   | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 | --- | ----- | --- | ------ | ---------- | --- | --- | ------ |
 | T1  | Pruebas de contratos: puerto y mock `SolEmitidos`, cola, `shared`, acciones (rojo) | tester | sonnet | — ∥ T2, T3 | ✓ | — | [ ] |
-| T2  | Pruebas de dominio `cruzarEmitidos` (rojo) | tester | sonnet | — ∥ T1, T3 | ✓ | — | [ ] |
+| T2  | Pruebas de dominio `cruzarEmitidos` (rojo) | tester | sonnet | — ∥ T1, T3 | ✓ | — | [x] |
 | T3  | Pruebas de BD: 0089, función, RLS, repositorio (rojo) | tester | sonnet | — ∥ T1, T2 | ✓ | — | [ ] |
 | T4  | Pruebas del worker `sol.ventas.cruzar` (rojo) | tester | sonnet | T1 ∥ T5, T6, T7–T9 | ✓ | — | [ ] |
 | T5  | Pruebas HTTP de `cruce-sol` (rojo) | tester | sonnet | T1 ∥ T4, T6, T7–T9 | ✓ | — | [ ] |
@@ -44,7 +44,7 @@ Reglas comunes:
 - **Hacer**: nuevos `packages/sunat/src/mock/sol-emitidos.mock.spec.ts` (inyectar → fixture → generado; ventas del SIRE mock + B001-291, 07 negativa, USD con tc `3.752`, anulado, `00291`, ambas `fuente`; determinista; errores 023 D-1; `<script>` en nombre llega tal cual), `packages/queue/src/catalogo-035.spec.ts` (cola/canal/credencial `sol`, `sire.descargar`, `{periodo}` estricto, dedupe por cliente y periodo), `packages/shared/src/ventas/cruce.spec.ts` (`CruceVentasDto` acepta `sin_cruce`/`listo`, rechaza montos `number`) y `acciones-035.spec.ts`. **Requiere aprobación del usuario**: en `packages/shared/src/auditoria/acciones{,-026,-027,-028,-reglas}.spec.ts` solo `toHaveLength(64)` → `66` y, en `acciones.spec.ts`, la lista `VENTAS_035`.
 - **Hecho cuando**: las nuevas en rojo por ausencia (no por error de sintaxis); typecheck de las pruebas solo falla por los nombres nuevos (CA-4, CA-8 base).
 
-## T2 · [ ] Pruebas de dominio (tester · sonnet · TDD · ∥ T1, T3 · dep —)
+## T2 · [x] Pruebas de dominio (tester · sonnet · TDD · ∥ T1, T3 · dep —)
 - **Contexto**: `spec.md` (D-5, CA-1..CA-3), `plan.md#contratos` (Dominio), `packages/domain/src/clave-comprobante/index.ts`, `packages/domain/src/correlatividad/boleta-291.spec.ts` (modelo), `packages/domain/src/ronda2b.adv.spec.ts` (~líneas 71–125).
 - **Hacer**: nuevo `packages/domain/src/cruce-ventas/cruce.spec.ts`: B001-291 faltante con 290 y 292 presentes; 07 faltante; `03|b001|00291` = `03|B001|291`; excluida y manual presentes; anulado solo en `anulados`; orden por tipo, serie y número numérico; vacíos; entrada no mutada. **Requiere aprobación del usuario**: agregar el literal `"cruzarEmitidos"` (y sus tipos si se exportan como valor) a `esperados` de `ronda2b.adv.spec.ts`.
 - **Hecho cuando**: rojo por ausencia de `cruce-ventas`; resto de `domain` verde (CA-1, CA-2, CA-3).

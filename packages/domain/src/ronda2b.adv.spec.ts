@@ -121,6 +121,8 @@ describe("T13b · ronda adversarial 2b", () => {
       "armarCorreoAviso", "armarCorreoPendientes", "armarCorreoResumen", "diaLima", "escaparHtml", "fechaHoraLima",
       "limpiarLinea", "periodoAnteriorLima", "resumenVacio",
       "compararIdentidadVenta",
+      // 035 (T2, plan Contratos: domain): cruce-ventas/ (cruce de los emitidos en SOL con la propuesta).
+      "cruzarEmitidos",
     ].sort();
     expect(Object.keys(Publico).sort()).toEqual(esperados);
 
