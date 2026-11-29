@@ -78,6 +78,8 @@ const SQL_FILAS = `select e.tipo, e.serie, e.numero, e.clave, to_char(e.fecha_em
     e.isc::text as isc, e.icbper::text as icbper, e.otros::text as otros, e.total::text as total, e.estado, e.fuente
   from venta_cruce_emitido e where e.cruce_id = $1::uuid order by e.id`;
 
+const SQL_AUDITAR_SOLICITUD = "select public.venta_cruce_auditar_solicitud($1::uuid, $2::bpchar)";
+
 const invalido = (): VentasRepoError => new VentasRepoError("22023");
 
 const esDecimalOpcional = (v: unknown): boolean => v === null || typeof v === "string";
@@ -146,6 +148,17 @@ export async function registrarCruce(tx: TxConsulta, entrada: RegistrarCruceEntr
   const id = r.rows[0]?.id;
   if (typeof id !== "string") throw new VentasRepoError("desconocido");
   return id;
+}
+
+/**
+ * Audita la solicitud del cruce (backend): una llamada a `venta_cruce_auditar_solicitud` en la `tx` de quien encola, así la fila
+ * `ventas.cruce_solicitado` es atómica con el encolado. 42501 / P0002 / 22023 de la función salen como VentasRepoError.
+ */
+export async function auditarSolicitudCruce(
+  tx: TxConsulta,
+  entrada: { clienteId: string; periodo: string },
+): Promise<void> {
+  await consultar(tx, SQL_AUDITAR_SOLICITUD, [entrada.clienteId, entrada.periodo]);
 }
 
 /** El cruce más reciente del cliente y periodo con todas sus filas (backend); `null` si no hay o no se ve. Solo lectura. */

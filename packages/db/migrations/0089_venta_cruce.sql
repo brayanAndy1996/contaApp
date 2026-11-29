@@ -25,6 +25,10 @@
 --     vigentes y anulados, inserta el encabezado y las filas en el orden recibido y audita ventas.cruce_ejecutado (actor trabajo cuando
 --     el worker fija app.trabajo_id; entidad venta_cruce) con {periodo, emitidos, vigentes, anulados}: solo conteos. Nunca toca venta,
 --     venta_exclusion, venta_periodo ni propuesta.
+--   venta_cruce_auditar_solicitud(p_cliente, p_periodo char(6)) -> void                                                  (contapp_backend)
+--     SECURITY DEFINER de contapp_migrator, search_path fijo. Audita ventas.cruce_solicitado (actor usuario, entidad cliente, datos
+--     exactamente {periodo}) en la transacción de quien llama, una fila por llamada. 42501 sin estudio o usuario en la sesión; P0002
+--     (mismo mensaje) cliente nulo, inexistente o ajeno; 22023 periodo no AAAAMM. Solo audita.
 
 -- ---- Tablas --------------------------------------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS "venta_cruce" (
@@ -268,3 +272,43 @@ ALTER FUNCTION public.venta_cruce_registrar(uuid, char(6), uuid, jsonb) OWNER TO
 REVOKE ALL ON FUNCTION public.venta_cruce_registrar(uuid, char(6), uuid, jsonb)
   FROM PUBLIC, contapp_backend, contapp_worker, contapp_platform, contapp_app, contapp_auth, contapp_enumerador, contapp_registrador;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.venta_cruce_registrar(uuid, char(6), uuid, jsonb) TO contapp_worker;
+--> statement-breakpoint
+
+-- ---- Auditar la solicitud del cruce (backend; ningún rol del backend escribe en auditoria) ------------------------------------
+-- Solo audita, en la transacción de quien llama: una fila ventas.cruce_solicitado por llamada (sin deduplicar), actor usuario
+-- (app.user_id), entidad cliente, datos exactamente {periodo}. Orden: sesión con estudio y usuario (42501) -> cliente del estudio
+-- (P0002, mismo mensaje para nulo, inexistente o ajeno) -> periodo AAAAMM (22023). Nunca toca cruces, emitidos, ventas ni trabajos.
+CREATE OR REPLACE FUNCTION public.venta_cruce_auditar_solicitud(p_cliente uuid, p_periodo char(6)) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_uuid CONSTANT text := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+  v_tenant_txt text := nullif(current_setting('app.tenant_id', true), '');
+  v_usuario_txt text := nullif(current_setting('app.user_id', true), '');
+  v_tenant uuid;
+  v_periodo text;
+BEGIN
+  IF v_tenant_txt IS NULL OR v_tenant_txt !~ v_uuid OR v_usuario_txt IS NULL OR v_usuario_txt !~ v_uuid THEN
+    RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'venta_cruce_auditar_solicitud: sesion sin estudio o sin usuario';
+  END IF;
+  v_tenant := v_tenant_txt::uuid;
+
+  IF p_cliente IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.cliente k WHERE k.tenant_id = v_tenant AND k.id = p_cliente
+  ) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'venta_cruce_auditar_solicitud: cliente no encontrado';
+  END IF;
+
+  v_periodo := p_periodo::text;
+  IF v_periodo IS NULL OR v_periodo !~ '^[0-9]{4}(0[1-9]|1[0-2])$' THEN
+    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'venta_cruce_auditar_solicitud: periodo invalido';
+  END IF;
+
+  PERFORM public.auditoria_registrar(v_tenant, 'ventas.cruce_solicitado', p_cliente, 'cliente', p_cliente,
+    jsonb_build_object('periodo', v_periodo));
+END
+$$;--> statement-breakpoint
+ALTER FUNCTION public.venta_cruce_auditar_solicitud(uuid, char(6)) OWNER TO contapp_migrator;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.venta_cruce_auditar_solicitud(uuid, char(6))
+  FROM PUBLIC, contapp_backend, contapp_worker, contapp_platform, contapp_app, contapp_auth, contapp_enumerador, contapp_registrador;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.venta_cruce_auditar_solicitud(uuid, char(6)) TO contapp_backend;
