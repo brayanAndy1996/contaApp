@@ -86,8 +86,12 @@ async function cargar(): Promise<
   return m.cruzarEmitidosSol as never;
 }
 
-/** `respuesta`: lo que devuelve el puerto (lista, o un `Error` que lanza). */
-async function armar(respuesta: Respuesta = emitidosBase()) {
+/**
+ * `respuesta`: lo que devuelve el puerto (lista, o un `Error` que lanza).
+ * Sin argumento = lista base; un `undefined` explícito llega tal cual al puerto.
+ */
+async function armar(...args: [respuesta?: Respuesta]) {
+  const respuesta: Respuesta = args.length === 0 ? emitidosBase() : args[0];
   const secreto = {
     usar: <T>(f: (v: unknown) => T): T => f({ usuario: "usu", clave: "cla" }),
     destruir: vi.fn(),
