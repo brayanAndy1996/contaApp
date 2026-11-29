@@ -107,6 +107,8 @@ export const LIMITE_ARCHIVO_XML = "1mb";
 const RUTAS_XML = [
   "/clientes/:clienteId/periodos/:periodo/compras/:compraId/xml",
   "/clientes/:clienteId/periodos/:periodo/compras/desde-xml",
+  // 034 (D-1): subir el XML de una venta.
+  "/clientes/:clienteId/periodos/:periodo/ventas/:ventaId/xml",
 ];
 
 /** Baja por enlace (028, D-4): el cuerpo de RFC 8058 pesa 26 bytes; con más de 1 kB el analizador responde 413. */

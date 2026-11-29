@@ -769,6 +769,17 @@ const contrasenaMala = "incorrecta-HU40-aaaaaaaa";
 let rucImportado = "";
 
 
+/** 034 (T7): las rutas de la lupa de ventas no dejan XML, obtención ni trabajo `xml.obtener` en los clientes de B. */
+async function sinXmlNiTrabajosEnB(c: Contexto): Promise<void> {
+  const f = await h.sql(
+    `select (select count(*)::int from documento_xml where cliente_id = any($1::uuid[])) as xml,
+            (select count(*)::int from documento_xml_obtencion where cliente_id = any($1::uuid[])) as obtenciones,
+            (select count(*)::int from job_registro where cliente_id = any($1::uuid[]) and tipo = 'xml.obtener') as "trabajosXml"`,
+    [c.ajeno.clientes],
+  );
+  expect(f[0]).toEqual({ xml: 0, obtenciones: 0, trabajosXml: 0 });
+}
+
 /**
  * 014 (T10): las 23 rutas de compras. El estudio sale de la sesión y `:clienteId` pasa por `ClienteScopeGuard`: un cliente de B
  * (o un id de otra cosa de B) desde A da 404 antes de leer, escribir o encolar. Las lecturas no devuelven nada de B; las
@@ -2968,6 +2979,40 @@ const CASOS: Caso[] = [
       );
       expect(f[0]).toEqual({ propuestas: 0, ventas: 0 });
     },
+  },
+  {
+    // 034 (T7): lupa de ventas (`clientes.ver`). El detalle de una venta de B desde A da el mismo 404 antes de leer; no deja
+    // XML, obtención ni trabajo en B. El id de venta es al azar: la ruta se resuelve por el cliente, antes que por él.
+    ruta: "GET /clientes/:clienteId/periodos/:periodo/ventas/:ventaId/detalle",
+    esperado: E404,
+    construir: (c) =>
+      idsDeCliente(c.ajeno).map((id) => ({
+        ruta: `/clientes/${id}/periodos/202610/ventas/${randomUUID()}/detalle`,
+      })),
+    extra: sinXmlNiTrabajosEnB,
+  },
+  {
+    // 034 (T7): descarga del XML guardado (`clientes.ver`, adjunto). Mismo 404 desde otro estudio; no deja efectos en B.
+    ruta: "GET /clientes/:clienteId/periodos/:periodo/ventas/:ventaId/xml",
+    esperado: E404,
+    construir: (c) =>
+      idsDeCliente(c.ajeno).map((id) => ({
+        ruta: `/clientes/${id}/periodos/202610/ventas/${randomUUID()}/xml`,
+      })),
+    extra: sinXmlNiTrabajosEnB,
+  },
+  {
+    // 034 (T7): subir el XML de una venta (`sire.clasificar`). El cuerpo crudo (un UBL mínimo) nunca llega a leerse: 404 desde
+    // otro estudio y ninguna fila de XML, obtención ni trabajo en B.
+    ruta: "POST /clientes/:clienteId/periodos/:periodo/ventas/:ventaId/xml",
+    esperado: E404,
+    construir: (c) =>
+      idsDeCliente(c.ajeno).map((id) => ({
+        metodo: "POST" as const,
+        ruta: `/clientes/${id}/periodos/202610/ventas/${randomUUID()}/xml`,
+        binario: new TextEncoder().encode('<?xml version="1.0"?><Invoice/>'),
+      })),
+    extra: sinXmlNiTrabajosEnB,
   },
   ...casosCompras(),
   ...casosArchivos(),

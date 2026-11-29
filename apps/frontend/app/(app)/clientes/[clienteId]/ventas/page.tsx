@@ -43,6 +43,7 @@ import { EstadoPeriodoVentas } from "../../../../../components/ventas/estado-per
 import { ExcluirVenta } from "../../../../../components/ventas/excluir-venta";
 import { GrillaVentas } from "../../../../../components/ventas/grilla-ventas";
 import { JustificarSalto } from "../../../../../components/ventas/justificar-salto";
+import { LupaVenta } from "../../../../../components/ventas/lupa-venta";
 import { ResumenVentas } from "../../../../../components/ventas/resumen-ventas";
 import {
   MENSAJES,
@@ -149,6 +150,8 @@ function Ventas() {
   /** Ventas con un error `excluible` según el último previo que vio el panel (D12). */
   const [excluibles, setExcluibles] = useState<ReadonlySet<string>>(new Set());
   const [resaltada, setResaltada] = useState<string | null>(null);
+  // Lupa del comprobante (spec 034): `orden` es el de la grilla al abrirla, para que ← → lo sigan.
+  const [lupa, setLupa] = useState<{ id: string; orden: string[] } | null>(null);
   const [porUbicar, setPorUbicar] = useState<string | null>(null);
   const temporizadorResalte = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [correlatividad, setCorrelatividad] =
@@ -171,6 +174,11 @@ function Ventas() {
   const sPropuestas = useSecuencia();
 
   const verVentas = permisos?.ver === true;
+
+  // Cambia el cliente o el periodo: la lupa abierta ya no es de esta pantalla.
+  useEffect(() => {
+    setLupa(null);
+  }, [clienteId, periodo]);
   const archivado = cliente?.archivado === true;
 
   // Permisos y cliente (una sola vez: `GET /acceso/yo` y `GET /clientes/:id`).
@@ -857,6 +865,9 @@ function Ventas() {
               resaltada={resaltada}
               bloqueo={bloqueo}
               puedeExcluir={puedeExcluirFila}
+              alAbrirLupa={(v: VentaDto) =>
+                setLupa({ id: v.id, orden: (datosPagina?.filas ?? []).map((f) => f.id) })
+              }
               alExcluir={
                 puedeClasificar
                   ? (v: VentaDto) =>
@@ -936,6 +947,19 @@ function Ventas() {
             <DiferenciasVentas diferencias={diferencias} />
           )}
         </>
+      )}
+
+      {lupa !== null && periodoValido && (
+        <LupaVenta
+          clienteId={clienteId}
+          periodo={periodo}
+          filas={datosPagina?.filas ?? []}
+          orden={lupa.orden}
+          ventaId={lupa.id}
+          puedeSubir={puedeClasificar}
+          alCambiar={(id) => setLupa({ id, orden: lupa.orden })}
+          alCerrar={() => setLupa(null)}
+        />
       )}
 
       {/* Excluir y restaurar salen en un diálogo sobre todo lo demás: el panel lateral no lo tapa. */}

@@ -6,11 +6,10 @@ import {
   useEffect,
   useRef,
   useState,
-  type KeyboardEvent,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { MENSAJES_COMPRAS as M, type ContextoCompras } from "../../lib/compras";
 import { cn } from "../../lib/utils";
 import {
@@ -27,12 +26,13 @@ import { comprobanteDe, type AlAvisar } from "./accion-compras";
 import { AccionesFilaCompras } from "./acciones-fila-compras";
 import { AceptarSugerencias } from "./aceptar-sugerencia";
 import { CabeceraLupaCompra } from "./cabecera-lupa";
-import { ComparacionXml } from "./comparacion-xml";
+import { ArmazonLupa } from "../lupa/armazon-lupa";
+import { ComparacionXml } from "../lupa/comparacion-xml";
+import { ItemsXml } from "../lupa/items-xml";
 import { EstadoXmlLupa, bloqueoDeXml } from "./estado-xml";
 import { SubirXml } from "./subir-xml";
 import { Senales } from "../gastos/senales";
 import { HistorialCompra } from "./historial-compra";
-import { ItemsXml } from "./items-xml";
 import {
   Alert,
   Badge,
@@ -43,10 +43,11 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  panelDialogo,
   velo,
 } from "../ui";
 
+// El armazón del modal (foco, ← → Esc) vive en `../lupa/armazon-lupa` desde la spec 034 (D-6); aquí queda lo propio
+// de compras.
 // Lupa del comprobante (spec 016, T15; HU-20, CA-14 a CA-17; RF-091 a RF-097). Modal accesible (`aria-modal`, foco
 // atrapado, Esc cierra) con cabecera, estado del XML, ítems, comparación SIRE y XML, hallazgos y sugerencia, las
 // acciones de 015 y el historial de la compra y del proveedor. Todo sale de `GET …/:compraId/detalle`, validado con
@@ -54,9 +55,6 @@ import {
 // la grilla (`orden`, lo entrega ella al abrir), Enter abre la aceptación de la sugerencia visible (y Enter de nuevo
 // la acepta), Esc cierra. Al cerrar se recarga la fila. Las acciones usan las mismas rutas y mensajes (409/422) que
 // la grilla y quedan deshabilitadas según `soloLectura`.
-
-const FOCALIZABLES =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Ventana encima de la lupa (sale por un portal: las acciones de 015 también lo hacen). */
 function Ventana({ children }: { children: ReactNode }) {
@@ -118,13 +116,6 @@ export function LupaCompra({
   // ofrece por su cuenta (lo monta `AccionesFilaCompras`).
   const [recordando, setRecordando] = useState(false);
 
-  // Foco: entra en el modal y vuelve a quien lo abrió. Cambiar de compra no mueve el foco.
-  useEffect(() => {
-    const previo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    raiz.current?.focus();
-    return () => previo?.focus();
-  }, []);
-
   // Cambia la compra, su versión (una acción la cambió) o se pide recargar: se vuelve a pedir el detalle. La
   // respuesta que llega tarde (de otra compra o de una carga vieja) se descarta.
   useEffect(() => {
@@ -155,9 +146,6 @@ export function LupaCompra({
 
   const actual = detalle.id === compraId ? detalle : { id: compraId, datos: null, error: null };
   const datos = actual.datos;
-  const indice = orden.indexOf(compraId);
-  const anterior = indice > 0 ? orden[indice - 1] : undefined;
-  const siguiente = indice >= 0 ? orden[indice + 1] : undefined;
   const comprobante = fila
     ? comprobanteDe(fila)
     : datos
@@ -230,98 +218,45 @@ export function LupaCompra({
     if (fila) alAvisarDe?.(fila)(texto, tipo);
   };
 
-  function alTeclear(e: KeyboardEvent<HTMLDivElement>): void {
-    const objetivo = e.target instanceof HTMLElement ? e.target : null;
-    // Las acciones de 015 salen por portales: sus teclas son suyas, aunque React las suba hasta aquí.
-    if (!objetivo || !raiz.current?.contains(objetivo)) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      cerrar();
-      return;
-    }
-    if (e.key === "Tab") {
-      const lista = Array.from(raiz.current.querySelectorAll<HTMLElement>(FOCALIZABLES));
-      const primero = lista[0];
-      const ultimo = lista[lista.length - 1];
-      if (!primero || !ultimo) return;
-      if (e.shiftKey && (objetivo === raiz.current || objetivo === primero)) {
-        e.preventDefault();
-        ultimo.focus();
-      } else if (!e.shiftKey && objetivo === ultimo) {
-        e.preventDefault();
-        primero.focus();
-      }
-      return;
-    }
-    // En un campo, las flechas y Enter son del campo.
-    if (objetivo.closest("input, select, textarea") !== null) return;
-    if (e.key === "ArrowLeft" && anterior !== undefined) {
-      e.preventDefault();
-      alCambiar(anterior);
-    } else if (e.key === "ArrowRight" && siguiente !== undefined) {
-      e.preventDefault();
-      alCambiar(siguiente);
-    } else if (e.key === "Enter" && objetivo.closest("button, a, summary") === null) {
-      e.preventDefault();
-      abrirAceptacion();
-    }
-  }
-
   const hayXml = datos?.xml.estado === "disponible";
 
   return (
-    <div
-      className={velo}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) cerrar();
+    <ArmazonLupa
+      idTitulo="titulo-lupa-compra"
+      textos={{
+        titulo: L.tituloModal(comprobante),
+        cerrar: L.cerrar,
+        anterior: L.anterior,
+        siguiente: L.siguiente,
+        posicion: L.posicion,
+        ayudaTeclado: L.ayudaTeclado,
       }}
+      actualId={compraId}
+      orden={orden}
+      alCambiar={alCambiar}
+      alCerrar={cerrar}
+      alEnter={abrirAceptacion}
+      raizRef={raiz}
+      fuera={
+        panel && fila !== null ? (
+          <Ventana>
+            <AceptarSugerencias
+              contexto={contexto}
+              fila={fila}
+              alAvisar={avisar}
+              alTerminar={() => {
+                setPanel(false);
+                raiz.current?.focus();
+              }}
+              alCancelar={() => {
+                setPanel(false);
+                raiz.current?.focus();
+              }}
+            />
+          </Ventana>
+        ) : null
+      }
     >
-      <div
-        ref={raiz}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="titulo-lupa-compra"
-        tabIndex={-1}
-        onKeyDown={alTeclear}
-        className={cn(panelDialogo, "max-w-5xl gap-5 p-4 outline-none sm:p-6")}
-      >
-        <header className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="titulo-lupa-compra" className="font-titulo text-xl font-semibold text-tinta">
-            {L.tituloModal(comprobante)}
-          </h2>
-          <div className="flex flex-wrap items-center gap-2">
-            {indice >= 0 && (
-              <>
-                <Button
-                  variant="secundario"
-                  size="sm"
-                  onClick={() => anterior !== undefined && alCambiar(anterior)}
-                  disabled={anterior === undefined}
-                  className="max-lg:h-11"
-                >
-                  <ChevronLeft aria-hidden />
-                  {L.anterior}
-                </Button>
-                <span className="cifras text-sm text-tinta-media">{L.posicion(indice + 1, orden.length)}</span>
-                <Button
-                  variant="secundario"
-                  size="sm"
-                  onClick={() => siguiente !== undefined && alCambiar(siguiente)}
-                  disabled={siguiente === undefined}
-                  className="max-lg:h-11"
-                >
-                  {L.siguiente}
-                  <ChevronRight aria-hidden />
-                </Button>
-              </>
-            )}
-            <Button variant="secundario" size="sm" onClick={cerrar} className="max-lg:h-11">
-              {L.cerrar}
-            </Button>
-          </div>
-        </header>
-        <p className="text-xs text-tinta-suave">{L.ayudaTeclado}</p>
-
         {actual.error !== null && (
           <div className="flex flex-wrap items-center gap-3">
             <Alert tono="error" className="flex-1">
@@ -496,25 +431,6 @@ export function LupaCompra({
             </div>
           )}
         </section>
-      </div>
-
-      {panel && fila !== null && (
-        <Ventana>
-          <AceptarSugerencias
-            contexto={contexto}
-            fila={fila}
-            alAvisar={avisar}
-            alTerminar={() => {
-              setPanel(false);
-              raiz.current?.focus();
-            }}
-            alCancelar={() => {
-              setPanel(false);
-              raiz.current?.focus();
-            }}
-          />
-        </Ventana>
-      )}
-    </div>
+    </ArmazonLupa>
   );
 }
