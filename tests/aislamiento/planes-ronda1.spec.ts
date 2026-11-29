@@ -344,7 +344,21 @@ describe("D14 · suscripcion_asignar sobre un estudio sin suscripcion la crea (r
     const p = await ep.plan();
     const sin = await ep.ea.estudio();
     const antes = exitosa(await llamar(app, SQL.estudios, [(await comoAdmin()).sesion])).find((x) => x.id === sin.id);
-    expect(antes).toEqual({ id: sin.id, nombre: sin.nombre, plan_codigo: null, plan_nombre: null, estado: null });
+    expect(antes).toEqual({
+      id: sin.id,
+      nombre: sin.nombre,
+      plan_codigo: null,
+      plan_nombre: null,
+      estado: null,
+      rucs_usados: 0,
+      max_rucs: null,
+      max_rucs_extra: null,
+      rucs_extra_contratados: null,
+      usuarios_activos: 0,
+      max_usuarios: null,
+      ultimo_uso: null,
+      prueba_vence_en: null,
+    });
     exitosa(await asignar(sin.id, p.id, 0));
     const despues = exitosa(await llamar(app, SQL.estudios, [(await comoAdmin()).sesion])).find((x) => x.id === sin.id);
     expect(despues).toMatchObject({ id: sin.id, plan_codigo: p.codigo, estado: "activa" });

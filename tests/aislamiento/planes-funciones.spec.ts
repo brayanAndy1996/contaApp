@@ -1430,7 +1430,7 @@ describe("estudios_listar y suscripcion_asignar (D5, D6, D13, CA-1, CA-7)", () =
       )
     )[0];
 
-  it("estudios_listar devuelve id, nombre, plan y estado de cada estudio y NADA mas (sin precios, RUCs ni uso)", async () => {
+  it("estudios_listar devuelve id, nombre, plan, estado, uso y limites de cada estudio y NADA mas (sin precios, RUCs ni datos de personas; spec 036)", async () => {
     const p = await ep.plan();
     const x = await ep.estudioConPlan(p.id, { estado: "prueba" });
     const filas = exitosa(
@@ -1439,9 +1439,17 @@ describe("estudios_listar y suscripcion_asignar (D5, D6, D13, CA-1, CA-7)", () =
     expect(Object.keys(filas[0]).sort()).toEqual([
       "estado",
       "id",
+      "max_rucs",
+      "max_rucs_extra",
+      "max_usuarios",
       "nombre",
       "plan_codigo",
       "plan_nombre",
+      "prueba_vence_en",
+      "rucs_extra_contratados",
+      "rucs_usados",
+      "ultimo_uso",
+      "usuarios_activos",
     ]);
     const mio = filas.find((f) => f.id === x.id);
     expect(mio).toEqual({
@@ -1450,6 +1458,14 @@ describe("estudios_listar y suscripcion_asignar (D5, D6, D13, CA-1, CA-7)", () =
       plan_codigo: p.codigo,
       plan_nombre: `Plan T1 ${p.codigo}`,
       estado: "prueba",
+      rucs_usados: 0,
+      max_rucs: 10,
+      max_rucs_extra: 2,
+      rucs_extra_contratados: 0,
+      usuarios_activos: 0,
+      max_usuarios: 5,
+      ultimo_uso: null,
+      prueba_vence_en: expect.any(Date),
     });
     for (const t of [A(), B()])
       expect(

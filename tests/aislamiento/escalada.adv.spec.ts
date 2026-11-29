@@ -178,6 +178,9 @@ const FUNCIONES_017: { firma: string; dueno: string }[] = [
   // Spec 033 (T3, rojo hasta las migraciones 0090-0091): confirmar la correccion aceptada y las senales k-anonimas (EXECUTE solo
   // contapp_backend). Se verifican abajo.
   ...FUNCIONES_033.map((f) => ({ firma: f.firma, dueno: MIGRATOR })),
+  // Spec 036 (T2/T3, migracion 0094, Decision T2 aprobada por el usuario 2026-11-29): uso de un estudio para el listado de plataforma
+  // (EXECUTE solo contapp_auth). `auth.estudios_listar` ya existia en FUNCIONES_AUTH y conserva dueño y grants.
+  { firma: "estudio_uso_plataforma(uuid)", dueno: MIGRATOR },
 ];
 // Spec 030 (T6, migracion 0082): las funciones del esquema `acceso` (todas SECURITY DEFINER de contapp_migrator con search_path fijo) y el rol
 // de la app que ejecuta cada una (ninguno: solo las usan otras funciones definer). permisos_membresia la ejecuta ademas contapp_worker (T17a: revalida
