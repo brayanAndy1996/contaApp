@@ -12,7 +12,7 @@ Nivel C (spec aprobada el 2026-11-29: P-1..P-6 = (a), Decisión T2 y exclusión 
 | T4 | Repositorio, servicio (`limiteEfectivoRucs`) y ruta `GET /plataforma/estudios` | backend | sonnet | T1, T2 ∥ T3, T5 | — | — | [x] |
 | T5 | `/admin`: columnas, «vencida», precarga de RUCs adicionales | frontend | sonnet | T1 ∥ T2–T4 | — | — | [x] |
 | T6 | Verificar CA-1..CA-8; typecheck, lint, suites, `db:migrate` ×2, cobertura CI | tester | sonnet | T3, T4, T5 | — | — | [x] |
-| T7 | Cierre: `cierre.md`, `ESTADO.md`, HALLAZGOS si aplica, commit y push | devops | haiku | T6 | — | — | [ ] |
+| T7 | Cierre: `cierre.md`, `ESTADO.md`, HALLAZGOS si aplica, commit y push | devops | haiku | T6 | — | — | [x] |
 
 Paralelismo: **Oleada 1** T1 (`packages/shared`) ∥ T2 (`packages/db/migrations`). **Oleada 2** T3 (`tests/aislamiento/`) ∥ T4 (`packages/db/src/auth`, `apps/backend`) ∥ T5 (`apps/frontend`; T5 puede arrancar apenas termine T1). **Final** en serie: T6 → T7.
 
@@ -54,7 +54,7 @@ Reglas comunes:
 - **Hacer**: `resultados.md` con CA-1..CA-8 → prueba → resultado; `pnpm typecheck`, `pnpm lint`, suites de `shared`, `db`, `backend`, `frontend` y `test:aislamiento`; `db:migrate` ×2 en `contapp_036t6` (2.ª sin cambios); `pnpm cobertura:backend` y `pnpm cobertura:db` como en CI y tabla por archivo de los tocados/nuevos (`plataforma.service.ts`, `plataforma.controller.ts`, `packages/db/src/auth/repositorio.ts`), listando los que queden bajo 90 % en alguna métrica.
 - **Hecho cuando**: todo verde y tabla entregada al orquestador; CA faltantes y archivos < 90 % listados con `archivo · métrica · %`.
 
-## T7 · [ ] Cierre (devops · haiku · dep T6)
+## T7 · [x] Cierre (devops · haiku · dep T6)
 - **Contexto**: `docs/specs/_plantilla/cierre.md`, `docs/specs/ESTADO.md` (fila 036, nota [029] y siguiente migración), `tasks.md`, `resultados.md`.
 - **Hacer**: `cierre.md` (P-1..P-6, CA con evidencia, aprobaciones de pruebas ajenas, hallazgos); ESTADO: 036 «verificada», siguiente migración libre 0095, nota [029] sin `estudios_listar` (ya exige factor); HALLAZGOS solo si T6 dejó alguno; tareas `[x]`.
 - **Hecho cuando**: commit `chore(036): cierre` y push a `claude/keen-hawking-90vup4`; `git status` limpio en rutas de 036.

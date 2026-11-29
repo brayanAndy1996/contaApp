@@ -45,7 +45,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 033-catalogo-global-icb | A | verificada | — | Rama `claude/keen-hawking-90vup4` sin mergear; migraciones 0090–0093 (siguiente libre: 0094). Pendiente del usuario: pruebas del frontend en 3 archivos (R-1). Detalle: `033-*/cierre.md` |
 | 034-lupa-ventas | C | hecha | — | Mergeada en `main` (24e62ba, PR #10). Sin migraciones (siguiente libre: 0089). CI verde con E2E (cobertura packages/* con 1 re-run por ruido de runner). Detalle: `034-*/cierre.md` |
 | 035-cruce-emitidos-sol | B | verificada | — | Rama `claude/keen-hawking-90vup4` sin mergear; migración 0089 (siguiente libre: 0090). CA-1 a CA-9 verificados; E2E y CI de GitHub pendientes del PR. Detalle: `035-*/cierre.md` |
-| 036-superadmin-estudios | C | aprobada | T1–T3 | RF-008. Aprobada 2026-11-29 (P-1 a P-6 con la recomendación). 7 tareas, nivel C; pruebas ajenas de `estudios_listar` aprobadas (3 grupos). Migración 0094. |
+| 036-superadmin-estudios | C | verificada | — | Rama `claude/keen-hawking-90vup4` sin mergear; migración 0094 (siguiente libre: 0095). CA-1 a CA-8 verificados. Detalle: `036-*/cierre.md` |
 | 037-eliminar-cliente | A | pendiente | — | RF-038 + purga de auditoría (RNF-020/021). |
 | 038-diseno-visual | C | hecha | — | Mergeada en `main` (d1cc8fd). Modo oscuro fuera (P-1). Detalle: `038-*/cierre.md` |
 | 039-actualizar-next | D | hecha | — | Decisión del usuario 2026-11-17. `next` → 16.4.5 (GHSA-mfr8-8qww-v76h). CI verde con E2E. Detalle: `039-*/cierre.md` |
@@ -80,7 +80,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [despliegue] Riesgo bajo aceptado: Node 24 (Unicode 16) vs ICU de PostgreSQL: la BD puede rechazar letras muy nuevas. → `HALLAZGOS.md#notas-movidas`
 - [005] Riesgo bajo aceptado: se rechazan ZWJ/ZWNJ en nombres de invitación (persa, índicos, emojis); no afecta al español. → `005-*/cierre.md`
 - [005] Riesgo bajo aceptado: `invitacion_vigente` lee la membresía del invitador sin bloqueo. → `005-*/cierre.md`
-- [siguientes] Próxima migración libre: 0094 (ver fila de 033); rangos usados por cada spec hasta 021. → `HALLAZGOS.md#notas-movidas`
+- [siguientes] Próxima migración libre: 0095 (ver fila de 036); rangos usados por cada spec hasta 021. → `HALLAZGOS.md#notas-movidas`
 - [permisos] Si se separan `clientes.crear` y `clientes.asignar`, revisar `POST /clientes` con `responsableId` y el select de responsable. → `HALLAZGOS.md#notas-movidas`
 - [RF-005/006] Un plan asignado a un estudio en Prueba lo deja en `prueba` (decisión 2026-11-03): resolver antes de aplicar vencimientos. → `HALLAZGOS.md#notas-movidas`
 - [R3] El Dueño aún no cambia de plan por su cuenta (RF-005); lo hace el super-admin.
@@ -141,7 +141,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [033] Las confirmaciones de 021 (`regla_confirmacion`, 0049) son solo inserción, RUC 20 y con el aporte encendido; ninguna ruta las lee aún.
 - [frontend] De 038 a 390 px: historial de compra desplaza 37 px sin pista; nombres largos truncados; áreas táctiles de ventas solapadas 8 px. → `038-*/cierre.md`
 - [dependencias] Overrides de 040 en `pnpm-workspace.yaml` (fast-xml-builder, @nestjs/platform-express): revisarlos en la próxima actualización de dependencias. → `040-*/cierre.md`
-- [029] Aceptado: las funciones previas a 029 (plan, gnd, estudios_listar, suscripcion_asignar, invitación y registro) aceptan una sesión pendiente; el guard HTTP las cubre.
+- [029] Aceptado: las funciones previas a 029 (plan, gnd, suscripcion_asignar, invitación y registro) aceptan una sesión pendiente; el guard HTTP las cubre.
 - [029] El token de invitación/registro vive solo en memoria (005 D15): quien debe enrolar TOTP reabre el enlace después. → `029-*/cierre.md`
 - [031] El enlace «Historial» de la auditoría usa `clientes.ver` (no hay permiso de compras separado; si se quisiera, spec aparte que cambie el catálogo de 005/030). → `031-*/cierre.md`
 - [031] `public.auditoria_ms` es LEAKPROOF: revisar si se redefine o se extiende. → `031-*/cierre.md`
@@ -156,3 +156,4 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [033] CA-10 (rendimiento del worker, razón ≤ 1,2×) dio 1,22 una vez bajo carga en la suite completa. → `033-*/cierre.md`
 - [033] `plan_editar` audita una fila por estudio suscrito y NO guarda el precio (R-2 aceptado). → `033-*/cierre.md`
 - [033] Las filas `plataforma.*` se ven en la auditoría del estudio con el usuario_id del super-admin, sin nombre (R-3; spec futura de auditoría). → `033-*/cierre.md`
+- [036] El «último uso» cuenta `sesion.ingreso` con la hora del login y excluye trabajos del sistema; el CI no mide el frontend. → `036-*/cierre.md`
