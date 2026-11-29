@@ -16,7 +16,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | T8  | Dominio: R-ICB, `ORDEN_REGLAS`, marcas en evaluar/aceptar | backend | sonnet | T2 ∥ T7, T9 | ✓ | — | [ ] |
 | T9  | Migración 0090 (tablas, CHECK, `correccion_confirmar`) y drizzle | backend | opus | T3 ∥ T7, T8 | ✓ | — | [x] |
 | T10 | Migración 0091 (funciones de plataforma y `catalogo_senales`) y repositorios | backend | opus | T9 | ✓ | — | [x] |
-| T11 | Worker: marcas en descarga, reevaluar, XML y archivo | backend | sonnet | T4, T8, T10 ∥ T12, T13 | ✓ | — | [ ] |
+| T11 | Worker: marcas en descarga, reevaluar, XML y archivo | backend | sonnet | T4, T8, T10 ∥ T12, T13 | ✓ | — | [x] |
 | T12 | Backend: rutas del catálogo, marcas y confirmación al aceptar | backend | sonnet | T5, T7, T8, T10 ∥ T11, T13 | ✓ | — | [ ] |
 | T13 | Frontend: catálogo, historial, señales, chip R-ICB | frontend | sonnet | T6, T7 ∥ T11, T12 | ✓ | — | [ ] |
 | T14 | Casos HU-40 de `/plataforma/catalogo*` (**requiere aprobación del usuario**) | tester | sonnet | T12 ∥ T13, T15 | — | — | [ ] |
@@ -99,10 +99,11 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hacer**: `0091_catalogo_funciones.sql` (4 `auth.catalogo_*`, `catalogo_senales` con N = 3 y restauración de `app.tenant_id`); `packages/db/src/catalogo/{marcas,plataforma,confirmar}.ts` y export. Medir señales con 200 estudios.
 - **Hecho cuando**: todas las de T3 verdes en `contapp_033t10` (incluido rendimiento < 2 s); suites de `db` y aislamiento verdes salvo ajenas aprobadas (CA-4..CA-6, CA-10).
 
-## T11 · [ ] Worker (backend · sonnet · TDD · ∥ T12, T13 · dep T4, T8, T10)
+## T11 · [x] Worker (backend · sonnet · TDD · ∥ T12, T13 · dep T4, T8, T10)
 - **Contexto**: pruebas de T4, archivos del Contexto de T4, `packages/db/src/catalogo/marcas.ts`.
 - **Hacer**: `leerMarcasProveedores` en la misma tx que `leerReglasMotor` y pasar las marcas a `crearEvaluarCompras`/prevalidación en los 5 archivos; si falta un grant al worker → reabrir T10.
 - **Hecho cuando**: T4 verde en `contapp_033t11`; suite del worker, typecheck y lint OK (CA-3, CA-8, CA-10).
+- **Nota**: 027 `obtener-xml-ramas.spec.ts` (8 tests) queda en rojo a la espera de aprobación del usuario: su mock de `@contapp/db` necesita `leerMarcasProveedores: vi.fn(async () => ({ proveedoresIsc: [], proveedoresIcbper: [] }))`.
 
 ## T12 · [ ] Backend (backend · sonnet · TDD · ∥ T11, T13 · dep T5, T7, T8, T10)
 - **Contexto**: pruebas de T5, `apps/backend/src/modules/gastos/{plataforma.controller,plataforma.service}.ts` (modelo), `modules/plataforma/{plataforma.controller,plataforma.module}.ts`, `modules/compras/{escritura,acciones.service,masivas.service,transformar}.ts`, `modules/archivos/previo.ts`, `packages/db/src/catalogo/*.ts`.

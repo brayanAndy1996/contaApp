@@ -33,6 +33,7 @@ import {
 import { leerPerfilCliente, leerProveedoresConRegla } from "./compras-std.js";
 import { contextoGastos } from "./contexto-gastos.js";
 import { ErrorPropuesta } from "./errores.js";
+import { marcasDeProveedores } from "./marcas-catalogo.js";
 import type {
   ContextoPersistidor,
   FilaPreparada,
@@ -236,6 +237,11 @@ export const persistidorCompras: PersistidorLibro<CompraNueva> = {
     const perfil = await leerPerfilCliente(tx, ctx.clienteId);
     const conRegla = await leerProveedoresConRegla(tx, ctx.clienteId);
     const datos = nuevas.map((n) => n.datos);
+    // Spec 033 (D-1, D-6): las marcas del catálogo global de los proveedores de la descarga, en esta misma transacción.
+    const marcas = await marcasDeProveedores(
+      tx,
+      datos.map((x) => ({ tipo: x.docTipo, numero: x.docNumero })),
+    );
     // Spec 027 (D-5, R-8): el contexto de R-GP del estudio (diccionario, umbral, CIIU, categorías e historial de los proveedores de
     // la descarga) para las compras cuyo comprobante ya tiene XML guardado; sin XML la R-GP no evalúa nada (U-9).
     const gastos = await contextoGastos(
@@ -262,6 +268,7 @@ export const persistidorCompras: PersistidorLibro<CompraNueva> = {
           proveedoresConRegla: conRegla,
           perfil,
           gastos,
+          ...marcas,
         }),
         ...(planificado === null ? {} : { historial: planificado.historial }),
       },

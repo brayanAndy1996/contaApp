@@ -64,6 +64,7 @@ import { ErrorDatos, empaquetar } from "@contapp/sunat";
 import type { Procesador, TrabajoEnCurso } from "../ejecutor.js";
 import { registrar, type LoggerTrabajos } from "../registro.js";
 import { contextoGastos } from "../persistidores/contexto-gastos.js";
+import { marcasDeProveedores, type MarcasProveedores } from "../persistidores/marcas-catalogo.js";
 import { prepararSinDesborde } from "./desborde-resumen.js";
 
 export type DetalleErrorArchivo =
@@ -129,7 +130,10 @@ const resultadoDe = (v: VersionArchivo, nueva: boolean): ResultadoGenerarArchivo
 // gramática no entra al contexto (ahí lanzaría) y solo deja de servir para R-NEW.
 const TIPO_DOC = /^[0-9A-Z]$/;
 const NUMERO_DOC = /^[0-9A-Z-]{1,15}$/;
-function contextoReglas(conocidos: readonly { tipo: string; numero: string }[]): ContextoReglas {
+function contextoReglas(
+  conocidos: readonly { tipo: string; numero: string }[],
+  marcas: MarcasProveedores,
+): ContextoReglas {
   const vistos = new Set<string>();
   const validos: { tipo: string; numero: string }[] = [];
   for (const c of conocidos) {
@@ -139,7 +143,13 @@ function contextoReglas(conocidos: readonly { tipo: string; numero: string }[]):
     vistos.add(clave);
     validos.push({ tipo: c.tipo, numero });
   }
-  return { proveedoresConocidos: validos, proveedoresIsc: [], diccionario: DICCIONARIO_GLOSAS_BASE };
+  // 033: las marcas del catálogo global (`proveedoresIsc` para R-ISC; `proveedoresIcbper` para R-ICB).
+  return {
+    proveedoresConocidos: validos,
+    proveedoresIsc: marcas.proveedoresIsc,
+    proveedoresIcbper: marcas.proveedoresIcbper,
+    diccionario: DICCIONARIO_GLOSAS_BASE,
+  };
 }
 
 /** Conteos por código (lo que guarda `archivo_generado.avisos`); la lista por fila solo se ve en el previo. */
@@ -172,7 +182,14 @@ async function prepararCompras(
     vigente.map((f) => ({ tipo: f.proveedor.tipo, numero: f.proveedor.numero })),
   );
   const reglas: ContextoReglas = {
-    ...contextoReglas(await leerProveedoresConocidos(tx, t.clienteId, cabecera.periodo)),
+    ...contextoReglas(
+      await leerProveedoresConocidos(tx, t.clienteId, cabecera.periodo),
+      // 033 (D-1, D-6): las marcas de los proveedores de las filas vigentes, en esta misma transacción.
+      await marcasDeProveedores(
+        tx,
+        vigente.map((f) => ({ tipo: f.proveedor.tipo, numero: f.proveedor.numero })),
+      ),
+    ),
     diccionario: gastos.diccionario,
     gastos,
   };
