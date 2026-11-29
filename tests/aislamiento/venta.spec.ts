@@ -389,7 +389,8 @@ describe("0030 · inmutabilidad: trigger y grants (RNF-052, D4, CA-3)", () => {
     const r = await admin.query(
       `select bool_or((tgtype & 2) = 2) as antes, bool_and((tgtype & 1) = 1) as por_fila,
               bool_or((tgtype & 16) = 16) as upd, bool_or((tgtype & 8) = 8) as del, count(*)::int as n
-         from pg_trigger where tgrelid = to_regclass('public.venta') and not tgisinternal`,
+         from pg_trigger where tgrelid = to_regclass('public.venta') and not tgisinternal
+          and (tgtype & 1) = 1`, // solo triggers POR FILA: el BEFORE TRUNCATE por sentencia (0095) no lo es
     );
     expect(r.rows[0].n, "falta el trigger de venta").toBeGreaterThan(0);
     expect(r.rows[0]).toMatchObject({ antes: true, por_fila: true, upd: true, del: true });
