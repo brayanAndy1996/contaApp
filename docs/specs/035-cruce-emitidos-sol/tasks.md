@@ -16,7 +16,7 @@ Nivel B (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para B: pr
 | T8  | Dominio `packages/domain/src/cruce-ventas/` | backend | sonnet | T2 ∥ T7, T9 | ✓ | — | [x] |
 | T9  | Migración 0089, esquema drizzle y `packages/db/src/ventas/cruce.ts` | backend | opus | T3 ∥ T7, T8 | ✓ | — | [[x] |
 | T10 | Worker: procesador `sol.ventas.cruzar` | backend | sonnet | T4, T7, T9 ∥ T11, T12 | ✓ | — | [x] |
-| T11 | Backend: rutas `cruce-sol` | backend | sonnet | T5, T7, T8, T9 ∥ T10, T12 | ✓ | — | [ ] |
+| T11 | Backend: rutas `cruce-sol` | backend | sonnet | T5, T7, T8, T9 ∥ T10, T12 | ✓ | — | [x] |
 | T12 | Frontend: tarjeta «Cruce con SOL», «Agregar» prellenado, anulados | frontend | sonnet | T6, T7 ∥ T10, T11 | ✓ | — | [x] |
 | T13 | Casos HU-40 de las 2 rutas nuevas (**requiere aprobación del usuario**) | tester | sonnet | T11 ∥ T12 | — | — | [ ] |
 | T14 | E2E: cruzar → B001-291 → agregar | tester | sonnet | T10, T11, T12 | — | — | [ ] |
@@ -90,7 +90,7 @@ Reglas comunes:
 - **Hacer**: `cruzar-emitidos.ts` (lee SOL fuera de tx, valida con zod + `Money`, una llamada a `registrarCruce`); registrar en `iniciar.ts` con `deps.solEmitidos ?? new MockSolEmitidos()`.
 - **Hecho cuando**: pruebas de T4 verdes en `contapp_035t10`; suite del worker verde; typecheck y lint OK (CA-4, CA-8).
 
-## T11 · [ ] Backend (backend · sonnet · TDD · ∥ T10, T12 · dep T5, T7, T8, T9)
+## T11 · [x] Backend (backend · sonnet · TDD · ∥ T10, T12 · dep T5, T7, T8, T9)
 - **Contexto**: pruebas de T5, `apps/backend/src/modules/prorrata/{obtencion.service,prorrata.controller}.ts`, `apps/backend/src/modules/buzon/apoyo.ts` (`exigirCredencialSol`), `apps/backend/src/modules/ventas/{ventas.controller,ventas.module,errores}.ts`, `packages/db/src/ventas/{cruce,lectura}.ts`.
 - **Hacer**: `cruce.controller.ts` y `cruce.service.ts` (POST encola en una tx con las comprobaciones de 026 D-5 y audita; GET lee el último cruce y las ventas del periodo y aplica `cruzarEmitidos`); registrar en `ventas.module.ts`.
 - **Hecho cuando**: `cruce-sol.int.spec.ts` verde en `contapp_035t11`; suite de `ventas` verde salvo «toda ruta tiene caso» (T13); typecheck y lint OK (CA-1..CA-3, CA-5..CA-8).
