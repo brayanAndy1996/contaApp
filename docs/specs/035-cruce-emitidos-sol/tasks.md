@@ -8,7 +8,7 @@ Nivel B (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para B: pr
 | --- | ----- | --- | ------ | ---------- | --- | --- | ------ |
 | T1  | Pruebas de contratos: puerto y mock `SolEmitidos`, cola, `shared`, acciones (rojo) | tester | sonnet | — ∥ T2, T3 | ✓ | — | [x] |
 | T2  | Pruebas de dominio `cruzarEmitidos` (rojo) | tester | sonnet | — ∥ T1, T3 | ✓ | — | [x] |
-| T3  | Pruebas de BD: 0089, función, RLS, repositorio (rojo) | tester | sonnet | — ∥ T1, T2 | ✓ | — | [ ] |
+| T3  | Pruebas de BD: 0089, función, RLS, repositorio (rojo) | tester | sonnet | — ∥ T1, T2 | ✓ | — | [x] |
 | T4  | Pruebas del worker `sol.ventas.cruzar` (rojo) | tester | sonnet | T1 ∥ T5, T6, T7–T9 | ✓ | — | [ ] |
 | T5  | Pruebas HTTP de `cruce-sol` (rojo) | tester | sonnet | T1 ∥ T4, T6, T7–T9 | ✓ | — | [ ] |
 | T6  | Pruebas de componentes: tarjeta y prellenado (rojo) | tester | sonnet | T1 ∥ T4, T5, T7–T9 | ✓ | — | [ ] |
@@ -49,7 +49,7 @@ Reglas comunes:
 - **Hacer**: nuevo `packages/domain/src/cruce-ventas/cruce.spec.ts`: B001-291 faltante con 290 y 292 presentes; 07 faltante; `03|b001|00291` = `03|B001|291`; excluida y manual presentes; anulado solo en `anulados`; orden por tipo, serie y número numérico; vacíos; entrada no mutada. **Requiere aprobación del usuario**: agregar el literal `"cruzarEmitidos"` (y sus tipos si se exportan como valor) a `esperados` de `ronda2b.adv.spec.ts`.
 - **Hecho cuando**: rojo por ausencia de `cruce-ventas`; resto de `domain` verde (CA-1, CA-2, CA-3).
 
-## T3 · [ ] Pruebas de BD (tester · sonnet · TDD · ∥ T1, T2 · dep —)
+## T3 · [x] Pruebas de BD (tester · sonnet · TDD · ∥ T1, T2 · dep —)
 - **Contexto**: `spec.md` (D-3, D-4, CA-4, CA-7), `plan.md#contratos` (BD), `tests/aislamiento/prorrata-funciones.spec.ts` y `prorrata-tablas.spec.ts` (modelo), `tests/aislamiento/prorrata-soporte.ts`, `tests/aislamiento/escalada.adv.spec.ts` (~líneas 60–100), `packages/db/src/prorrata/declaraciones.spec.ts` (modelo de repositorio).
 - **Hacer**: nuevos `tests/aislamiento/venta-cruce-{tablas,funcion}.spec.ts` y `venta-cruce-soporte.ts`: RLS `FORCE`, sin `withTenant` 0 filas; `UPDATE`/`DELETE`/`INSERT` directo → 42501 con backend y worker; función: otro cliente/otro estudio → `P0002` sin filas; fila inválida o 20 001 → `22023` y nada escrito; no toca `venta`; dos llamadas → dos encabezados; auditoría `ventas.cruce_ejecutado` solo con conteos; montos `NUMERIC(14,2)` y nulos. Nuevo `packages/db/src/ventas/cruce.spec.ts` (repositorio con tx falsa). **Requiere aprobación del usuario**: registrar `venta_cruce_registrar(uuid,character,uuid,jsonb)` con `ejecuta: "contapp_worker"` en `escalada.adv.spec.ts`.
 - **Hecho cuando**: en rojo contra `contapp_035t3` migrada como superusuario; `catalogo.spec.ts` de 002 sigue verde (CA-4, CA-7).

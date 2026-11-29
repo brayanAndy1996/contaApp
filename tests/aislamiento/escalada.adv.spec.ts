@@ -84,6 +84,10 @@ const FUNCIONES_026: { firma: string; ejecuta: string }[] = [
   { firma: "prorrata_mes_manual_eliminar(uuid,character,text,integer)", ejecuta: "contapp_backend" },
   { firma: "prorrata_usada_guardar(uuid,character,numeric,integer)", ejecuta: "contapp_backend" },
 ];
+// Spec 035 (T3): firma (regprocedure) y unico rol de la app con EXECUTE de la funcion de la migracion 0089 (plan 035, Contratos: BD).
+const FUNCIONES_035: { firma: string; ejecuta: string }[] = [
+  { firma: "venta_cruce_registrar(uuid,character,uuid,jsonb)", ejecuta: "contapp_worker" },
+];
 // Spec 027 (T3): firma (regprocedure) y unico rol de la app con EXECUTE de cada funcion de `public` de las migraciones 0070 y 0072 (plan 027,
 // Contratos: BD). Las cuatro de plataforma (esquema `auth`, dueño contapp_auth, EXECUTE solo contapp_backend) entran por FUNCIONES_AUTH.
 const FUNCIONES_027: { firma: string; ejecuta: string }[] = [
@@ -161,6 +165,8 @@ const FUNCIONES_017: { firma: string; dueno: string }[] = [
   // `sistema.*` mas la enumeracion de estudios; ver FUNCIONES_CORREO en correo-soporte.ts). `interno.notificar` ya esta arriba (misma firma y dueño
   // contapp_registrador; 0074 la reemplaza con CREATE OR REPLACE) y `auth.correo_baja_aplicar` entra por FUNCIONES_AUTH (dueño contapp_auth).
   ...FUNCIONES_CORREO.map((f) => ({ firma: f.firma, dueno: MIGRATOR })),
+  // Spec 035 (T3, rojo hasta la migracion 0089): la funcion acotada del cruce de ventas con SOL (EXECUTE solo contapp_worker). Se verifica abajo.
+  ...FUNCIONES_035.map((f) => ({ firma: f.firma, dueno: MIGRATOR })),
 ];
 // Spec 030 (T6, migracion 0082): las funciones del esquema `acceso` (todas SECURITY DEFINER de contapp_migrator con search_path fijo) y el rol
 // de la app que ejecuta cada una (ninguno: solo las usan otras funciones definer). permisos_membresia la ejecuta ademas contapp_worker (T17a: revalida
@@ -569,6 +575,33 @@ describe("ADV escalada desde DATABASE_URL", () => {
     );
     expect(r).toEqual(
       [...FUNCIONES_026]
+        .sort((a, b) => (a.firma < b.firma ? -1 : 1))
+        .map((f) => ({
+          firma: f.firma,
+          dueno: "contapp_migrator",
+          prosecdef: true,
+          config: ["search_path=pg_catalog, pg_temp"],
+          publico: false,
+          ejecutan: [f.ejecuta],
+        })),
+    );
+  });
+  // Spec 035 (T3, CA-7, rojo hasta 0089): la funcion del cruce la ejecuta solo el rol del plan (ni PUBLIC ni otro rol de la app, el dueño aparte),
+  // es SECURITY DEFINER de contapp_migrator y fija su search_path.
+  it("la funcion del cruce de ventas (035): dueno contapp_migrator, search_path fijo, sin EXECUTE para PUBLIC y solo contapp_worker", async () => {
+    const r = await filasRaw(
+      pool,
+      null,
+      `select f.firma, pg_get_userbyid(p.proowner) as dueno, p.prosecdef, p.proconfig as config,
+              has_function_privilege('public', p.oid, 'EXECUTE') as publico,
+              coalesce((select array_agg(x.rolname::text order by x.rolname) from pg_roles x
+                         where x.oid <> p.proowner and x.rolname like 'contapp\\_%' and has_function_privilege(x.oid, p.oid, 'EXECUTE')), '{}'::text[]) as ejecutan
+         from unnest(array[${FUNCIONES_035.map((f) => `'${f.firma}'`).join(", ")}]::text[]) as f(firma)
+         left join pg_proc p on p.oid::regprocedure::text = f.firma
+        order by f.firma`,
+    );
+    expect(r).toEqual(
+      [...FUNCIONES_035]
         .sort((a, b) => (a.firma < b.firma ? -1 : 1))
         .map((f) => ({
           firma: f.firma,
