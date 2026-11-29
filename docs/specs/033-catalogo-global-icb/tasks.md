@@ -6,7 +6,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 
 | #   | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 | --- | ----- | --- | ------ | ---------- | --- | --- | ------ |
-| T1  | Pruebas de contratos `shared` (códigos, DTOs del catálogo) (rojo) | tester | sonnet | — ∥ T2, T3 | ✓ | — | [ ] |
+| T1  | Pruebas de contratos `shared` (códigos, DTOs del catálogo) (rojo) | tester | sonnet | — ∥ T2, T3 | ✓ | — | [x] |
 | T2  | Pruebas de dominio: R-ICB y marcas en el contexto (rojo) | tester | sonnet | — ∥ T1, T3 | ✓ | — | [ ] |
 | T3  | Pruebas de BD: tablas, RLS, funciones, k-anonimidad (rojo) | tester | opus | — ∥ T1, T2 | ✓ | — | [ ] |
 | T4  | Pruebas del worker: marcas en cada evaluación, logs, rendimiento (rojo) | tester | sonnet | T1 ∥ T5, T6 | ✓ | — | [ ] |
@@ -49,7 +49,7 @@ Reglas comunes:
 
 Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas pequeñas por destino, encender/apagar el aporte, eliminar reglas, estudios Sybil, en prueba o vencidos); fuga por la función (`app.tenant_id` residual tras éxito o error, mensajes de error u orden como oráculo); deducir conteos por las marcas que ve el estudio; RLS forzada en tablas nuevas y de 021; escalada del super-admin (sesión `pendiente`, rol de estudio, `SET ROLE`, alterar N); inyección en razón social y nota; R-ICB contra R-ISC y R-RED (doble movimiento de la misma BI, NC negativa, USD).
 
-## T1 · [ ] Pruebas de contratos (tester · sonnet · TDD · ∥ T2, T3 · dep —)
+## T1 · [x] Pruebas de contratos (tester · sonnet · TDD · ∥ T2, T3 · dep —)
 - **Contexto**: `spec.md` (D-3, D-8), `plan.md#contratos` (Shared), `packages/shared/src/reglas/esquemas.ts`, `packages/shared/src/reglas/esquemas.spec.ts` (~130–150), `packages/shared/src/index.ts`.
 - **Hacer**: nuevos `packages/shared/src/plataforma/catalogo.spec.ts` (DTOs estrictos; RUC 20; razón ≤ 200 y sin control; nota ≤ 500; señal en la lista; `n` entero ≥ 3) y `packages/shared/src/reglas/codigos-033.spec.ts` (`R-ICB` en ambas listas, tras `R-ISC`). **Requiere aprobación del usuario**: `esquemas.spec.ts:141` y `:143` y `candidatas-025.spec.ts:381-382` (sumar `"R-ICB"` tras `"R-ISC"`).
 - **Hecho cuando**: nuevas en rojo por ausencia; resto de `shared` verde (CA-4, CA-8 base).
