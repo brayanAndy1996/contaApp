@@ -14,14 +14,14 @@ Nivel B (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para B: pr
 | T6  | Pruebas de componentes: tarjeta y prellenado (rojo) | tester | sonnet | T1 ∥ T4, T5, T7–T9 | ✓ | — | [x] |
 | T7  | Puerto, mock y fixture; cola; `shared`; acciones | backend | sonnet | T1 ∥ T8, T9 | ✓ | — | [x] |
 | T8  | Dominio `packages/domain/src/cruce-ventas/` | backend | sonnet | T2 ∥ T7, T9 | ✓ | — | [x] |
-| T9  | Migración 0089, esquema drizzle y `packages/db/src/ventas/cruce.ts` | backend | opus | T3 ∥ T7, T8 | ✓ | — | [[x] |
+| T9  | Migración 0089, esquema drizzle y `packages/db/src/ventas/cruce.ts` | backend | opus | T3 ∥ T7, T8 | ✓ | — | [x] |
 | T10 | Worker: procesador `sol.ventas.cruzar` | backend | sonnet | T4, T7, T9 ∥ T11, T12 | ✓ | — | [x] |
 | T11 | Backend: rutas `cruce-sol` | backend | sonnet | T5, T7, T8, T9 ∥ T10, T12 | ✓ | — | [x] |
 | T12 | Frontend: tarjeta «Cruce con SOL», «Agregar» prellenado, anulados | frontend | sonnet | T6, T7 ∥ T10, T11 | ✓ | — | [x] |
 | T13 | Casos HU-40 de las 2 rutas nuevas (**requiere aprobación del usuario**) | tester | sonnet | T11 ∥ T12 | — | — | [x] |
 | T14 | E2E: cruzar → B001-291 → agregar | tester | sonnet | T10, T11, T12 | — | — | [x] |
 | T15 | Verificar CA-1..CA-9 con evidencia; suites, cobertura, `db:migrate` ×2 | tester | sonnet | T13, T14 | — | — | [x] |
-| T16 | Cierre: `cierre.md`, `tasks.md`, `ESTADO.md`, commit y push | devops | haiku | T15 | — | — | [ ] |
+| T16 | Cierre: `cierre.md`, `tasks.md`, `ESTADO.md`, commit y push | devops | haiku | T15 | — | — | [x] |
 
 Paralelismo (dentro de una oleada no se comparten archivos):
 - **Oleada 1**: T1 (pruebas de `packages/{sunat,queue,shared}`) ∥ T2 (`packages/domain`) ∥ T3 (`tests/aislamiento/`, `packages/db/src/ventas/cruce.spec.ts`).
@@ -115,7 +115,7 @@ Reglas comunes:
 - **Hacer**: `resultados.md` con CA-1..CA-9 → prueba → resultado y casos reales (boleta 291, redondeo USD); `pnpm typecheck`, `pnpm lint`, suites tocadas, `test:aislamiento`, `db:migrate` ×2 en `contapp_035t15`, cobertura del backend ≥ 90 % por archivo; buscar canarios en logs (CA-8).
 - **Hecho cuando**: todo verde y tabla entregada al orquestador; CA faltantes listados (CA-1..CA-9).
 
-## T16 · [ ] Cierre (devops · haiku · dep T15)
+## T16 · [x] Cierre (devops · haiku · dep T15)
 - **Contexto**: `docs/specs/_plantilla/cierre.md`, `docs/specs/ESTADO.md` (fila 035 y nota [siguientes]), `tasks.md`, `resultados.md`.
 - **Hacer**: `cierre.md` (P-1..P-5, CA con evidencia, aprobaciones de pruebas ajenas); ESTADO: 035 «verificada», siguiente migración libre 0090; tareas `[x]`.
 - **Hecho cuando**: commit `chore(035): cierre` y push a `claude/keen-hawking-90vup4`; `git status` limpio en rutas de 035.
