@@ -127,6 +127,17 @@ export interface EstudioPlataforma {
   nombre: string;
   plan: { codigo: string; nombre: string } | null;
   estado: "prueba" | "activa" | null;
+  /** 036: clientes activos del estudio (siempre real, haya o no suscripción). */
+  rucsUsados: number;
+  /** 036: tope de RUCs del plan; null sin suscripción o sin tope. */
+  maxRucs: number | null;
+  maxRucsExtra: number | null;
+  rucsExtraContratados: number | null;
+  /** 036: miembros activos (sin desactivados ni invitaciones pendientes). */
+  usuariosActivos: number;
+  maxUsuarios: number | null;
+  ultimoUso: Date | null;
+  pruebaVenceEn: Date | null;
 }
 export interface SuscripcionAsignada {
   tenantId: string;
@@ -298,6 +309,8 @@ const sesionValida = (f: Fila[]): SesionValida | null =>
         expiraAbsoluta: f[0]!.expira_absoluta,
         factor: factorDe(f[0]!.factor),
       };
+
+const enteroONulo = (v: unknown): number | null => (v == null ? null : Number(v));
 
 const planFila = (f: Fila): PlanFila => ({
   id: f.id,
@@ -494,6 +507,14 @@ export function crearAuthRepo(tx: TxConsulta): AuthRepo {
           nombre: x.nombre as string,
           plan: x.plan_codigo == null ? null : { codigo: x.plan_codigo as string, nombre: x.plan_nombre as string },
           estado: (x.estado ?? null) as EstudioPlataforma["estado"],
+          rucsUsados: Number(x.rucs_usados ?? 0),
+          maxRucs: enteroONulo(x.max_rucs),
+          maxRucsExtra: enteroONulo(x.max_rucs_extra),
+          rucsExtraContratados: enteroONulo(x.rucs_extra_contratados),
+          usuariosActivos: Number(x.usuarios_activos ?? 0),
+          maxUsuarios: enteroONulo(x.max_usuarios),
+          ultimoUso: (x.ultimo_uso ?? null) as Date | null,
+          pruebaVenceEn: (x.prueba_vence_en ?? null) as Date | null,
         })),
       ),
     suscripcionAsignar: (tokenHashSesion, tenantId, planId, rucsExtra) =>

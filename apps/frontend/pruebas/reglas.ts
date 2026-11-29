@@ -89,6 +89,8 @@ export function reglaDe(parcial: Partial<ReglaVista> = {}): ReglaVista {
 
 const DESCRIPCIONES: Record<string, string> = {
   "R-ISC": "Sugiere pasar a ISC la base gravada sin IGV de proveedores con ISC.",
+  // Spec 033 (D-2): R-ICB entra al catálogo del motor del estudio, justo después de R-ISC.
+  "R-ICB": "Sugiere pasar a ICBPER el impuesto a las bolsas que viene en otro monto.",
   "R-MIX": "Separa lo gravado de lo no gravado cuando el IGV no cuadra.",
   "R-RED": "Sugiere el redondeo de los montos en dólares.",
   "R-NEW": "Avisa de un proveedor nuevo para que elijas su destino.",
@@ -98,7 +100,7 @@ const DESCRIPCIONES: Record<string, string> = {
   "R-STD": "Sugiere DNG en clientes de la Amazonía con ventas exoneradas y sin ventas mixtas.",
 };
 
-/** Respuesta de `GET /estudio/reglas-motor`: los siete códigos (sin prevalidación), todos encendidos por omisión. */
+/** Respuesta de `GET /estudio/reglas-motor`: los ocho códigos (sin prevalidación), todos encendidos por omisión. */
 export function motorDe(
   apagadas: readonly string[] = [],
   aportarCatalogo = true,

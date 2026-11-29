@@ -7,9 +7,11 @@ import type {
   CompraLeida,
   EvaluarCompra,
   HallazgoGuardadoCompra,
+  MarcasProveedores,
   MontosCompra,
   ProveedorConocido,
   ResultadoTransformarCompra,
+  SenalCorreccion,
   TransformarCompra,
 } from "@contapp/db";
 import {
@@ -90,6 +92,16 @@ export interface ContextoSugerencia {
    * CIIU o historial el resultado difiere y la sugerencia es obsoleta: `revisar_de_nuevo`). Sin él, la R-GP de 011.
    */
   gastos?: ContextoGastos;
+  /**
+   * Las marcas del catálogo global (033, D-6) del mismo entorno: aceptar re-evalúa con ellas; lo guardado por una marca que ya no rige
+   * (R-ISC con IGV ≠ 0, R-ICB) es `revisar_de_nuevo`. Por defecto, ninguna.
+   */
+  marcas?: MarcasProveedores;
+  /**
+   * 033 (D-7): se llama, ya aceptada la sugerencia y dentro de la misma transacción, con la compra y la señal cuando la regla es R-ISC o
+   * R-ICB y la sugerencia es un `mover`. Quien llama confirma con `confirmarCorreccion` (la BD decide si aporta: RUC 20 y aporte encendido).
+   */
+  alAceptarMover?: (compraId: string, senal: SenalCorreccion) => Promise<void>;
   enMasa: boolean;
   regla: string;
   confirmar: boolean;
@@ -134,6 +146,10 @@ async function sigueVigente(
   return hoy !== undefined && firma(hoy) === firma(guardado);
 }
 
+/** 033 (D-7): una corrección que mueve un monto por R-ISC o R-ICB: la señal que el estudio confirma al aceptarla. */
+const esMoverDeCatalogo = (h: HallazgoGuardadoCompra): boolean =>
+  (h.regla === "R-ISC" || h.regla === "R-ICB") && (h.sugerencia as { tipo?: unknown } | null)?.tipo === "mover";
+
 /**
  * Aceptar la sugerencia GUARDADA de la versión base (D-4, DU-22). Los hallazgos se leen cuando `packages/db` ya bloqueó las
  * filas (la transformación se llama después del bloqueo), así que no pueden cambiar entre la lectura y la escritura. Con XML, la
@@ -154,12 +170,14 @@ export function transformarSugerencia(ctx: ContextoSugerencia): TransformarCompr
       xmlSimuladoEnReglas: ctx.xmlSimuladoEnReglas === true,
       ...(ctx.reglasApagadas === undefined ? {} : { reglasApagadas: ctx.reglasApagadas }),
       ...(ctx.gastos === undefined ? {} : { gastos: ctx.gastos }),
+      ...(ctx.marcas === undefined ? {} : { proveedoresIsc: ctx.marcas.proveedoresIsc, proveedoresIcbper: ctx.marcas.proveedoresIcbper }),
     });
     if (!r.ok) {
       if (r.rechazo === "requiere_dato" && r.dato !== undefined) ctx.alPedirDato?.(r.dato);
       return { rechazo: r.rechazo };
     }
     if (guardado === undefined || !(await sigueVigente(actual, guardado, ctx.evaluar))) return { rechazo: "revisar_de_nuevo" };
+    if (ctx.alAceptarMover !== undefined && esMoverDeCatalogo(guardado)) await ctx.alAceptarMover(actual.id, guardado.regla as SenalCorreccion);
     return {
       montos: r.montos,
       excluida: r.excluir ? true : actual.excluida,

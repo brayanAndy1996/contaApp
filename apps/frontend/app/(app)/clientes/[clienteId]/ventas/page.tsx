@@ -32,6 +32,7 @@ import {
 } from "../../../../../components/ui";
 import { AgregarVenta } from "../../../../../components/ventas/agregar-venta";
 import { ConfirmarAccion } from "../../../../../components/ventas/confirmar-accion";
+import { CruceSol } from "../../../../../components/ventas/cruce-sol";
 import {
   CorrelatividadVentas,
   type RevertirElegido,
@@ -726,6 +727,15 @@ function Ventas() {
       {periodoValido && (
         <>
           <ResumenVentas resumen={resumen} />
+
+          <CruceSol
+            key={`${clienteId}|${periodo}`}
+            clienteId={clienteId}
+            periodo={periodo}
+            puedeCruzar={puedeDescargar}
+            puedeAgregar={puedeClasificar}
+            alAgregar={alAgregarVenta}
+          />
 
           <CorrelatividadVentas
             correlatividad={correlatividad}

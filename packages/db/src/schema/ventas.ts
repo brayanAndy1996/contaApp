@@ -251,3 +251,86 @@ export const ventaExclusion = pgTable(
     ),
   ],
 );
+
+// Spec 035 (D-3, D-4, D-9). Cruce de ventas con los comprobantes emitidos en SOL: un encabezado por ejecución del worker (repetir crea
+// otro; el último por `ejecutado_en` es el vigente) y una fila por emitido tal como lo dio SOL. Las dos son SOLO DE INSERCIÓN (trigger
+// BEFORE UPDATE OR DELETE: 42501 salvo superusuario) y nadie de la app escribe directo: escribe `venta_cruce_registrar` (0089). RLS
+// ENABLE + FORCE, tenant_isolation y grants en 0089 (backend SELECT; worker nada). Ninguna columna termina en `_at` (013: `_en`).
+const PERIODO_CRUCE = sql.raw(`'^[0-9]{4}(0[1-9]|1[0-2])$'`);
+/** Monto que SOL puede no dar: NUMERIC(14,2) NULL (NULL = SOL no lo da; nunca 0.00 inventado). */
+const montoSol = (nombre: string) => numeric(nombre, { precision: 14, scale: 2 });
+
+export const ventaCruce = pgTable(
+  "venta_cruce",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .default(tenantIdPorDefecto)
+      .references(() => tenant.id),
+    clienteId: uuid("cliente_id").notNull(),
+    periodo: char("periodo", { length: 6 }).notNull(),
+    trabajoId: uuid("trabajo_id"),
+    ejecutadoEn: timestamp("ejecutado_en", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+    emitidos: integer("emitidos").notNull(),
+    vigentes: integer("vigentes").notNull(),
+    anulados: integer("anulados").notNull(),
+  },
+  (t) => [
+    unique("venta_cruce_tenant_id_unique").on(t.tenantId, t.id),
+    index("venta_cruce_cliente_periodo_idx").on(t.tenantId, t.clienteId, t.periodo, t.ejecutadoEn),
+    foreignKey({
+      name: "venta_cruce_cliente_fk",
+      columns: [t.tenantId, t.clienteId],
+      foreignColumns: [cliente.tenantId, cliente.id],
+    }),
+    check("venta_cruce_periodo_formato", sql`${t.periodo} ~ ${PERIODO_CRUCE}`),
+    check(
+      "venta_cruce_conteos_no_negativos",
+      sql`${t.emitidos} >= 0 AND ${t.vigentes} >= 0 AND ${t.anulados} >= 0`,
+    ),
+  ],
+);
+
+export const ventaCruceEmitido = pgTable(
+  "venta_cruce_emitido",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .default(tenantIdPorDefecto)
+      .references(() => tenant.id),
+    cruceId: uuid("cruce_id").notNull(),
+    tipo: text("tipo").notNull(),
+    serie: text("serie").notNull(),
+    numero: text("numero").notNull(),
+    clave: text("clave").notNull(),
+    fechaEmision: date("fecha_emision").notNull(),
+    tipoDocReceptor: text("tipo_doc_receptor"),
+    docReceptor: text("doc_receptor").notNull(),
+    nombreReceptor: text("nombre_receptor"),
+    moneda: text("moneda").notNull(),
+    tipoCambio: numeric("tipo_cambio", { precision: 7, scale: 3 }),
+    baseGravada: montoSol("base_gravada"),
+    igv: montoSol("igv"),
+    exonerada: montoSol("exonerada"),
+    inafecta: montoSol("inafecta"),
+    isc: montoSol("isc"),
+    icbper: montoSol("icbper"),
+    otros: montoSol("otros"),
+    total: montoSol("total").notNull(),
+    estado: text("estado").notNull(),
+    fuente: text("fuente").notNull(),
+  },
+  (t) => [
+    index("venta_cruce_emitido_cruce_idx").on(t.tenantId, t.cruceId),
+    foreignKey({
+      name: "venta_cruce_emitido_cruce_fk",
+      columns: [t.tenantId, t.cruceId],
+      foreignColumns: [ventaCruce.tenantId, ventaCruce.id],
+    }),
+    check("venta_cruce_emitido_estado_valido", sql`${t.estado} IN ('vigente', 'anulado')`),
+    check("venta_cruce_emitido_fuente_valida", sql`${t.fuente} IN ('portal', 'sistema_propio')`),
+    check("venta_cruce_emitido_moneda_valida", sql`${t.moneda} IN ('PEN', 'USD')`),
+  ],
+);

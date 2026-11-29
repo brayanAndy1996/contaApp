@@ -49,9 +49,39 @@ const MONTOS = [
 const CERO = "0.00";
 
 /** Campos que se escriben en mono (D7): serie, número y documento de la contraparte. */
-const CON_MONO: ReadonlySet<Campo> = new Set<Campo>(["serie", "numero", "documento"]);
+const CON_MONO: ReadonlySet<Campo> = new Set<Campo>([
+  "serie",
+  "numero",
+  "documento",
+]);
 
-function inicial(salto: SaltoElegido | null): Valores {
+/** Parte de los datos de SOL (spec 035, D-7): los opcionales ausentes quedan vacíos; manda sobre el salto. */
+function desdePrellenado(p: VentaAgregarInput): Valores {
+  return {
+    tipo: p.tipo,
+    serie: p.serie,
+    numero: p.numero,
+    fecha: p.fechaEmision,
+    moneda: p.moneda,
+    tipoCambio: p.tipoCambio ?? "",
+    tipoDoc: p.tipoDocContraparte ?? "",
+    documento: p.docContraparte,
+    baseGravada: p.baseGravada,
+    igv: p.igv,
+    exonerada: p.exonerada,
+    inafecta: p.inafecta,
+    isc: p.isc,
+    icbper: p.icbper,
+    otros: p.otros,
+    total: p.total,
+  };
+}
+
+function inicial(
+  salto: SaltoElegido | null,
+  prellenado?: VentaAgregarInput,
+): Valores {
+  if (prellenado) return desdePrellenado(prellenado);
   return {
     tipo: salto?.tipo ?? "",
     serie: salto?.serie ?? "",
@@ -99,6 +129,7 @@ export function AgregarVenta({
   clienteId,
   periodo,
   salto,
+  prellenado,
   alAgregar,
   alCancelar,
 }: {
@@ -106,11 +137,15 @@ export function AgregarVenta({
   periodo: string;
   /** El salto desde el que se abrió; `null` para la venta manual sin datos previos. */
   salto: SaltoElegido | null;
+  /** Datos de partida desde un emitido de SOL (spec 035, D-7); si vienen, mandan sobre `salto`. */
+  prellenado?: VentaAgregarInput;
   /** Se llama tras el 201, para que la pantalla recargue grilla, resumen y correlatividad. */
   alAgregar: () => void;
   alCancelar: () => void;
 }) {
-  const [valores, setValores] = useState<Valores>(() => inicial(salto));
+  const [valores, setValores] = useState<Valores>(() =>
+    inicial(salto, prellenado),
+  );
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const primero = useRef<HTMLInputElement>(null);
@@ -148,7 +183,11 @@ export function AgregarVenta({
 
   const texto = (
     campo: Campo,
-    opciones: { ancho?: string; modo?: "numeric" | "decimal"; ref?: boolean } = {},
+    opciones: {
+      ancho?: string;
+      modo?: "numeric" | "decimal";
+      ref?: boolean;
+    } = {},
   ) => (
     <Label>
       {M.campos[campo]}
@@ -171,7 +210,9 @@ export function AgregarVenta({
       noValidate
       className="flex w-full max-w-3xl flex-col gap-4 rounded-tarjeta border border-linea bg-hoja p-5 shadow-tarjeta"
     >
-      <h3 className="m-0 font-titulo text-base font-bold text-tinta">{M.formularioAgregar}</h3>
+      <h3 className="m-0 font-titulo text-base font-bold text-tinta">
+        {M.formularioAgregar}
+      </h3>
       <div className="flex flex-wrap gap-3">
         {texto("tipo", { ancho: "w-20", modo: "numeric", ref: true })}
         {texto("serie", { ancho: "w-28" })}

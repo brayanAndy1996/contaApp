@@ -23,6 +23,7 @@ import { crearEvaluarCompras } from "../persistidores/compras-evaluar.js";
 import { codigosApagados } from "../persistidores/compras-historial.js";
 import { leerPerfilCliente, leerProveedoresConRegla } from "../persistidores/compras-std.js";
 import { contextoGastos } from "../persistidores/contexto-gastos.js";
+import { marcasDeProveedores } from "../persistidores/marcas-catalogo.js";
 import type { LoggerTrabajos } from "../registro.js";
 
 export interface DepsReevaluarPeriodo {
@@ -57,19 +58,18 @@ export function reevaluarPeriodo(d: DepsReevaluarPeriodo): Procesador {
         const conocidos = await leerProveedoresConocidos(tx, t.clienteId, periodo);
         return reevaluarLoteSiCambia(tx, t.clienteId, periodo, despuesDe, LOTE, {
           // El contexto de gastos (CIIU e historial) es el de los proveedores del lote.
-          evaluarDe: async (compras) =>
-            crearEvaluarCompras(conocidos, {
+          // 033: las marcas del catálogo global también son las de los proveedores del lote.
+          evaluarDe: async (compras) => {
+            const proveedores = compras.map((c) => ({ tipo: c.docTipo, numero: c.docNumero }));
+            return crearEvaluarCompras(conocidos, {
               xmlSimuladoEnReglas: enReglas,
               reglasApagadas,
               proveedoresConRegla,
               perfil,
-              gastos: await contextoGastos(
-                tx,
-                t.clienteId,
-                periodo,
-                compras.map((c) => ({ tipo: c.docTipo, numero: c.docNumero })),
-              ),
-            }),
+              gastos: await contextoGastos(tx, t.clienteId, periodo, proveedores),
+              ...(await marcasDeProveedores(tx, proveedores)),
+            });
+          },
           bloqueo: "funcion",
         });
       });

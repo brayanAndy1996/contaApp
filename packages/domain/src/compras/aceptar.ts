@@ -47,6 +47,12 @@ export interface EntradaAceptar {
   readonly reglasApagadas?: readonly CodigoReglaMotor[];
   /** Contexto de la R-GP completa (027, D-5): el mismo con que se evaluó; sin él, la R-GP de 011. */
   readonly gastos?: ContextoGastos;
+  /**
+   * Marcas del catálogo global (033, D-6): las mismas con que se evaluó. Lo guardado por una marca que ya no está vigente
+   * (R-ISC con IGV ≠ 0) es `revisar_de_nuevo`. Sin marca = `[]`.
+   */
+  readonly proveedoresIsc?: readonly { tipo: string; numero: string }[];
+  readonly proveedoresIcbper?: readonly { tipo: string; numero: string }[];
 }
 
 export type RechazoAceptar =
@@ -70,6 +76,7 @@ export type ResultadoAceptar =
 /** Tipo de sugerencia que corresponde a cada regla (011). */
 const TIPO_DE_REGLA: Readonly<Record<string, string>> = {
   "R-ISC": "mover",
+  "R-ICB": "mover",
   "R-MIX": "separar",
   "R-RED": "ajustar",
   "R-NEW": "clasificar",
@@ -77,6 +84,7 @@ const TIPO_DE_REGLA: Readonly<Record<string, string>> = {
   "R-STD": "clasificar",
 };
 const COLUMNAS_BI: readonly string[] = ["biDg", "biDgng", "biDng"];
+const IGV_DE_BI: Readonly<Record<string, ColumnaCompra>> = { biDg: "igvDg", biDgng: "igvDgng", biDng: "igvDng" };
 const DESTINOS: readonly string[] = ["DG", "DGNG", "DNG"];
 
 const rechazo = (r: RechazoAceptar, dato?: "gravado" | "destino"): ResultadoAceptar =>
@@ -190,7 +198,8 @@ function conReevaluacion(e: EntradaAceptar, h: HallazgoGuardado, d: DetalleHalla
     ],
     contexto: {
       proveedoresConocidos: proveedoresValidos(e.proveedoresConocidos),
-      proveedoresIsc: [],
+      proveedoresIsc: proveedoresValidos(e.proveedoresIsc ?? []),
+      proveedoresIcbper: proveedoresValidos(e.proveedoresIcbper ?? []),
       diccionario: DICCIONARIO_GLOSAS_BASE,
       // La regla apagada no se evalúa: la re-evaluación no la reproduce y la sugerencia queda obsoleta (011, motor).
       ...(e.reglasApagadas === undefined ? {} : { reglasApagadas: [...e.reglasApagadas] }),
@@ -198,6 +207,22 @@ function conReevaluacion(e: EntradaAceptar, h: HallazgoGuardado, d: DetalleHalla
     },
   });
   return salida(r.montos, r.excluir, h.regla === "R-NEW");
+}
+
+/** El proveedor de la compra figura en `marcas` (mismo documento normalizado que en la evaluación). */
+function estaMarcado(c: CompraEvaluable, marcas: readonly { tipo: string; numero: string }[] | undefined): boolean {
+  const [doc] = proveedoresValidos([{ tipo: c.docTipo, numero: c.docNumero }]);
+  return doc !== undefined && proveedoresValidos(marcas ?? []).some((m) => m.tipo === doc.tipo && m.numero === doc.numero);
+}
+
+/**
+ * R-ISC con IGV ≠ 0 en la BI de origen solo nace de la marca "emisor de ISC" del catálogo (011, D-2; 033, D-6): si la marca ya no
+ * está vigente la sugerencia guardada no se reproduce (CA-3). El resto de lo respaldado no depende de la marca.
+ */
+function marcaIscVencida(e: EntradaAceptar, h: HallazgoGuardado, s: Sugerencia, montos: MontosComprobante): boolean {
+  if (h.regla !== "R-ISC" || s.tipo !== "mover") return false;
+  const igv = IGV_DE_BI[s.origen];
+  return igv !== undefined && !montos.obtener(igv).esCero() && !estaMarcado(e.compra, e.proveedoresIsc);
 }
 
 function respaldada(e: EntradaAceptar, h: HallazgoGuardado, d: DetalleHallazgo): ResultadoAceptar {
@@ -211,6 +236,7 @@ function respaldada(e: EntradaAceptar, h: HallazgoGuardado, d: DetalleHallazgo):
     if (!actual.igual(leida)) return rechazo("revisar_de_nuevo");
   }
   const s = aSugerencia(h.sugerencia, c.moneda, h.regla);
+  if (marcaIscVencida(e, h, s, montos)) return rechazo("revisar_de_nuevo");
   switch (s.tipo) {
     case "mover":
       return salida(moverMonto(montos, s.origen, s.destino, s.monto), false, false);

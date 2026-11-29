@@ -48,7 +48,10 @@ function armar(esAdmin = true) {
     planCrear: vi.fn(async () => FILA),
     planEditar: vi.fn(async () => FILA),
     estudiosListar: vi.fn(async () => [
-      { id: TENANT, nombre: "E", plan: null, estado: null },
+      {
+        id: TENANT, nombre: "E", plan: null, estado: null, rucsUsados: 0, maxRucs: null, maxRucsExtra: null,
+        rucsExtraContratados: null, usuariosActivos: 0, maxUsuarios: null, ultimoUso: null, pruebaVenceEn: null,
+      },
     ]),
     suscripcionAsignar: vi.fn(async () => ({
       tenantId: TENANT,
@@ -79,9 +82,15 @@ describe("PlataformaService: operaciones con alta de plataforma", () => {
     expect(repo.planEditar).toHaveBeenCalledWith(hashToken(sesion.token), PLAN_ID, expect.objectContaining({ codigo: "estudio" }));
   });
 
-  it("listarEstudios y asignarSuscripcion devuelven solo los campos del contrato", async () => {
+  it("listarEstudios (forma 036) y asignarSuscripcion devuelven solo los campos del contrato", async () => {
     const { servicio } = armar();
-    expect(await servicio.listarEstudios(sesion)).toEqual([{ id: TENANT, nombre: "E", plan: null, estado: null }]);
+    expect(await servicio.listarEstudios(sesion)).toEqual([
+      {
+        id: TENANT, nombre: "E", plan: null, estado: null,
+        rucs: { usados: 0, limite: null, extraContratados: null },
+        usuarios: { activos: 0, maximo: null }, ultimoUso: null, pruebaVenceEn: null,
+      },
+    ]);
     expect(await servicio.asignarSuscripcion(sesion, TENANT, { planId: PLAN_ID, rucsExtraContratados: 2 })).toEqual({
       estudioId: TENANT,
       plan: { codigo: "estudio", nombre: "Estudio" },

@@ -287,3 +287,43 @@ export interface SireApiClient {
    */
   descargarRegistroPresentado(token: TokenSire, solicitud: SolicitudRegistroPresentado): Promise<RegistroPresentadoSire>;
 }
+
+/**
+ * Comprobante emitido tal como lo lista SOL (spec 035, D-1), por FECHA DE EMISIÓN. Montos como cadenas decimales con el
+ * signo del SIRE (la nota de crédito 07 en negativo); `null` = SOL no lo da. `tipoCambio` de 3 decimales o `null`.
+ */
+export interface ComprobanteEmitidoSol {
+  tipo: string;
+  serie: string;
+  numero: string;
+  /** AAAA-MM-DD */
+  fechaEmision: string;
+  tipoDocReceptor: string | null;
+  docReceptor: string;
+  nombreReceptor: string | null;
+  moneda: "PEN" | "USD";
+  tipoCambio: string | null;
+  baseGravada: string | null;
+  igv: string | null;
+  exonerada: string | null;
+  inafecta: string | null;
+  isc: string | null;
+  icbper: string | null;
+  otros: string | null;
+  total: string;
+  estado: "vigente" | "anulado";
+  fuente: "portal" | "sistema_propio";
+}
+
+/**
+ * Puerto de los comprobantes emitidos que muestra SOL (spec 035; `SOL_PORTAL=mock`). Separado de `SolPortal` a propósito:
+ * agregarle el método rompería los dobles de prueba ajenos. Solo el worker lo usa. `ErrorCredencial` si SOL rechaza la clave,
+ * `ErrorTransitorio` si no responde, `ErrorDatos` si el RUC o el periodo no son válidos o la respuesta es defectuosa.
+ * No conserva la credencial.
+ */
+export interface SolEmitidos {
+  listarComprobantesEmitidos(
+    credencial: CredencialSol,
+    opciones: { periodo: string },
+  ): Promise<ComprobanteEmitidoSol[]>;
+}

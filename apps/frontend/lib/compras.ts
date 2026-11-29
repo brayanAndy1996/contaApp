@@ -299,6 +299,7 @@ export const MENSAJES_COMPRAS = {
   pedirDestino: "Destino de la compra",
   hallazgos: {
     "R-ISC": "ISC en la base",
+    "R-ICB": "ICBPER en otro monto",
     "R-MIX": "Compra mixta",
     "R-RED": "Redondeo",
     "R-NEW": "Proveedor nuevo",

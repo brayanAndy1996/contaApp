@@ -81,6 +81,14 @@ export const ACCIONES_AUDITORIA_BD = [
   "rol.creado",
   "rol.editado",
   "rol.eliminado",
+  // Spec 035 (0089): cruce de ventas con los emitidos en SOL. Solicitado por el backend (actor usuario); ejecutado por
+  // `venta_cruce_registrar` (actor trabajo; datos solo conteos).
+  "ventas.cruce_solicitado",
+  "ventas.cruce_ejecutado",
+  // Spec 033 (0093, H-6): palancas del super-admin sobre el plan de un estudio, por `auth.suscripcion_asignar` y `auth.plan_editar`
+  // (actor usuario de plataforma; datos solo ids y códigos de plan).
+  "plataforma.suscripcion_asignada",
+  "plataforma.plan_editado",
 ] as const;
 
 const lista = (valores: readonly string[]) => sql.raw(valores.map((v) => `'${v}'`).join(", "));

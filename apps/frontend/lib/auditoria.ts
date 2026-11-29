@@ -144,6 +144,10 @@ const ACCIONES: Record<AccionAuditoria, string> = {
   "rol.creado": "Creó un rol propio",
   "rol.editado": "Editó un rol propio",
   "rol.eliminado": "Eliminó un rol propio",
+  "ventas.cruce_solicitado": "Pidió cruzar las ventas con los emitidos en SOL",
+  "ventas.cruce_ejecutado": "Cruzó las ventas con los emitidos en SOL",
+  "plataforma.suscripcion_asignada": "Suscripción asignada por la plataforma",
+  "plataforma.plan_editado": "Plan editado por la plataforma",
 };
 
 /** Spec 025 (D-5): una regla creada al activar una candidata del historial no se lee como «Recordó una regla». */

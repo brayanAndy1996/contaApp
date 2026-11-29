@@ -624,6 +624,48 @@
       "when": 1795755374490,
       "tag": "0088_auditoria_consulta",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1795920620221,
+      "tag": "0089_venta_cruce",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1795935156701,
+      "tag": "0090_catalogo_global",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1795936632613,
+      "tag": "0091_catalogo_funciones",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1795938895165,
+      "tag": "0092_catalogo_r1",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1795958521168,
+      "tag": "0093_catalogo_r2",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1795970333549,
+      "tag": "0094_estudios_listar",
+      "breakpoints": true
     }
   ]
 }

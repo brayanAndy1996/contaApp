@@ -306,6 +306,26 @@ export const SOL_DECLARACIONES_DESCARGAR: DefinicionTrabajo<ParametrosDescargarD
   parametros: z.object({ periodo: periodoProrrataSchema }).strict(),
 };
 
+export interface ParametrosCruzarVentas {
+  periodo: string;
+}
+
+/**
+ * Spec 035 (D-3): cruce de las ventas del cliente con los emitidos que lista SOL. Comparte cola, canal y credencial con el
+ * buzón y las declaraciones, así que el bloqueo por RUC de 008 los serializa. Parámetros estrictos `{periodo}`: el cliente
+ * sale del trabajo; no hay dónde llevar un secreto ni datos de SOL. Dedupe de 008 por (tipo, cliente, periodo). Permiso
+ * `sire.descargar` (P-5), como `sire.propuesta.descargar`.
+ */
+const DEFINICION_SOL_VENTAS_CRUZAR: DefinicionTrabajo<ParametrosCruzarVentas> = {
+  tipo: "sol.ventas.cruzar",
+  cola: "sol",
+  canal: "sol",
+  credencial: "sol",
+  permiso: "sire.descargar",
+  idempotente: true,
+  parametros: z.object({ periodo: periodoProrrataSchema }).strict(),
+};
+
 export interface ParametrosReevaluarCompras {
   periodo: string;
 }
@@ -357,6 +377,9 @@ registrarTipo(SOL_BUZON_REVISAR);
 registrarTipo(SOL_BUZON_ABRIR);
 registrarTipo(REGLAS_HISTORIAL_IMPORTAR);
 registrarTipo(SOL_DECLARACIONES_DESCARGAR);
+registrarTipo(DEFINICION_SOL_VENTAS_CRUZAR);
+/** La definición registrada de `sol.ventas.cruzar` (la misma que devuelve `definicionDe`). */
+export const SOL_VENTAS_CRUZAR = definicionDe(DEFINICION_SOL_VENTAS_CRUZAR.tipo) as DefinicionTrabajo<ParametrosCruzarVentas>;
 registrarTipo(COMPRAS_REEVALUAR);
 registrarTipo(NOTIFICACION_ENVIAR);
 

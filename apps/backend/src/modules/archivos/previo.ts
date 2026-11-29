@@ -9,6 +9,7 @@ import {
   leerExcluidasVentas,
   leerFilasReemplazo,
   leerFilasReemplazoVentas,
+  leerMarcasProveedores,
   leerProveedoresConocidos,
   leerReglasMotor,
   listarJustificados,
@@ -204,10 +205,15 @@ async function prepararCompras(tx: Tx, e: EntradaPrevio, cabecera: CabeceraTxt, 
   // 027 (D-5, CA-13): R-GP puntúa con el XML vigente y el contexto del estudio (diccionario, umbral, categorías, CIIU e historial), los
   // mismos de las acciones de la grilla. Solo avisa: nunca bloquea. Con R-GP apagada (021, R-8) no se lee ni el XML ni el contexto.
   const rGpApagada = (await leerReglasMotor(tx)).filas.some((f) => f.codigo === "R-GP" && !f.activa);
+  const vivas = vigenteSinXml.filter((f: FilaReemplazo) => f.estado !== "excluida");
+  // 033 (D-1, D-6): las marcas vigentes del catálogo global de los proveedores RUC 20 de las filas que van al TXT, en esta misma transacción.
+  const marcas = await leerMarcasProveedores(
+    tx,
+    vivas.filter((f) => f.proveedor.tipo === "6").map((f) => f.proveedor.numero),
+  );
   let vigente = vigenteSinXml;
   let gastos: Awaited<ReturnType<typeof contextoGastos>> | undefined;
   if (!rGpApagada) {
-    const vivas = vigenteSinXml.filter((f: FilaReemplazo) => f.estado !== "excluida");
     const resumenes = await leerResumenesXml(tx, vivas.flatMap((f) => comprobantes.get(f.id) ?? []));
     vigente = vigenteSinXml.map((f: FilaReemplazo) => {
       const xml = resumenes.get(f.id);
@@ -231,7 +237,8 @@ async function prepararCompras(tx: Tx, e: EntradaPrevio, cabecera: CabeceraTxt, 
       vigente,
       reglas: {
         proveedoresConocidos: conocidos,
-        proveedoresIsc: [],
+        proveedoresIsc: marcas.proveedoresIsc,
+        proveedoresIcbper: marcas.proveedoresIcbper,
         diccionario: gastos === undefined ? DICCIONARIO_GLOSAS_BASE : gastos.diccionario,
         ...(gastos === undefined ? {} : { gastos }),
       },

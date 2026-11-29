@@ -4,11 +4,13 @@ import {
   ComprasReglaError,
   leerClienteDto,
   leerEstadoPeriodo,
+  leerMarcasProveedores,
   leerProveedoresConocidos,
   leerProveedoresConRegla,
   leerReglasMotor,
   type Alcance,
   type EvaluarCompra,
+  type MarcasProveedores,
   type ProveedorConocido,
   type ProveedorDoc,
   type Tx,
@@ -23,7 +25,7 @@ import {
   type PerfilCliente,
 } from "@contapp/domain";
 import { AccesoError } from "../acceso/errores.js";
-import { contextoGastos } from "../gastos/contexto.js";
+import { contextoGastos, proveedoresDelPeriodo, proveedoresValidos } from "../gastos/contexto.js";
 import { aEvaluable } from "./evaluable.js";
 import { ComprasError, type CodigoCompras } from "./errores.js";
 import { exigirCliente } from "./apoyo.js";
@@ -61,6 +63,25 @@ export interface EntornoReglas {
    * el mismo con que evalúa `evaluar` y con que aceptar re-evalúa. `undefined` si el estudio apagó R-GP (no se evalúa ni se lee nada).
    */
   readonly gastos: ContextoGastos | undefined;
+  /**
+   * 033 (D-6): las marcas vigentes del catálogo global (`activa`) de los proveedores RUC 20 de la petición, leídas dentro de `withTenant()`.
+   * Son las mismas con que evalúa `evaluar` y con que aceptar re-evalúa: lo guardado con una marca que ya no rige es `revisar_de_nuevo`.
+   */
+  readonly marcas: MarcasProveedores;
+}
+
+/** 033 (D-6): las marcas del catálogo de los RUC 20 de `proveedores` (por omisión, los del periodo); una sola consulta. */
+async function marcasDe(
+  tx: Tx,
+  clienteId: string,
+  periodo: string,
+  proveedores: readonly ProveedorDoc[] | undefined,
+): Promise<MarcasProveedores> {
+  const lista = proveedores === undefined ? await proveedoresDelPeriodo(tx, clienteId, periodo) : proveedoresValidos(proveedores);
+  return leerMarcasProveedores(
+    tx,
+    lista.filter((p) => p.tipo === "6").map((p) => p.numero),
+  );
 }
 
 /**
@@ -89,9 +110,16 @@ export async function entornoDeReglas(
   const proveedoresConRegla = perfil !== undefined && cumpleModoEstandar(perfil) ? await leerProveedoresConRegla(tx, clienteId) : [];
   // 027, R-8: con R-GP apagada no se evalúa ni se puntúa, así que tampoco se lee su contexto.
   const gastos = apagadas.includes("R-GP") ? undefined : await contextoGastos(tx, clienteId, periodo, proveedores);
+  // 033 (D-6): con R-ISC y R-ICB apagadas ninguna marca se usa, así que no se lee.
+  const marcas: MarcasProveedores =
+    apagadas.includes("R-ISC") && apagadas.includes("R-ICB")
+      ? { proveedoresIsc: [], proveedoresIcbper: [] }
+      : await marcasDe(tx, clienteId, periodo, proveedores);
   const evaluarDominio = crearEvaluarCompras(conocidos, {
     xmlSimuladoEnReglas,
     reglasApagadas: apagadas,
+    proveedoresIsc: marcas.proveedoresIsc,
+    proveedoresIcbper: marcas.proveedoresIcbper,
     ...(perfil === undefined ? {} : { perfil, proveedoresConRegla }),
     ...(gastos === undefined ? {} : { gastos }),
   });
@@ -101,6 +129,7 @@ export async function entornoDeReglas(
     xmlSimuladoEnReglas,
     reglasApagadas: apagadas,
     gastos,
+    marcas,
   };
 }
 

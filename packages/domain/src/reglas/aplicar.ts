@@ -54,6 +54,7 @@ const ID_FILA = /^[A-Za-z0-9_-]{1,64}$/;
 /** Tipo de sugerencia que corresponde a cada regla. */
 const TIPO_DE_REGLA: ReadonlyMap<CodigoRegla, string> = new Map<CodigoRegla, string>([
   ["R-ISC", "mover"],
+  ["R-ICB", "mover"],
   ["R-MIX", "separar"],
   ["R-RED", "ajustar"],
   ["R-NEW", "clasificar"],

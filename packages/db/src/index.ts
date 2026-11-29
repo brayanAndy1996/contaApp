@@ -277,6 +277,11 @@ export { venta, ventaExclusion, ventaPeriodo, ventaSaltoJustificado } from "./sc
 export { fijarEstadoPeriodoVentas, leerEstadoPeriodoVentas } from "./ventas/periodo";
 export { exclusionVigente, excluirVenta, restaurarVenta } from "./ventas/exclusion";
 export { leerExcluidasVentas, leerFilasReemplazoVentas } from "./ventas/filas-reemplazo";
+// Spec 035: cruce de ventas con los emitidos en SOL (tablas solo de inserción y función acotada de 0089). Registrar con la `tx` del
+// worker; leer el último cruce con la del backend.
+export { ventaCruce, ventaCruceEmitido } from "./schema/ventas";
+export { auditarSolicitudCruce, leerUltimoCruce, registrarCruce, TOPE_EMITIDOS_CRUCE } from "./ventas/cruce";
+export type { CruceLeido, EmitidoNuevo, RegistrarCruceEntrada } from "./ventas/cruce";
 // Spec 014: repositorios de compras (versiones inmutables con compare-and-set, operaciones con deshacer y rehacer, estado del
 // periodo y lecturas del persistidor y de 012b; `evaluar`, `transformar` y `aFila` se inyectan porque este paquete no depende de
 // `domain`) y las tablas de drizzle (versiones, operaciones, hallazgos y estado del periodo).
@@ -477,6 +482,32 @@ export {
   reglaConfirmacion,
   reglaImportacion,
 } from "./schema/reglas";
+// Spec 033 (0090): catálogo global de proveedores, su historial y las correcciones R-ISC/R-ICB aceptadas.
+export {
+  ACCIONES_HISTORIAL_CATALOGO_BD,
+  SENALES_CORRECCION_BD,
+  correccionConfirmacion,
+  proveedorGlobal,
+  proveedorGlobalHistorial,
+} from "./schema/catalogo";
+// Spec 033 (0090-0091): marcas del catálogo para evaluar (backend y worker, en withTenant), confirmación de una corrección aceptada
+// (backend) y el catálogo del super-admin (`auth.catalogo_*`, `catalogo_senales`). Errores solo con SQLSTATE.
+export { CatalogoRepoError } from "./catalogo/errores";
+export type { TxCatalogo } from "./catalogo/errores";
+export { leerMarcasProveedores } from "./catalogo/marcas";
+export type { DocProveedorCatalogo, MarcasProveedores } from "./catalogo/marcas";
+export { confirmarCorreccion } from "./catalogo/confirmar";
+export type { SenalCorreccion } from "./catalogo/confirmar";
+export { crearCatalogoRepo } from "./catalogo/plataforma";
+export type {
+  AccionHistorialCatalogo,
+  CatalogoRepo,
+  HistorialCatalogo,
+  ProveedorGlobal,
+  ProveedorGlobalEdicion,
+  ProveedorGlobalNuevo,
+  SenalCatalogoFila,
+} from "./catalogo/plataforma";
 // Spec 025: aprendizaje de arranque (tablas de 0061, funciones acotadas de 0062). Iniciar, fijar el trabajo, listar, activar,
 // reemplazar y descartar con la `tx` del backend; leer, completar y fallar con la del worker. T11a (0063): los proveedores con regla
 // activa del cliente para R-STD, con la del worker.

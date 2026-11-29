@@ -61,6 +61,10 @@ export interface OpcionesEvaluar {
   readonly perfil?: PerfilCliente;
   /** Contexto de la R-GP completa (027, D-5); sin él, la R-GP de 011 (diccionario base, umbral 3). */
   readonly gastos?: ContextoGastos;
+  /** Marca "emisor de ISC" del catálogo global (033, D-6). Sin marca = `[]`; las entradas fuera de gramática se omiten. */
+  readonly proveedoresIsc?: readonly { tipo: string; numero: string }[];
+  /** Marca "emisor de ICBPER" del catálogo global (033, D-6): el aviso de R-ICB sin XML. Sin marca = `[]`. */
+  readonly proveedoresIcbper?: readonly { tipo: string; numero: string }[];
 }
 
 /** Lo que la evaluación necesita de una compra (estructural: `packages/db` no depende de este paquete). */
@@ -171,7 +175,7 @@ export function resumenXml(c: CompraEvaluable, opciones: Pick<OpcionesEvaluar, "
  * el primero, en el orden del dominio (DG, DGNG, DNG). Un R-NEW resuelto (la fila ya está `clasificada`) no reaparece (D-4).
  * Con XML (016): la fila lleva `xml: aResumenXml(detalle)` si el origen no es `simulado` o `xmlSimuladoEnReglas` está activa;
  * un XML ajeno o en otra moneda no respalda nada (011 lo deja como aviso). 021: `reglasApagadas` no se evalúan y
- * `proveedoresConRegla` cuentan como conocidos (sin R-NEW). 025: con `perfil` que cumple U-4, R-STD sugiere DNG a los
+ * `proveedoresConRegla` cuentan como conocidos (sin R-NEW). 033: `proveedoresIsc` y `proveedoresIcbper` son las marcas del catálogo global (R-ISC marcado y el aviso de R-ICB). 025: con `perfil` que cumple U-4, R-STD sugiere DNG a los
  * proveedores sin regla y se omite en filas clasificadas.
  */
 export function crearEvaluarCompras(
@@ -182,7 +186,8 @@ export function crearEvaluarCompras(
   const contexto: ContextoReglas = {
     // Un proveedor con regla aprendida no es nuevo (021, D-7): se suma al historial, normalizado igual.
     proveedoresConocidos: proveedoresValidos([...proveedoresConocidos, ...conRegla]),
-    proveedoresIsc: [],
+    proveedoresIsc: proveedoresValidos(opciones.proveedoresIsc ?? []),
+    proveedoresIcbper: proveedoresValidos(opciones.proveedoresIcbper ?? []),
     diccionario: DICCIONARIO_GLOSAS_BASE,
     ...(opciones.reglasApagadas === undefined ? {} : { reglasApagadas: [...opciones.reglasApagadas] }),
     // 025 (D-8): con perfil, el modo estándar y los proveedores con regla (que R-STD no sugiere); sin él, el contexto de 021.

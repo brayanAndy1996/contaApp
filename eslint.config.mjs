@@ -846,6 +846,8 @@ export default tseslint.config(
       "packages/domain/src/archivos/**",
       // 026: prorrata/ (montos, porcentajes y coeficientes sin `number`).
       "packages/domain/src/prorrata/**",
+      // 035: cruce-ventas/ (cruce de emitidos de SOL; sin dinero calculado ni `number`).
+      "packages/domain/src/cruce-ventas/**",
     ],
     ignores: ["**/*.spec.ts"],
     rules: {

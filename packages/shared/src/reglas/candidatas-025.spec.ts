@@ -378,8 +378,8 @@ describe("R-STD y origen en los contratos de reglas (D-5, U-3; CA-9, CA-10)", ()
     expect([...shared.CODIGOS_REGLA_MOTOR].at(-1)).toBe("R-STD");
   });
   it("las reglas previas no cambian de lugar", () => {
-    expect([...shared.CODIGOS_REGLA]).toEqual(["R-ISC", "R-MIX", "R-RED", "R-NEW", "R-GP", "R-STD"]);
-    expect([...shared.CODIGOS_REGLA_MOTOR]).toEqual(["R-ISC", "R-MIX", "R-RED", "R-NEW", "R-GP", "R-HIS", "R-STD"]);
+    expect([...shared.CODIGOS_REGLA]).toEqual(["R-ISC", "R-ICB", "R-MIX", "R-RED", "R-NEW", "R-GP", "R-STD"]);
+    expect([...shared.CODIGOS_REGLA_MOTOR]).toEqual(["R-ISC", "R-ICB", "R-MIX", "R-RED", "R-NEW", "R-GP", "R-HIS", "R-STD"]);
   });
   it("R-STD se acepta al aceptar una sugerencia y en la masiva por regla (la acepta en masa, U-3)", () => {
     expect(shared.aceptarSugerenciaSchema.safeParse({ versionBase: 1, regla: "R-STD" }).success).toBe(true);

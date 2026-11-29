@@ -84,6 +84,12 @@ export const MENSAJES_REGLAS = {
   introMotor: "Enciende o apaga las reglas que revisan las compras de todo el estudio.",
   cargandoMotor: "Cargando reglas del motor…",
   aporte: "Aportar proveedores con RUC 20 al catálogo compartido",
+  // Spec 033 (D-7): el aporte incluye las correcciones aceptadas de R-ISC y R-ICB; no es un interruptor más.
+  ayudaAporte:
+    "Se aportan los proveedores con RUC 20 y también las correcciones aceptadas de R-ISC y R-ICB. Nunca se comparten montos ni datos de tus clientes.",
+  // Spec 033: R-ISC y R-ICB también miran las marcas que ContApp mantiene en su catálogo global.
+  origenCatalogo: "Marcas del catálogo de ContApp",
+  reglasConOrigenCatalogo: ["R-ISC", "R-ICB"],
   // Anuncio (role="status") del cambio de un interruptor, una vez que el servidor respondió 200 (T23a-4).
   motorCambiada: (codigo: string, activa: boolean) => `Regla ${codigo} ${activa ? "activada" : "desactivada"}.`,
   aporteCambiado: (aportar: boolean) =>

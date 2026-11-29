@@ -42,10 +42,10 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 030-roles-personalizados | A | hecha | — | Rama sin mergear (sobre 029). Migraciones 0082–0087 (siguiente libre: 0088). Ronda 1: 2 altos, 3 medios, 4 bajos; ronda 2: 1 alto, 1 medio, 1 bajo; todos resueltos. Detalle: `030-*/cierre.md` |
 | 031-auditoria-consulta | B | hecha | — | Mergeada en `main` (4bb0a50, PR #7). CI verde con la suite completa. Migración 0088 (siguiente libre: 0089). Detalle: `031-*/cierre.md` |
 | 032-envio-sire-ticket | A | bloqueada | — | RF-104 · HU-27. Aprobada 2026-11-24 (P-1 a P-10 con la recomendación). Bloqueada hasta la spec del formato oficial de importación (P-1). Depende de 041, ya verificada (2026-11-28). |
-| 033-catalogo-global-icb | A | pendiente | — | RF-084, 087. Curado por super-admin + conteos anónimos desde N estudios (D4 = a). |
-| 034-lupa-ventas | C | verificada | — | Rama `claude/keen-hawking-90vup4` sin mergear; sin migraciones (siguiente libre: 0089). CA-1 a CA-10 verificados; E2E y CI de GitHub pendientes del PR. Detalle: `034-*/cierre.md` |
-| 035-cruce-emitidos-sol | B | pendiente | — | RF-054 · HU-13. |
-| 036-superadmin-estudios | C | pendiente | — | RF-008. |
+| 033-catalogo-global-icb | A | hecha | — | Mergeada en `main` junto con 035 y 036 (PR único). Migraciones 0090–0093. 2 rondas ADV; H-1, H-7, H-9 aceptados. Detalle: `033-*/cierre.md` |
+| 034-lupa-ventas | C | hecha | — | Mergeada en `main` (24e62ba, PR #10). Sin migraciones (siguiente libre: 0089). CI verde con E2E (cobertura packages/* con 1 re-run por ruido de runner). Detalle: `034-*/cierre.md` |
+| 035-cruce-emitidos-sol | B | hecha | — | Mergeada en `main` junto con 033 y 036 (PR único). Migración 0089 (siguiente libre: 0095). E2E validado en el CI del PR. Detalle: `035-*/cierre.md` |
+| 036-superadmin-estudios | C | hecha | — | Mergeada en `main` junto con 035 y 033 (PR único). Migración 0094 (siguiente libre: 0095). Detalle: `036-*/cierre.md` |
 | 037-eliminar-cliente | A | pendiente | — | RF-038 + purga de auditoría (RNF-020/021). |
 | 038-diseno-visual | C | hecha | — | Mergeada en `main` (d1cc8fd). Modo oscuro fuera (P-1). Detalle: `038-*/cierre.md` |
 | 039-actualizar-next | D | hecha | — | Decisión del usuario 2026-11-17. `next` → 16.4.5 (GHSA-mfr8-8qww-v76h). CI verde con E2E. Detalle: `039-*/cierre.md` |
@@ -80,7 +80,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [despliegue] Riesgo bajo aceptado: Node 24 (Unicode 16) vs ICU de PostgreSQL: la BD puede rechazar letras muy nuevas. → `HALLAZGOS.md#notas-movidas`
 - [005] Riesgo bajo aceptado: se rechazan ZWJ/ZWNJ en nombres de invitación (persa, índicos, emojis); no afecta al español. → `005-*/cierre.md`
 - [005] Riesgo bajo aceptado: `invitacion_vigente` lee la membresía del invitador sin bloqueo. → `005-*/cierre.md`
-- [siguientes] Próxima migración libre: 0089 (ver fila de 031); rangos usados por cada spec hasta 021. → `HALLAZGOS.md#notas-movidas`
+- [siguientes] Próxima migración libre: 0095 (ver fila de 036); rangos usados por cada spec hasta 021. → `HALLAZGOS.md#notas-movidas`
 - [permisos] Si se separan `clientes.crear` y `clientes.asignar`, revisar `POST /clientes` con `responsableId` y el select de responsable. → `HALLAZGOS.md#notas-movidas`
 - [RF-005/006] Un plan asignado a un estudio en Prueba lo deja en `prueba` (decisión 2026-11-03): resolver antes de aplicar vencimientos. → `HALLAZGOS.md#notas-movidas`
 - [R3] El Dueño aún no cambia de plan por su cuenta (RF-005); lo hace el super-admin.
@@ -97,7 +97,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [014] Pasar el mismo entorno al aplicar, re-evaluar la fila tras cada aplicación y tratar `SugerenciaObsoletaError` y `requiere_dato` como «revisar de nuevo». → `HALLAZGOS.md#notas-movidas`
 - [013] La correlatividad (boleta 291, RF-053) va en `packages/domain/src/correlatividad/` y debe ampliar el lint de `number` si maneja montos.
 - [diferido] Caso real USD sin cifras: agregarlo en `tests/casos-reales/`; si contradice D7 de 010, reabrir con el usuario. → `010-*/cierre.md`
-- [R2] R-GP completo (RF-116 a RF-118), R-ICB, R-HIS y catálogo de proveedores ISC (hoy es dato del contexto).
+- [R2] R-GP completo (RF-116 a RF-118), R-HIS y catálogo de proveedores ISC (hoy es dato del contexto).
 - [real] Cola `xml` en R1: ~2 trabajos/s por estudio (decisión 2026-11-04, 007b D-3); revisarla con la consulta RUC real. → `007b-*/cierre.md`
 - [dependencias] 007b agregó `fast-xml-parser` 5.11.2 y `fflate` al backend, con el override `is-unsafe: 2.0.2` en `pnpm-workspace.yaml`.
 - [despliegue] Worker en producción exige `PERMITIR_ADAPTADORES_MOCK=1` sin adaptadores reales; el despliegue debe exigir `NODE_ENV=production` (009 D15). → `009-*/cierre.md`
@@ -114,7 +114,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [015] Deshacer responde 409 `fila_cambiada` con ids: la grilla debe mostrarlas (014 DU-26); vista previa con `POST …/calcular` (DU-10). → `014-*/cierre.md`
 - [lupa de ventas] Hecha en 034. Falta «Agregar venta desde XML» (RF-055): spec aparte de nivel B tras 034; la lupa de ventas no ofrece acciones de fila (034 P-3). → `034-*/cierre.md`
 - [real] `RealXmlProvider` (rutas SOL «E…»/«F…», credencial y canal propios, 016 P-7); `documento_xml_obtencion` queda en `no_encontrado` tras subir. → `016-*/cierre.md`
-- [R2] PDF, «Recordar para este proveedor», R-ICB y R-HIS (016 P-8). Firma y CDR sin fuente en R1.
+- [R2] PDF, «Recordar para este proveedor», R-HIS (016 P-8). Firma y CDR sin fuente en R1.
 - [mantenimiento] El trigger `compra_version_worker_acotado` (0038) reconoce la compra nueva por `xmin`: dentro de un `SAVEPOINT` falla cerrado (42501). → `HALLAZGOS.md#notas-movidas`
 - [despliegue] `XML_SIMULADO_EN_REGLAS=0` en producción (es el valor por defecto) y adaptador S3 de `StorageProvider`.
 - [pruebas] Las limpiezas de soporte deben borrar las tablas de 013, 014 y 016 antes del estudio, o `planes.spec.ts` falla (016). → `016-*/cierre.md`
@@ -141,7 +141,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [033] Las confirmaciones de 021 (`regla_confirmacion`, 0049) son solo inserción, RUC 20 y con el aporte encendido; ninguna ruta las lee aún.
 - [frontend] De 038 a 390 px: historial de compra desplaza 37 px sin pista; nombres largos truncados; áreas táctiles de ventas solapadas 8 px. → `038-*/cierre.md`
 - [dependencias] Overrides de 040 en `pnpm-workspace.yaml` (fast-xml-builder, @nestjs/platform-express): revisarlos en la próxima actualización de dependencias. → `040-*/cierre.md`
-- [029] Aceptado: las funciones previas a 029 (plan, gnd, estudios_listar, suscripcion_asignar, invitación y registro) aceptan una sesión pendiente; el guard HTTP las cubre.
+- [029] Aceptado: las funciones previas a 029 (plan, gnd, suscripcion_asignar, invitación y registro) aceptan una sesión pendiente; el guard HTTP las cubre.
 - [029] El token de invitación/registro vive solo en memoria (005 D15): quien debe enrolar TOTP reabre el enlace después. → `029-*/cierre.md`
 - [031] El enlace «Historial» de la auditoría usa `clientes.ver` (no hay permiso de compras separado; si se quisiera, spec aparte que cambie el catálogo de 005/030). → `031-*/cierre.md`
 - [031] `public.auditoria_ms` es LEAKPROOF: revisar si se redefine o se extiende. → `031-*/cierre.md`
@@ -151,3 +151,9 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [041] 256 MiB acumulados de TXT se vuelven objetos fila que ocupan varias veces ese tamaño: vigilar el heap del worker. → `041-*/cierre.md`
 - [pruebas] `obtener-xml-027.int.spec.ts` inestable bajo carga en el int del worker (ajena a 041). → `041-*/cierre.md`
 - [pruebas] La prueba de rendimiento de 027 (CA-15) pasó a `test:rendimiento` de domain, paso en serie de la CI (inestable dentro de `turbo test`; decisión del usuario 2026-11-28).
+- [035] SOL real de emitidos sin contrastar: confirmar que lista boletas una a una y qué montos entrega; hoy solo mock. → `035-*/cierre.md`
+- [033] CI no mide la cobertura por archivo de `packages/db/src/catalogo/**` ni de `shared/plataforma/catalogo.ts` (resultados T20). → `033-*/cierre.md`
+- [033] CA-10 (rendimiento del worker, razón ≤ 1,2×) dio 1,22 una vez bajo carga en la suite completa. → `033-*/cierre.md`
+- [033] `plan_editar` audita una fila por estudio suscrito y NO guarda el precio (R-2 aceptado). → `033-*/cierre.md`
+- [033] Las filas `plataforma.*` se ven en la auditoría del estudio con el usuario_id del super-admin, sin nombre (R-3; spec futura de auditoría). → `033-*/cierre.md`
+- [036] El «último uso» cuenta `sesion.ingreso` con la hora del login y excluye trabajos del sistema; el CI no mide el frontend. → `036-*/cierre.md`

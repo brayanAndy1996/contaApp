@@ -306,7 +306,7 @@ describe("CA-1 · PUT /plataforma/planes/:planId (reemplazo completo)", () => {
 });
 
 describe("D13 · GET /plataforma/estudios", () => {
-  it("lista id, nombre, plan {codigo, nombre} y estado, y nada más (sin precios, RUCs, usuarios ni hashes)", async () => {
+  it("lista id, nombre, plan {codigo, nombre}, estado, uso y fechas, y nada más (sin precios, RUCs de clientes, nombres de usuarios ni hashes)", async () => {
     const plan = await p.plan();
     const E = await p.estudio(plan, { estado: "prueba" });
     const sinSus = await p.estudio(null);
@@ -318,8 +318,13 @@ describe("D13 · GET /plataforma/estudios", () => {
       nombre: expect.any(String),
       plan: { codigo: plan.codigo, nombre: `Plan T3 ${plan.codigo}` },
       estado: "prueba",
+      rucs: { usados: 0, limite: 10, extraContratados: 0 },
+      usuarios: { activos: 1, maximo: 3 },
+      ultimoUso: expect.any(String),
+      pruebaVenceEn: expect.any(String),
     });
-    for (const x of r.body) expect(Object.keys(x).sort()).toEqual(["estado", "id", "nombre", "plan"]);
+    for (const x of r.body)
+      expect(Object.keys(x).sort()).toEqual(["estado", "id", "nombre", "plan", "pruebaVenceEn", "rucs", "ultimoUso", "usuarios"]);
     expect(r.text).not.toMatch(/precio|email|correo|argon|token/i);
     // un estudio existente sin suscripción no rompe el listado: D14 (T13a) lo muestra con plan y estado nulos
     expect(r.body.find((x: any) => x.id === sinSus.tenantId)).toEqual({
@@ -327,6 +332,10 @@ describe("D13 · GET /plataforma/estudios", () => {
       nombre: expect.any(String),
       plan: null,
       estado: null,
+      rucs: { usados: 0, limite: null, extraContratados: null },
+      usuarios: { activos: 1, maximo: null },
+      ultimoUso: expect.any(String),
+      pruebaVenceEn: null,
     });
   });
 });

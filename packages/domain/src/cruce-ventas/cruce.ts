@@ -1,0 +1,88 @@
+// Cruce de los emitidos en SOL con las ventas de la propuesta (spec 035, D-5). Función pura, sin IO ni `Date`.
+// La identidad es `claveNormalizada` (tipo|SERIE|numero sin ceros a la izquierda); toda venta del periodo
+// (sire, manual, excluida) cuenta como presente. El anulado ausente va aparte y no es faltante. Los montos
+// pasan como cadenas, sin tocarse: aquí no se calcula dinero. No muta la entrada.
+import { claveNormalizada } from "../clave-comprobante/index";
+import type { Entero } from "../texto/entero";
+
+/** Un comprobante emitido tal como lo entrega el puerto `SolEmitidos` (montos en cadenas, `null` si no aplica). */
+export interface EmitidoCruce {
+  readonly tipo: string;
+  readonly serie: string;
+  readonly numero: string;
+  readonly fechaEmision: string;
+  readonly tipoDocReceptor: string;
+  readonly docReceptor: string;
+  readonly nombreReceptor: string;
+  readonly moneda: string;
+  readonly tipoCambio: string | null;
+  readonly baseGravada: string | null;
+  readonly igv: string | null;
+  readonly exonerada: string | null;
+  readonly inafecta: string | null;
+  readonly isc: string | null;
+  readonly icbper: string | null;
+  readonly otros: string | null;
+  readonly total: string;
+  readonly estado: string;
+  readonly fuente: string;
+}
+
+/** De una venta de la propuesta solo importa su identidad. */
+export interface VentaPresente {
+  readonly tipo: string;
+  readonly serie: string;
+  readonly numero: string;
+}
+
+export interface ResultadoCruce<E extends EmitidoCruce = EmitidoCruce> {
+  readonly faltantes: E[];
+  readonly anulados: E[];
+}
+
+const SOLO_DIGITOS = /^[0-9]+$/;
+const CEROS_IZQUIERDA = /^0+(?=[\s\S])/;
+
+function comparar(a: string, b: string): Entero {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Número como número sin convertirlo: sin ceros a la izquierda, más corto primero y luego por dígitos. */
+function compararNumeros(a: string, b: string): Entero {
+  if (SOLO_DIGITOS.test(a) && SOLO_DIGITOS.test(b)) {
+    const x = a.replace(CEROS_IZQUIERDA, "");
+    const y = b.replace(CEROS_IZQUIERDA, "");
+    if (x.length !== y.length) return x.length < y.length ? -1 : 1;
+    return comparar(x, y);
+  }
+  return comparar(a, b);
+}
+
+function compararEmitidos(a: EmitidoCruce, b: EmitidoCruce): Entero {
+  return (
+    comparar(a.tipo, b.tipo) ||
+    comparar(a.serie.toUpperCase(), b.serie.toUpperCase()) ||
+    compararNumeros(a.numero, b.numero) ||
+    comparar(a.serie, b.serie) ||
+    comparar(a.numero, b.numero)
+  );
+}
+
+/**
+ * Los emitidos en SOL que no están en la propuesta: `faltantes` (vigentes) y `anulados`, ambos ordenados por
+ * tipo, serie y número numérico. Devuelve arreglos nuevos con los mismos objetos de entrada.
+ */
+export function cruzarEmitidos<E extends EmitidoCruce>(emitidos: readonly E[], ventas: readonly VentaPresente[]): ResultadoCruce<E> {
+  const presentes = new Set<string>();
+  for (const v of ventas) presentes.add(claveNormalizada(v.tipo, v.serie, v.numero));
+
+  const faltantes: E[] = [];
+  const anulados: E[] = [];
+  for (const e of emitidos) {
+    if (presentes.has(claveNormalizada(e.tipo, e.serie, e.numero))) continue;
+    (e.estado === "anulado" ? anulados : faltantes).push(e);
+  }
+  faltantes.sort(compararEmitidos);
+  anulados.sort(compararEmitidos);
+  return { faltantes, anulados };
+}

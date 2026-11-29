@@ -46,7 +46,7 @@ import AdminEstudios from "./page";
 // - Tabla (role=row), una fila por estudio: celdas de texto con el nombre, el nombre del plan y el
 //   estado ("prueba" | "activa" tal cual lo da el servidor). Cada fila tiene un select "Plan" (solo
 //   planes activos: un plan inactivo no se ofrece; value = el id del plan; preseleccionado el actual
-//   por código), un campo numérico "RUCs adicionales" (valor inicial 0) y el botón "Asignar plan".
+//   por código), un campo numérico "RUCs adicionales" (precarga el vigente) y el botón "Asignar plan".
 // - "Asignar plan" → PUT /api/plataforma/estudios/:tenantId/suscripcion { planId, rucsExtraContratados:
 //   number } con CSRF de la sesión. 200 → MENSAJES_PLANES.suscripcionGuardada y recarga estudios.
 //   Errores (role=alert): 409 plan_inactivo → planInactivo; 400 → extraInvalido; 404 → noEncontrado;

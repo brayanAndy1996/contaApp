@@ -6,7 +6,7 @@ import type { ContextoGastos } from "../gastos/contexto";
 import type { Senal } from "../gastos/puntaje";
 import type { DiccionarioGlosas, Entero } from "../texto/index";
 
-export type CodigoRegla = "R-ISC" | "R-MIX" | "R-RED" | "R-NEW" | "R-GP" | "R-STD";
+export type CodigoRegla = "R-ISC" | "R-ICB" | "R-MIX" | "R-RED" | "R-NEW" | "R-GP" | "R-STD";
 
 /** Reglas que el estudio puede apagar (021, RF-089): las de 011, R-STD (025) y R-HIS; la prevalidación de 012 nunca. */
 export type CodigoReglaMotor = CodigoRegla | "R-HIS";
@@ -21,6 +21,7 @@ export interface ReglaAprendidaEvaluable {
 /** Orden de salida de los hallazgos de una misma fila. */
 export const ORDEN_REGLAS: readonly CodigoRegla[] = Object.freeze([
   "R-ISC",
+  "R-ICB",
   "R-MIX",
   "R-RED",
   "R-NEW",
@@ -81,6 +82,8 @@ export interface ContextoReglas {
   readonly proveedoresConocidos: readonly DocProveedor[];
   /** Marca "emisor de ISC" (R1: dato del llamador). */
   readonly proveedoresIsc: readonly DocProveedor[];
+  /** 033 (D-6): marca "emisor de ICBPER" del catálogo. Ausente = ninguno (los contextos ajenos no cambian). */
+  readonly proveedoresIcbper?: readonly DocProveedor[];
   readonly diccionario: DiccionarioGlosas;
   /** Reglas apagadas por el estudio (021, RF-089): no se evalúan. Un código fuera de CodigoReglaMotor es inválido. */
   readonly reglasApagadas?: readonly CodigoReglaMotor[];

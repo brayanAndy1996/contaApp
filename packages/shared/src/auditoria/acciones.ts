@@ -78,6 +78,14 @@ export const ACCIONES_AUDITORIA = [
   "rol.creado",
   "rol.editado",
   "rol.eliminado",
+  // Spec 035: cruce de ventas con SOL. `cruce_solicitado` (actor usuario) la registra el backend al encolar; `cruce_ejecutado` (actor trabajo),
+  // la función `venta_cruce_registrar` (solo conteos).
+  "ventas.cruce_solicitado",
+  "ventas.cruce_ejecutado",
+  // Spec 033 (0093, H-6): palancas del super-admin sobre el plan de un estudio. Las registran `auth.suscripcion_asignar` (en el estudio)
+  // y `auth.plan_editar` (en cada estudio suscrito al plan); actor = usuario de plataforma; datos solo ids y códigos de plan.
+  "plataforma.suscripcion_asignada",
+  "plataforma.plan_editado",
 ] as const;
 
 export type AccionAuditoria = (typeof ACCIONES_AUDITORIA)[number];

@@ -48,6 +48,7 @@ import {
   leerProveedoresConRegla,
 } from "../persistidores/compras-std.js";
 import { contextoGastos } from "../persistidores/contexto-gastos.js";
+import { marcasDeProveedores } from "../persistidores/marcas-catalogo.js";
 import { asegurarCiiu } from "./ciiu.js";
 
 export interface DepsObtenerXml {
@@ -268,6 +269,8 @@ export function obtenerXml(d: DepsObtenerXml): Procesador {
             const proveedoresConRegla = await leerProveedoresConRegla(tx, t.clienteId);
             // 027 (D-5): el contexto de R-GP del estudio (diccionario, umbral, CIIU, categorías e historial del periodo de cada
             // compra) se lee en esta misma transacción, una vez por periodo.
+            // 033 (D-1, D-6): las marcas del catálogo global del proveedor del comprobante, en esta misma transacción.
+            const marcas = await marcasDeProveedores(tx, [{ tipo: c.docTipo, numero: c.docNumero }]);
             const porPeriodo = new Map<string, Promise<ReturnType<typeof crearEvaluarCompras>>>();
             const evaluarDe = (p: string) => {
               let e = porPeriodo.get(p);
@@ -279,6 +282,7 @@ export function obtenerXml(d: DepsObtenerXml): Procesador {
                     proveedoresConRegla,
                     perfil,
                     gastos: await contextoGastos(tx, t.clienteId, p, [{ tipo: c.docTipo, numero: c.docNumero }]),
+                    ...marcas,
                   }))();
                 porPeriodo.set(p, e);
               }

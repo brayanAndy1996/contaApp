@@ -26,6 +26,7 @@ vi.mock("@contapp/db", async (original) => ({
   leerProveedoresConocidos: vi.fn(),
   // 021: los interruptores del estudio; sin filas, todo encendido.
   leerReglasMotor: vi.fn(async () => ({ filas: [], aportarCatalogo: true })),
+  leerMarcasProveedores: vi.fn(async () => ({ proveedoresIsc: [], proveedoresIcbper: [] })),
   reevaluarComprobante: vi.fn(),
 }));
 

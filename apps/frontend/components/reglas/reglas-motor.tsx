@@ -13,7 +13,7 @@ import {
   type ReglasMotor as ReglasMotorDto,
 } from "../../lib/reglas";
 
-// Reglas del motor del estudio (spec 021, CA-8, P-8, P-10; RF-089). Seis interruptores (R-ISC … R-HIS), ninguno para
+// Reglas del motor del estudio (spec 021, CA-8, P-8, P-10; RF-089). Un interruptor por regla (R-ISC, R-ICB … R-STD), ninguno para
 // la prevalidación de 012, y uno más para aportar los proveedores con RUC 20 al catálogo compartido. Sin
 // actualización optimista: el interruptor cambia cuando el servidor responde 200. Solo quien tiene `reglas.gestionar`
 // y alcance global (Dueño o Administrador) puede cambiarlos; el servidor lo valida, aquí solo se deshabilita.
@@ -132,23 +132,32 @@ export function ReglasMotor() {
                     <span id={`regla-motor-${r.codigo}-descripcion`} className="text-sm text-tinta-suave">
                       {r.descripcion}
                     </span>
+                    {(M.reglasConOrigenCatalogo as readonly string[]).includes(r.codigo) && (
+                      <span className="text-xs text-tinta-suave">{M.origenCatalogo}</span>
+                    )}
                   </div>
                   <Badge tono={r.activa ? "ok" : "neutro"}>{r.activa ? M.activa : M.inactiva}</Badge>
                 </li>
               ))}
             </ul>
-            <label className="flex min-h-11 cursor-pointer items-center gap-3 border-t border-linea px-4 py-3 text-sm text-tinta sm:px-5">
-              <input
-                type="checkbox"
-                role="switch"
-                checked={motor.aportarCatalogo}
-                aria-checked={motor.aportarCatalogo}
-                disabled={!puedeCambiar}
-                onChange={(e) => void fijarAporte(e.target.checked)}
-                className={`h-5 w-5 shrink-0 cursor-pointer accent-primario disabled:cursor-not-allowed disabled:opacity-60 ${anilloFoco}`}
-              />
-              {M.aporte}
-            </label>
+            <div className="flex flex-col gap-0.5 border-t border-linea px-4 py-3 sm:px-5">
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-tinta">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={motor.aportarCatalogo}
+                  aria-checked={motor.aportarCatalogo}
+                  aria-describedby="regla-motor-aporte-ayuda"
+                  disabled={!puedeCambiar}
+                  onChange={(e) => void fijarAporte(e.target.checked)}
+                  className={`h-5 w-5 shrink-0 cursor-pointer accent-primario disabled:cursor-not-allowed disabled:opacity-60 ${anilloFoco}`}
+                />
+                {M.aporte}
+              </label>
+              <p id="regla-motor-aporte-ayuda" className="m-0 pl-8 text-sm text-tinta-suave">
+                {M.ayudaAporte}
+              </p>
+            </div>
           </Card>
         </>
       )}

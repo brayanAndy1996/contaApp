@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
 import PaginaReglasMotor from "./page";
 
 // Spec 027 · T7 (rojo; CA-8, R-4, R-11). La página «Reglas del motor» suma la sección «Gastos no deducibles» (<GastosEstudio />)
-// debajo de los interruptores de 021, que no cambian (siguen siendo ocho `switch`: siete reglas y el aporte).
+// debajo de los interruptores de 021, que no cambian (siguen siendo nueve `switch`: ocho reglas y el aporte).
 
 beforeEach(() => reiniciarSesion());
 afterEach(() => {
@@ -35,7 +35,7 @@ describe("página «Reglas del motor» · sección de gastos no deducibles", () 
 
     expect(await screen.findByRole("heading", { name: M.tituloSeccion })).toBeTruthy();
     expect((await screen.findByRole("spinbutton", { name: M.campoUmbral }) as HTMLInputElement).value).toBe("3");
-    expect(screen.getAllByRole("switch")).toHaveLength(8);
+    expect(screen.getAllByRole("switch")).toHaveLength(9);
     expect(f.de(RUTA_GASTOS)).toHaveLength(1);
   });
 });

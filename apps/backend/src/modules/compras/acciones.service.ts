@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   agregarCompra,
   aplicarAccion,
+  confirmarCorreccion,
   descartar,
   leerDetalleCompra,
   leerHallazgosVigentes,
@@ -167,6 +168,10 @@ export class AccionesComprasService {
           xmlSimuladoEnReglas: entorno.xmlSimuladoEnReglas,
           reglasApagadas: entorno.reglasApagadas,
           ...(entorno.gastos === undefined ? {} : { gastos: entorno.gastos }),
+          marcas: entorno.marcas,
+          alAceptarMover: async (compra, senal) => {
+            await confirmarCorreccion(tx, { compraId: compra, senal });
+          },
           enMasa: false,
           regla,
           confirmar: confirmar === true,
