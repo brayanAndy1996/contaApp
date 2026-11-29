@@ -22,6 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "../../../components/ui";
+import { MENSAJES_CATALOGO } from "../../../lib/catalogo";
 import { MENSAJES_GASTOS } from "../../../lib/gastos";
 import {
   MENSAJES_PLATAFORMA,
@@ -119,6 +120,9 @@ export default function AdminPlataforma() {
             </Button>
             <Button asChild variant="secundario" className="max-lg:h-11">
               <Link href="/admin/diccionario">{MENSAJES_GASTOS.enlaceDiccionario}</Link>
+            </Button>
+            <Button asChild variant="secundario" className="max-lg:h-11">
+              <Link href="/admin/catalogo">{MENSAJES_CATALOGO.enlaceCatalogo}</Link>
             </Button>
           </nav>
         }
