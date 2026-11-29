@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { sinControles } from "../compras/esquemas.js";
 
 /** Señales que el estudio ve sobre un RUC del catálogo (spec 033 D-4). */
 export const SENALES_CATALOGO = ["DG", "DGNG", "DNG", "R-ISC", "R-ICB"] as const;
@@ -15,8 +14,16 @@ const ENTERO_MAX = 2_147_483_647;
 /** Solo RUC 20 (persona jurídica); el RUC 10 no entra al catálogo (D-3). */
 export const rucCatalogoSchema = z.string().regex(/^20\d{9}$/);
 
-const razonSocialSchema = z.string().max(RAZON_SOCIAL_CATALOGO_MAX).refine(sinControles);
-const notaSchema = z.string().max(NOTA_CATALOGO_MAX).refine(sinControles);
+/**
+ * Controles (Cc), formato (Cf: guion suave, ancho cero, bidi U+202A–202E y U+2066–2069, BOM, etiquetas) y separadores de línea y
+ * párrafo (Zl U+2028, Zp U+2029); el mismo criterio que 0025 y que `auth.catalogo_crear/editar` (0092, H-3 y H-4). Tildes, ñ y
+ * emojis de un solo carácter valen.
+ */
+const INVISIBLES_PROHIBIDOS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+const textoVisible = (s: string): boolean => !INVISIBLES_PROHIBIDOS.test(s);
+
+const razonSocialSchema = z.string().max(RAZON_SOCIAL_CATALOGO_MAX).refine(textoVisible);
+const notaSchema = z.string().max(NOTA_CATALOGO_MAX).refine(textoVisible);
 const versionSchema = z.number().int().min(1).max(ENTERO_MAX);
 
 /** POST: alta de un proveedor global. */
