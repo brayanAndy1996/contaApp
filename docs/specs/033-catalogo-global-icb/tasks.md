@@ -12,7 +12,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | T4  | Pruebas del worker: marcas en cada evaluación, logs, rendimiento (rojo) | tester | sonnet | T1 ∥ T5, T6 | ✓ | — | [ ] |
 | T5  | Pruebas HTTP: `/plataforma/catalogo*`, aceptar → confirmación (rojo) | tester | sonnet | T1 ∥ T4, T6 | ✓ | — | [ ] |
 | T6  | Pruebas de componentes: catálogo, señales, chip R-ICB (rojo) | tester | sonnet | T1 ∥ T4, T5 | ✓ | — | [ ] |
-| T7  | Contratos `shared` | backend | sonnet | T1 ∥ T8, T9 | ✓ | — | [ ] |
+| T7  | Contratos `shared` | backend | sonnet | T1 ∥ T8, T9 | ✓ | — | [x] |
 | T8  | Dominio: R-ICB, `ORDEN_REGLAS`, marcas en evaluar/aceptar | backend | sonnet | T2 ∥ T7, T9 | ✓ | — | [ ] |
 | T9  | Migración 0090 (tablas, CHECK, `correccion_confirmar`) y drizzle | backend | opus | T3 ∥ T7, T8 | ✓ | — | [ ] |
 | T10 | Migración 0091 (funciones de plataforma y `catalogo_senales`) y repositorios | backend | opus | T9 | ✓ | — | [ ] |
@@ -79,7 +79,7 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hacer**: nuevos `app/(plataforma)/admin/catalogo/page.spec.tsx` (buscar, crear, editar con 409, desactivar, historial, «Señales» con «Marcar» que prellena; `<script>` como texto; 403 sin acciones) y `components/reglas/reglas-motor-033.spec.tsx` (chip R-ICB, «Marcas del catálogo de ContApp», texto del aporte). **Requiere aprobación del usuario**: `components/reglas/reglas-motor-025.spec.tsx:17` (sumar `"R-ICB"`) y `components/reglas/reglas-motor.spec.tsx:69` (`8` → `9`).
 - **Hecho cuando**: en rojo por ausencia; pruebas de `reglas/` y `(plataforma)` existentes verdes salvo las aprobadas.
 
-## T7 · [ ] Contratos (backend · sonnet · TDD · ∥ T8, T9 · dep T1)
+## T7 · [x] Contratos (backend · sonnet · TDD · ∥ T8, T9 · dep T1)
 - **Contexto**: pruebas de T1, `plan.md#contratos` (Shared), `packages/shared/src/reglas/esquemas.ts`, `packages/shared/src/index.ts`.
 - **Hacer**: `R-ICB` en las listas; `packages/shared/src/plataforma/catalogo.ts` y export; sin acciones de auditoría nuevas.
 - **Hecho cuando**: T1 verde; suite de `shared`, typecheck y lint OK (CA-4).

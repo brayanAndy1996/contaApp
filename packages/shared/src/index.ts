@@ -23,3 +23,4 @@ export * from "./buzon/index.js";
 export * from "./prorrata/index.js";
 export * from "./gastos/index.js";
 export * from "./correo/index.js";
+export * from "./plataforma/index.js";
