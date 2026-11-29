@@ -7,7 +7,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | #   | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 | --- | ----- | --- | ------ | ---------- | --- | --- | ------ |
 | T1  | Pruebas de contratos `shared` (códigos, DTOs del catálogo) (rojo) | tester | sonnet | — ∥ T2, T3 | ✓ | — | [x] |
-| T2  | Pruebas de dominio: R-ICB y marcas en el contexto (rojo) | tester | sonnet | — ∥ T1, T3 | ✓ | — | [ ] |
+| T2  | Pruebas de dominio: R-ICB y marcas en el contexto (rojo) | tester | sonnet | — ∥ T1, T3 | ✓ | — | [x] |
 | T3  | Pruebas de BD: tablas, RLS, funciones, k-anonimidad (rojo) | tester | opus | — ∥ T1, T2 | ✓ | — | [ ] |
 | T4  | Pruebas del worker: marcas en cada evaluación, logs, rendimiento (rojo) | tester | sonnet | T1 ∥ T5, T6 | ✓ | — | [ ] |
 | T5  | Pruebas HTTP: `/plataforma/catalogo*`, aceptar → confirmación (rojo) | tester | sonnet | T1 ∥ T4, T6 | ✓ | — | [ ] |
@@ -54,7 +54,7 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hacer**: nuevos `packages/shared/src/plataforma/catalogo.spec.ts` (DTOs estrictos; RUC 20; razón ≤ 200 y sin control; nota ≤ 500; señal en la lista; `n` entero ≥ 3) y `packages/shared/src/reglas/codigos-033.spec.ts` (`R-ICB` en ambas listas, tras `R-ISC`). **Requiere aprobación del usuario**: `esquemas.spec.ts:141` y `:143` y `candidatas-025.spec.ts:381-382` (sumar `"R-ICB"` tras `"R-ISC"`).
 - **Hecho cuando**: nuevas en rojo por ausencia; resto de `shared` verde (CA-4, CA-8 base).
 
-## T2 · [ ] Pruebas de dominio (tester · sonnet · TDD · ∥ T1, T3 · dep —)
+## T2 · [x] Pruebas de dominio (tester · sonnet · TDD · ∥ T1, T3 · dep —)
 - **Contexto**: `spec.md` (D-2, D-6, CA-1..CA-3), `plan.md#contratos` (Dominio), `packages/domain/src/reglas/{r-isc,tipos,entrada}.ts`, `r-isc.spec.ts` (modelo), `packages/domain/tests/casos-reales/reglas.spec.ts` (San Juan), `packages/domain/src/compras/{evaluar,aceptar}.ts` (firmas).
 - **Hacer**: nuevos `reglas/r-icb.spec.ts` (variantes F001-3064 con 1.50 en otros, no gravado y BI DG 101.50; NC negativa; no cabe; original/simulado/moneda mezclada; marca sin XML → aviso; apagada; R-ISC + R-ICB sin doble BI; R-RED), `tests/casos-reales/icbper.spec.ts`, `compras/evaluar-marcas-033.spec.ts` (San Juan con y sin marca; aceptar sin marca → `revisar_de_nuevo`). **Requiere aprobación del usuario**: `reglas/motor.spec.ts:42-43` y `reglas/catalogo.spec.ts:8-9` (`"R-ICB"` tras `"R-ISC"`); `ronda2b.adv.spec.ts:71-127` solo si T8 exporta un valor nuevo (plan: ninguno).
 - **Hecho cuando**: rojo por ausencia de R-ICB; resto de `domain` verde (CA-1, CA-2, CA-3).

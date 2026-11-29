@@ -4,9 +4,9 @@ import { CATALOGO_REGLAS_MOTOR, esRucAportable } from "./catalogo";
 import { ORDEN_REGLAS } from "./tipos";
 
 describe("CATALOGO_REGLAS_MOTOR (RF-089, P-8)", () => {
-  it("tiene siete reglas: las de ORDEN_REGLAS (las cinco de 011 y R-STD de 025) en su orden y R-HIS", () => {
+  it("tiene ocho reglas: las de ORDEN_REGLAS (las cinco de 011, R-STD de 025 y R-ICB de 033) en su orden y R-HIS", () => {
     expect(CATALOGO_REGLAS_MOTOR.map((r) => r.codigo)).toEqual([...ORDEN_REGLAS, "R-HIS"]);
-    expect(CATALOGO_REGLAS_MOTOR.map((r) => r.codigo)).toEqual(["R-ISC", "R-MIX", "R-RED", "R-NEW", "R-GP", "R-STD", "R-HIS"]);
+    expect(CATALOGO_REGLAS_MOTOR.map((r) => r.codigo)).toEqual(["R-ISC", "R-ICB", "R-MIX", "R-RED", "R-NEW", "R-GP", "R-STD", "R-HIS"]);
   });
 
   it("R-STD (025, RF-113): descripción simple que dice DNG, Amazonía, ventas exoneradas y sin ventas mixtas", () => {
