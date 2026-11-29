@@ -188,7 +188,7 @@ describe("POST /plataforma/catalogo (D-3, CA-4)", () => {
     const h = await historialBd(ruc);
     expect(h).toHaveLength(1);
     expect(h[0]).toMatchObject({ accion: "creado", antes: null, usuario_id: admin.id });
-    expect(h[0].despues).toMatchObject({ emisorIsc: true, emisorIcbper: false, activa: true });
+    expect(h[0].despues).toMatchObject({ emisor_isc: true, emisor_icbper: false, activa: true });
   });
 
   it("razón social y nota son opcionales; null o ausentes quedan en null", async () => {
@@ -264,8 +264,8 @@ describe("PUT /plataforma/catalogo/:ruc (D-3, CA-4)", () => {
     const h = await historialBd(ruc);
     expect(h.map((x) => x.accion)).toEqual(["creado", "editado"]);
     expect(h[1]).toMatchObject({ usuario_id: admin.id });
-    expect(h[1].antes).toMatchObject({ emisorIsc: true, emisorIcbper: false, activa: true });
-    expect(h[1].despues).toMatchObject({ emisorIsc: false, emisorIcbper: true, activa: true });
+    expect(h[1].antes).toMatchObject({ emisor_isc: true, emisor_icbper: false, activa: true });
+    expect(h[1].despues).toMatchObject({ emisor_isc: false, emisor_icbper: true, activa: true });
   });
 
   it("desactivar y reactivar: 200 cada vez, con las acciones `desactivado` y `activado` en el historial", async () => {

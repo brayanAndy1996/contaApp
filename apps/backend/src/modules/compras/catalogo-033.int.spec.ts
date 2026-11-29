@@ -107,15 +107,21 @@ const confirmaciones = (clienteId: string) =>
 
 /**
  * Compra del fixture F001-3064 (fecha 2026-10-08) de un proveedor RUC 20 nuevo y su XML sintético, sin subirlo todavía.
- * `isc`: BI DG 100.00 + IGV 18.00 = 118.00 y el XML trae ISC 23.47; `icbper`: además 1.50 en otros tributos y el XML trae ICBPER 1.50.
+ * `isc`: BI DG 100.00 + IGV 18.00 = 118.00 y el XML trae ISC 23.47; `icbper`: además 1.50 en otros tributos (o ya en ICBPER con
+ * `icbperEnColumna`) y el XML trae ICBPER 1.50.
  */
-async function escenario(tipo: "isc" | "icbper", o: { estudio?: Estudio; actor?: Actor; ruc?: string; cliente?: Cliente; numero?: string } = {}): Promise<Escenario> {
+async function escenario(tipo: "isc" | "icbper", o: { estudio?: Estudio; actor?: Actor; ruc?: string; cliente?: Cliente; numero?: string; icbperEnColumna?: boolean } = {}): Promise<Escenario> {
   const estudio = o.estudio ?? E;
   const actor = o.actor ?? contador;
   const c = o.cliente ?? ((await v.cliente(estudio, { responsable: actor.id })) as Cliente);
   const ruc = o.ruc ?? L.ruc();
   const numero = o.numero ?? "3064";
-  const m = tipo === "isc" ? { biDg: "100.00", igvDg: "18.00", total: "118.00" } : { biDg: "100.00", igvDg: "18.00", otrosTributos: "1.50", total: "119.50" };
+  const m =
+    tipo === "isc"
+      ? { biDg: "100.00", igvDg: "18.00", total: "118.00" }
+      : o.icbperEnColumna === true
+        ? { biDg: "100.00", igvDg: "18.00", icbper: "1.50", total: "119.50" }
+        : { biDg: "100.00", igvDg: "18.00", otrosTributos: "1.50", total: "119.50" };
   const id = await v.sembrarCompra(estudio.tenantId, c.id, { serie: "F001", numero, doc: ruc, fecha: "2026-10-08", montos: m, usuarioId: estudio.titular.id });
   return { c, id, ruc, numero, tipo, actor, tenantId: estudio.tenantId };
 }
@@ -229,11 +235,18 @@ describe("CA-2 (D-2, D-6) · R-ICB con la marca ICBPER, por HTTP", () => {
     expect((await confirmaciones(e.c.id)).map((f) => f.senal)).toEqual(["R-ICB"]);
   });
 
-  it("sin marca ICBPER el XML con ICBPER no da R-ICB (la marca es de otro tributo: ISC)", async () => {
+  it("con XML que respalda, R-ICB no depende de la marca: sin marca ICBPER dispara si hay diferencia y no dispara si el ICBPER ya está en su columna (D-2)", async () => {
+    // Control: el ICBPER del XML (1.50) ya está en la columna ICBPER de la fila, dif = 0 ⇒ sin hallazgo, con o sin marca.
+    const ok = await escenario("icbper", { icbperEnColumna: true });
+    await subirXml(ok);
+    expect(await hallazgo(ok.actor, ok.c, ok.id, "R-ICB"), "sin diferencia: nada").toBeUndefined();
+    // Con diferencia (1.50 en otros tributos) y sin marca ICBPER (la marca es de otro tributo: ISC): dispara igual por el XML.
     const e = await escenario("icbper");
     await marcar(e.ruc, { isc: true });
     await subirXml(e);
-    expect(await hallazgo(e.actor, e.c, e.id, "R-ICB")).toBeUndefined();
+    const h = await hallazgo(e.actor, e.c, e.id, "R-ICB");
+    expect(h, "dif ≠ 0 dispara sin depender de la marca").toBeDefined();
+    expect(h).toMatchObject({ requiereConfirmacion: false, sugerencia: { tipo: "mover", origen: "otrosTributos", destino: "icbper", monto: "1.50" } });
   });
 
   it("R-ICB apagada por el estudio no se evalúa; encendida, sí (interruptor de 021, reglas.gestionar)", async () => {
