@@ -21,7 +21,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | T13 | Frontend: catálogo, historial, señales, chip R-ICB | frontend | sonnet | T6, T7 ∥ T11, T12 | ✓ | — | [x] |
 | T14 | Casos HU-40 de `/plataforma/catalogo*` (**requiere aprobación del usuario**) | tester | sonnet | T12 ∥ T13, T15 | — | — | [ ] |
 | T15 | E2E: marcar RUC → hallazgo en la descarga siguiente | tester | sonnet | T11, T12, T13 | — | — | [x] |
-| T16 | Ronda adversarial 1 (~15 pruebas) | adversario | opus | T11, T12, T13 ∥ T14, T15 | — | ✓ | [ ] |
+| T16 | Ronda adversarial 1 (~15 pruebas) | adversario | opus | T11, T12, T13 ∥ T14, T15 | — | ✓ | [x] |
 | T17 | Corregir ronda 1 | backend / frontend | según archivo | T16 | — | ✓ | [ ] |
 | T18 | Ronda adversarial 2 (solo si T16 dejó hallazgos media/alta) | adversario | opus | T17 | — | ✓ | [ ] |
 | T19 | Corregir ronda 2 (si hubo T18) | backend / frontend | según archivo | T18 | — | ✓ | [ ] |
@@ -126,7 +126,7 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hacer**: nuevo `tests/e2e/flujos/catalogo.e2e.ts`: super-admin marca un RUC 20 como emisor de ISC → el estudio descarga → hallazgo R-ISC visible.
 - **Hecho cuando**: verde local o, sin navegadores, typecheck y lint OK y lo corre el CI del PR (CA-9).
 
-## T16 · [ ] Ronda adversarial 1 (adversario · opus · ADV · ∥ T14, T15 · dep T11, T12, T13)
+## T16 · [x] Ronda adversarial 1 (adversario · opus · ADV · ∥ T14, T15 · dep T11, T12, T13)
 - **Contexto**: `spec.md` (Puntos para el adversario), `plan.md#contratos`; caja blanca después: `0090`, `0091`, `packages/domain/src/reglas/r-icb.ts`, `modules/plataforma/catalogo.service.ts`.
 - **Hacer**: ~15 pruebas en `tests/aislamiento/catalogo-r1.adv.spec.ts`, `packages/domain/src/reglas/r-icb-r1.adv.spec.ts` y `modules/plataforma/catalogo-r1.adv.int.spec.ts` sobre los puntos críticos de arriba; severidad por hallazgo.
 - **Hecho cuando**: pruebas comprometidas; lista de hallazgos (id, severidad, `archivo:línea`) al orquestador.
