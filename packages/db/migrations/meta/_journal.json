@@ -631,6 +631,13 @@
       "when": 1795920620221,
       "tag": "0089_venta_cruce",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1795935156701,
+      "tag": "0090_catalogo_global",
+      "breakpoints": true
     }
   ]
 }

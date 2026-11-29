@@ -31,8 +31,8 @@ const tenantId = () =>
 
 /** Destinos de una regla aprendida: el par de BI e IGV en el que se consolida la compra. */
 export const DESTINOS_REGLA_BD = ["DG", "DGNG", "DNG"] as const;
-/** Reglas del motor que el estudio puede apagar (RF-089). La prevalidación de 012 no figura (P-8). */
-export const CODIGOS_REGLA_MOTOR_BD = ["R-ISC", "R-MIX", "R-RED", "R-NEW", "R-GP", "R-HIS", "R-STD"] as const;
+/** Reglas del motor que el estudio puede apagar (RF-089). La prevalidación de 012 no figura (P-8). 033 (0090): R-ICB. */
+export const CODIGOS_REGLA_MOTOR_BD = ["R-ISC", "R-ICB", "R-MIX", "R-RED", "R-NEW", "R-GP", "R-HIS", "R-STD"] as const;
 /** Origen de una regla aprendida (025): «Recordar» del contador o activación de una candidata importada del historial. */
 export const ORIGENES_REGLA_BD = ["contador", "importacion"] as const;
 

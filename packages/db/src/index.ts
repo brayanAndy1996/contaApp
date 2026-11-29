@@ -482,6 +482,14 @@ export {
   reglaConfirmacion,
   reglaImportacion,
 } from "./schema/reglas";
+// Spec 033 (0090): catálogo global de proveedores, su historial y las correcciones R-ISC/R-ICB aceptadas.
+export {
+  ACCIONES_HISTORIAL_CATALOGO_BD,
+  SENALES_CORRECCION_BD,
+  correccionConfirmacion,
+  proveedorGlobal,
+  proveedorGlobalHistorial,
+} from "./schema/catalogo";
 // Spec 025: aprendizaje de arranque (tablas de 0061, funciones acotadas de 0062). Iniciar, fijar el trabajo, listar, activar,
 // reemplazar y descartar con la `tx` del backend; leer, completar y fallar con la del worker. T11a (0063): los proveedores con regla
 // activa del cliente para R-STD, con la del worker.

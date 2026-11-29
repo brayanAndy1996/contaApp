@@ -14,7 +14,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | T6  | Pruebas de componentes: catálogo, señales, chip R-ICB (rojo) | tester | sonnet | T1 ∥ T4, T5 | ✓ | — | [x] |
 | T7  | Contratos `shared` | backend | sonnet | T1 ∥ T8, T9 | ✓ | — | [x] |
 | T8  | Dominio: R-ICB, `ORDEN_REGLAS`, marcas en evaluar/aceptar | backend | sonnet | T2 ∥ T7, T9 | ✓ | — | [ ] |
-| T9  | Migración 0090 (tablas, CHECK, `correccion_confirmar`) y drizzle | backend | opus | T3 ∥ T7, T8 | ✓ | — | [ ] |
+| T9  | Migración 0090 (tablas, CHECK, `correccion_confirmar`) y drizzle | backend | opus | T3 ∥ T7, T8 | ✓ | — | [x] |
 | T10 | Migración 0091 (funciones de plataforma y `catalogo_senales`) y repositorios | backend | opus | T9 | ✓ | — | [ ] |
 | T11 | Worker: marcas en descarga, reevaluar, XML y archivo | backend | sonnet | T4, T8, T10 ∥ T12, T13 | ✓ | — | [ ] |
 | T12 | Backend: rutas del catálogo, marcas y confirmación al aceptar | backend | sonnet | T5, T7, T8, T10 ∥ T11, T13 | ✓ | — | [ ] |
@@ -89,7 +89,7 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hacer**: `reglas/r-icb.ts` puro; `ORDEN_REGLAS` y catálogo con R-ICB; `proveedoresIcbper` opcional validado en `entrada.ts`; opciones de marcas en `crearEvaluarCompras` y `aceptar` (sin marca = `[]`). Nada exportado sin anotarlo.
 - **Hecho cuando**: T2 verde; suite de `domain` (incluidas `*.adv.spec.ts` de 011/021) y lint sin `number` OK (CA-1..CA-3).
 
-## T9 · [ ] Migración 0090 (backend · opus · TDD · ∥ T7, T8 · dep T3)
+## T9 · [x] Migración 0090 (backend · opus · TDD · ∥ T7, T8 · dep T3)
 - **Contexto**: `plan.md#contratos` (BD 0090), pruebas de T3, `packages/db/migrations/{0047_regla_aprendida,0049_regla_confirmacion,0069_gnd_tablas,0089_venta_cruce}.sql`, `meta/_journal.json`, `packages/db/src/schema/{reglas,index}.ts`.
 - **Hacer**: confirmar 0090 libre; `0090_catalogo_global.sql` repetible (tablas, RLS, grants por columna, CHECK de R-ICB, `correccion_confirmar`), diario y snapshot; `schema/catalogo.ts`; `CODIGOS_REGLA_MOTOR_BD`.
 - **Hecho cuando**: pruebas de tablas y confirmación de T3 verdes en `contapp_033t9`; `db:migrate` ×2 sin cambios (CA-6, CA-7).

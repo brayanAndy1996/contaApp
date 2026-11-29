@@ -45,3 +45,4 @@ Nivel A: TDD + 1 ronda adversarial (2.ª solo con hallazgos medios/altos). D, CA
 - Una función o grant que falte para un rol del backend o worker bloquea la tarea (pasó en 035): se reabre la tarea de migración (opus), no se rodea.
 - Archivos nuevos fuera del `include` de las configuraciones de cobertura de CI: T20 los lista y agrega.
 - Las migraciones requieren superusuario (0059).
+- Nota T9: `proveedor_global` y su historial quedan sin RLS ni políticas (no «RLS con `SELECT USING (true)`»): lo fijó T3 para no alterar `tests/aislamiento/catalogo.spec.ts`; los protegen los grants por columna.
