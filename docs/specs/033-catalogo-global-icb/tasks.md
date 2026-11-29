@@ -15,7 +15,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | T7  | Contratos `shared` | backend | sonnet | T1 ∥ T8, T9 | ✓ | — | [x] |
 | T8  | Dominio: R-ICB, `ORDEN_REGLAS`, marcas en evaluar/aceptar | backend | sonnet | T2 ∥ T7, T9 | ✓ | — | [ ] |
 | T9  | Migración 0090 (tablas, CHECK, `correccion_confirmar`) y drizzle | backend | opus | T3 ∥ T7, T8 | ✓ | — | [x] |
-| T10 | Migración 0091 (funciones de plataforma y `catalogo_senales`) y repositorios | backend | opus | T9 | ✓ | — | [ ] |
+| T10 | Migración 0091 (funciones de plataforma y `catalogo_senales`) y repositorios | backend | opus | T9 | ✓ | — | [x] |
 | T11 | Worker: marcas en descarga, reevaluar, XML y archivo | backend | sonnet | T4, T8, T10 ∥ T12, T13 | ✓ | — | [ ] |
 | T12 | Backend: rutas del catálogo, marcas y confirmación al aceptar | backend | sonnet | T5, T7, T8, T10 ∥ T11, T13 | ✓ | — | [ ] |
 | T13 | Frontend: catálogo, historial, señales, chip R-ICB | frontend | sonnet | T6, T7 ∥ T11, T12 | ✓ | — | [ ] |
@@ -94,7 +94,7 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hacer**: confirmar 0090 libre; `0090_catalogo_global.sql` repetible (tablas, RLS, grants por columna, CHECK de R-ICB, `correccion_confirmar`), diario y snapshot; `schema/catalogo.ts`; `CODIGOS_REGLA_MOTOR_BD`.
 - **Hecho cuando**: pruebas de tablas y confirmación de T3 verdes en `contapp_033t9`; `db:migrate` ×2 sin cambios (CA-6, CA-7).
 
-## T10 · [ ] Migración 0091 y repositorios (backend · opus · TDD · dep T9)
+## T10 · [x] Migración 0091 y repositorios (backend · opus · TDD · dep T9)
 - **Contexto**: `plan.md#contratos` (BD 0091), pruebas de T3, `packages/db/migrations/{0049_regla_confirmacion,0070_gnd_funciones,0080_cuenta_segura_r1}.sql`, `packages/db/src/auth/repositorio.ts` (llamadas `gnd_global_*`), `packages/db/src/reglas/motor.ts`, `packages/db/src/index.ts`.
 - **Hacer**: `0091_catalogo_funciones.sql` (4 `auth.catalogo_*`, `catalogo_senales` con N = 3 y restauración de `app.tenant_id`); `packages/db/src/catalogo/{marcas,plataforma,confirmar}.ts` y export. Medir señales con 200 estudios.
 - **Hecho cuando**: todas las de T3 verdes en `contapp_033t10` (incluido rendimiento < 2 s); suites de `db` y aislamiento verdes salvo ajenas aprobadas (CA-4..CA-6, CA-10).

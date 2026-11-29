@@ -490,6 +490,24 @@ export {
   proveedorGlobal,
   proveedorGlobalHistorial,
 } from "./schema/catalogo";
+// Spec 033 (0090-0091): marcas del catálogo para evaluar (backend y worker, en withTenant), confirmación de una corrección aceptada
+// (backend) y el catálogo del super-admin (`auth.catalogo_*`, `catalogo_senales`). Errores solo con SQLSTATE.
+export { CatalogoRepoError } from "./catalogo/errores";
+export type { TxCatalogo } from "./catalogo/errores";
+export { leerMarcasProveedores } from "./catalogo/marcas";
+export type { DocProveedorCatalogo, MarcasProveedores } from "./catalogo/marcas";
+export { confirmarCorreccion } from "./catalogo/confirmar";
+export type { SenalCorreccion } from "./catalogo/confirmar";
+export { crearCatalogoRepo } from "./catalogo/plataforma";
+export type {
+  AccionHistorialCatalogo,
+  CatalogoRepo,
+  HistorialCatalogo,
+  ProveedorGlobal,
+  ProveedorGlobalEdicion,
+  ProveedorGlobalNuevo,
+  SenalCatalogoFila,
+} from "./catalogo/plataforma";
 // Spec 025: aprendizaje de arranque (tablas de 0061, funciones acotadas de 0062). Iniciar, fijar el trabajo, listar, activar,
 // reemplazar y descartar con la `tx` del backend; leer, completar y fallar con la del worker. T11a (0063): los proveedores con regla
 // activa del cliente para R-STD, con la del worker.
