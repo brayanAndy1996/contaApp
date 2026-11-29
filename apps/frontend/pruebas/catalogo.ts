@@ -3,8 +3,8 @@ import { uuidDe } from "./compras";
 // Soporte de las pruebas de 033 · catálogo global de proveedores (T6, rojo). Es el CONTRATO que fija el frontend para T13:
 //  - Textos visibles (`MENSAJES_CATALOGO`): T13 los define en `lib/catalogo.ts` con estos mismos textos.
 //  - Rutas del plan 033 (Contratos: API), bajo `/api`, sin X-Estudio (super-admin).
-//  - Forma de las respuestas: `{items: ProveedorGlobalDto[]}`, `{items: HistorialCatalogoDto[]}` y `{items: SenalCatalogoDto[]}`
-//    (objetos planos con la forma de los DTOs de `shared/plataforma/catalogo`; no importan esquemas nuevos para no depender de T7).
+//  - Forma de las respuestas (la del backend, `catalogo.controller.ts`): `{proveedores: ProveedorGlobalDto[]}`,
+//    `{items: HistorialCatalogoDto[]}` y `{senales: SenalCatalogoDto[]}` (objetos planos con la forma de los DTOs de `shared/plataforma/catalogo`; no importan esquemas nuevos para no depender de T7).
 // Solo datos de prueba; los RUC y razones sociales son de ejemplo.
 
 export const BASE_CATALOGO = "/api/plataforma/catalogo";
@@ -96,7 +96,7 @@ export const BOLSAS: ProveedorPrueba = {
   version: 3,
 };
 
-export const catalogoDe = (items: ProveedorPrueba[] = [SAN_JUAN, BOLSAS]) => ({ items });
+export const catalogoDe = (proveedores: ProveedorPrueba[] = [SAN_JUAN, BOLSAS]) => ({ proveedores });
 
 export interface HistorialPrueba {
   ruc: string;
@@ -139,4 +139,4 @@ export const SENALES: SenalPrueba[] = [
   { ruc: RUC_SENAL_ICB, senal: "R-ICB", n: 3 },
   { ruc: RUC_SENAL_DNG, senal: "DNG", n: 5 },
 ];
-export const senalesDe = (items: SenalPrueba[] = SENALES) => ({ items });
+export const senalesDe = (senales: SenalPrueba[] = SENALES) => ({ senales });

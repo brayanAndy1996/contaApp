@@ -48,7 +48,7 @@ import AdminCatalogo from "./page";
 
 // Spec 033 · T6 (rojo; CA-9, D-3, D-4, D-8). Pantalla /admin/catalogo del super-admin (sin estudio activo: la sesión no trae X-Estudio).
 // Contrato (T13): `app/(plataforma)/admin/catalogo/page.tsx` (export por omisión), `components/plataforma/catalogo-*.tsx`, `lib/catalogo.ts`
-// (con los textos de `pruebas/catalogo.ts`); como /admin/diccionario de 027. Respuestas `{items: […]}` con la forma de los DTOs de shared.
+// (con los textos de `pruebas/catalogo.ts`); como /admin/diccionario de 027. Respuestas `{proveedores}`, `{senales}` e `{items}` (historial) con la forma de los DTOs de shared.
 //   - Al montar: GET /api/plataforma/yo. Con 403 muestra MENSAJES_ACCESO.sinPermiso y no pide nada más: sin formulario, tablas ni botones.
 //     Con 200: GET /api/plataforma/catalogo (sin `busqueda`) y GET /api/plataforma/catalogo/senales.
 //   - Tabla M.tituloCatalogo (role table; role row por proveedor): RUC, razón social, nota, marcas M.marcaIsc / M.marcaIcbper (solo las

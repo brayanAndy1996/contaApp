@@ -2,8 +2,8 @@
 // prueba (`fixtures/sire/20700000002-ventas-202610.json` trae B001-290 y B001-292; `fixtures/sol/emitidos/20700000002/202610.json`
 // trae además B001-291 —también con ceros a la izquierda—, la 07 F001-5 negativa, la USD F002-3 a 3.752 y un anulado F001-20)
 // y el worker real:
-//  descargar la propuesta → «Falta B001-291» → «Cruzar con SOL» → B001-291 aparece como faltante con «Agregar» (una sola vez,
-//  aunque SOL la dé con y sin ceros) y el anulado va aparte → «Agregar» abre el formulario de 013 prellenado → guardar → sale de
+//  descargar la propuesta → «Falta B001-291» → «Cruzar con SOL» → B001-291 aparece como faltante con «Agregar»
+//  (SOL la da con y sin ceros: ambas filas salen y la lista las trata como la misma clave) y el anulado va aparte → «Agregar» abre el formulario de 013 prellenado → guardar → sale de
 //  la lista de faltantes y la serie B001 queda «Numeración completa», sin volver a cruzar.
 import { PERIODO, alerta, expect, estado, test } from "../soporte/fixtures.js";
 import {
@@ -87,9 +87,10 @@ test("cruzar con SOL lista B001-291, «Agregar» abre el formulario prellenado y
   await expect(
     formulario.getByLabel("Fecha de emisión", { exact: true }),
   ).toHaveValue("2026-10-04");
-  await expect(formulario.getByLabel("Moneda", { exact: true })).toHaveValue(
-    "PEN",
-  );
+  // El <Select> va dentro del <Label>: su nombre accesible incluye las opciones («Moneda PEN USD»), por eso sin `exact`.
+  await expect(
+    formulario.getByRole("combobox", { name: "Moneda" }),
+  ).toHaveValue("PEN");
   await expect(
     formulario.getByLabel("Base gravada", { exact: true }),
   ).toHaveValue("100.00");

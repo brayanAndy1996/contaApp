@@ -40,8 +40,8 @@ describe("/admin/catalogo · estados de acceso", () => {
     instalarFetchFalso({
       "GET /api/auth/sesion": { status: 200, cuerpo: sesionDe(null, "csrf-admin") },
       [RUTA_PLATAFORMA_YO]: { status: 200, cuerpo: { admin: true } },
-      [RUTA_CATALOGO]: { status: 200, cuerpo: { items: [] } },
-      [RUTA_SENALES]: { status: 200, cuerpo: { items: [] } },
+      [RUTA_CATALOGO]: { status: 200, cuerpo: { proveedores: [] } },
+      [RUTA_SENALES]: { status: 200, cuerpo: { senales: [] } },
     });
     render(<AdminCatalogo />);
     expect(screen.getByText(L.cargando)).toBeTruthy();
