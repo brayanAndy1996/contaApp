@@ -45,3 +45,8 @@ Para correr el worker hubo que enlazar sus dependencias con `pnpm install --offl
 - E2E (`E2E_CONSERVAR_BD=1 flock /tmp/contapp-e2e.lock pnpm e2e lupa --trace off`): **no viable aquí** (`tests/e2e` sin `node_modules` y sin navegadores de Playwright; no se corre `playwright install`). Lo correrá el CI de GitHub en el PR. `tests/e2e/flujos/lupa.e2e.ts` es de 016 y 034 no lo toca.
 - Corrida de CI de GitHub: pendiente hasta el push del PR.
 - Canarios en logs (CA-7): sin hallazgos (pruebas con canarios en glosa, razón social y XML en lectura, descarga y subida buena y mala).
+
+## Corrección del CI del PR #10: cobertura de `lupa.service.ts`
+- El umbral del backend (90 % por archivo) fallaba en `lupa.service.ts` (statements 86,36 %, branches 77,27 %): `limpiar()` de `subir` y el `catch` de `storage.leer` en `descargar` no tenían prueba. No se tocó producción ni el umbral.
+- Prueba nueva `apps/backend/src/modules/ventas/lupa-cobertura.int.spec.ts` (4 casos): fallo tras `guardar` borra la ruta escrita y relanza el error original (409); `eliminar` rechazando no oculta el error y su aviso no lleva ruta ni causa (D-8); `ArchivoNoEncontradoError` da 404 `no_encontrado`; otro error de `leer` da 500 sin detalle.
+- Cobertura local con las 3 int.spec de lupa (30/30 pruebas): `lupa.service.ts` statements 96,96 %, branches 90,9 %, funciones 100 %, líneas 100 %.
