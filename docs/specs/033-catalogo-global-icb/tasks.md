@@ -23,7 +23,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | T15 | E2E: marcar RUC → hallazgo en la descarga siguiente | tester | sonnet | T11, T12, T13 | — | — | [x] |
 | T16 | Ronda adversarial 1 (~15 pruebas) | adversario | opus | T11, T12, T13 ∥ T14, T15 | — | ✓ | [x] |
 | T17 | Corregir ronda 1 | backend / frontend | según archivo | T16 | — | ✓ | [x] |
-| T18 | Ronda adversarial 2 (solo si T16 dejó hallazgos media/alta) | adversario | opus | T17 | — | ✓ | [ ] |
+| T18 | Ronda adversarial 2 (solo si T16 dejó hallazgos media/alta) | adversario | opus | T17 | — | ✓ | [x] |
 | T19 | Corregir ronda 2 (si hubo T18) | backend / frontend | según archivo | T18 | — | ✓ | [ ] |
 | T20 | Verificar CA-1..CA-10 con evidencia; coberturas de CI; `db:migrate` ×2 | tester | sonnet | T14, T15, T17 (T19) | — | — | [ ] |
 | T21 | Revisión final contra la spec | arquitecto | opus | T20 | — | — | [ ] |
@@ -136,7 +136,7 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hacer**: corregir sin tocar las `*.adv.spec.ts`; SQL en `0092_catalogo_r1.sql` (repetible); si un hallazgo exige cambiar la spec, parar y pedir al usuario.
 - **Hecho cuando**: `*.adv.spec.ts` de T16 verdes; suites tocadas verdes.
 
-## T18 · [ ] Ronda adversarial 2 (adversario · opus · ADV · dep T17) — solo si T16 dejó hallazgos media/alta
+## T18 · [x] Ronda adversarial 2 (adversario · opus · ADV · dep T17) — solo si T16 dejó hallazgos media/alta
 - **Contexto**: hallazgos y correcciones de T16–T17, mismos archivos de T16.
 - **Hacer**: ≤ 10 pruebas en `*-r2.adv.spec.ts` sobre lo corregido y vecindad.
 - **Hecho cuando**: hallazgos listados; si no hay media/alta, no hay T19.

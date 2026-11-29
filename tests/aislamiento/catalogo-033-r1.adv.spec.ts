@@ -36,8 +36,40 @@ async function confirman(ruc: string, destino: Destino, estudios: readonly strin
 }
 
 // =================================================================================================
-describe("T16 · k-anonimidad frente al propio super-admin (D-4, P-1, P-4)", () => {
-  it("diferenciación: cambiar el plan de UN estudio con auth.suscripcion_asignar no debe revelar si ese estudio aporta a una celda", async () => {
+// H-1 es un LÍMITE ACEPTADO (spec 033, «Límites aceptados (2026-11-29)», decisión del usuario): el super-admin, operador de confianza,
+// puede alterar la elegibilidad de P-4 con `auth.suscripcion_asignar` y así deducir qué estudio aporta a una celda. Estas dos pruebas
+// CARACTERIZAN ese límite (T18): documentan que la deducción sigue siendo posible y que SOLO la hace quien ejecuta
+// `auth.suscripcion_asignar` con sesión de plataforma válida; un rol de estudio, el Dueño o una sesión `pendiente` no puede hacerla ni
+// ver las señales. La premisa «el cambio de plan queda auditado» y la sesión `pendiente` frente a `suscripcion_asignar` se comprueban
+// aparte, en `catalogo-033-r2.adv.spec.ts` (H-6 y H-7).
+async function sinPalanca(x: string, plan: string): Promise<Record<string, string>> {
+  const dueno = await ec.ea.miembro(x, "dueno");
+  const contador = await ec.ea.miembro(x, "contador");
+  const tDueno = await ec.ea.esc.sesion(dueno.id, x);
+  const tContador = await ec.ea.esc.sesion(contador.id, x);
+  const pendiente = await ec.administrador("pendiente");
+  const r: Record<string, string> = {};
+  for (const [k, t] of [["dueno", tDueno], ["contador", tContador]] as const) {
+    r[`${k}.asignar`] = cod(await llamar(app, SQL_ASIGNAR, [t, x, plan], { tenantId: x, revertir: true }));
+    r[`${k}.senales`] = cod(await llamar(app, SQL.senales, [t], { tenantId: x, revertir: true }));
+  }
+  r["pendiente.senales"] = cod(await llamar(app, SQL.senales, [pendiente.token], { revertir: true }));
+  for (const rol of ["contapp_worker", "contapp_app"])
+    r[`${rol}.asignar`] = cod(await llamar(app, SQL_ASIGNAR, [adm.token, x, plan], { rol, revertir: true }));
+  return r;
+}
+const SIN_PALANCA = {
+  "dueno.asignar": "42501",
+  "dueno.senales": "42501",
+  "contador.asignar": "42501",
+  "contador.senales": "42501",
+  "pendiente.senales": "42501",
+  "contapp_worker.asignar": "42501",
+  "contapp_app.asignar": "42501",
+};
+
+describe("T16/T18 · H-1 límite aceptado: k-anonimidad frente al propio super-admin (D-4, P-1, P-4)", () => {
+  it("diferenciación (H-1 aceptado): cambiar el plan de UN estudio con auth.suscripcion_asignar revela si aporta a una celda, y solo lo puede el super-admin con sesión válida", async () => {
     const [a, b, c, x] = [await ec.estudioCon(), await ec.estudioCon(), await ec.estudioCon(), await ec.estudioCon()];
     const conX = ec.rucNuevo();
     const sinX = ec.rucNuevo();
@@ -52,15 +84,20 @@ describe("T16 · k-anonimidad frente al propio super-admin (D-4, P-1, P-4)", () 
     expect(cod(await llamar(app, SQL_ASIGNAR, [adm.token, x, await ec.planDe("49.00")]))).toBe("ok");
     expect(await celdas(conX, sinX), "vuelve a verse igual").toEqual([`${conX}|DG|3`, `${sinX}|DG|3`].sort());
 
-    // Si la celda en la que X aporta cambia y la otra no, el super-admin sabe que X confirmó ese RUC en DG.
+    // Límite aceptado (spec «Límites aceptados», H-1): la celda en la que X aporta desaparece y la otra sigue -> X queda identificado.
+    // No se oculta: si algún día deja de ser posible, esta caracterización se cae y hay que actualizar la spec.
     const visible = (r: string) => durante.some((s) => s.startsWith(`${r}|`));
-    expect(
-      { conX: visible(conX), sinX: visible(sinX) },
-      "la celda con X desaparece y la sin X sigue: el estudio X queda identificado",
-    ).toEqual({ conX: visible(sinX), sinX: visible(sinX) });
+    expect({ conX: visible(conX), sinX: visible(sinX) }, "H-1: la deducción es posible para el super-admin").toEqual({
+      conX: false,
+      sinX: true,
+    });
+
+    // Nadie más tiene la palanca ni ve las señales: Dueño y contador de X, sesión `pendiente` del super-admin, otros roles de la app.
+    expect(await sinPalanca(x, gratis)).toEqual(SIN_PALANCA);
+    expect(await celdas(conX, sinX), "las llamadas rechazadas no cambiaron nada").toEqual([`${conX}|DG|3`, `${sinX}|DG|3`].sort());
   });
 
-  it("Sybil sin pago: dos estudios sin suscripción a los que el super-admin asigna un plan con precio no deben hacer visible la confirmación de UN estudio real", async () => {
+  it("Sybil sin pago (H-1 aceptado): el super-admin puede dar plan con precio sin cobro a 2 estudios y hacer visible la confirmación de UN estudio real; el Dueño de un Sybil no puede", async () => {
     const real = await ec.estudioCon();
     const ruc = ec.rucNuevo();
     await confirman(ruc, "DNG", [real]);
@@ -68,11 +105,16 @@ describe("T16 · k-anonimidad frente al propio super-admin (D-4, P-1, P-4)", () 
     const s2 = await ec.estudioCon({ estado: null });
     await confirman(ruc, "DNG", [s1, s2]);
     expect(await celdas(ruc), "sin plan no cuentan").toEqual([]);
-    // suscripcion_asignar crea una suscripción `activa` (sin pago alguno) para un estudio que no la tiene (0025, a1/D14).
     const pagado = await ec.planDe("49.00");
+
+    // P-4 frena estudios falsos de terceros: el Dueño de un Sybil (o su contador) no se asigna un plan pagado ni ve las señales.
+    expect(await sinPalanca(s1, pagado)).toEqual(SIN_PALANCA);
+    expect(await celdas(ruc), "tras los intentos sin palanca sigue oculta").toEqual([]);
+
+    // Límite aceptado (spec «Límites aceptados», H-1): suscripcion_asignar crea una suscripción `activa` sin pago (0025, a1/D14).
     expect(cod(await llamar(app, SQL_ASIGNAR, [adm.token, s1, pagado]))).toBe("ok");
     expect(cod(await llamar(app, SQL_ASIGNAR, [adm.token, s2, pagado]))).toBe("ok");
-    expect(await celdas(ruc), "k = 3 queda en k = 1: se ve la confirmación del único estudio real").toEqual([]);
+    expect(await celdas(ruc), "H-1: k = 3 con 2 Sybil del super-admin expone al único estudio real").toEqual([`${ruc}|DNG|3`]);
   });
 });
 
