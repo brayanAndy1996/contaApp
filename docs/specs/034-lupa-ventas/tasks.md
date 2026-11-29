@@ -14,7 +14,7 @@ Nivel C (spec aprobada en bloque; P-1 a P-3 = (a)), sin `plan.md`. Flujo 04 §1.
 | T6 | «Subir XML» en «Pendiente» de la lupa de compras | frontend | sonnet | T2 ∥ T3, T4, T5 | — | — | [x] |
 | T7 | Casos HU-40 de las 3 rutas nuevas (**requiere aprobación del usuario**: prueba ajena) | tester | sonnet | T4 ∥ T5, T6 | — | — | [x] |
 | T8 | Verificar CA-1 a CA-10 y casos reales con evidencia; CI, lint y tipos | tester | sonnet | T4–T7 | — | — | [x] |
-| T9 | Cierre: `cierre.md`, `ESTADO.md`, commit y push | devops | haiku | T8 | — | — | [ ] |
+| T9 | Cierre: `cierre.md`, `ESTADO.md`, commit y push | devops | haiku | T8 | — | — | [x] |
 
 Paralelismo: T1 (`packages/*`) ∥ T2 (`apps/frontend/components/lupa`, `components/compras/lupa-compra.tsx`). Luego dos carriles: backend T3 → T4 (comparten `ventas.module.ts` y el controlador) y frontend T5 ∥ T6 (T5 toca `components/ventas/` y la página de ventas; T6 solo `components/compras/estado-xml.tsx`). El frontend prueba contra el contrato de T1 simulando la API. T7 ∥ T5, T6.
 
@@ -68,7 +68,7 @@ Reglas comunes:
 - **Hacer**: evidencia (prueba o comando) por CA-1..CA-10 y por los casos reales (B001-290/B001-292, redondeo USD). CA-9 servidor: si `existente_no_simulado` no tiene prueba de integración, escribir `obtener-xml-034.int.spec.ts` nueva (sube en «Pendiente», termina el trabajo, el XML subido sigue vigente). Buscar canarios en logs (CA-7).
 - **Hecho cuando**: `pnpm typecheck`, `pnpm lint`, `pnpm test` y una corrida de CI en verde; tabla CA → evidencia entregada al orquestador; CA faltantes listados.
 
-## T9 · [ ] Cierre (devops · haiku)
+## T9 · [x] Cierre (devops · haiku)
 - **Contexto**: `docs/specs/_plantilla/cierre.md`, `docs/specs/ESTADO.md` (fila 034 y nota [lupa de ventas]), `tasks.md`, informe de T8.
 - **Hacer**: `cierre.md` con decisiones P-1..P-3, CA con evidencia y la aprobación de T7; ESTADO: 034 «hecha», nota [lupa de ventas] cerrada, 035 desbloqueada; marcar tareas `[x]`.
 - **Hecho cuando**: commit `chore(034): cierre` y push de `spec/034-lupa-ventas`; `git status` limpio en las rutas de 034.
