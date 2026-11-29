@@ -29,6 +29,10 @@ import {
   mensajeDeAsignacion,
   mensajeGeneral,
   rucsExtraDe,
+  textoRucs,
+  textoUltimoUso,
+  textoUsuarios,
+  textoVencePrueba,
   useAccesoPlataforma,
   type EstudioPlataforma,
 } from "../../../lib/plataforma";
@@ -147,6 +151,10 @@ export default function AdminPlataforma() {
               <TableHead>Estudio</TableHead>
               <TableHead>Plan actual</TableHead>
               <TableHead>Estado</TableHead>
+              <TableHead>Vence la prueba</TableHead>
+              <TableHead>RUCs</TableHead>
+              <TableHead>Usuarios</TableHead>
+              <TableHead>Último uso</TableHead>
               <TableHead>Nuevo plan</TableHead>
               <TableHead>RUCs adicionales</TableHead>
               <TableHead>Acciones</TableHead>
@@ -155,7 +163,7 @@ export default function AdminPlataforma() {
           <TableBody>
             {estudios.map((e) => (
               <FilaEstudio
-                key={`${e.id}:${e.plan?.codigo ?? ""}`}
+                key={`${e.id}:${e.plan?.codigo ?? ""}:${e.rucs.extraContratados ?? 0}`}
                 estudio={e}
                 planes={planes}
                 ocupado={ocupado}
@@ -192,7 +200,7 @@ function FilaEstudio({
     activos.find((p) => p.codigo === estudio.plan?.codigo)?.id ?? "";
   // Lo que elige el super-admin gana al plan actual, así la fila se completa aunque los planes lleguen después.
   const [elegido, setElegido] = useState<string | null>(null);
-  const [rucsExtra, setRucsExtra] = useState("0");
+  const [rucsExtra, setRucsExtra] = useState(String(estudio.rucs.extraContratados ?? 0));
   const planId = elegido ?? actual;
 
   return (
@@ -202,6 +210,10 @@ function FilaEstudio({
       </TableHead>
       <TableCell>{estudio.plan?.nombre ?? "Sin plan"}</TableCell>
       <TableCell>{estudio.estado ? <Badge>{estudio.estado}</Badge> : "—"}</TableCell>
+      <TableCell>{textoVencePrueba(estudio)}</TableCell>
+      <TableCell>{textoRucs(estudio)}</TableCell>
+      <TableCell>{textoUsuarios(estudio)}</TableCell>
+      <TableCell>{textoUltimoUso(estudio)}</TableCell>
       <TableCell>
         <Select
           aria-label="Plan"

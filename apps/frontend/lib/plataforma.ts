@@ -3,29 +3,31 @@ import {
   planCrearSchema,
   planEditarSchema,
   suscripcionAsignarSchema,
+  type EstudioPlataformaDto,
   type PlanDto,
   type PlanEntrada,
 } from "@contapp/shared";
 import { MENSAJES } from "./acceso";
 import { api } from "./api";
+import { fechaCorta, fechaHoraLima } from "./fechas";
 
 // Super-admin de plataforma en la UI (spec 006, D5, D13, CA-10). Solo presentación: el servidor decide
 // (`@SoloPlataforma` y las funciones SQL). No usa `usePuede()`, que lee los permisos del estudio activo,
 // y el super-admin no tiene estudio: aquí se pregunta a `GET /plataforma/yo`. Los precios viajan como
 // cadena decimal y se muestran tal cual; nunca se calculan en la UI.
 
-/** Fila de `GET /plataforma/estudios` (D13): sin precios ni límites. */
-export interface EstudioPlataforma {
-  id: string;
-  nombre: string;
-  // Nulos: el estudio no tiene suscripción (D14); la pantalla lo muestra como "Sin plan".
-  plan: { codigo: string; nombre: string } | null;
-  estado: "prueba" | "activa" | null;
-}
+/**
+ * Fila de `GET /plataforma/estudios` (spec 036, D-4): la forma viene de `@contapp/shared`. Sin precios ni datos de
+ * clientes (D-6); los nulos significan "sin suscripción" y la pantalla los muestra como "Sin plan" y "—".
+ */
+export type EstudioPlataforma = EstudioPlataformaDto;
 
 export type AccesoPlataforma = "admin" | "sin_permiso" | "error";
 
 export const MENSAJES_PLATAFORMA = {
+  pruebaVencida: "vencida",
+  sinTope: "sin tope",
+  nunca: "Nunca",
   planCreado: "Plan creado.",
   planGuardado: "Plan guardado.",
   planInvalido: "Revisa los valores del plan.",
@@ -215,4 +217,29 @@ export function rucsExtraDe(texto: string): number | null {
     rucsExtraContratados: numero(texto),
   });
   return resultado.success ? resultado.data.rucsExtraContratados : null;
+}
+
+/** «usados / límite»; sin límite (estudio sin plan) «usados / —». Solo formatea lo que entrega el servidor. */
+export function textoRucs(e: EstudioPlataforma): string {
+  return `${e.rucs.usados} / ${e.rucs.limite ?? "—"}`;
+}
+
+/** «activos / máx.»; plan sin tope «activos / sin tope»; sin plan «—». */
+export function textoUsuarios(e: EstudioPlataforma): string {
+  if (e.plan === null) return "—";
+  return `${e.usuarios.activos} / ${e.usuarios.maximo ?? MENSAJES_PLATAFORMA.sinTope}`;
+}
+
+/** Último uso en hora de Lima, o «Nunca» si el estudio no tiene actividad. */
+export function textoUltimoUso(e: EstudioPlataforma): string {
+  return e.ultimoUso === null ? MENSAJES_PLATAFORMA.nunca : fechaHoraLima(e.ultimoUso);
+}
+
+/** Vencimiento de la prueba (spec 036, P-3): solo en `prueba`; «vencida» si la fecha ya pasó. Solo visual. */
+export function textoVencePrueba(e: EstudioPlataforma, ahora: Date = new Date()): string {
+  if (e.estado !== "prueba" || e.pruebaVenceEn === null) return "";
+  const fecha = fechaCorta(e.pruebaVenceEn);
+  return new Date(e.pruebaVenceEn).getTime() < ahora.getTime()
+    ? `${fecha} (${MENSAJES_PLATAFORMA.pruebaVencida})`
+    : fecha;
 }

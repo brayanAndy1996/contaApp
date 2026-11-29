@@ -147,12 +147,20 @@ export const ESTUDIOS = [
     nombre: "Estudio Alfa",
     plan: { codigo: "estudio", nombre: "Estudio" },
     estado: "activa",
+    rucs: { usados: 3, limite: 10, extraContratados: 2 },
+    usuarios: { activos: 2, maximo: 5 },
+    ultimoUso: "2026-11-20T15:30:00.000Z",
+    pruebaVenceEn: null,
   },
   {
     id: "t-beta",
     nombre: "Estudio Beta",
     plan: { codigo: "prueba", nombre: "Prueba" },
     estado: "prueba",
+    rucs: { usados: 1, limite: 1, extraContratados: 0 },
+    usuarios: { activos: 1, maximo: 1 },
+    ultimoUso: null,
+    pruebaVenceEn: "2099-01-15T12:00:00.000Z",
   },
 ];
 
@@ -162,4 +170,8 @@ export const ESTUDIO_SIN_PLAN = {
   nombre: "Estudio Gamma",
   plan: null,
   estado: null,
+  rucs: { usados: 0, limite: null, extraContratados: null },
+  usuarios: { activos: 0, maximo: null },
+  ultimoUso: null,
+  pruebaVenceEn: null,
 } as const;
