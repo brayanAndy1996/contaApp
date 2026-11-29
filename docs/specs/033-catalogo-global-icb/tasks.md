@@ -11,7 +11,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | T3  | Pruebas de BD: tablas, RLS, funciones, k-anonimidad (rojo) | tester | opus | — ∥ T1, T2 | ✓ | — | [x] |
 | T4  | Pruebas del worker: marcas en cada evaluación, logs, rendimiento (rojo) | tester | sonnet | T1 ∥ T5, T6 | ✓ | — | [ ] |
 | T5  | Pruebas HTTP: `/plataforma/catalogo*`, aceptar → confirmación (rojo) | tester | sonnet | T1 ∥ T4, T6 | ✓ | — | [ ] |
-| T6  | Pruebas de componentes: catálogo, señales, chip R-ICB (rojo) | tester | sonnet | T1 ∥ T4, T5 | ✓ | — | [ ] |
+| T6  | Pruebas de componentes: catálogo, señales, chip R-ICB (rojo) | tester | sonnet | T1 ∥ T4, T5 | ✓ | — | [x] |
 | T7  | Contratos `shared` | backend | sonnet | T1 ∥ T8, T9 | ✓ | — | [x] |
 | T8  | Dominio: R-ICB, `ORDEN_REGLAS`, marcas en evaluar/aceptar | backend | sonnet | T2 ∥ T7, T9 | ✓ | — | [ ] |
 | T9  | Migración 0090 (tablas, CHECK, `correccion_confirmar`) y drizzle | backend | opus | T3 ∥ T7, T8 | ✓ | — | [ ] |
@@ -74,7 +74,7 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hacer**: nuevos `modules/plataforma/catalogo.int.spec.ts` (CRUD, 409, historial, señales; sesión de estudio o Dueño → 403) y `modules/compras/catalogo-033.int.spec.ts` (CA-3 San Juan en aceptar y previo; CA-7 individual, deshacer/re-aceptar, RUC 10, aporte apagado, masiva; logs limpios). **Requiere aprobación del usuario**: `modules/reglas/reglas-motor.int.spec.ts:78` (`7` → `8`).
 - **Hecho cuando**: en rojo por ausencia de rutas; suites de `compras`, `plataforma` y `reglas` verdes salvo lo nuevo.
 
-## T6 · [ ] Pruebas de componentes (tester · sonnet · TDD · ∥ T4, T5 · dep T1)
+## T6 · [x] Pruebas de componentes (tester · sonnet · TDD · ∥ T4, T5 · dep T1)
 - **Contexto**: `spec.md` (Alcance: pantallas; CA-9), `plan.md#contratos` (API, Shared), `apps/frontend/app/(plataforma)/admin/diccionario/page.{tsx,spec.tsx}` (modelo), `apps/frontend/components/reglas/reglas-motor.tsx`, `apps/frontend/pruebas/reglas.ts`.
 - **Hacer**: nuevos `app/(plataforma)/admin/catalogo/page.spec.tsx` (buscar, crear, editar con 409, desactivar, historial, «Señales» con «Marcar» que prellena; `<script>` como texto; 403 sin acciones) y `components/reglas/reglas-motor-033.spec.tsx` (chip R-ICB, «Marcas del catálogo de ContApp», texto del aporte). **Requiere aprobación del usuario**: `components/reglas/reglas-motor-025.spec.tsx:17` (sumar `"R-ICB"`) y `components/reglas/reglas-motor.spec.tsx:69` (`8` → `9`).
 - **Hecho cuando**: en rojo por ausencia; pruebas de `reglas/` y `(plataforma)` existentes verdes salvo las aprobadas.
