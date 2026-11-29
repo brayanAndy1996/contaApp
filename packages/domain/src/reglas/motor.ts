@@ -1,8 +1,9 @@
 // evaluarReglas (plan 011, Contratos y Decisiones): entrada estricta, avisos de XML, R-ISC y R-MIX
-// por destino, R-RED, R-NEW y R-GP por fila, y orden de salida.
+// por destino, R-ICB (033), R-RED, R-NEW y R-GP por fila, y orden de salida.
 import { TASA_IGV_10, TASA_IGV_18, igvCuadra } from "../dinero/index";
 import { PARES_DESTINO, validarContexto, validarFilas } from "./entrada";
 import type { ContextoInterno, FilaInterna } from "./entrada";
+import { evaluarIcbper } from "./r-icb";
 import { evaluarIscIgvCero, evaluarIscMarcado } from "./r-isc";
 import type { DestinoEvaluado } from "./r-isc";
 import { evaluarGastoPersonal } from "./r-gp";
@@ -65,6 +66,7 @@ function compararHallazgos(a: Hallazgo, b: Hallazgo) {
 export function evaluarFila(fila: FilaInterna, contexto: ContextoInterno): Hallazgo[] {
   const { apagadas } = contexto;
   const hallazgos = porDestino(fila, contexto);
+  if (!apagadas.has("R-ICB")) hallazgos.push(...conHallazgo(evaluarIcbper(fila, contexto)));
   if (!apagadas.has("R-RED")) hallazgos.push(...conHallazgo(evaluarRed(fila)));
   if (!apagadas.has("R-NEW")) hallazgos.push(...conHallazgo(evaluarNuevo(fila, contexto)));
   if (!apagadas.has("R-GP")) hallazgos.push(...conHallazgo(evaluarGastoPersonal(fila, contexto)));

@@ -13,6 +13,11 @@ export const iscXmlNoCabe = (bi: Money, isc: Money): string =>
 export const MARCA_ISC_SIN_XML = "Proveedor emisor de ISC: revisar con el XML";
 export const marcaIscConXml = (isc: Money): string => `Proveedor emisor de ISC: el XML indica ISC ${t(isc)}`;
 
+// ---------------------------------------------------------------- R-ICB (033)
+export const icbperXmlExacto = (dif: Money): string => `El XML indica ICBPER ${t(dif)} que no está en su columna`;
+export const ICBPER_XML_NO_CABE = "El ICBPER del XML difiere del de la fila y no cabe en una sola columna: revisar";
+export const MARCA_ICBPER_SIN_XML = "Proveedor emisor de ICBPER sin ICBPER en la fila: revisar con el XML";
+
 // ---------------------------------------------------------------- R-MIX (base + sufijo)
 export const mix = (igv: Money, bi: Money): string => `${t(igv)} no es 18 % ni 10 % de ${t(bi)}`;
 export const sufijoMixExacto = (g: Money): string => `; el XML indica gravado ${t(g)}`;

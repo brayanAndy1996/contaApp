@@ -60,6 +60,8 @@ export interface FilaInterna {
 export interface ContextoInterno {
   readonly conocidos: ReadonlySet<string>;
   readonly isc: ReadonlySet<string>;
+  /** Claves de los proveedores marcados como emisores de ICBPER (033, R-ICB); vacío si no se recibió. */
+  readonly icbper: ReadonlySet<string>;
   readonly diccionario: DiccionarioGlosas;
   /** Reglas apagadas por el estudio (021, RF-089); vacío si no se recibió. */
   readonly apagadas: ReadonlySet<CodigoReglaMotor>;
@@ -96,6 +98,7 @@ const CLAVES_XML = [...REQUERIDAS_XML, "fechaEmision"];
 const CLAVES_CONTEXTO = [
   "proveedoresConocidos",
   "proveedoresIsc",
+  "proveedoresIcbper",
   "diccionario",
   "reglasApagadas",
   "modoEstandar",
@@ -354,6 +357,9 @@ export function validarContexto(ctx: ContextoReglas): ContextoInterno {
   const v = leerObjeto(ctx, CLAVES_CONTEXTO, REQUERIDAS_CONTEXTO);
   const conocidos = clavesDe(v.get("proveedoresConocidos"));
   const isc = clavesDe(v.get("proveedoresIsc"));
+  // 033: `proveedoresIcbper` ausente o `undefined` = ninguno; si no, documentos válidos como los de `proveedoresIsc`.
+  const icbperCrudo = v.get("proveedoresIcbper");
+  const icbper = icbperCrudo === undefined ? new Set<string>() : clavesDe(icbperCrudo);
   const diccionario = v.get("diccionario");
   if (!esDiccionarioReal(diccionario)) return invalida();
   const apagadas = leerApagadas(v.get("reglasApagadas"));
@@ -363,7 +369,7 @@ export function validarContexto(ctx: ContextoReglas): ContextoInterno {
   // 027: `gastos` ausente o `undefined` = la R-GP de 011; si no, el contexto estricto de `validarContextoGastos`.
   const gastosCrudo = v.get("gastos");
   const gastos = gastosCrudo === undefined ? contextoGastosMinimo(diccionario) : contextoGastosInterno(gastosCrudo);
-  return Object.freeze({ conocidos, isc, diccionario, apagadas, modoEstandar, conRegla, gastos });
+  return Object.freeze({ conocidos, isc, icbper, diccionario, apagadas, modoEstandar, conRegla, gastos });
 }
 
 // ---------------------------------------------------------------- piezas internas de las reglas

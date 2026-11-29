@@ -6,12 +6,15 @@
 import type { ColumnaCompra, Destino } from "../comprobante/index";
 import { Money } from "../dinero/index";
 import {
+  ICBPER_XML_NO_CABE,
   ISC_XML_EXACTO,
+  MARCA_ICBPER_SIN_XML,
   MARCA_ISC_SIN_XML,
   MODO_ESTANDAR,
   PROVEEDOR_NUEVO,
   GASTO_NO_DEDUCIBLE,
   SUFIJO_MIX_RANGO_VACIO,
+  icbperXmlExacto,
   iscSinXml,
   mix,
   red,
@@ -68,6 +71,20 @@ function detalleIsc(h: HallazgoGuardado, s: Readonly<Record<string, unknown>> | 
   };
 }
 
+/**
+ * R-ICB (033): con sugerencia, el destino es el de la BI de origen (si lo es) y la explicación dice el monto a mover; sin ella,
+ * el aviso de la marca (solo lee `icbper`) o el ICBPER del XML que no cabe (lee además las columnas candidatas). Siempre masiva
+ * si hay sugerencia: la respalda el XML.
+ */
+function detalleIcb(h: HallazgoGuardado, s: Readonly<Record<string, unknown>> | null): DetalleHallazgo {
+  const masiva = esMasiva(h, null);
+  if (s === null || s.tipo !== "mover" || typeof s.origen !== "string" || typeof s.monto !== "string") {
+    const noCabe = "otrosTributos" in h.lecturas;
+    return { destino: null, explicacion: noCabe ? ICBPER_XML_NO_CABE : MARCA_ICBPER_SIN_XML, dato: null, masiva };
+  }
+  return { destino: PAR_DE_BI[s.origen]?.destino ?? null, explicacion: icbperXmlExacto(Money.desde(s.monto, "PEN")), dato: null, masiva };
+}
+
 function detalleMix(h: HallazgoGuardado, s: Readonly<Record<string, unknown>> | null): DetalleHallazgo {
   const separar = s !== null && s.tipo === "separar";
   const bi = separar && typeof s.columnaBi === "string" && s.columnaBi in PAR_DE_BI
@@ -93,7 +110,7 @@ function esMasiva(h: HallazgoGuardado, dato: "gravado" | "destino" | null): bool
 }
 
 /**
- * Destino, explicación, dato y marca de masiva de un hallazgo guardado. R-ISC y R-MIX toman el destino de la columna de su
+ * Destino, explicación, dato y marca de masiva de un hallazgo guardado. R-ISC, R-ICB (033) y R-MIX toman el destino de la columna de su
  * sugerencia; R-MIX pide el gravado cuando no hay monto exacto y R-NEW pide el destino; R-STD (025) va a DNG sin dato. Una
  * regla desconocida o unas lecturas ilegibles dan la explicación genérica, sin lanzar.
  */
@@ -103,6 +120,8 @@ export function detallarHallazgo(h: HallazgoGuardado): DetalleHallazgo {
     switch (h.regla) {
       case "R-ISC":
         return detalleIsc(h, s);
+      case "R-ICB":
+        return detalleIcb(h, s);
       case "R-MIX":
         return detalleMix(h, s);
       case "R-RED":

@@ -9,9 +9,10 @@ export interface ReglaMotorCatalogo {
 
 const regla = (codigo: CodigoReglaMotor, descripcion: string): ReglaMotorCatalogo => Object.freeze({ codigo, descripcion });
 
-/** Las reglas de `ORDEN_REGLAS` (las cinco de 011 y R-STD de 025) y R-HIS, con una descripción simple para la pantalla del estudio. */
+/** Las reglas de `ORDEN_REGLAS` (las de 011, R-ICB de 033 y R-STD de 025) y R-HIS, con una descripción simple para la pantalla del estudio. */
 export const CATALOGO_REGLAS_MOTOR: readonly ReglaMotorCatalogo[] = Object.freeze([
   regla("R-ISC", "Detecta montos sin IGV que pueden ser ISC (impuesto selectivo al consumo)."),
+  regla("R-ICB", "Detecta el impuesto a las bolsas plásticas (ICBPER) que el XML trae y el SIRE puso en otra columna."),
   regla("R-MIX", "Detecta comprobantes con una parte gravada y otra no gravada."),
   regla("R-RED", "Detecta descuadres pequeños por redondeo en el total."),
   regla("R-NEW", "Avisa cuando un proveedor no tiene historial en el cliente."),
