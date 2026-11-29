@@ -11,7 +11,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T3  | Pruebas de BD (2): solicitar, cancelar, purgar, anonimizar, retención, concurrencia (rojo) | tester | opus | T2 ∥ T4–T6 | ✓ | — | [ ] |
 | T4  | Pruebas del worker `cliente.purgar` (rojo) | tester | sonnet | T1 ∥ T3, T5, T6 | ✓ | — | [ ] |
 | T5  | Pruebas HTTP de `/clientes/:id/eliminacion` y del 409 en plazo (rojo) | tester | sonnet | T1 ∥ T3, T4, T6 | ✓ | — | [x] |
-| T6  | Pruebas de componentes: modal, banner, Historial, campanas (rojo) | tester | sonnet | T1 ∥ T3–T5 | ✓ | — | [ ] |
+| T6  | Pruebas de componentes: modal, banner, Historial, campanas (rojo) | tester | sonnet | T1 ∥ T3–T5 | ✓ | — | [x] |
 | T7  | Contratos `shared`, `storage`, `queue` | backend | sonnet | T1 ∥ T8 | ✓ | — | [x] |
 | T8  | Migración 0095 (1): rol `contapp_purgador`, grants, políticas, triggers, tabla, CHECK | backend | opus | T2 ∥ T7 | ✓ | — | [ ] |
 | T9  | Migración 0095 (2): funciones, `interno.cliente_purgar`, anonimización, retención; drizzle y repositorios | backend | opus | T3, T8 | ✓ | — | [ ] |
@@ -74,7 +74,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: nuevos `apps/backend/test/soporte-eliminacion.ts` y `modules/clientes/eliminacion.int.spec.ts`: CA-1 (403 a Administrador, asistente, rol propio total, super-admin; 404 ajeno/otro estudio; 422; 409 `cliente_no_archivado`); CA-2 (misma fecha; cancelar en plazo deja archivado; fuera de plazo 409); en plazo `reactivar`, `PATCH`, `PUT …/asignaciones/:u`, `PUT …/credenciales/:tipo`, `POST …/verificar` y un POST que encola → 409 `cliente_en_eliminacion`; `GET` con `eliminacion`; auditoría y campanas a Dueños; centinelas ausentes.
 - **Hecho cuando**: en rojo por ausencia de rutas; suite de `clientes` verde (CA-1, CA-2, CA-9).
 
-## T6 · [ ] Pruebas de componentes (tester · sonnet · TDD · ∥ T3–T5 · dep T1)
+## T6 · [x] Pruebas de componentes (tester · sonnet · TDD · ∥ T3–T5 · dep T1)
 - **Contexto**: `spec.md` (CA-7, CA-12), `plan.md#contratos` (Shared, API), `apps/frontend/app/(app)/clientes/[clienteId]/{page.tsx,page.spec.tsx}`, `apps/frontend/lib/{clientes,auditoria,acceso}.ts`, `apps/frontend/components/notificaciones/texto-notificacion.tsx`, `apps/frontend/pruebas/soporte.ts`.
 - **Hacer**: nuevos `components/clientes/{eliminar-cliente,banner-eliminacion}.spec.tsx`, `app/(app)/clientes/[clienteId]/page.eliminacion.spec.tsx` y `components/notificaciones/cliente-eliminacion.spec.tsx`: solo el Dueño ve «Eliminar definitivamente» (archivado); modal deshabilitado hasta escribir el RUC exacto, 422 mostrado; banner con fecha y «Cancelar» (solo Dueño); fila `{"anonimizado": true}` y «Cliente eliminado» en el Historial; 3 fases de campana; `<script>` como texto. Mocks con el contrato real de `plan.md#contratos`.
 - **Hecho cuando**: nuevas en rojo por ausencia; pruebas existentes de `clientes/` y de notificaciones verdes (CA-7 UI, CA-12).
