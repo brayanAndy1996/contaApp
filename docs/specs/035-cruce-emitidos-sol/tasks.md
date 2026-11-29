@@ -11,7 +11,7 @@ Nivel B (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para B: pr
 | T3  | Pruebas de BD: 0089, función, RLS, repositorio (rojo) | tester | sonnet | — ∥ T1, T2 | ✓ | — | [x] |
 | T4  | Pruebas del worker `sol.ventas.cruzar` (rojo) | tester | sonnet | T1 ∥ T5, T6, T7–T9 | ✓ | — | [ ] |
 | T5  | Pruebas HTTP de `cruce-sol` (rojo) | tester | sonnet | T1 ∥ T4, T6, T7–T9 | ✓ | — | [ ] |
-| T6  | Pruebas de componentes: tarjeta y prellenado (rojo) | tester | sonnet | T1 ∥ T4, T5, T7–T9 | ✓ | — | [ ] |
+| T6  | Pruebas de componentes: tarjeta y prellenado (rojo) | tester | sonnet | T1 ∥ T4, T5, T7–T9 | ✓ | — | [x] |
 | T7  | Puerto, mock y fixture; cola; `shared`; acciones | backend | sonnet | T1 ∥ T8, T9 | ✓ | — | [ ] |
 | T8  | Dominio `packages/domain/src/cruce-ventas/` | backend | sonnet | T2 ∥ T7, T9 | ✓ | — | [x] |
 | T9  | Migración 0089, esquema drizzle y `packages/db/src/ventas/cruce.ts` | backend | opus | T3 ∥ T7, T8 | ✓ | — | [ ] |
@@ -64,7 +64,7 @@ Reglas comunes:
 - **Hacer**: nuevos `apps/backend/test/soporte-cruce.ts` (siembra un cruce con `venta_cruce_registrar` y la conexión del worker) y `apps/backend/src/modules/ventas/cruce-sol.int.spec.ts`: CA-1 completo (GET lista B001-291 → `POST …/ventas` → GET ya no la lista y correlatividad «Numeración completa»); CA-2 (07 negativa guardada); CA-3 (excluida/manual presentes, anulado aparte); CA-5 (USD 3.752 sin pérdida; descuadrada 400); CA-6 (404 ajeno, 403 sin `sire.descargar`, 409 sin encolar, periodo `generado`: POST 202 y agregar 409 `periodo_generado`); `sin_cruce`; auditoría `ventas.cruce_solicitado`; canarios (CA-8).
 - **Hecho cuando**: en rojo por ausencia de rutas; suite de `ventas` existente verde.
 
-## T6 · [ ] Pruebas de componentes (tester · sonnet · TDD · ∥ T4, T5 · dep T1)
+## T6 · [x] Pruebas de componentes (tester · sonnet · TDD · ∥ T4, T5 · dep T1)
 - **Contexto**: `spec.md` (D-7, D-8), `plan.md#contratos` (API, Frontend), `apps/frontend/components/ventas/agregar-venta.tsx`, `descarga-ventas.tsx` (uso de `seguirTrabajos`), `apps/frontend/pruebas/ventas.ts`, `apps/frontend/pruebas/prorrata.ts` (modelo de trabajo simulado), `apps/frontend/ventas.estatico.spec.ts` (solo reglas).
 - **Hacer**: nuevos `apps/frontend/pruebas/cruce-ventas.ts`, `components/ventas/cruce-sol.spec.tsx` (sigue el trabajo; faltantes con «Agregar»; vacío «Todo lo emitido en SOL está en la propuesta»; anulados sin «Agregar»; sin `sire.descargar` sin botón; `<script>` como texto; tras agregar recarga y sale de la lista) y `agregar-venta.prellenado.spec.tsx` (USD 3.752 y 07 negativa prellenadas; 409 y 400 de 013 mostrados).
 - **Hecho cuando**: en rojo por ausencia; pruebas de `ventas/` y `page.*.spec.tsx` existentes verdes (CA-1, CA-2, CA-5, CA-6, CA-8 UI).
