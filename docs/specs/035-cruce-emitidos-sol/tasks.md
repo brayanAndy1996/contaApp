@@ -10,7 +10,7 @@ Nivel B (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para B: pr
 | T2  | Pruebas de dominio `cruzarEmitidos` (rojo) | tester | sonnet | — ∥ T1, T3 | ✓ | — | [x] |
 | T3  | Pruebas de BD: 0089, función, RLS, repositorio (rojo) | tester | sonnet | — ∥ T1, T2 | ✓ | — | [x] |
 | T4  | Pruebas del worker `sol.ventas.cruzar` (rojo) | tester | sonnet | T1 ∥ T5, T6, T7–T9 | ✓ | — | [x] |
-| T5  | Pruebas HTTP de `cruce-sol` (rojo) | tester | sonnet | T1 ∥ T4, T6, T7–T9 | ✓ | — | [ ] |
+| T5  | Pruebas HTTP de `cruce-sol` (rojo) | tester | sonnet | T1 ∥ T4, T6, T7–T9 | ✓ | — | [x] |
 | T6  | Pruebas de componentes: tarjeta y prellenado (rojo) | tester | sonnet | T1 ∥ T4, T5, T7–T9 | ✓ | — | [x] |
 | T7  | Puerto, mock y fixture; cola; `shared`; acciones | backend | sonnet | T1 ∥ T8, T9 | ✓ | — | [x] |
 | T8  | Dominio `packages/domain/src/cruce-ventas/` | backend | sonnet | T2 ∥ T7, T9 | ✓ | — | [x] |
@@ -59,7 +59,7 @@ Reglas comunes:
 - **Hacer**: nuevos `apps/worker/test/cruce-ventas.ts` (doble `EmitidosControlado implements SolEmitidos`), `cruzar-emitidos.spec.ts` y `cruzar-emitidos.int.spec.ts`: feliz (encabezado + filas, `resultado` con conteos); fila ilegible → `ErrorDatos`, nada escrito; 20 001 → `cruce_demasiado_grande`; `ErrorTransitorio` se reintenta; `ErrorCredencial` → 023 D-9; lee SOL fuera de transacción; canarios ausentes de logs, errores y `resultado`.
 - **Hecho cuando**: en rojo por ausencia del procesador (CA-4, CA-8).
 
-## T5 · [ ] Pruebas HTTP (tester · sonnet · TDD · ∥ T4, T6 · dep T1)
+## T5 · [x] Pruebas HTTP (tester · sonnet · TDD · ∥ T4, T6 · dep T1)
 - **Contexto**: `spec.md` (D-6, D-7, CA-1..CA-3, CA-5..CA-8), `plan.md#contratos` (API), `apps/backend/src/modules/prorrata/obtener.int.spec.ts` (modelo de POST con 409), `apps/backend/src/modules/ventas/agregar.int.spec.ts`, `correlatividad.int.spec.ts`, `apps/backend/test/soporte-ventas.ts`, `apps/backend/test/soporte-prorrata.ts`.
 - **Hacer**: nuevos `apps/backend/test/soporte-cruce.ts` (siembra un cruce con `venta_cruce_registrar` y la conexión del worker) y `apps/backend/src/modules/ventas/cruce-sol.int.spec.ts`: CA-1 completo (GET lista B001-291 → `POST …/ventas` → GET ya no la lista y correlatividad «Numeración completa»); CA-2 (07 negativa guardada); CA-3 (excluida/manual presentes, anulado aparte); CA-5 (USD 3.752 sin pérdida; descuadrada 400); CA-6 (404 ajeno, 403 sin `sire.descargar`, 409 sin encolar, periodo `generado`: POST 202 y agregar 409 `periodo_generado`); `sin_cruce`; auditoría `ventas.cruce_solicitado`; canarios (CA-8).
 - **Hecho cuando**: en rojo por ausencia de rutas; suite de `ventas` existente verde.
