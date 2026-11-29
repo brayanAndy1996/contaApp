@@ -13,6 +13,7 @@ vi.mock("@contapp/db", async (original) => ({
   leerProveedoresConocidos: vi.fn(),
   leerReglasMotor: vi.fn(),
   leerContextoGastos: vi.fn(),
+  leerMarcasProveedores: vi.fn(async () => ({ proveedoresIsc: [], proveedoresIcbper: [] })),
   ultimaVersion: vi.fn(),
 }));
 vi.mock("@contapp/domain", async (original) => ({
