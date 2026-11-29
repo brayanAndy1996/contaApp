@@ -38,7 +38,7 @@ import {
   versionesDe as versionesCompraDe,
   type MundoVentas,
 } from "../../../test/compras.js";
-import { arrancar007b, esperarTerminal } from "../../../test/procesadores-007b.js";
+import { esperarTerminal } from "../../../test/procesadores-007b.js";
 import { ctxReevaluar, cancelarPendientes, encolarReevaluar } from "../../../test/gastos.js";
 import { loggerEspia, volcado } from "../../../test/soporte.js";
 import {
@@ -329,15 +329,29 @@ describe("CA-3 · la evaluación con XML (`xml.obtener`) lee las marcas", () => 
     expect(c.get("3064")!.version_vigente, "lo guardado no cambia").toBe(1);
   });
 
-  it("control: sin marcas, el XML no produce R-ISC ni R-ICB en la evaluación 2 (IGV ≠ 0)", async () => {
+  it("control: sin marcas y sin diferencia de ICBPER, el XML no produce R-ISC ni R-ICB en la evaluación 2", async () => {
     const m = await nuevoMundo();
     const api = new SireApiControlado();
-    responder(api, [f("1040", RUC_SAN_JUAN), f("3064", RUC_ICBPER_FIXTURE, { otros: "1.50", total: "119.50" })]);
+    // F001-3064 ya trae el ICBPER del XML (1.50) en su columna ICBPER: `dif = xml.icbper − icbper = 0`, y el emisor no está marcado.
+    responder(api, [f("1040", RUC_SAN_JUAN), f("3064", RUC_ICBPER_FIXTURE, { icbper: "1.50", total: "119.50" })]);
     await conWorker(api, puertosXml(), true, () => descargar(m));
     const c = await porNumero(m);
     expect((await evaluacionesDe(admin, c.get("1040")!.id)).map((x) => x.n)).toEqual([1, 2]);
+    expect((await evaluacionesDe(admin, c.get("3064")!.id)).map((x) => x.n)).toEqual([1, 2]);
     expect(await reglasEn(c.get("1040")!.id, 2)).not.toContain("R-ISC");
     expect(await reglasEn(c.get("3064")!.id, 2)).not.toContain("R-ICB");
+  });
+
+  it("D-2: con XML que respalda, R-ICB dispara por la diferencia xml.icbper − icbper ≠ 0 aunque el emisor NO esté marcado", async () => {
+    const m = await nuevoMundo();
+    const api = new SireApiControlado();
+    // F001-3064 con el ICBPER (1.50) en otros tributos y sin marca alguna: el XML lo respalda y la diferencia es 1.50.
+    responder(api, [f("3064", RUC_ICBPER_FIXTURE, { otros: "1.50", total: "119.50" })]);
+    await conWorker(api, puertosXml(), true, () => descargar(m));
+    const c = await porNumero(m);
+    const icb = (await hallazgosEvaluadosDe(admin, c.get("3064")!.id)).filter((h) => h.regla === "R-ICB" && h.evaluacion_n === 2);
+    expect(icb, "R-ICB con el XML (evaluación 2), sin marca").toHaveLength(1);
+    expect(icb[0]!.sugerencia).toMatchObject({ tipo: "mover", origen: "otrosTributos", destino: "icbper", monto: "1.50" });
   });
 });
 

@@ -13,13 +13,13 @@ export interface OpcionesMarca {
   nota?: string | null;
 }
 
-/** Proveedores sintéticos (RUC 20…) que solo usa esta spec; ningún otro fixture los toca. */
-export const RUC_ISC = "20330330011";
-export const RUC_ICB = "20330330022";
-export const RUC_AMBOS = "20330330033";
-export const RUC_LIBRE = "20330330044";
-export const RUC_INACTIVO = "20330330055";
-export const RUC_OTRO_MARCADO = "20330330066";
+/** Proveedores sintéticos (RUC 20… con dígito verificador módulo 11 válido) que solo usa esta spec; ningún otro fixture los toca. */
+export const RUC_ISC = "20330330016";
+export const RUC_ICB = "20330330024";
+export const RUC_AMBOS = "20330330032";
+export const RUC_LIBRE = "20330330041";
+export const RUC_INACTIVO = "20330330059";
+export const RUC_OTRO_MARCADO = "20330330067";
 export const RUCS_033 = [RUC_ISC, RUC_ICB, RUC_AMBOS, RUC_LIBRE, RUC_INACTIVO, RUC_OTRO_MARCADO];
 
 /** San Juan (F001-1040) y el emisor de ICBPER (F001-3064) de los fixtures de XML. */
