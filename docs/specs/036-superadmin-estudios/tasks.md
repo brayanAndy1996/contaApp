@@ -11,7 +11,7 @@ Nivel C (spec aprobada el 2026-11-29: P-1..P-6 = (a), Decisión T2 y exclusión 
 | T3 | Pruebas de BD de la función nueva (aislamiento, `pendiente`) | tester | sonnet | T2 ∥ T4, T5 | — | — | [x] |
 | T4 | Repositorio, servicio (`limiteEfectivoRucs`) y ruta `GET /plataforma/estudios` | backend | sonnet | T1, T2 ∥ T3, T5 | — | — | [x] |
 | T5 | `/admin`: columnas, «vencida», precarga de RUCs adicionales | frontend | sonnet | T1 ∥ T2–T4 | — | — | [x] |
-| T6 | Verificar CA-1..CA-8; typecheck, lint, suites, `db:migrate` ×2, cobertura CI | tester | sonnet | T3, T4, T5 | — | — | [ ] |
+| T6 | Verificar CA-1..CA-8; typecheck, lint, suites, `db:migrate` ×2, cobertura CI | tester | sonnet | T3, T4, T5 | — | — | [x] |
 | T7 | Cierre: `cierre.md`, `ESTADO.md`, HALLAZGOS si aplica, commit y push | devops | haiku | T6 | — | — | [ ] |
 
 Paralelismo: **Oleada 1** T1 (`packages/shared`) ∥ T2 (`packages/db/migrations`). **Oleada 2** T3 (`tests/aislamiento/`) ∥ T4 (`packages/db/src/auth`, `apps/backend`) ∥ T5 (`apps/frontend`; T5 puede arrancar apenas termine T1). **Final** en serie: T6 → T7.
@@ -49,7 +49,7 @@ Reglas comunes:
 - **Hacer**: `EstudioPlataforma` pasa a ser alias de `EstudioPlataformaDto` importado de `@contapp/shared` (D-4). Columnas propias (la celda «Estado» queda con el texto exacto `prueba`/`activa`): «RUCs» (`usados / límite` o `usados / —`), «Usuarios» (`activos / máx.` o «sin tope»; «—» sin plan), «Último uso» (fecha `America/Lima` o «Nunca»), «Vence la prueba» (fecha + marca «vencida» si ya pasó; vacío fuera de `prueba`); «RUCs adicionales» se precarga con `rucs.extraContratados ?? 0`; tras asignar, recarga. Nuevos `apps/frontend/pruebas/estudios-036.ts` y `app/(plataforma)/admin/page.estudios-036.spec.tsx` (render de columnas, «vencida», precarga, «Nunca», sin plan con «—»; error de carga del GET con `role=alert`). **Requiere aprobación del usuario**: `apps/frontend/pruebas/planes.ts:144-157` (`ESTUDIOS`) y `:160-165` (`ESTUDIO_SIN_PLAN`): sumar `rucs`, `usuarios`, `ultimoUso`, `pruebaVenceEn` (Beta con `extraContratados: 0` para que `page.spec.tsx:129-132` siga en «0»); `page.spec.tsx:49` solo el comentario «(valor inicial 0)» → «(precarga el vigente)».
 - **Hecho cuando**: nuevas verdes; `admin/page.spec.tsx` y `admin/catalogo/page.spec.tsx` verdes sin más cambios; typecheck y lint del frontend OK (CA-3, CA-4 UI, CA-7, CA-8 página).
 
-## T6 · [ ] Verificar (tester · sonnet · dep T3, T4, T5)
+## T6 · [x] Verificar (tester · sonnet · dep T3, T4, T5)
 - **Contexto**: `spec.md` (CA-1..CA-8), `tasks.md`, pruebas nuevas de T3–T5, `.github/workflows/ci.yml` (jobs `cobertura-backend` y `cobertura-paquetes`), `apps/backend/vitest.cobertura.config.mts:59-80`, `packages/db/vitest.cobertura.config.mts`, `docs/specs/035-cruce-emitidos-sol/resultados.md` (forma).
 - **Hacer**: `resultados.md` con CA-1..CA-8 → prueba → resultado; `pnpm typecheck`, `pnpm lint`, suites de `shared`, `db`, `backend`, `frontend` y `test:aislamiento`; `db:migrate` ×2 en `contapp_036t6` (2.ª sin cambios); `pnpm cobertura:backend` y `pnpm cobertura:db` como en CI y tabla por archivo de los tocados/nuevos (`plataforma.service.ts`, `plataforma.controller.ts`, `packages/db/src/auth/repositorio.ts`), listando los que queden bajo 90 % en alguna métrica.
 - **Hecho cuando**: todo verde y tabla entregada al orquestador; CA faltantes y archivos < 90 % listados con `archivo · métrica · %`.
