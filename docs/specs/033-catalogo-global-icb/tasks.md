@@ -10,7 +10,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | T2  | Pruebas de dominio: R-ICB y marcas en el contexto (rojo) | tester | sonnet | — ∥ T1, T3 | ✓ | — | [x] |
 | T3  | Pruebas de BD: tablas, RLS, funciones, k-anonimidad (rojo) | tester | opus | — ∥ T1, T2 | ✓ | — | [x] |
 | T4  | Pruebas del worker: marcas en cada evaluación, logs, rendimiento (rojo) | tester | sonnet | T1 ∥ T5, T6 | ✓ | — | [x] |
-| T5  | Pruebas HTTP: `/plataforma/catalogo*`, aceptar → confirmación (rojo) | tester | sonnet | T1 ∥ T4, T6 | ✓ | — | [ ] |
+| T5  | Pruebas HTTP: `/plataforma/catalogo*`, aceptar → confirmación (rojo) | tester | sonnet | T1 ∥ T4, T6 | ✓ | — | [x] |
 | T6  | Pruebas de componentes: catálogo, señales, chip R-ICB (rojo) | tester | sonnet | T1 ∥ T4, T5 | ✓ | — | [x] |
 | T7  | Contratos `shared` | backend | sonnet | T1 ∥ T8, T9 | ✓ | — | [x] |
 | T8  | Dominio: R-ICB, `ORDEN_REGLAS`, marcas en evaluar/aceptar | backend | sonnet | T2 ∥ T7, T9 | ✓ | — | [ ] |
@@ -69,7 +69,7 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hacer**: nuevos `persistidores/compras-catalogo-033.int.spec.ts` (marca ISC/ICBPER → hallazgo en descarga, reevaluar, XML y archivo; inactiva o RUC ajeno → nada; `proveedor_global` sin tenant leído en `withTenant`), `compras-catalogo.rendimiento.int.spec.ts` (5 000 compras, 10 000 entradas ≤ 1,2×) y canarios de RUC, razón social y montos en logs y `resultado`.
 - **Hecho cuando**: en rojo por ausencia; suite del worker verde salvo lo nuevo (CA-3, CA-8, CA-10).
 
-## T5 · [ ] Pruebas HTTP (tester · sonnet · TDD · ∥ T4, T6 · dep T1)
+## T5 · [x] Pruebas HTTP (tester · sonnet · TDD · ∥ T4, T6 · dep T1)
 - **Contexto**: `spec.md` (D-3, D-6..D-8, CA-3, CA-4, CA-6..CA-8), `apps/backend/src/modules/gastos/plataforma.int.spec.ts` (modelo), `apps/backend/src/modules/plataforma/plataforma.int.spec.ts`, `apps/backend/src/modules/compras/{acciones,masivas}.service.ts` (rutas), `apps/backend/test/soporte-compras.ts`.
 - **Hacer**: nuevos `modules/plataforma/catalogo.int.spec.ts` (CRUD, 409, historial, señales; sesión de estudio o Dueño → 403) y `modules/compras/catalogo-033.int.spec.ts` (CA-3 San Juan en aceptar y previo; CA-7 individual, deshacer/re-aceptar, RUC 10, aporte apagado, masiva; logs limpios). **Requiere aprobación del usuario**: `modules/reglas/reglas-motor.int.spec.ts:78` (`7` → `8`).
 - **Hecho cuando**: en rojo por ausencia de rutas; suites de `compras`, `plataforma` y `reglas` verdes salvo lo nuevo.

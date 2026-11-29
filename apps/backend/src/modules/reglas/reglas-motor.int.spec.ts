@@ -75,7 +75,7 @@ describe("GET /estudio/reglas-motor (RF-089, CA-8)", () => {
     const r = await leer(admin);
     expect(r.status, r.text).toBe(200);
     expect(r.text).not.toMatch(/prevalidaci/i);
-    expect(r.body.reglas).toHaveLength(7);
+    expect(r.body.reglas).toHaveLength(8);
   });
 
   it.each([
