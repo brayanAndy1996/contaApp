@@ -10,7 +10,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T2  | Pruebas de BD (1): rol, grants, políticas, triggers, inventario (rojo) | tester | opus | — ∥ T1 | ✓ | — | [x] |
 | T3  | Pruebas de BD (2): solicitar, cancelar, purgar, anonimizar, retención, concurrencia (rojo) | tester | opus | T2 ∥ T4–T6 | ✓ | — | [ ] |
 | T4  | Pruebas del worker `cliente.purgar` (rojo) | tester | sonnet | T1 ∥ T3, T5, T6 | ✓ | — | [ ] |
-| T5  | Pruebas HTTP de `/clientes/:id/eliminacion` y del 409 en plazo (rojo) | tester | sonnet | T1 ∥ T3, T4, T6 | ✓ | — | [ ] |
+| T5  | Pruebas HTTP de `/clientes/:id/eliminacion` y del 409 en plazo (rojo) | tester | sonnet | T1 ∥ T3, T4, T6 | ✓ | — | [x] |
 | T6  | Pruebas de componentes: modal, banner, Historial, campanas (rojo) | tester | sonnet | T1 ∥ T3–T5 | ✓ | — | [ ] |
 | T7  | Contratos `shared`, `storage`, `queue` | backend | sonnet | T1 ∥ T8 | ✓ | — | [x] |
 | T8  | Migración 0095 (1): rol `contapp_purgador`, grants, políticas, triggers, tabla, CHECK | backend | opus | T2 ∥ T7 | ✓ | — | [ ] |
@@ -69,7 +69,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: nuevos `apps/worker/test/purga.ts` (doble de `StoragePurga` con fallo programable), `procesadores/purgar-clientes.spec.ts` y `purgar-clientes.int.spec.ts`: storage solo tras el commit; fallo → sin marcar y reintento al día siguiente hasta marcar; `esperando` no toca storage; dos ejecuciones = una; retención; logs con ids y conteos, sin centinelas. **Requiere aprobación del usuario**: `apps/worker/src/trabajos/iniciar.spec.ts:13-19` (agregar `programarPurgaClientes: vi.fn(async () => undefined)` al doble de la cola de sistema).
 - **Hecho cuando**: en rojo por ausencia; suite del worker verde salvo lo nuevo (CA-5, CA-8, CA-11).
 
-## T5 · [ ] Pruebas HTTP (tester · sonnet · TDD · ∥ T3, T4, T6 · dep T1)
+## T5 · [x] Pruebas HTTP (tester · sonnet · TDD · ∥ T3, T4, T6 · dep T1)
 - **Contexto**: `spec.md` (Alcance, CA-1, CA-2, CA-9, CA-10), `plan.md#contratos` (API), `apps/backend/src/modules/clientes/{clientes-archivado.int.spec.ts,clientes.controller.ts}`, `apps/backend/src/modules/credenciales/credenciales.controller.ts`, `apps/backend/test/{soporte-clientes,soporte-acceso}.ts`.
 - **Hacer**: nuevos `apps/backend/test/soporte-eliminacion.ts` y `modules/clientes/eliminacion.int.spec.ts`: CA-1 (403 a Administrador, asistente, rol propio total, super-admin; 404 ajeno/otro estudio; 422; 409 `cliente_no_archivado`); CA-2 (misma fecha; cancelar en plazo deja archivado; fuera de plazo 409); en plazo `reactivar`, `PATCH`, `PUT …/asignaciones/:u`, `PUT …/credenciales/:tipo`, `POST …/verificar` y un POST que encola → 409 `cliente_en_eliminacion`; `GET` con `eliminacion`; auditoría y campanas a Dueños; centinelas ausentes.
 - **Hecho cuando**: en rojo por ausencia de rutas; suite de `clientes` verde (CA-1, CA-2, CA-9).
