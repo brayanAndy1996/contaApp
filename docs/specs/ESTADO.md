@@ -45,7 +45,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 033-catalogo-global-icb | A | verificada | — | Rama `claude/keen-hawking-90vup4` sin mergear; migraciones 0090–0093 (siguiente libre: 0094). Pendiente del usuario: pruebas del frontend en 3 archivos (R-1). Detalle: `033-*/cierre.md` |
 | 034-lupa-ventas | C | hecha | — | Mergeada en `main` (24e62ba, PR #10). Sin migraciones (siguiente libre: 0089). CI verde con E2E (cobertura packages/* con 1 re-run por ruido de runner). Detalle: `034-*/cierre.md` |
 | 035-cruce-emitidos-sol | B | verificada | — | Rama `claude/keen-hawking-90vup4` sin mergear; migración 0089 (siguiente libre: 0090). CA-1 a CA-9 verificados; E2E y CI de GitHub pendientes del PR. Detalle: `035-*/cierre.md` |
-| 036-superadmin-estudios | C | pendiente | — | RF-008. |
+| 036-superadmin-estudios | C | aprobada | T1–T3 | RF-008. Aprobada 2026-11-29 (P-1 a P-6 con la recomendación). 7 tareas, nivel C; pruebas ajenas de `estudios_listar` aprobadas (3 grupos). Migración 0094. |
 | 037-eliminar-cliente | A | pendiente | — | RF-038 + purga de auditoría (RNF-020/021). |
 | 038-diseno-visual | C | hecha | — | Mergeada en `main` (d1cc8fd). Modo oscuro fuera (P-1). Detalle: `038-*/cierre.md` |
 | 039-actualizar-next | D | hecha | — | Decisión del usuario 2026-11-17. `next` → 16.4.5 (GHSA-mfr8-8qww-v76h). CI verde con E2E. Detalle: `039-*/cierre.md` |
@@ -97,7 +97,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [014] Pasar el mismo entorno al aplicar, re-evaluar la fila tras cada aplicación y tratar `SugerenciaObsoletaError` y `requiere_dato` como «revisar de nuevo». → `HALLAZGOS.md#notas-movidas`
 - [013] La correlatividad (boleta 291, RF-053) va en `packages/domain/src/correlatividad/` y debe ampliar el lint de `number` si maneja montos.
 - [diferido] Caso real USD sin cifras: agregarlo en `tests/casos-reales/`; si contradice D7 de 010, reabrir con el usuario. → `010-*/cierre.md`
-- [R2] R-GP completo (RF-116 a RF-118), R-ICB, R-HIS y catálogo de proveedores ISC (hoy es dato del contexto).
+- [R2] R-GP completo (RF-116 a RF-118), R-HIS y catálogo de proveedores ISC (hoy es dato del contexto).
 - [real] Cola `xml` en R1: ~2 trabajos/s por estudio (decisión 2026-11-04, 007b D-3); revisarla con la consulta RUC real. → `007b-*/cierre.md`
 - [dependencias] 007b agregó `fast-xml-parser` 5.11.2 y `fflate` al backend, con el override `is-unsafe: 2.0.2` en `pnpm-workspace.yaml`.
 - [despliegue] Worker en producción exige `PERMITIR_ADAPTADORES_MOCK=1` sin adaptadores reales; el despliegue debe exigir `NODE_ENV=production` (009 D15). → `009-*/cierre.md`
@@ -114,7 +114,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [015] Deshacer responde 409 `fila_cambiada` con ids: la grilla debe mostrarlas (014 DU-26); vista previa con `POST …/calcular` (DU-10). → `014-*/cierre.md`
 - [lupa de ventas] Hecha en 034. Falta «Agregar venta desde XML» (RF-055): spec aparte de nivel B tras 034; la lupa de ventas no ofrece acciones de fila (034 P-3). → `034-*/cierre.md`
 - [real] `RealXmlProvider` (rutas SOL «E…»/«F…», credencial y canal propios, 016 P-7); `documento_xml_obtencion` queda en `no_encontrado` tras subir. → `016-*/cierre.md`
-- [R2] PDF, «Recordar para este proveedor», R-ICB y R-HIS (016 P-8). Firma y CDR sin fuente en R1.
+- [R2] PDF, «Recordar para este proveedor», R-HIS (016 P-8). Firma y CDR sin fuente en R1.
 - [mantenimiento] El trigger `compra_version_worker_acotado` (0038) reconoce la compra nueva por `xmin`: dentro de un `SAVEPOINT` falla cerrado (42501). → `HALLAZGOS.md#notas-movidas`
 - [despliegue] `XML_SIMULADO_EN_REGLAS=0` en producción (es el valor por defecto) y adaptador S3 de `StorageProvider`.
 - [pruebas] Las limpiezas de soporte deben borrar las tablas de 013, 014 y 016 antes del estudio, o `planes.spec.ts` falla (016). → `016-*/cierre.md`
