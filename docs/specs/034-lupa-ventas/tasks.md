@@ -13,7 +13,7 @@ Nivel C (spec aprobada en bloque; P-1 a P-3 = (a)), sin `plan.md`. Flujo 04 §1.
 | T5 | Lupa de ventas en la grilla | frontend | sonnet | T1, T2 ∥ T3, T4, T6 | — | — | [x] |
 | T6 | «Subir XML» en «Pendiente» de la lupa de compras | frontend | sonnet | T2 ∥ T3, T4, T5 | — | — | [x] |
 | T7 | Casos HU-40 de las 3 rutas nuevas (**requiere aprobación del usuario**: prueba ajena) | tester | sonnet | T4 ∥ T5, T6 | — | — | [x] |
-| T8 | Verificar CA-1 a CA-10 y casos reales con evidencia; CI, lint y tipos | tester | sonnet | T4–T7 | — | — | [ ] |
+| T8 | Verificar CA-1 a CA-10 y casos reales con evidencia; CI, lint y tipos | tester | sonnet | T4–T7 | — | — | [x] |
 | T9 | Cierre: `cierre.md`, `ESTADO.md`, commit y push | devops | haiku | T8 | — | — | [ ] |
 
 Paralelismo: T1 (`packages/*`) ∥ T2 (`apps/frontend/components/lupa`, `components/compras/lupa-compra.tsx`). Luego dos carriles: backend T3 → T4 (comparten `ventas.module.ts` y el controlador) y frontend T5 ∥ T6 (T5 toca `components/ventas/` y la página de ventas; T6 solo `components/compras/estado-xml.tsx`). El frontend prueba contra el contrato de T1 simulando la API. T7 ∥ T5, T6.
@@ -63,7 +63,7 @@ Reglas comunes:
 - **Hacer**: con la aprobación del usuario registrada, agregar 3 casos (`GET detalle`, `GET xml`, `POST xml` de ventas) con ids de B desde A, como los de compras de 016; sin tocar otros casos.
 - **Hecho cuando**: `hu40-api.int.spec.ts` en verde, incluida «toda ruta tiene caso»; commit `test(034): …(aprobado por el usuario)`.
 
-## T8 · [ ] Verificar (tester · sonnet)
+## T8 · [x] Verificar (tester · sonnet)
 - **Contexto**: `spec.md` (criterios y casos reales), `tasks.md`, las pruebas nuevas de T1–T7, `apps/worker/src/trabajos/procesadores/obtener-xml-ramas.spec.ts` (~línea 382).
 - **Hacer**: evidencia (prueba o comando) por CA-1..CA-10 y por los casos reales (B001-290/B001-292, redondeo USD). CA-9 servidor: si `existente_no_simulado` no tiene prueba de integración, escribir `obtener-xml-034.int.spec.ts` nueva (sube en «Pendiente», termina el trabajo, el XML subido sigue vigente). Buscar canarios en logs (CA-7).
 - **Hecho cuando**: `pnpm typecheck`, `pnpm lint`, `pnpm test` y una corrida de CI en verde; tabla CA → evidencia entregada al orquestador; CA faltantes listados.
