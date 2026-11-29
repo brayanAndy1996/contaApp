@@ -19,7 +19,7 @@ Nivel B (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para B: pr
 | T11 | Backend: rutas `cruce-sol` | backend | sonnet | T5, T7, T8, T9 ∥ T10, T12 | ✓ | — | [x] |
 | T12 | Frontend: tarjeta «Cruce con SOL», «Agregar» prellenado, anulados | frontend | sonnet | T6, T7 ∥ T10, T11 | ✓ | — | [x] |
 | T13 | Casos HU-40 de las 2 rutas nuevas (**requiere aprobación del usuario**) | tester | sonnet | T11 ∥ T12 | — | — | [x] |
-| T14 | E2E: cruzar → B001-291 → agregar | tester | sonnet | T10, T11, T12 | — | — | [ ] |
+| T14 | E2E: cruzar → B001-291 → agregar | tester | sonnet | T10, T11, T12 | — | — | [x] |
 | T15 | Verificar CA-1..CA-9 con evidencia; suites, cobertura, `db:migrate` ×2 | tester | sonnet | T13, T14 | — | — | [ ] |
 | T16 | Cierre: `cierre.md`, `tasks.md`, `ESTADO.md`, commit y push | devops | haiku | T15 | — | — | [ ] |
 
@@ -105,7 +105,7 @@ Reglas comunes:
 - **Hacer**: con la aprobación registrada, agregar 2 casos (`POST` y `GET …/ventas/cruce-sol`) con ids de B desde A, como los de 034; sin tocar otros.
 - **Hecho cuando**: `hu40-api.int.spec.ts` verde en `contapp_035t13`, incluida «toda ruta tiene caso»; commit `test(035): … (aprobado por el usuario)` (CA-6, CA-7).
 
-## T14 · [ ] E2E (tester · sonnet · dep T10, T11, T12)
+## T14 · [x] E2E (tester · sonnet · dep T10, T11, T12)
 - **Contexto**: `spec.md` (CA-1, CA-9), `tests/e2e/flujos/{prorrata,ventas}.e2e.ts` (modelo), `tests/e2e/flujos/soporte.e2e.ts`.
 - **Hacer**: nuevo `tests/e2e/flujos/cruce-sol.e2e.ts`: descargar propuesta → «Cruzar con SOL» → B001-291 faltante → «Agregar» prellenado → guardar → sale de la lista y «Numeración completa».
 - **Hecho cuando**: verde local o, si no es viable (034: sin navegadores), typecheck y lint OK y lo corre el CI del PR (CA-1, CA-9).
