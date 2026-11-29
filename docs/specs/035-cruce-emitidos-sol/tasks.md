@@ -20,7 +20,7 @@ Nivel B (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para B: pr
 | T12 | Frontend: tarjeta «Cruce con SOL», «Agregar» prellenado, anulados | frontend | sonnet | T6, T7 ∥ T10, T11 | ✓ | — | [x] |
 | T13 | Casos HU-40 de las 2 rutas nuevas (**requiere aprobación del usuario**) | tester | sonnet | T11 ∥ T12 | — | — | [x] |
 | T14 | E2E: cruzar → B001-291 → agregar | tester | sonnet | T10, T11, T12 | — | — | [x] |
-| T15 | Verificar CA-1..CA-9 con evidencia; suites, cobertura, `db:migrate` ×2 | tester | sonnet | T13, T14 | — | — | [ ] |
+| T15 | Verificar CA-1..CA-9 con evidencia; suites, cobertura, `db:migrate` ×2 | tester | sonnet | T13, T14 | — | — | [x] |
 | T16 | Cierre: `cierre.md`, `tasks.md`, `ESTADO.md`, commit y push | devops | haiku | T15 | — | — | [ ] |
 
 Paralelismo (dentro de una oleada no se comparten archivos):
@@ -110,7 +110,7 @@ Reglas comunes:
 - **Hacer**: nuevo `tests/e2e/flujos/cruce-sol.e2e.ts`: descargar propuesta → «Cruzar con SOL» → B001-291 faltante → «Agregar» prellenado → guardar → sale de la lista y «Numeración completa».
 - **Hecho cuando**: verde local o, si no es viable (034: sin navegadores), typecheck y lint OK y lo corre el CI del PR (CA-1, CA-9).
 
-## T15 · [ ] Verificar (tester · sonnet · dep T13, T14)
+## T15 · [x] Verificar (tester · sonnet · dep T13, T14)
 - **Contexto**: `spec.md` (criterios y casos reales), `tasks.md`, pruebas nuevas de T1–T14, `docs/specs/034-lupa-ventas/resultados.md` (forma).
 - **Hacer**: `resultados.md` con CA-1..CA-9 → prueba → resultado y casos reales (boleta 291, redondeo USD); `pnpm typecheck`, `pnpm lint`, suites tocadas, `test:aislamiento`, `db:migrate` ×2 en `contapp_035t15`, cobertura del backend ≥ 90 % por archivo; buscar canarios en logs (CA-8).
 - **Hecho cuando**: todo verde y tabla entregada al orquestador; CA faltantes listados (CA-1..CA-9).
