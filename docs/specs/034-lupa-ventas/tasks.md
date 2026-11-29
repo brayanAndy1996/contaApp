@@ -12,7 +12,7 @@ Nivel C (spec aprobada en bloque; P-1 a P-3 = (a)), sin `plan.md`. Flujo 04 §1.
 | T4 | Backend de escritura: `POST xml` de ventas | backend | sonnet | T3 ∥ T5, T6 | — | — | [x] |
 | T5 | Lupa de ventas en la grilla | frontend | sonnet | T1, T2 ∥ T3, T4, T6 | — | — | [x] |
 | T6 | «Subir XML» en «Pendiente» de la lupa de compras | frontend | sonnet | T2 ∥ T3, T4, T5 | — | — | [x] |
-| T7 | Casos HU-40 de las 3 rutas nuevas (**requiere aprobación del usuario**: prueba ajena) | tester | sonnet | T4 ∥ T5, T6 | — | — | [ ] |
+| T7 | Casos HU-40 de las 3 rutas nuevas (**requiere aprobación del usuario**: prueba ajena) | tester | sonnet | T4 ∥ T5, T6 | — | — | [x] |
 | T8 | Verificar CA-1 a CA-10 y casos reales con evidencia; CI, lint y tipos | tester | sonnet | T4–T7 | — | — | [ ] |
 | T9 | Cierre: `cierre.md`, `ESTADO.md`, commit y push | devops | haiku | T8 | — | — | [ ] |
 
@@ -58,7 +58,7 @@ Reglas comunes:
 - **Hacer**: en la rama `pendiente` de `estado-xml.tsx`, ofrecer `subir` si `puedeEscribir`; al subir, recargar el detalle y dejar de seguir el trabajo.
 - **Hecho cuando**: `estado-xml.pendiente.spec.tsx` nuevo en verde: CA-9 UI (feliz: «Pendiente» ofrece «Subir XML» y tras subir muestra el XML; error: sin `sire.clasificar` no se ofrece); CA-10 (las pruebas de T2) sigue en verde; typecheck y lint OK.
 
-## T7 · [ ] Casos HU-40 de las rutas nuevas (tester · sonnet) — requiere aprobación del usuario
+## T7 · [x] Casos HU-40 de las rutas nuevas (tester · sonnet) — requiere aprobación del usuario
 - **Contexto**: `apps/backend/src/aislamiento/hu40-api.int.spec.ts` (líneas ~770–860 y la prueba «toda ruta registrada tiene un caso», ~3581), `apps/backend/src/modules/ventas/lupa.controller.ts`.
 - **Hacer**: con la aprobación del usuario registrada, agregar 3 casos (`GET detalle`, `GET xml`, `POST xml` de ventas) con ids de B desde A, como los de compras de 016; sin tocar otros casos.
 - **Hecho cuando**: `hu40-api.int.spec.ts` en verde, incluida «toda ruta tiene caso»; commit `test(034): …(aprobado por el usuario)`.
