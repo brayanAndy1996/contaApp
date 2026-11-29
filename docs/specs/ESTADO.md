@@ -43,8 +43,8 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 031-auditoria-consulta | B | hecha | — | Mergeada en `main` (4bb0a50, PR #7). CI verde con la suite completa. Migración 0088 (siguiente libre: 0089). Detalle: `031-*/cierre.md` |
 | 032-envio-sire-ticket | A | bloqueada | — | RF-104 · HU-27. Aprobada 2026-11-24 (P-1 a P-10 con la recomendación). Bloqueada hasta la spec del formato oficial de importación (P-1). Depende de 041, ya verificada (2026-11-28). |
 | 033-catalogo-global-icb | A | pendiente | — | RF-084, 087. Curado por super-admin + conteos anónimos desde N estudios (D4 = a). |
-| 034-lupa-ventas | C | verificada | — | Rama `claude/keen-hawking-90vup4` sin mergear; sin migraciones (siguiente libre: 0089). CA-1 a CA-10 verificados; E2E y CI de GitHub pendientes del PR. Detalle: `034-*/cierre.md` |
-| 035-cruce-emitidos-sol | B | pendiente | — | RF-054 · HU-13. |
+| 034-lupa-ventas | C | hecha | — | Mergeada en `main` (24e62ba, PR #10). Sin migraciones (siguiente libre: 0089). CI verde con E2E (cobertura packages/* con 1 re-run por ruido de runner). Detalle: `034-*/cierre.md` |
+| 035-cruce-emitidos-sol | B | aprobada | T1–T3 | RF-054 · HU-13. Aprobada 2026-11-29 (P-1 a P-5 con la recomendación). 16 tareas; 4 pruebas ajenas aprobadas (T1, T2, T3, T13). Migración 0089. |
 | 036-superadmin-estudios | C | pendiente | — | RF-008. |
 | 037-eliminar-cliente | A | pendiente | — | RF-038 + purga de auditoría (RNF-020/021). |
 | 038-diseno-visual | C | hecha | — | Mergeada en `main` (d1cc8fd). Modo oscuro fuera (P-1). Detalle: `038-*/cierre.md` |
