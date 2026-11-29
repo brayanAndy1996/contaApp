@@ -60,16 +60,18 @@ const ROLES_030 = ["rol.creado", "rol.editado", "rol.eliminado"];
 const VENTAS_035 = ["ventas.cruce_solicitado", "ventas.cruce_ejecutado"];
 // Spec 033 (T19): 2 acciones de plataforma (suscripción asignada y plan editado) (66 + 2 = 68).
 const PLATAFORMA_033 = ["plataforma.suscripcion_asignada", "plataforma.plan_editado"];
+// Spec 037 (T1): 2 acciones de la eliminación de clientes (68 + 2 = 70).
+const CLIENTES_037 = ["cliente.eliminacion_solicitada", "cliente.eliminacion_cancelada"];
 const BUZON_023 = ["buzon.contenido_obtenido", "buzon.captura_solicitada", "buzon.apertura_solicitada", "buzon.contenido_visto", "buzon.adjunto_descargado"];
 
 describe("ACCIONES_AUDITORIA", () => {
   it("es exactamente el catálogo de D-3, las 4 de la ronda R1, credencial.descifrada, sunat.envio y las 8 de 021, las 5 de 023, las 2 de 024, las 2 de 025, las 4 de 026, las 8 de 027, la de 028 y las 3 de 030", () => {
-    expect([...ACCIONES_AUDITORIA].sort()).toEqual([...CATALOGO_D3, ...RONDA_R1, ...EXTRAS, ...REGLAS_021, ...BUZON_023, ...BUZON_024, ...REGLAS_025, ...PRORRATA_026, ...GND_027, ...CORREO_028, ...ROLES_030, ...VENTAS_035, ...PLATAFORMA_033].sort());
+    expect([...ACCIONES_AUDITORIA].sort()).toEqual([...CATALOGO_D3, ...RONDA_R1, ...EXTRAS, ...REGLAS_021, ...BUZON_023, ...BUZON_024, ...REGLAS_025, ...PRORRATA_026, ...GND_027, ...CORREO_028, ...ROLES_030, ...VENTAS_035, ...PLATAFORMA_033, ...CLIENTES_037].sort());
   });
 
   it("no repite acciones", () => {
     expect(new Set(ACCIONES_AUDITORIA).size).toBe(ACCIONES_AUDITORIA.length);
-    expect(ACCIONES_AUDITORIA).toHaveLength(68); // 035: + 2 acciones ventas.cruce_*; 033: + 2 acciones plataforma.*
+    expect(ACCIONES_AUDITORIA).toHaveLength(70); // 035: + 2 acciones ventas.cruce_*; 033: + 2 acciones plataforma.*; 037: + 2 acciones cliente.eliminacion_*
   });
 
   it("todas son minúsculas con forma entidad.hecho", () => {

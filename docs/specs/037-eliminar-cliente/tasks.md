@@ -6,7 +6,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 
 | #   | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 | --- | ----- | --- | ------ | ---------- | --- | --- | ------ |
-| T1  | Pruebas de contratos: `shared`, `StoragePurga`, `cliente.purgar` (rojo) | tester | sonnet | — ∥ T2 | ✓ | — | [ ] |
+| T1  | Pruebas de contratos: `shared`, `StoragePurga`, `cliente.purgar` (rojo) | tester | sonnet | — ∥ T2 | ✓ | — | [x] |
 | T2  | Pruebas de BD (1): rol, grants, políticas, triggers, inventario (rojo) | tester | opus | — ∥ T1 | ✓ | — | [ ] |
 | T3  | Pruebas de BD (2): solicitar, cancelar, purgar, anonimizar, retención, concurrencia (rojo) | tester | opus | T2 ∥ T4–T6 | ✓ | — | [ ] |
 | T4  | Pruebas del worker `cliente.purgar` (rojo) | tester | sonnet | T1 ∥ T3, T5, T6 | ✓ | — | [ ] |
@@ -49,7 +49,7 @@ Reglas comunes:
 
 Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_config` falsificado (`app.cliente_purga`, `app.tenant_id`, `app.purga_modo`, `app.user_id`) desde backend, worker y migrator; huérfanos y tablas futuras (inventario); triggers de solo inserción y `TRUNCATE … CASCADE`; anonimización incompleta (filas sin `cliente_id` que lo nombran, filas creadas por los triggers durante el borrado); objetos tardíos y rutas con `..` o enlaces simbólicos; trabajos en vuelo (`ejecutando`, despachados en BullMQ); solicitar/cancelar/reactivar/purgar en carrera (40P01); escalada a Dueño (Administrador, rol propio con todos los permisos, super-admin, membresía desactivada); secretos en logs.
 
-## T1 · [ ] Pruebas de contratos (tester · sonnet · TDD · ∥ T2 · dep —)
+## T1 · [x] Pruebas de contratos (tester · sonnet · TDD · ∥ T2 · dep —)
 - **Contexto**: `plan.md#contratos` (Shared, Storage, Cola), `packages/shared/src/clientes/esquemas.ts`, `packages/shared/src/auditoria/acciones-035.spec.ts` (modelo), `packages/shared/src/notificaciones/esquemas.ts`, `packages/storage/src/{puerto,local,mock,ruta}.ts`, `packages/storage/src/contrato.spec.ts`, `packages/queue/src/worker/{index.ts,sistema-028.spec.ts}`.
 - **Hacer**: nuevos `packages/shared/src/clientes/eliminacion.spec.ts`, `auditoria/acciones-037.spec.ts`, `notificaciones/cliente-eliminacion.spec.ts`; `packages/storage/src/purga.spec.ts` (3 prefijos; B intacto; `..`, absolutos, `%2e`, enlace simbólico fuera de la raíz → error sin borrar; idempotente; mock y local con el mismo contrato); `packages/queue/src/worker/sistema-037.spec.ts`. **Requiere aprobación del usuario**: `toHaveLength(68)` → `70` en `packages/shared/src/auditoria/acciones.spec.ts:72`, `acciones-026.spec.ts:21`, `acciones-027.spec.ts:30`, `acciones-028.spec.ts:21`, `acciones-035.spec.ts:21`, `acciones-reglas.spec.ts:21`; y en `acciones.spec.ts:62-66` la lista `CLIENTES_037` y su uso en el `toEqual`.
 - **Hecho cuando**: nuevas en rojo por ausencia (no por sintaxis); resto de `shared`, `storage` y `queue` verde (CA-5, CA-7 base).
