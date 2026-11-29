@@ -159,16 +159,29 @@ describe("AuthRepo de 006: plataforma", () => {
     expect(editar.llamadas[0]!.valores).toEqual([SESION, P, ...campos]);
   });
 
-  it("estudiosListar mapea el plan (o null si no hay suscripción) y el estado", async () => {
+  it("estudiosListar mapea el plan (o null si no hay suscripción), el estado y los conteos de uso (036)", async () => {
+    const USO = new Date("2026-11-20T10:00:00.000Z");
     const { repo } = txFalso([
-      { id: T, nombre: "Con plan", plan_codigo: "estudio", plan_nombre: "Estudio", estado: "activa" },
-      { id: P, nombre: "Sin plan", plan_codigo: null, plan_nombre: null, estado: null },
+      {
+        id: T, nombre: "Con plan", plan_codigo: "estudio", plan_nombre: "Estudio", estado: "activa",
+        rucs_usados: 3, max_rucs: 10, max_rucs_extra: 2, rucs_extra_contratados: 1, usuarios_activos: 2,
+        max_usuarios: 5, ultimo_uso: USO, prueba_vence_en: null,
+      },
+      { id: P, nombre: "Sin plan", plan_codigo: null, plan_nombre: null, estado: null, rucs_usados: 0, usuarios_activos: 1 },
       { id: P, nombre: "Sin estado", plan_codigo: undefined, plan_nombre: undefined },
     ]);
+    const SIN_SUS = {
+      rucsUsados: 0, maxRucs: null, maxRucsExtra: null, rucsExtraContratados: null, usuariosActivos: 0,
+      maxUsuarios: null, ultimoUso: null, pruebaVenceEn: null,
+    };
     expect(await repo.estudiosListar(SESION)).toEqual([
-      { id: T, nombre: "Con plan", plan: { codigo: "estudio", nombre: "Estudio" }, estado: "activa" },
-      { id: P, nombre: "Sin plan", plan: null, estado: null },
-      { id: P, nombre: "Sin estado", plan: null, estado: null },
+      {
+        id: T, nombre: "Con plan", plan: { codigo: "estudio", nombre: "Estudio" }, estado: "activa",
+        rucsUsados: 3, maxRucs: 10, maxRucsExtra: 2, rucsExtraContratados: 1, usuariosActivos: 2,
+        maxUsuarios: 5, ultimoUso: USO, pruebaVenceEn: null,
+      },
+      { id: P, nombre: "Sin plan", plan: null, estado: null, ...SIN_SUS, usuariosActivos: 1 },
+      { id: P, nombre: "Sin estado", plan: null, estado: null, ...SIN_SUS },
     ]);
   });
 

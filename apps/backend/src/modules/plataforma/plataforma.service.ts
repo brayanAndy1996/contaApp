@@ -10,6 +10,8 @@ import {
   planCrearSchema,
   planEditarSchema,
   suscripcionAsignarSchema,
+  limiteEfectivoRucs,
+  type EstudioPlataformaDto,
   type PlanDto,
 } from "@contapp/shared";
 import { AccesoError } from "../acceso/errores.js";
@@ -17,13 +19,6 @@ import { idDeRuta, parsearCuerpo } from "../acceso/entrada.js";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
 import { hashToken } from "../auth/sesion/token.js";
-
-export interface EstudioDto {
-  id: string;
-  nombre: string;
-  plan: { codigo: string; nombre: string } | null;
-  estado: "prueba" | "activa" | null;
-}
 
 export interface SuscripcionDto {
   estudioId: string;
@@ -122,13 +117,25 @@ export class PlataformaService {
     );
   }
 
-  listarEstudios(s: SesionResuelta): Promise<EstudioDto[]> {
+  /** 036 (D-2): el límite de RUCs se calcula aquí con `limiteEfectivoRucs`; sin precios ni datos de clientes. */
+  listarEstudios(s: SesionResuelta): Promise<EstudioPlataformaDto[]> {
     return this.ejecutar(s, async (a, h) =>
       (await a.estudiosListar(h)).map((e) => ({
         id: e.id,
         nombre: e.nombre,
         plan: e.plan,
         estado: e.estado,
+        rucs: {
+          usados: e.rucsUsados,
+          limite:
+            e.maxRucs == null
+              ? null
+              : limiteEfectivoRucs(e.maxRucs, e.maxRucsExtra ?? 0, e.rucsExtraContratados ?? 0),
+          extraContratados: e.rucsExtraContratados,
+        },
+        usuarios: { activos: e.usuariosActivos, maximo: e.maxUsuarios },
+        ultimoUso: e.ultimoUso?.toISOString() ?? null,
+        pruebaVenceEn: e.pruebaVenceEn?.toISOString() ?? null,
       })),
     );
   }

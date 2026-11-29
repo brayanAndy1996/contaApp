@@ -8,13 +8,12 @@ import {
   Post,
   Put,
 } from "@nestjs/common";
-import type { PlanDto } from "@contapp/shared";
+import type { EstudioPlataformaDto, PlanDto } from "@contapp/shared";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { Sesion, SinEstudio } from "../auth/guards/decoradores.js";
 import { SoloPlataforma } from "../acceso/guards/decoradores.js";
 import {
   PlataformaService,
-  type EstudioDto,
   type SuscripcionDto,
 } from "./plataforma.service.js";
 
@@ -59,7 +58,7 @@ export class PlataformaController {
   }
 
   @Get("estudios")
-  estudios(@Sesion() s: SesionResuelta): Promise<EstudioDto[]> {
+  estudios(@Sesion() s: SesionResuelta): Promise<EstudioPlataformaDto[]> {
     return this.servicio.listarEstudios(s);
   }
 
