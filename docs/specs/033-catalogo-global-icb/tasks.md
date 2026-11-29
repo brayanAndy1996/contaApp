@@ -25,7 +25,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para A: pr
 | T17 | Corregir ronda 1 | backend / frontend | según archivo | T16 | — | ✓ | [x] |
 | T18 | Ronda adversarial 2 (solo si T16 dejó hallazgos media/alta) | adversario | opus | T17 | — | ✓ | [x] |
 | T19 | Corregir ronda 2 (si hubo T18) | backend / frontend | según archivo | T18 | — | ✓ | [x] |
-| T20 | Verificar CA-1..CA-10 con evidencia; coberturas de CI; `db:migrate` ×2 | tester | sonnet | T14, T15, T17 (T19) | — | — | [ ] |
+| T20 | Verificar CA-1..CA-10 con evidencia; coberturas de CI; `db:migrate` ×2 | tester | sonnet | T14, T15, T17 (T19) | — | — | [x] |
 | T21 | Revisión final contra la spec | arquitecto | opus | T20 | — | — | [ ] |
 | T22 | Cierre: coberturas, `cierre.md`, `ESTADO.md`, commit y push | devops | haiku | T21 | — | — | [ ] |
 
@@ -147,10 +147,11 @@ Puntos críticos para el adversario (spec): k-anonimidad (umbral 3, celdas peque
 - **Hecho cuando**: pruebas de T18 verdes; suites tocadas verdes.
 - **Nota**: T19 (0093: auditoría de plan/suscripción, solo inserción de confirmaciones, razón social visible; commits 2d4fe0f, 1ac0a5f, 17baa32, e3eddc8, 00349c8, 3840870).
 
-## T20 · [ ] Verificar (tester · sonnet · dep T14, T15, T17, T19 si hubo)
+## T20 · [x] Verificar (tester · sonnet · dep T14, T15, T17, T19 si hubo)
 - **Contexto**: `spec.md` (criterios y casos reales), `tasks.md`, pruebas nuevas de T1–T19, `.github/workflows/ci.yml` (pasos `cobertura-*`), `docs/specs/035-cruce-emitidos-sol/resultados.md` (forma).
 - **Hacer**: `resultados.md` CA-1..CA-10 → prueba → resultado y casos reales; `pnpm typecheck`, `pnpm lint`, suites tocadas, `test:aislamiento`, `db:migrate` ×2 en `contapp_033t20`; **coberturas de CI** `pnpm cobertura:{dominio,reglas,db,backend,worker}` (90 % por archivo) listando todo archivo nuevo < 90 % o fuera del `include` (agregarlo a su config y anotarlo); canarios en logs (CA-8). Función o grant faltante para un rol → reabrir T10.
 - **Hecho cuando**: todo verde y tabla al orquestador; CA y archivos < 90 % listados.
+- **Nota**: CA-1..CA-11 cumplidos (`resultados.md`, sección T20); `errores-catalogo.ts` rompía `cobertura:backend` y se cubrió con pruebas nuevas; queda pendiente del usuario `apps/backend/src/modules/archivos/previo-gastos.spec.ts` (027; mock de `leerMarcasProveedores`) además de las rojas de frontend ya conocidas; E2E lo corre el CI del PR.
 
 ## T21 · [ ] Revisión final (arquitecto · opus · dep T20)
 - **Contexto**: `spec.md`, `plan.md`, `resultados.md`, diff de 033 (`git diff main...HEAD -- <rutas de 033>`).
