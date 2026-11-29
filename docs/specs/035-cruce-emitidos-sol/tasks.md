@@ -13,7 +13,7 @@ Nivel B (spec aprobada el 2026-11-29; P-1..P-5 = (a)). Flujo 04 §1.3 para B: pr
 | T5  | Pruebas HTTP de `cruce-sol` (rojo) | tester | sonnet | T1 ∥ T4, T6, T7–T9 | ✓ | — | [ ] |
 | T6  | Pruebas de componentes: tarjeta y prellenado (rojo) | tester | sonnet | T1 ∥ T4, T5, T7–T9 | ✓ | — | [ ] |
 | T7  | Puerto, mock y fixture; cola; `shared`; acciones | backend | sonnet | T1 ∥ T8, T9 | ✓ | — | [ ] |
-| T8  | Dominio `packages/domain/src/cruce-ventas/` | backend | sonnet | T2 ∥ T7, T9 | ✓ | — | [ ] |
+| T8  | Dominio `packages/domain/src/cruce-ventas/` | backend | sonnet | T2 ∥ T7, T9 | ✓ | — | [x] |
 | T9  | Migración 0089, esquema drizzle y `packages/db/src/ventas/cruce.ts` | backend | opus | T3 ∥ T7, T8 | ✓ | — | [ ] |
 | T10 | Worker: procesador `sol.ventas.cruzar` | backend | sonnet | T4, T7, T9 ∥ T11, T12 | ✓ | — | [ ] |
 | T11 | Backend: rutas `cruce-sol` | backend | sonnet | T5, T7, T8, T9 ∥ T10, T12 | ✓ | — | [ ] |
@@ -74,7 +74,7 @@ Reglas comunes:
 - **Hacer**: `SolEmitidos` y `ComprobanteEmitidoSol`; `MockSolEmitidos` + `fixtures/sol/emitidos/20700000002/202610.json` + fila en `LEEME.md`; `SOL_VENTAS_CRUZAR`; `packages/shared/src/ventas/cruce.ts`; las 2 acciones (y etiquetas en `apps/frontend/lib/auditoria.ts` solo si el tipo lo exige: anotarlo).
 - **Hecho cuando**: pruebas de T1 verdes; suites de `sunat`, `queue`, `shared` verdes; typecheck y lint OK.
 
-## T8 · [ ] Dominio (backend · sonnet · TDD · ∥ T7, T9 · dep T2)
+## T8 · [x] Dominio (backend · sonnet · TDD · ∥ T7, T9 · dep T2)
 - **Contexto**: `plan.md#contratos` (Dominio), pruebas de T2, `packages/domain/src/clave-comprobante/index.ts`, `packages/domain/src/index.ts`.
 - **Hacer**: `packages/domain/src/cruce-ventas/{cruce,index}.ts` puro (sin IO) y export; nada más exportado sin anotarlo.
 - **Hecho cuando**: `cruce.spec.ts` y `ronda2b.adv.spec.ts` verdes; suite de `domain`, typecheck y lint OK (CA-3).

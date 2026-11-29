@@ -32,3 +32,4 @@ export * from "./buzon/index";
 export * from "./prorrata/index";
 export * from "./gastos/index";
 export * from "./correo/index";
+export * from "./cruce-ventas/index";
