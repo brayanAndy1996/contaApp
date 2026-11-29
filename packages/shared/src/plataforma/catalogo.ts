@@ -22,7 +22,22 @@ export const rucCatalogoSchema = z.string().regex(/^20\d{9}$/);
 const INVISIBLES_PROHIBIDOS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 const textoVisible = (s: string): boolean => !INVISIBLES_PROHIBIDOS.test(s);
 
-const razonSocialSchema = z.string().max(RAZON_SOCIAL_CATALOGO_MAX).refine(textoVisible);
+/**
+ * White_Space y Default_Ignorable_Code_Point (Unicode 17): espacios, NBSP, U+3000, rellenos hangul (U+115F, U+1160, U+3164, U+FFA0),
+ * selectores de variante… Una razón social formada solo por ellos se ve vacía (H-11). Clase explícita, la misma que
+ * `v_solo_relleno` de `auth.catalogo_crear/editar` (0093), para que shared y la BD den el mismo veredicto sin depender de la versión
+ * de Unicode del motor.
+ */
+const RELLENO_INVISIBLE = /^[\u{9}-\u{D}\u{20}\u{A0}\u{AD}\u{34F}\u{61C}\u{115F}-\u{1160}\u{1680}\u{17B4}-\u{17B5}\u{180B}-\u{180F}\u{2000}-\u{200F}\u{2028}-\u{202F}\u{205F}-\u{206F}\u{3000}\u{3164}\u{FE00}-\u{FE0F}\u{FEFF}\u{FFA0}\u{FFF0}-\u{FFF8}\u{1BCA0}-\u{1BCA3}\u{1D173}-\u{1D17A}\u{E0000}-\u{E0FFF}]*$/u;
+const conAlgoVisible = (s: string): boolean => !RELLENO_INVISIBLE.test(s);
+
+/** Vacía o sin ningún carácter visible: la BD la rechaza igual (22023; H-10, H-11). */
+const razonSocialSchema = z
+  .string()
+  .min(1)
+  .max(RAZON_SOCIAL_CATALOGO_MAX)
+  .refine(textoVisible)
+  .refine(conAlgoVisible);
 const notaSchema = z.string().max(NOTA_CATALOGO_MAX).refine(textoVisible);
 const versionSchema = z.number().int().min(1).max(ENTERO_MAX);
 

@@ -652,6 +652,13 @@
       "when": 1795938895165,
       "tag": "0092_catalogo_r1",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1795958521168,
+      "tag": "0093_catalogo_r2",
+      "breakpoints": true
     }
   ]
 }
