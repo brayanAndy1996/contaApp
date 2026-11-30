@@ -2,7 +2,7 @@
 
 Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario` · `devops` | modelo `opus` · `sonnet` · `haiku` | `TDD` pruebas primero | `ADV` ronda adversarial | `∥` puede ir en paralelo con las indicadas (no comparten archivos) | estado `[ ]` pendiente · `[~]` en curso · `[x]` hecha
 
-Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pruebas primero (rojo) → implementar (verde) → atacar (ADV) → corregir → verificar → revisión final → cerrar. CA, D y P = `spec.md`; contratos = `plan.md#contratos`. Migración **0095**; rondas **0096**, **0097**; siguiente libre al cerrar: la que quede.
+Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pruebas primero (rojo) → implementar (verde) → atacar (ADV) → corregir → verificar → revisión final → cerrar. CA, D y P = `spec.md`; contratos = `plan.md#contratos`. Migración **0095**; rondas **0096**, **0097**; CA-13 (D-9) sin migración: siguiente libre al cerrar **0098**.
 
 | #   | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 | --- | ----- | --- | ------ | ---------- | --- | --- | ------ |
@@ -24,21 +24,25 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T16 | Corregir ronda 1 | backend / frontend | opus en SQL 0096; sonnet el resto | T15 | — | ✓ | [x] |
 | T17 | Ronda adversarial 2 (solo con hallazgos media/alta en T15) | adversario | opus | T16 | — | ✓ | [x] |
 | T18 | Corregir ronda 2 (si hubo T17) | backend / frontend | como T16 (0097) | T17 | — | ✓ | [x] |
-| T19 | Verificar CA-1..CA-12; coberturas de CI; `db:migrate` ×2 | tester | sonnet | T13, T14, T16 (T18) | — | — | [ ] |
-| T20 | Revisión final contra la spec | arquitecto | opus | T19 | — | — | [ ] |
-| T21 | Cierre: coberturas, `cierre.md`, `ESTADO.md`, commit y push único | devops | haiku | T20 | — | — | [ ] |
+| T19 | Verificar CA-1..CA-12; coberturas de CI; `db:migrate` ×2 | tester | sonnet | T13, T14, T16 (T18) | — | — | [x] |
+| T19a | Cobertura de `eliminacion.service.ts` (O-1, `ee2d4ca8`) | tester | sonnet | T19 | — | — | [x] |
+| T20 | Revisión final contra la spec (1.ª pasada: `revision.md`, O-1..O-6; 2.ª tras T24) | arquitecto | opus | T19 (2.ª: T24) | — | — | [~] |
+| T22 | Pruebas del barrido de 30 días (CA-13, D-9) (rojo) | tester | sonnet | T20 (1.ª) | ✓ | — | [ ] |
+| T23 | Barrido de 30 días en worker y `db` (verde) | backend | opus | T22 | ✓ | — | [ ] |
+| T24 | Verificar CA-13 y coberturas por archivo | tester | sonnet | T23 | — | — | [ ] |
+| T21 | Cierre: coberturas, `cierre.md`, `ESTADO.md`, `HALLAZGOS.md`, commit y push | devops | haiku | T20 (2.ª) | — | — | [ ] |
 
 Paralelismo (dentro de una oleada no se comparten archivos):
 - **Oleada 1**: T1 (`packages/{shared,storage,queue}`) ∥ T2 (`tests/aislamiento/cliente-purga-{soporte.ts,roles,triggers,inventario}.spec.ts` y ajenas de BD aprobadas).
 - **Oleada 2**: T3 (`tests/aislamiento/cliente-eliminacion-*.spec.ts`, `packages/db/src/clientes/{eliminacion,purga}.spec.ts`) ∥ T4 (`apps/worker`) ∥ T5 (`apps/backend`) ∥ T6 (`apps/frontend`); a la vez T7 tras T1 ∥ T8 tras T2. T9 tras T3 y T8 (comparten 0095, diario y esquema).
 - **Oleada 3**: T10 (`apps/worker`) ∥ T11 (`apps/backend`) ∥ T12 (`apps/frontend`, contra el contrato con la API simulada).
 - **Oleada 4**: T13 (solo `hu40-api.int.spec.ts`) ∥ T14 (`tests/e2e/`) ∥ T15 (`*.adv.spec.ts` nuevos).
-- **Final** en serie: T16 → (T17 → T18) → T19 → T20 → T21.
+- **Final** en serie: T16 → (T17 → T18) → T19 → T19a → T20 (1.ª) → T22 → T23 → T24 → T20 (2.ª) → T21. Sin paralelo: T22–T24 comparten `purgar-clientes*` y `packages/db/src/clientes/purga*`.
 
-Escalamientos: T2, T3, T8, T9 y el SQL de T16/T18 nacen en `opus` (rol nuevo, RLS, `SECURITY DEFINER`, triggers de solo inserción, anonimización y purga de auditoría; 04 §3.2). T7, T10–T12 pasan a `opus` si fallan 2 veces. T21 pasa a `sonnet` si `haiku` falla una vez. Si T19 encuentra defectos: T19a (pruebas en rojo, tester · sonnet) y T19b (corrección, rol y modelo del archivo).
+Escalamientos: T2, T3, T8, T9 y el SQL de T16/T18 nacen en `opus` (rol nuevo, RLS, `SECURITY DEFINER`, triggers de solo inserción, anonimización y purga de auditoría; 04 §3.2). T7, T10–T12 pasan a `opus` si fallan 2 veces; T23 nace en `opus` (borrado de storage fuera de la transacción). T21 pasa a `sonnet` si `haiku` falla una vez. Si T19 encuentra defectos: T19a (pruebas en rojo, tester · sonnet) y T19b (corrección, rol y modelo del archivo).
 
 Reglas comunes:
-- Un commit por tarea (`test(037): …`, `feat(037): …`, `chore(037): …`) con el trailer `Co-Authored-By` del modelo que la ejecutó; `git add <rutas>` explícitas, nunca `-A` ni `.`. Push a `claude/keen-hawking-90vup4` (nunca a `spec/*`) al terminar cada tarea de T1–T18; **T19 y T20 hacen commit sin push** y T21 hace el push único al final (un solo CI completo). Sin `reset`, `stash` ni `clean`; nunca leer ni imprimir `.env`.
+- Un commit por tarea (`test(037): …`, `feat(037): …`, `chore(037): …`) con el trailer `Co-Authored-By` del modelo que la ejecutó; `git add <rutas>` explícitas, nunca `-A` ni `.`. Push a `claude/keen-hawking-90vup4` (nunca a `spec/*`) al terminar cada tarea de T1–T18; **T19, T20 y T22–T24 hacen commit sin push** (salvo que el orquestador lo pida) y T21 hace el push final (un solo CI completo). Sin `reset`, `stash` ni `clean`; nunca leer ni imprimir `.env`.
 - BD propia por tarea `contapp_037tN` (la crea devops antes de cada tarea con `/tmp/claude-0/env037.sh`; no es una tarea). Migrar con `migrar-037.sh <tag>` (**superusuario**, 0059 lo exige); integración con `correr-int-037.sh <tag> <paquete> <args>` (`runuser -u postgres`), scripts en el scratchpad.
 - **Pruebas ajenas**: no se editan sin aprobación del usuario. Las previstas están marcadas «requiere aprobación del usuario» con `archivo:línea`; solo se cambia el literal, la lista o el conteo indicado, sin quitar aserciones. Cualquier otra que falle por 037: parar e informar `requiere usuario` con `archivo:línea`.
 - **Si a un rol del backend, del worker o al purgador le falta una función, un grant o una política**: parar, reabrir T8 (o T9) en `opus` con la prueba en rojo; nunca dar escritura directa ni rodearlo desde la app.
@@ -139,17 +143,37 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: corregir; SQL en `0097_cliente_eliminacion_r2.sql`.
 - **Hecho cuando**: pruebas de T17 verdes; suites tocadas verdes.
 
-## T19 · [ ] Verificar (tester · sonnet · dep T13, T14, T16, T18 si hubo)
+## T19 · [x] Verificar (tester · sonnet · dep T13, T14, T16, T18 si hubo)
 - **Contexto**: `spec.md` (criterios), `tasks.md`, pruebas nuevas de T1–T18, `.github/workflows/ci.yml` (jobs `cobertura-backend`, `cobertura-worker`, `cobertura-paquetes` y pasos `cobertura:*` del job `ci`), `docs/specs/033-catalogo-global-icb/resultados.md` (forma).
-- **Hacer**: `resultados.md` CA-1..CA-12 → prueba → resultado; `pnpm typecheck`, `pnpm lint`, suites tocadas, `test:aislamiento`, `db:migrate` ×2 en `contapp_037t19`; **coberturas de CI** `pnpm cobertura:{storage,db,backend,worker}` listando todo archivo nuevo < 90 % o fuera del `include` (agregarlo y anotarlo); centinelas en logs (CA-9). Commit sin push.
-- **Hecho cuando**: todo verde y tabla al orquestador; CA y archivos < 90 % listados.
+- **Hacer**: `verificacion.md` CA-1..CA-12 → prueba → resultado; `pnpm typecheck`, `pnpm lint`, suites tocadas, `test:aislamiento`, `db:migrate` ×2 en `contapp_037t19`; **coberturas de CI** `pnpm cobertura:{storage,db,backend,worker}` listando todo archivo nuevo < 90 % o fuera del `include`; centinelas en logs (CA-9). Commit sin push.
+- **Hecho cuando**: todo verde y tabla al orquestador; CA y archivos < 90 % listados. Hecha: `36f0c994`; O-1 corregido en T19a (`ee2d4ca8`).
 
-## T20 · [ ] Revisión final (arquitecto · opus · dep T19)
-- **Contexto**: `spec.md`, `plan.md`, `resultados.md`, diff de 037 (`git diff main...HEAD -- <rutas de 037>`).
-- **Hacer**: cada D y CA contra evidencia (prueba o comando); desvíos del plan (GRANT de `interno.*`, `StoragePurga`); pruebas ajenas cambiadas = solo las aprobadas. Commit sin push si escribe algo.
-- **Hecho cuando**: veredicto y faltantes al orquestador (≤ 10 líneas).
+## T20 · [~] Revisión final (arquitecto · opus · dep T19; 2.ª pasada dep T24)
+- **Contexto**: `spec.md`, `plan.md`, `verificacion.md`, `revision.md`, diff de 037 (`git diff origin/main...HEAD -- <rutas de 037>`).
+- **Hacer**: 1.ª pasada hecha (`revision.md`, `67912aff`): O-1 → T19a; O-2 → H-5 reescrito en `spec.md#límites-aceptados`; O-3 → P-8, D-9, CA-13 (T22–T24); O-4 → D-1 y D-4; O-5 → D-10; O-6 informativo. **2.ª pasada** tras T24: D-9 y CA-13 contra evidencia (prueba o comando), O-1..O-5 cerrados, ninguna prueba ajena cambiada fuera de las aprobadas; anexar a `revision.md`. Commit sin push.
+- **Hecho cuando**: veredicto final y faltantes al orquestador (≤ 10 líneas).
 
-## T21 · [ ] Cierre (devops · haiku · dep T20)
-- **Contexto**: `docs/specs/_plantilla/cierre.md`, `docs/specs/ESTADO.md` (fila 037 y nota [siguientes]), `tasks.md`, `resultados.md`.
-- **Hacer**: correr de nuevo `pnpm cobertura:{storage,db,backend,worker}` y listar archivos < 90 %; `cierre.md` (P-1..P-7, CA, rondas ADV, aprobaciones de ajenas); ESTADO: 037 «verificada», siguiente migración libre; tareas `[x]`; commit `chore(037): cierre`.
-- **Hecho cuando**: coberturas ≥ 90 % por archivo; **un solo push** ordenado (commits de T19–T21) a `claude/keen-hawking-90vup4`; `git status` limpio en rutas de 037.
+## T22 · [ ] Pruebas del barrido (tester · sonnet · TDD · dep T20 1.ª)
+- **Contexto**: `spec.md` (D-9, CA-13, CA-5), `plan.md#contratos` (Worker, Barrido), `apps/worker/src/trabajos/procesadores/{purgar-clientes.ts,purgar-clientes.spec.ts,purgar-clientes.int.spec.ts}`, `apps/worker/test/purga.ts`, `packages/db/src/clientes/{purga.ts,purga.spec.ts}`, `tests/aislamiento/cliente-eliminacion-soporte.ts`.
+- **Hacer**: nuevos
+  - `apps/worker/src/trabajos/procesadores/purgar-clientes-barrido.spec.ts` (doble de BD y de `StoragePurga`): orden pendientes → barrido → retención; los 3 prefijos exactos de `prefijosCliente`; un cliente purgado o borrado en la misma corrida no se barre dos veces; fallo de storage → `cliente_barrido_pendiente` (warn) sin escribir en BD y el resto sigue; fallo de la lectura no detiene la retención; `barridos`, `reaparecidos` y logs solo con ids y conteos, sin centinelas; dos corridas = una.
+  - `purgar-clientes-barrido.int.spec.ts` (BD `contapp_037t22` y storage local en tmp): A (estudio E) purgada y marcada con `purgada_en` hace 29 días y un objeto plantado en `xml/{E}/{A}/…` → borrado en la corrida; D (E) purgada hace 31 días con objeto → intacto; B (E, activo) y C (F, activo) con objetos → intactos; `cliente_eliminacion`, `auditoria` y `notificacion` iguales (hash) antes y después.
+  - `packages/db/src/clientes/purga-barrido.spec.ts` (tx falsa): SQL sin parámetros con el corte `30 days` en el texto; mapeo a `{clienteId}`; error → `AccesoRepoError`.
+  - `tests/aislamiento/cliente-eliminacion-barrido.spec.ts` (BD, rol worker): `barridosPendientes` solo devuelve clientes del estudio de `app.tenant_id`; excluye > 30 días, sin `archivos_purgados_en`, sin purgar y canceladas; frontera 30 días ± 1 min (fechas movidas como superusuario); el worker sigue sin UPDATE/DELETE en `cliente_eliminacion` (42501).
+  - Ajuste de pruebas propias de 037 solo si el contrato nuevo lo exige: `purgar-clientes.spec.ts:255` (`toEqual` + `barridos: 0, reaparecidos: 0`) y respuesta vacía del doble de BD a la consulta del barrido; sin quitar aserciones. Las `*.adv*.spec.ts` no se tocan: si alguna falla por esto, parar (`requiere usuario`, `archivo:línea`).
+- **Hecho cuando**: nuevas en rojo por ausencia de `barridosPendientes` y del barrido (no por sintaxis); resto de suites de `worker` y `db` verdes (CA-13).
+
+## T23 · [ ] Barrido de 30 días (backend · opus · TDD · dep T22)
+- **Contexto**: pruebas de T22, `plan.md#contratos` (Barrido), `apps/worker/src/trabajos/procesadores/purgar-clientes.ts`, `packages/db/src/clientes/purga.ts`, `packages/db/src/index.ts`, `packages/storage/src/purga.ts` (solo lectura), `apps/worker/vitest.cobertura.config.mts`.
+- **Hacer**: `barridosPendientes(tx)` y su export; el paso de barrido en `purgarClientes` (propio `withTenant` para leer, storage sin transacción abierta, sin marcar ni escribir en BD); `barridos` y `reaparecidos` en `ResultadoPurgarClientes`. **Sin migración**: si T22 prueba que al worker le falta un grant o una política, parar y reabrir con `0098_cliente_eliminacion_barrido.sql` (repetible, con `meta/_journal.json` y snapshot), nunca rodearlo desde la app.
+- **Hecho cuando**: T22 verde en `contapp_037t23`; suites de `worker` (incluidas `purgar-clientes*.spec.ts` y las `*.adv*.spec.ts` r1/r2 sin cambios) y `db` verdes; typecheck y lint OK; `db:migrate` ×2 sin cambios (CA-13).
+
+## T24 · [ ] Verificar CA-13 (tester · sonnet · dep T23)
+- **Contexto**: `spec.md` (CA-13, CA-5), `verificacion.md`, pruebas de T22, `.github/workflows/ci.yml` (pasos `cobertura:*`).
+- **Hacer**: fila CA-13 → prueba → resultado en `verificacion.md`; suites de `worker`, `db` y `test:aislamiento` de `cliente-eliminacion-*` en `contapp_037t24`; `pnpm cobertura:{worker,db,backend,storage}` y listar todo archivo de 037 < 90 % (líneas o ramas) o fuera del `include`; centinelas ausentes de los logs del barrido. Commit sin push.
+- **Hecho cuando**: CA-13 verde con evidencia; `purgar-clientes.ts`, `eliminacion.service.ts` y los archivos nuevos ≥ 90 % por archivo; lo que no llegue, listado al orquestador.
+
+## T21 · [ ] Cierre (devops · haiku · dep T20 2.ª pasada)
+- **Contexto**: `docs/specs/_plantilla/cierre.md`, `docs/specs/ESTADO.md` (fila 037 y notas [siguientes]), `docs/specs/HALLAZGOS.md`, `tasks.md`, `verificacion.md`, `revision.md`.
+- **Hacer**: correr de nuevo `pnpm cobertura:{storage,db,backend,worker}` y listar archivos < 90 %; `cierre.md` (P-1..P-8, CA-1..CA-13, rondas ADV, desvíos D-1/D-4/D-10, aprobaciones de ajenas); mover H-1..H-4, H-6 y H-7 (corregidos) a `HALLAZGOS.md` (H-5 queda en la spec como límite); ESTADO: 037 «verificada» y corregir la nota [siguientes] «Próxima migración libre: 0095» → **0098**; tareas `[x]`; commit `chore(037): cierre`.
+- **Hecho cuando**: coberturas ≥ 90 % por archivo; push a `claude/keen-hawking-90vup4` de los commits pendientes; `git status` limpio en rutas de 037.
