@@ -15,7 +15,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T7  | Contratos `shared`, `storage`, `queue` | backend | sonnet | T1 ∥ T8 | ✓ | — | [x] |
 | T8  | Migración 0095 (1): rol `contapp_purgador`, grants, políticas, triggers, tabla, CHECK | backend | opus | T2 ∥ T7 | ✓ | — | [x] |
 | T9  | Migración 0095 (2): funciones, `interno.cliente_purgar`, anonimización, retención; drizzle y repositorios | backend | opus | T3, T8 | ✓ | — | [x] |
-| T10 | Worker: procesador `cliente.purgar` | backend | sonnet | T4, T7, T9 ∥ T11, T12 | ✓ | — | [ ] |
+| T10 | Worker: procesador `cliente.purgar` | backend | sonnet | T4, T7, T9 ∥ T11, T12 | ✓ | — | [x] |
 | T11 | Backend: rutas, interceptor del 409, `ClienteDto.eliminacion` | backend | sonnet | T5, T7, T9 ∥ T10, T12 | ✓ | — | [ ] |
 | T12 | Frontend: modal, banner, Historial, campanas | frontend | sonnet | T6, T7 ∥ T10, T11 | ✓ | — | [ ] |
 | T13 | Casos HU-40 de las 2 rutas (**requiere aprobación del usuario**) | tester | sonnet | T11 ∥ T12, T14 | — | — | [ ] |
@@ -94,7 +94,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: las 5 públicas y las 2 `interno.*` (orden de bloqueo del plan; anonimizar al final; `app.*` LOCAL); `packages/db/src/clientes/{eliminacion,purga}.ts` y export; `eliminacion` en `leerClienteDto`. Medir la purga de un cliente con 20 000 compras y anotar.
 - **Hecho cuando**: T2 y T3 verdes en `contapp_037t9`; suites de `db` y aislamiento verdes salvo ajenas ya aprobadas; `db:migrate` ×2 (CA-1..CA-3, CA-7..CA-11).
 
-## T10 · [ ] Worker (backend · sonnet · TDD · ∥ T11, T12 · dep T4, T7, T9)
+## T10 · [x] Worker (backend · sonnet · TDD · ∥ T11, T12 · dep T4, T7, T9)
 - **Contexto**: pruebas de T4, `apps/worker/src/trabajos/{iniciar.ts,procesadores/auth-purgar.ts}`, `packages/db/src/clientes/purga.ts`, `packages/storage/src/purga.ts`, `apps/worker/vitest.cobertura.config.mts`.
 - **Hacer**: `procesadores/purgar-clientes.ts`; en `iniciar.ts`, rama `cliente.purgar`, `programarPurgaClientes()` y `deps.storagePurga ?? crearStoragePurga(env)` perezoso; incluir el archivo en la cobertura. Si falta un grant → reabrir T9.
 - **Hecho cuando**: T4 verde en `contapp_037t10`; suite del worker; typecheck y lint OK (CA-5, CA-8, CA-11).
