@@ -44,6 +44,15 @@ const SQL_PENDIENTES = `select e.cliente_id, case when e.purgada_en is null then
  where e.cancelada_en is null
    and ((e.purgada_en is null and e.purga_en <= now()) or (e.purgada_en is not null and e.archivos_purgados_en is null))
  order by e.purga_en, e.id`;
+// Barrido de seguridad (D-9, CA-13): purgadas con el storage ya marcado hace menos de 30 días. El corte va en el texto (now()), sin
+// parámetros; el estudio lo acota la RLS de app.tenant_id.
+const SQL_BARRIDOS = `select e.cliente_id
+  from cliente_eliminacion e
+ where e.cancelada_en is null
+   and e.purgada_en is not null
+   and e.archivos_purgados_en is not null
+   and e.purgada_en > now() - interval '30 days'
+ order by e.purgada_en, e.id`;
 
 /** Purga el cliente si su eliminación venció. Un estado fuera del contrato falla cerrado. */
 export async function purgarCliente(tx: TxConsulta, clienteId: string): Promise<ResultadoPurga> {
@@ -78,4 +87,9 @@ export async function eliminacionesPendientes(tx: TxConsulta): Promise<Eliminaci
     clienteId: f.cliente_id as string,
     pendiente: f.pendiente === "archivos" ? "archivos" : "purga",
   }));
+}
+
+/** Clientes del estudio purgados hace menos de 30 días con el storage ya marcado: el trabajo diario vuelve a barrer sus prefijos. */
+export async function barridosPendientes(tx: TxConsulta): Promise<Array<{ clienteId: string }>> {
+  return (await consultar(tx, SQL_BARRIDOS, [])).map((f) => ({ clienteId: f.cliente_id as string }));
 }

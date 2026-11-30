@@ -219,6 +219,7 @@ export { EliminacionError, cancelarEliminacion, solicitarEliminacion } from "./c
 export type { MotivoEliminacion } from "./clientes/eliminacion";
 export {
   ESTADOS_PURGA,
+  barridosPendientes,
   eliminacionesPendientes,
   marcarArchivosPurgados,
   purgarCliente,

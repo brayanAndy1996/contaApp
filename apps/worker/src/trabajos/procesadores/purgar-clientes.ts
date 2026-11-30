@@ -5,7 +5,9 @@
 //   2) por cliente llama `cliente_eliminacion_purgar` (BD) y, si hay notificador, lee los destinatarios en la MISMA transacción;
 //   3) tras el commit avisa por campana sin esperarlo y, si quedó `purgada` o `ya_purgada`, borra los 3 prefijos del storage SIN
 //      transacción abierta y solo si los 3 terminan marca el storage como purgado en un `withTenant` nuevo;
-//   4) al final del estudio corre la retención de auditoría de más de 5 años.
+//   4) barrido de seguridad (D-9, CA-13): en un `withTenant` propio lee los purgados hace menos de 30 días con el storage ya marcado y,
+//      SIN transacción abierta, vuelve a borrar sus 3 prefijos (los ya procesados en esta corrida se saltan). No escribe en la BD;
+//   5) al final del estudio corre la retención de auditoría de más de 5 años.
 // Un fallo de un cliente (BD o storage) no detiene a los demás ni a la retención: la corrida diaria siguiente lo reintenta.
 // Los logs y el resultado llevan solo ids y conteos: nunca el mensaje de un error, un RUC, una razón social ni un prefijo.
 //
@@ -13,6 +15,7 @@
 // `crearStorage(env)` y `crearStoragePurga(env)` comparten el mock del mismo `env`. En producción se usa `STORAGE=local`.
 import {
   ESTADOS_PURGA,
+  barridosPendientes,
   destinatariosNuevos,
   eliminacionesPendientes,
   estudiosIds,
@@ -48,6 +51,10 @@ export interface ResultadoPurgarClientes {
   /** Filas de `auditoria` y de `auditoria_descifrado` con más de 5 años que se borraron. */
   auditoria: number;
   descifrado: number;
+  /** Barrido de 30 días (D-9): clientes cuyos 3 prefijos se volvieron a borrar sin fallos. */
+  barridos: number;
+  /** Barrido de 30 días (D-9): objetos que reaparecieron bajo un cliente purgado y se borraron. */
+  reaparecidos: number;
 }
 
 type Tx = Parameters<Parameters<ContappDb["withTenant"]>[1]>[0];
@@ -106,6 +113,8 @@ export async function purgarClientes(o: OpcionesPurgarClientes): Promise<Resulta
     fallos: 0,
     auditoria: 0,
     descifrado: 0,
+    barridos: 0,
+    reaparecidos: 0,
   };
 
   let estudios: string[];
@@ -125,8 +134,8 @@ export async function purgarClientes(o: OpcionesPurgarClientes): Promise<Resulta
     }
   };
 
-  /** Borra los 3 prefijos (sin transacción abierta) y, solo si todos terminan, marca el storage como purgado. */
-  const purgarStorage = async (tenantId: string, clienteId: string): Promise<void> => {
+  /** Borra los 3 prefijos del cliente sin transacción abierta; un prefijo que falla no impide intentar los demás. */
+  const borrarPrefijos = async (tenantId: string, clienteId: string): Promise<{ objetos: number; completo: boolean }> => {
     let objetos = 0;
     let completo = true;
     try {
@@ -140,6 +149,12 @@ export async function purgarClientes(o: OpcionesPurgarClientes): Promise<Resulta
     } catch {
       completo = false;
     }
+    return { objetos, completo };
+  };
+
+  /** Borra los 3 prefijos (sin transacción abierta) y, solo si todos terminan, marca el storage como purgado. */
+  const purgarStorage = async (tenantId: string, clienteId: string): Promise<void> => {
+    const { objetos, completo } = await borrarPrefijos(tenantId, clienteId);
     r.objetos += objetos;
     if (!completo) {
       r.pendientes += 1;
@@ -157,6 +172,28 @@ export async function purgarClientes(o: OpcionesPurgarClientes): Promise<Resulta
     log("info", { evento: "cliente_archivos_purgados", tenant_id: tenantId, cliente_id: clienteId, objetos });
   };
 
+  /** Barrido de seguridad (D-9): lee en su propio withTenant y borra fuera de él; no marca ni escribe en la BD. */
+  const barrer = async (tenantId: string, vistos: ReadonlySet<string>): Promise<void> => {
+    let clientes: Array<{ clienteId: string }>;
+    try {
+      clientes = await o.db.withTenant({ tenantId }, (tx) => barridosPendientes(tx));
+    } catch (e) {
+      log("error", { evento: "cliente_barrido_descubrir_fallo", tenant_id: tenantId, codigo: codigoDe(e) });
+      return;
+    }
+    for (const { clienteId } of clientes) {
+      if (vistos.has(clienteId)) continue;
+      const { objetos, completo } = await borrarPrefijos(tenantId, clienteId);
+      r.reaparecidos += objetos;
+      if (!completo) {
+        log("warn", { evento: "cliente_barrido_pendiente", tenant_id: tenantId, cliente_id: clienteId, codigo: "storage_fallo" });
+        continue;
+      }
+      r.barridos += 1;
+      log(objetos > 0 ? "warn" : "info", { evento: "cliente_barrido", tenant_id: tenantId, cliente_id: clienteId, objetos });
+    }
+  };
+
   for (const tenantId of estudios) {
     let pendientes: Array<{ clienteId: string }> = [];
     try {
@@ -166,6 +203,9 @@ export async function purgarClientes(o: OpcionesPurgarClientes): Promise<Resulta
       log("error", { evento: "cliente_purga_descubrir_fallo", tenant_id: tenantId, codigo: codigoDe(e) });
     }
 
+    // Los clientes que esta corrida ya procesó (purga y storage) no se barren aparte: un pendiente aún no estaba purgado y marcado al
+    // descubrirlo, así que o su storage se borró aquí mismo o lo completa otra corrida y el barrido del día siguiente lo recoge.
+    const vistos = new Set(pendientes.map((p) => p.clienteId));
     for (const { clienteId } of pendientes) {
       let destinatarios: string[] = [];
       let purga: Purga;
@@ -195,6 +235,8 @@ export async function purgarClientes(o: OpcionesPurgarClientes): Promise<Resulta
         await purgarStorage(tenantId, clienteId);
       }
     }
+
+    await barrer(tenantId, vistos);
 
     try {
       const ret = await o.db.withTenant({ tenantId }, (tx) => retener(tx));
