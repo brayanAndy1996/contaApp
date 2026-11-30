@@ -18,7 +18,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T10 | Worker: procesador `cliente.purgar` | backend | sonnet | T4, T7, T9 ∥ T11, T12 | ✓ | — | [x] |
 | T11 | Backend: rutas, interceptor del 409, `ClienteDto.eliminacion` | backend | sonnet | T5, T7, T9 ∥ T10, T12 | ✓ | — | [ ] |
 | T12 | Frontend: modal, banner, Historial, campanas | frontend | sonnet | T6, T7 ∥ T10, T11 | ✓ | — | [x] |
-| T13 | Casos HU-40 de las 2 rutas (**requiere aprobación del usuario**) | tester | sonnet | T11 ∥ T12, T14 | — | — | [ ] |
+| T13 | Casos HU-40 de las 2 rutas (**requiere aprobación del usuario**) | tester | sonnet | T11 ∥ T12, T14 | — | — | [x] |
 | T14 | E2E: archivar → solicitar → banner → cancelar | tester | sonnet | T11, T12 | — | — | [x] |
 | T15 | Ronda adversarial 1 (~15 pruebas) | adversario | opus | T10, T11, T12 ∥ T13, T14 | — | ✓ | [ ] |
 | T16 | Corregir ronda 1 | backend / frontend | opus en SQL 0096; sonnet el resto | T15 | — | ✓ | [ ] |
@@ -109,7 +109,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: `components/clientes/{eliminar-cliente,banner-eliminacion}.tsx`; `lib/clientes.ts` (`solicitarEliminacion`, `cancelarEliminacion`); etiquetas (+2; `cliente.eliminado` → «Cliente eliminado»; «Datos anonimizados»); campana `cliente_eliminacion`.
 - **Hecho cuando**: T6 verde; `diseno.estatico` y pruebas existentes verdes sin modificarlas; typecheck y lint OK (CA-7 UI, CA-12).
 
-## T13 · [ ] Casos HU-40 (tester · sonnet · ∥ T12, T14 · dep T11) — requiere aprobación del usuario
+## T13 · [x] Casos HU-40 (tester · sonnet · ∥ T12, T14 · dep T11) — requiere aprobación del usuario
 - **Contexto**: `apps/backend/src/aislamiento/hu40-api.int.spec.ts` (casos de clientes ~2804–2815 y «toda ruta registrada tiene un caso» ~3691), `modules/clientes/eliminacion.controller.ts`.
 - **Hacer**: con la aprobación registrada, 2 casos (`POST` y `DELETE /clientes/:clienteId/eliminacion`) con ids de B desde A como los de `archivar`; sin tocar otros.
 - **Hecho cuando**: `hu40-api.int.spec.ts` verde en `contapp_037t13`; commit `test(037): … (aprobado por el usuario)` (CA-1).

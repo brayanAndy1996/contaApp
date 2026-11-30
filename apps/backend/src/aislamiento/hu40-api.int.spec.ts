@@ -2813,6 +2813,32 @@ const CASOS: Caso[] = [
       idsDeCliente(c.ajeno).map((id) => ({ metodo: "POST" as const, ruta: `/clientes/${id}/reactivar` })),
   },
   {
+    // 037 (T13): eliminación definitiva. El estudio sale de la sesión y `:clienteId` pasa por `ClienteScopeGuard`: un cliente de B
+    // (o un id de otra cosa de B) desde A da 404 antes de leer o escribir; no queda solicitud en `cliente_eliminacion` de B.
+    ruta: "POST /clientes/:clienteId/eliminacion",
+    esperado: E404,
+    construir: (c) =>
+      idsDeCliente(c.ajeno).map((id) => ({
+        metodo: "POST" as const,
+        ruta: `/clientes/${id}/eliminacion`,
+        cuerpo: { ruc: "20100070970" },
+      })),
+    extra: async (c) => {
+      const f = await h.sql("select count(*)::int n from cliente_eliminacion where cliente_id = any($1::uuid[])", [c.ajeno.clientes]);
+      expect(f[0].n).toBe(0);
+    },
+  },
+  {
+    ruta: "DELETE /clientes/:clienteId/eliminacion",
+    esperado: E404,
+    construir: (c) =>
+      idsDeCliente(c.ajeno).map((id) => ({ metodo: "DELETE" as const, ruta: `/clientes/${id}/eliminacion` })),
+    extra: async (c) => {
+      const f = await h.sql("select count(*)::int n from cliente_eliminacion where cliente_id = any($1::uuid[])", [c.ajeno.clientes]);
+      expect(f[0].n).toBe(0);
+    },
+  },
+  {
     // 007b (T4): credenciales. El estudio sale de la sesión; un cliente de B (o un id de otra cosa de B) desde A da 404
     // antes de leer, escribir o encolar: ni sobre en B, ni estado visible, ni trabajo en B.
     ruta: "PUT /clientes/:clienteId/credenciales/:tipo",
