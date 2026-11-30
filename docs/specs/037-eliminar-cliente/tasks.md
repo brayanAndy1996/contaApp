@@ -19,7 +19,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T11 | Backend: rutas, interceptor del 409, `ClienteDto.eliminacion` | backend | sonnet | T5, T7, T9 ∥ T10, T12 | ✓ | — | [ ] |
 | T12 | Frontend: modal, banner, Historial, campanas | frontend | sonnet | T6, T7 ∥ T10, T11 | ✓ | — | [x] |
 | T13 | Casos HU-40 de las 2 rutas (**requiere aprobación del usuario**) | tester | sonnet | T11 ∥ T12, T14 | — | — | [ ] |
-| T14 | E2E: archivar → solicitar → banner → cancelar | tester | sonnet | T11, T12 | — | — | [ ] |
+| T14 | E2E: archivar → solicitar → banner → cancelar | tester | sonnet | T11, T12 | — | — | [x] |
 | T15 | Ronda adversarial 1 (~15 pruebas) | adversario | opus | T10, T11, T12 ∥ T13, T14 | — | ✓ | [ ] |
 | T16 | Corregir ronda 1 | backend / frontend | opus en SQL 0096; sonnet el resto | T15 | — | ✓ | [ ] |
 | T17 | Ronda adversarial 2 (solo con hallazgos media/alta en T15) | adversario | opus | T16 | — | ✓ | [ ] |
@@ -114,7 +114,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: con la aprobación registrada, 2 casos (`POST` y `DELETE /clientes/:clienteId/eliminacion`) con ids de B desde A como los de `archivar`; sin tocar otros.
 - **Hecho cuando**: `hu40-api.int.spec.ts` verde en `contapp_037t13`; commit `test(037): … (aprobado por el usuario)` (CA-1).
 
-## T14 · [ ] E2E (tester · sonnet · dep T11, T12)
+## T14 · [x] E2E (tester · sonnet · dep T11, T12)
 - **Contexto**: `spec.md` (CA-12), `tests/e2e/flujos/{clientes,soporte,notificaciones}.e2e.ts` (modelo), componentes de T12, `eliminacion.controller.ts`.
 - **Hacer**: nuevo `tests/e2e/flujos/eliminar-cliente.e2e.ts`: Dueño archiva → «Eliminar definitivamente» → escribe el RUC → banner con fecha → campana → «Cancelar» → sigue archivado.
 - **Hecho cuando**: verde local o, sin Playwright, revisado línea por línea contra los componentes reales (selectores acotados por rol/región) y contra el controller real (forma de cada respuesta igual a la del mock); typecheck y lint OK; lo corre el CI del PR (CA-12).
