@@ -21,7 +21,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T13 | Casos HU-40 de las 2 rutas (**requiere aprobación del usuario**) | tester | sonnet | T11 ∥ T12, T14 | — | — | [x] |
 | T14 | E2E: archivar → solicitar → banner → cancelar | tester | sonnet | T11, T12 | — | — | [x] |
 | T15 | Ronda adversarial 1 (~15 pruebas) | adversario | opus | T10, T11, T12 ∥ T13, T14 | — | ✓ | [x] |
-| T16 | Corregir ronda 1 | backend / frontend | opus en SQL 0096; sonnet el resto | T15 | — | ✓ | [ ] |
+| T16 | Corregir ronda 1 | backend / frontend | opus en SQL 0096; sonnet el resto | T15 | — | ✓ | [x] |
 | T17 | Ronda adversarial 2 (solo con hallazgos media/alta en T15) | adversario | opus | T16 | — | ✓ | [ ] |
 | T18 | Corregir ronda 2 (si hubo T17) | backend / frontend | como T16 (0097) | T17 | — | ✓ | [ ] |
 | T19 | Verificar CA-1..CA-12; coberturas de CI; `db:migrate` ×2 | tester | sonnet | T13, T14, T16 (T18) | — | — | [ ] |
@@ -124,7 +124,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: ~15 pruebas en `tests/aislamiento/cliente-eliminacion-r1.adv.spec.ts`, `packages/storage/src/purga-r1.adv.spec.ts`, `apps/worker/src/trabajos/procesadores/purgar-clientes-r1.adv.int.spec.ts` y `apps/backend/src/modules/clientes/eliminacion-r1.adv.int.spec.ts`; severidad por hallazgo.
 - **Hecho cuando**: pruebas comprometidas; hallazgos (id, severidad, `archivo:línea`) al orquestador.
 
-## T16 · [ ] Corregir ronda 1 (backend/frontend · opus en SQL 0096, sonnet el resto · dep T15)
+## T16 · [x] Corregir ronda 1 (backend/frontend · opus en SQL 0096, sonnet el resto · dep T15)
 - **Contexto**: hallazgos de T15, sus `*.adv.spec.ts`, solo los archivos señalados.
 - **Hacer**: corregir sin tocar las `*.adv.spec.ts`; SQL en `0096_cliente_eliminacion_r1.sql` (repetible); si un hallazgo exige cambiar la spec, parar y pedir al usuario.
 - **Hecho cuando**: `*.adv.spec.ts` de T15 verdes; suites tocadas verdes.

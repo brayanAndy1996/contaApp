@@ -47,6 +47,8 @@ beforeAll(async () => {
   A = await ep.sembrar(E);
   B = await ep.sembrar(E);
   C = await ep.sembrar(F);
+  // H-1: el mismo RUC de A cacheado en F (otro estudio): la purga de A borra solo la cache de CIIU de E.
+  await admin.query(`insert into gnd_ciiu (tenant_id, ruc, ciiu) values ($1, $2, '4711')`, [F, A.ruc]);
 }, 120_000);
 
 afterAll(async () => {
@@ -215,10 +217,13 @@ describe("D-2 · contapp_purgador con el cliente fijado en app.cliente_purga", (
       const quedanA = Object.entries(await huellas(s.c, A.id))
         .filter(([, h]) => h.n > 0)
         .map(([t]) => t);
-      return { borrado, quedanA, b: await huellas(s.c, B.id), c: await huellas(s.c, C.id) };
+      // Tras borrar `cliente` el filtro por clave RUC ya no encuentra a A: la cache de CIIU se cuenta por su RUC directamente.
+      const ciiuA = await s.c.query("select tenant_id from public.gnd_ciiu where ruc = $1 order by 1", [A.ruc]);
+      return { borrado, quedanA, ciiuA: ciiuA.rows.map((f) => f.tenant_id), b: await huellas(s.c, B.id), c: await huellas(s.c, C.id) };
     });
     expect(r.borrado).toEqual(todos(ORDEN_PURGA, "toca"));
     expect(r.quedanA).toEqual([]);
+    expect(r.ciiuA, "cache de CIIU del RUC de A: solo queda la de F").toEqual([F]);
     expect(r.b).toEqual(antesB);
     expect(r.c).toEqual(antesC);
     expect(Object.keys(antesB).sort()).toEqual(TABLAS_PURGA);

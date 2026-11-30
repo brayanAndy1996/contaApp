@@ -11,7 +11,8 @@
 //   Rol `contapp_purgador`: NOLOGIN NOINHERIT NOBYPASSRLS NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION, sin contrasena, sin
 //     miembros y miembro de nadie; ningun rol de la app ni contapp_migrator hace SET ROLE a el (42501). [T2] Es dueño SOLO de las dos
 //     funciones `interno.*` (ninguna tabla, esquema, vista ni secuencia) y no tiene CREATE en ningun esquema.
-//   Privilegios [T2]: tabla por tabla, SELECT y DELETE (exactamente) en cada tabla `purga` de CLASIFICACION; en `auditoria` SELECT y
+//   Privilegios [T2]: tabla por tabla, SELECT y DELETE (exactamente) en cada tabla `purga` de CLASIFICACION (desde T16 tambien
+//     `gnd_ciiu`, purga por clave RUC: H-1 de la ronda 1, 0096); en `auditoria` SELECT y
 //     DELETE de tabla + UPDATE solo de la columna `datos`; en `auditoria_descifrado` SELECT y DELETE; en `cliente_eliminacion` a lo
 //     sumo SELECT. En ninguna otra relacion nada; nunca INSERT, TRUNCATE, REFERENCES ni TRIGGER.
 //   Politicas: las propias `TO contapp_purgador` son EXACTAMENTE auditoria (SELECT, UPDATE, DELETE) y notificacion (SELECT, DELETE),
@@ -27,6 +28,8 @@
 //   Funciones (firmas regprocedure): FUNCIONES_037 (dueño contapp_migrator, SECURITY DEFINER, search_path fijo, EXECUTE solo el rol
 //     indicado) y FUNCIONES_INTERNAS_037 (dueño contapp_purgador, SECURITY DEFINER, search_path fijo, EXECUTE solo contapp_migrator).
 //   `cliente_eliminacion` (conservada): columna `cliente_id` sin FK (la tabla existe tras 0095; el inventario la exige).
+//   Inventario D-6 [T16, H-2]: FK a cliente, columnas uuid/uuid[] con `cliente` en el nombre, cualquier uuid[] y columnas de RUC;
+//     lista cerrada en CLASIFICACION (purga | conservada | fuera con justificacion).
 import { randomBytes } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { EscenarioCatalogo } from "./catalogo-global-soporte";
@@ -58,20 +61,34 @@ export const FUNCIONES_037: { firma: string; ejecuta: string }[] = [
 /** Las dos de `interno` (dueño contapp_purgador; EXECUTE solo contapp_migrator: las llaman las publicas del worker). */
 export const FUNCIONES_INTERNAS_037 = ["interno.auditoria_retener()", "interno.cliente_purgar(uuid)"] as const;
 
-export type Destino = "purga" | "conservada";
-export interface Clasificada {
-  destino: Destino;
-  /** WHERE (sin alias) que elige las filas de un cliente; `$1` = id del cliente. */
-  filtro: string;
-}
+/** `fuera`: el inventario la ve (p. ej. por una columna de RUC) pero no guarda datos del cliente; exige justificacion. */
+export type Destino = "purga" | "conservada" | "fuera";
+export type Clasificada =
+  | {
+      destino: "purga" | "conservada";
+      /** WHERE (sin alias) que elige las filas de un cliente; `$1` = id del cliente. */
+      filtro: string;
+    }
+  | {
+      destino: "fuera";
+      /** Nunca elige filas: una tabla fuera de alcance no tiene filas «del cliente». */
+      filtro: "false";
+      /** Por que no guarda datos del cliente (obligatoria, no vacia). */
+      justificacion: string;
+    };
 
 const DEL_CLIENTE = "cliente_id = $1";
 const porPadre = (columna: string, padre: string): string =>
   `${columna} in (select x.id from public.${padre} x where x.cliente_id = $1)`;
+/** Por la clave RUC del cliente dentro de SU estudio (no la del mismo RUC en otro estudio). */
+const POR_RUC = "(tenant_id, ruc) in (select x.tenant_id, x.ruc from public.cliente x where x.id = $1)";
+const fuera = (justificacion: string): Clasificada => ({ destino: "fuera", filtro: "false", justificacion });
 
 /**
- * D-6: toda tabla con una columna uuid `cliente_id` (o que nombre a un cliente) o con FK (directa o transitiva) a `cliente`. Una tabla
- * nueva que aparezca en el inventario sin estar aqui rompe `cliente-purga-inventario.spec.ts`.
+ * D-6: lista CERRADA de toda tabla que el inventario detecta (ver `inventario`): columna uuid o uuid[] que nombra a un cliente, FK
+ * (directa o transitiva) a `cliente`, cualquier columna uuid[] y cualquier columna de RUC. Cada una con su tratamiento: purga,
+ * conservada o fuera de alcance justificada. Una tabla nueva que aparezca en el inventario sin estar aqui rompe
+ * `cliente-purga-inventario.spec.ts`, y una clasificada que el inventario ya no ve tambien.
  */
 export const CLASIFICACION: Record<string, Clasificada> = {
   cliente: { destino: "purga", filtro: "id = $1" },
@@ -118,6 +135,18 @@ export const CLASIFICACION: Record<string, Clasificada> = {
   regla_aceptacion: { destino: "purga", filtro: porPadre("regla_id", "regla_aprendida") },
   regla_aplicacion: { destino: "purga", filtro: porPadre("regla_id", "regla_aprendida") },
   venta_cruce_emitido: { destino: "purga", filtro: porPadre("cruce_id", "venta_cruce") },
+  // Por la clave RUC (H-1, ronda 1): cache de CIIU del estudio por RUC (spec 027 R-14, ~30 dias); guarda el RUC del propio cliente.
+  // Se borran las filas del MISMO estudio cuyo RUC es el del cliente purgado; la del mismo RUC en otro estudio queda.
+  gnd_ciiu: { destino: "purga", filtro: POR_RUC },
+  // Fuera de alcance (las detecta la columna de RUC; no guardan datos del cliente).
+  tenant: fuera("ruc_estudio es el RUC del propio estudio, no el de un cliente; vive lo que vive el estudio"),
+  "auth.registro_pendiente": fuera("ruc_estudio del estudio que se registra (pendiente, vence a las 24 h); no hay cliente aun"),
+  proveedor_global: fuera(
+    "catalogo de plataforma sin tenant_id (spec 033): proveedores por RUC 20 curados por el super-admin, no datos del estudio; el aporte del estudio (correccion_confirmacion) si se purga",
+  ),
+  proveedor_global_historial: fuera(
+    "historial de solo insercion del catalogo de plataforma (spec 033), sin tenant_id: ediciones del super-admin, no datos del estudio",
+  ),
   // Conservadas: la auditoria se anonimiza (D-5) y se purga a los 5 años (D-8); los descifrados quedan hasta los 5 años.
   auditoria: { destino: "conservada", filtro: "cliente_id = $1 or entidad_id = $1" },
   auditoria_descifrado: { destino: "conservada", filtro: DEL_CLIENTE },
@@ -129,6 +158,10 @@ export const TABLAS_PURGA = Object.keys(CLASIFICACION)
   .sort();
 export const TABLAS_CONSERVADAS = Object.keys(CLASIFICACION)
   .filter((t) => CLASIFICACION[t]!.destino === "conservada")
+  .sort();
+/** Fuera de alcance justificada: el inventario las ve, no guardan datos del cliente; ni se purgan ni se cuentan. */
+export const TABLAS_FUERA = Object.keys(CLASIFICACION)
+  .filter((t) => CLASIFICACION[t]!.destino === "fuera")
   .sort();
 
 /**
@@ -189,6 +222,7 @@ export const ORDEN_PURGA = [
   "buzon_mensaje",
   "buzon_estado_cliente",
   "gnd_cliente_categorias",
+  "gnd_ciiu",
   "asignacion",
   "credencial",
   "job_registro",
@@ -203,41 +237,75 @@ const soloIdent = (s: string): string => {
 type Q = Pick<Pool, "query"> | PoolClient;
 
 // ---- Inventario (D-6) ----------------------------------------------------------------------------------------------------------
+export interface Detectada {
+  tabla: string;
+  /** Por que la ve el inventario: `fk` (FK directa o transitiva a cliente), `cliente:<col>`, `uuid[]:<col>` o `ruc:<col>`. */
+  motivos: string[];
+}
+
 /**
- * Tablas (relkind r/p) de cualquier esquema que no sea del sistema con una columna uuid que nombra a un cliente (`cliente_id`,
- * `*_cliente_id`, `cliente_*_id`; desde information_schema) o con FK directa o transitiva a public.cliente (desde pg_constraint),
- * incluida `cliente`. Nombre sin esquema si es `public`; si no, `esquema.tabla`.
+ * Tablas (relkind r/p) de cualquier esquema que no sea del sistema (desde pg_constraint y pg_attribute, sin depender de privilegios)
+ * con al menos uno de:
+ *   - FK directa o transitiva a public.cliente (incluida `cliente`), se llame como se llame la columna;
+ *   - una columna uuid o uuid[] cuyo nombre contiene `cliente` (`cliente_id`, `otro_cliente_id`, `clientes`, `clientes_ids`, ...);
+ *   - una columna uuid[] de cualquier nombre (una lista de ids que puede nombrar clientes sin FK posible);
+ *   - una columna de RUC (`ruc`, `rucs`, `ruc_*`, `*_ruc`, `*_ruc_*`) de tipo texto (text, varchar, char o sus arrays): identifica
+ *     al cliente sin cliente_id (p. ej. la cache de CIIU por RUC).
+ * Nombre sin esquema si es `public`; si no, `esquema.tabla`. Ordenadas como `.sort()`.
  */
-export async function inventario(q: Q): Promise<string[]> {
+export async function inventarioDetalle(q: Q): Promise<Detectada[]> {
   const r = await q.query(
-    `with recursive fk(hija, padre) as (
+    `with recursive tablas as (
+       select c.oid, case when n.nspname = 'public' then c.relname::text else n.nspname || '.' || c.relname end as tabla
+         from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+        where c.relkind in ('r', 'p') and n.nspname <> 'information_schema' and n.nspname !~ '^pg_'
+     ), fk(hija, padre) as (
        select c.conrelid, c.confrelid from pg_catalog.pg_constraint c where c.contype = 'f'
      ), alcanza(oid) as (
        select 'public.cliente'::regclass::oid
        union
        select fk.hija from fk join alcanza a on fk.padre = a.oid
-     ), con_columna as (
-       select format('%I.%I', col.table_schema, col.table_name)::regclass::oid as oid
-         from information_schema.columns col
-         join information_schema.tables t on t.table_schema = col.table_schema and t.table_name = col.table_name
-        where t.table_type = 'BASE TABLE'
-          and col.table_schema not in ('pg_catalog', 'information_schema') and col.table_schema !~ '^pg_'
-          and col.udt_name in ('uuid', '_uuid')
-          and col.column_name ~ '(^|_)cliente(_|$)'
+     ), motivos(oid, motivo) as (
+       select oid, 'fk' from alcanza
+       union all
+       select a.attrelid, case
+                when a.atttypid in ('uuid'::regtype, 'uuid[]'::regtype) and a.attname ~ 'cliente' then 'cliente:'
+                when a.atttypid = 'uuid[]'::regtype then 'uuid[]:'
+                else 'ruc:'
+              end || a.attname
+         from pg_catalog.pg_attribute a
+        where a.attnum > 0 and not a.attisdropped
+          and (
+            (a.atttypid in ('uuid'::regtype, 'uuid[]'::regtype) and a.attname ~ 'cliente')
+            or a.atttypid = 'uuid[]'::regtype
+            or (a.attname ~ '(^|_)rucs?(_|$)'
+                and a.atttypid in ('text'::regtype, 'varchar'::regtype, 'bpchar'::regtype,
+                                   'text[]'::regtype, 'varchar[]'::regtype, 'bpchar[]'::regtype))
+          )
      )
-     select distinct case when n.nspname = 'public' then c.relname::text else n.nspname || '.' || c.relname end as tabla
-       from (select oid from alcanza union select oid from con_columna) x
-       join pg_catalog.pg_class c on c.oid = x.oid
-       join pg_catalog.pg_namespace n on n.oid = c.relnamespace
-      where c.relkind in ('r', 'p')
-      order by 1`,
+     select t.tabla, array_agg(distinct m.motivo) as motivos
+       from motivos m join tablas t on t.oid = m.oid
+      group by t.tabla`,
   );
-  return r.rows.map((x) => String(x.tabla));
+  // Orden en JS (por unidades de codigo, como `.sort()`), no el de la collation de la BD.
+  return r.rows
+    .map((x) => ({ tabla: String(x.tabla), motivos: (x.motivos as string[]).map(String).sort() }))
+    .sort((x, y) => (x.tabla < y.tabla ? -1 : x.tabla > y.tabla ? 1 : 0));
+}
+
+/** Nombres de las tablas del inventario (ver `inventarioDetalle`). */
+export async function inventario(q: Q): Promise<string[]> {
+  return (await inventarioDetalle(q)).map((d) => d.tabla);
 }
 
 /** Tablas del inventario que CLASIFICACION no clasifica (deberia ser []). */
 export async function sinClasificar(q: Q): Promise<string[]> {
   return (await inventario(q)).filter((t) => !(t in CLASIFICACION));
+}
+
+/** Como `sinClasificar`, con el motivo: «tabla (motivo, ...)» para que el mensaje del fallo nombre la tabla y su columna. */
+export async function sinClasificarDetalle(q: Q): Promise<string[]> {
+  return (await inventarioDetalle(q)).filter((d) => !(d.tabla in CLASIFICACION)).map((d) => `${d.tabla} (${d.motivos.join(", ")})`);
 }
 
 /** Tablas clasificadas que no estan en el inventario (no existen o ya no nombran a un cliente; deberia ser []). */
@@ -264,6 +332,7 @@ export async function huellas(
   for (const t of tablas) {
     const c = CLASIFICACION[t];
     if (!c) throw new Error(`tabla sin clasificar: ${t}`);
+    if (c.destino === "fuera") throw new Error(`tabla fuera de alcance, sin filas del cliente: ${t}`);
     const r = await q.query(
       `select count(*)::int as n, coalesce(md5(string_agg(md5(t::text), ',' order by md5(t::text))), '') as hash
          from public.${soloIdent(t)} t where ${c.filtro}`,
@@ -277,6 +346,7 @@ export async function huellas(
 export async function contarDe(q: Q, tabla: string, clienteId: string): Promise<number> {
   const c = CLASIFICACION[tabla];
   if (!c) throw new Error(`tabla sin clasificar: ${tabla}`);
+  if (c.destino === "fuera") throw new Error(`tabla fuera de alcance, sin filas del cliente: ${tabla}`);
   const r = await q.query(`select count(*)::int as n from public.${soloIdent(tabla)} where ${c.filtro}`, [clienteId]);
   return Number(r.rows[0].n);
 }
@@ -446,6 +516,8 @@ export class EscenarioPurga extends EscenarioCatalogo {
       `insert into gnd_cliente_categorias (tenant_id, cliente_id, permitidas, quitadas, version) values ($1, $2, '{}', '{}', 1)`,
       [tenantId, id],
     );
+    // Cache de CIIU del estudio con el RUC del propio cliente (H-1: purga por clave RUC).
+    await a.query(`insert into gnd_ciiu (tenant_id, ruc, ciiu) values ($1, $2, '4711')`, [tenantId, ruc]);
 
     // Ventas: sire (con propuesta), exclusion, salto, periodo generado, archivo.
     const v = await this.venta(tenantId, c, { numero: String(100 + Math.floor(Math.random() * 1000)) });

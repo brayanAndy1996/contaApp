@@ -2,7 +2,8 @@
 // Atributos (NOLOGIN, NOINHERIT, sin BYPASSRLS, sin contraseña), sin miembros, nadie hace SET ROLE a el (ni la app ni contapp_migrator),
 // dueño solo de `interno.cliente_purgar(uuid)` e `interno.auditoria_retener()` (EXECUTE solo contapp_migrator; el worker entra por las
 // publicas), privilegios exactos por tabla (SELECT y DELETE en las de purga; anonimizar y retencion en auditoria) y politicas por
-// `app.tenant_id` (RLS forzada: borra solo en su estudio).
+// `app.tenant_id` (RLS forzada: borra solo en su estudio). T16 (H-1): `gnd_ciiu` (cache de CIIU por RUC) entra a la purga con SELECT y
+// DELETE exactos y la politica por `app.tenant_id`.
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { abrirAdmin, abrirApp } from "./auth-soporte";
@@ -32,6 +33,8 @@ beforeAll(async () => {
   ep = new EscenarioPurga(admin);
   A = await ep.sembrar(await ep.estudioPurga());
   C = await ep.sembrar(await ep.estudioPurga());
+  // El mismo RUC de A cacheado en el estudio de C (p. ej. A es proveedor de un cliente de F): la purga de A no lo toca.
+  await admin.query(`insert into gnd_ciiu (tenant_id, ruc, ciiu) values ($1, $2, '4711')`, [C.tenantId, A.ruc]);
 }, 120_000);
 
 afterAll(async () => {
@@ -365,6 +368,40 @@ describe("D-1 · privilegios y politicas", () => {
     const mal = r.rows.filter((x) => !x.rls || !x.forzada || !x.borra || !x.lee).map((x) => x.tabla);
     expect(mal, "tablas donde el purgador no lee o no borra por tenant").toEqual([]);
     expect(r.rows).toHaveLength(TABLAS_PURGA.length + 2);
+  });
+
+  it("H-1 · gnd_ciiu: SELECT y DELETE exactos (sin INSERT ni UPDATE), RLS forzada por app.tenant_id; borra la cache del RUC de A en su estudio y no la del mismo RUC en otro", async () => {
+    expect(await existe()).toBe(true);
+    const acl = await admin.query(
+      `select array_agg(x.privilege_type::text order by x.privilege_type) as privs
+         from pg_class c cross join lateral aclexplode(c.relacl) x where c.oid = 'public.gnd_ciiu'::regclass and x.grantee = to_regrole($1)`,
+      [PURGADOR],
+    );
+    expect(acl.rows[0].privs).toEqual(["DELETE", "SELECT"]);
+    const rls = await admin.query(
+      `select c.relrowsecurity as rls, c.relforcerowsecurity as forzada,
+              bool_or(p.polcmd in ('*', 'd') and p.polpermissive and (0 = any(p.polroles) or to_regrole($1) = any(p.polroles))
+                      and pg_get_expr(p.polqual, p.polrelid) ~ 'tenant_id = .*app\\.tenant_id') as borra
+         from pg_class c left join pg_policy p on p.polrelid = c.oid where c.oid = 'public.gnd_ciiu'::regclass group by 1, 2`,
+      [PURGADOR],
+    );
+    expect(rls.rows).toEqual([{ rls: true, forzada: true, borra: true }]);
+
+    const delRuc = "delete from public.gnd_ciiu where ruc = $1";
+    const enE = await enRol(admin, PURGADOR, { tenantId: A.tenantId, clientePurga: A.id }, async (s) => {
+      const filtro = await intento(s, sqlBorrar("gnd_ciiu"), [A.id]);
+      const insertar = await intento(s, "insert into public.gnd_ciiu (tenant_id, ruc, ciiu) values ($1, '20999999990', null)", [A.tenantId]);
+      const actualizar = await intento(s, "update public.gnd_ciiu set ciiu = ciiu where ruc = $1", [A.ruc]);
+      const x = await s.q(delRuc, [A.ruc]);
+      await s.c.query("RESET ROLE");
+      const quedan = await s.c.query("select tenant_id from public.gnd_ciiu where ruc = $1 order by 1", [A.ruc]);
+      return { filtro, insertar, actualizar, borradas: x.ok ? x.filas : x.code, quedan: quedan.rows.map((f) => f.tenant_id) };
+    });
+    // app.tenant_id falsificado (F) con A fijado: el filtro por clave RUC no ve a A; sin app.tenant_id no ve nada.
+    const enF = await enRol(admin, PURGADOR, { tenantId: C.tenantId, clientePurga: A.id }, (s) => intento(s, sqlBorrar("gnd_ciiu"), [A.id]));
+    const sinTenant = await enRol(admin, PURGADOR, { clientePurga: A.id }, (s) => intento(s, delRuc, [A.ruc]));
+    expect(enE).toEqual({ filtro: "toca", insertar: "42501", actualizar: "42501", borradas: 1, quedan: [C.tenantId] });
+    expect({ enF, sinTenant }).toEqual({ enF: "sin_filas", sinTenant: "sin_filas" });
   });
 
   it("por tenant: con app.tenant_id del estudio de A borra lo de A y no ve lo de C (otro estudio); sin app.tenant_id no ve nada", async () => {
