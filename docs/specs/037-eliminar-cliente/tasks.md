@@ -27,7 +27,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T19 | Verificar CA-1..CA-12; coberturas de CI; `db:migrate` ×2 | tester | sonnet | T13, T14, T16 (T18) | — | — | [x] |
 | T19a | Cobertura de `eliminacion.service.ts` (O-1, `ee2d4ca8`) | tester | sonnet | T19 | — | — | [x] |
 | T20 | Revisión final contra la spec (1.ª pasada: `revision.md`, O-1..O-6; 2.ª tras T24) | arquitecto | opus | T19 (2.ª: T24) | — | — | [~] |
-| T22 | Pruebas del barrido de 30 días (CA-13, D-9) (rojo) | tester | sonnet | T20 (1.ª) | ✓ | — | [ ] |
+| T22 | Pruebas del barrido de 30 días (CA-13, D-9) (rojo) | tester | sonnet | T20 (1.ª) | ✓ | — | [x] |
 | T23 | Barrido de 30 días en worker y `db` (verde) | backend | opus | T22 | ✓ | — | [ ] |
 | T24 | Verificar CA-13 y coberturas por archivo | tester | sonnet | T23 | — | — | [ ] |
 | T21 | Cierre: coberturas, `cierre.md`, `ESTADO.md`, `HALLAZGOS.md`, commit y push | devops | haiku | T20 (2.ª) | — | — | [ ] |
@@ -153,7 +153,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: 1.ª pasada hecha (`revision.md`, `67912aff`): O-1 → T19a; O-2 → H-5 reescrito en `spec.md#límites-aceptados`; O-3 → P-8, D-9, CA-13 (T22–T24); O-4 → D-1 y D-4; O-5 → D-10; O-6 informativo. **2.ª pasada** tras T24: D-9 y CA-13 contra evidencia (prueba o comando), O-1..O-5 cerrados, ninguna prueba ajena cambiada fuera de las aprobadas; anexar a `revision.md`. Commit sin push.
 - **Hecho cuando**: veredicto final y faltantes al orquestador (≤ 10 líneas).
 
-## T22 · [ ] Pruebas del barrido (tester · sonnet · TDD · dep T20 1.ª)
+## T22 · [x] Pruebas del barrido (tester · sonnet · TDD · dep T20 1.ª)
 - **Contexto**: `spec.md` (D-9, CA-13, CA-5), `plan.md#contratos` (Worker, Barrido), `apps/worker/src/trabajos/procesadores/{purgar-clientes.ts,purgar-clientes.spec.ts,purgar-clientes.int.spec.ts}`, `apps/worker/test/purga.ts`, `packages/db/src/clientes/{purga.ts,purga.spec.ts}`, `tests/aislamiento/cliente-eliminacion-soporte.ts`.
 - **Hacer**: nuevos
   - `apps/worker/src/trabajos/procesadores/purgar-clientes-barrido.spec.ts` (doble de BD y de `StoragePurga`): orden pendientes → barrido → retención; los 3 prefijos exactos de `prefijosCliente`; un cliente purgado o borrado en la misma corrida no se barre dos veces; fallo de storage → `cliente_barrido_pendiente` (warn) sin escribir en BD y el resto sigue; fallo de la lectura no detiene la retención; `barridos`, `reaparecidos` y logs solo con ids y conteos, sin centinelas; dos corridas = una.

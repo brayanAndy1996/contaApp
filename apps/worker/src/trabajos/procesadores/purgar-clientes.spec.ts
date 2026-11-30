@@ -79,6 +79,11 @@ function tx(tenant: string | null) {
         h.tl.push(`destinatarios ${tenant}`);
         return filas((h.destinatarios.get(tenant!) ?? []).map((u) => ({ usuario_id: u })));
       }
+      if (/\bcliente_eliminacion\b(?!_)/.test(s) && s.includes("30 days")) {
+        // 037 T22 (CA-13): el barrido de 30 días lee otra lista; estas pruebas no barren nada (las del barrido: purgar-clientes-barrido.spec.ts).
+        h.tl.push(`barrido ${tenant}`);
+        return filas([]);
+      }
       if (/\bcliente_eliminacion\b(?!_)/.test(s)) {
         h.tl.push(`descubrir ${tenant}`);
         return filas((h.pendientes.get(tenant!) ?? []).map((c) => ({ cliente_id: c })));
@@ -261,6 +266,8 @@ describe("D-3, D-4: la BD primero, el storage después del commit, la marca al f
       fallos: 0,
       auditoria: 0,
       descifrado: 0,
+      barridos: 0,
+      reaparecidos: 0,
     });
   });
 });
