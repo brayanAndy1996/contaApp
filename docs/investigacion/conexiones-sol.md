@@ -13,16 +13,19 @@ Puertos: `SolAuth`, `SolPortal`, `SolEmitidos`, `ConsultaRuc` y `XmlProvider` (`
 ## 1. Resumen
 | Puerto | ¿Hay API oficial? | Recomendación | Riesgo de la spec |
 |---|---|---|---|
-| `ConsultaRuc` | No para la ficha RUC. Sí hay un **padrón reducido** público descargable, pero sin CIIU [V] | Padrón reducido local para razón social, estado y condición. CIIU por un proveedor tercero opcional o `null` | B (ver P-1) |
+| `ConsultaRuc` | No para la ficha RUC. Sí hay un **padrón reducido** público descargable, pero sin CIIU [V]. El **CIIU de los proveedores** del cliente sale de la API SIRE RCE **5.57** [V, manual] | Padrón reducido local para razón social, estado y condición. CIIU del proveedor por SIRE 5.57, CIIU del cliente manual, y un tercero solo si hiciera falta | B (ver P-1) |
 | `SolAuth` | No para «login SOL». El token del SIRE ya valida la clave, pero eso lo hace `verificar_sire` | Login en SOL con navegador, dentro de la spec base de SOL. No se crea una vía aparte por token | A (junto con la base SOL) |
 | `SolPortal.listarMensajes` / `obtenerMensaje` | No encontrada [B]. El buzón solo está en el portal | Playwright con usuario secundario de perfil mínimo | A |
-| `SolPortal.obtenerDeclaraciones621` | No encontrada [B]. El portal da un reporte **PDF** [V] | Playwright + lectura del PDF o del HTML, en spec propia y después del buzón. Hoy hay respaldo manual (026) | A |
+| `SolPortal.obtenerDeclaraciones621` | No para la declaración presentada. Sí hay **API SIRE con las casillas** de ventas (100, 101, 105, 106…, RVIE 5.23 / RCE 5.41) y el **coeficiente de prorrata del FV0621** (RCE 5.14) [V, manual]. El portal da un reporte **PDF** [V] | Probar primero 5.23/5.41 y 5.14 con Postman. Si cubren 026, se arma la prorrata sin navegador. Si no, Playwright + lectura del PDF, después del buzón. Hoy hay respaldo manual (026) | A |
 | `SolEmitidos` | Parcial: API SIRE RVIE **5.19 «descargar no incluidos»** y 5.20 resúmenes [V] | Probar primero 5.19/5.20 con Postman (solo lectura). Si no cubre el caso de la boleta 291, usar Playwright en «Consulta de comprobantes» | B |
 | `XmlProvider` | No hay API que devuelva el XML de un comprobante recibido. Los servicios de consulta dan validez o CDR [V] | Mantener `mock` más «Subir XML». Si se automatiza: Playwright por comprobante en SOL [I]. IMAP como opción futura | A |
 
-**Conclusión principal.** Fuera del SIRE, SUNAT no publica API para el buzón, las declaraciones, la ficha RUC con CIIU ni la descarga de XML. La suposición de la spec 023 (Playwright sobre SOL) se mantiene para el buzón y el PDT 621. Hay **dos atajos oficiales** que conviene usar antes que el navegador:
-- el **padrón reducido** para el RUC;
-- los servicios **5.19/5.20 del SIRE RVIE** para los emitidos, que hay que probar.
+**Conclusión principal.** Fuera del SIRE, SUNAT no publica API para el buzón, la declaración presentada, la ficha RUC ni la descarga de XML. La suposición de la spec 023 (Playwright sobre SOL) se mantiene para el **buzón**. Los manuales SIRE Compras v28 y Ventas v30 (§2.6) muestran que **la API SIRE ya autenticada (041) cubre parte de lo demás**, y conviene usarla antes que el navegador:
+- el **padrón reducido** para el RUC, más **RCE 5.57** para el CIIU de cada proveedor;
+- **RVIE 5.19/5.20** (y RCE 5.37) para los emitidos o excluidos;
+- **RVIE 5.23 / RCE 5.41** (casillas) y **RCE 5.14** (FV0621, coeficiente de prorrata) para la prorrata.
+
+Todo eso hay que probarlo con Postman antes de la spec.
 
 ## 2. Hechos transversales
 1. **Credenciales de API.** El client_id y el client_secret se generan en Menú SOL › Credenciales de API SUNAT, **una aplicación por API**. Cada una tiene su propio `scope` [V]:
@@ -35,6 +38,20 @@ Puertos: `SolAuth`, `SolPortal`, `SolEmitidos`, `ConsultaRuc` y `XmlProvider` (`
 4. **Notificaciones en el buzón.** Desde el 1-3-2023 (DL 1523), la notificación electrónica se considera efectuada en la **fecha de depósito** en el buzón SOL y surte efecto desde el día hábil siguiente [V]. Marcar un mensaje como leído **no cambia plazos legales**: el riesgo de RF-126 es operativo (el cliente o su contador ya no ven el mensaje como «nuevo»), no de plazo [I]. Esto refuerza la alerta por fecha de depósito de 023.
 5. **Protección anti-bots.** La Consulta RUC (`e-consultaruc.sunat.gob.pe`) respondió **403 con un desafío de Cloudflare** («Just a moment…», `challenges.cloudflare.com`) a un GET simple, con y sin User-Agent de navegador [V, 2026-11-30]. No se probó el login de SOL (`e-menu`, `api-seguridad`). Es probable que tenga protección parecida [I], y el *spike* de la base SOL tiene que medirlo antes de comprometerse.
 
+6. **Manuales SIRE subidos por el usuario** (Compras RCE v28 y Ventas RVIE v30, PDF locales; la v30 tiene la misma lista de servicios que la v32 publicada) [V]. Servicios de **lectura** que importan aquí, todos con el token del SIRE que ya existe:
+
+   | Servicio | Método y ruta (`api-sire.sunat.gob.pe/v1/contribuyente/migeigv/libros/…`) | Qué da | Para |
+   |---|---|---|---|
+   | RCE **5.57** Reporte estadístico de compras por CIIU | GET `rvierce/estadistica/web/resumenestadistico/exporta?numRuc=…&perTributario=…&numRucProveedor=…&codTipoArchivo=0\|1&codTipoReporte=4&codLibro=080000` | Archivo `estadisticaPorCIIUProveedor.txt` con `CIIU\|Monto\|Porcentaje`; el ejemplo trae `4690 VENTA POR MAYOR\|…`: **4 dígitos + descripción**. Filtra por proveedor | CIIU del **proveedor** (027 S2 y S4) |
+   | RCE **5.14** Consultar FV0621 | `rce/propuesta/web?periodoSeleccionado={per}` (el ejemplo agrega `&tipoInfo=FV0621`). **El manual dice `PUT`** | `factprorrata` (coeficiente de prorrata), `valorRCF` (reintegro) y `valorCFE` (crédito fiscal especial) | `prorrataUsada` (026) |
+   | RVIE **5.23** / RCE **5.41** Reporte de casillas | GET `rvierce/casillas/e/casillaspropuestas/{per}/reporte/{tipoReporte}/{tipoDescarga}`; `tipoReporte` 1 = preliminar, 2 = **comparada**; txt, xls o pdf | Casillas del 621 que arma el SIRE. Anexo V de Ventas: **100/101** ventas gravadas (base/tributo), 102/103 descuentos, **105** no gravadas, **106** exportaciones facturadas, 109 no gravadas sin efecto en ratio, 112 otras ventas, 131 total tributo | Montos de ventas de la prorrata (026) |
+   | RVIE **5.19** No incluidos / RCE **5.37** Excluidos | GET `rvie/propuesta/web/noincluidos/{per}/exportanoincluidos?…` · `rce/propuesta/web/excluidos/{per}/exportaexcluidos?…` (ticket → descargar archivo) | Comprobantes que SUNAT dejó fuera de la propuesta. «Solo aplicable para CP excluidos del **periodo vigente**» | Emitidos (035) |
+
+   Cuidados:
+   - **5.14 figura como `PUT`**, y su vecino **5.13 «actualizar coeficiente de prorrata»** también es un `PUT` (`…/{per}/grabacreditofiscal`) que **escribe** el coeficiente en el FV0621 del contribuyente. En Postman solo se prueba 5.14 con **GET**. Si SUNAT exige `PUT`, se frena y se pregunta: un `PUT` en esa familia puede tener efecto [I].
+   - Los manuales no publican límites de uso (no hay mención de cupos ni de 429). Solo `cntlimite` en los reportes de inconsistencias [V].
+   - Los ejemplos de los manuales traen RUC de muestra: no se copian a fixtures.
+
 ## 3. Por puerto
 
 ### 3.1 `ConsultaRuc.consultar` (RUC_CLIENT; specs 007a y 027)
@@ -46,11 +63,14 @@ Puertos: `SolAuth`, `SolPortal`, `SolEmitidos`, `ConsultaRuc` y `XmlProvider` (`
 | B. Consulta RUC web (e-consultaruc) | Es la única fuente oficial con la actividad económica (CIIU) [B] | **Cloudflare** [V]: hacer scraping exige un navegador y, aun así, puede bloquearse. Es frágil y va contra el uso previsto [I]. No se recomienda |
 | C. Proveedor tercero (Decolecta, apis.net.pe, Factiliza…) | API HTTP con token. Algunos dan la actividad económica [B] | Precio, cupo y formato del CIIU sin verificar [B]. Sus datos vienen probablemente del scraping de B [I]. Es otra API key de plataforma que hay que custodiar. Le envía a un tercero el RUC de los proveedores de los clientes (dato público, pero hay que declararlo) |
 | D. Consulta Integrada de CPE | Oficial. Da `estadoRuc` y `condDomiRuc` [V] | Solo junto con un comprobante (RUC emisor, tipo, serie, número, fecha, monto) y sin razón social ni CIIU [V]. No sirve como consulta de RUC |
+| **E. SIRE RCE 5.57** (estadística de compras por CIIU, filtrada por `numRucProveedor`) | Oficial, con el token del SIRE que ya existe y sin costo. Da el CIIU de 4 dígitos con descripción **del proveedor** [V, manual]. Justo lo que 027 consulta al llegar el XML de una compra | Solo proveedores con compras del cliente en ese periodo. **No da el CIIU del propio cliente.** Una llamada por proveedor (cientos por cliente, pero con la caché de 30 días de 027). No se sabe si es CIIU Rev. 3 o Rev. 4 (el ejemplo «4690 VENTA POR MAYOR» encaja con las dos) [I]. Exige credencial SIRE del cliente (`sire_api`), no solo `RUC_CLIENT` |
 
-**Recomendación:** **A + C opcional**.
+**Recomendación:** **A + E**, con C solo si hiciera falta.
+- CIIU del **proveedor**: E.
+- CIIU del **cliente**: un campo editable en la ficha (cambia muy poco), o C.
 - `HttpConsultaRuc`, o un nombre como `PadronConsultaRuc`, lee una tabla `padron_ruc` de plataforma. No es dato de un estudio: no lleva `tenant_id`, igual que el catálogo global de 033. Solo la escribe una función de plataforma.
 - Un trabajo programado del worker descarga e importa el padrón de forma atómica (tabla nueva y luego `RENAME`), con topes de tamaño como los del ZIP de 041.
-- El CIIU sale de un `ProveedorCiiu` opcional. Si no está configurado, `ciiu: null`: 027 ya lo tolera (S2, S3 y S4 dan 0).
+- El CIIU sale de un `ProveedorCiiu`. La primera implementación es SIRE 5.57: corre en el worker con el token del cliente y el periodo de la compra. Sin credencial SIRE, `ciiu: null`: 027 ya lo tolera (S2, S3 y S4 dan 0). Ojo: el puerto `ConsultaRuc.consultar(ruc)` no recibe credencial ni periodo, así que E encaja mejor como **método nuevo** (o puerto nuevo) que como parte de `consultar`. Lo decide la spec.
 - Si el RUC no está en el padrón → `ErrorDatos`. Si el padrón no está cargado o tiene más de N días → `ErrorTransitorio`.
 
 **Qué necesita del usuario:** decidir si se compra un proveedor de CIIU (P-1) y, en ese caso, cuál y su API key, que se carga por el flujo de secretos del entorno y nunca en el repo. No hace falta ningún trámite en SOL.
@@ -127,10 +147,14 @@ Por la letra de §2.1 saldría A si se cuenta la API key en (2). Lo decide el us
 |---|---|---|
 | A. API oficial | — | No encontrada [B] |
 | **B. Playwright en «Mis trámites y consultas › Consulta general» de declaraciones y pagos** | Oficial y del contribuyente | Consulta por tramos de **6 meses** y salida como **reporte PDF** descargable o enviado por correo [V]. Las casillas exigen la constancia de detalle (PDF o HTML) [B]. Leer el PDF es frágil y exige un parser con pruebas de nivel A |
-| C. SIRE 5.23 «reporte de casillas» (propuesto o comparado; txt, xls o pdf) | API oficial, ya autenticada (041) [V] | Son las casillas **propuestas** por el SIRE, no lo que el contribuyente declaró: no sustituye al PDT 621 [V/I]. Puede servir como respaldo o para comparar |
+| **C. SIRE RVIE 5.23 / RCE 5.41 «reporte de casillas»** + **RCE 5.14 FV0621** | API oficial, ya autenticada (041), sin navegador [V, manual]. Las casillas 100, 101, 105, 106 y 109 cubren los montos de ventas que pide `Declaracion621` (base e IGV gravados, no gravadas, exportaciones). 5.14 da `factprorrata`, que equivale a `prorrataUsada` [V, manual] | Son las casillas **que arma el SIRE**. El `tipoReporte=2` «comparada» quizá las cruza con lo declarado, pero el manual no lo explica [I]. No da número de orden, fecha de presentación ni rectificatorias. El IGV de adquisiciones DG/DGNG no figura en el anexo de casillas de ventas: habría que sacarlo del registro de compras (041) [I]. 5.14 figura como `PUT` (§2.6) |
 | D. Ingreso manual (026 `prorrata_mes_manual`) | Ya existe | Trabajo del contador |
 
-**Recomendación:** B en una **spec aparte**, después del buzón. El *spike* decide entre el PDF del reporte y la constancia HTML. Mientras tanto, la prorrata sigue con D. C queda para estudiar como «diferencia propuesto vs. declarado» (no hace falta ahora).
+**Recomendación:** **probar C primero** con Postman: 5.23 con `tipoReporte` 1 y 2 en txt, y 5.14 solo con GET, sobre un periodo ya declarado. Hay que comparar a mano con la constancia del PDT 621 y anotar solo si coinciden, nunca montos.
+- **Si coinciden:** la «spec PDT 621 real» pasa a ser «prorrata desde el SIRE». Es nivel A igual, pero sin navegador. Además, 026 D-1 tendría que aceptar presentaciones sin número de orden, o crear un origen `sire` (026 ya lo menciona entre sus orígenes).
+- **Si no coinciden:** B en una **spec aparte**, después del buzón. El *spike* decide entre el PDF del reporte y la constancia HTML.
+
+Mientras tanto, la prorrata sigue con D.
 
 **Qué necesita del usuario:**
 - Un usuario secundario con opción de consulta de declaraciones.
@@ -161,7 +185,7 @@ Por la letra de §2.1 saldría A si se cuenta la API key en (2). Lo decide el us
 
 | Opción | Pros | Contras |
 |---|---|---|
-| **A. SIRE RVIE 5.19 «descargar no incluidos»** (`…/rvie/propuesta/web/noincluidos/{per}/exportanoincluidos`, ticket → 5.17) y **5.20 resumen** (`codTipoResumen` 3 = no incluidos) [V] | API oficial, con la autenticación y el flujo de ticket que ya existen (041). Lista justo los comprobantes **que SUNAT no metió en la propuesta**, con filtros por tipo, fecha y monto [V] | El manual dice «solo aplicable para CP excluidos del **periodo vigente**» [V]: ¿sirve para periodos pasados? No se sabe si una boleta que nunca llegó a SUNAT (resumen diario no enviado) aparece aquí [I]: en ese caso **ninguna** fuente de SUNAT la conoce |
+| **A. SIRE RVIE 5.19 «descargar no incluidos»** (`…/rvie/propuesta/web/noincluidos/{per}/exportanoincluidos`, ticket → 5.17) y **5.20 resumen** (`codTipoResumen` 3 = no incluidos) [V, v30 y v32]. RCE 5.37 «excluidos» es el equivalente de compras | API oficial, con la autenticación y el flujo de ticket que ya existen (041). Lista justo los comprobantes **que SUNAT no metió en la propuesta**, con filtros por tipo, fecha y monto [V] | El manual dice «solo aplicable para CP excluidos del **periodo vigente**» [V]: ¿sirve para periodos pasados? No se sabe si una boleta que nunca llegó a SUNAT (resumen diario no enviado) aparece aquí [I]: en ese caso **ninguna** fuente de SUNAT la conoce |
 | B. Playwright en SOL «Consulta de comprobantes de pago» (emitidos desde SOL y desde el sistema propio) | Coincide con el diseño de 035 (`fuente: portal \| sistema_propio`, 01 §8) | Probablemente uno por uno o con listados acotados [I]. Frágil, lento para periodos grandes. 035 ya anota «no está confirmado que SOL liste boletas una por una» |
 | C. Consulta Integrada de CPE | Oficial, JSON [V] | Valida **uno** por uno y exige fecha y monto [V]: no puede descubrir un comprobante que no se conoce. Sirve, como mucho, para confirmar un hueco de correlatividad si el contador da fecha y monto |
 | D. Plataforma de Confirmación (`comprobantesext`) | API oficial y paginada [V] | Solo facturas y RHE en estados de conformidad (pendiente, disconforme…), rangos de 15 días y sin montos [V]. **Tiene operaciones de escritura** (envío masivo de conformidad/disconformidad) [V]. No sirve y conviene no acercarse |
@@ -233,18 +257,18 @@ Todas las pruebas de contrato siguen el patrón de `sire.contrato.spec.ts`:
 - nunca se guardan respuestas en el repo.
 
 ## 5. Orden sugerido de las specs
-1. **RUC real (padrón)**: sin credenciales de clientes, el menor riesgo, y desbloquea 007a y 027 en producción. Nivel B (P-1b).
-2. **Postman 5.19/5.20 del SIRE** (herramienta, no spec): decide el camino de los emitidos.
+1. **Postman del SIRE** (herramienta, no spec): sumar a `tools/sire-postman/` las lecturas de §2.6. Son 5.19 y 5.20 (emitidos), 5.23/5.41 con `tipoReporte` 1 y 2 y 5.14 solo GET (prorrata), y 5.57 con un proveedor conocido (CIIU). El usuario las corre una tarde y anota solo formas. Esto **decide los caminos** de los pasos 2, 5 y 6.
+2. **RUC real (padrón + CIIU por SIRE 5.57)**: el menor riesgo, y desbloquea 007a y 027 en producción. Nivel B (P-1b).
 3. **SOL base + SolAuth real**, precedida de un *spike* de un día (captcha, tiempos, marca de leído). Nivel A. Si el *spike* encuentra un captcha que no se puede resolver de forma legítima, se detienen 4 a 7 y se replantean (P-3).
 4. **Buzón SOL real** (023): el mayor valor para el contador (coactivas). Nivel A.
 5. **Emitidos real**: sobre el SIRE si el punto 2 resultó, o sobre la base SOL si no. Nivel B.
-6. **PDT 621 real** (026). Nivel A.
+6. **Prorrata real** (026): desde el SIRE (casillas + FV0621) si el paso 1 resultó; si no, PDT 621 por navegador. Nivel A. Si sale por el SIRE, puede adelantarse antes del paso 3.
 7. **XML real**, solo si el equipo no entrega otra fuente. Nivel A.
 
 Con esto, `verificarGuardaProduccion` deja de exigir `PERMITIR_ADAPTADORES_MOCK=1` cuando estén listos `RUC_CLIENT` (1), `SOL_PORTAL` (3 a 6) y `XML_PROVIDER` (7). Mientras falte XML, producción puede arrancar con `XML_PROVIDER=mock` y el permiso explícito, o se agrega un modo `XML_PROVIDER=ninguno` que solo permita subir XML (P-8).
 
 ## 6. Preguntas para decidir
-- **P-1 · CIIU:** (a) pagar un proveedor tercero detrás de `ProveedorCiiu`; (b) dejar `ciiu: null` y que el contador lo ingrese por cliente; (c) scraping propio de e-consultaruc (no recomendado: Cloudflare). [Recomendación: (b) ahora y (a) si 027 lo pide en uso real.]
+- **P-1 · CIIU:** (a) pagar un proveedor tercero detrás de `ProveedorCiiu`; (b) CIIU del proveedor por SIRE 5.57 y CIIU del cliente ingresado por el contador; (c) scraping propio de e-consultaruc (no recomendado: Cloudflare). [Recomendación: (b), si la prueba con Postman confirma 5.57; (a) solo si 5.57 no sirve.]
   - **P-1b · Nivel de la spec RUC:** ¿B o A? [B: no hay datos de estudios, y la API key solo existe si se elige (a).]
 - **P-2 · Acceso a SOL:** ¿clave del titular o usuario secundario por cliente? ¿Mandato escrito del cliente como requisito para activar SOL? [Usuario secundario con perfil mínimo y mandato: reduce el impacto si se filtra y aclara la responsabilidad (RS 109-2000 art. 6).] Recomiendo una consulta legal antes de producción.
 - **P-3 · Captcha:** si SOL presenta captcha o desafío anti-bot, ¿se acepta un servicio de resolución de captchas? [No: es eludir un control de SUNAT. Se replantea con SUNAT o se vuelve a la carga manual.]
@@ -254,6 +278,8 @@ Con esto, `verificarGuardaProduccion` deja de exigir `PERMITIR_ADAPTADORES_MOCK=
 - **P-7 · XML:** ¿quién entrega la fuente real (CLAUDE.md)? ¿Esperamos al equipo, o se investiga B en el *spike* de SOL? [Medirlo en el *spike* sin comprometer spec.]
 - **P-8 · Producción sin XML real:** ¿`XML_PROVIDER=ninguno` (solo subir) o mock con permiso? [`ninguno`: el mock fabrica XML sintéticos y en producción no debe haber datos inventados.]
 - **P-9 · Confirmación con SUNAT:** ¿alguien del estudio puede preguntar a la mesa de ayuda (o a CCPL/gremio) si existe API para buzón o declaraciones en el plan de SUNAT 2027? [Sí: si existiera, ahorraría las specs 3 a 6.]
+- **P-11 · Prorrata desde el SIRE:** si las casillas del SIRE y el FV0621 coinciden con lo declarado, ¿se acepta como fuente de 026 aunque no traiga número de orden ni rectificatorias? [Sí, con un origen `sire` visible en la pantalla y el manual como corrección.]
+- **P-12 · 5.14 con `PUT`:** si SUNAT solo acepta `PUT` en «consultar FV0621», ¿se usa? [No, sin confirmar antes con SUNAT que no escribe nada.]
 - **P-10 · RUC de prueba:** ¿con qué RUC y usuario secundario se corren los contratos de SOL? [El propio del usuario, como en 041 P-7.]
 
 ## 7. Lo que no se pudo verificar (para el *spike* o los contratos)
@@ -277,6 +303,8 @@ Con esto, `verificarGuardaProduccion` deja de exigir `PERMITIR_ADAPTADORES_MOCK=
 - Reporte de declaraciones y pagos (Consulta general, tramos de 6 meses, PDF): https://orientacion.sunat.gob.pe/sites/default/files/inline-files/reporte_declaraciones_pago.pdf
 - RS 109-2000/SUNAT (art. 6): https://www.sunat.gob.pe/legislacion/superin/2000/109.htm
 - Consulta RUC (respuesta 403 con desafío de Cloudflare): https://e-consultaruc.sunat.gob.pe/cl-ti-itmrconsruc/FrameCriterioBusquedaWeb.jsp
+
+**Manuales entregados por el usuario [V]** (PDF locales, no se suben al repo): *Manual de servicios Web API – SIRE Compras v28.0* (§5.13, 5.14, 5.37, 5.41, 5.57) y *Manual del servicio API del Registro de Ventas e Información Electrónica v30* (§5.19, 5.20, 5.23 y anexo V de casillas).
 
 **Solo buscador o terceros [B]** (confirmar antes de la spec):
 - Manual de servicios GRE (token `clientessol`, `grant_type=password`): https://cpe.sunat.gob.pe/sites/default/files/inline-files/Manual_Servicios_GRE%20(1).pdf
