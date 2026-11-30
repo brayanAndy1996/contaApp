@@ -14,7 +14,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T6  | Pruebas de componentes: modal, banner, Historial, campanas (rojo) | tester | sonnet | T1 ∥ T3–T5 | ✓ | — | [x] |
 | T7  | Contratos `shared`, `storage`, `queue` | backend | sonnet | T1 ∥ T8 | ✓ | — | [x] |
 | T8  | Migración 0095 (1): rol `contapp_purgador`, grants, políticas, triggers, tabla, CHECK | backend | opus | T2 ∥ T7 | ✓ | — | [x] |
-| T9  | Migración 0095 (2): funciones, `interno.cliente_purgar`, anonimización, retención; drizzle y repositorios | backend | opus | T3, T8 | ✓ | — | [ ] |
+| T9  | Migración 0095 (2): funciones, `interno.cliente_purgar`, anonimización, retención; drizzle y repositorios | backend | opus | T3, T8 | ✓ | — | [x] |
 | T10 | Worker: procesador `cliente.purgar` | backend | sonnet | T4, T7, T9 ∥ T11, T12 | ✓ | — | [ ] |
 | T11 | Backend: rutas, interceptor del 409, `ClienteDto.eliminacion` | backend | sonnet | T5, T7, T9 ∥ T10, T12 | ✓ | — | [ ] |
 | T12 | Frontend: modal, banner, Historial, campanas | frontend | sonnet | T6, T7 ∥ T10, T11 | ✓ | — | [ ] |
@@ -89,7 +89,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: confirmar 0095 libre; `0095_cliente_eliminacion.sql` repetible: rol, grants, políticas, tabla, trigger de reactivar, `CREATE OR REPLACE` de las funciones de solo inserción (lista desde `pg_trigger` de las tablas de purga) y de `auditoria`, TRUNCATE por sentencia donde falte, CHECK (70 y tipo); drizzle.
 - **Hecho cuando**: T2 verde en `contapp_037t8` (incluidas las ajenas aprobadas); `db:migrate` ×2 sin cambios (CA-4, CA-6).
 
-## T9 · [ ] Migración 0095 (2) y repositorios (backend · opus · TDD · dep T3, T8)
+## T9 · [x] Migración 0095 (2) y repositorios (backend · opus · TDD · dep T3, T8)
 - **Contexto**: `plan.md#contratos` (BD), pruebas de T3, `0095_cliente_eliminacion.sql`, `packages/db/migrations/{0045_auditoria_ronda_r1,0089_venta_cruce,0091_catalogo_funciones}.sql`, `packages/db/src/clientes/repositorio.ts`, `packages/db/src/notificaciones/escritura.ts`, `packages/db/src/index.ts`.
 - **Hacer**: las 5 públicas y las 2 `interno.*` (orden de bloqueo del plan; anonimizar al final; `app.*` LOCAL); `packages/db/src/clientes/{eliminacion,purga}.ts` y export; `eliminacion` en `leerClienteDto`. Medir la purga de un cliente con 20 000 compras y anotar.
 - **Hecho cuando**: T2 y T3 verdes en `contapp_037t9`; suites de `db` y aislamiento verdes salvo ajenas ya aprobadas; `db:migrate` ×2 (CA-1..CA-3, CA-7..CA-11).

@@ -465,4 +465,536 @@ BEGIN
 END
 $$;--> statement-breakpoint
 ALTER FUNCTION public.auditoria_inmutable() OWNER TO contapp_migrator;--> statement-breakpoint
-REVOKE ALL ON FUNCTION public.auditoria_inmutable() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.auditoria_inmutable() FROM PUBLIC;--> statement-breakpoint
+
+-- =================================================================================================================================
+-- PARTE 2 (T9): funciones de eliminación, purga, anonimización y retención. Repetible: CREATE OR REPLACE con la misma firma, dueño,
+-- search_path y ACL (ALTER OWNER idempotente; REVOKE + GRANT).
+-- =================================================================================================================================
+-- Todas SECURITY DEFINER con search_path = pg_catalog, pg_temp, nombres calificados, sin EXECUTE para PUBLIC y con SQLSTATE y mensajes
+-- fijos: nunca RUC, razón social, ids ni secretos (D-7, CA-9). El estudio es siempre app.tenant_id y el actor app.user_id (nunca un
+-- parámetro); la RLS sigue aplicando (contapp_migrator y contapp_purgador no tienen BYPASSRLS). Orden de bloqueo único (CA-8): cliente
+-- -> cliente_eliminacion -> job_registro del cliente (FOR UPDATE por id). Plazo (7 días) y corte (5 años) en SQL, nunca por parámetro.
+--
+--   cliente_eliminacion_solicitar(p_cliente, p_ruc) -> (solicitada_en, purga_en)                                     (contapp_backend)
+--     42501 si app.user_id no es un Dueño ACTIVO del estudio (antes de mirar el cliente: un no-Dueño no distingue clientes) ->
+--     P0002 cliente ajeno o inexistente (mismo texto) -> P0001 `cliente_no_archivado` -> 22023 `ruc_no_coincide` (igualdad exacta de
+--     texto, sin recortar) -> con una pendiente devuelve LA MISMA fila sin auditar ni avisar otra vez; si no, la crea (purga_en =
+--     solicitada_en + 7 días), audita `cliente.eliminacion_solicitada` {purgaEn} y avisa a los Dueños activos (fase solicitada).
+--   cliente_eliminacion_cancelar(p_cliente) -> void                                                                    (contapp_backend)
+--     42501 / P0002 como solicitar -> P0001 `eliminacion_inexistente` (sin pendiente) -> P0001 `eliminacion_vencida` (purga_en <= now())
+--     -> marca cancelada_en/cancelada_por (el cliente sigue archivado e intacto), audita `cliente.eliminacion_cancelada` {purgaEn} y
+--     avisa (fase cancelada).
+--   cliente_eliminacion_purgar(p_cliente) -> jsonb {estado, conteos}                                                   (contapp_worker)
+--     Bloquea cliente -> cliente_eliminacion -> job_registro. P0002 sin ninguna solicitud del cliente en el estudio (ajeno o inexistente:
+--     mismo texto). `cancelada` (solo canceladas) | `ya_purgada` (la pendiente ya tiene purgada_en) | `no_vencida` (purga_en > now()) |
+--     `esperando` (un trabajo del cliente en 'ejecutando', visto tras esperar su bloqueo: sin cambios) | `purgada`: con app.user_id =
+--     solicitada_por y sin app.trabajo_id (actor de `cliente.eliminado` y de lo que escriben los triggers al borrar) llama a
+--     interno.cliente_purgar, marca purgada_en y avisa a los Dueños activos (fase completada) SIN cliente_id ni RUC. Al volver deja
+--     app.tenant_id, app.user_id, app.trabajo_id, app.cliente_purga y app.purga_modo como estaban (ante un error, el ROLLBACK de la
+--     transacción o del SAVEPOINT los revierte).
+--   cliente_eliminacion_archivos_purgados(p_cliente) -> void                                                           (contapp_worker)
+--     Marca archivos_purgados_en una sola vez y solo tras la purga (antes no marca nada). P0002 sin ninguna solicitud del cliente.
+--   auditoria_retencion_purgar() -> jsonb {auditoria, descifrado}                                                      (contapp_worker)
+--     Llama a interno.auditoria_retener en el estudio de app.tenant_id y restaura app.cliente_purga y app.purga_modo.
+--   interno.cliente_purgar(p_cliente) -> jsonb {estado, conteos}          dueño contapp_purgador; EXECUTE solo contapp_migrator
+--     Exige una pendiente vencida sin purgar y el cliente archivado (si no, P0001: nunca borra fuera de una eliminación). Con un trabajo
+--     'ejecutando' devuelve `esperando` sin tocar nada. Con app.cliente_purga = el cliente borra en ORDEN_PURGA (hijas antes que
+--     padres; las sin cliente_id por su padre) cada tabla de purga (D-6; la credencial cifrada se borra sin descifrar), cuenta las
+--     filas por tabla y AL FINAL, con app.purga_modo = 'cliente', deja datos = {"anonimizado": true} en toda la auditoría del cliente
+--     (cliente_id o entidad_id; también la de > 5 años y la que escribieron los triggers al borrar). Restaura los dos `app.*`.
+--   interno.auditoria_retener() -> jsonb {auditoria, descifrado}           dueño contapp_purgador; EXECUTE solo contapp_migrator
+--     Con app.purga_modo = 'retencion' borra SOLO las filas del estudio de app.tenant_id de más de 5 años: auditoria (ocurrida_en) y
+--     auditoria_descifrado (created_at). Nunca UPDATE. Restaura app.purga_modo.
+--   El purgador recibe SELECT en cliente_eliminacion (solo para la comprobación de interno.cliente_purgar; nunca la escribe).
+
+GRANT SELECT ON public.cliente_eliminacion TO contapp_purgador;--> statement-breakpoint
+
+-- ---- interno.cliente_purgar (dueño contapp_purgador) --------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION interno.cliente_purgar(p_cliente uuid) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_uuid CONSTANT text := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+  v_tenant_txt text := nullif(current_setting('app.tenant_id', true), '');
+  v_prev_cliente text := coalesce(current_setting('app.cliente_purga', true), '');
+  v_prev_modo text := coalesce(current_setting('app.purga_modo', true), '');
+  v_tenant uuid;
+  v_conteos jsonb := '{}'::jsonb;
+  v_n bigint;
+  v_compras uuid[];
+  v_reglas uuid[];
+  v_propuestas uuid[];
+  v_cruces uuid[];
+BEGIN
+  IF v_tenant_txt IS NULL OR v_tenant_txt !~ v_uuid THEN
+    RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'cliente_purgar: sesion sin estudio';
+  END IF;
+  v_tenant := v_tenant_txt::uuid;
+  IF p_cliente IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.cliente_eliminacion e
+     WHERE e.tenant_id = v_tenant AND e.cliente_id = p_cliente AND e.cancelada_en IS NULL AND e.purgada_en IS NULL
+       AND e.purga_en <= now()
+  ) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'cliente_purgar: sin eliminacion vencida';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.cliente k WHERE k.tenant_id = v_tenant AND k.id = p_cliente AND k.archivado_at IS NULL) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'cliente_no_archivado';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.job_registro j WHERE j.tenant_id = v_tenant AND j.cliente_id = p_cliente AND j.estado = 'ejecutando') THEN
+    RETURN jsonb_build_object('estado', 'esperando', 'conteos', '{}'::jsonb);
+  END IF;
+
+  -- Padres de las hijas sin cliente_id, leídos ANTES de borrar: las hijas se borran por id (= ANY), así el plan no depende de
+  -- las estadísticas de la tabla (medido en T9: 20 000 compras con sus versiones, ~1 s).
+  v_compras := ARRAY(SELECT y.id FROM public.compra y WHERE y.tenant_id = v_tenant AND y.cliente_id = p_cliente);
+  v_reglas := ARRAY(SELECT y.id FROM public.regla_aprendida y WHERE y.tenant_id = v_tenant AND y.cliente_id = p_cliente);
+  v_propuestas := ARRAY(SELECT y.id FROM public.propuesta y WHERE y.tenant_id = v_tenant AND y.cliente_id = p_cliente);
+  v_cruces := ARRAY(SELECT y.id FROM public.venta_cruce y WHERE y.tenant_id = v_tenant AND y.cliente_id = p_cliente);
+
+  PERFORM pg_catalog.set_config('app.cliente_purga', p_cliente::text, true);
+  PERFORM pg_catalog.set_config('app.purga_modo', '', true);
+  DELETE FROM public.correo_envio_aviso x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('correo_envio_aviso', v_n);
+  DELETE FROM public.notificacion x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('notificacion', v_n);
+  DELETE FROM public.regla_aceptacion x WHERE x.tenant_id = v_tenant AND x.regla_id = ANY (v_reglas);
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('regla_aceptacion', v_n);
+  DELETE FROM public.regla_aplicacion x WHERE x.tenant_id = v_tenant AND x.regla_id = ANY (v_reglas);
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('regla_aplicacion', v_n);
+  DELETE FROM public.regla_confirmacion x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('regla_confirmacion', v_n);
+  DELETE FROM public.regla_candidata x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('regla_candidata', v_n);
+  DELETE FROM public.regla_importacion x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('regla_importacion', v_n);
+  DELETE FROM public.correccion_confirmacion x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('correccion_confirmacion', v_n);
+  DELETE FROM public.gnd_palabra_estudio x WHERE x.tenant_id = v_tenant AND x.compra_origen_id = ANY (v_compras);
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('gnd_palabra_estudio', v_n);
+  DELETE FROM public.compra_hallazgo x WHERE x.tenant_id = v_tenant AND x.compra_id = ANY (v_compras);
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('compra_hallazgo', v_n);
+  DELETE FROM public.compra_evaluacion x WHERE x.tenant_id = v_tenant AND x.compra_id = ANY (v_compras);
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('compra_evaluacion', v_n);
+  DELETE FROM public.compra_version x WHERE x.tenant_id = v_tenant AND x.compra_id = ANY (v_compras);
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('compra_version', v_n);
+  DELETE FROM public.compra x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('compra', v_n);
+  DELETE FROM public.documento_xml x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('documento_xml', v_n);
+  DELETE FROM public.documento_xml_obtencion x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('documento_xml_obtencion', v_n);
+  DELETE FROM public.regla_aprendida x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('regla_aprendida', v_n);
+  DELETE FROM public.venta_exclusion x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('venta_exclusion', v_n);
+  DELETE FROM public.venta x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('venta', v_n);
+  DELETE FROM public.propuesta_diferencia x WHERE x.tenant_id = v_tenant AND x.propuesta_id = ANY (v_propuestas);
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('propuesta_diferencia', v_n);
+  DELETE FROM public.propuesta x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('propuesta', v_n);
+  DELETE FROM public.compra_operacion x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('compra_operacion', v_n);
+  DELETE FROM public.compra_periodo x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('compra_periodo', v_n);
+  DELETE FROM public.venta_periodo x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('venta_periodo', v_n);
+  DELETE FROM public.venta_salto_justificado x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('venta_salto_justificado', v_n);
+  DELETE FROM public.archivo_generado x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('archivo_generado', v_n);
+  DELETE FROM public.declaracion_mensual x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('declaracion_mensual', v_n);
+  DELETE FROM public.prorrata_obtencion x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('prorrata_obtencion', v_n);
+  DELETE FROM public.prorrata_mes_manual x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('prorrata_mes_manual', v_n);
+  DELETE FROM public.prorrata_usada_manual x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('prorrata_usada_manual', v_n);
+  DELETE FROM public.venta_cruce_emitido x WHERE x.tenant_id = v_tenant AND x.cruce_id = ANY (v_cruces);
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('venta_cruce_emitido', v_n);
+  DELETE FROM public.venta_cruce x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('venta_cruce', v_n);
+  DELETE FROM public.buzon_atencion x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('buzon_atencion', v_n);
+  DELETE FROM public.buzon_adjunto x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('buzon_adjunto', v_n);
+  DELETE FROM public.buzon_mensaje x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('buzon_mensaje', v_n);
+  DELETE FROM public.buzon_estado_cliente x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('buzon_estado_cliente', v_n);
+  DELETE FROM public.gnd_cliente_categorias x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('gnd_cliente_categorias', v_n);
+  DELETE FROM public.asignacion x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('asignacion', v_n);
+  DELETE FROM public.credencial x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('credencial', v_n);
+  DELETE FROM public.job_registro x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('job_registro', v_n);
+  DELETE FROM public.cliente x WHERE x.tenant_id = v_tenant AND x.id = p_cliente;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_conteos := v_conteos || jsonb_build_object('cliente', v_n);
+
+  -- Anonimizar al final: alcanza también las filas que los triggers escribieron durante el borrado (asignacion.quitada,
+  -- cliente.eliminado, …).
+  PERFORM pg_catalog.set_config('app.purga_modo', 'cliente', true);
+  UPDATE public.auditoria a SET datos = '{"anonimizado": true}'::jsonb
+   WHERE a.tenant_id = v_tenant AND (a.cliente_id = p_cliente OR a.entidad_id = p_cliente);
+
+  PERFORM pg_catalog.set_config('app.cliente_purga', v_prev_cliente, true);
+  PERFORM pg_catalog.set_config('app.purga_modo', v_prev_modo, true);
+  RETURN jsonb_build_object('estado', 'purgada', 'conteos', v_conteos);
+END
+$$;--> statement-breakpoint
+ALTER FUNCTION interno.cliente_purgar(uuid) OWNER TO contapp_purgador;--> statement-breakpoint
+REVOKE ALL ON FUNCTION interno.cliente_purgar(uuid)
+  FROM PUBLIC, contapp_backend, contapp_worker, contapp_platform, contapp_app, contapp_auth, contapp_enumerador, contapp_registrador;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION interno.cliente_purgar(uuid) TO contapp_migrator;--> statement-breakpoint
+
+-- ---- interno.auditoria_retener (dueño contapp_purgador) -----------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION interno.auditoria_retener() RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_uuid CONSTANT text := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+  v_tenant_txt text := nullif(current_setting('app.tenant_id', true), '');
+  v_prev_cliente text := coalesce(current_setting('app.cliente_purga', true), '');
+  v_prev_modo text := coalesce(current_setting('app.purga_modo', true), '');
+  v_tenant uuid;
+  v_auditoria bigint;
+  v_descifrado bigint;
+BEGIN
+  IF v_tenant_txt IS NULL OR v_tenant_txt !~ v_uuid THEN
+    RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'auditoria_retener: sesion sin estudio';
+  END IF;
+  v_tenant := v_tenant_txt::uuid;
+  PERFORM pg_catalog.set_config('app.cliente_purga', '', true);
+  PERFORM pg_catalog.set_config('app.purga_modo', 'retencion', true);
+  DELETE FROM public.auditoria a WHERE a.tenant_id = v_tenant AND a.ocurrida_en < now() - interval '5 years';
+  GET DIAGNOSTICS v_auditoria = ROW_COUNT;
+  DELETE FROM public.auditoria_descifrado d WHERE d.tenant_id = v_tenant AND d.created_at < now() - interval '5 years';
+  GET DIAGNOSTICS v_descifrado = ROW_COUNT;
+  PERFORM pg_catalog.set_config('app.cliente_purga', v_prev_cliente, true);
+  PERFORM pg_catalog.set_config('app.purga_modo', v_prev_modo, true);
+  RETURN jsonb_build_object('auditoria', v_auditoria, 'descifrado', v_descifrado);
+END
+$$;--> statement-breakpoint
+ALTER FUNCTION interno.auditoria_retener() OWNER TO contapp_purgador;--> statement-breakpoint
+REVOKE ALL ON FUNCTION interno.auditoria_retener()
+  FROM PUBLIC, contapp_backend, contapp_worker, contapp_platform, contapp_app, contapp_auth, contapp_enumerador, contapp_registrador;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION interno.auditoria_retener() TO contapp_migrator;--> statement-breakpoint
+
+-- ---- cliente_eliminacion_solicitar (backend) --------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.cliente_eliminacion_solicitar(p_cliente uuid, p_ruc text)
+  RETURNS TABLE (solicitada_en timestamptz, purga_en timestamptz)
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+#variable_conflict use_column
+DECLARE
+  v_uuid CONSTANT text := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+  v_tenant_txt text := nullif(current_setting('app.tenant_id', true), '');
+  v_usuario_txt text := nullif(current_setting('app.user_id', true), '');
+  v_tenant uuid;
+  v_usuario uuid;
+  v_ruc text;
+  v_archivado timestamptz;
+  v_id uuid;
+  v_sol timestamptz;
+  v_pur timestamptz;
+  v_iso text;
+  v_duenos uuid[];
+BEGIN
+  IF v_tenant_txt IS NULL OR v_tenant_txt !~ v_uuid OR v_usuario_txt IS NULL OR v_usuario_txt !~ v_uuid THEN
+    RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'cliente_eliminacion: solo un Dueño activo del estudio';
+  END IF;
+  v_tenant := v_tenant_txt::uuid;
+  v_usuario := v_usuario_txt::uuid;
+  -- Dueño activo (la membresía queda bloqueada hasta el final: una desactivación concurrente espera).
+  PERFORM 1 FROM public.membresia m
+   WHERE m.tenant_id = v_tenant AND m.usuario_id = v_usuario AND m.rol = 'dueno' AND m.desactivada_en IS NULL
+   FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'cliente_eliminacion: solo un Dueño activo del estudio';
+  END IF;
+
+  SELECT k.ruc::text, k.archivado_at INTO v_ruc, v_archivado
+    FROM public.cliente k WHERE k.tenant_id = v_tenant AND k.id = p_cliente
+     FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'cliente_eliminacion: cliente no encontrado';
+  END IF;
+  IF v_archivado IS NULL THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'cliente_no_archivado';
+  END IF;
+  IF p_ruc IS NULL OR p_ruc !~ '^[0-9]{11}$' OR p_ruc IS DISTINCT FROM v_ruc THEN
+    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'ruc_no_coincide';
+  END IF;
+
+  SELECT e.solicitada_en, e.purga_en INTO v_sol, v_pur
+    FROM public.cliente_eliminacion e
+   WHERE e.tenant_id = v_tenant AND e.cliente_id = p_cliente AND e.cancelada_en IS NULL
+     FOR UPDATE;
+  IF FOUND THEN
+    RETURN QUERY SELECT v_sol, v_pur;
+    RETURN;
+  END IF;
+
+  v_sol := date_trunc('milliseconds', clock_timestamp());
+  v_pur := v_sol + interval '7 days';
+  INSERT INTO public.cliente_eliminacion (tenant_id, cliente_id, solicitada_en, solicitada_por, purga_en)
+  VALUES (v_tenant, p_cliente, v_sol, v_usuario, v_pur)
+  RETURNING id INTO v_id;
+
+  v_iso := to_char(v_pur AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+  PERFORM public.auditoria_registrar(v_tenant, 'cliente.eliminacion_solicitada', p_cliente, 'cliente', p_cliente,
+    jsonb_build_object('purgaEn', v_iso));
+  SELECT array_agg(m.usuario_id ORDER BY m.usuario_id) INTO v_duenos
+    FROM public.membresia m WHERE m.tenant_id = v_tenant AND m.rol = 'dueno' AND m.desactivada_en IS NULL;
+  PERFORM interno.notificar(v_tenant, v_duenos, 'cliente_eliminacion', p_cliente, NULL,
+    jsonb_build_object('fase', 'solicitada', 'purgaEn', v_iso), 'cliente_eliminacion:solicitada:' || v_id::text);
+  RETURN QUERY SELECT v_sol, v_pur;
+END
+$$;--> statement-breakpoint
+ALTER FUNCTION public.cliente_eliminacion_solicitar(uuid, text) OWNER TO contapp_migrator;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.cliente_eliminacion_solicitar(uuid, text)
+  FROM PUBLIC, contapp_backend, contapp_worker, contapp_platform, contapp_app, contapp_auth, contapp_enumerador, contapp_registrador,
+       contapp_purgador;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.cliente_eliminacion_solicitar(uuid, text) TO contapp_backend;--> statement-breakpoint
+
+-- ---- cliente_eliminacion_cancelar (backend) ---------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.cliente_eliminacion_cancelar(p_cliente uuid) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_uuid CONSTANT text := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+  v_tenant_txt text := nullif(current_setting('app.tenant_id', true), '');
+  v_usuario_txt text := nullif(current_setting('app.user_id', true), '');
+  v_tenant uuid;
+  v_usuario uuid;
+  v_id uuid;
+  v_pur timestamptz;
+  v_duenos uuid[];
+BEGIN
+  IF v_tenant_txt IS NULL OR v_tenant_txt !~ v_uuid OR v_usuario_txt IS NULL OR v_usuario_txt !~ v_uuid THEN
+    RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'cliente_eliminacion: solo un Dueño activo del estudio';
+  END IF;
+  v_tenant := v_tenant_txt::uuid;
+  v_usuario := v_usuario_txt::uuid;
+  PERFORM 1 FROM public.membresia m
+   WHERE m.tenant_id = v_tenant AND m.usuario_id = v_usuario AND m.rol = 'dueno' AND m.desactivada_en IS NULL
+   FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'cliente_eliminacion: solo un Dueño activo del estudio';
+  END IF;
+
+  PERFORM 1 FROM public.cliente k WHERE k.tenant_id = v_tenant AND k.id = p_cliente FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'cliente_eliminacion: cliente no encontrado';
+  END IF;
+
+  SELECT e.id, e.purga_en INTO v_id, v_pur
+    FROM public.cliente_eliminacion e
+   WHERE e.tenant_id = v_tenant AND e.cliente_id = p_cliente AND e.cancelada_en IS NULL AND e.purgada_en IS NULL
+     FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'eliminacion_inexistente';
+  END IF;
+  IF v_pur <= now() THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'eliminacion_vencida';
+  END IF;
+
+  UPDATE public.cliente_eliminacion e
+     SET cancelada_en = date_trunc('milliseconds', clock_timestamp()), cancelada_por = v_usuario
+   WHERE e.tenant_id = v_tenant AND e.id = v_id;
+  PERFORM public.auditoria_registrar(v_tenant, 'cliente.eliminacion_cancelada', p_cliente, 'cliente', p_cliente,
+    jsonb_build_object('purgaEn', to_char(v_pur AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')));
+  SELECT array_agg(m.usuario_id ORDER BY m.usuario_id) INTO v_duenos
+    FROM public.membresia m WHERE m.tenant_id = v_tenant AND m.rol = 'dueno' AND m.desactivada_en IS NULL;
+  PERFORM interno.notificar(v_tenant, v_duenos, 'cliente_eliminacion', p_cliente, NULL,
+    jsonb_build_object('fase', 'cancelada'), 'cliente_eliminacion:cancelada:' || v_id::text);
+END
+$$;--> statement-breakpoint
+ALTER FUNCTION public.cliente_eliminacion_cancelar(uuid) OWNER TO contapp_migrator;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.cliente_eliminacion_cancelar(uuid)
+  FROM PUBLIC, contapp_backend, contapp_worker, contapp_platform, contapp_app, contapp_auth, contapp_enumerador, contapp_registrador,
+       contapp_purgador;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.cliente_eliminacion_cancelar(uuid) TO contapp_backend;--> statement-breakpoint
+
+-- ---- cliente_eliminacion_purgar (worker) ------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.cliente_eliminacion_purgar(p_cliente uuid) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_uuid CONSTANT text := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+  v_tenant_txt text := nullif(current_setting('app.tenant_id', true), '');
+  v_prev_tenant text := coalesce(current_setting('app.tenant_id', true), '');
+  v_prev_usuario text := coalesce(current_setting('app.user_id', true), '');
+  v_prev_trabajo text := coalesce(current_setting('app.trabajo_id', true), '');
+  v_prev_cliente text := coalesce(current_setting('app.cliente_purga', true), '');
+  v_prev_modo text := coalesce(current_setting('app.purga_modo', true), '');
+  v_tenant uuid;
+  v_id uuid;
+  v_por uuid;
+  v_pur timestamptz;
+  v_purgada timestamptz;
+  v_ejecutando boolean;
+  v_r jsonb;
+  v_duenos uuid[];
+BEGIN
+  IF v_tenant_txt IS NULL OR v_tenant_txt !~ v_uuid THEN
+    RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'cliente_eliminacion_purgar: sesion sin estudio';
+  END IF;
+  v_tenant := v_tenant_txt::uuid;
+
+  -- 1. cliente (puede no existir ya: otra purga lo borró)
+  PERFORM 1 FROM public.cliente k WHERE k.tenant_id = v_tenant AND k.id = p_cliente FOR UPDATE;
+  -- 2. la solicitud pendiente
+  SELECT e.id, e.solicitada_por, e.purga_en, e.purgada_en INTO v_id, v_por, v_pur, v_purgada
+    FROM public.cliente_eliminacion e
+   WHERE e.tenant_id = v_tenant AND e.cliente_id = p_cliente AND e.cancelada_en IS NULL
+     FOR UPDATE;
+  IF NOT FOUND THEN
+    IF p_cliente IS NOT NULL AND EXISTS (
+      SELECT 1 FROM public.cliente_eliminacion e WHERE e.tenant_id = v_tenant AND e.cliente_id = p_cliente
+    ) THEN
+      RETURN jsonb_build_object('estado', 'cancelada', 'conteos', '{}'::jsonb);
+    END IF;
+    RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'cliente_eliminacion_purgar: sin solicitud';
+  END IF;
+  IF v_purgada IS NOT NULL THEN
+    RETURN jsonb_build_object('estado', 'ya_purgada', 'conteos', '{}'::jsonb);
+  END IF;
+  IF v_pur > now() THEN
+    RETURN jsonb_build_object('estado', 'no_vencida', 'conteos', '{}'::jsonb);
+  END IF;
+  -- 3. los trabajos del cliente (tras esperar su bloqueo se ve el estado confirmado)
+  SELECT coalesce(bool_or(j.estado = 'ejecutando'), false) INTO v_ejecutando
+    FROM (SELECT x.estado FROM public.job_registro x WHERE x.tenant_id = v_tenant AND x.cliente_id = p_cliente
+           ORDER BY x.id FOR UPDATE) j;
+  IF v_ejecutando THEN
+    RETURN jsonb_build_object('estado', 'esperando', 'conteos', '{}'::jsonb);
+  END IF;
+
+  -- 4. purga: actor = quien solicitó; sin trabajo (la auditoría no busca un trabajo que se está borrando)
+  PERFORM pg_catalog.set_config('app.user_id', v_por::text, true);
+  PERFORM pg_catalog.set_config('app.trabajo_id', '', true);
+  v_r := interno.cliente_purgar(p_cliente);
+  PERFORM pg_catalog.set_config('app.tenant_id', v_prev_tenant, true);
+  PERFORM pg_catalog.set_config('app.user_id', v_prev_usuario, true);
+  PERFORM pg_catalog.set_config('app.trabajo_id', v_prev_trabajo, true);
+  PERFORM pg_catalog.set_config('app.cliente_purga', v_prev_cliente, true);
+  PERFORM pg_catalog.set_config('app.purga_modo', v_prev_modo, true);
+  IF v_r ->> 'estado' IS DISTINCT FROM 'purgada' THEN
+    RETURN jsonb_build_object('estado', 'esperando', 'conteos', '{}'::jsonb);
+  END IF;
+
+  UPDATE public.cliente_eliminacion e SET purgada_en = date_trunc('milliseconds', clock_timestamp())
+   WHERE e.tenant_id = v_tenant AND e.id = v_id;
+  SELECT array_agg(m.usuario_id ORDER BY m.usuario_id) INTO v_duenos
+    FROM public.membresia m WHERE m.tenant_id = v_tenant AND m.rol = 'dueno' AND m.desactivada_en IS NULL;
+  PERFORM interno.notificar(v_tenant, v_duenos, 'cliente_eliminacion', NULL, NULL,
+    jsonb_build_object('fase', 'completada'), 'cliente_eliminacion:completada:' || v_id::text);
+  RETURN jsonb_build_object('estado', 'purgada', 'conteos', coalesce(v_r -> 'conteos', '{}'::jsonb));
+END
+$$;--> statement-breakpoint
+ALTER FUNCTION public.cliente_eliminacion_purgar(uuid) OWNER TO contapp_migrator;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.cliente_eliminacion_purgar(uuid)
+  FROM PUBLIC, contapp_backend, contapp_worker, contapp_platform, contapp_app, contapp_auth, contapp_enumerador, contapp_registrador,
+       contapp_purgador;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.cliente_eliminacion_purgar(uuid) TO contapp_worker;--> statement-breakpoint
+
+-- ---- cliente_eliminacion_archivos_purgados (worker) -------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.cliente_eliminacion_archivos_purgados(p_cliente uuid) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_uuid CONSTANT text := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+  v_tenant_txt text := nullif(current_setting('app.tenant_id', true), '');
+  v_tenant uuid;
+BEGIN
+  IF v_tenant_txt IS NULL OR v_tenant_txt !~ v_uuid THEN
+    RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'cliente_eliminacion_archivos_purgados: sesion sin estudio';
+  END IF;
+  v_tenant := v_tenant_txt::uuid;
+  IF p_cliente IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.cliente_eliminacion e WHERE e.tenant_id = v_tenant AND e.cliente_id = p_cliente
+  ) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'cliente_eliminacion_archivos_purgados: sin solicitud';
+  END IF;
+  UPDATE public.cliente_eliminacion e SET archivos_purgados_en = date_trunc('milliseconds', clock_timestamp())
+   WHERE e.tenant_id = v_tenant AND e.cliente_id = p_cliente AND e.cancelada_en IS NULL
+     AND e.purgada_en IS NOT NULL AND e.archivos_purgados_en IS NULL;
+END
+$$;--> statement-breakpoint
+ALTER FUNCTION public.cliente_eliminacion_archivos_purgados(uuid) OWNER TO contapp_migrator;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.cliente_eliminacion_archivos_purgados(uuid)
+  FROM PUBLIC, contapp_backend, contapp_worker, contapp_platform, contapp_app, contapp_auth, contapp_enumerador, contapp_registrador,
+       contapp_purgador;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.cliente_eliminacion_archivos_purgados(uuid) TO contapp_worker;--> statement-breakpoint
+
+-- ---- auditoria_retencion_purgar (worker) ------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.auditoria_retencion_purgar() RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_uuid CONSTANT text := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+  v_tenant_txt text := nullif(current_setting('app.tenant_id', true), '');
+  v_prev_cliente text := coalesce(current_setting('app.cliente_purga', true), '');
+  v_prev_modo text := coalesce(current_setting('app.purga_modo', true), '');
+  v_r jsonb;
+BEGIN
+  IF v_tenant_txt IS NULL OR v_tenant_txt !~ v_uuid THEN
+    RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'auditoria_retencion_purgar: sesion sin estudio';
+  END IF;
+  v_r := interno.auditoria_retener();
+  PERFORM pg_catalog.set_config('app.cliente_purga', v_prev_cliente, true);
+  PERFORM pg_catalog.set_config('app.purga_modo', v_prev_modo, true);
+  RETURN jsonb_build_object('auditoria', coalesce((v_r ->> 'auditoria')::bigint, 0),
+                            'descifrado', coalesce((v_r ->> 'descifrado')::bigint, 0));
+END
+$$;--> statement-breakpoint
+ALTER FUNCTION public.auditoria_retencion_purgar() OWNER TO contapp_migrator;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.auditoria_retencion_purgar()
+  FROM PUBLIC, contapp_backend, contapp_worker, contapp_platform, contapp_app, contapp_auth, contapp_enumerador, contapp_registrador,
+       contapp_purgador;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.auditoria_retencion_purgar() TO contapp_worker;

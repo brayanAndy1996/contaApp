@@ -6,6 +6,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { filtroAlcance, renderizar, type Alcance } from "../acceso/alcance";
 import { AccesoRepoError, type TxConsulta } from "../acceso/errores";
 import { cliente } from "../schema/clientes";
+import { aIso } from "./eliminacion";
 import { ClienteArchivadoError, RucDuplicadoError } from "./errores";
 import { condicionesFiltros, type FiltrosListado } from "./filtros";
 
@@ -171,7 +172,8 @@ const SELECCION: SQL = sql`select ${cliente.id} as id, ${cliente.ruc} as ruc, ${
        ${cliente.ventasMixtas} as ventas_mixtas, ${cliente.monedaHabitual} as moneda_habitual,
        ${cliente.archivadoAt} as archivado_at,
        r.usuario_id as responsable_id, u.nombre as responsable_nombre,
-       cr.sol as cred_sol, cr.sire_api as cred_sire_api
+       cr.sol as cred_sol, cr.sire_api as cred_sire_api,
+       el.solicitada_en as eliminacion_solicitada_en, el.purga_en as eliminacion_purga_en
   from cliente
   left join asignacion r on r.cliente_id = ${cliente.id} and r.tipo = ${"responsable"}
   left join usuario u on u.id = r.usuario_id
@@ -179,11 +181,25 @@ const SELECCION: SQL = sql`select ${cliente.id} as id, ${cliente.ruc} as ruc, ${
     select max(c2.estado) filter (where c2.tipo = ${"sol"}) as sol,
            max(c2.estado) filter (where c2.tipo = ${"sire_api"}) as sire_api
       from credencial c2 where c2.cliente_id = ${cliente.id}
-  ) cr on true`;
+  ) cr on true
+  left join lateral (
+    select e.solicitada_en, e.purga_en from cliente_eliminacion e
+     where e.tenant_id = ${cliente.tenantId} and e.cliente_id = ${cliente.id}
+       and e.cancelada_en is null and e.purgada_en is null
+  ) el on true`;
 
 type Fila = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 function aDto(f: Fila): ClienteDto {
+  const dto = aDtoBase(f);
+  // Spec 037: solo con una eliminación pendiente; la clave queda ausente (nunca null) si no la hay.
+  if (f.eliminacion_solicitada_en !== null && f.eliminacion_solicitada_en !== undefined) {
+    dto.eliminacion = { solicitadaEn: aIso(f.eliminacion_solicitada_en), purgaEn: aIso(f.eliminacion_purga_en) };
+  }
+  return dto;
+}
+
+function aDtoBase(f: Fila): ClienteDto {
   return {
     id: f.id,
     ruc: f.ruc,
