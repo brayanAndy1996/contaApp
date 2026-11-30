@@ -118,9 +118,9 @@ export interface DepsTrabajos {
   /** Almacenamiento de los XML (016) y de los ZIP generados (012b); por defecto el de `STORAGE` (se crea al primer uso). */
   storage?: StorageProvider;
   /**
-   * Puerto de purga de `cliente.purgar` (037); por defecto `crearStoragePurga(process.env)`, creado al primer uso. Con
-   * `STORAGE=mock` ese es un mock vacío distinto del que guardó los objetos (solo sirve a las pruebas): en producción
-   * no hay mock (`PERMITIR_ADAPTADORES_MOCK`) y se usa `STORAGE=local`.
+   * Puerto de purga de `cliente.purgar` (037). Debe ser el MISMO almacenamiento con el que se escribe (T15 H-4): si falta y
+   * se inyectó `storage`, se purga sobre ese (si no implementa `eliminarPrefijo`, la purga falla cerrada y no marca nada); si
+   * faltan ambos, `crearStoragePurga(process.env)`, creado al primer uso, que con el mismo `env` es el de `crearStorage`.
    */
   storagePurga?: StoragePurga;
   /** Puerto de `notificacion.enviar` (028); por defecto `consola` (imprime y no entrega). */
@@ -176,6 +176,21 @@ function storagePorDefecto(): StorageProvider {
 function storagePurgaPorDefecto(): StoragePurga {
   let real: StoragePurga | undefined;
   return { eliminarPrefijo: (prefijo) => (real ??= crearStoragePurga(process.env)).eliminarPrefijo(prefijo) };
+}
+
+/**
+ * Purga sobre el `storage` inyectado (el mismo que escribe). Si no implementa `StoragePurga`, cada llamada falla con
+ * `storage_sin_purga`: el procesador lo cuenta como pendiente y no marca el storage como purgado (falla cerrada).
+ */
+function storagePurgaDe(storage: StorageProvider): StoragePurga {
+  const purga = storage as StorageProvider & Partial<StoragePurga>;
+  if (typeof purga.eliminarPrefijo === "function") {
+    return { eliminarPrefijo: (prefijo) => (purga as StoragePurga).eliminarPrefijo(prefijo) };
+  }
+  return {
+    eliminarPrefijo: () =>
+      Promise.reject(Object.assign(new Error("El storage no admite purga"), { codigo: "storage_sin_purga" })),
+  };
 }
 
 class SinCredencialesSireError extends Error {
@@ -413,8 +428,10 @@ export async function iniciarTrabajos(
   });
 
   const sistema = crearColaSistema({ conexion, prefijo });
-  // 037: el storage de la purga se crea la primera vez que se usa (no al iniciar).
-  const storagePurga = deps.storagePurga ?? storagePurgaPorDefecto();
+  // 037: la purga va sobre el mismo storage que escribe (H-4); el por defecto se crea la primera vez que se usa (no al iniciar).
+  const storagePurga =
+    deps.storagePurga ??
+    (deps.storage === undefined ? storagePurgaPorDefecto() : storagePurgaDe(deps.storage));
   // 023 (D-5): un tick del programador del buzón; el dueño del candado es aleatorio por proceso.
   const duenoBuzon = randomUUID();
   const tickBuzon = programarBuzon({ db, dbCandado, redis, prefijo, logger, dueno: duenoBuzon });

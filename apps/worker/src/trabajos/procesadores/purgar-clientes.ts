@@ -9,8 +9,8 @@
 // Un fallo de un cliente (BD o storage) no detiene a los demás ni a la retención: la corrida diaria siguiente lo reintenta.
 // Los logs y el resultado llevan solo ids y conteos: nunca el mensaje de un error, un RUC, una razón social ni un prefijo.
 //
-// Storage: con `STORAGE=mock`, `crearStoragePurga(env)` devuelve un mock vacío distinto del que guardó los objetos (solo sirve a las
-// pruebas); en producción no hay mock (`PERMITIR_ADAPTADORES_MOCK` solo lo habilita de forma explícita) y se usa `STORAGE=local`.
+// Storage: el worker purga sobre el MISMO almacenamiento con el que escribe (`iniciarTrabajos`, T15 H-4); con `STORAGE=mock`,
+// `crearStorage(env)` y `crearStoragePurga(env)` comparten el mock del mismo `env`. En producción se usa `STORAGE=local`.
 import {
   ESTADOS_PURGA,
   destinatariosNuevos,
