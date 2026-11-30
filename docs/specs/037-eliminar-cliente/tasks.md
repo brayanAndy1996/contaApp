@@ -23,7 +23,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T15 | Ronda adversarial 1 (~15 pruebas) | adversario | opus | T10, T11, T12 ∥ T13, T14 | — | ✓ | [x] |
 | T16 | Corregir ronda 1 | backend / frontend | opus en SQL 0096; sonnet el resto | T15 | — | ✓ | [x] |
 | T17 | Ronda adversarial 2 (solo con hallazgos media/alta en T15) | adversario | opus | T16 | — | ✓ | [x] |
-| T18 | Corregir ronda 2 (si hubo T17) | backend / frontend | como T16 (0097) | T17 | — | ✓ | [ ] |
+| T18 | Corregir ronda 2 (si hubo T17) | backend / frontend | como T16 (0097) | T17 | — | ✓ | [x] |
 | T19 | Verificar CA-1..CA-12; coberturas de CI; `db:migrate` ×2 | tester | sonnet | T13, T14, T16 (T18) | — | — | [ ] |
 | T20 | Revisión final contra la spec | arquitecto | opus | T19 | — | — | [ ] |
 | T21 | Cierre: coberturas, `cierre.md`, `ESTADO.md`, commit y push único | devops | haiku | T20 | — | — | [ ] |
@@ -134,7 +134,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: ≤ 10 pruebas en `*-r2.adv.spec.ts` sobre lo corregido y su vecindad.
 - **Hecho cuando**: hallazgos listados; si no hay media/alta, no hay T18.
 
-## T18 · [ ] Corregir ronda 2 (como T16 · dep T17)
+## T18 · [x] Corregir ronda 2 (como T16 · dep T17)
 - **Contexto**: hallazgos de T17 y sus pruebas.
 - **Hacer**: corregir; SQL en `0097_cliente_eliminacion_r2.sql`.
 - **Hecho cuando**: pruebas de T17 verdes; suites tocadas verdes.
