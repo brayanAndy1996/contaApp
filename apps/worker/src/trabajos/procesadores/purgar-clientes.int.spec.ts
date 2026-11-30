@@ -175,9 +175,28 @@ describe("CA-5: el storage se borra después del commit, solo el del cliente, y 
     expect(await contar(admin, "cliente", A.id), "nada de A reaparece").toBe(0);
     expect(c2.de("cliente_purgado", T, A.id), "no se purga dos veces").toHaveLength(0);
 
-    const llamadas = s.llamadasDe(T).length;
-    await correr(s, capturar());
-    expect(s.llamadasDe(T)).toHaveLength(llamadas);
+    // 3.ª corrida (D-9, CA-13): sin purga de BD ni archivos nuevos; solo el barrido de seguridad de los 3 prefijos del cliente ya purgado.
+    const purgadaEn = fila?.purgada_en;
+    const archivosEn = fila?.archivos_purgados_en;
+    const auditoriaAntes = (await auditoriaDeCliente(T, A.id)).length;
+    const antes = s.llamadas.length;
+    const c3 = capturar();
+    await correr(s, c3);
+    fila = await filaEliminacion(admin, A.id);
+    expect(fila?.purgada_en, "la BD no se purga otra vez").toEqual(purgadaEn);
+    expect(fila?.archivos_purgados_en, "la marca de storage no se reescribe").toEqual(archivosEn);
+    expect(c3.de("cliente_purgado", T, A.id), "no se reinvoca la purga de BD").toHaveLength(0);
+    expect(c3.de("cliente_archivos_purgados", T, A.id), "sin archivos nuevos que marcar").toHaveLength(0);
+    expect(c3.de("cliente_archivos_pendientes", T, A.id)).toHaveLength(0);
+    expect((await auditoriaDeCliente(T, A.id)).length, "el barrido no escribe auditoría").toBe(auditoriaAntes);
+    expect(await contar(admin, "cliente", A.id), "nada de A reaparece").toBe(0);
+    const nuevas = s.llamadas.slice(antes).filter((p) => p.split("/")[1] === T);
+    expect(
+      [...nuevas].sort(),
+      "solo el barrido: exactamente los 3 prefijos de A, una vez cada uno, y ningún otro cliente del estudio",
+    ).toEqual(prefijosDe(T, A.id).sort());
+    expect(c3.de("cliente_barrido", T, A.id), "el barrido del cliente purgado queda registrado").toHaveLength(1);
+    expect(s.quedanDe(T, A.id)).toEqual([]);
   });
 
   it("una eliminación cancelada o aún en plazo no se purga aunque haya objetos", async () => {
