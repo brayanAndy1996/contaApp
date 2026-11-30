@@ -1,15 +1,33 @@
 // Spec 037 · T17 · ronda adversarial 2 (storage). Ataques sobre `LocalStorage.eliminarPrefijo` tras T16 (H-3: la carpeta del cliente se
 // mueve a `{raíz}/.purga/` y se vacía desde ahí). Los cambios del disco se fuerzan de forma determinista envolviendo `node:fs/promises`
-// (como purga-carrera.spec.ts). Cada rojo es un hallazgo (ver el informe de T17): no se debilita.
-//   R2-S1  carrera entre la reverificación del padre (`igualA(dirname(dir))`, un `realpath`) y el `rename`: el padre `{area}/{tenant}`
-//          cambiado por un enlace a una carpeta de fuera JUSTO antes del `rename`. El `rename` resuelve el enlace, mueve la carpeta
-//          homónima de fuera a `.purga/` y la purga la vacía: nunca debe borrarse nada fuera de la raíz.
+// (como purga-carrera.spec.ts). Cada rojo es un hallazgo (ver el informe de T17): no se debilita. R2-S1 es caracterización de H-5.
+//   R2-S1  (H-5, LÍMITE ACEPTADO, prueba de caracterización) carrera entre la reverificación del padre (`igualA(dirname(dir))`, un
+//          `realpath`) y el `rename`: el padre `{area}/{tenant}` cambiado por un enlace a una carpeta de fuera JUSTO antes del `rename`.
+//          El `rename` resuelve el enlace, mueve la carpeta homónima de fuera a `.purga/` y la purga la vacía. Ver «Límites aceptados»
+//          de docs/specs/037-eliminar-cliente/spec.md (decisión del usuario, 2026-11-29): Node no ofrece un `rename` que no siga
+//          enlaces en tramos intermedios (no hay renameat/openat con O_NOFOLLOW), así que no se corrige en código. Mitigación de
+//          despliegue: SOLO el usuario del worker puede escribir en STORAGE_DIR (raíz, `{area}`, `{tenant}`); quien no puede escribir
+//          ahí no puede cambiar el padre por un enlace. Esta prueba fija el comportamiento ACTUAL: si cambia (para bien o para mal),
+//          falla y obliga a actualizar la spec y esta prueba a la vez.
+//   R2-S1b los permisos que deja la implementación: `.purga/` sin bits para grupo/otros (0o700) y las carpetas `{area}/{tenant}` con
+//          el modo por defecto (0o777 & ~umask): la protección del padre depende del umask/permisos del despliegue.
 //   R2-S2  tres purgas del mismo prefijo a la vez (dos workers y un reintento) sobre ~300 objetos en carpetas anidadas: ninguna falla,
 //          no queda nada del prefijo ni en `.purga/`, y el cliente vecino queda intacto.
 //   R2-S3  escala (CPU, no reloj): 20.000 objetos en la carpeta del cliente y 20.000 restos de OTROS clientes en `.purga/`: las
 //          llamadas al sistema de archivos crecen con lo del cliente (O(1) por objeto) y ninguna toca una entrada ajena de `.purga/`.
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
@@ -59,8 +77,10 @@ const temporal = (p: string): string => {
   return d;
 };
 
-describe("R2-S1 · el padre cambiado por un enlace entre su reverificación y el rename", () => {
-  it("no mueve ni borra la carpeta homónima de fuera de la raíz", async () => {
+describe("R2-S1 · el padre cambiado por un enlace entre su reverificación y el rename (H-5, límite aceptado)", () => {
+  // Caracterización, no requisito: documenta el límite aceptado en «Límites aceptados» (spec 037). Mitigación real: solo el worker
+  // escribe en STORAGE_DIR. Si este comportamiento cambia sin actualizar la spec, esta prueba debe fallar.
+  it("con escritura en el disco, la carpeta homónima de fuera se mueve a .purga y se vacía; la del cliente queda en el padre original", async () => {
     const raiz = temporal("adv037-r2-raiz-");
     const fuera = temporal("adv037-r2-fuera-");
     const t = randomUUID();
@@ -73,18 +93,41 @@ describe("R2-S1 · el padre cambiado por un enlace entre su reverificación y el
     writeFileSync(join(fuera, c, "ajeno.xml"), "no-se-borra");
 
     const tenant = join(raiz, "xml", t);
+    let cambiado = false;
     g.antes.set("rename", (desde) => {
       if (desde !== dir) return;
       g.antes.delete("rename");
-      // Ya pasó `igualA(dirname(dir))`: el padre real era el esperado. Ahora se cambia por un enlace.
+      // Ya pasó `igualA(dirname(dir))`: el padre real era el esperado. Ahora se cambia por un enlace (requiere ESCRITURA en `xml/`).
       renameSync(tenant, `${tenant}.orig`);
       symlinkSync(fuera, tenant);
+      cambiado = true;
     });
 
     const s = new LocalStorage(raiz);
-    await s.eliminarPrefijo(`xml/${t}/${c}/`).catch(() => undefined);
-    expect(existsSync(join(fuera, c, "ajeno.xml")), "objeto de fuera de la raíz borrado por la purga").toBe(true);
-    expect(existsSync(join(fuera, c, "ajeno.xml")) ? readFileSync(join(fuera, c, "ajeno.xml"), "utf8") : "").toBe("no-se-borra");
+    // Comportamiento actual (H-5): la purga no detecta el cambio, termina sin error y cuenta el objeto de fuera.
+    await expect(s.eliminarPrefijo(`xml/${t}/${c}/`)).resolves.toBe(1);
+    expect(cambiado, "el gancho debe ejecutarse justo antes del rename de la carpeta del cliente").toBe(true);
+    expect(existsSync(join(fuera, c)), "H-5: la carpeta homónima de fuera de la raíz se movió a .purga").toBe(false);
+    expect(readdirSync(fuera), "H-5: fuera de la raíz solo desaparece la carpeta homónima").toEqual([]);
+    expect(readFileSync(join(`${tenant}.orig`, c, "a.xml"), "utf8"), "la carpeta real del cliente no se tocó").toBe("a");
+    expect(readdirSync(join(raiz, ".purga")), "lo movido se vació y no quedan restos").toEqual([]);
+  });
+});
+
+describe("R2-S1b · permisos: sin escritura en STORAGE_DIR no se puede cambiar el padre", () => {
+  it(".purga se crea sin permisos para grupo/otros y las carpetas {area}/{tenant} siguen el umask del proceso", async () => {
+    const raiz = temporal("adv037-r2-modo-");
+    const s = new LocalStorage(raiz);
+    const t = randomUUID();
+    const c = randomUUID();
+    await s.guardar(rutaXml(t, c, randomUUID()), Uint8Array.from([1]));
+    await s.eliminarPrefijo(`xml/${t}/${c}/`);
+    expect(statSync(join(raiz, ".purga")).mode & 0o077, ".purga accesible para grupo/otros").toBe(0);
+    // Caracterización: la implementación no fija el modo de `{area}` ni `{tenant}` (mkdir por defecto = 0o777 & ~umask). Que otros
+    // usuarios no puedan cambiar el padre por un enlace depende del umask y de los permisos de STORAGE_DIR en el despliegue.
+    const umask = process.umask();
+    expect(statSync(join(raiz, "xml")).mode & 0o777).toBe(0o777 & ~umask);
+    expect(statSync(join(raiz, "xml", t)).mode & 0o777).toBe(0o777 & ~umask);
   });
 });
 
