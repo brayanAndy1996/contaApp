@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ClienteDto } from "../../lib/clientes";
 import { reiniciarSesion } from "../../lib/sesion";
 import { MENSAJES_ACCESO, asentar, rutaSesion } from "../../pruebas/acceso";
 import { instalarFetchFalso, type Manejador } from "../../pruebas/soporte";
@@ -35,12 +36,12 @@ function montar(
     puedeCancelar = true,
     eliminacion = ELIMINACION,
     respuesta,
-    onCancelada = vi.fn(),
+    onCancelada = vi.fn<(cliente: ClienteDto) => void>(),
   }: {
     puedeCancelar?: boolean;
     eliminacion?: { solicitadaEn: string; purgaEn: string };
     respuesta?: Manejador;
-    onCancelada?: ReturnType<typeof vi.fn>;
+    onCancelada?: (cliente: ClienteDto) => void;
   } = {},
 ) {
   const f = instalarFetchFalso({ ...rutaSesion(), ...(respuesta ? { [RUTA]: respuesta } : {}) });
