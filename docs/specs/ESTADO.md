@@ -46,7 +46,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 034-lupa-ventas | C | hecha | — | Mergeada en `main` (24e62ba, PR #10). Sin migraciones (siguiente libre: 0089). CI verde con E2E (cobertura packages/* con 1 re-run por ruido de runner). Detalle: `034-*/cierre.md` |
 | 035-cruce-emitidos-sol | B | hecha | — | Mergeada en `main` junto con 033 y 036 (PR único). Migración 0089 (siguiente libre: 0095). E2E validado en el CI del PR. Detalle: `035-*/cierre.md` |
 | 036-superadmin-estudios | C | hecha | — | Mergeada en `main` junto con 035 y 033 (PR único). Migración 0094 (siguiente libre: 0095). Detalle: `036-*/cierre.md` |
-| 037-eliminar-cliente | A | aprobada | T16 | RF-038 + purga de auditoría. Aprobada 2026-11-29 (P-1 a P-7 recomendadas). T1–T15 hechas; ADV ronda 1: 4 hallazgos (1 media) en corrección. Migraciones 0095–0096. |
+| 037-eliminar-cliente | A | aprobada | T19 verificación → T20 revisión → T21 cierre | T1–T18 hechas; ADV 1 y 2 cerradas. Plazo de 7 días: confirmar con el Reglamento (la cifra de 10 días hábiles de la Ley 29733 no está verificada; el equipo debe confirmarla). Migraciones 0095–0097. |
 | 038-diseno-visual | C | hecha | — | Mergeada en `main` (d1cc8fd). Modo oscuro fuera (P-1). Detalle: `038-*/cierre.md` |
 | 039-actualizar-next | D | hecha | — | Decisión del usuario 2026-11-17. `next` → 16.4.5 (GHSA-mfr8-8qww-v76h). CI verde con E2E. Detalle: `039-*/cierre.md` |
 | 040-avisos-dependencias | C | hecha | — | Decisión del usuario 2026-11-17. `pnpm audit --prod` de 6 avisos a 0. CI verde con E2E. Detalle: `040-*/cierre.md` |
@@ -57,10 +57,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 
 Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 
-- [037] H-1 · media · `0095_cliente_eliminacion.sql:514-687` — la purga deja el RUC del cliente en la caché `gnd_ciiu` (persona natural: lleva su DNI). En corrección (T16, migración 0096).
-- [037] H-2 · baja · `tests/aislamiento/cliente-purga-soporte.ts:211-236` — el inventario D-6 no ve columnas `uuid[]` ni tablas que identifican al cliente por RUC. En corrección (T16).
-- [037] H-3 · baja · `packages/storage/src/local.ts:130-158` — carrera de enlace simbólico entre la comprobación y el borrado en `eliminarPrefijo`. En corrección (T16).
-- [037] H-4 · baja · `packages/storage/src/index.ts:59-61` y `apps/worker/src/trabajos/iniciar.ts:167-178` — el worker escribe y purga con dos instancias de storage: con `STORAGE=mock` marca los archivos como purgados sin borrar. En corrección (T16).
+- [037] H-5 · baja · `packages/storage/src/local.ts` — la purga del storage local no es atómica entre comprobar el padre y el rename. Requisito de despliegue: solo el worker escribe en `STORAGE_DIR`, con umask 077. Prueba de caracterización R2-S1 (verde): `packages/storage/src/purga-r2.adv.spec.ts`. Aceptado por el usuario y documentado en «Límites aceptados» de la spec.
 
 ## Decisiones pendientes del usuario
 
@@ -164,3 +161,4 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [pruebas] `compras-existentes-022.spec.ts` CA-7 mide razón de tiempos de reloj, no de CPU; falló a la primera en los PR #10 y #11 bajo cobertura de packages/db → `033-*/cierre.md`
 - [035] El mock de SOL repite la clave normalizada B001-291/B001-00000291: la lista del cruce puede mostrar una fila duplicada → `035-*/cierre.md`
 - [033] El historial del catálogo muestra claves crudas en snake_case (`razon_social`) → `033-*/cierre.md`
+- [037] Rendimiento: `gnd_ciiu_guardar` busca en `compra.doc_numero` (sin índice) cuando el estudio tiene eliminaciones y el RUC no está en caché. Proponer índice `compra(tenant_id, doc_numero)` si hace falta; no urgente.
