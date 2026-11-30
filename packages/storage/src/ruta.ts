@@ -39,3 +39,19 @@ export function rutaBuzon(tenantId: string, clienteId: string, uuid: string, ext
   if (typeof ext !== "string" || !RE_EXT_BUZON.test(ext)) throw new RutaStorageError();
   return `buzon/${tenantId}/${clienteId}/${uuid}.${ext}`;
 }
+
+const RE_PREFIJO_CLIENTE = new RegExp(`^(?:archivos|xml|buzon)/${UUID}/${UUID}/$`);
+
+/** Valida un prefijo de purga `{archivos|xml|buzon}/{uuid}/{uuid}/` y lo devuelve; si no, `RutaStorageError` (sin el valor). */
+export function validarPrefijoCliente(prefijo: string): string {
+  if (typeof prefijo !== "string" || !RE_PREFIJO_CLIENTE.test(prefijo)) throw new RutaStorageError();
+  return prefijo;
+}
+
+/** Los 3 prefijos de un cliente: `archivos|xml|buzon/{tenant}/{cliente}/`. Ambas partes deben ser uuid (minúsculas). */
+export function prefijosCliente(tenantId: string, clienteId: string): string[] {
+  for (const parte of [tenantId, clienteId]) {
+    if (typeof parte !== "string" || !RE_UUID.test(parte)) throw new RutaStorageError();
+  }
+  return ["archivos", "xml", "buzon"].map((area) => `${area}/${tenantId}/${clienteId}/`);
+}

@@ -198,8 +198,11 @@ describe("0040 · RLS ENABLE + FORCE, dueno y grants exactos (CA-9, D3)", () => 
   });
 
   it("grants de tabla exactos: backend solo SELECT; worker SELECT e INSERT; nadie mas (ni PUBLIC, app, platform, auth)", async () => {
+    // Ajuste de 037 (T2, aprobado por el usuario 2026-11-29): contapp_purgador SELECT y DELETE (purga del cliente; el trigger solo le deja
+    // borrar las filas del cliente fijado).
     expect(await grantsTabla(admin, "archivo_generado")).toEqual({
       contapp_backend: ["SELECT"],
+      contapp_purgador: ["DELETE", "SELECT"],
       contapp_worker: ["INSERT", "SELECT"],
     });
   });

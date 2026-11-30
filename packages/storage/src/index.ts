@@ -3,8 +3,10 @@ import { ConfiguracionStorageError } from "./errores.js";
 import { LocalStorage } from "./local.js";
 import { MockStorage } from "./mock.js";
 import type { StorageProvider } from "./puerto.js";
+import type { StoragePurga } from "./purga.js";
 
 export type { StorageProvider } from "./puerto.js";
+export type { StoragePurga } from "./purga.js";
 export {
   ArchivoAlteradoError,
   ArchivoNoEncontradoError,
@@ -12,7 +14,7 @@ export {
   RutaStorageError,
   StorageIOError,
 } from "./errores.js";
-export { rutaArchivo, rutaBuzon, rutaXml, validarRuta } from "./ruta.js";
+export { rutaArchivo, rutaBuzon, rutaXml, validarRuta, prefijosCliente } from "./ruta.js";
 export { leerVerificado, sha256Hex } from "./hash.js";
 export { MockStorage } from "./mock.js";
 export { LocalStorage } from "./local.js";
@@ -25,7 +27,13 @@ export interface LoggerStorage {
 type Entorno = Record<string, string | undefined>;
 
 /**
- * Crea el almacenamiento del entorno: `STORAGE=mock|local` (ausente = `mock`), raíz `STORAGE_DIR` (por defecto
+ * Un solo `MockStorage` por objeto de entorno (T15 H-4): `crearStorage(env)` y `crearStoragePurga(env)` con el MISMO `env` comparten
+ * el almacén en memoria, así la purga borra lo que se guardó (con `local` el disco ya es el mismo). `WeakMap`: no retiene el entorno.
+ */
+const mocks = new WeakMap<Entorno, MockStorage>();
+
+/**
+ * Crea el almacenamiento del entorno: `STORAGE=mock|local` (ausente = `mock`, uno por objeto `env`), raíz `STORAGE_DIR` (por defecto
  * `./storage`). Con `NODE_ENV=production` y `mock` falla salvo `PERMITIR_ADAPTADORES_MOCK=1` (entonces avisa).
  * Los errores nombran la variable y nunca imprimen su valor.
  */
@@ -47,5 +55,18 @@ export function crearStorage(env: Entorno, logger?: LoggerStorage): StorageProvi
     }
     logger?.warn("STORAGE en mock en producción (PERMITIR_ADAPTADORES_MOCK=1)");
   }
-  return new MockStorage();
+  let mock = mocks.get(env);
+  if (mock === undefined) {
+    mock = new MockStorage();
+    mocks.set(env, mock);
+  }
+  return mock;
+}
+
+/**
+ * Puerto de purga del entorno (spec 037): misma elección y mismas guardas que `crearStorage` (`STORAGE`, `STORAGE_DIR`).
+ * Con `STORAGE=mock` es el MISMO `MockStorage` que devuelve `crearStorage` con ese objeto de entorno; en producción se usa `local`.
+ */
+export function crearStoragePurga(env: Entorno, logger?: LoggerStorage): StoragePurga {
+  return crearStorage(env, logger) as StorageProvider & StoragePurga;
 }

@@ -14,6 +14,8 @@ import {
   DatosFiscales,
   DatosFiscalesLectura,
 } from "../../../../components/datos-fiscales";
+import { BannerEliminacion } from "../../../../components/clientes/banner-eliminacion";
+import { EliminarCliente } from "../../../../components/clientes/eliminar-cliente";
 import { RevisarBuzon } from "../../../../components/buzon/revisar-buzon";
 import { CredencialesCliente } from "../../../../components/credenciales-cliente";
 import { UsoPlan } from "../../../../components/uso-plan";
@@ -218,6 +220,8 @@ function DetalleCliente() {
   const [ocupadoAccion, setOcupadoAccion] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [mostrarUso, setMostrarUso] = useState(false);
+  // Spec 037: eliminar y cancelar la eliminación son solo del Dueño (rol de sistema) con `clientes.archivar`.
+  const [esDueno, setEsDueno] = useState(false);
 
   const recargarAsignaciones = useCallback(async () => {
     const r = await api<Asignacion[]>(`/clientes/${clienteId}/asignaciones`);
@@ -235,6 +239,7 @@ function DetalleCliente() {
         setCargado(true);
         return;
       }
+      setEsDueno(yo.rol === "dueno");
       if (!tiene(yo, "clientes.ver")) {
         setError(MENSAJES.sinPermiso);
         setCargado(true);
@@ -268,6 +273,8 @@ function DetalleCliente() {
   }, [clienteId, recargarAsignaciones]);
 
   const archivado = cliente?.archivado === true;
+  const eliminacion = cliente?.eliminacion;
+  const puedeEliminar = esDueno && puedeArchivar === true;
   const editable = cliente !== null && !archivado && puedeEditar === true;
 
   const hayOtroResponsable = asignaciones.some(
@@ -430,7 +437,23 @@ function DetalleCliente() {
           {MENSAJES_DETALLE.clienteArchivado}
         </Alert>
       )}
-      {cliente && puedeArchivar === true && (
+      {cliente && eliminacion && (
+        <BannerEliminacion
+          clienteId={cliente.id}
+          eliminacion={eliminacion}
+          puedeCancelar={puedeEliminar}
+          onCancelada={(c) =>
+            setCliente((previo) => {
+              // El DELETE devuelve el cliente ya sin `eliminacion`: se funde con lo cargado y se quita la pendiente.
+              if (!previo) return c;
+              const resto: ClienteDto = { ...previo, ...c };
+              delete resto.eliminacion;
+              return resto;
+            })
+          }
+        />
+      )}
+      {cliente && puedeArchivar === true && !eliminacion && (
         <div className="flex w-full max-w-xl flex-col gap-3">
           <Button
             type="button"
@@ -441,6 +464,12 @@ function DetalleCliente() {
           >
             {archivado ? "Reactivar" : "Archivar"}
           </Button>
+          {archivado && puedeEliminar && (
+            <EliminarCliente
+              cliente={{ id: cliente.id, ruc: cliente.ruc, razonSocial: cliente.razonSocial }}
+              onSolicitada={(e) => setCliente({ ...cliente, eliminacion: e })}
+            />
+          )}
           {errorAccion && (
             <Alert tono="error" role="alert">
               {errorAccion}

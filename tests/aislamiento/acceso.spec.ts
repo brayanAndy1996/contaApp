@@ -168,7 +168,9 @@ describe("privilegios exactos por rol (CA-13)", () => {
       [`public.${t}`],
     );
     // Ajuste de 008 (T3): asignacion tambien lista a contapp_worker (SELECT, D17).
-    const esperado = t === "invitacion" ? ["contapp_auth", "contapp_backend"] : ["contapp_backend", "contapp_worker"];
+    // Ajuste de 037 (T2, aprobado por el usuario 2026-11-29): y a contapp_purgador (SELECT y DELETE, purga del cliente).
+    const esperado =
+      t === "invitacion" ? ["contapp_auth", "contapp_backend"] : ["contapp_backend", "contapp_purgador", "contapp_worker"];
     expect(r.map((x) => x.quien)).toEqual(esperado);
   });
 

@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { lstat, mkdir, open, realpath, rename, unlink } from "node:fs/promises";
+import { lstat, mkdir, open, readdir, realpath, rename, rmdir, unlink } from "node:fs/promises";
 import { basename, dirname, join, sep } from "node:path";
 import { ArchivoNoEncontradoError, RutaStorageError, StorageIOError } from "./errores.js";
 import type { StorageProvider } from "./puerto.js";
-import { validarRuta } from "./ruta.js";
+import type { StoragePurga } from "./purga.js";
+import { validarPrefijoCliente, validarRuta } from "./ruta.js";
 
 function codigoFs(e: unknown): string | undefined {
   return typeof e === "object" && e !== null && "code" in e
@@ -11,8 +12,19 @@ function codigoFs(e: unknown): string | undefined {
     : undefined;
 }
 
+/** Carpeta de la raíz donde la purga mueve la del cliente antes de vaciarla (nunca es una ruta válida de objeto). */
+const CARPETA_PURGA = ".purga";
+
 const AUSENTE = new Set(["ENOENT", "ENOTDIR"]);
 const esAusente = (e: unknown): boolean => AUSENTE.has(codigoFs(e) ?? "");
+
+/** El resultado de `p`, o `null` si lo que se buscaba ya no existe (otro proceso lo borró); cualquier otro error pasa. */
+function siExiste<T>(p: Promise<T>): Promise<T | null> {
+  return p.catch((e: unknown) => {
+    if (esAusente(e)) return null;
+    throw e;
+  });
+}
 
 /** Los errores propios pasan; cualquier otro (del sistema, con rutas en el mensaje) se reemplaza por uno fijo. */
 function sanear(e: unknown): Error {
@@ -31,7 +43,7 @@ function sanear(e: unknown): Error {
  * `realpath` en cada acceso: una ruta cuya resolución real sale de la raíz (enlace simbólico) se rechaza.
  * Ningún error incluye rutas ni contenido.
  */
-export class LocalStorage implements StorageProvider {
+export class LocalStorage implements StorageProvider, StoragePurga {
   constructor(readonly raiz: string = "./storage") {}
 
   async guardar(ruta: string, bytes: Uint8Array): Promise<void> {
@@ -108,6 +120,101 @@ export class LocalStorage implements StorageProvider {
     } catch (e) {
       throw sanear(e);
     }
+  }
+
+  /**
+   * Borra todo bajo `{area}/{tenant}/{cliente}/` sin seguir enlaces simbólicos (D-4). Cada tramo del prefijo se comprueba con
+   * `lstat` y un enlace nunca se atraviesa. Contra la carrera entre la comprobación y el uso (T15 H-3), la carpeta del cliente se
+   * MUEVE primero (`rename`, atómico, mueve el enlace y no su destino) a un nombre único dentro de `{raíz}/.purga/` y se vacía desde
+   * ahí: cada entrada se mira con `lstat`, antes de leer una carpeta y de cada `unlink` se reverifica que su ruta real sigue siendo
+   * la esperada (dentro de la raíz) y los enlaces se quitan como enlace, nunca su destino. Lo que un corte deje en `.purga/` de ese
+   * mismo prefijo se borra en la llamada siguiente (la purga reintenta hasta terminar).
+   */
+  async eliminarPrefijo(prefijo: string): Promise<number> {
+    try {
+      validarPrefijoCliente(prefijo);
+      const base = await siExiste(realpath(this.raiz));
+      if (base === null) return 0;
+      const partes = prefijo.split("/").filter((p) => p !== "");
+      let dir = base;
+      let existe = true;
+      for (const parte of partes) {
+        dir = join(dir, parte);
+        const st = await siExiste(lstat(dir));
+        if (st === null) {
+          existe = false;
+          break;
+        }
+        if (st.isSymbolicLink() || !st.isDirectory()) throw new RutaStorageError();
+      }
+      const nombre = `${partes.join(".")}.`;
+      const purga = join(base, CARPETA_PURGA);
+      if (existe) {
+        await mkdir(purga, { mode: 0o700 }).catch((e: unknown) => {
+          if (codigoFs(e) !== "EEXIST") throw e;
+        });
+      }
+      const st = await siExiste(lstat(purga));
+      if (st === null) return 0;
+      if (st.isSymbolicLink() || !st.isDirectory()) throw new RutaStorageError();
+      if (existe) {
+        // El padre ({area}/{tenant}) debe seguir siendo el verificado: si alguien lo cambió por un enlace, el rename movería algo de fuera.
+        await this.igualA(dirname(dir));
+        await siExiste(rename(dir, join(purga, `${nombre}${randomUUID()}`)));
+      }
+      let n = 0;
+      let enlace = false;
+      for (const entrada of (await siExiste(readdir(purga))) ?? []) {
+        if (!entrada.startsWith(nombre)) continue;
+        const ruta = join(purga, entrada);
+        const e = await siExiste(lstat(ruta));
+        if (e?.isDirectory() === true) {
+          n += await this.vaciar(ruta);
+          await rmdir(ruta).catch(() => undefined);
+        } else if (e !== null) {
+          // La carpeta del cliente se cambió por un enlace antes del rename: se quita el enlace (nunca su destino) y es error.
+          await this.quitar(purga, ruta);
+          enlace = true;
+        }
+      }
+      if (enlace) throw new RutaStorageError();
+      return n;
+    } catch (e) {
+      throw sanear(e);
+    }
+  }
+
+  /**
+   * Borra el contenido de `dir` (carpeta real bajo `.purga/`, ya movida fuera del prefijo). Cada entrada se mira con `lstat`: las
+   * carpetas reales se vacían y se quitan; todo lo demás (archivos y enlaces) se quita con `unlink`, que nunca sigue el enlace.
+   */
+  private async vaciar(dir: string): Promise<number> {
+    let n = 0;
+    await this.igualA(dir);
+    for (const nombre of (await siExiste(readdir(dir))) ?? []) {
+      const ruta = join(dir, nombre);
+      const st = await siExiste(lstat(ruta));
+      if (st?.isDirectory() === true) {
+        n += await this.vaciar(ruta);
+        await rmdir(ruta).catch(() => undefined);
+      } else if (st !== null) {
+        await this.quitar(dir, ruta);
+        n += 1;
+      }
+    }
+    return n;
+  }
+
+  /** `unlink` de `ruta` tras reverificar que su carpeta sigue siendo `dir` (sin enlaces en el camino); ausente no es error. */
+  private async quitar(dir: string, ruta: string): Promise<void> {
+    await this.igualA(dir);
+    await siExiste(unlink(ruta));
+  }
+
+  /** La ruta real de `dir` es exactamente `dir` (ningún tramo se cambió por un enlace); si ya no existe, no hay nada que tocar. */
+  private async igualA(dir: string): Promise<void> {
+    const real = await siExiste(realpath(dir));
+    if (real !== null && real !== dir) throw new RutaStorageError();
   }
 
   private async baseExistente(): Promise<string> {

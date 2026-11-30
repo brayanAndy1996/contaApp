@@ -63,14 +63,18 @@ const SIN_CAMBIO = [
   "interno.membresia_via",
   "public.auditoria_capturar_invitacion",
   "public.auditoria_capturar_membresia",
+  // 037: eliminacion de cliente; deciden solo por «Dueño fijo» (m.rol = 'dueno'), igual que las registro_*.
+  "public.cliente_eliminacion_cancelar",
+  "public.cliente_eliminacion_purgar",
+  "public.cliente_eliminacion_solicitar",
   "public.correo_destinatario",
   "public.membresia_ultimo_dueno",
 ];
 const CONOCIDAS = [...RESUELVEN, ...EXPLICITAS_U10, ...SIN_CAMBIO].filter((v, i, a) => a.indexOf(v) === i).sort();
 
 describe("inventario cerrado de funciones que mencionan `rol` (plan.md#riesgos)", () => {
-  it("las clases del inventario no se pisan mas que donde se espera y suman 19 funciones conocidas", () => {
-    expect(CONOCIDAS).toHaveLength(19);
+  it("las clases del inventario no se pisan mas que donde se espera y suman 22 funciones conocidas", () => {
+    expect(CONOCIDAS).toHaveLength(22);
     expect(RESUELVEN.filter((f) => EXPLICITAS_U10.includes(f))).toEqual([]);
     expect(SIN_CAMBIO.filter((f) => EXPLICITAS_U10.includes(f) || RESUELVEN.includes(f))).toEqual([]);
   });

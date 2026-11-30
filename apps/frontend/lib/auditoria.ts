@@ -12,6 +12,7 @@ import { api, type RespuestaApi } from "./api";
 import { ETIQUETA_ROL } from "./acceso";
 import { MENSAJES_APRENDIZAJE } from "./aprendizaje";
 import { etiquetaAutor } from "./autor";
+import { fechaCorta } from "./fechas";
 
 // Consulta de auditoría (spec 017, P-2; CA-12, CA-14): lista paginada por fecha, sin filtros. Todo lo que llega se
 // valida con `shared`; aquí solo se arma el texto en español. La acción desconocida no llega (el esquema es un enum
@@ -96,7 +97,9 @@ const ACCIONES: Record<AccionAuditoria, string> = {
   "cliente.editado": "Editó un cliente",
   "cliente.archivado": "Archivó un cliente",
   "cliente.reactivado": "Reactivó un cliente",
-  "cliente.eliminado": "Eliminó un cliente",
+  "cliente.eliminacion_solicitada": "Solicitó eliminar un cliente",
+  "cliente.eliminacion_cancelada": "Canceló la eliminación de un cliente",
+  "cliente.eliminado": "Cliente eliminado",
   "credencial.guardada": "Guardó una credencial",
   "credencial.verificada": "Verificó una credencial",
   "credencial.invalidada": "Marcó una credencial como inválida",
@@ -294,6 +297,14 @@ function lineasCambiosCliente(datos: Record<string, unknown>): string[] {
   });
 }
 
+const ISO_INSTANTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+
+/** Día de Lima de un instante ISO válido; `null` si no es una fecha ISO (nunca «Invalid Date» ni el texto crudo). */
+function fechaPurga(v: unknown): string | null {
+  if (typeof v !== "string" || !ISO_INSTANTE.test(v) || Number.isNaN(Date.parse(v))) return null;
+  return fechaCorta(v);
+}
+
 /** Rótulo del usuario afectado según el tipo de acción (P-4b). */
 function rotuloObjetivo(accion: string): string | null {
   if (accion.startsWith("miembro.")) return "Miembro";
@@ -326,6 +337,18 @@ export function lineasDetalle(fila: FilaDetalle): string[] {
   }
 
   if (accion === "cliente.editado") lineas.push(...lineasCambiosCliente(datos));
+
+  // Spec 037: la fecha de la purga, solo si es un instante ISO legible. La marca interna `anonimizado` nunca se muestra.
+  if (accion === "cliente.eliminacion_solicitada" || accion === "cliente.eliminacion_cancelada") {
+    const purga = fechaPurga(datos.purgaEn);
+    if (purga) {
+      lineas.push(
+        accion === "cliente.eliminacion_solicitada"
+          ? `Se eliminará el ${purga}`
+          : `Estaba programada para el ${purga}`,
+      );
+    }
+  }
 
   const simple = (v: unknown): v is string | number | boolean =>
     typeof v === "string" || typeof v === "number" || typeof v === "boolean";

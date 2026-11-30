@@ -214,6 +214,18 @@ export {
 } from "./clientes/repositorio";
 export type { DatosCliente, FiltrosListado } from "./clientes/repositorio";
 export { ClienteArchivadoError, RucDuplicadoError } from "./clientes/errores";
+// Spec 037: eliminación definitiva de clientes (backend) y purga diaria con retención de auditoría (worker).
+export { EliminacionError, cancelarEliminacion, solicitarEliminacion } from "./clientes/eliminacion";
+export type { MotivoEliminacion } from "./clientes/eliminacion";
+export {
+  ESTADOS_PURGA,
+  barridosPendientes,
+  eliminacionesPendientes,
+  marcarArchivosPurgados,
+  purgarCliente,
+  retenerAuditoria,
+} from "./clientes/purga";
+export type { EliminacionPendiente, EstadoPurga, ResultadoPurga } from "./clientes/purga";
 // Spec 013: propuestas (encabezado inmutable de cada descarga o importación, común a ventas y compras) y ventas (todas
 // con la `tx` de withTenant como primer argumento).
 export {

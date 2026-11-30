@@ -66,8 +66,11 @@ describe("catalogo de 002: auditoria, notificacion y plan_aviso (D-13)", () => {
   });
 
   it("auditoria tiene una sola politica, FOR SELECT, por app.tenant_id; ninguna FOR ALL/INSERT/UPDATE/DELETE", async () => {
+    // Ajuste de 037 (T2, aprobado por el usuario 2026-11-29): las politicas `TO contapp_purgador` (anonimizar y retencion) las comprueba
+    // cliente-purga-roles.spec.ts; aqui, las de la app.
     const pols = await adm(
-      `select policyname, cmd, qual, with_check from pg_policies where schemaname = 'public' and tablename = 'auditoria'`,
+      `select policyname, cmd, qual, with_check from pg_policies where schemaname = 'public' and tablename = 'auditoria'
+          and not ('contapp_purgador' = any(roles))`,
     );
     expect(pols).toHaveLength(1);
     expect(pols[0]).toMatchObject({ cmd: "SELECT", with_check: null });
@@ -75,7 +78,11 @@ describe("catalogo de 002: auditoria, notificacion y plan_aviso (D-13)", () => {
   });
 
   it("notificacion tiene politicas SELECT y UPDATE (por tenant y usuario), ninguna FOR ALL, INSERT ni DELETE", async () => {
-    const pols = await adm(`select cmd, qual from pg_policies where schemaname = 'public' and tablename = 'notificacion'`);
+    // Ajuste de 037 (T2, aprobado por el usuario 2026-11-29): sin las politicas `TO contapp_purgador` (cliente-purga-roles.spec.ts).
+    const pols = await adm(
+      `select cmd, qual from pg_policies where schemaname = 'public' and tablename = 'notificacion'
+          and not ('contapp_purgador' = any(roles))`,
+    );
     expect(pols.map((p) => p.cmd).sort()).toEqual(["SELECT", "UPDATE"]);
     for (const p of pols) {
       expect(p.qual).toContain("app.tenant_id");

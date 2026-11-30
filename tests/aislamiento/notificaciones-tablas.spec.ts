@@ -246,8 +246,10 @@ describe("RLS forzada en las dos tablas (D-13)", () => {
   });
 
   it("notificacion: sus politicas SELECT y UPDATE exigen estudio y usuario del contexto", async () => {
+    // Ajuste de 037 (T2, aprobado por el usuario 2026-11-29): sin las politicas `TO contapp_purgador` (cliente-purga-roles.spec.ts).
     const r = await admin.query(
-      "select cmd, qual from pg_policies where schemaname = 'public' and tablename = 'notificacion' order by cmd",
+      `select cmd, qual from pg_policies where schemaname = 'public' and tablename = 'notificacion'
+          and not ('contapp_purgador' = any(roles)) order by cmd`,
     );
     const cmds = r.rows.map((x) => x.cmd);
     expect(cmds).toContain("SELECT");

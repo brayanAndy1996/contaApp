@@ -7,6 +7,7 @@ import type { ContappDb } from "@contapp/db";
 import { PREFIJO_POR_DEFECTO } from "@contapp/queue";
 import { crearStorage, type StorageProvider } from "@contapp/storage";
 import { AppModule } from "./app.module.js";
+import { EnEliminacionInterceptor } from "./comun/en-eliminacion.interceptor.js";
 import { FiltroErrores } from "./comun/filtro-errores.js";
 import { leerEntorno, type EnvCrudo } from "./config/entorno.js";
 import { ColaCorreo } from "./infra/correo/cola.js";
@@ -184,6 +185,8 @@ export async function crearApp(o: OpcionesApp = {}): Promise<INestApplication> {
     new PermisoGuard(reflector, db, app.get(AuthService)),
     new ClienteScopeGuard(reflector, db),
   );
+  // 037: el 409 `cliente_archivado` de un cliente con eliminación pendiente sale como `cliente_en_eliminacion`.
+  app.useGlobalInterceptors(new EnEliminacionInterceptor(db));
   app.useGlobalFilters(new FiltroErrores());
 
   await app.init();

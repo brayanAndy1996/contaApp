@@ -260,8 +260,10 @@ describe("0039 · venta_exclusion: columnas, llaves y catalogo (P-8)", () => {
   });
 
   it("grants exactos: backend SELECT, INSERT y UPDATE solo de (restaurada_por, restaurada_en); worker solo SELECT; sin DELETE ni TRUNCATE", async () => {
+    // Ajuste de 037 (T2, aprobado por el usuario 2026-11-29): contapp_purgador SELECT y DELETE (purga del cliente).
     expect(await grantsTabla(admin, "venta_exclusion")).toEqual({
       contapp_backend: ["INSERT", "SELECT"],
+      contapp_purgador: ["DELETE", "SELECT"],
       contapp_worker: ["SELECT"],
     });
     expect(await grantsColumnas(admin, "venta_exclusion")).toEqual({
@@ -308,8 +310,10 @@ describe("0039 · venta_exclusion: columnas, llaves y catalogo (P-8)", () => {
 // =================================================================================================
 describe("0039 · el worker gana solo lectura de justificados y exclusiones (plan: «Nada mas»)", () => {
   it("venta_salto_justificado: el worker SELECT; el backend queda como estaba (SELECT, INSERT y UPDATE de revertido_*)", async () => {
+    // Ajuste de 037 (T2, aprobado por el usuario 2026-11-29): contapp_purgador SELECT y DELETE (purga del cliente).
     expect(await grantsTabla(admin, "venta_salto_justificado")).toEqual({
       contapp_backend: ["INSERT", "SELECT"],
+      contapp_purgador: ["DELETE", "SELECT"],
       contapp_worker: ["SELECT"],
     });
     expect(await grantsColumnas(admin, "venta_salto_justificado")).toEqual({

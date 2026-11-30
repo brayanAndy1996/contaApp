@@ -24,7 +24,7 @@ import {
   type ConexionBull,
   type PayloadSistema,
 } from "@contapp/queue/worker";
-import { crearStorage, type StorageProvider } from "@contapp/storage";
+import { crearStorage, crearStoragePurga, type StoragePurga, type StorageProvider } from "@contapp/storage";
 import {
   MockConsultaRuc,
   MockSireApiClient,
@@ -58,6 +58,7 @@ import { importarHistorial } from "./procesadores/importar-historial.js";
 import { kekRotar } from "./procesadores/kek-rotar.js";
 import { obtenerDeclaraciones } from "./procesadores/obtener-declaraciones.js";
 import { obtenerXml } from "./procesadores/obtener-xml.js";
+import { purgarClientes } from "./procesadores/purgar-clientes.js";
 import { programarBuzon } from "./procesadores/programar-buzon.js";
 import { programarCorreo } from "./procesadores/programar-correo.js";
 import { reevaluarPeriodo } from "./procesadores/reevaluar-periodo.js";
@@ -116,6 +117,12 @@ export interface DepsTrabajos {
   xmlProvider?: XmlProvider;
   /** Almacenamiento de los XML (016) y de los ZIP generados (012b); por defecto el de `STORAGE` (se crea al primer uso). */
   storage?: StorageProvider;
+  /**
+   * Puerto de purga de `cliente.purgar` (037). Debe ser el MISMO almacenamiento con el que se escribe (T15 H-4): si falta y
+   * se inyectó `storage`, se purga sobre ese (si no implementa `eliminarPrefijo`, la purga falla cerrada y no marca nada); si
+   * faltan ambos, `crearStoragePurga(process.env)`, creado al primer uso, que con el mismo `env` es el de `crearStorage`.
+   */
+  storagePurga?: StoragePurga;
   /** Puerto de `notificacion.enviar` (028); por defecto `consola` (imprime y no entrega). */
   correo?: Correo;
   /** `APP_ORIGIN` (028): origen de los enlaces de los correos (`/ir`, `/baja`); por defecto el de desarrollo. */
@@ -162,6 +169,27 @@ function storagePorDefecto(): StorageProvider {
     guardar: (ruta, bytes) => dar().guardar(ruta, bytes),
     leer: (ruta) => dar().leer(ruta),
     eliminar: (ruta) => dar().eliminar(ruta),
+  };
+}
+
+/** Storage de la purga por defecto: el de `STORAGE`, creado la primera vez que se usa (un worker que no purga no lo exige). */
+function storagePurgaPorDefecto(): StoragePurga {
+  let real: StoragePurga | undefined;
+  return { eliminarPrefijo: (prefijo) => (real ??= crearStoragePurga(process.env)).eliminarPrefijo(prefijo) };
+}
+
+/**
+ * Purga sobre el `storage` inyectado (el mismo que escribe). Si no implementa `StoragePurga`, cada llamada falla con
+ * `storage_sin_purga`: el procesador lo cuenta como pendiente y no marca el storage como purgado (falla cerrada).
+ */
+function storagePurgaDe(storage: StorageProvider): StoragePurga {
+  const purga = storage as StorageProvider & Partial<StoragePurga>;
+  if (typeof purga.eliminarPrefijo === "function") {
+    return { eliminarPrefijo: (prefijo) => (purga as StoragePurga).eliminarPrefijo(prefijo) };
+  }
+  return {
+    eliminarPrefijo: () =>
+      Promise.reject(Object.assign(new Error("El storage no admite purga"), { codigo: "storage_sin_purga" })),
   };
 }
 
@@ -400,6 +428,10 @@ export async function iniciarTrabajos(
   });
 
   const sistema = crearColaSistema({ conexion, prefijo });
+  // 037: la purga va sobre el mismo storage que escribe (H-4); el por defecto se crea la primera vez que se usa (no al iniciar).
+  const storagePurga =
+    deps.storagePurga ??
+    (deps.storage === undefined ? storagePurgaPorDefecto() : storagePurgaDe(deps.storage));
   // 023 (D-5): un tick del programador del buzón; el dueño del candado es aleatorio por proceso.
   const duenoBuzon = randomUUID();
   const tickBuzon = programarBuzon({ db, dbCandado, redis, prefijo, logger, dueno: duenoBuzon });
@@ -414,6 +446,8 @@ export async function iniciarTrabajos(
         await tickBuzon();
       } else if (data.tipo === "correo.programar") {
         await tickCorreo();
+      } else if (data.tipo === "cliente.purgar") {
+        await purgarClientes({ db: deps.db, storage: storagePurga, notificador, logger });
       } else if (deps.kek === undefined) {
         registrar(logger, "error", {
           evento: "kek_rotar_sin_llaves",
@@ -443,6 +477,8 @@ export async function iniciarTrabajos(
     procesar: procesarSistema,
   });
   await sistema.programarPurga();
+  // 037 (D-3): repetible diario de `cliente.purgar` con id fijo; no depende de BUZON_PROGRAMADOR ni de CORREO_PROGRAMADOR.
+  await sistema.programarPurgaClientes();
   // 023 (D-5): repetible de 1 min con id fijo (N workers dejan uno). `BUZON_PROGRAMADOR=off` lo apaga (E2E y pruebas).
   if (process.env.BUZON_PROGRAMADOR !== "off") await sistema.programarBuzon();
   // 028 (R-5): repetible de 1 min con id fijo. `CORREO_PROGRAMADOR=off` lo apaga (E2E y pruebas).

@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
     programarPurga: vi.fn(async () => undefined),
     programarBuzon: vi.fn(async () => undefined),
     programarCorreo: vi.fn(async () => undefined),
+    programarPurgaClientes: vi.fn(async () => undefined),
     cerrar: vi.fn(async () => undefined),
   },
   workerSistema: {

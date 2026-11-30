@@ -46,7 +46,8 @@ export const notificacion = pgTable(
     index("notificacion_purga_idx").on(t.tenantId, t.creadaEn),
     check(
       "notificacion_tipo_valido",
-      sql`${t.tipo} IN ('credencial_invalida', 'trabajo_terminado', 'plan_limite', 'buzon_critico')`,
+      // Spec 037 (0095): `cliente_eliminacion` (fases solicitada, cancelada y completada, a los Dueños).
+      sql`${t.tipo} IN ('credencial_invalida', 'trabajo_terminado', 'plan_limite', 'buzon_critico', 'cliente_eliminacion')`,
     ),
     check(
       "notificacion_params_objeto",
