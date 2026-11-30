@@ -851,7 +851,8 @@ BEGIN
   SELECT array_agg(m.usuario_id ORDER BY m.usuario_id) INTO v_duenos
     FROM public.membresia m WHERE m.tenant_id = v_tenant AND m.rol = 'dueno' AND m.desactivada_en IS NULL;
   PERFORM interno.notificar(v_tenant, v_duenos, 'cliente_eliminacion', p_cliente, NULL,
-    jsonb_build_object('fase', 'cancelada'), 'cliente_eliminacion:cancelada:' || v_id::text);
+    jsonb_build_object('fase', 'cancelada', 'purgaEn', to_char(v_pur AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
+    'cliente_eliminacion:cancelada:' || v_id::text);
 END
 $$;--> statement-breakpoint
 ALTER FUNCTION public.cliente_eliminacion_cancelar(uuid) OWNER TO contapp_migrator;--> statement-breakpoint
