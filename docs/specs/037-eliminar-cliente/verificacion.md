@@ -30,7 +30,7 @@ Comando de CI: `pnpm cobertura:{storage,db,backend,worker}` (config `vitest.cobe
 - storage (suite completa, `pnpm cobertura:storage`): `purga.ts`, `mock.ts`, `ruta.ts` 100 %; `local.ts` líneas 100 / ramas 96,3; `index.ts` ramas 93,8. Cumple.
 - worker: `purgar-clientes.ts` ramas 97,8; `iniciar.ts` líneas 98,4 / ramas 93,9; `queue/src/worker/index.ts` ramas 93,8. Cumple.
 - backend, **bajo 90 %**:
-  - `apps/backend/src/modules/clientes/eliminacion.service.ts`: líneas 89,5 y ramas 58,3. Sin cubrir líneas 25 y 27 (traducción de 42501 y P0002) y ramas 23–25 y 57 (`dto === null` tras cancelar). El glob `modules/**` es por archivo en CI: **fallaría**.
+  - `apps/backend/src/modules/clientes/eliminacion.service.ts`: líneas 89,5 y ramas 58,3. Sin cubrir líneas 25 y 27 (traducción de 42501 y P0002) y ramas 23–25 y 57 (`dto === null` tras cancelar). El glob `modules/**` es por archivo en CI: **fallaría** (resuelto en T19a, ee2d4ca8).
   - Cumplen: `en-eliminacion.interceptor.ts` (líneas 95,5; ramas 91,3; sin cubrir 58 y ramas 33, 51), `eliminacion.controller.ts`, `errores-eliminacion.ts`, `clientes.module.ts` (100 %).
   - `app.ts` ramas 72,7 en esta corrida filtrada (ramas 120, 124, 136–137, 146, 149; todas anteriores a 037). Las líneas de 037 sí están cubiertas. Solo se confirma con la suite completa de CI.
 - db (los globs por archivo de CI no incluyen estos archivos; solo cuenta el umbral global):
@@ -45,7 +45,7 @@ shared, storage, db, backend, worker y frontend: lint y typecheck con salida 0, 
 
 ## 4. Pendientes para T19a/T19b o decisión del orquestador
 
-1. `eliminacion.service.ts` baja de 90 % y rompería `cobertura:backend`: faltan pruebas de 42501, P0002 y cancelación con cliente inexistente.
+1. `eliminacion.service.ts` baja de 90 % y rompería `cobertura:backend`: faltan pruebas de 42501, P0002 y cancelación con cliente inexistente (resuelto en T19a, ee2d4ca8).
 2. Ramas defensivas de `db/clientes/eliminacion.ts` y `purga.ts` (<90 %, no bloquean CI).
 3. `tests/e2e/flujos/eliminar-cliente.e2e.ts` queda como evidencia solo CI para el recorrido de CA-12.
 

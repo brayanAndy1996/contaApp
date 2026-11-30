@@ -26,11 +26,11 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T18 | Corregir ronda 2 (si hubo T17) | backend / frontend | como T16 (0097) | T17 | — | ✓ | [x] |
 | T19 | Verificar CA-1..CA-12; coberturas de CI; `db:migrate` ×2 | tester | sonnet | T13, T14, T16 (T18) | — | — | [x] |
 | T19a | Cobertura de `eliminacion.service.ts` (O-1, `ee2d4ca8`) | tester | sonnet | T19 | — | — | [x] |
-| T20 | Revisión final contra la spec (1.ª pasada: `revision.md`, O-1..O-6; 2.ª tras T24) | arquitecto | opus | T19 (2.ª: T24) | — | — | [~] |
+| T20 | Revisión final contra la spec (1.ª pasada: `revision.md`, O-1..O-6; 2.ª tras T24) | arquitecto | opus | T19 (2.ª: T24) | — | — | [x] |
 | T22 | Pruebas del barrido de 30 días (CA-13, D-9) (rojo) | tester | sonnet | T20 (1.ª) | ✓ | — | [x] |
 | T23 | Barrido de 30 días en worker y `db` (verde) | backend | opus | T22 | ✓ | — | [x] |
 | T24 | Verificar CA-13 y coberturas por archivo | tester | sonnet | T23 | — | — | [x] |
-| T21 | Cierre: coberturas, `cierre.md`, `ESTADO.md`, `HALLAZGOS.md`, commit y push | devops | haiku | T20 (2.ª) | — | — | [ ] |
+| T21 | Cierre: coberturas, `cierre.md`, `ESTADO.md`, `HALLAZGOS.md`, commit y push | devops | haiku | T20 (2.ª) | — | — | [x] |
 
 Paralelismo (dentro de una oleada no se comparten archivos):
 - **Oleada 1**: T1 (`packages/{shared,storage,queue}`) ∥ T2 (`tests/aislamiento/cliente-purga-{soporte.ts,roles,triggers,inventario}.spec.ts` y ajenas de BD aprobadas).
@@ -148,7 +148,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: `verificacion.md` CA-1..CA-12 → prueba → resultado; `pnpm typecheck`, `pnpm lint`, suites tocadas, `test:aislamiento`, `db:migrate` ×2 en `contapp_037t19`; **coberturas de CI** `pnpm cobertura:{storage,db,backend,worker}` listando todo archivo nuevo < 90 % o fuera del `include`; centinelas en logs (CA-9). Commit sin push.
 - **Hecho cuando**: todo verde y tabla al orquestador; CA y archivos < 90 % listados. Hecha: `36f0c994`; O-1 corregido en T19a (`ee2d4ca8`).
 
-## T20 · [~] Revisión final (arquitecto · opus · dep T19; 2.ª pasada dep T24)
+## T20 · [x] Revisión final (arquitecto · opus · dep T19; 2.ª pasada dep T24)
 - **Contexto**: `spec.md`, `plan.md`, `verificacion.md`, `revision.md`, diff de 037 (`git diff origin/main...HEAD -- <rutas de 037>`).
 - **Hacer**: 1.ª pasada hecha (`revision.md`, `67912aff`): O-1 → T19a; O-2 → H-5 reescrito en `spec.md#límites-aceptados`; O-3 → P-8, D-9, CA-13 (T22–T24); O-4 → D-1 y D-4; O-5 → D-10; O-6 informativo. **2.ª pasada** tras T24: D-9 y CA-13 contra evidencia (prueba o comando), O-1..O-5 cerrados, ninguna prueba ajena cambiada fuera de las aprobadas; anexar a `revision.md`. Commit sin push.
 - **Hecho cuando**: veredicto final y faltantes al orquestador (≤ 10 líneas).
@@ -173,7 +173,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: fila CA-13 → prueba → resultado en `verificacion.md`; suites de `worker`, `db` y `test:aislamiento` de `cliente-eliminacion-*` en `contapp_037t24`; `pnpm cobertura:{worker,db,backend,storage}` y listar todo archivo de 037 < 90 % (líneas o ramas) o fuera del `include`; centinelas ausentes de los logs del barrido. Commit sin push.
 - **Hecho cuando**: CA-13 verde con evidencia; `purgar-clientes.ts`, `eliminacion.service.ts` y los archivos nuevos ≥ 90 % por archivo; lo que no llegue, listado al orquestador.
 
-## T21 · [ ] Cierre (devops · haiku · dep T20 2.ª pasada)
+## T21 · [x] Cierre (devops · haiku · dep T20 2.ª pasada)
 - **Contexto**: `docs/specs/_plantilla/cierre.md`, `docs/specs/ESTADO.md` (fila 037 y notas [siguientes]), `docs/specs/HALLAZGOS.md`, `tasks.md`, `verificacion.md`, `revision.md`.
 - **Hacer**: correr de nuevo `pnpm cobertura:{storage,db,backend,worker}` y listar archivos < 90 %; `cierre.md` (P-1..P-8, CA-1..CA-13, rondas ADV, desvíos D-1/D-4/D-10, aprobaciones de ajenas); mover H-1..H-4, H-6 y H-7 (corregidos) a `HALLAZGOS.md` (H-5 queda en la spec como límite); ESTADO: 037 «verificada» y corregir la nota [siguientes] «Próxima migración libre: 0095» → **0098**; tareas `[x]`; commit `chore(037): cierre`.
 - **Hecho cuando**: coberturas ≥ 90 % por archivo; push a `claude/keen-hawking-90vup4` de los commits pendientes; `git status` limpio en rutas de 037.
