@@ -20,7 +20,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T12 | Frontend: modal, banner, Historial, campanas | frontend | sonnet | T6, T7 ∥ T10, T11 | ✓ | — | [x] |
 | T13 | Casos HU-40 de las 2 rutas (**requiere aprobación del usuario**) | tester | sonnet | T11 ∥ T12, T14 | — | — | [x] |
 | T14 | E2E: archivar → solicitar → banner → cancelar | tester | sonnet | T11, T12 | — | — | [x] |
-| T15 | Ronda adversarial 1 (~15 pruebas) | adversario | opus | T10, T11, T12 ∥ T13, T14 | — | ✓ | [ ] |
+| T15 | Ronda adversarial 1 (~15 pruebas) | adversario | opus | T10, T11, T12 ∥ T13, T14 | — | ✓ | [x] |
 | T16 | Corregir ronda 1 | backend / frontend | opus en SQL 0096; sonnet el resto | T15 | — | ✓ | [ ] |
 | T17 | Ronda adversarial 2 (solo con hallazgos media/alta en T15) | adversario | opus | T16 | — | ✓ | [ ] |
 | T18 | Corregir ronda 2 (si hubo T17) | backend / frontend | como T16 (0097) | T17 | — | ✓ | [ ] |
@@ -119,7 +119,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: nuevo `tests/e2e/flujos/eliminar-cliente.e2e.ts`: Dueño archiva → «Eliminar definitivamente» → escribe el RUC → banner con fecha → campana → «Cancelar» → sigue archivado.
 - **Hecho cuando**: verde local o, sin Playwright, revisado línea por línea contra los componentes reales (selectores acotados por rol/región) y contra el controller real (forma de cada respuesta igual a la del mock); typecheck y lint OK; lo corre el CI del PR (CA-12).
 
-## T15 · [ ] Ronda adversarial 1 (adversario · opus · ADV · ∥ T13, T14 · dep T10, T11, T12)
+## T15 · [x] Ronda adversarial 1 (adversario · opus · ADV · ∥ T13, T14 · dep T10, T11, T12)
 - **Contexto**: Puntos críticos (arriba), `plan.md#contratos`; caja blanca después: `0095_cliente_eliminacion.sql`, `packages/storage/src/{local,purga}.ts`, `procesadores/purgar-clientes.ts`, `eliminacion.service.ts`, `en-eliminacion.interceptor.ts`.
 - **Hacer**: ~15 pruebas en `tests/aislamiento/cliente-eliminacion-r1.adv.spec.ts`, `packages/storage/src/purga-r1.adv.spec.ts`, `apps/worker/src/trabajos/procesadores/purgar-clientes-r1.adv.int.spec.ts` y `apps/backend/src/modules/clientes/eliminacion-r1.adv.int.spec.ts`; severidad por hallazgo.
 - **Hecho cuando**: pruebas comprometidas; hallazgos (id, severidad, `archivo:línea`) al orquestador.
