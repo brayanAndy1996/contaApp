@@ -28,8 +28,9 @@
 //   Funciones (firmas regprocedure): FUNCIONES_037 (dueño contapp_migrator, SECURITY DEFINER, search_path fijo, EXECUTE solo el rol
 //     indicado) y FUNCIONES_INTERNAS_037 (dueño contapp_purgador, SECURITY DEFINER, search_path fijo, EXECUTE solo contapp_migrator).
 //   `cliente_eliminacion` (conservada): columna `cliente_id` sin FK (la tabla existe tras 0095; el inventario la exige).
-//   Inventario D-6 [T16, H-2]: FK a cliente, columnas uuid/uuid[] con `cliente` en el nombre, cualquier uuid[] y columnas de RUC;
-//     lista cerrada en CLASIFICACION (purga | conservada | fuera con justificacion).
+//   Inventario D-6 [T16, H-2; T18, H-7]: FK a cliente, columnas uuid/texto/json(b) con `cliente` en el nombre, cualquier uuid[],
+//     columnas de RUC (texto, json(b), bigint o numeric sin decimales; nombres sin distinguir mayusculas) y vistas (materializadas
+//     o no) que derivan de ellas; lista cerrada en CLASIFICACION (purga | conservada | fuera con justificacion).
 import { randomBytes } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { EscenarioCatalogo } from "./catalogo-global-soporte";
@@ -85,8 +86,8 @@ const POR_RUC = "(tenant_id, ruc) in (select x.tenant_id, x.ruc from public.clie
 const fuera = (justificacion: string): Clasificada => ({ destino: "fuera", filtro: "false", justificacion });
 
 /**
- * D-6: lista CERRADA de toda tabla que el inventario detecta (ver `inventario`): columna uuid o uuid[] que nombra a un cliente, FK
- * (directa o transitiva) a `cliente`, cualquier columna uuid[] y cualquier columna de RUC. Cada una con su tratamiento: purga,
+ * D-6: lista CERRADA de toda relacion que el inventario detecta (ver `inventarioDetalle`): columna que nombra a un cliente, FK
+ * (directa o transitiva) a `cliente`, cualquier columna uuid[], cualquier columna de RUC y las vistas que derivan de ellas. Cada una con su tratamiento: purga,
  * conservada o fuera de alcance justificada. Una tabla nueva que aparezca en el inventario sin estar aqui rompe
  * `cliente-purga-inventario.spec.ts`, y una clasificada que el inventario ya no ve tambien.
  */
@@ -239,49 +240,80 @@ type Q = Pick<Pool, "query"> | PoolClient;
 // ---- Inventario (D-6) ----------------------------------------------------------------------------------------------------------
 export interface Detectada {
   tabla: string;
-  /** Por que la ve el inventario: `fk` (FK directa o transitiva a cliente), `cliente:<col>`, `uuid[]:<col>` o `ruc:<col>`. */
+  /**
+   * Por que la ve el inventario: `fk` (FK directa o transitiva a cliente), `cliente:<col>`, `uuid[]:<col>`, `ruc:<col>` o
+   * `deriva:<relacion>` (vista o vista materializada que lee de una relacion del inventario).
+   */
   motivos: string[];
 }
 
 /**
- * Tablas (relkind r/p) de cualquier esquema que no sea del sistema (desde pg_constraint y pg_attribute, sin depender de privilegios)
- * con al menos uno de:
+ * Relaciones que guardan o derivan filas (tablas r/p, vistas materializadas m y vistas v) de cualquier esquema que no sea del
+ * sistema (desde pg_constraint, pg_attribute y pg_depend, sin depender de privilegios) con al menos uno de:
  *   - FK directa o transitiva a public.cliente (incluida `cliente`), se llame como se llame la columna;
- *   - una columna uuid o uuid[] cuyo nombre contiene `cliente` (`cliente_id`, `otro_cliente_id`, `clientes`, `clientes_ids`, ...);
+ *   - una columna cuyo nombre contiene `cliente` (`cliente_id`, `otro_cliente_id`, `clientes`, `ClienteId`, ...) de tipo uuid,
+ *     texto (text, varchar, char) o json/jsonb, o sus arrays: el id guardado como texto o una lista/objeto de clientes;
  *   - una columna uuid[] de cualquier nombre (una lista de ids que puede nombrar clientes sin FK posible);
- *   - una columna de RUC (`ruc`, `rucs`, `ruc_*`, `*_ruc`, `*_ruc_*`) de tipo texto (text, varchar, char o sus arrays): identifica
- *     al cliente sin cliente_id (p. ej. la cache de CIIU por RUC).
+ *   - una columna de RUC (`ruc`, `rucs`, `ruc_*`, `*_ruc`, `*_ruc_*`) de tipo texto, json/jsonb, bigint o numeric sin decimales (o sus
+ *     arrays): identifica al cliente sin cliente_id (p. ej. la cache de CIIU por RUC). Un entero de 4 bytes no cabe un RUC (11
+ *     digitos) y un numeric con decimales es un monto (`precio_ruc_extra`), no un RUC.
+ *   - (vistas y vistas materializadas) dependencia directa o transitiva de una relacion que el inventario ve por lo anterior.
+ * Los nombres se comparan sin distinguir mayusculas y con todo lo que no es letra o digito como `_` (`"RUC"`, `Ruc-Emisor`).
  * Nombre sin esquema si es `public`; si no, `esquema.tabla`. Ordenadas como `.sort()`.
  */
 export async function inventarioDetalle(q: Q): Promise<Detectada[]> {
   const r = await q.query(
     `with recursive tablas as (
-       select c.oid, case when n.nspname = 'public' then c.relname::text else n.nspname || '.' || c.relname end as tabla
+       select c.oid, c.relkind, case when n.nspname = 'public' then c.relname::text else n.nspname || '.' || c.relname end as tabla
          from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
-        where c.relkind in ('r', 'p') and n.nspname <> 'information_schema' and n.nspname !~ '^pg_'
+        where c.relkind in ('r', 'p', 'm', 'v') and n.nspname <> 'information_schema' and n.nspname !~ '^pg_'
      ), fk(hija, padre) as (
        select c.conrelid, c.confrelid from pg_catalog.pg_constraint c where c.contype = 'f'
      ), alcanza(oid) as (
        select 'public.cliente'::regclass::oid
        union
        select fk.hija from fk join alcanza a on fk.padre = a.oid
-     ), motivos(oid, motivo) as (
+     ), columnas as (
+       select a.attrelid as oid, a.attname::text as col, regexp_replace(lower(a.attname), '[^a-z0-9]+', '_', 'g') as nombre,
+              case when e.typtype = 'd' then e.typbasetype else e.oid end as base,
+              t.typcategory = 'A' as es_array,
+              case when e.typtype = 'd' then e.typtypmod else a.atttypmod end as typmod
+         from pg_catalog.pg_attribute a
+         join pg_catalog.pg_type t on t.oid = a.atttypid
+         -- El elemento si es un array; el tipo base si es un dominio (p. ej. un dominio de RUC sobre char(11)).
+         join pg_catalog.pg_type e on e.oid = case when t.typcategory = 'A' and t.typelem <> 0 then t.typelem else t.oid end
+        where a.attnum > 0 and not a.attisdropped
+     ), clases as (
+       select c.*,
+              c.base = 'uuid'::regtype as es_uuid,
+              c.base in ('text'::regtype, 'varchar'::regtype, 'bpchar'::regtype, 'json'::regtype, 'jsonb'::regtype) as es_texto,
+              c.base = 'int8'::regtype or (c.base = 'numeric'::regtype and (c.typmod = -1 or ((c.typmod - 4) & 65535) = 0)) as es_entero
+         from columnas c
+     ), base(oid, motivo) as (
        select oid, 'fk' from alcanza
        union all
-       select a.attrelid, case
-                when a.atttypid in ('uuid'::regtype, 'uuid[]'::regtype) and a.attname ~ 'cliente' then 'cliente:'
-                when a.atttypid = 'uuid[]'::regtype then 'uuid[]:'
+       select oid, case
+                when nombre ~ 'cliente' and (es_uuid or es_texto) then 'cliente:'
+                when es_uuid and es_array then 'uuid[]:'
                 else 'ruc:'
-              end || a.attname
-         from pg_catalog.pg_attribute a
-        where a.attnum > 0 and not a.attisdropped
-          and (
-            (a.atttypid in ('uuid'::regtype, 'uuid[]'::regtype) and a.attname ~ 'cliente')
-            or a.atttypid = 'uuid[]'::regtype
-            or (a.attname ~ '(^|_)rucs?(_|$)'
-                and a.atttypid in ('text'::regtype, 'varchar'::regtype, 'bpchar'::regtype,
-                                   'text[]'::regtype, 'varchar[]'::regtype, 'bpchar[]'::regtype))
-          )
+              end || col
+         from clases
+        where (nombre ~ 'cliente' and (es_uuid or es_texto))
+           or (es_uuid and es_array)
+           or (nombre ~ '(^|_)rucs?(_|$)' and (es_texto or es_entero))
+     ), vista_de(vista, origen) as (
+       select distinct w.ev_class, d.refobjid
+         from pg_catalog.pg_depend d join pg_catalog.pg_rewrite w on w.oid = d.objid
+        where d.classid = 'pg_catalog.pg_rewrite'::regclass and d.refclassid = 'pg_catalog.pg_class'::regclass
+          and d.refobjid <> w.ev_class
+     ), deriva(oid, origen) as (
+       select v.vista, v.origen from vista_de v where v.origen in (select oid from base)
+       union
+       select v.vista, d.origen from vista_de v join deriva d on v.origen = d.oid
+     ), motivos(oid, motivo) as (
+       select oid, motivo from base
+       union all
+       select d.oid, 'deriva:' || t.tabla from deriva d join tablas t on t.oid = d.origen
      )
      select t.tabla, array_agg(distinct m.motivo) as motivos
        from motivos m join tablas t on t.oid = m.oid

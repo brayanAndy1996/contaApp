@@ -3,6 +3,8 @@
 // uuid[] y columnas de RUC). Toda tabla del inventario esta en CLASIFICACION (purga, conservada o fuera de alcance justificada; lista
 // cerrada) y toda clasificada existe; una tabla nueva sin clasificar (con cliente_id, con `clientes uuid[]`, hija por FK sin
 // cliente_id, con un RUC o oculta en otro esquema) rompe la prueba. `gnd_ciiu` (cache de CIIU por RUC, H-1) es purga por clave RUC.
+// T18 (H-7 de la ronda 2): tambien el id como texto, el RUC bigint/numeric o en mayusculas, columnas json(b) de clientes y las vistas
+// (materializadas o no) que derivan de una relacion del inventario.
 // La siembra de T2 (que usan T3 y CA-3) llena cada tabla de purga para A, B (estudio E) y C (estudio F).
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -168,6 +170,72 @@ describe("D-6 · inventario de tablas con cliente", () => {
         "zz037_ruc_suf (ruc:doc_ruc)",
         "zz037_rucs (ruc:rucs)",
         "zz037_titular (fk)",
+      ]);
+    } finally {
+      await c.query("ROLLBACK").catch(() => undefined);
+      c.release(true);
+    }
+    expect((await inventario(admin)).filter((t) => t.includes("zz037"))).toEqual([]);
+  });
+
+  it("H-7: tambien lo rompen el id como texto, el RUC numerico o en mayusculas, el jsonb de clientes y las vistas (materializadas o no)", async () => {
+    const c = await admin.connect();
+    try {
+      await c.query("BEGIN");
+      // El id del cliente guardado como texto (tambien en arrays) y listas/objetos de clientes en json(b).
+      await c.query("create table public.zz037_cli_texto (tenant_id uuid not null, cliente_id text not null)");
+      await c.query("create table public.zz037_cli_varchar (tenant_id uuid not null, clientes_ids varchar(36)[] not null)");
+      await c.query(`create table public.zz037_cli_camel (tenant_id uuid not null, "ClienteId" char(36) not null)`);
+      await c.query("create table public.zz037_clientes_jsonb (tenant_id uuid not null, clientes jsonb not null)");
+      await c.query("create table public.zz037_cliente_json (tenant_id uuid not null, cliente json not null)");
+      // El RUC como numero entero (bigint, numeric sin decimales o sin precision), en mayusculas, con otro separador o por dominio.
+      await c.query("create table public.zz037_ruc_bigint (tenant_id uuid not null, ruc bigint not null)");
+      await c.query("create table public.zz037_ruc_numeric (tenant_id uuid not null, ruc numeric(11, 0) not null)");
+      await c.query("create table public.zz037_ruc_libre (tenant_id uuid not null, ruc_emisor numeric not null)");
+      await c.query("create table public.zz037_rucs_bigint (tenant_id uuid not null, rucs bigint[] not null)");
+      await c.query(`create table public.zz037_ruc_mayus (tenant_id uuid not null, "RUC" char(11) not null)`);
+      await c.query(`create table public.zz037_ruc_guion (tenant_id uuid not null, "Ruc-Emisor" text not null)`);
+      await c.query("create table public.zz037_rucs_jsonb (tenant_id uuid not null, rucs jsonb not null)");
+      await c.query("create domain public.zz037_ruc_t as char(11)");
+      await c.query("create table public.zz037_ruc_dominio (tenant_id uuid not null, doc_ruc public.zz037_ruc_t not null)");
+      // Vistas: materializada (guarda copia) y normal, aunque no expongan columnas sospechosas; y una vista de la vista.
+      await c.query("create materialized view public.zz037_mv as select tenant_id, razon_social from public.cliente");
+      await c.query("create view public.zz037_v as select tenant_id, razon_social from public.cliente");
+      await c.query("create view public.zz037_v2 as select razon_social from public.zz037_mv");
+      await c.query("create materialized view public.zz037_mv_ruc as select tenant_id, ruc from public.gnd_ciiu");
+      // Sanidad (ya las veia; no se rompen): particionada con FK compuesta a (tenant_id, id) y su particion.
+      await c.query(
+        `create table public.zz037_part (tenant_id uuid not null, cli uuid not null,
+           foreign key (tenant_id, cli) references public.cliente (tenant_id, id)) partition by list (tenant_id)`,
+      );
+      await c.query(`create table public.zz037_part_a partition of public.zz037_part for values in ('${A.tenantId}')`);
+      // No nombran a un cliente: montos y contadores con `ruc`, un booleano con `clientes`, enteros de 4 bytes y una vista sin cliente.
+      await c.query(
+        `create table public.zz037_ruido2 (tenant_id uuid not null, precio_ruc numeric(14, 2), max_rucs integer, "MAX_RUCS" smallint,
+           todos_clientes boolean, cliente_n integer, ruc_ms integer)`,
+      );
+      await c.query("create view public.zz037_v_plan as select codigo from public.plan");
+      await c.query("create materialized view public.zz037_mv_ruido as select precio_ruc, max_rucs from public.zz037_ruido2");
+      expect(await sinClasificarDetalle(c)).toEqual([
+        "zz037_cli_camel (cliente:ClienteId)",
+        "zz037_cli_texto (cliente:cliente_id)",
+        "zz037_cli_varchar (cliente:clientes_ids)",
+        "zz037_cliente_json (cliente:cliente)",
+        "zz037_clientes_jsonb (cliente:clientes)",
+        "zz037_mv (deriva:cliente)",
+        "zz037_mv_ruc (deriva:gnd_ciiu, ruc:ruc)",
+        "zz037_part (fk)",
+        "zz037_part_a (fk)",
+        "zz037_ruc_bigint (ruc:ruc)",
+        "zz037_ruc_dominio (ruc:doc_ruc)",
+        "zz037_ruc_guion (ruc:Ruc-Emisor)",
+        "zz037_ruc_libre (ruc:ruc_emisor)",
+        "zz037_ruc_mayus (ruc:RUC)",
+        "zz037_ruc_numeric (ruc:ruc)",
+        "zz037_rucs_bigint (ruc:rucs)",
+        "zz037_rucs_jsonb (ruc:rucs)",
+        "zz037_v (deriva:cliente)",
+        "zz037_v2 (deriva:cliente)",
       ]);
     } finally {
       await c.query("ROLLBACK").catch(() => undefined);
