@@ -28,8 +28,8 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T19a | Cobertura de `eliminacion.service.ts` (O-1, `ee2d4ca8`) | tester | sonnet | T19 | — | — | [x] |
 | T20 | Revisión final contra la spec (1.ª pasada: `revision.md`, O-1..O-6; 2.ª tras T24) | arquitecto | opus | T19 (2.ª: T24) | — | — | [~] |
 | T22 | Pruebas del barrido de 30 días (CA-13, D-9) (rojo) | tester | sonnet | T20 (1.ª) | ✓ | — | [x] |
-| T23 | Barrido de 30 días en worker y `db` (verde) | backend | opus | T22 | ✓ | — | [ ] |
-| T24 | Verificar CA-13 y coberturas por archivo | tester | sonnet | T23 | — | — | [ ] |
+| T23 | Barrido de 30 días en worker y `db` (verde) | backend | opus | T22 | ✓ | — | [x] |
+| T24 | Verificar CA-13 y coberturas por archivo | tester | sonnet | T23 | — | — | [x] |
 | T21 | Cierre: coberturas, `cierre.md`, `ESTADO.md`, `HALLAZGOS.md`, commit y push | devops | haiku | T20 (2.ª) | — | — | [ ] |
 
 Paralelismo (dentro de una oleada no se comparten archivos):
@@ -163,12 +163,12 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
   - Ajuste de pruebas propias de 037 solo si el contrato nuevo lo exige: `purgar-clientes.spec.ts:255` (`toEqual` + `barridos: 0, reaparecidos: 0`) y respuesta vacía del doble de BD a la consulta del barrido; sin quitar aserciones. Las `*.adv*.spec.ts` no se tocan: si alguna falla por esto, parar (`requiere usuario`, `archivo:línea`).
 - **Hecho cuando**: nuevas en rojo por ausencia de `barridosPendientes` y del barrido (no por sintaxis); resto de suites de `worker` y `db` verdes (CA-13).
 
-## T23 · [ ] Barrido de 30 días (backend · opus · TDD · dep T22)
+## T23 · [x] Barrido de 30 días (backend · opus · TDD · dep T22)
 - **Contexto**: pruebas de T22, `plan.md#contratos` (Barrido), `apps/worker/src/trabajos/procesadores/purgar-clientes.ts`, `packages/db/src/clientes/purga.ts`, `packages/db/src/index.ts`, `packages/storage/src/purga.ts` (solo lectura), `apps/worker/vitest.cobertura.config.mts`.
 - **Hacer**: `barridosPendientes(tx)` y su export; el paso de barrido en `purgarClientes` (propio `withTenant` para leer, storage sin transacción abierta, sin marcar ni escribir en BD); `barridos` y `reaparecidos` en `ResultadoPurgarClientes`. **Sin migración**: si T22 prueba que al worker le falta un grant o una política, parar y reabrir con `0098_cliente_eliminacion_barrido.sql` (repetible, con `meta/_journal.json` y snapshot), nunca rodearlo desde la app.
 - **Hecho cuando**: T22 verde en `contapp_037t23`; suites de `worker` (incluidas `purgar-clientes*.spec.ts` y las `*.adv*.spec.ts` r1/r2 sin cambios) y `db` verdes; typecheck y lint OK; `db:migrate` ×2 sin cambios (CA-13).
 
-## T24 · [ ] Verificar CA-13 (tester · sonnet · dep T23)
+## T24 · [x] Verificar CA-13 (tester · sonnet · dep T23)
 - **Contexto**: `spec.md` (CA-13, CA-5), `verificacion.md`, pruebas de T22, `.github/workflows/ci.yml` (pasos `cobertura:*`).
 - **Hacer**: fila CA-13 → prueba → resultado en `verificacion.md`; suites de `worker`, `db` y `test:aislamiento` de `cliente-eliminacion-*` en `contapp_037t24`; `pnpm cobertura:{worker,db,backend,storage}` y listar todo archivo de 037 < 90 % (líneas o ramas) o fuera del `include`; centinelas ausentes de los logs del barrido. Commit sin push.
 - **Hecho cuando**: CA-13 verde con evidencia; `purgar-clientes.ts`, `eliminacion.service.ts` y los archivos nuevos ≥ 90 % por archivo; lo que no llegue, listado al orquestador.

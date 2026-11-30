@@ -54,6 +54,10 @@ export interface ResultadoPurgarClientes {
   /** Filas de `auditoria` y de `auditoria_descifrado` con más de 5 años que se borraron. */
   auditoria: number;
   descifrado: number;
+  /** Barrido de 30 días (D-9, CA-13): clientes cuyos 3 prefijos se volvieron a borrar sin fallos. */
+  barridos: number;
+  /** Barrido de 30 días (D-9, CA-13): objetos que reaparecieron bajo un cliente purgado y se borraron. */
+  reaparecidos: number;
 }
 
 export interface OpcionesPurgarClientes {

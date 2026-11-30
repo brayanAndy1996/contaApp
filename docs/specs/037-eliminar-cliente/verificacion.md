@@ -48,3 +48,15 @@ shared, storage, db, backend, worker y frontend: lint y typecheck con salida 0, 
 1. `eliminacion.service.ts` baja de 90 % y rompería `cobertura:backend`: faltan pruebas de 42501, P0002 y cancelación con cliente inexistente.
 2. Ramas defensivas de `db/clientes/eliminacion.ts` y `purga.ts` (<90 %, no bloquean CI).
 3. `tests/e2e/flujos/eliminar-cliente.e2e.ts` queda como evidencia solo CI para el recorrido de CA-12.
+
+## 5. CA-13 (T24)
+
+Barrido de seguridad de 30 días (D-9), `contapp_037t24` (migrada y sembrada; `db:migrate` ×2 sin cambios, 98 migraciones). Implementación `521ca0ec`; ajustes de pruebas `7722fdce`, `00697564` y el tipo del helper `apps/worker/test/purga.ts` (`barridos`, `reaparecidos`).
+
+- Pruebas de CA-13, todas verdes: db `purga-barrido.spec.ts` 13/13; worker `purgar-clientes-barrido.spec.ts` 21/21 e `.int.spec.ts` 4/4; aislamiento `cliente-eliminacion-barrido.spec.ts` 13/13.
+- Regresión verde: worker `purgar-clientes*` (incluye `r1.adv` y `r2.adv`) 17/17 int y `purgar-clientes*` + `iniciar*` 73/73 unitarias; db `src/clientes` 104/104; aislamiento `cliente-eliminacion*`, `cliente-purga*` y `escalada.adv` 182/182 (12 archivos).
+- Cobertura por archivo (líneas / ramas / funciones), `--coverage.include` solo de estos archivos: `purgar-clientes.ts` 100 / 98,0 / 100; `iniciar.ts` 98,4 / 93,9 / 97,7; `db/clientes/purga.ts` 100 / 100 / 100 (sube del 81,5 % de ramas de la sección 2). Cumple.
+- Alcance del barrido (diff de `521ca0ec`): solo borra los 3 prefijos `{area}/{tenant}/{cliente}` (`prefijosCliente`); la BD solo se lee (`barridosPendientes` es un `SELECT` en su propio `withTenant`; sin `INSERT`/`UPDATE`/`DELETE`); el storage se borra sin transacción abierta; los clientes ya procesados en la corrida se saltan. Logs y resultado solo con ids y conteos.
+- Lint y typecheck de db y worker: salida 0, cero advertencias.
+- Incidencia resuelta: el typecheck del worker fallaba (TS2339 en `purgar-clientes-r1.adv.int.spec.ts:131-132`) porque la interfaz del helper `test/purga.ts` no tenía `barridos` ni `reaparecidos`; se añadieron.
+- Resultado: CA-13 cumplido.
