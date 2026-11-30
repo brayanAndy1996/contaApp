@@ -16,7 +16,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T8  | Migración 0095 (1): rol `contapp_purgador`, grants, políticas, triggers, tabla, CHECK | backend | opus | T2 ∥ T7 | ✓ | — | [x] |
 | T9  | Migración 0095 (2): funciones, `interno.cliente_purgar`, anonimización, retención; drizzle y repositorios | backend | opus | T3, T8 | ✓ | — | [x] |
 | T10 | Worker: procesador `cliente.purgar` | backend | sonnet | T4, T7, T9 ∥ T11, T12 | ✓ | — | [x] |
-| T11 | Backend: rutas, interceptor del 409, `ClienteDto.eliminacion` | backend | sonnet | T5, T7, T9 ∥ T10, T12 | ✓ | — | [ ] |
+| T11 | Backend: rutas, interceptor del 409, `ClienteDto.eliminacion` | backend | sonnet | T5, T7, T9 ∥ T10, T12 | ✓ | — | [x] |
 | T12 | Frontend: modal, banner, Historial, campanas | frontend | sonnet | T6, T7 ∥ T10, T11 | ✓ | — | [x] |
 | T13 | Casos HU-40 de las 2 rutas (**requiere aprobación del usuario**) | tester | sonnet | T11 ∥ T12, T14 | — | — | [x] |
 | T14 | E2E: archivar → solicitar → banner → cancelar | tester | sonnet | T11, T12 | — | — | [x] |
@@ -99,7 +99,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: `procesadores/purgar-clientes.ts`; en `iniciar.ts`, rama `cliente.purgar`, `programarPurgaClientes()` y `deps.storagePurga ?? crearStoragePurga(env)` perezoso; incluir el archivo en la cobertura. Si falta un grant → reabrir T9.
 - **Hecho cuando**: T4 verde en `contapp_037t10`; suite del worker; typecheck y lint OK (CA-5, CA-8, CA-11).
 
-## T11 · [ ] Backend (backend · sonnet · TDD · ∥ T10, T12 · dep T5, T7, T9)
+## T11 · [x] Backend (backend · sonnet · TDD · ∥ T10, T12 · dep T5, T7, T9)
 - **Contexto**: pruebas de T5, `apps/backend/src/modules/clientes/{clientes.controller,clientes.module,clientes.service}.ts`, `apps/backend/src/modules/acceso/{errores.ts,guards/cliente-scope.guard.ts}`, `apps/backend/src/app.ts`, `apps/backend/src/comun/filtro-errores.ts`, `packages/db/src/clientes/eliminacion.ts`.
 - **Hacer**: `eliminacion.controller.ts`, `eliminacion.service.ts`, `errores-eliminacion.ts` (HttpException propia) y `comun/en-eliminacion.interceptor.ts` registrado en `app.ts`; sin tocar `clientes.service.ts`. Si falta función o grant → reabrir T9.
 - **Hecho cuando**: T5 verde en `contapp_037t11`; suites de `clientes`, `credenciales` y `acceso` verdes salvo «toda ruta tiene caso» (T13); typecheck y lint OK (CA-1, CA-2, CA-9, CA-10).
