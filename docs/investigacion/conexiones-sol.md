@@ -257,7 +257,7 @@ Todas las pruebas de contrato siguen el patrón de `sire.contrato.spec.ts`:
 - nunca se guardan respuestas en el repo.
 
 ## 5. Orden sugerido de las specs
-1. **Postman del SIRE** (herramienta, no spec): sumar a `tools/sire-postman/` las lecturas de §2.6. Son 5.19 y 5.20 (emitidos), 5.23/5.41 con `tipoReporte` 1 y 2 y 5.14 solo GET (prorrata), y 5.57 con un proveedor conocido (CIIU). El usuario las corre una tarde y anota solo formas. Esto **decide los caminos** de los pasos 2, 5 y 6.
+1. **Postman del SIRE** (herramienta, no spec): las lecturas de §2.6 ya están en la carpeta «Investigación» de `tools/sire-postman/sire.postman_collection.json` (I-1 a I-6; instrucciones en su README). Son 5.19 y 5.20 (emitidos), 5.23/5.41 con `tipoReporte` 1 y 2 y 5.14 solo GET (prorrata), y 5.57 con un proveedor conocido (CIIU). El usuario las corre una tarde y anota solo formas. Esto **decide los caminos** de los pasos 2, 5 y 6.
 2. **RUC real (padrón + CIIU por SIRE 5.57)**: el menor riesgo, y desbloquea 007a y 027 en producción. Nivel B (P-1b).
 3. **SOL base + SolAuth real**, precedida de un *spike* de un día (captcha, tiempos, marca de leído). Nivel A. Si el *spike* encuentra un captcha que no se puede resolver de forma legítima, se detienen 4 a 7 y se replantean (P-3).
 4. **Buzón SOL real** (023): el mayor valor para el contador (coactivas). Nivel A.

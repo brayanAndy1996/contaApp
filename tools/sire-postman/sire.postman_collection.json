@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "ContApp · SIRE (solo lectura)",
-    "description": "Banco de pruebas de las APIs SIRE de SUNAT (Compras RCE v28 y Ventas RVIE v30). SOLO LECTURA: token, periodos, descargar propuesta, consultar ticket y descargar archivo (más 5.51 (PEN y USD) y 5.40 para el registro presentado, P-3 de la spec 041). No incluye aceptar/reemplazar/registrar/eliminar. Ver README.md.",
+    "description": "Banco de pruebas de las APIs SIRE de SUNAT (Compras RCE v28 y Ventas RVIE v30). SOLO LECTURA: token, periodos, descargar propuesta, consultar ticket y descargar archivo (más 5.51 (PEN y USD) y 5.40 para el registro presentado, P-3 de la spec 041). No incluye aceptar/reemplazar/registrar/eliminar. Ver README.md. La carpeta «Investigación» suma lecturas de §2.6 de docs/investigacion/conexiones-sol.md (5.19, 5.20, 5.37, 5.23, 5.14 solo GET y 5.57).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -73,6 +73,14 @@
       "key": "ruta_5_40",
       "value": "rce/preliminar/web/registroslibros/{{periodo}}/exportareportepreliminar",
       "description": "Ruta del servicio 5.40 (manual RCE v28), después de /v1/contribuyente/migeigv/libros/, sin / inicial. Vacía hasta que la copies del manual."
+    },
+    {
+      "key": "casillas_tipo_reporte",
+      "value": "1"
+    },
+    {
+      "key": "casillas_formato",
+      "value": "txt"
     }
   ],
   "item": [
@@ -1125,6 +1133,546 @@
               ]
             },
             "description": "Devuelve binario (ZIP). En Postman usa la flecha de 'Send' → 'Send and Download' para guardarlo. Guárdalo FUERA del repositorio o en tools/sire-postman/respuestas/ (ignorada por git)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Investigación · conexiones reales (solo lectura)",
+      "description": "Lecturas de docs/investigacion/conexiones-sol.md §2.6 para decidir los caminos de emitidos (035), prorrata (026) y CIIU (027). Todo GET y sin escritura en SUNAT. I-1 e I-3 generan ticket y siguen con los pasos 3 y 4 de su carpeta; I-2, I-4 e I-6 devuelven el archivo directo (usa «Send and Download» y guárdalo FUERA del repo o en respuestas/). Anota solo HTTP, cod, nombres de campo y columnas, formas y sí/no; nunca RUC, montos ni nombres.",
+      "item": [
+        {
+          "name": "I-1. Ventas · 5.19 no incluidos → ticket (emitidos, 035)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function formaError(r) {",
+                  "  if (!r || typeof r !== 'object') return 'cuerpo no JSON';",
+                  "  const lista = r.errors || r.errores || [];",
+                  "  const cods = Array.isArray(lista) ? lista.map(e => e && e.cod).filter(Boolean) : [];",
+                  "  return 'cod=' + r.cod + ' msg=' + String(r.msg || '').slice(0, 160) + (cods.length ? ' errores=' + cods.join(',') : '');",
+                  "}",
+                  "console.log('[investigacion] HTTP', pm.response.code, pm.info.requestName);",
+                  "let r = null; try { r = pm.response.json(); } catch (e) {}",
+                  "if (r && r.numTicket) {",
+                  "  pm.collectionVariables.set('rvie_ticket', r.numTicket);",
+                  "  console.log('[investigacion] ticket guardado en rvie_ticket: sigue con los pasos 3 y 4 de Ventas');",
+                  "} else { console.log('[investigacion] sin numTicket:', formaError(r), '· campos:', r ? Object.keys(r).join(', ') : '-'); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://api-sire.sunat.gob.pe/v1/contribuyente/migeigv/libros/rvie/propuesta/web/noincluidos/{{periodo}}/exportanoincluidos?codTipoArchivo=0&codOrigenEnvio=2",
+              "protocol": "https",
+              "host": [
+                "api-sire",
+                "sunat",
+                "gob",
+                "pe"
+              ],
+              "path": [
+                "v1",
+                "contribuyente",
+                "migeigv",
+                "libros",
+                "rvie",
+                "propuesta",
+                "web",
+                "noincluidos",
+                "{{periodo}}",
+                "exportanoincluidos"
+              ],
+              "query": [
+                {
+                  "key": "codTipoArchivo",
+                  "value": "0",
+                  "disabled": false,
+                  "description": "0 = txt (obligatorio)."
+                },
+                {
+                  "key": "codOrigenEnvio",
+                  "value": "2",
+                  "disabled": false,
+                  "description": "2 = servicio web (obligatorio)."
+                },
+                {
+                  "key": "codTipoCDP",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Filtro opcional: tipo de comprobante (p. ej. 03 boletas)."
+                },
+                {
+                  "key": "fecDocumentoDesde",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Filtro opcional dd/mm/aaaa."
+                },
+                {
+                  "key": "fecDocumentoHasta",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Filtro opcional dd/mm/aaaa."
+                }
+              ]
+            },
+            "description": "Manual RVIE v30 §5.19. SOLO LECTURA: genera un ticket de descarga como la propuesta (paso 2). Con numTicket sigue con los pasos 3 y 4 de **Ventas**. El manual dice «solo aplicable para CP excluidos del periodo vigente»: pruébalo con el periodo vigente Y con uno pasado, y anota el HTTP y el cod (p. ej. 1070 = sin datos). Ideal: un periodo con una boleta o factura que sepas que NO salió en la propuesta. Anota solo: HTTP, cod, estados del ticket, columnas del TXT y cuántas filas; nunca datos."
+          }
+        },
+        {
+          "name": "I-2. Ventas · 5.20 resumen de no incluidos (archivo directo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function formaError(r) {",
+                  "  if (!r || typeof r !== 'object') return 'cuerpo no JSON';",
+                  "  const lista = r.errors || r.errores || [];",
+                  "  const cods = Array.isArray(lista) ? lista.map(e => e && e.cod).filter(Boolean) : [];",
+                  "  return 'cod=' + r.cod + ' msg=' + String(r.msg || '').slice(0, 160) + (cods.length ? ' errores=' + cods.join(',') : '');",
+                  "}",
+                  "const ct = pm.response.headers.get('Content-Type') || '';",
+                  "const cd = pm.response.headers.get('Content-Disposition') || '';",
+                  "console.log('[investigacion] HTTP', pm.response.code, pm.info.requestName, '· Content-Type:', ct, '· tamaño:', pm.response.responseSize, 'bytes');",
+                  "if (cd) console.log('[investigacion] Content-Disposition (nombre de archivo):', cd.replace(/\\d{6,}/g, '######'));",
+                  "if (pm.response.code !== 200) { let r = null; try { r = pm.response.json(); } catch (e) {} console.log('[investigacion] error:', formaError(r)); return; }",
+                  "if (/json/i.test(ct)) { let r = null; try { r = pm.response.json(); } catch (e) {} console.log('[investigacion] JSON con campos:', r ? Object.keys(r).join(', ') : '-'); return; }",
+                  "if (/zip|octet|pdf|excel|spreadsheet/i.test(ct)) { console.log('[investigacion] binario: usa «Send and Download» y abre el archivo localmente (fuera del repo).'); return; }",
+                  "const txt = pm.response.text().replace(/^\\uFEFF/, '');",
+                  "const filas = txt.split(/\\r?\\n/).filter(l => l.trim() !== '');",
+                  "console.log('[investigacion] líneas no vacías:', filas.length, '· separador | :', filas.length ? filas[0].includes('|') : '-');",
+                  "if (filas.length) console.log('[investigacion] 1.ª línea (¿encabezado?):', /\\d{4,}/.test(filas[0]) ? '(trae números: no se imprime)' : filas[0]);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://api-sire.sunat.gob.pe/v1/contribuyente/migeigv/libros/rvierce/resumen/web/resumencomprobantes/{{periodo}}/3/0/exporta?codLibro=140000",
+              "protocol": "https",
+              "host": [
+                "api-sire",
+                "sunat",
+                "gob",
+                "pe"
+              ],
+              "path": [
+                "v1",
+                "contribuyente",
+                "migeigv",
+                "libros",
+                "rvierce",
+                "resumen",
+                "web",
+                "resumencomprobantes",
+                "{{periodo}}",
+                "3",
+                "0",
+                "exporta"
+              ],
+              "query": [
+                {
+                  "key": "codLibro",
+                  "value": "140000",
+                  "disabled": false,
+                  "description": "140000 = RVIE (obligatorio). El ejemplo del manual dice 14000 (errata)."
+                }
+              ]
+            },
+            "description": "Manual RVIE v30 §5.20 con codTipoResumen=3 (no incluidos) y codTipoArchivo=0 (txt). SOLO LECTURA. Devuelve el archivo directo (buffer), sin ticket. Para comparar, cambia el 3 de la ruta por 1 (resumen de la propuesta). La consola imprime solo tipo, tamaño, encabezado y número de líneas."
+          }
+        },
+        {
+          "name": "I-3. Compras · 5.37 excluidos → ticket (equivalente de compras)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function formaError(r) {",
+                  "  if (!r || typeof r !== 'object') return 'cuerpo no JSON';",
+                  "  const lista = r.errors || r.errores || [];",
+                  "  const cods = Array.isArray(lista) ? lista.map(e => e && e.cod).filter(Boolean) : [];",
+                  "  return 'cod=' + r.cod + ' msg=' + String(r.msg || '').slice(0, 160) + (cods.length ? ' errores=' + cods.join(',') : '');",
+                  "}",
+                  "console.log('[investigacion] HTTP', pm.response.code, pm.info.requestName);",
+                  "let r = null; try { r = pm.response.json(); } catch (e) {}",
+                  "if (r && r.numTicket) {",
+                  "  pm.collectionVariables.set('rce_ticket', r.numTicket);",
+                  "  console.log('[investigacion] ticket guardado en rce_ticket: sigue con los pasos 3 y 4 de Compras');",
+                  "} else { console.log('[investigacion] sin numTicket:', formaError(r), '· campos:', r ? Object.keys(r).join(', ') : '-'); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://api-sire.sunat.gob.pe/v1/contribuyente/migeigv/libros/rce/propuesta/web/excluidos/{{periodo}}/exportaexcluidos?codTipoArchivo=0&codOrigenEnvio=2&codTipoCDP=01",
+              "protocol": "https",
+              "host": [
+                "api-sire",
+                "sunat",
+                "gob",
+                "pe"
+              ],
+              "path": [
+                "v1",
+                "contribuyente",
+                "migeigv",
+                "libros",
+                "rce",
+                "propuesta",
+                "web",
+                "excluidos",
+                "{{periodo}}",
+                "exportaexcluidos"
+              ],
+              "query": [
+                {
+                  "key": "codTipoArchivo",
+                  "value": "0",
+                  "disabled": false,
+                  "description": "0 = txt (Anexo III: 0 txt, 1 csv, 2 excel)."
+                },
+                {
+                  "key": "codOrigenEnvio",
+                  "value": "2",
+                  "disabled": false,
+                  "description": "2 = servicio web (obligatorio)."
+                },
+                {
+                  "key": "codTipoCDP",
+                  "value": "01",
+                  "disabled": false,
+                  "description": "El manual lo marca OBLIGATORIO: un tipo por solicitud (01 factura, 07 NC…)."
+                },
+                {
+                  "key": "fecEmisionIni",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Filtro opcional (el ejemplo usa aaaa-mm-dd aunque la tabla dice dd/mm/aaaa)."
+                },
+                {
+                  "key": "fecEmisionFin",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Filtro opcional."
+                }
+              ]
+            },
+            "description": "Manual RCE v28 §5.37. SOLO LECTURA: genera un ticket. Con numTicket sigue con los pasos 3 y 4 de **Compras**. «Solo aplicable para CP excluidos del periodo vigente»: prueba vigente y pasado."
+          }
+        },
+        {
+          "name": "I-4. Ventas · 5.23 reporte de casillas (prorrata, 026)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function formaError(r) {",
+                  "  if (!r || typeof r !== 'object') return 'cuerpo no JSON';",
+                  "  const lista = r.errors || r.errores || [];",
+                  "  const cods = Array.isArray(lista) ? lista.map(e => e && e.cod).filter(Boolean) : [];",
+                  "  return 'cod=' + r.cod + ' msg=' + String(r.msg || '').slice(0, 160) + (cods.length ? ' errores=' + cods.join(',') : '');",
+                  "}",
+                  "const ct = pm.response.headers.get('Content-Type') || '';",
+                  "const cd = pm.response.headers.get('Content-Disposition') || '';",
+                  "console.log('[investigacion] HTTP', pm.response.code, pm.info.requestName, '· Content-Type:', ct, '· tamaño:', pm.response.responseSize, 'bytes');",
+                  "if (cd) console.log('[investigacion] Content-Disposition (nombre de archivo):', cd.replace(/\\d{6,}/g, '######'));",
+                  "if (pm.response.code !== 200) { let r = null; try { r = pm.response.json(); } catch (e) {} console.log('[investigacion] error:', formaError(r)); return; }",
+                  "if (/json/i.test(ct)) { let r = null; try { r = pm.response.json(); } catch (e) {} console.log('[investigacion] JSON con campos:', r ? Object.keys(r).join(', ') : '-'); return; }",
+                  "if (/zip|octet|pdf|excel|spreadsheet/i.test(ct)) { console.log('[investigacion] binario: usa «Send and Download» y abre el archivo localmente (fuera del repo).'); return; }",
+                  "const txt = pm.response.text().replace(/^\\uFEFF/, '');",
+                  "const filas = txt.split(/\\r?\\n/).filter(l => l.trim() !== '');",
+                  "console.log('[investigacion] líneas no vacías:', filas.length, '· separador | :', filas.length ? filas[0].includes('|') : '-');",
+                  "if (filas.length) console.log('[investigacion] 1.ª línea (¿encabezado?):', /\\d{4,}/.test(filas[0]) ? '(trae números: no se imprime)' : filas[0]);",
+                  "// Solo la FORMA de la 1.ª columna (p. ej. «4 dígitos + texto»), nunca el valor.",
+                  "const formas = {};",
+                  "for (const l of filas.slice(1)) {",
+                  "  const c = (l.split('|')[0] || '').trim();",
+                  "  const f = c.replace(/[0-9]/g, '9').replace(/[A-Za-zÁÉÍÓÚÑáéíóúñ]+/g, 'A').replace(/\\s+/g, ' ');",
+                  "  formas[f] = (formas[f] || 0) + 1;",
+                  "}",
+                  "console.log('[investigacion] formas de la columna casilla:', JSON.stringify(formas));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://api-sire.sunat.gob.pe/v1/contribuyente/migeigv/libros/rvierce/casillas/e/casillaspropuestas/{{periodo}}/reporte/{{casillas_tipo_reporte}}/{{casillas_formato}}",
+              "protocol": "https",
+              "host": [
+                "api-sire",
+                "sunat",
+                "gob",
+                "pe"
+              ],
+              "path": [
+                "v1",
+                "contribuyente",
+                "migeigv",
+                "libros",
+                "rvierce",
+                "casillas",
+                "e",
+                "casillaspropuestas",
+                "{{periodo}}",
+                "reporte",
+                "{{casillas_tipo_reporte}}",
+                "{{casillas_formato}}"
+              ],
+              "query": []
+            },
+            "description": "Manual RVIE v30 §5.23 (= RCE §5.41). SOLO LECTURA (GET, archivo directo). Variables: casillas_tipo_reporte = 1 (preliminar) o 2 (comparada); casillas_formato = txt (así lo usa el ejemplo del manual; si da 422 cod 1082 prueba 0). Corre las dos variantes sobre un periodo YA DECLARADO y compara A MANO, fuera de Postman, las casillas 100, 101, 105, 106 y 109 con la constancia del PDT 621. Anota solo: ¿coinciden sí/no por casilla?, qué significa «comparada» (qué columnas trae) y el encabezado. Nunca montos."
+          }
+        },
+        {
+          "name": "I-5. Compras · 5.14 consultar FV0621 (coeficiente de prorrata) · SOLO GET",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function formaError(r) {",
+                  "  if (!r || typeof r !== 'object') return 'cuerpo no JSON';",
+                  "  const lista = r.errors || r.errores || [];",
+                  "  const cods = Array.isArray(lista) ? lista.map(e => e && e.cod).filter(Boolean) : [];",
+                  "  return 'cod=' + r.cod + ' msg=' + String(r.msg || '').slice(0, 160) + (cods.length ? ' errores=' + cods.join(',') : '');",
+                  "}",
+                  "console.log('[investigacion] HTTP', pm.response.code, pm.info.requestName);",
+                  "let r = null; try { r = pm.response.json(); } catch (e) {}",
+                  "if (pm.response.code !== 200) { console.log('[investigacion] error:', formaError(r)); return; }",
+                  "function forma(v) { if (v === null) return 'null'; if (Array.isArray(v)) return 'array(' + v.length + ')'; if (typeof v === 'number' || (typeof v === 'string' && /^-?\\d+(\\.\\d+)?$/.test(v))) { const d = String(v).split('.')[1]; return typeof v + ' con ' + (d ? d.length : 0) + ' decimales'; } return typeof v; }",
+                  "function recorrer(o, p) { if (o && typeof o === 'object' && !Array.isArray(o)) { for (const k of Object.keys(o)) recorrer(o[k], p ? p + '.' + k : k); } else if (Array.isArray(o)) { console.log('[investigacion]', p, '→', forma(o)); if (o.length) recorrer(o[0], p + '[0]'); } else { console.log('[investigacion]', p, '→', forma(o)); } }",
+                  "recorrer(r, '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://api-sire.sunat.gob.pe/v1/contribuyente/migeigv/libros/rce/propuesta/web?periodoSeleccionado={{periodo}}&tipoInfo=FV0621",
+              "protocol": "https",
+              "host": [
+                "api-sire",
+                "sunat",
+                "gob",
+                "pe"
+              ],
+              "path": [
+                "v1",
+                "contribuyente",
+                "migeigv",
+                "libros",
+                "rce",
+                "propuesta",
+                "web"
+              ],
+              "query": [
+                {
+                  "key": "periodoSeleccionado",
+                  "value": "{{periodo}}",
+                  "disabled": false,
+                  "description": "Periodo tributario (obligatorio)."
+                },
+                {
+                  "key": "tipoInfo",
+                  "value": "FV0621",
+                  "disabled": false,
+                  "description": "Aparece en el ejemplo del manual, no en la tabla de parámetros."
+                }
+              ]
+            },
+            "description": "Manual RCE v28 §5.14. ⚠ El manual dice método PUT, pero aquí va como GET a propósito: el vecino §5.13 «actualizar coeficiente de prorrata» es un PUT que ESCRIBE el coeficiente en el FV0621. NO cambies el método a PUT. Si GET responde 405 u otro error, anota el HTTP y el cod y detente (pregunta P-12 de docs/investigacion/conexiones-sol.md). La consola imprime solo campos, tipos y cuántos decimales trae factprorrata; nunca el valor."
+          }
+        },
+        {
+          "name": "I-6. Compras · 5.57 estadística por CIIU de un proveedor (CIIU, 027)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function formaError(r) {",
+                  "  if (!r || typeof r !== 'object') return 'cuerpo no JSON';",
+                  "  const lista = r.errors || r.errores || [];",
+                  "  const cods = Array.isArray(lista) ? lista.map(e => e && e.cod).filter(Boolean) : [];",
+                  "  return 'cod=' + r.cod + ' msg=' + String(r.msg || '').slice(0, 160) + (cods.length ? ' errores=' + cods.join(',') : '');",
+                  "}",
+                  "const ct = pm.response.headers.get('Content-Type') || '';",
+                  "const cd = pm.response.headers.get('Content-Disposition') || '';",
+                  "console.log('[investigacion] HTTP', pm.response.code, pm.info.requestName, '· Content-Type:', ct, '· tamaño:', pm.response.responseSize, 'bytes');",
+                  "if (cd) console.log('[investigacion] Content-Disposition (nombre de archivo):', cd.replace(/\\d{6,}/g, '######'));",
+                  "if (pm.response.code !== 200) { let r = null; try { r = pm.response.json(); } catch (e) {} console.log('[investigacion] error:', formaError(r)); return; }",
+                  "if (/json/i.test(ct)) { let r = null; try { r = pm.response.json(); } catch (e) {} console.log('[investigacion] JSON con campos:', r ? Object.keys(r).join(', ') : '-'); return; }",
+                  "if (/zip|octet|pdf|excel|spreadsheet/i.test(ct)) { console.log('[investigacion] binario: usa «Send and Download» y abre el archivo localmente (fuera del repo).'); return; }",
+                  "const txt = pm.response.text().replace(/^\\uFEFF/, '');",
+                  "const filas = txt.split(/\\r?\\n/).filter(l => l.trim() !== '');",
+                  "console.log('[investigacion] líneas no vacías:', filas.length, '· separador | :', filas.length ? filas[0].includes('|') : '-');",
+                  "if (filas.length) console.log('[investigacion] 1.ª línea (¿encabezado?):', /\\d{4,}/.test(filas[0]) ? '(trae números: no se imprime)' : filas[0]);",
+                  "// Solo la FORMA de la 1.ª columna (p. ej. «4 dígitos + texto»), nunca el valor.",
+                  "const formas = {};",
+                  "for (const l of filas.slice(1)) {",
+                  "  const c = (l.split('|')[0] || '').trim();",
+                  "  const f = c.replace(/[0-9]/g, '9').replace(/[A-Za-zÁÉÍÓÚÑáéíóúñ]+/g, 'A').replace(/\\s+/g, ' ');",
+                  "  formas[f] = (formas[f] || 0) + 1;",
+                  "}",
+                  "console.log('[investigacion] formas de la columna CIIU:', JSON.stringify(formas));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://api-sire.sunat.gob.pe/v1/contribuyente/migeigv/libros/rvierce/estadistica/web/resumenestadistico/exporta?numRuc={{ruc}}&perTributario={{periodo}}&numRucProveedor={{ruc_proveedor}}&codTipoArchivo=0&codTipoReporte=4&codLibro=080000",
+              "protocol": "https",
+              "host": [
+                "api-sire",
+                "sunat",
+                "gob",
+                "pe"
+              ],
+              "path": [
+                "v1",
+                "contribuyente",
+                "migeigv",
+                "libros",
+                "rvierce",
+                "estadistica",
+                "web",
+                "resumenestadistico",
+                "exporta"
+              ],
+              "query": [
+                {
+                  "key": "numRuc",
+                  "value": "{{ruc}}",
+                  "disabled": false,
+                  "description": "RUC del cliente que consulta (obligatorio)."
+                },
+                {
+                  "key": "perTributario",
+                  "value": "{{periodo}}",
+                  "disabled": false,
+                  "description": "Periodo (obligatorio)."
+                },
+                {
+                  "key": "numRucProveedor",
+                  "value": "{{ruc_proveedor}}",
+                  "disabled": false,
+                  "description": "RUC de UN proveedor con compras en el periodo. Desactívalo para ver todos los CIIU juntos."
+                },
+                {
+                  "key": "codTipoArchivo",
+                  "value": "0",
+                  "disabled": false,
+                  "description": "0 = txt, 1 = excel."
+                },
+                {
+                  "key": "codTipoReporte",
+                  "value": "4",
+                  "disabled": false,
+                  "description": "4 = reporte montos/CIIU (obligatorio)."
+                },
+                {
+                  "key": "codLibro",
+                  "value": "080000",
+                  "disabled": false,
+                  "description": "080000 = RCE (obligatorio)."
+                },
+                {
+                  "key": "fechaIni",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Filtro opcional dd/mm/aaaa."
+                },
+                {
+                  "key": "fechaFin",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Filtro opcional dd/mm/aaaa."
+                }
+              ]
+            },
+            "description": "Manual RCE v28 §5.57. SOLO LECTURA (GET, archivo directo `estadisticaPorCIIUProveedor.txt`, columnas CIIU|Monto|Porcentaje). Llena `ruc_proveedor` en el entorno con un proveedor del periodo. Prueba: (a) con un proveedor cuyo giro conozcas, ¿el CIIU de 4 dígitos es el de su ficha RUC? ¿Rev. 3 o Rev. 4? (b) ¿un proveedor con 2 actividades da 1 o 2 filas? (c) sin numRucProveedor. La consola imprime solo la forma de la columna CIIU (p. ej. «9999 A A»), nunca el código ni montos."
           }
         }
       ]
