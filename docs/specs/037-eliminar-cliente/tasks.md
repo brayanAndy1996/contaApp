@@ -17,7 +17,7 @@ Nivel A (spec aprobada el 2026-11-29; P-1..P-7 = (a)). Flujo 04 §1.3 para A: pr
 | T9  | Migración 0095 (2): funciones, `interno.cliente_purgar`, anonimización, retención; drizzle y repositorios | backend | opus | T3, T8 | ✓ | — | [x] |
 | T10 | Worker: procesador `cliente.purgar` | backend | sonnet | T4, T7, T9 ∥ T11, T12 | ✓ | — | [x] |
 | T11 | Backend: rutas, interceptor del 409, `ClienteDto.eliminacion` | backend | sonnet | T5, T7, T9 ∥ T10, T12 | ✓ | — | [ ] |
-| T12 | Frontend: modal, banner, Historial, campanas | frontend | sonnet | T6, T7 ∥ T10, T11 | ✓ | — | [ ] |
+| T12 | Frontend: modal, banner, Historial, campanas | frontend | sonnet | T6, T7 ∥ T10, T11 | ✓ | — | [x] |
 | T13 | Casos HU-40 de las 2 rutas (**requiere aprobación del usuario**) | tester | sonnet | T11 ∥ T12, T14 | — | — | [ ] |
 | T14 | E2E: archivar → solicitar → banner → cancelar | tester | sonnet | T11, T12 | — | — | [ ] |
 | T15 | Ronda adversarial 1 (~15 pruebas) | adversario | opus | T10, T11, T12 ∥ T13, T14 | — | ✓ | [ ] |
@@ -104,7 +104,7 @@ Puntos críticos para el adversario (spec): ids ajenos en URL y cuerpo; `set_con
 - **Hacer**: `eliminacion.controller.ts`, `eliminacion.service.ts`, `errores-eliminacion.ts` (HttpException propia) y `comun/en-eliminacion.interceptor.ts` registrado en `app.ts`; sin tocar `clientes.service.ts`. Si falta función o grant → reabrir T9.
 - **Hecho cuando**: T5 verde en `contapp_037t11`; suites de `clientes`, `credenciales` y `acceso` verdes salvo «toda ruta tiene caso» (T13); typecheck y lint OK (CA-1, CA-2, CA-9, CA-10).
 
-## T12 · [ ] Frontend (frontend · sonnet · TDD · ∥ T10, T11 · dep T6, T7)
+## T12 · [x] Frontend (frontend · sonnet · TDD · ∥ T10, T11 · dep T6, T7)
 - **Contexto**: pruebas de T6, `apps/frontend/app/(app)/clientes/[clienteId]/page.tsx`, `apps/frontend/lib/{clientes,auditoria,acceso}.ts`, `apps/frontend/components/notificaciones/texto-notificacion.tsx`, `apps/frontend/components/auditoria/filtros-auditoria.tsx`, `packages/shared/src/clientes/eliminacion.ts`.
 - **Hacer**: `components/clientes/{eliminar-cliente,banner-eliminacion}.tsx`; `lib/clientes.ts` (`solicitarEliminacion`, `cancelarEliminacion`); etiquetas (+2; `cliente.eliminado` → «Cliente eliminado»; «Datos anonimizados»); campana `cliente_eliminacion`.
 - **Hecho cuando**: T6 verde; `diseno.estatico` y pruebas existentes verdes sin modificarlas; typecheck y lint OK (CA-7 UI, CA-12).

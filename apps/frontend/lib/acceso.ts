@@ -68,6 +68,7 @@ export const MENSAJES = {
   sinResponsable: "Sin responsable",
   escalada: "No puedes otorgar permisos ni un alcance que tú no tienes.",
   rolPropio: "No puedes modificar el rol que tienes asignado.",
+  clienteEnEliminacion: "El cliente está en proceso de eliminación.",
 } as const;
 
 const POR_CODIGO_409: Record<string, string> = {
@@ -77,6 +78,7 @@ const POR_CODIGO_409: Record<string, string> = {
   cupo_usuarios: MENSAJES.cupoUsuarios,
   miembro_no_asignable: MENSAJES.miembroNoAsignable,
   cliente_archivado: MENSAJES.clienteArchivado,
+  cliente_en_eliminacion: MENSAJES.clienteEnEliminacion,
 };
 
 /** Mensaje genérico para un error del backend; nunca muestra el `codigo` ni detalles internos. */

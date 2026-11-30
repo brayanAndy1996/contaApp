@@ -1,6 +1,7 @@
 import type { NotificacionVista } from "../../lib/notificaciones";
 import { MENSAJES_NOTIFICACIONES } from "../../lib/notificaciones";
 import { etiquetaCategoria } from "../../lib/buzon";
+import { fechaCorta } from "../../lib/fechas";
 
 // Texto en español de una notificación (spec 017, D-11; CA-16), armado desde `tipo` y `params`. Un tipo o un código
 // que este cliente no conoce da un texto genérico: nunca se muestra el código crudo. Todo sale como texto de React
@@ -66,6 +67,22 @@ export function textoNotificacion(n: NotificacionVista): string {
     case "buzon_critico":
       // El asunto no viaja en `params` (D-10): solo la categoría, siempre en español.
       return `Mensaje crítico en el buzón SOL${de}: ${etiquetaCategoria(n.params.categoria)}`;
+    case "cliente_eliminacion": {
+      // Spec 037 (D-7): la de `completada` va sin cliente (ya no existe). Una fase desconocida da el texto genérico.
+      const nombre = n.cliente?.razonSocial ?? "un cliente";
+      switch (n.params.fase) {
+        case "solicitada":
+          return n.params.purgaEn
+            ? `Se solicitó eliminar definitivamente a ${nombre}. Se borrará el ${fechaCorta(n.params.purgaEn)} salvo que se cancele.`
+            : `Se solicitó eliminar definitivamente a ${nombre}.`;
+        case "cancelada":
+          return `Se canceló la eliminación de ${nombre}. El cliente sigue archivado.`;
+        case "completada":
+          return "Se eliminó definitivamente un cliente del estudio.";
+        default:
+          return MENSAJES_NOTIFICACIONES.genericoTexto;
+      }
+    }
     default:
       return MENSAJES_NOTIFICACIONES.genericoTexto;
   }
