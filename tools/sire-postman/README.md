@@ -42,6 +42,22 @@ Sin datos reales (RUC, montos o nombres), anota:
 - Los errores reales (código HTTP y `cod`/`msg`).
 - Dudas del manual a confirmar: si la consulta de tickets exige `codLibro`/`codOrigenEnvio` (van desactivados), si la propuesta de compras exige `numSerieCDP`/`numCDP` (van desactivados) y el valor de `codTipoArchivoReporte` cuando es `null`.
 
+## Investigación · conexiones reales (carpeta «Investigación», solo lectura)
+Lecturas de `docs/investigacion/conexiones-sol.md` §2.6 para decidir los caminos de **emitidos** (035), **prorrata** (026) y **CIIU** (027). Todas son GET con el token del paso 0; ninguna escribe en SUNAT.
+
+| Paso | Servicio | Cómo seguir | Qué anotar (solo formas) |
+|---|---|---|---|
+| I-1 | Ventas 5.19 no incluidos | Da ticket → pasos 3 y 4 de **Ventas** | HTTP y `cod` con el periodo **vigente** y con uno **pasado**; columnas del TXT; ¿aparece un comprobante que sabes que faltó en la propuesta? (sí/no) |
+| I-2 | Ventas 5.20 resumen de no incluidos | Archivo directo | Encabezado y número de líneas |
+| I-3 | Compras 5.37 excluidos (`codTipoCDP` obligatorio, por defecto 01) | Da ticket → pasos 3 y 4 de **Compras** | Igual que I-1 |
+| I-4 | Ventas 5.23 casillas (`casillas_tipo_reporte` 1 o 2; `casillas_formato` `txt`, o `0` si da 1082) | Archivo directo | En un periodo **ya declarado**: ¿las casillas 100, 101, 105, 106 y 109 coinciden con la constancia del PDT 621? (sí/no por casilla, comparando a mano fuera de Postman); qué columnas trae la vista «comparada» |
+| I-5 | Compras 5.14 FV0621 | JSON | Campos, tipos y decimales de `factprorrata`; ¿coincide con la prorrata declarada? (sí/no) |
+| I-6 | Compras 5.57 estadística por CIIU (llena `ruc_proveedor` en el entorno) | Archivo directo | ¿El CIIU coincide con la ficha RUC del proveedor? ¿Rev. 3 o 4? ¿1 o varias filas por proveedor? |
+
+- **I-5 va con GET a propósito**: el manual dice `PUT`, y el servicio vecino 5.13 es un `PUT` que **escribe** el coeficiente de prorrata. **No cambies el método.** Si GET falla, anota HTTP y `cod` y detente (P-12).
+- Los archivos directos se bajan con **Send and Download**, fuera del repo o en `respuestas/` (ignorada por git).
+- La consola (líneas `[investigacion]`) imprime solo HTTP, `cod`, campos, tipos, encabezados, conteos y formas; nunca filas, montos, RUC ni nombres. Pega esas líneas y tus sí/no en el chat o en el documento de investigación.
+
 ## Validez de comprobantes (CPE) — `cpe-validez.postman_collection.json`
 Manual SUNAT «Consulta Integrada de Comprobante de Pago por Servicio Web v2.0». Usa el mismo entorno, con variables propias:
 - **Credenciales distintas a SIRE**: SOL → *Empresas → Comprobantes de pago → Consulta de Validez de Comprobantes de Pago → Credenciales de API SUNAT*. Llena `cpe_client_id` y `cpe_client_secret`.

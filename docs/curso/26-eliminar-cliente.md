@@ -1,6 +1,6 @@
 # 26 · Eliminar un cliente: borrar de verdad sin romper la auditoría
 
-> Módulo anterior: [25-sire-real.md](25-sire-real.md) · Siguiente: — · Índice: [00-indice.md](00-indice.md)
+> Módulo anterior: [25-sire-real.md](25-sire-real.md) · Siguiente: [27-apis-sunat.md](27-apis-sunat.md) · Índice: [00-indice.md](00-indice.md)
 >
 > Cubre la spec **037** (eliminar cliente y retención de auditoría, RF-038, RNF-020 y RNF-021). Conviene haber leído [02](02-postgresql.md), [03](03-rls-y-withtenant.md), [05](05-bullmq-y-la-cola.md), [14](14-auditoria-y-notificaciones.md) y [16](16-reglas-aprendidas.md).
 
