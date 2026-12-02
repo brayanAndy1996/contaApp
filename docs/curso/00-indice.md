@@ -15,6 +15,7 @@ No necesitas leerlo todo de una vez. Cada módulo se sostiene solo y enlaza a lo
 - Cómo funcionan las pantallas de ventas y compras y la lupa del comprobante con su XML.
 - Cómo queda registrada cada acción (auditoría), cómo llegan las notificaciones y cómo se prueba la aplicación completa de punta a punta.
 - Cómo la app aprende la clasificación de cada proveedor, cómo se encuentra y se quita lo que crece con el volumen, y cómo se rediseñó sin romper nada.
+- Qué APIs ofrece SUNAT, cómo funciona la del SIRE (token, ticket, ZIP) y cómo se conectan a la app sin tocar la lógica de negocio.
 
 ## Versión web interactiva
 
@@ -33,7 +34,7 @@ pnpm curso:web
 3. **Haz los ejercicios.** Las soluciones están escondidas en un bloque desplegable; intenta primero sin mirar.
 4. **Sigue las rutas de archivo.** Cada fragmento de código indica de dónde sale, por ejemplo `packages/db/src/with-tenant.ts:182`. Ábrelo en tu editor para ver el contexto completo. Cuando un fragmento está recortado, el módulo lo dice.
 
-> Las rutas y números de línea de los módulos 01 a 09 corresponden al estado del repositorio con la spec 008 terminada; los módulos 10 a 13, a las specs 012 a 016 terminadas; los módulos 14 y 15, a la Release 1 completa (specs 017, 018 y 020); los módulos 16 a 18, a las specs 021, 022 y 038 terminadas (con la migración 0053). Si el código cambia, busca el nombre de la función con `Ctrl+Shift+F` en tu editor.
+> Las rutas y números de línea de los módulos 01 a 09 corresponden al estado del repositorio con la spec 008 terminada; los módulos 10 a 13, a las specs 012 a 016 terminadas; los módulos 14 y 15, a la Release 1 completa (specs 017, 018 y 020); los módulos 16 a 18, a las specs 021, 022 y 038 terminadas (con la migración 0053); el módulo 19, a la spec 041 verificada y a la investigación de conexiones de diciembre de 2026. Si el código cambia, busca el nombre de la función con `Ctrl+Shift+F` en tu editor.
 
 ## Mapa de módulos
 
@@ -58,12 +59,13 @@ pnpm curso:web
 | 16 | [Reglas aprendidas](16-reglas-aprendidas.md) | «Recordar para este proveedor», la versión «Según historial» que la descarga aplica sola y se revierte, y el conteo anónimo para el catálogo. |
 | 17 | [Rendimiento](17-rendimiento.md) | Medir antes de optimizar: N+1, planes de consulta con `EXPLAIN`, `ANALYZE`, índices parciales y el despachador por tramos. |
 | 18 | [Diseño visual](18-diseno-visual.md) | Tokens de Tailwind 4, componentes de shadcn/ui, fuentes propias, accesibilidad y un rediseño que no rompió ningún E2E. |
+| 19 | [APIs de SUNAT](19-apis-sunat.md) | Las ventanillas de SUNAT (API del SIRE, Consulta Integrada, padrón, portal SOL), el flujo token → ticket → ZIP y cómo cada una se enchufa a la app por puertos y adaptadores. |
 
 ## Orden recomendado
 
 ```text
 00 → 01 → 02 → 03 ─┬─► 04 → 05 → 06
-                   └─► 07 → 08 → 09 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18
+                   └─► 07 → 08 → 09 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19
 ```
 
 - **Ruta mínima (2–3 horas):** 01, 02 y 03. Con eso entiendes dónde vive cada dato y quién puede verlo.
@@ -72,6 +74,7 @@ pnpm curso:web
 - **Ruta del negocio SIRE:** 10 a 13, después de 05 (cola) y 08 (dinero). El 10 usa datos de ventas y compras: si algo no se entiende, sigue con 11 y 12 y vuelve.
 - **Ruta de cierre de R1:** 14 (después de 03 y 06) y 15 (después de 09).
 - **Ruta después de R1:** 16 (después de 12 y 14), 17 (después de 02 y 05) y 18 (después de 15).
+- **Ruta de conexiones con SUNAT:** 19, después de 01, 05 y 07 (y mejor después de 11 a 13, que usan lo que trae).
 
 ## Cómo correr los ejemplos
 
@@ -224,6 +227,7 @@ Ordenado alfabéticamente. La columna "Módulo" indica dónde se explica a fondo
 | **Cobertura** | Porcentaje de líneas o ramas del código que las pruebas ejecutan. Mide qué se probó, no si se probó bien. | 09 |
 | **Cola** | Lista ordenada de trabajos pendientes. ContApp tiene colas por tipo de trabajo: `sire`, `sol`, `xml`, etc. | 05 |
 | **Colación ICU** | Reglas para comparar y ordenar texto según el idioma. `und-x-icu` da el mismo resultado en cualquier servidor, con tildes y ñ. | 02 |
+| **Credenciales de API** | `client_id` y `client_secret` que el contribuyente genera en Menú SOL para **una** API de SUNAT (SIRE, Consulta Integrada…). Con ellas se pide el token. | 19 |
 | **CSRF** | Ataque en el que otra web hace que tu navegador envíe una petición con tu sesión. Se evita validando el origen de la petición. | 07 |
 | **DEK** | *Data Encryption Key*: llave que cifra una credencial concreta (clave SOL). Va guardada cifrada con la KEK. | 07 |
 | **Drizzle** | ORM y generador de migraciones de TypeScript que usa ContApp para definir tablas y aplicar migraciones. | 02 |
@@ -244,7 +248,9 @@ Ordenado alfabéticamente. La columna "Módulo" indica dónde se explica a fondo
 | **NestJS** | Framework de Node.js para servidores, organizado en módulos, controladores y servicios. Lo usan el backend y el worker. | 06 |
 | **Next.js** | Framework de React para el frontend. Además reenvía `/api/*` al backend. | 01 |
 | **NUMERIC(14,2)** | Tipo de PostgreSQL para montos exactos: hasta 14 dígitos, 2 decimales. Nunca `float`. | 02, 08 |
+| **OAuth (token)** | Protocolo con el que una API entrega un token temporal a cambio de credenciales. El del SIRE dura ~1 h y va en `Authorization: Bearer`. | 19 |
 | **Outbox** | Patrón: primero se guarda el trabajo en la BD (commit) y solo después se avisa a Redis. Si Redis falla, nada se pierde: un reconciliador repone. | 05 |
+| **Padrón reducido** | ZIP público de SUNAT con razón social, estado y condición de todos los RUC. No trae CIIU. Propuesto para `ConsultaRuc`. | 19 |
 | **Plan de consulta** | Estrategia que elige PostgreSQL para ejecutar una consulta (qué índice, en qué orden unir). Se ve con `EXPLAIN`. | 17 |
 | **pnpm** | Gestor de paquetes de Node.js, rápido y estricto con las dependencias. Maneja los *workspaces* del monorepo. | 01 |
 | **Prevalidación** | Revisión del periodo completo antes de generar el archivo: decide si es apto y lista los errores (bloquean) y los avisos (no bloquean). | 10 |
@@ -257,8 +263,10 @@ Ordenado alfabéticamente. La columna "Módulo" indica dónde se explica a fondo
 | **SECURITY DEFINER** | Función SQL que se ejecuta con los permisos de su dueño, no de quien la llama. Sirve para dar acceso controlado a algo puntual. | 02 |
 | **SHA-256** | Huella digital de un archivo: si cambia un byte, cambia toda. Se guarda la del TXT y la del ZIP de cada versión. | 10 |
 | **shadcn/ui** | Catálogo de componentes de React que se copian al repo (no se instalan) y se adaptan a los tokens. Usa Radix para el comportamiento accesible. | 18 |
+| **SOL (portal)** | SUNAT Operaciones en Línea: el sitio web donde el contribuyente entra con RUC, usuario y clave SOL. Buzón, declaraciones y comprobantes no tienen API. | 19 |
 | **SSE (Server-Sent Events)** | Canal HTTP abierto por el que el servidor empuja eventos al navegador (por ejemplo, "tu trabajo terminó"). | 06 |
 | **TDD** | *Test-Driven Development*: primero se escribe la prueba que falla y luego el código que la hace pasar. | 09 |
+| **Ticket (SIRE)** | Número que la API del SIRE entrega al pedir un archivo grande. Se consulta hasta que está listo y luego se descarga el ZIP. | 19 |
 | **Token de diseño** | Nombre para una decisión visual (`primario`, `tinta-suave`). Vive en `globals.css` con `@theme` y genera las clases de Tailwind. | 18 |
 | **Transacción** | Grupo de operaciones que se aplican todas o ninguna, como un asiento contable que debe cuadrar completo. | 02 |
 | **TTL** | *Time To Live*: tiempo tras el cual Redis borra una clave sola. Así un lock olvidado no queda para siempre. | 04 |

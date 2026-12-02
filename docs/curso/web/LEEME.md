@@ -6,7 +6,7 @@ Página estática generada desde los `.md` de `docs/curso/`. Se abre con doble c
 |---|---|
 | `index.html` | La página. |
 | `curso.css` | Estilos (tema claro y oscuro). |
-| `curso.js` | Índice, rutas `#m00` a `#m15`, buscador, avance (en el navegador), ejercicios como tarjetas y botón «Copiar». |
+| `curso.js` | Índice, rutas `#m00` a `#m19`, buscador, avance (en el navegador), ejercicios como tarjetas y botón «Copiar». |
 | `simuladores.js` | Simuladores interactivos: `rls` (03), `dinero` (08) y `correlatividad` (11). |
 | `contenido.js` | **Generado.** No editar a mano. |
 | `construir.mjs` | Convierte los `.md` en `contenido.js` con `herramientas/marked.cjs` (marked 12.0.2, licencia MIT en `herramientas/marked-LICENSE.md`). |

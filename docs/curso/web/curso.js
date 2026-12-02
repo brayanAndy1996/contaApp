@@ -374,7 +374,7 @@
     temporizador = setTimeout(() => (v ? mostrarBusqueda(v) : ruta()), 180);
   });
 
-  // ---------- Rutas: #m00 … #m15 ----------
+  // ---------- Rutas: #m00 … #m19 ----------
   let anclaPendiente = null;
   function ruta() {
     const m = location.hash.match(/^#m(\d\d)$/);

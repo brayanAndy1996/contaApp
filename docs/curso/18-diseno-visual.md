@@ -1,6 +1,6 @@
 # 18 · Diseño visual: una identidad propia sin romper nada
 
-> Módulo anterior: [17-rendimiento.md](17-rendimiento.md) · Índice: [00-indice.md](00-indice.md)
+> Módulo anterior: [17-rendimiento.md](17-rendimiento.md) · Siguiente: [19-apis-sunat.md](19-apis-sunat.md) · Índice: [00-indice.md](00-indice.md)
 >
 > Cubre la spec **038** (diseño visual, estilo A verde petróleo), fases 1 y 2. Conviene haber leído [01](01-arquitectura-general.md), [12](12-compras.md) y [15](15-pruebas-e2e.md).
 
