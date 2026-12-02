@@ -2,7 +2,7 @@
 
 > Anterior: [08 · Compras (RCE)](08-compras.md) · Siguiente: [10 · Generar el archivo SIRE](10-generar-archivo.md) · Índice: [00-indice.md](00-indice.md)
 
-Al terminar este módulo vas a poder abrir la «lupa» de cualquier compra, leer la factura completa con su XML, comparar lo que dice el SIRE con lo que dice el comprobante, subir un XML a mano cuando no llegó solo y agregar una compra que falta directamente desde su XML.
+Al terminar este módulo vas a poder abrir la «lupa» de cualquier compra, leer la factura completa con su XML, comparar lo que dice el SIRE con lo que dice el comprobante, subir un XML a mano cuando no llegó solo y agregar una compra que falta directamente desde su XML. También sabrás en qué se parece y en qué se distingue la lupa de ventas.
 
 ## Para qué sirve
 
@@ -18,7 +18,7 @@ Además, cuando el XML está guardado, las reglas usan sus **montos exactos**. E
 
 Piensa en la lupa como tener la factura física engrapada a la fila del Excel. La usas durante la revisión del mes, justo después de descargar la propuesta y antes de generar el archivo.
 
-> La lupa existe **solo en compras** en esta versión. La lupa de ventas llegará en una versión posterior (R2).
+> La lupa existe en **compras y en ventas**. Casi todo este módulo habla de compras, que es donde la lupa hace más: reglas, sugerencias, acciones y XML que llegan solos. La lupa de ventas es más sencilla y tiene su sección al final de «Paso a paso» ([La lupa de ventas](#la-lupa-de-ventas)).
 
 ## Quién puede usarlo
 
@@ -30,7 +30,7 @@ Piensa en la lupa como tener la factura física engrapada a la fila del Excel. L
 | Asistente | Sí, de sus clientes asignados | Sí | Sí, salvo con el periodo `revisado` |
 | Lectura | Sí, de sus clientes asignados | No | No |
 
-- Ver la lupa pide el permiso `clientes.ver`. Obtener, subir y agregar piden `sire.clasificar`.
+- Ver la lupa pide el permiso `clientes.ver`. Obtener, subir y agregar piden `sire.clasificar`. Lo mismo vale en ventas: ver con `clientes.ver`, subir con `sire.clasificar` (el rol Lectura no ve «Subir XML»).
 - Las acciones sobre la fila siguen las reglas de la grilla ([módulo 08](08-compras.md)): con el periodo `revisado` solo modifica quien tiene `sire.aprobar_generar`, y con el periodo `generado` nadie modifica hasta reabrir.
 - **Obtener o subir un XML** se permite en cualquier estado del periodo (abierto, revisado o generado), porque no cambia los montos de la fila. Solo lo impide un cliente archivado.
 
@@ -109,7 +109,7 @@ Si la lupa dice «El XML de este comprobante aún no se solicitó.»:
 
 1. Pulsa «Obtener XML».
 2. Verás «Se solicitó el XML.» y luego «Pendiente: se está obteniendo el XML.».
-3. No necesitas recargar: cuando el trabajo termina, la lupa se actualiza sola.
+3. No necesitas recargar: cuando el trabajo termina, la lupa se actualiza sola. Mientras esperas, también puedes pulsar «Subir XML» y poner el tuyo: queda vigente y el trabajo que termine después no lo pisa.
 
 Si dice «XML no disponible», lee la causa y pulsa «Reintentar» para pedirlo otra vez. Si sabes que no va a llegar, súbelo tú (siguiente tarea).
 
@@ -126,6 +126,27 @@ Usa esto cuando el XML no llegó, o cuando tienes el XML real y el que se ve es 
 Antes de enviar, ContApp comprueba que el archivo no esté vacío y que no pase de 1 MiB. En el servidor revisa además que sea un XML válido y que corresponda **exactamente** a esa compra: mismo RUC del emisor, tipo, serie y número, y que el receptor sea tu cliente.
 
 «Subir XML» solo aparece si no hay XML o si el que hay es simulado. Un XML que ya se subió (o uno real) no se reemplaza.
+
+### La lupa de ventas
+
+En la pantalla de ventas, cada comprobante tiene su botón de lupa junto a la serie y el número («Ver comprobante B001-290»). El paso a paso completo, con un recorrido de prueba, está en el [módulo 07 · Ventas](07-ventas.md). Aquí solo lo que cambia frente a compras.
+
+| | Compras | Ventas |
+|---|---|---|
+| Título | «Comprobante F001-2056» | «Comprobante de venta B001-290» |
+| Quién es quién | El proveedor emite y tu cliente recibe. | Tu cliente emite (el RUC del emisor es el suyo) y el «Cliente del comprobante» recibe. Una boleta a consumidor final dice «Consumidor final». |
+| Navegación | «Compra anterior» y «Compra siguiente»; «Compra 2 de 5». | «Venta anterior» y «Venta siguiente»; «Venta 2 de 11». ← → igual; Enter no hace nada. |
+| XML que llega solo | Sí, al descargar la propuesta. | No. Los XML de ventas **no se piden solos**: los subes tú. Sin XML, «Sin XML» con «Subir XML». |
+| Etiqueta del XML subido | «XML subido por [nombre] el [fecha y hora]» | «XML subido el [fecha y hora]», sin el nombre |
+| Comparación | «Base imponible (DG + DGNG + DNG)», «IGV», «No gravado», «ISC», «ICBPER», «Otros tributos», «Total» | «Base gravada (DG)», «IGV», «Exonerada + inafecta (DGNG + DNG)», «ISC», «ICBPER», «Otros», «Total» |
+| Reglas, hallazgos y sugerencias | Sí (R-MIX, R-ISC…). | No. Solo ves «Coincide» o «Difiere». |
+| Acciones de fila, historial del proveedor | Sí. | No: excluir, restaurar y quitar se hacen en la grilla. |
+| Agregar desde el XML | Sí, con «Agregar compra». | No existe. Para una venta que falta: formulario manual o [cruce con SOL](07-ventas.md). |
+| Efecto de subir el XML | Vuelve a evaluar las reglas. | Nada: no cambia la venta ni el resumen. |
+
+Lo que sí es igual: subir el XML pide `sire.clasificar`, se permite en cualquier estado del periodo, el tope es 1 MiB, un XML subido o real no se reemplaza, «Subir XML» aparece también si el XML es simulado, y el servidor comprueba que el XML sea de ese comprobante. En ventas el receptor solo se compara cuando la venta no es a consumidor final. Los mensajes de error son los de la tabla «Reglas y límites» de abajo.
+
+Una venta de tipo distinto de `01`, `03`, `07` y `08` no admite XML: la lupa lo dice y no ofrece «Subir XML».
 
 ### Agregar una compra desde su XML
 
@@ -144,6 +165,8 @@ Si te equivocaste de archivo, «Quitar el XML» te devuelve al formulario manual
 
 ## Qué ves en pantalla
 
+![Lupa de la venta B001-290 sin XML, con «Subir XML»](web/img/lupa-ventas.png)
+
 ![Lupa de una compra con la cabecera, el estado del XML, los ítems y la comparación entre el SIRE y el XML](web/img/lupa.png)
 
 *La lupa de un comprobante: arriba, la cabecera y el estado del XML; debajo, los ítems del XML, la comparación columna por columna con el SIRE, los hallazgos y las acciones.*
@@ -156,7 +179,7 @@ Si te equivocaste de archivo, «Quitar el XML» te devuelve al formulario manual
 | «XML subido por [nombre] el [fecha y hora]» | Alguien del estudio lo subió a mano. Se ve su nombre (o «Usuario desconocido», o «(inactivo)» si ya no está activo) y la fecha en hora de Lima. | «Descargar XML». No se puede reemplazar. |
 | «XML subido» | Igual que el anterior, sin datos del autor. | «Descargar XML». |
 | «XML real» | Lo entregó la conexión real con SUNAT. **En esta versión no aparece**, porque no hay conexión real. | «Descargar XML». |
-| «Pendiente: se está obteniendo el XML.» | Hay un trabajo pidiéndolo. La lupa se actualiza sola al terminar. | Esperar. |
+| «Pendiente: se está obteniendo el XML.» | Hay un trabajo pidiéndolo. La lupa se actualiza sola al terminar. | Esperar, o «Subir XML» si ya lo tienes. Lo que subas queda vigente aunque el trabajo termine después. |
 | «El XML de este comprobante aún no se solicitó.» | Nadie lo pidió todavía (por ejemplo, una compra agregada a mano). | «Obtener XML» o «Subir XML». |
 | «XML no disponible» · «SUNAT no entregó el XML de este comprobante.» | La fuente respondió que no lo tiene. | «Reintentar» o «Subir XML». |
 | «XML no disponible» · «No se pudo obtener el XML con la credencial del cliente.» | La fuente rechazó el acceso. | Revisar credenciales ([módulo 06](06-credenciales-y-trabajos.md)); «Subir XML». |
@@ -184,6 +207,7 @@ No tienes que pedir los XML uno por uno:
 
 1. Cuando termina la **descarga de la propuesta** de compras ([módulo 08](08-compras.md)), ContApp pone en cola un trabajo `xml.obtener` para las compras que todavía no tienen XML, **primero las que tienen hallazgos**.
 2. Esos trabajos corren en segundo plano. No te mandan notificación ([módulo 11](11-auditoria-y-notificaciones.md)).
+   Esto es solo de **compras**: en ventas ContApp no pide XML, así que la lupa de ventas dice «Sin XML» hasta que subas uno.
 3. Un XML ya guardado no se vuelve a pedir, y repetir la descarga no duplica nada.
 4. Desde la lupa, «Obtener XML» pide uno solo y con prioridad, porque lo estás esperando.
 
@@ -236,13 +260,15 @@ Usa el cliente `20700000002`, periodo `202610`, con la propuesta de compras ya d
 8. **Probar un XML no disponible.** Agrega a mano una compra cuyo número termine en **8** (por ejemplo F001-108, proveedor `20700000045`; cómo agregar está en el [módulo 08](08-compras.md)). Ábrela en la lupa: si dice «aún no se solicitó», pulsa «Obtener XML». Al terminar verás «XML no disponible» con «SUNAT no entregó el XML de este comprobante.», más «Reintentar» y «Subir XML». Con un número que termine en **9** verás la causa de credencial, y con **7** la falla pasajera. Son los «centinelas» de la simulación.
 9. **Agregar desde XML (duplicado).** Pulsa «Agregar compra» → «Subir XML» → elige `20700000061-01-F001-4062.xml`. Como F001-4062 ya está en la propuesta, verás «Este comprobante ya está en la propuesta.» con «Ubicar la compra existente».
 10. **Agregar desde XML (nuevo, en USD).** Haz una copia de `20700000061-01-F001-4062.xml` en otra carpeta y, con un editor de texto, cambia `<cbc:ID>F001-4062</cbc:ID>` por `<cbc:ID>F001-4063</cbc:ID>`. Súbela en «Agregar compra». Debe pedirte el tipo de cambio: escribe `3.300`, elige DG y pulsa «Agregar compra». Verás «Compra agregada desde el XML.» y la nueva fila con base 0.15, IGV 0.03 y total 0.18 en USD.
+11. **La lupa de una venta.** Ve a «Ventas» del mismo cliente, periodo `202610`, con la propuesta descargada, y abre la lupa de la B001-290. Debe decir «Comprobante de venta B001-290», «Consumidor final» y «Sin XML» con «Subir XML», pero **sin** «Obtener XML». Sube `fixtures/xml/20700000045-01-F001-2056.xml`: sale «El XML no corresponde a este comprobante: no coincide el RUC del emisor, el tipo de comprobante, la serie y el número.». El recorrido completo, con un XML de prueba que sí corresponde a la B001-290, está en el [módulo 07](07-ventas.md).
 
 ## Problemas frecuentes
 
 | Síntoma | Causa | Solución |
 |---|---|---|
 | La descarga de una versión (o «Descargar XML» en la lupa) falla con un error, aunque la versión aparece en la lista | Tu `.env` tiene `STORAGE=mock`: el worker guardó el archivo en su memoria y el backend no lo encuentra (`archivo_alterado`). | Configura `STORAGE=local` con una ruta completa ([módulo 01](01-preparar-entorno.md)). Lo generado antes del cambio no se recupera: reabre y genera de nuevo. |
-| La lupa se queda en «Pendiente: se está obteniendo el XML.» | El worker no está corriendo o la cola está detenida. | Revisa «Trabajos» ([módulo 06](06-credenciales-y-trabajos.md)) y que el worker esté levantado ([módulo 01](01-preparar-entorno.md)). |
+| La lupa se queda en «Pendiente: se está obteniendo el XML.» | El worker no está corriendo o la cola está detenida. | Revisa «Trabajos» ([módulo 06](06-credenciales-y-trabajos.md)) y que el worker esté levantado ([módulo 01](01-preparar-entorno.md)). Mientras, puedes pulsar «Subir XML». |
+| En la lupa de una venta dice «Sin XML» y no hay «Obtener XML». | Los XML de ventas no se piden solos. | Sube el XML con «Subir XML» ([módulo 07](07-ventas.md)). |
 | Veo el XML simulado pero la sugerencia sigue siendo un estimado. | `XML_SIMULADO_EN_REGLAS` está apagada. | Es lo esperado en producción. En pruebas, actívala o sube el XML a mano. |
 | No aparece «Subir XML». | Ya hay un XML subido, o no tienes `sire.clasificar`, o eres de rol Lectura. | Si ya hay XML subido, no se reemplaza. Si no, pide el permiso. |
 | Enter no abre la aceptación. | El foco está en un botón o campo, o la fila no tiene sugerencia, o el periodo no te deja modificar. | Haz clic en un espacio vacío de la ventana y vuelve a presionar Enter. |
@@ -255,6 +281,8 @@ Usa el cliente `20700000002`, periodo `202610`, con la propuesta de compras ya d
 3. Tu compañero dice que la sugerencia de la mixta pide confirmación y no muestra 8.97 exacto, aunque la lupa enseña el XML simulado. ¿Qué revisas?
 4. Tienes el XML de una factura en USD que no está en la propuesta. ¿Qué pasos sigues y qué dato extra te pedirá ContApp?
 5. Subes un XML y sale «El XML no corresponde a este comprobante: no coincide el número.». ¿Qué pasó?
+6. La lupa de una compra dice «Pendiente: se está obteniendo el XML.» y tienes el XML a mano. ¿Esperas al trabajo?
+7. Abres la lupa de una venta y no encuentras «Obtener XML» ni sugerencias. ¿Es un error?
 
 <details>
 <summary>Soluciones</summary>
@@ -264,11 +292,14 @@ Usa el cliente `20700000002`, periodo `202610`, con la propuesta de compras ya d
 3. La variable `XML_SIMULADO_EN_REGLAS`: si está en 0 o no está, el XML simulado se ve pero no entra en las reglas. En pruebas se pone en 1; también puedes subir el XML a mano, que siempre cuenta.
 4. «Agregar compra» → «Subir XML» → revisar los datos leídos → elegir el destino → escribir el tipo de cambio (hasta 3 decimales) → «Agregar compra». El dato extra es el tipo de cambio, porque el XML no lo trae.
 5. Subiste el XML de otro comprobante (misma serie y proveedor, pero otro número). Busca el XML correcto: ContApp solo lo acepta si coinciden RUC del emisor, tipo, serie, número y receptor.
+6. No hace falta: pulsa «Subir XML». Queda vigente y, cuando el trabajo termine, no lo reemplaza.
+7. No. En ventas ContApp no pide los XML ni evalúa reglas: solo muestra la cabecera, el XML que subas y la comparación columna por columna con el SIRE.
 
 </details>
 
 ## Para saber más
 
 - Curso técnico: [13 · La lupa del comprobante: XML UBL, parser seguro y re-evaluación](../curso/13-lupa-xml.md)
-- Specs: [`docs/specs/016-lupa-xml/spec.md`](../specs/016-lupa-xml/spec.md) · [`docs/specs/021-reglas-aprendidas/spec.md`](../specs/021-reglas-aprendidas/spec.md) («Recordar para este proveedor»)
+- Specs: [`docs/specs/016-lupa-xml/spec.md`](../specs/016-lupa-xml/spec.md) · [`docs/specs/034-lupa-ventas/spec.md`](../specs/034-lupa-ventas/spec.md) (lupa de ventas y «Subir XML» en «Pendiente») · [`docs/specs/021-reglas-aprendidas/spec.md`](../specs/021-reglas-aprendidas/spec.md) («Recordar para este proveedor»)
 - Requisitos: RF-090 a RF-099 (con RF-097a y RF-097b), RF-061, RF-067 · HU-18, HU-20, HU-21, HU-22, HU-23, HU-24.
+- La lupa de ventas y el cruce con SOL: [07 · Ventas (RVIE)](07-ventas.md).

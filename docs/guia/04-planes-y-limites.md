@@ -82,14 +82,14 @@ Con usuarios, el texto dice «usuarios» en lugar de «RUC». Cada aviso sale **
 ### Asignar un plan a un estudio (super-admin)
 
 1. Entra con el super-admin. Verás «Elige tu estudio» con el enlace «Administración de plataforma»; haz clic en él (o abre `http://localhost:3000/admin`).
-2. En la tabla «Estudios», busca la fila del estudio.
+2. En la tabla «Estudios», busca la fila del estudio. Antes de cambiar nada, mira sus columnas «RUCs», «Usuarios», «Último uso» y «Vence la prueba» (ver «Consola del super-admin»).
 3. En «Nuevo plan», elige el plan. Solo aparecen los planes activos.
 4. En «RUCs adicionales», escribe cuántos RUC extra le contratas (0 si ninguno).
 5. Haz clic en «Asignar plan».
 
 **Resultado esperado:** ves «Suscripción actualizada.» y la columna «Plan actual» muestra el plan nuevo. El cambio vale al instante para ese estudio.
 
-> El campo «RUCs adicionales» empieza siempre en `0` y la tabla no muestra los adicionales que el estudio ya tenía. Escribe siempre el número correcto antes de «Asignar plan», o le quitarás los adicionales.
+> El campo «RUCs adicionales» ahora arranca con la cantidad que el estudio ya tiene contratada (`0` si es un estudio sin plan). Aun así, revisa el número antes de «Asignar plan»: lo que escribas reemplaza lo anterior.
 
 ### Crear, editar, desactivar o activar un plan (super-admin)
 
@@ -142,10 +142,30 @@ Debajo de la línea de RUC, y de la de usuarios si el plan tiene límite, una ba
 
 ### Consola del super-admin
 
+![Consola del super-admin con la tabla «Estudios»: plan, estado, RUCs, usuarios y último uso](web/img/admin-estudios.png)
+
 | Pantalla | Dirección | Contenido |
 |---|---|---|
-| «Administración de plataforma» | `/admin` | Enlace «Planes» y tabla «Estudios» con «Estudio», «Plan actual» («Sin plan» si no tiene), «Estado» (`prueba`, `activa` o «—»), «Nuevo plan», «RUCs adicionales» y el botón «Asignar plan» |
+| «Administración de plataforma» | `/admin` | Enlaces «Planes», «Diccionario» y «Catálogo», y la tabla «Estudios» (ver las columnas más abajo) |
+| «Catálogo de proveedores» | `/admin/catalogo` | Marcas de proveedores con ISC o ICBPER que ven las compras de todos los estudios. Ver [módulo 18](18-catalogo-de-proveedores.md) |
 | «Planes de suscripción» | `/admin/planes` | Enlace «Estudios»; tabla «Planes» con «Código», «Nombre», «Precio mensual», «Máximo de RUCs», «Máximo de usuarios» («Ilimitado» si está vacío), «Estado» («Activo» o «Inactivo») y «Acciones» («Editar», «Desactivar» o «Activar»); formulario «Nuevo plan» |
+
+Columnas de la tabla «Estudios» de `/admin` (spec 036). Todas son cifras agregadas: la consola nunca muestra clientes, RUC de clientes, correos ni precios.
+
+| Columna | Qué muestra |
+|---|---|
+| «Estudio» | Nombre del estudio. La tabla va ordenada por nombre y no tiene búsqueda. |
+| «Plan actual» | Nombre del plan, o «Sin plan» si el estudio no tiene suscripción. |
+| «Estado» | `prueba`, `activa` o «—». |
+| «Vence la prueba» | Solo en estudios en `prueba`: la fecha en que termina. Si ya pasó, la fecha lleva al lado «(vencida)». Es solo una marca visual: el estudio sigue funcionando. |
+| «RUCs» | «usados / límite», por ejemplo `3 / 6`. Usados son los clientes activos (los archivados no cuentan). El límite incluye los RUC adicionales contratados, sin pasar el tope del plan. Sin plan, «3 / —». |
+| «Usuarios» | «activos / máx.», por ejemplo `2 / 2`; si el plan no limita, «2 / sin tope»; sin plan, «—». Cuenta miembros activos, no las invitaciones pendientes. |
+| «Último uso» | Fecha y hora de Lima (por ejemplo «1/12/26, 10:39 p. m.») de la última actividad de una persona del estudio (ingreso o acción auditada), o «Nunca». Los trabajos automáticos no cuentan. |
+| «Nuevo plan», «RUCs adicionales» y «Asignar plan» | La asignación de plan, como en «Asignar un plan a un estudio». |
+
+
+
+Con estas columnas ves de un vistazo qué estudios están cerca de su límite, cuáles tienen la prueba vencida y cuáles no entran hace tiempo, sin abrir los datos de ninguno.
 
 Campos del formulario de plan: «Código», «Nombre», «Precio mensual», «Precio anual», «Máximo de RUCs», «Máximo de usuarios» (vacío = ilimitado), «Precio por RUC extra», «Máximo de RUCs extra», «Frecuencia del buzón (min)» (cada cuántos minutos se revisa solo el buzón SOL de cada cliente; un cambio rige desde la siguiente ronda, sin reiniciar nada) y «Características (JSON)».
 
@@ -195,11 +215,11 @@ Usa el «Estudio Prueba Guía» del [módulo 02](02-entrar-a-contapp.md) (Dueño
 |---|---|---|
 | No puedo invitar a nadie en mi estudio nuevo | El plan Prueba admite un solo usuario, y ese eres tú. | Pide a ContApp otro plan. |
 | Archivé un cliente y el aviso de límite sigue | El recuadro se actualiza al recargar la pantalla. | Recarga el inicio. |
-| La prueba «venció» y todo sigue funcionando | En esta versión la fecha de fin de la prueba es informativa. | Nada que hacer; el vencimiento llegará en una versión futura. |
+| La prueba «venció» y todo sigue funcionando | En esta versión la fecha de fin de la prueba es informativa; en `/admin` solo se marca «(vencida)». | Nada que hacer; el vencimiento llegará en una versión futura. |
 | No me llegó el aviso del 90 % | Solo lo reciben los Dueños; con usuarios «Ilimitado» no hay avisos; y si el aviso salió al aceptar una invitación, aparece al recargar. | Revisa tu rol y recarga la pantalla. |
 | No veo «Administración de plataforma» | La cuenta no es super-admin. | Entra con `plataforma@seed.contapp.test` o crea uno con `pnpm db:plataforma-alta`. |
-| El super-admin no ve los clientes del estudio | La consola solo gestiona planes y suscripciones; no da acceso a los datos de los estudios. | Es así por diseño. |
-| Al reasignar el plan, el estudio perdió sus RUC adicionales | El campo «RUCs adicionales» empieza en 0. | Asigna de nuevo con la cantidad correcta. |
+| El super-admin no ve los clientes del estudio | La consola solo gestiona planes y suscripciones y muestra conteos («RUCs», «Usuarios», «Último uso»); no da acceso a los datos de los estudios. | Es así por diseño. |
+| Al reasignar el plan, el estudio perdió sus RUC adicionales | Escribiste un número menor en «RUCs adicionales» (el campo arranca con el valor vigente, pero lo que escribas reemplaza). | Asigna de nuevo con la cantidad correcta. |
 | El inicio muestra «Tu estudio se creó, pero no tiene plan…» | El estudio no tiene suscripción (segunda prueba de la misma cuenta). | El super-admin le asigna un plan. |
 
 ## Comprueba lo aprendido
@@ -225,4 +245,5 @@ Usa el «Estudio Prueba Guía» del [módulo 02](02-entrar-a-contapp.md) (Dueño
 
 - Curso técnico: [14 · Auditoría y notificaciones](../curso/14-auditoria-y-notificaciones.md)
 - Specs: [`docs/specs/006-planes/spec.md`](../specs/006-planes/spec.md) (planes, registro y límites) · [`docs/specs/017-auditoria-notif/spec.md`](../specs/017-auditoria-notif/spec.md) (avisos del 90 % y 100 %, decisión P-5) · notas pendientes en [`docs/specs/ESTADO.md`](../specs/ESTADO.md) (cambio de plan por el Dueño en R3)
-- Requisitos: RF-001, RF-002, RF-003, RF-004 · HU-01, HU-02 · HU-03 (límite de usuarios).
+- Consola del super-admin: [`docs/specs/036-superadmin-estudios/spec.md`](../specs/036-superadmin-estudios/spec.md). Catálogo de proveedores de la plataforma: [módulo 18](18-catalogo-de-proveedores.md).
+- Requisitos: RF-001, RF-002, RF-003, RF-004 · HU-01, HU-02 · HU-03 (límite de usuarios). · RF-008 (vista de estudios).

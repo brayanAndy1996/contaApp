@@ -2,7 +2,7 @@
 
 > Anterior: [01 · Preparar tu entorno de prueba](01-preparar-entorno.md) · Siguiente: [03 · Tu equipo: usuarios, roles y asignaciones](03-equipo-roles-asignaciones.md) · Índice: [00-indice.md](00-indice.md)
 
-Al terminar este módulo sabrás registrar un estudio nuevo con su prueba gratis de 14 días, iniciar sesión, recuperar y cambiar tu contraseña, moverte entre estudios y cerrar sesión. También entenderás por qué a veces ContApp te bloquea o te pide entrar de nuevo.
+Al terminar este módulo sabrás registrar un estudio nuevo con su prueba gratis de 14 días, iniciar sesión, recuperar y cambiar tu contraseña, moverte entre estudios y cerrar sesión. También sabrás qué pasa cuando ContApp te pide un código de verificación al entrar (módulo [17](17-seguridad-de-tu-cuenta.md)) y entenderás por qué a veces ContApp te bloquea o te pide entrar de nuevo.
 
 ## Para qué sirve
 
@@ -20,6 +20,7 @@ Estas pantallas no dependen del rol: las usa cualquier persona según su situaci
 |---|---|
 | Visitante sin cuenta | Registrar un estudio nuevo («Crear estudio») y quedar como su Dueño. |
 | Persona con cuenta | Iniciar sesión, recuperar y cambiar su contraseña, cerrar sesión. |
+| Persona con verificación en dos pasos | Además de la contraseña, escribe un código de su aplicación autenticadora al entrar ([módulo 17](17-seguridad-de-tu-cuenta.md)). Es obligatoria para Dueño, Administrador y super-admin. |
 | Miembro de varios estudios | Elegir el estudio al entrar y cambiar desde el selector «Estudio» del menú (en celular, dentro de «Más»). |
 | Persona con cuenta pero sin estudios activos | Iniciar sesión, pero no entrar a ningún estudio hasta que un Dueño o Administrador la agregue. |
 | Super-admin de plataforma | Entrar y abrir «Administración de plataforma» (ver [módulo 04](04-planes-y-limites.md)). |
@@ -49,6 +50,8 @@ Estas pantallas no dependen del rol: las usa cualquier persona según su situaci
 **Resultado esperado:** ves «Tu estudio fue creado. Ya puedes iniciar sesión.» y el enlace «Ir a iniciar sesión». ContApp creó, todo junto, el estudio, tu usuario, tu rol de **Dueño** y una suscripción al plan **Prueba** (14 días, 5 RUC). Al entrar, el inicio muestra «Plan Prueba · periodo de prueba, vence el …» con la fecha de vencimiento.
 
 > Si el correo **ya tiene cuenta** en ContApp, el enlace no pide una contraseña nueva: muestra «Ya tienes una cuenta con este correo: inicia sesión para crear el estudio.». Escribe tu contraseña actual y haz clic en «Iniciar sesión y crear estudio». Verás «Tu estudio … fue creado.» y el botón «Cambiar a este estudio».
+>
+> Si esa cuenta tiene la verificación en dos pasos, después de la contraseña verás «Ingresa el código de verificación para crear el estudio.»: escribe el código de tu aplicación. Si el estudio nuevo te hace Dueño y tu cuenta aún no tiene la verificación, verás «Tu cuenta exige la verificación en dos pasos. Actívala para continuar.» con el botón «Ir a Seguridad»: actívala y vuelve a abrir el enlace del correo ([módulo 17](17-seguridad-de-tu-cuenta.md)).
 
 ### Iniciar sesión
 
@@ -56,13 +59,25 @@ Estas pantallas no dependen del rol: las usa cualquier persona según su situaci
 2. Escribe tu «Correo» y tu «Contraseña».
 3. Haz clic en «Ingresar».
 
-**Resultado esperado:** depende de cuántos estudios tengas:
+**Resultado esperado:** si tu cuenta tiene la verificación en dos pasos, antes de lo siguiente ContApp te pide el código (ver más abajo). Si no, depende de cuántos estudios tengas:
 
 | Tus estudios activos | A dónde te lleva |
 |---|---|
 | Uno | Directo al inicio de ese estudio. |
 | Dos o más | A «Elige tu estudio», con el último que usaste resaltado. |
 | Ninguno | A «Elige tu estudio» con el mensaje «No perteneces a ningún estudio activo. Pide a tu administrador que te agregue a uno.» |
+
+### El segundo paso: el código de verificación
+
+Si activaste la verificación en dos pasos ([módulo 17](17-seguridad-de-tu-cuenta.md)), «Ingresar» no te lleva directo al estudio.
+
+1. Después de «Ingresar» ves la pantalla «Verificación en dos pasos».
+2. Abre tu aplicación autenticadora, escribe el número de 6 dígitos en «Código de verificación» y haz clic en «Verificar».
+3. Si no tienes el teléfono, haz clic en «Usar un código de recuperación», escribe uno de tus códigos y haz clic en «Verificar».
+
+**Resultado esperado:** entras como siempre: al inicio, o a «Elige tu estudio» si tienes varios. Tienes 5 minutos entre la contraseña y el código; si pasan, ves «La sesión caducó. Ingresa de nuevo.».
+
+Si eres Dueño o Administrador y aún no activaste la verificación, entras con la contraseña, pero ContApp te lleva a «Seguridad» con el aviso «Tu cuenta exige la verificación en dos pasos. Actívala para continuar.» hasta que la actives.
 
 ### Elegir o cambiar de estudio
 
@@ -118,13 +133,15 @@ Si pides dos enlaces, solo vale el último.
 | Nueva contraseña | `/recuperar/nueva` | «Nueva contraseña» | «Cambiar contraseña», «Ir a iniciar sesión» o «Solicitar un enlace nuevo» |
 | Elegir estudio | `/estudios` | «Elige tu estudio» | Un botón por estudio; «Administración de plataforma» si eres super-admin |
 | Cambiar contraseña | `/cuenta/contrasena` | «Cambiar contraseña» | «Cambiar contraseña» |
+| Código de verificación | `/login` (después de «Ingresar») | «Verificación en dos pasos» | «Verificar», «Usar un código de recuperación» / «Usar el código de mi aplicación» |
+| Seguridad | `/cuenta/seguridad` | «Seguridad» | Activar la verificación, códigos de recuperación y sesiones abiertas ([módulo 17](17-seguridad-de-tu-cuenta.md)) |
 
 Una vez dentro de un estudio, el menú cambia según el ancho de la pantalla:
 
 | Dónde | Qué tiene |
 |---|---|
-| Escritorio (menú lateral, a la izquierda) | Arriba, el selector «Estudio». Debajo, los enlaces que tu rol permite («Clientes», «Buzones», «Trabajos», la campana «Notificaciones», «Usuarios», «Auditoría» y «Reglas del motor»). Al pie, «Cambiar contraseña» y «Cerrar sesión». |
-| Celular (barra inferior) | «Clientes», «Buzones», «Trabajos», «Notificaciones» y «Más». «Más» abre el resto: «Estudio», «Usuarios», «Auditoría», «Reglas del motor», «Cambiar contraseña» y «Cerrar sesión». Se cierra con Esc o al elegir un enlace. |
+| Escritorio (menú lateral, a la izquierda) | Arriba, el selector «Estudio». Debajo, los enlaces que tu rol permite («Clientes», «Buzones», «Trabajos», la campana «Notificaciones», «Usuarios», «Auditoría» y «Reglas del motor»). Al pie, «Cambiar contraseña», «Seguridad» y «Cerrar sesión». |
+| Celular (barra inferior) | «Clientes», «Buzones», «Trabajos», «Notificaciones» y «Más». «Más» abre el resto: «Estudio», «Usuarios», «Auditoría», «Reglas del motor», «Cambiar contraseña», «Seguridad» y «Cerrar sesión». Se cierra con Esc o al elegir un enlace. |
 
 El menú no tiene un enlace «Inicio»: para volver al inicio abre `http://localhost:3000/`.
 
@@ -137,15 +154,19 @@ El menú no tiene un enlace «Inicio»: para volver al inicio abre `http://local
 | «ContApp: tu contraseña cambió» | Al restablecer o cambiar la contraseña | Aviso; si no fuiste tú, restablece de inmediato |
 | «ContApp: tu cuenta se bloqueó temporalmente» | Al bloquearse tu cuenta por intentos fallidos | Aviso de 15 minutos de bloqueo (como máximo uno cada 24 horas) |
 
+Los avisos de la verificación en dos pasos (activada, desactivada, código de recuperación usado, restablecida) están en el [módulo 17](17-seguridad-de-tu-cuenta.md#correos-que-te-envía-contapp-en-este-módulo).
+
 ## Reglas y límites
 
 **Política de contraseña.** Entre 12 y 128 caracteres. No exige mayúsculas, números ni símbolos, pero rechaza las contraseñas demasiado comunes de una lista interna. Una frase larga que recuerdes es una buena opción.
 
 **Correos solo con caracteres básicos.** El correo no puede llevar tildes ni ñ.
 
-**Bloqueo por intentos fallidos.** Al **quinto** intento fallido en 15 minutos, la cuenta se bloquea **15 minutos**. Durante el bloqueo, incluso la contraseña correcta se rechaza con el mismo mensaje de siempre. El bloqueo se levanta solo al pasar los 15 minutos o restableciendo la contraseña; el Dueño del estudio no puede desbloquear a nadie (la cuenta puede estar en varios estudios). Un ingreso correcto reinicia el contador.
+**Bloqueo por intentos fallidos.** Al **quinto** intento fallido en 15 minutos, la cuenta se bloquea **15 minutos**. Durante el bloqueo, incluso la contraseña correcta se rechaza con el mismo mensaje de siempre. El bloqueo se levanta solo al pasar los 15 minutos o restableciendo la contraseña; el Dueño del estudio no puede desbloquear a nadie (la cuenta puede estar en varios estudios). Los códigos de verificación equivocados (de la aplicación o de recuperación) suman al mismo contador. Un ingreso correcto reinicia el contador.
 
 **Límite por computadora.** Desde una misma dirección se permiten 20 intentos de ingreso cada 10 minutos, sumando todas las cuentas. En tu entorno de prueba todos los intentos salen de tu computadora, así que cuentan juntos.
+
+**Verificación en dos pasos.** Si tu cuenta la tiene, ContApp pide el código después de la contraseña, en cada ingreso. Restablecer la contraseña no la salta. Las reglas y los mensajes están en el [módulo 17](17-seguridad-de-tu-cuenta.md).
 
 **Sesión.** La sesión se cierra sola tras **2 horas sin actividad** y, en todo caso, a las **12 horas** de haber entrado. No hay opción «recordarme». Cuando pasa, la siguiente acción te lleva a «Ingresar a ContApp». La conexión que actualiza en vivo el avance de los trabajos no renueva la sesión por sí sola: dejar una pantalla abierta mirando no es lo mismo que usarla.
 
@@ -154,6 +175,8 @@ El menú no tiene un enlace «Inicio»: para volver al inicio abre `http://local
 | Mensaje que ves | Por qué | Qué hacer |
 |---|---|---|
 | «Correo o contraseña incorrectos.» | Correo o contraseña mal escritos, **o** cuenta bloqueada. ContApp no dice cuál, a propósito. | Revisa lo escrito. Si sigues sin entrar, espera 15 minutos o usa «Olvidé mi contraseña». |
+| «El código no es correcto.» | En «Verificación en dos pasos», el código está mal escrito, vencido o ya usado, o el reloj del teléfono está desfasado. | Espera al código siguiente. Detalle en el [módulo 17](17-seguridad-de-tu-cuenta.md). |
+| «La sesión caducó. Ingresa de nuevo.» | Pasaron más de 5 minutos entre la contraseña y el código. | Vuelve a escribir tu correo y contraseña. |
 | «Demasiados intentos. Inténtalo de nuevo en unos minutos.» | Se superó el límite de intentos desde tu computadora (ingreso o registro). | Espera unos minutos. |
 | «No se pudo enviar la solicitud. Inténtalo de nuevo.» (al recuperar) | Pediste demasiados enlaces (más de 3 por correo en una hora) o hubo un error. | Usa el último correo recibido o espera una hora. |
 | «El enlace no es válido o venció. Solicita uno nuevo.» | El enlace de recuperación ya se usó, venció (30 min), está incompleto o pediste otro después. | Pide un enlace nuevo. |
@@ -178,6 +201,8 @@ El menú no tiene un enlace «Inicio»: para volver al inicio abre `http://local
 7. **Desbloqueo.** Usa «Olvidé mi contraseña» con `dueno@prueba.test`, abre el enlace y fija una contraseña nueva. Debes ver «Tu contraseña fue actualizada.» y poder entrar enseguida con ella.
 8. **Sin estudio.** Entra con `usin@seed.contapp.test` (contraseña `desarrollo-contapp-2026`): debes ver «No perteneces a ningún estudio activo…».
 
+> Los usuarios `ua@seed.contapp.test` (Dueño del Estudio A) y `ub@seed.contapp.test` (Dueño del Estudio B) son Dueños: al entrar con ellos, ContApp te lleva a «Seguridad» hasta que actives la verificación en dos pasos ([módulo 17](17-seguridad-de-tu-cuenta.md)). El Dueño que registras tú en el paso 1 también la tendrá obligatoria: en los pasos 2 a 4, ContApp te llevará a «Seguridad» antes de mostrar el inicio o de dejarte cambiar la contraseña. Activa la verificación ahí y sigue; desde entonces cada ingreso te pedirá el código (en el paso 6, el bloqueo, también cuentan los códigos erróneos). Para el paso 5 y el paso 8, `uab@seed.contapp.test` y `usin@seed.contapp.test` no la necesitan.
+
 > Haz las pruebas de bloqueo y de recuperación con la cuenta que registraste, no con los usuarios del seed. Si cambias la contraseña de un usuario del seed, volver a correr `pnpm db:seed` **no** la restaura: tendrías que empezar de cero ([módulo 01](01-preparar-entorno.md#empezar-de-cero)).
 
 ## Problemas frecuentes
@@ -191,7 +216,9 @@ El menú no tiene un enlace «Inicio»: para volver al inicio abre `http://local
 | No encuentras dónde cambiar la contraseña | En celular está escondida dentro de «Más». | Toca «Más» en la barra inferior y luego «Cambiar contraseña», o abre `/cuenta/contrasena`. |
 | No ves el estudio que esperabas en el selector | Tu membresía en ese estudio está desactivada, o aún no aceptaste la invitación. | Pide al Dueño que te reactive o te reenvíe la invitación ([módulo 03](03-equipo-roles-asignaciones.md)). |
 | Registraste un segundo estudio y no puedes crear clientes | La cuenta ya usó su prueba gratis: el estudio quedó sin plan. | El super-admin debe asignarle un plan ([módulo 04](04-planes-y-limites.md)). |
-| No hay botón «Cerrar todas mis sesiones» | En esta versión no tiene pantalla. | Cambia tu contraseña: eso cierra tus otras sesiones. |
+| Quiero cerrar mis sesiones de otros dispositivos | Están en «Seguridad». | En «Seguridad», «Sesiones activas», haz clic en «Revocar» o en «Revocar las demás sesiones» ([módulo 17](17-seguridad-de-tu-cuenta.md)). Cambiar la contraseña también las cierra. |
+| Después de la contraseña me pide un código y no tengo el teléfono | Tu cuenta tiene la verificación en dos pasos. | Haz clic en «Usar un código de recuperación». Si no tienes ninguno, pide a un administrador de la plataforma que restablezca tu verificación ([módulo 17](17-seguridad-de-tu-cuenta.md)). |
+| Entro, pero todo me lleva a «Seguridad» | Eres Dueño o Administrador y aún no activas la verificación en dos pasos. | Actívala en «Seguridad» ([módulo 17](17-seguridad-de-tu-cuenta.md)). |
 
 ## Comprueba lo aprendido
 
@@ -199,7 +226,8 @@ El menú no tiene un enlace «Inicio»: para volver al inicio abre `http://local
 2. Trabajas para dos estudios. ¿Necesitas dos cuentas? ¿Cómo pasas de uno a otro?
 3. Pediste dos enlaces de recuperación seguidos y abres el primero. ¿Qué pasa?
 4. Ya registraste un estudio con tu correo y ahora registras otro con el mismo correo. ¿Qué plan tendrá el segundo?
-5. Dejaste ContApp abierto en la pantalla «Trabajos» durante tres horas, solo mirando el avance en vivo, sin hacer clic en nada. Al hacer clic en «Clientes», te pide ingresar. ¿Por qué?
+5. Tu cuenta tiene la verificación en dos pasos. Escribes bien tu contraseña y ves «Verificación en dos pasos». Dejas pasar 10 minutos y escribes el código. ¿Qué ocurre?
+6. Dejaste ContApp abierto en la pantalla «Trabajos» durante tres horas, solo mirando el avance en vivo, sin hacer clic en nada. Al hacer clic en «Clientes», te pide ingresar. ¿Por qué?
 
 <details>
 <summary>Soluciones</summary>
@@ -208,12 +236,13 @@ El menú no tiene un enlace «Inicio»: para volver al inicio abre `http://local
 2. No: una sola cuenta sirve para varios estudios. Al ingresar eliges en «Elige tu estudio» y después cambias con el selector «Estudio» del menú, sin escribir la contraseña.
 3. Sale «El enlace no es válido o venció. Solicita uno nuevo.»: pedir otro enlace anula el anterior. Usa el último.
 4. Ninguno: cada cuenta origina una sola prueba gratis. El estudio se crea sin plan y el super-admin debe asignarle uno.
-5. Porque la actualización en vivo no renueva la sesión: pasaron más de 2 horas sin que hicieras nada y la sesión venció por inactividad.
+5. Ves «La sesión caducó. Ingresa de nuevo.»: tienes 5 minutos entre la contraseña y el código. Vuelves a escribir tu contraseña y luego el código.
+6. Porque la actualización en vivo no renueva la sesión: pasaron más de 2 horas sin que hicieras nada y la sesión venció por inactividad.
 
 </details>
 
 ## Para saber más
 
 - Curso técnico: [07 · Seguridad: cifrado de credenciales y sesiones](../curso/07-seguridad-cifrado-y-sesiones.md)
-- Specs: [`docs/specs/004-auth/spec.md`](../specs/004-auth/spec.md) (ingreso, sesión, recuperación y multi-estudio) · [`docs/specs/006-planes/spec.md`](../specs/006-planes/spec.md) (registro del estudio y prueba de 14 días)
+- Specs: [`docs/specs/004-auth/spec.md`](../specs/004-auth/spec.md) (ingreso, sesión, recuperación y multi-estudio) · [`docs/specs/029-cuenta-segura/spec.md`](../specs/029-cuenta-segura/spec.md) (paso del código) · [`docs/specs/006-planes/spec.md`](../specs/006-planes/spec.md) (registro del estudio y prueba de 14 días)
 - Requisitos: RF-002, RF-010, RF-011, RF-013, RF-014 (en parte), RF-015 · HU-01, HU-04.

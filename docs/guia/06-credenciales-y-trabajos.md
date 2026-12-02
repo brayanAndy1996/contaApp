@@ -4,7 +4,9 @@
 
 Al terminar este módulo vas a poder guardar la clave SOL y la credencial de la API SIRE de un cliente, comprobar si funcionan con «Verificar», entender cada estado («Configurada», «Verificada», «Inválida»…) y seguir en vivo, en el panel «Trabajos», todo lo que ContApp hace en segundo plano, incluidos los errores.
 
-> **Aviso importante. No ingreses credenciales reales en tu entorno de prueba.** ContApp todavía no se conecta con SUNAT: la verificación de credenciales es una simulación y no te dirá si la clave real funciona. Además, en modo desarrollo las claves se cifran con una llave de pruebas cuya parte privada está en el propio repositorio (`packages/crypto/fixtures/mock-kek/`): cualquiera con acceso al repositorio podría descifrarlas. Usa siempre valores inventados, por ejemplo usuario `PRUEBA01` y clave `CLAVEPRUEBA1`. Las credenciales reales se podrán usar cuando existan la configuración de producción y la conexión real con SUNAT.
+> **Aviso importante. No ingreses credenciales reales en tu entorno de prueba.** Por defecto ContApp no se conecta con SUNAT: la verificación de credenciales es una simulación y no te dirá si la clave real funciona. Además, en modo desarrollo las claves se cifran con una llave de pruebas cuya parte privada está en el propio repositorio (`packages/crypto/fixtures/mock-kek/`): cualquiera con acceso al repositorio podría descifrarlas. Usa siempre valores inventados, por ejemplo usuario `PRUEBA01` y clave `CLAVEPRUEBA1`.
+>
+> **La descarga real del SIRE existe, pero es opcional.** Con `SIRE_CLIENT=http` en el worker, «Descargar» y «Verificar» (SIRE) hablan con SUNAT de verdad, solo para leer. Antes de guardar una clave real hay que cambiar a una llave de cifrado propia (`KEY_PROVIDER=local`). Todo el procedimiento está en el [módulo 19](19-sire-real.md). La verificación de la clave SOL, el buzón, la consulta RUC y los XML siguen simulados.
 
 ## Para qué sirve
 
@@ -15,7 +17,7 @@ Para trabajar el SIRE de un cliente, alguien tiene que entrar a SUNAT en su nomb
 | Credencial | Qué es | Para qué la usará ContApp |
 |---|---|---|
 | **Credencial SOL** | El **usuario SOL** y la **clave SOL** del contribuyente (o de su usuario secundario), los mismos con los que se entra a SUNAT Operaciones en Línea. | Comprobar el acceso a SUNAT y, junto con la SIRE, obtener el permiso para usar la API del SIRE. |
-| **Credencial SIRE** | El **client_id** y el **client_secret** que SUNAT entrega al generar las credenciales de la API SIRE. | Pedir a SUNAT el «token» del SIRE y, con él, descargar las propuestas de compras y ventas ([07](07-ventas.md) y [08](08-compras.md)). El token SIRE se pide con **las dos** credenciales. |
+| **Credencial SIRE** | El **client_id** y el **client_secret** que SUNAT entrega al generar las credenciales de la API SIRE (aplicación «MIGE RCE y RVIE – SIRE»). | Pedir a SUNAT el «token» del SIRE y, con él, descargar las propuestas de compras y ventas ([07](07-ventas.md) y [08](08-compras.md)). El token SIRE se pide con **las dos** credenciales. Con la conexión real, [módulo 19](19-sire-real.md). |
 
 Son **de solo escritura**: las escribes una vez y ContApp no te las vuelve a mostrar nunca, ni a ti ni a nadie del estudio. Solo ves su **estado**. Es como dejar las llaves del cliente en una caja fuerte con ranura: puedes meter una llave nueva, pero no sacar la que está dentro. Si el cliente cambia su clave, simplemente guardas la nueva encima.
 
@@ -73,7 +75,7 @@ No hay un botón «Editar». Para cambiar una credencial, escribe los datos nuev
 2. Aparece «Verificación encolada.» con el enlace «Ver en el panel de trabajos», y el estado cambia a «Verificando…».
 3. Espera unos segundos sin recargar: la ficha consulta sola el resultado.
 
-**Resultado esperado:** el estado pasa a «Verificada el <fecha>» si el simulador acepta la credencial, o a «Inválida: SUNAT rechazó las credenciales. Revísalas y guárdalas de nuevo.» si la rechaza. Si pasan dos minutos sin respuesta, la ficha deja de esperar: recarga la página para ver el estado actual.
+**Resultado esperado:** el estado pasa a «Verificada el <fecha>» si el simulador acepta la credencial, o a «Inválida: SUNAT rechazó las credenciales. Revísalas y guárdalas de nuevo.» si la rechaza. Con `SIRE_CLIENT=http`, la verificación de la **SIRE** pide un token real a SUNAT; la de la **SOL** sigue siendo simulada ([módulo 19](19-sire-real.md)). Si pasan dos minutos sin respuesta, la ficha deja de esperar: recarga la página para ver el estado actual.
 
 - Para verificar la **SIRE** necesitas haber guardado antes **también la SOL**. Si falta alguna, verás «Primero guarda la credencial.».
 - Verificar una credencial «Inválida» sí se puede: es justamente la forma de comprobar que la nueva clave funciona.
@@ -127,7 +129,7 @@ En el listado de clientes la columna «Credenciales» muestra «SOL: …» y «S
 
 | Motivo | Qué pasó |
 |---|---|
-| «SUNAT no responde» | SUNAT (hoy, el simulador) no contestó; ContApp reintentó varias veces y se rindió. |
+| «SUNAT no responde» | SUNAT (o el simulador) no contestó; ContApp reintentó varias veces y se rindió. |
 | «Credencial inválida» | SUNAT rechazó la credencial, o el trabajo se descartó porque la credencial ya estaba «Inválida». |
 | «Datos inválidos» | SUNAT respondió que los datos pedidos no son válidos. No se reintenta. |
 | «El portal de SUNAT cambió» | La respuesta no tiene la forma esperada. |
@@ -138,7 +140,7 @@ En el listado de clientes la columna «Credenciales» muestra «SOL: …» y «S
 
 ### Tipos de trabajo
 
-Estos son todos los tipos que existen hoy en el catálogo de trabajos:
+Estos son los tipos de trabajo que puedes ver en el panel hoy:
 
 | Nombre en el panel | Cuándo se crea | Módulo |
 |---|---|---|
@@ -151,10 +153,15 @@ Estos son todos los tipos que existen hoy en el catálogo de trabajos:
 | «Revisión de buzón SOL» | Al pulsar «Revisar buzón ahora» y en cada revisión automática del buzón SOL de un cliente, según la frecuencia del plan (prioridad baja: cede el paso a lo que pides tú). | [14](14-buzones-sol.md) |
 | «Apertura de mensaje SOL» | Al confirmar «Abrir en SUNAT» en un mensaje del buzón. | [14](14-buzones-sol.md) |
 | `reglas.historial.importar` | Al pulsar «Importar historial» en las reglas de un cliente. También se muestra con su nombre técnico. | [13](13-reglas-aprendidas.md) |
+| `sol.declaraciones.descargar` | Al pulsar «Obtener declaraciones» en «Prorrata e IGV estimado» (spec 026): trae las declaraciones del PDT 621 de la ventana de 12 meses. Se muestra con su nombre técnico. Es simulado. | [15](15-prorrata-igv.md) |
+| `sol.ventas.cruzar` | Al pulsar «Cruzar con SOL» en «Ventas» (spec 035): compara las ventas con los emitidos de SOL. Se muestra con su nombre técnico. Es simulado. | [07](07-ventas.md) |
+| `compras.reevaluar` | Al pulsar «Volver a evaluar» en «Compras» (spec 027): vuelve a aplicar el diccionario de gastos no deducibles al periodo abierto. No habla con SUNAT. Se muestra con su nombre técnico. | [16](16-gastos-no-deducibles.md) |
+| `notificacion.enviar` | Envío de un correo de aviso o de resumen (spec 028). Lo crea ContApp sola, sin que pulses nada, y no lleva cliente. <!-- VERIFICAR: si este trabajo aparece en el panel «Trabajos» y para qué roles (no tiene cliente; el listado filtra por alcance de clientes) --> | [11](11-auditoria-y-notificaciones.md) |
 
 Notas:
 
 - El panel muestra los trabajos de los clientes que tú puedes ver. Para un Contador, solo los de sus clientes asignados.
+- La **purga diaria de clientes eliminados** ([módulo 05](05-clientes.md), spec 037) es un trabajo de sistema: no tiene fila en «Trabajos». Lo verás en la campana y en «Auditoría», no en este panel.
 - El servidor calcula la **posición en la cola** de cada trabajo, pero en esta versión el panel no la muestra: solo dice «En cola».
 - Solo las filas de descarga de propuesta muestran el cliente. En las demás, el cliente no aparece.
 
@@ -173,7 +180,8 @@ Otras reglas:
 - **Nunca se muestran las claves.** Ninguna pantalla, respuesta, exportación ni registro contiene la clave SOL ni el client_secret. Si la olvidaste, pídela al cliente: ContApp no puede recuperarla.
 - **«Inválida» frena todo.** Mientras una credencial SIRE esté «Inválida», las descargas de propuesta de ese cliente se cancelan con «Credencial inválida» en lugar de reintentar. Guardar o verificar de nuevo la credencial las vuelve a habilitar. Lo mismo con la clave SOL: mientras esté «Inválida», el buzón SOL del cliente no se revisa ([módulo 14](14-buzones-sol.md)).
 - **La clave SOL también sirve para el buzón.** Con la clave SOL «Configurada» o «Verificada», ContApp revisa solo el buzón SOL del cliente; si la revisión la rechaza, la clave pasa a «Inválida» y recibes el aviso.
-- **Archivar no borra las credenciales.** Quedan cifradas y siguen ahí al reactivar.
+- **Archivar no borra las credenciales.** Quedan cifradas y siguen ahí al reactivar. **Eliminar definitivamente** al cliente ([módulo 05](05-clientes.md)) sí las borra.
+- **Cambiar la llave de cifrado invalida lo guardado.** Si pasas de `KEY_PROVIDER=mock` a `local` ([módulo 19](19-sire-real.md)), vuelve a guardar las credenciales de cada cliente.
 
 ## Pruébalo con los datos de prueba
 
@@ -210,11 +218,11 @@ Los RUC del ejemplo son válidos (pasan el dígito verificador). Cualquier otro 
 | No veo los campos ni los botones de credenciales. | Tu rol es Asistente o Lectura, o el cliente está archivado. | Pide a un Contador, Administrador o Dueño, o reactiva el cliente. |
 | Quiero ver la clave que guardé. | Las credenciales son de solo escritura. | No se puede. Pídela al cliente y guárdala de nuevo. |
 | Se queda en «Verificando…» mucho rato. | El worker no está corriendo o la cola está ocupada. | Revisa «Trabajos». Si el trabajo sigue «En cola», revisa que el worker esté levantado ([01](01-preparar-entorno.md)). Pasados dos minutos, recarga. |
-| Verifiqué con la clave real del cliente y salió «Verificada». | Es el simulador: acepta cualquier clave salvo `clave-errada`. | No uses claves reales. «Verificada» hoy no prueba nada frente a SUNAT. |
+| Verifiqué con la clave real del cliente y salió «Verificada». | Es el simulador: acepta cualquier clave salvo `clave-errada`. Con `SIRE_CLIENT=http`, solo la SIRE es real; la SOL sigue simulada. | No uses claves reales con la llave `mock`. «Verificada» en la SOL no prueba nada frente a SUNAT. |
 | La SIRE estaba «Verificada» y las descargas fallan con «Credencial inválida». | Cambió la clave SOL o SUNAT rechazó la SIRE. | Guarda la SOL nueva, luego guarda o verifica de nuevo la SIRE. |
 | El panel no se actualiza solo. | Se cortó la conexión en vivo. | El panel se reconecta solo y, mientras tanto, consulta la lista cada pocos segundos. Si no cambia nada, recarga. |
 | No aparece el botón «Cancelar». | El trabajo ya no está «En cola», o no lo encolaste tú y no eres Dueño ni Administrador. | Solo se cancela lo que aún espera turno. |
-| Veo `xml.obtener`, `archivo.generar` o `reglas.historial.importar` en vez de un nombre en español. | Esos tipos aún no tienen nombre legible en el panel. | Es normal en esta versión. |
+| Veo `xml.obtener`, `archivo.generar`, `reglas.historial.importar`, `sol.declaraciones.descargar`, `sol.ventas.cruzar` o `compras.reevaluar` en vez de un nombre en español. | Esos tipos aún no tienen nombre legible en el panel. | Es normal en esta versión. |
 
 ## Comprueba lo aprendido
 
@@ -239,4 +247,5 @@ Los RUC del ejemplo son válidos (pasan el dígito verificador). Cualquier otro 
 
 - Curso técnico: [05 · BullMQ y la cola](../curso/05-bullmq-y-la-cola.md) (encolar, reintentos, cancelar) · [06 · Backend NestJS y SSE](../curso/06-backend-nestjs-sse.md) (cómo llegan los cambios en vivo al panel) · [07 · Seguridad, cifrado y sesiones](../curso/07-seguridad-cifrado-y-sesiones.md) (cómo se cifran las claves y por qué la llave de pruebas no sirve para datos reales).
 - Specs: [`docs/specs/007b-credenciales/spec.md`](../specs/007b-credenciales/spec.md) (credenciales, verificación, panel) · [`docs/specs/008-cola/spec.md`](../specs/008-cola/spec.md) (cola, estados, motivos, cancelación) · [`docs/specs/009-adaptadores-mock/spec.md`](../specs/009-adaptadores-mock/spec.md) (simuladores y centinelas) · [`docs/specs/020-deuda-r1/spec.md`](../specs/020-deuda-r1/spec.md) («Verificando…», motivos en español, «Cancelar» con permiso).
+- [`docs/specs/041-sire-real-lectura/spec.md`](../specs/041-sire-real-lectura/spec.md) (descarga real del SIRE, solo lectura) y el [módulo 19](19-sire-real.md).
 - Requisitos: RF-033, RF-034, RF-035 · HU-09, HU-10. Datos de prueba: [`fixtures/LEEME.md`](../../fixtures/LEEME.md).

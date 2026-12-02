@@ -13,7 +13,7 @@ El entorno de prueba tiene dos partes:
 - **Servicios** que corren en Docker: la base de datos (PostgreSQL 17), Redis 7 (la cola de trabajos) y Mailpit (un buzón de correo de mentira).
 - **Las tres aplicaciones** de ContApp, que corren con `pnpm`: la web (lo que ves en el navegador), el backend (las reglas y la seguridad) y el worker (las tareas en segundo plano).
 
-Todo lo que se conecta con SUNAT está **simulado**: nada sale a internet. Lo explica el [índice](00-indice.md#antes-de-empezar-lee-esto).
+Lo que se conecta con SUNAT está **simulado por defecto**: nada sale a internet. Solo la descarga del SIRE puede conectarse de verdad, y únicamente si tú lo enciendes con una variable (`SIRE_CLIENT=http`, [módulo 19](19-sire-real.md)). Lo explica el [índice](00-indice.md#antes-de-empezar-lee-esto).
 
 ## Quién puede usarlo
 
@@ -54,9 +54,11 @@ Ten a mano el código del proyecto: clónalo desde el repositorio que te compart
    STORAGE_DIR=/ruta/completa/a/contaApp/storage
    ```
    Usa la ruta **completa** de la carpeta del proyecto más `/storage` (en Windows, por ejemplo, `C:/Users/tu-usuario/contaApp/storage`). La carpeta `storage/` ya está ignorada por git.
-3. Deja todo lo demás como está. Los valores de ejemplo ya apuntan a los servicios de Docker y dejan los adaptadores de SUNAT en `mock`.
+3. Deja todo lo demás como está. Los valores de ejemplo ya apuntan a los servicios de Docker, dejan los adaptadores de SUNAT en `mock` y traen una clave de desarrollo para el segundo factor (`TOTP_CLAVE`). La tabla «Variables del `.env`» (más abajo, en «Qué ves en pantalla») explica cada una.
 
 > **Por qué cambiar `STORAGE`.** Con el valor de ejemplo (`STORAGE=mock`) cada programa guarda los archivos en su propia memoria: el worker guarda el ZIP generado y los XML, y el backend, que es quien te los entrega, no los encuentra. El resultado es que «Descargar» una versión del archivo falla (`archivo_alterado`) y «Descargar XML» en la lupa también puede fallar. Lo comprobamos en una prueba real. Con `STORAGE=local` y una ruta completa, los dos programas usan la misma carpeta. La ruta tiene que ser completa porque el backend y el worker arrancan cada uno desde su propia carpeta: con `./storage` cada uno usaría una distinta.
+
+> **`TOTP_CLAVE` es obligatoria.** Con ella ContApp cifra el secreto de la verificación en dos pasos ([módulo 17](17-seguridad-de-tu-cuenta.md)). Sin esa línea, el backend no arranca y dice `Entorno inválido: TOTP_CLAVE`. El valor de `.env.example` sirve solo para tu computadora: es público, y en producción ContApp lo rechaza. Para una propia: `echo "1:$(openssl rand -base64 32)"`. Si cambias la clave después de activar la verificación de alguien, esa persona tendrá que activarla de nuevo.
 
 **Resultado esperado:** existe un archivo `.env` en la raíz. Ese archivo no se sube al repositorio (está en `.gitignore`) y **no se comparte**: tiene contraseñas, aunque sean de desarrollo.
 
@@ -124,8 +126,9 @@ El frontend se arranca **en otra terminal, sin cargar el `.env`**. El `.env` tra
 2. En «Contraseña» escribe `desarrollo-contapp-2026` (es la contraseña de desarrollo del seed; solo sirve en tu entorno local).
 3. Haz clic en «Ingresar».
 
-**Resultado esperado:** entras directo al «Estudio A (seed)», porque ese usuario pertenece a un solo estudio. El inicio muestra «Plan Corporativo», «RUCs: 3 de 600» y «Usuarios: 2 de ilimitado».
+**Resultado esperado:** entras con la contraseña al «Estudio A (seed)», porque ese usuario pertenece a un solo estudio. El inicio muestra «Plan Corporativo», «RUCs: 3 de 600» y «Usuarios: 2 de ilimitado».
 
+> **Dueños, Administradores y super-admin deben activar la verificación en dos pasos.** `ua@seed.contapp.test` es Dueño: ContApp lo lleva a «Seguridad» con el aviso «Tu cuenta exige la verificación en dos pasos. Actívala para continuar.» hasta que la actives con una aplicación autenticadora. Hazlo una vez ([módulo 17](17-seguridad-de-tu-cuenta.md)); desde entonces cada ingreso pide el código. `uab@seed.contapp.test` (Contador) no la necesita.
 ### Crear otro super-admin (opcional)
 
 El seed ya trae un super-admin (`plataforma@seed.contapp.test`). Si quieres otro con tu propio correo y contraseña:
@@ -145,9 +148,11 @@ El seed ya trae un super-admin (`plataforma@seed.contapp.test`). Si quieres otro
 
 **Resultado esperado:** el comando responde `super-admin creado`. Si el correo ya era de un usuario, responde `super-admin agregado` y no toca su contraseña. Si lo repites, responde `sin cambios`. El comando nunca muestra la contraseña.
 
+El super-admin también debe activar la verificación en dos pasos al primer ingreso: sin ella, el panel de plataforma le responde que no tiene permiso. Si pierdes el teléfono de prueba, el operador puede borrarla con `pnpm db:totp-restablecer --correo <correo>` (revoca las sesiones de esa cuenta y deja un evento). Lo mismo vale si cambias de `TOTP_CLAVE` y quieres reenrolar.
+
 ### Ver los correos que envía ContApp
 
-ContApp envía correos para confirmar el registro, invitar, recuperar la contraseña y avisar de un bloqueo o de un cambio de contraseña. Dónde los ves depende de `CORREO_PROVIDER` en el `.env`:
+ContApp envía correos para confirmar el registro, invitar, recuperar la contraseña y avisar de un bloqueo o de un cambio de contraseña. También envía avisos de hechos críticos (por ejemplo un mensaje crítico del buzón SOL o una credencial rechazada) y un resumen diario; cada persona elige cuáles recibe en «Correo» dentro de su cuenta. Esos avisos los envía el worker. Dónde los ves depende de `CORREO_PROVIDER` en el `.env`:
 
 | `CORREO_PROVIDER` | Dónde aparece el correo | Cómo se ve |
 |---|---|---|
@@ -194,13 +199,13 @@ El equipo sigue agregando funciones a ContApp (por ejemplo buzones SOL, reglas a
 4. **Compara tu `.env` con el de ejemplo.** Si una versión nueva agrega variables, `.env.example` las trae y tu `.env` no. Lista las que te faltan:
    - En PowerShell:
      ```powershell
-     Compare-Object (Get-Content .env.example | Select-String '^[A-Z_]+=' | ForEach-Object { ($_ -split '=')[0] }) (Get-Content .env | Select-String '^[A-Z_]+=' | ForEach-Object { ($_ -split '=')[0] }) | Where-Object SideIndicator -eq '<='
+     Compare-Object (Get-Content .env.example | Select-String '^[A-Z0-9_]+=' | ForEach-Object { ($_ -split '=')[0] }) (Get-Content .env | Select-String '^[A-Z0-9_]+=' | ForEach-Object { ($_ -split '=')[0] }) | Where-Object SideIndicator -eq '<='
      ```
    - En Git Bash, Linux o macOS:
      ```bash
-     comm -23 <(grep -oE '^[A-Z_]+' .env.example | sort -u) <(grep -oE '^[A-Z_]+' .env | sort -u)
+     comm -23 <(grep -oE '^[A-Z0-9_]+' .env.example | sort -u) <(grep -oE '^[A-Z0-9_]+' .env | sort -u)
      ```
-   Si sale alguna, copia esa línea de `.env.example` a tu `.env`. **No reemplaces tu `.env` entero**: perderías tus ajustes, como `STORAGE=local`, `STORAGE_DIR` o un puerto distinto de PostgreSQL.
+   Si sale alguna, copia esa línea de `.env.example` a tu `.env`. Un caso típico es `TOTP_CLAVE` (spec 029): **agrégala a tu `.env`**, porque sin ella el backend no arranca. En `.env.example` ya viene con un valor solo de desarrollo; cópialo tal cual. Las líneas que empiezan con `#` son opcionales y no aparecen en la lista. **No reemplaces tu `.env` entero**: perderías tus ajustes, como `STORAGE=local`, `STORAGE_DIR` o un puerto distinto de PostgreSQL.
 5. **Instala las dependencias nuevas.**
    ```bash
    pnpm install
@@ -271,6 +276,8 @@ Todos los puertos se abren solo en tu computadora (`127.0.0.1`): nadie de tu red
 
 Todos usan la contraseña de desarrollo `desarrollo-contapp-2026`, guardada en el repositorio **solo para pruebas locales**.
 
+> **Dueños, Administradores y super-admin necesitan verificación en dos pasos.** Ten a mano una aplicación autenticadora en tu celular (Google Authenticator, Microsoft Authenticator u otra). Al entrar con `ua@seed.contapp.test` (Dueño), ContApp te lleva a «Seguridad» con «Tu cuenta exige la verificación en dos pasos. Actívala para continuar.» y no te deja usar nada más hasta activarla. Pulsa «Activar la verificación en dos pasos», escribe tu «Contraseña actual» y pulsa «Continuar». Escanea el QR, escribe el «Código de verificación» y pulsa «Confirmar». Guarda los 10 códigos de recuperación y pulsa «Ya guardé mis códigos». En los ingresos siguientes verás «Verificación en dos pasos»: escribe el «Código de verificación» y pulsa «Verificar», o usa «Usar un código de recuperación». Detalle en el [módulo 17](17-seguridad-de-tu-cuenta.md).
+
 | Correo | Nombre | Estudio y rol | Qué verás al entrar |
 |---|---|---|---|
 | `ua@seed.contapp.test` | Usuario A | Estudio A (seed): Dueño | Entra directo al Estudio A |
@@ -288,9 +295,28 @@ Todos usan la contraseña de desarrollo `desarrollo-contapp-2026`, guardada en e
 
 El RUC `20100070970` está a propósito en los dos estudios: sirve para comprobar que un estudio nunca ve los datos del otro.
 
+### Variables del `.env`
+
+Las que importan para empezar; el resto del `.env.example` (puertos, contraseñas de desarrollo, `ARGON2_*`) puedes dejarlo igual. Si una línea de `.env.example` no está en tu `.env`, cópiala ([«Actualizar ContApp»](#actualizar-contapp-a-la-última-versión), paso 4).
+
+| Variable | Valor de `.env.example` | Para qué sirve |
+|---|---|---|
+| `STORAGE`, `STORAGE_DIR` | `mock`, `./storage` | Dónde se guardan los ZIP generados y los XML. Cámbialos a `local` y a una ruta completa (ver arriba). |
+| `TOTP_CLAVE` | una clave de desarrollo | **Obligatoria.** Cifra el secreto de la verificación en dos pasos. Sin ella el backend no arranca. |
+| `TOTP_CLAVE_ANTERIOR` | comentada | Solo al rotar `TOTP_CLAVE`: la anterior (de otra versión) solo sirve para leer. Déjala comentada. |
+| `CORREO_PROVIDER`, `CORREO_REMITENTE`, `SMTP_URL` | `consola`, vacío, `smtp://localhost:1025` | Dónde salen los correos (ver «Ver los correos»). `smtp` exige remitente y URL. |
+| `APP_ORIGIN`, `BACKEND_URL`, `PORT` | `http://localhost:3000`, `http://localhost:4000`, `4000` | Direcciones de la web y del backend. No los cambies si usas `localhost`. |
+| `SIRE_CLIENT` | `mock` | Fuente de las descargas del SIRE: `mock` (datos de prueba) o `http` (el SIRE real de SUNAT, solo lectura). Con `http`, lee antes el [módulo 19](19-sire-real.md). |
+| `SOL_PORTAL`, `RUC_CLIENT`, `XML_PROVIDER` | `mock` | Buzón SOL, consulta RUC y XML. Solo existe `mock`: otro valor impide arrancar el worker. |
+| `KEY_PROVIDER`, `KEK_ID`, `KEK_PUBLIC_KEY_PATH`, `KEK_PRIVATE_KEY_PATH` | `mock`, `mock`, `./secrets/…` | Llave que protege las credenciales. Con `mock`, la llave privada está en el repositorio: **solo claves inventadas**. Para claves reales, `local` ([módulo 19](19-sire-real.md)). |
+| `XML_SIMULADO_EN_REGLAS` | `1` | Hace que el XML simulado cuente en las reglas R-MIX y R-ISC (para ver los casos de prueba). |
+| `PERMITIR_ADAPTADORES_MOCK` | comentada | Solo importa con `NODE_ENV=production`: sin ella, el worker no arranca si algún adaptador sigue en `mock`. |
+| `XML_FIXTURES_DIR`, `XML_MOCK_LATENCIA_MS` | comentadas | Carpeta de XML de prueba y espera simulada por llamada, en milisegundos. |
+| `SIRE_CONTRATO`, `SIRE_CONTRATO_*` | `0` y vacías | Prueba manual de la conexión con el SIRE ([módulo 19](19-sire-real.md)). Déjalas así: las claves reales van en tu terminal, **nunca** en este archivo. |
+
 ### Datos de prueba de SUNAT (`fixtures/`)
 
-El seed **no** trae al contribuyente con propuestas. Lo crearás en el [módulo 05](05-clientes.md):
+El seed **no** trae al contribuyente con propuestas. Lo crearás en el [módulo 05](05-clientes.md). Estos datos los usan los simuladores (`SIRE_CLIENT=mock`); con la conexión real del [módulo 19](19-sire-real.md) no se usan:
 
 | Dato | Valor |
 |---|---|
@@ -311,21 +337,23 @@ Ningún RUC ni número de comprobante de los fixtures termina en 7, 8 ni 9. Esas
 | «Descargar» una versión del archivo da error, o «Descargar XML» en la lupa (`archivo_alterado`) | `STORAGE=mock` en el `.env`: cada programa guarda los archivos en su propia memoria. | Pon `STORAGE=local` y `STORAGE_DIR` con la ruta completa (ver «Crear tu archivo de configuración `.env`») y reinicia la terminal 1. Los archivos generados antes del cambio se perdieron: reabre el periodo y genera de nuevo. |
 | `EADDRINUSE: address already in use :::4000` | El frontend heredó `PORT=4000` del `.env` y ocupó el puerto del backend. | Arranca el frontend en una terminal sin el `.env` cargado (terminal 2). |
 | `Entorno inválido: CORREO_REMITENTE` o `Entorno inválido: SMTP_URL` | Pusiste `CORREO_PROVIDER=smtp` sin remitente o sin URL. | Completa las dos líneas, o vuelve a `consola`. |
+| `Entorno inválido: TOTP_CLAVE` (al arrancar el backend) | Falta la línea `TOTP_CLAVE` en tu `.env` o no tiene el formato `<versión>:<base64 de 32 bytes>`. | Copia la línea de `.env.example`, o genera una con `echo "1:$(openssl rand -base64 32)"`. |
+| El worker no arranca y el error nombra `SIRE_CLIENT` (o `SOL_PORTAL`, `RUC_CLIENT`, `XML_PROVIDER`) | Esa variable tiene un valor que no existe. `SIRE_CLIENT` admite `mock` y `http`; las otras tres, solo `mock`. | Corrige el valor y reinicia. |
 | `contraseña inválida: debe tener entre 12 y 128 caracteres` / `…es una contraseña demasiado común` | `db:plataforma-alta` aplica la misma política que la pantalla. | Elige otra contraseña. |
 
 Otras reglas que conviene saber:
 
-- **No ingreses claves SOL ni credenciales SIRE reales.** En este entorno se cifran con una llave de pruebas cuya parte privada está en el repositorio.
+- **No ingreses claves SOL ni credenciales SIRE reales con `KEY_PROVIDER=mock`.** En ese modo se cifran con una llave de pruebas cuya parte privada está en el repositorio. Para usar claves reales hay que cambiar antes a una llave propia: lee el [módulo 19](19-sire-real.md).
 - **`POSTGRES_PASSWORD` solo se aplica al crear la base.** Si la cambias en el `.env` después, no cambia en PostgreSQL: tienes que empezar de cero (`docker compose down -v`).
 - **Si cambias un puerto en el `.env`, cambia también su URL** (`DATABASE_URL`, `MIGRATIONS_DATABASE_URL`, `REDIS_URL`).
 
 ## Pruébalo con los datos de prueba
 
-1. Entra con `ua@seed.contapp.test`. En una pantalla de escritorio, el menú lateral de la izquierda muestra arriba el selector «Estudio» con «Estudio A (seed)» y, debajo, «Clientes», «Buzones», «Trabajos», «Notificaciones», «Usuarios», «Auditoría» y «Reglas del motor»; al pie, «Cambiar contraseña» y «Cerrar sesión». En un celular, la barra inferior trae «Clientes», «Buzones», «Trabajos», «Notificaciones» y «Más»; el resto está dentro de «Más».
+1. Entra con `ua@seed.contapp.test` (si ContApp te lleva a «Seguridad», activa la verificación en dos pasos, [módulo 17](17-seguridad-de-tu-cuenta.md)). En una pantalla de escritorio, el menú lateral de la izquierda muestra arriba el selector «Estudio» con «Estudio A (seed)» y, debajo, «Clientes», «Buzones», «Trabajos», «Notificaciones», «Usuarios», «Auditoría» y «Reglas del motor»; al pie, «Cambiar contraseña» y «Cerrar sesión». En un celular, la barra inferior trae «Clientes», «Buzones», «Trabajos», «Notificaciones» y «Más»; el resto está dentro de «Más».
 2. Haz clic en «Clientes». Debes ver los tres clientes del Estudio A y, en «Responsable», «Usuario AB» para «Cliente compartido (A)» y «Sin responsable» para los otros dos.
 3. Haz clic en «Cerrar sesión» (al pie del menú lateral) y entra con `uab@seed.contapp.test`. Debes ver «Elige tu estudio» con «Estudio A (seed)» y «Estudio B (seed)». Elige el B: en «Clientes» solo aparece «Cliente compartido (B)», porque un Contador ve solo sus clientes asignados.
 4. Cierra sesión y, en «Olvidé mi contraseña», pide el enlace para `ua@seed.contapp.test`. Busca el correo «ContApp: restablece tu contraseña» en la terminal (con `consola`) o en `http://localhost:8025` (con Mailpit). No hace falta que la cambies: basta con ver que llegó.
-5. Entra con `plataforma@seed.contapp.test` y haz clic en «Administración de plataforma». Debes ver la tabla «Estudios» con los dos estudios del seed en «Corporativo».
+5. Entra con `plataforma@seed.contapp.test`. Si aún no activaste su verificación en dos pasos, ContApp te lleva a «Seguridad» ([módulo 17](17-seguridad-de-tu-cuenta.md)): actívala. Luego haz clic en «Administración de plataforma». Debes ver la tabla «Estudios» con los dos estudios del seed en «Corporativo».
 
 ## Problemas frecuentes
 

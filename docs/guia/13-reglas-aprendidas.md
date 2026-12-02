@@ -22,7 +22,7 @@ Piénsalo como la nota que deja el contador en el expediente del cliente: «al p
 - **Tú decides.** Nada se aplica hasta que revisas y activas las reglas candidatas. Puedes cambiar el destino antes de activar, o descartarlas.
 - **Modo estándar (R-STD).** Si el cliente es de la Amazonía, vende exonerado y no tiene ventas mixtas, ContApp sugiere DNG en las compras de proveedores sin regla, desde el primer periodo. Es una sugerencia: la aceptas una a una o en bloque.
 
-Además, el estudio puede **encender o apagar las reglas del motor** (R-ISC, R-MIX, R-RED, R-NEW, R-GP, R-STD y la propia de reglas aprendidas, R-HIS) desde «Reglas del motor».
+Además, el estudio puede **encender o apagar las reglas del motor** (R-ISC, R-ICB, R-MIX, R-RED, R-NEW, R-GP, R-STD y la propia de reglas aprendidas, R-HIS) desde «Reglas del motor».
 
 ## Quién puede usarlo
 
@@ -230,7 +230,7 @@ Otras reglas:
 - **Una importación a la vez por cliente.** Importar de nuevo reemplaza las candidatas pendientes de la anterior; las activadas y descartadas se conservan como historial.
 - **Nunca se pisa una regla.** Si el proveedor ya tiene una regla viva, la candidata va a «Con conflicto» y solo cambia con «Reemplazar». «Activar todas» nunca incluye las «sin criterio claro» ni las que tienen conflicto.
 - **Solo compras.** El historial importado es el registro de compras; las ventas no se importan.
-- **Aporte al catálogo compartido.** Con el interruptor encendido, cada «Recordar» y cada compra «Según historial» aceptada de un proveedor con RUC que empieza en 20 deja un registro sin montos ni usuario, para un futuro catálogo de proveedores entre estudios. Proveedores con RUC 10 o sin RUC nunca se registran. Apagado, no se registra nada.
+- **Aporte al catálogo compartido.** Con el interruptor encendido, cada «Recordar» y cada compra «Según historial» aceptada de un proveedor con RUC que empieza en 20 deja un registro sin montos ni usuario, y también cada corrección aceptada de R-ISC o R-ICB. Esos registros alimentan las señales del catálogo de proveedores de ContApp ([módulo 18](18-catalogo-de-proveedores.md)). Proveedores con RUC 10 o sin RUC nunca se registran. Apagado, no se registra nada.
 
 | Mensaje que ves | Por qué | Qué hacer |
 |---|---|---|
@@ -272,7 +272,7 @@ El simulador no tiene propuesta propia de `202611` para este cliente: devuelve e
 
 **Reglas del motor**
 
-12. Como Dueño, en el menú, «Reglas del motor»: siete reglas «Activa». Apaga R-HIS y vuelve a encenderla.
+12. Como Dueño, en el menú, «Reglas del motor»: ocho reglas «Activa». Apaga R-HIS y vuelve a encenderla.
 13. Entra con `uab@seed.contapp.test` (Contador): los interruptores están deshabilitados y sale «Solo un Dueño o Administrador con alcance global puede cambiar las reglas del estudio.».
 14. Como Dueño, en «Auditoría», verás «Recordó una regla para un proveedor», «Editó una regla de un proveedor», «Eliminó una regla de un proveedor», «Aplicó el destino según el historial» y «Cambió una regla del motor del estudio».
 
