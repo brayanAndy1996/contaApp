@@ -9,7 +9,7 @@
 - TDD (rojo → verde → refactor) con un ejemplo que tú mismo puedes romper.
 - Pruebas unitarias, de integración (`*.int.spec.ts` con PostgreSQL y Redis reales) y E2E.
 - Pruebas adversariales (`*.adv.spec.ts`), rondas y cómo se registran los hallazgos en `ESTADO.md`.
-- Cobertura ≥ 90 % por archivo con Vitest, y el CI de GitHub Actions.
+- Cobertura ≥ 90 % por archivo con Vitest, y el CI de GitHub Actions en dos niveles (spec 042).
 - Los roles de agentes (arquitecto, backend, tester, adversario, devops).
 - Dos historias reales: una prueba que "parecía flake" y era la medición, y un bug real que parecía intermitente.
 
@@ -72,7 +72,7 @@ it("2.25 × 0.18 = 0.405 → 0.41 (no 0.40)", () => {
 | Unitaria | `*.spec.ts` | Solo código, dobles en memoria | `packages/domain/src/dinero/money.spec.ts` | `pnpm --filter <paquete> test` |
 | Integración | `*.int.spec.ts` | PostgreSQL y Redis **reales** | `packages/queue/src/despacho.int.spec.ts` | `pnpm --filter <paquete> test:int` |
 | Adversarial | `*.adv.spec.ts` / `*.adv.int.spec.ts` | Lo que haga falta para romper | `packages/crypto/src/ronda1b.adv.spec.ts` | Junto con su tipo |
-| E2E | `tests/e2e/` (planificado) | Playwright sobre la app completa en `mock` | Aún no existe (`docs/03-arquitectura.md`) | — |
+| E2E | `tests/e2e/` | Playwright sobre la app completa en `mock` | `tests/e2e/flujos/` (ver [15](15-pruebas-e2e.md)) | Job `e2e` del CI |
 
 La separación unitaria/integración está en la configuración de Vitest de cada paquete, por ejemplo `packages/queue/vitest.config.mts`:
 
@@ -125,10 +125,14 @@ coverage: {
 
 ## 7. El CI: GitHub Actions
 
-`.github/workflows/ci.yml` corre en cada `push` y `pull_request` dos trabajos:
+`.github/workflows/ci.yml` es el revisor que nunca se cansa: corre las pruebas en una máquina limpia y con otra carga de CPU, lo que destapa problemas de tiempos. Desde la spec **042** (acelerar el desarrollo) corre en **dos niveles**.
 
-1. **`ci`**: instalar con `--frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm build` y `pnpm cobertura:dominio`.
-2. **`aislamiento`**: levanta **servicios** `postgres:17` y `redis:7` con *healthchecks*, genera una contraseña aleatoria por corrida para el rol de la app (enmascarada con `::add-mask::`), corre `pnpm ci:db` (migra **dos veces** para probar que las migraciones son repetibles, siembra, suite de aislamiento RLS, integración del worker y del backend) y las coberturas de auth, acceso, cola, db y crypto.
+| Nivel | Qué corre | Cuándo | Tiempo medido |
+|---|---|---|---|
+| **1** | Job `ci`: instalar con `--frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, pruebas unitarias del monorepo (sin `@contapp/db`), rendimiento y cobertura de `domain`, `storage` y `sunat` | En todo push, pull request y a mano. En una rama `spec/*` es **lo único** que corre | 6–7 min |
+| **2** | Jobs `aislamiento`, `cobertura-backend`, `cobertura-worker`, `cobertura-paquetes`, `cierre` y `e2e` | Solo en pull request, push a `main` y `workflow_dispatch` (a mano) | Toda la corrida: 27–31 min |
+
+Cada job de nivel 2 tiene su **propio PostgreSQL 17 y su propio Redis 7** (servicios con *healthchecks*) y corre **en paralelo** con los demás, sin `needs`. Como no comparten estado, no se pisan. Cada uno genera su contraseña aleatoria para el rol de la app (enmascarada con `::add-mask::`) y parte de una BD vacía: `pnpm db:migrate && pnpm db:seed`.
 
 ```yaml
 services:
@@ -140,7 +144,44 @@ services:
     image: redis:7
 ```
 
-El CI es el revisor que nunca se cansa: si alguien olvida correr las pruebas en local, el CI las corre igual y en una máquina limpia (y con otra carga de CPU, lo que destapa problemas de tiempos).
+El aislamiento entre estudios (RLS) corre **siempre** en la suite completa, sin excepciones (spec 042, D2). `pnpm ci:db` migra **dos veces** para probar que las migraciones son repetibles, siembra, y corre la suite de aislamiento y la integración del worker y del backend.
+
+### Una configuración de cobertura por app
+
+Antes de 042, cada spec agregaba su propia configuración de cobertura y su propio paso de CI. Había 21 configuraciones por spec (11 del backend y 10 del worker) y cada una **volvía a correr las mismas suites con base de datos**, en serie, para medir archivos distintos. Solo esos pasos sumaban 97 minutos.
+
+Ahora hay una sola por app: `apps/backend/vitest.cobertura.config.mts` y `apps/worker/vitest.cobertura.config.mts`. Cada una lista en `medidos` los globs de archivos a medir y deriva de esa lista los umbrales: **90 % por archivo** en cada glob (`apps/backend/vitest.cobertura.config.mts:131`, `thresholds: Object.fromEntries(medidos.map((g) => [g, porArchivo]))`). Se corren con `pnpm cobertura:backend` y `pnpm cobertura:worker`.
+
+La regla A6: **una spec nueva no agrega un paso de CI**; agrega sus globs a la configuración única de su app. Las mismas pruebas y los mismos umbrales que antes (D1): se comprobó con la lista de archivos de prueba (377 en el backend y 228 en el worker), idéntica a la línea base guardada en `docs/specs/042-acelerar-desarrollo/linea-base/`. Las coberturas de `packages/*` siguen por spec, dentro del job `cobertura-paquetes`.
+
+### Cuándo no correr, y cuándo cancelar
+
+```yaml
+on:
+  push:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+```
+
+- **`paths-ignore`**: un push o pull request que solo toca `docs/**` o archivos `.md` no dispara el CI (`workflow_dispatch` no tiene filtro). Antes, un commit de documentación tardaba 2 h.
+- **`concurrency`**: un push nuevo a la misma rama **cancela la corrida vieja**, porque ya no sirve. En `main` nunca se cancela nada: cada commit de `main` queda comprobado.
+
+### Salida compacta: el reporter `dot`
+
+Un reporte de miles de pruebas verdes es ruido, y cuesta tokens cuando lo lee un agente. Las configuraciones de Vitest de las suites sin cobertura usan `reporters: ["dot"]` (por ejemplo `apps/backend/vitest.config.mts:18`): un punto por prueba y, si algo falla, el detalle de los fallos. Quien revisa lee el resumen de fallos, no el registro completo.
+
+### La medición
+
+| | Antes de 042 | Después |
+|---|---|---|
+| Corrida completa | 2 h 46 min (run 45552022936) | **27–31 min** (PR: 27 min 9 s; `main`: 30 min 36 s y 27 min 22 s) |
+| Rama `spec/*` | corría todo | **6–7 min** (solo el job `ci`) |
+
+La spec exigía 45 min o menos para la corrida completa y 15 min o menos en una rama `spec/*`; ambos criterios se cumplen (`docs/specs/042-acelerar-desarrollo/resultados.md`, T8). Para cerrar una spec se abre un pull request `spec/*` → `main`: ahí corre la suite completa.
 
 ## 8. Dos historias reales de la spec 008
 
@@ -224,6 +265,7 @@ Verás una tabla `File | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line
 ## Impacto en ContApp
 
 - Las specs A (cifrado, auth, cola, dinero, reglas) acumulan decenas de hallazgos corregidos **antes** de llegar a un contador; ninguno quedó "abierto" sin decisión.
+- El CI de dos niveles da respuesta en 6–7 min en una rama `spec/*` y en 27–31 min en la suite completa (antes 2 h 46 min).
 - El CI con PG 17 y Redis 7 reales prueba lo que de verdad protege los datos: RLS, permisos, carreras.
 - La traza spec → tarea → commit → hallazgo permite responder "¿por qué el código hace esto?" meses después.
 
@@ -232,6 +274,7 @@ Verás una tabla `File | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line
 - Escribir la prueba después y "a la medida" del código: confirma el bug en vez de detectarlo.
 - Marcar una prueba como *flaky* y reintentarla sin investigar (podría ser el 3f73f27).
 - Aflojar una aserción para que pase (lo contrario de lo que hizo 8198e11).
+- Agregar un paso de CI por cada spec nueva: se agregan globs a la configuración de cobertura única de su app (A6).
 - Probar detalles internos: cada refactor rompe pruebas que no protegían nada.
 - Creer que 90 % de cobertura = calidad: sin aserciones buenas, la cobertura es decorativa.
 - Correr todo el monorepo mientras trabajas: corre solo el paquete afectado (`CLAUDE.md`).
@@ -243,6 +286,7 @@ Verás una tabla `File | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line
 3. Una prueba de integración falla 1 de cada 20 veces en el CI. Enumera los pasos antes de tocar código.
 4. ¿Qué diferencia hay entre `pnpm --filter @contapp/queue test` y `test:int`?
 5. ¿Por qué `pnpm ci:db` ejecuta `db:migrate` dos veces?
+6. Haces un push solo con cambios en `docs/` a una rama `spec/*`. ¿Qué corre en el CI?
 
 <details><summary>Soluciones</summary>
 
@@ -251,11 +295,13 @@ Verás una tabla `File | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line
 3. Reproducir con carga (repetir N veces, con cobertura o CPU ocupada), aislar si la falla está en la medición o en el código, revisar carreras *check-then-act*, decidir con evidencia (como 8198e11 vs 3f73f27) y registrar en ESTADO si es un hallazgo.
 4. `test` corre solo `*.spec.ts` sin BD ni Redis; `test:int` corre solo `*.int.spec.ts` contra PG y Redis reales, en un hilo (`fileParallelism: false`).
 5. Para probar que las migraciones son repetibles (idempotentes): una segunda corrida no debe fallar ni cambiar nada.
+6. Nada: `paths-ignore` ignora `docs/**` y `**/*.md`. Con un cambio de código en esa rama correría solo el nivel 1 (job `ci`); el nivel 2 espera al pull request.
 
 </details>
 
 ## Para profundizar
 
+- Spec 042: `docs/specs/042-acelerar-desarrollo/` (`spec.md`, `plan.md`, `resultados.md`, `cierre.md`).
 - Vitest, guía y cobertura: https://vitest.dev/guide/ · https://vitest.dev/guide/coverage
 - GitHub Actions, contenedores de servicio: https://docs.github.com/en/actions/use-cases-and-examples/using-containerized-services/about-service-containers
 - PostgreSQL, códigos de error (`23505`): https://www.postgresql.org/docs/17/errcodes-appendix.html

@@ -2,7 +2,7 @@
 
 > Anterior: [06 · Credenciales y trabajos](06-credenciales-y-trabajos.md) · Siguiente: [08 · Compras (RCE)](08-compras.md) · Índice: [00-indice.md](00-indice.md)
 
-Al terminar este módulo vas a poder traer las ventas de un periodo (descargándolas o importándolas desde un archivo), revisar su resumen en soles, encontrar las boletas o facturas que faltan en la numeración y decidir qué hacer con cada salto. También vas a saber marcar el periodo como revisado y apartar del archivo una venta del SIRE que trae un error.
+Al terminar este módulo vas a poder traer las ventas de un periodo (descargándolas o importándolas desde un archivo), revisar su resumen en soles, encontrar las boletas o facturas que faltan en la numeración y decidir qué hacer con cada salto. También vas a saber marcar el periodo como revisado, apartar del archivo una venta del SIRE que trae un error, abrir la lupa de una venta para ver su XML y cruzar el periodo con lo que tu cliente emitió en SOL para encontrar los comprobantes que el SIRE no trajo.
 
 ## Para qué sirve
 
@@ -14,10 +14,12 @@ La pantalla **Ventas** hace esa revisión por ti, una vez por periodo, normalmen
 - **Resume** las ventas por tipo de comprobante, todo en soles: las notas de crédito restan y las ventas en dólares se convierten con su tipo de cambio.
 - **Revisa la correlatividad**: si tienes la B001-290 y la B001-292, te avisa «Falta B001-291». Puedes justificar el salto con un comentario (por ejemplo, «boleta anulada») o agregar la venta que falta.
 - **Controla el estado del periodo** (abierto, revisado, generado), igual que en compras.
+- **Abre la lupa** de cada venta: la cabecera del comprobante, su XML (si lo subes) y la comparación con lo que dice el SIRE ([módulo 09](09-lupa-y-xml.md)).
+- **Cruza con SOL** (tarjeta «Cruce con SOL»): lista los comprobantes que tu cliente emitió y que el SIRE no trajo, para que los agregues con un botón. Anota aparte los que están anulados.
 
 Piensa en ella como la hoja de control de correlativos que muchos estudios llevan aparte, pero alimentada sola desde el SIRE.
 
-> Recuerda: ContApp todavía no se conecta con SUNAT. La «descarga» devuelve datos de prueba (ver [Índice](00-indice.md)).
+> Recuerda: ContApp todavía no se conecta con SUNAT. La «descarga» devuelve datos de prueba (ver [Índice](00-indice.md)). Lo mismo pasa con el cruce: la lista de **emitidos en SOL** la entrega hoy una simulación (`SOL_PORTAL=mock`), no el portal real. Verás comprobantes de prueba, no los de tu cliente.
 
 ## Quién puede usarlo
 
@@ -25,25 +27,28 @@ Los permisos salen de `packages/shared/src/acceso/roles.ts`. Dueño y Administra
 
 | Rol | Permisos que usa esta pantalla | Qué puede hacer en Ventas |
 |---|---|---|
-| Dueño, Administrador | todos | Todo, en todos los clientes: descargar, importar, justificar, agregar, quitar, excluir, restaurar, marcar revisado, reabrir, modificar un periodo revisado y generar. |
+| Dueño, Administrador | todos | Todo, en todos los clientes: descargar, importar, cruzar con SOL, abrir la lupa, subir XML, justificar, agregar, quitar, excluir, restaurar, marcar revisado, reabrir, modificar un periodo revisado y generar. |
 | Contador | `clientes.ver`, `sire.descargar`, `sire.clasificar`, `sire.aprobar_generar` | Lo mismo que el Dueño, pero solo en sus clientes asignados. |
-| Asistente | `clientes.ver`, `sire.descargar`, `sire.clasificar` | Descargar, importar, justificar, revertir, agregar, quitar, excluir, restaurar y marcar revisado, mientras el periodo esté **abierto**. No puede reabrir ni tocar un periodo revisado. |
-| Lectura | `clientes.ver` | Solo mirar: grilla, resumen, correlatividad, diferencias y el panel «Generar archivo» (sin generar). No ve botones de escritura. |
+| Asistente | `clientes.ver`, `sire.descargar`, `sire.clasificar` | Descargar, importar, cruzar con SOL, subir XML, justificar, revertir, agregar, quitar, excluir, restaurar y marcar revisado. Las que cambian ventas, mientras el periodo esté **abierto**. No puede reabrir ni tocar un periodo revisado. |
+| Lectura | `clientes.ver` | Solo mirar: grilla, lupa de cada venta, resumen, correlatividad, el último cruce con SOL, diferencias y el panel «Generar archivo» (sin generar). No ve botones de escritura: ni «Cruzar con SOL», ni «Agregar», ni «Subir XML». |
 
 | Permiso | Para qué |
 |---|---|
-| `clientes.ver` | Abrir la pantalla y ver todo. |
-| `sire.descargar` | Botón «Descargar» y enlace «Importar propuesta». |
-| `sire.clasificar` | «Justificar», «Revertir», «Agregar venta», «Agregar venta manual», «Quitar», «Excluir», «Restaurar» y «Marcar como revisado». |
+| `clientes.ver` | Abrir la pantalla, abrir la lupa de una venta, descargar su XML y ver el último cruce con SOL. |
+| `sire.descargar` | Botón «Descargar», enlace «Importar propuesta» y botón «Cruzar con SOL». |
+| `sire.clasificar` | «Justificar», «Revertir», «Agregar venta», «Agregar venta manual», «Agregar» (desde el cruce con SOL), «Subir XML» (en la lupa), «Quitar», «Excluir», «Restaurar» y «Marcar como revisado». |
 | `sire.aprobar_generar` | «Reabrir», escribir en un periodo revisado y «Generar» (módulo 10). |
 
 Si un botón no aparece, casi siempre es por el rol. Ocultarlo es solo comodidad: el servidor vuelve a comprobar el permiso en cada acción.
+
+Para **cruzar con SOL** necesitas `sire.descargar`; para **agregar** lo que el cruce encuentre, `sire.clasificar`. Un Asistente tiene los dos. La lupa y el cruce funcionan **en cualquier estado del periodo**, pero «Agregar» sigue las reglas de siempre: con el periodo revisado o generado, el servidor lo rechaza.
 
 ## Antes de empezar
 
 - Haber levantado el entorno ([01](01-preparar-entorno.md)) y entrar con un usuario ([02](02-entrar-a-contapp.md)).
 - Tener creado el cliente de prueba RUC `20700000002` ([05](05-clientes.md)).
 - Haber guardado su credencial SIRE con una clave inventada ([06](06-credenciales-y-trabajos.md)). Sin credencial, «Descargar» responde «Primero guarda la credencial.».
+- Para **cruzar con SOL**, tener guardada la clave SOL del cliente (módulo 06). Con la clave de prueba `CLAVEPRUEBA1` basta. Para descargar solo hace falta la credencial SIRE.
 - Saber el periodo a revisar, en formato `AAAAMM`. Para probar: `202610`.
 
 Cómo llegar: «Clientes» → el cliente → enlace «Ventas» del encabezado de su ficha (junto a «Compras» y «Reglas aprendidas»). Desde «Compras», el enlace «Ventas» del encabezado te lleva con el mismo periodo ya escrito. También puedes escribir la dirección `/clientes/<id del cliente>/ventas?periodo=202610`. Al revés, el botón «Compras» del encabezado de Ventas te devuelve a las compras.
@@ -157,7 +162,77 @@ Una venta del SIRE que trae un error (por ejemplo, no cuadra o está en USD sin 
 
 **Resultado esperado:** «Venta excluida del archivo.»; la fila muestra «Excluida» y «Motivo: …», y el resumen dice «1 venta excluida del archivo.». Al restaurar: «Venta restaurada.».
 
+### Abrir la lupa de una venta
+
+La lupa te muestra el comprobante completo de una venta y, si tienes su XML, lo compara con lo que dice el SIRE. Es la misma lupa de compras ([módulo 09](09-lupa-y-xml.md)), con la cabecera y las columnas de una venta.
+
+1. En la grilla «Ventas del periodo», busca la fila. Junto a la serie y el número hay un botón con una lupa (al pasar el ratón dice «Ver comprobante B001-290»).
+2. Haz clic en él. Se abre una ventana con el título «Comprobante de venta B001-290».
+3. Lee de arriba abajo: «Cabecera», «XML del comprobante», «Ítems del XML» y la comparación «Comparación por columna entre el SIRE y el XML».
+4. Para pasar a otra venta sin cerrar, usa «Venta anterior» y «Venta siguiente», o las flechas ← y →. Verás «Venta 2 de 11». La lupa recorre las ventas **en el orden en que las mostraba la grilla** al abrirla, solo las de esa página.
+5. Para cerrar, pulsa «Cerrar comprobante» o presiona Esc. El foco vuelve a la fila.
+
+**Resultado esperado:** en una venta que aún no tiene XML ves la cabecera completa y, en «XML del comprobante», «Sin XML» con la explicación «Este comprobante todavía no tiene XML. Súbelo para ver los ítems y compararlo con el SIRE.».
+
+La lupa de ventas **no tiene acciones de fila**: no puedes excluir, restaurar ni quitar desde ella. Eso se sigue haciendo en la grilla. Tampoco hay «Obtener XML»: ContApp no pide los XML de ventas solo; los subes tú.
+
+### Subir el XML de una venta
+
+1. Abre la lupa de la venta.
+2. En «XML del comprobante», pulsa «Subir XML» y elige el archivo, o arrástralo a la zona punteada («o arrastra el archivo XML aquí»).
+3. Espera «Subiendo…».
+
+**Resultado esperado:** «XML subido.» La lupa se completa sin recargar: aparece la etiqueta «XML subido el [fecha y hora]», «Descargar XML», la tabla «Ítems del XML» y la comparación columna por columna.
+
+Antes de guardarlo, ContApp comprueba que el XML sea de **ese** comprobante: el RUC del emisor debe ser el de tu cliente, y deben coincidir tipo, serie y número. El receptor también debe coincidir, salvo en las ventas a consumidor final (documento `-`), donde no se compara.
+
+- La comparación usa estas columnas: «Base gravada (DG)», «IGV», «Exonerada + inafecta (DGNG + DNG)», «ISC», «ICBPER», «Otros» y «Total». El XML junta lo exonerado y lo inafecto en una sola cifra, por eso el SIRE se compara con la suma de las dos.
+- Cada fila dice «Coincide» o «Difiere». Las que difieren salen resaltadas. En ventas no hay reglas ni sugerencias: solo ves la diferencia.
+- Los montos se comparan en la moneda del comprobante, sin convertir. Una nota de crédito se compara en negativo. Si el XML está en otra moneda que la venta, ves el aviso «La moneda del XML (USD) no coincide con la de la venta (PEN). Se muestran sin convertir.».
+- Subir un XML **no cambia nada** de la venta ni del resumen. Solo te deja ver y comparar.
+- «Subir XML» se puede usar en cualquier estado del periodo. Solo lo impide un cliente archivado.
+- Un XML ya subido no se reemplaza. El archivo se puede bajar con «Descargar XML».
+- Solo las facturas, boletas y notas de crédito y de débito (tipos `01`, `03`, `07` y `08`) admiten XML. En otro tipo ves «Este tipo de comprobante no tiene XML que subir: solo las facturas, boletas y notas de crédito y de débito (01, 03, 07 y 08) lo admiten.».
+
+> En ventas todavía **no existe «Agregar venta desde XML»**: para sumar una venta que falta, usa el formulario manual o el cruce con SOL (más abajo). Solo las compras se pueden agregar desde su XML.
+
+### Cruzar el periodo con los emitidos en SOL
+
+El SIRE a veces no trae un comprobante que tu cliente sí emitió. Si lo emitió, está en SOL. El cruce compara los dos y te lista lo que falta en la propuesta.
+
+1. En la pantalla **Ventas**, baja a la tarjeta «Cruce con SOL» (está debajo del resumen y encima de «Correlatividad»). Antes del primer cruce dice «Aún no se cruzó este periodo con SOL.».
+2. Haz clic en «Cruzar con SOL». Es un trabajo en cola: verás «Cruzando con SOL…» y el botón queda deshabilitado.
+3. No hace falta recargar: al terminar, la tarjeta se actualiza sola.
+
+**Resultado esperado:** la tarjeta muestra «Último cruce: [fecha y hora]» y dos listas:
+
+- «Emitidos en SOL que faltan en la propuesta»: cada fila trae serie y número, fecha de emisión, el nombre del cliente del comprobante (o «—» si SOL no lo da), el total y un botón «Agregar». Entran también las notas de crédito.
+- «Anulados en SOL»: comprobantes que SOL marca como anulados y que no están en la propuesta. Son solo informativos y **no tienen «Agregar»**. Si no hay ninguno, dice «No hay comprobantes anulados en SOL.».
+
+Si todo lo emitido ya está en la propuesta, en lugar de la primera lista verás «Todo lo emitido en SOL está en la propuesta».
+
+Cómo decide ContApp que un comprobante «falta»:
+
+- Compara por tipo, serie y número. `B001-291` y `B001-00000291` son el mismo comprobante.
+- Una venta que ya tienes cuenta como presente, venga del SIRE o la hayas agregado a mano. **También si la excluiste del archivo.**
+- Solo mira en un sentido: lo que está en SOL y no en la propuesta. No te dice qué hay en la propuesta que SOL no tenga, ni si los montos difieren.
+- El cruce corre **solo cuando tú lo pides**. No hay cruce automático ni programado.
+- Cada vez que cruzas se guarda un cruce nuevo. La tarjeta siempre muestra el último, comparado con las ventas de **ahora**: lo que agregues después desaparece de la lista sin volver a cruzar.
+
+### Agregar un comprobante que el cruce encontró
+
+1. En la fila del faltante, haz clic en «Agregar». Se abre el mismo formulario «Agregar venta» de siempre, **ya lleno** con lo que dio SOL: tipo, serie, número, fecha, moneda, tipo de cambio (en USD), documento y montos.
+2. Revisa los datos. Lo que SOL no informa queda en `0.00` para que lo completes. En una nota de crédito los montos ya vienen en negativo.
+3. Recuerda la regla de siempre: el «Total» debe ser exactamente la suma de los componentes.
+4. Haz clic en «Agregar».
+
+**Resultado esperado:** «Venta agregada.» La venta aparece en la grilla con la marca «Manual», el resumen la suma, el salto de correlatividad desaparece y el comprobante sale de la lista de faltantes, sin volver a cruzar.
+
+El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-falta): tiene los mismos controles y los mismos mensajes de error. La venta queda con origen «Manual», aunque el dato venga de SOL.
+
 ## Qué ves en pantalla
+
+![Tarjeta «Cruce con SOL» con los emitidos que faltan en la propuesta y los anulados](web/img/cruce-sol.png)
 
 ![Pantalla de ventas con el periodo, el estado, el resumen en soles y la correlatividad](web/img/ventas.png)
 
@@ -168,7 +243,7 @@ Una venta del SIRE que trae un error (por ejemplo, no cuadra o está en USD sin 
 | Columna | Qué muestra |
 |---|---|
 | Tipo | Código del comprobante: `01` factura, `03` boleta, `07` nota de crédito, `08` nota de débito (el nombre aparece al pasar el ratón). |
-| Comprobante | Serie-número y sus marcas: «Manual», «No cuadra», «Excluida» con su motivo, y los botones «Quitar», «Excluir» o «Restaurar». |
+| Comprobante | Serie-número, el botón de la lupa («Ver comprobante B001-290») y sus marcas: «Manual», «No cuadra», «Excluida» con su motivo, y los botones «Quitar», «Excluir» o «Restaurar». |
 | Fecha | Fecha de emisión. |
 | Documento | Tipo y número del documento del cliente (`6 20700000011`) o `-` para consumidor final. |
 | Moneda / T. cambio | `PEN` o `USD`, y el tipo de cambio si lo trae. |
@@ -181,6 +256,26 @@ Una venta del SIRE que trae un error (por ejemplo, no cuadra o está en USD sin 
 | «Manual» | La agregaste tú. Se puede quitar. |
 | «No cuadra» | Llegó del SIRE con un total distinto de la suma de sus componentes. Se muestra tal cual: ContApp no corrige ni oculta lo que trae SUNAT. |
 | «Excluida» + «Motivo: …» | No irá en el archivo. Se puede restaurar. |
+
+**Lupa de la venta**
+
+| Sección | Qué muestra |
+|---|---|
+| «Cabecera» | «RUC del emisor» (tu cliente), «Cliente del comprobante» (documento y nombre, o «Consumidor final» si el documento es `-`), «Tipo de comprobante», «Serie y número», «Fecha de emisión», «Moneda», «Tipo de cambio», «Origen» («SIRE» o «Manual»), «Origen de la serie» («Electrónica» o «Física») y «Marcas» («Sin marcas», «No cuadra» o «Excluida»). |
+| «XML del comprobante» | «Sin XML» con «Subir XML», o la etiqueta del XML con «Descargar XML»: «XML subido el [fecha y hora]» (en ventas no se muestra el nombre de quien lo subió, solo la fecha), «XML subido», «XML simulado» o «XML real». |
+| «Ítems del XML» | Descripción, cantidad, unidad, precio unitario, valor, afectación (por ejemplo «Gravado (10)»), IGV, ISC e ICBPER de cada línea. Sin XML dice «Sin XML: no hay ítems que mostrar.». |
+| «Comparación por columna entre el SIRE y el XML» | Siete columnas con la cifra del SIRE, la del XML y «Coincide», «Difiere» o «Sin XML». Sin XML dice «Sin XML: no hay con qué comparar el SIRE.». |
+
+**Tarjeta «Cruce con SOL»**
+
+| Texto | Significado |
+|---|---|
+| «Aún no se cruzó este periodo con SOL.» | Nunca cruzaste este periodo. |
+| «Cruzando con SOL…» | El trabajo está en cola o corriendo. |
+| «Último cruce: [fecha y hora]» | Cuándo se hizo el cruce que estás viendo (hora de Lima). |
+| «Emitidos en SOL que faltan en la propuesta» | Lo que SOL tiene vigente y tu propuesta no. Cada fila lleva «Agregar» si tienes `sire.clasificar`. |
+| «Todo lo emitido en SOL está en la propuesta» | No falta nada. |
+| «Anulados en SOL» | Lo que SOL marca como anulado y no está en la propuesta. Sin «Agregar». |
 
 **Resumen** («Importes en soles»): una fila por tipo con «Cantidad», «Base gravada», «IGV», «Exonerada», «Inafecta», «ISC», «ICBPER», «Otros» y «Total», y la fila «Total». Las notas de crédito restan. Las ventas en USD se convierten columna por columna con su tipo de cambio. Una venta en USD **sin** tipo de cambio no se suma y aparece el aviso «Hay ventas en USD sin tipo de cambio: no se incluyen en el resumen.».
 
@@ -223,10 +318,27 @@ Con el periodo bloqueado, los botones siguen visibles pero deshabilitados; al pa
 | «El periodo está revisado: solo quien puede aprobar y generar lo modifica.» | Tu rol no puede escribir en un periodo revisado. | Pide a un Contador o al Dueño. |
 | «El estado del periodo cambió. Se recargó la pantalla.» | Otra persona cambió el estado mientras mirabas. | Revisa el estado nuevo y repite. |
 | «La importación no está disponible: el diseño de columnas es provisional y no oficial.» | El servidor no corre en modo desarrollo. | Usa «Descargar», o prueba en tu entorno local. |
+| «El archivo está vacío.» / «El archivo pesa más de 1 MiB: no se envió.» | Al subir un XML en la lupa. | Elige el XML correcto. |
+| «El archivo no es un XML válido.» / «El XML no trae todos los datos del comprobante.» | El archivo no es XML, está dañado o le faltan datos (por ejemplo, el total). | Baja otra vez el XML desde la fuente original. |
+| «El XML no corresponde a este comprobante: no coincide el RUC del emisor y el número.» | Subiste el XML de otra venta. El mensaje nombra los campos que no coinciden. | Sube el XML de esa venta. |
+| «Este comprobante ya tiene un XML guardado.» | Ya hay un XML subido o real. No se reemplaza. | Nada: el XML vigente se queda. |
+| «Aún no se cruzó este periodo con SOL.» | Todavía no pediste el cruce. | Haz clic en «Cruzar con SOL». |
+| «No se pudo cruzar con SOL. Inténtalo de nuevo.» | El trabajo falló (por ejemplo, SOL rechazó la clave, no respondió o devolvió datos ilegibles). El cruce es todo o nada: no se guarda nada a medias. | Vuelve a cruzar. Si sigue, revisa la clave SOL (módulo 06). |
+| «No se pudo cargar el cruce con SOL. Inténtalo de nuevo.» | Falló la lectura de la tarjeta. | Recarga la pantalla. |
+| «Primero guarda la credencial.» | Al cruzar, el cliente no tiene credencial guardada. | Guárdala en la ficha del cliente (módulo 06). |
+| «Si cambió la clave SOL, guarde o verifique de nuevo la credencial SIRE.» | La credencial guardada fue rechazada al pedir el cruce. | Corrige la clave y vuelve a cruzar. |
+| «No tienes permiso para realizar esta acción.» | Intentaste cruzar sin `sire.descargar`. | Pide a un Contador, Administrador o Dueño que lo haga. |
 | «El archivo no es válido. Usa un .xlsx, .csv o .txt con el layout provisional.» | El archivo no se puede leer. | Revisa formato y cabecera. |
 | «El archivo supera el tamaño permitido.» / «La propuesta supera las 20.000 filas permitidas.» | Límites de una importación. | Divide el archivo. |
 
 Otros límites: una descarga o importación admite hasta 20.000 filas; «todas» muestra como máximo 5.000. Las ventas no se editan: si algo está mal en una venta del SIRE, se corrige en origen.
+
+Sobre la lupa y el cruce:
+
+- El XML pesa como máximo 1 MiB. La lupa no verifica la firma digital del XML ni su CDR.
+- Un cruce admite hasta 20.000 comprobantes emitidos. Si SOL devolviera más, el cruce falla y no guarda nada.
+- «Agregar» desde el cruce **crea la venta como «Manual»**, no como del SIRE. Si luego descargas de nuevo y el SIRE la trae, la descarga complementaria no la pisa: se cuenta en «difieren» si el valor es distinto.
+- Con el periodo **generado**, «Cruzar con SOL» sí corre, pero «Agregar» responde «El periodo ya está generado: reábrelo para modificarlo.». Con el periodo revisado y sin `sire.aprobar_generar`, «El periodo está revisado: solo quien puede aprobar y generar lo modifica.».
 
 ## Pruébalo con los datos de prueba
 
@@ -252,7 +364,98 @@ Usa el cliente `20700000002` con su credencial SIRE guardada (clave inventada) y
 9. **Descarga complementaria.** Haz clic otra vez en «Descargar»: «0 nuevos, 0 difieren» y «La última descarga no trajo diferencias.».
 10. **Excluir la venta USD sin tipo de cambio.** Abre «Generar archivo». En «Errores» aparece la F002-2 por la falta de tipo de cambio. Haz clic en «Excluir», escribe el motivo «Se corrige en facturación con su tipo de cambio» y «Confirmar». Verás «Venta excluida del archivo.», la fila F002-2 con «Excluida» y su motivo, y en el resumen «1 venta excluida del archivo.». Luego «Restaurar» → «Confirmar»: «Venta restaurada.».
 11. **Estado.** «Marcar como revisado» → «Confirmar»: insignia «Revisado». Si entras con un Asistente asignado, verás el aviso de periodo revisado y los botones deshabilitados. Con el Dueño, «Reabrir» → «Confirmar»: vuelve a «Abierto».
-12. **Importar (opcional, solo en desarrollo).** Guarda este texto como `ventas.csv`:
+12. **Lupa de una venta.** En la fila de la B001-290, haz clic en el botón de la lupa («Ver comprobante B001-290»). Se abre «Comprobante de venta B001-290». En «Cabecera» verás RUC del emisor `20700000002`, «Cliente del comprobante»: «Consumidor final», «Tipo de comprobante»: «Boleta de venta (03)», fecha 2026-10-03, moneda PEN, «Origen»: «SIRE» y «Marcas»: «Sin marcas». En «XML del comprobante» dice «Sin XML» con «Subir XML», y la comparación dice «Sin XML: no hay con qué comparar el SIRE.».
+    - Arriba debe decir «Venta 6 de 11» (las cinco facturas van antes, en el orden de la grilla).    - Presiona → y ← para ir a la B001-292 y volver; Esc cierra y el foco vuelve a la fila.
+    - **Un XML ajeno.** Sube `fixtures/xml/20700000045-01-F001-2056.xml` (es una compra, no esta venta). Debe salir «El XML no corresponde a este comprobante: no coincide el RUC del emisor, el tipo de comprobante, la serie y el número.». No se guarda nada.
+    - **El XML correcto.** Guarda este texto como `b001-290.xml` y súbelo con «Subir XML»:
+
+      ```xml
+      <?xml version="1.0" encoding="UTF-8"?>
+      <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+               xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+               xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+        <cbc:ID>B001-290</cbc:ID>
+        <cbc:IssueDate>2026-10-03</cbc:IssueDate>
+        <cbc:InvoiceTypeCode listID="0101">03</cbc:InvoiceTypeCode>
+        <cbc:DocumentCurrencyCode>PEN</cbc:DocumentCurrencyCode>
+        <cac:AccountingSupplierParty>
+          <cac:Party>
+            <cac:PartyIdentification>
+              <cbc:ID schemeID="6">20700000002</cbc:ID>
+            </cac:PartyIdentification>
+          </cac:Party>
+        </cac:AccountingSupplierParty>
+        <cac:AccountingCustomerParty>
+          <cac:Party>
+            <cac:PartyIdentification>
+              <cbc:ID schemeID="0">-</cbc:ID>
+            </cac:PartyIdentification>
+          </cac:Party>
+        </cac:AccountingCustomerParty>
+        <cac:TaxTotal>
+          <cbc:TaxAmount currencyID="PEN">18.00</cbc:TaxAmount>
+          <cac:TaxSubtotal>
+            <cbc:TaxableAmount currencyID="PEN">100.00</cbc:TaxableAmount>
+            <cbc:TaxAmount currencyID="PEN">18.00</cbc:TaxAmount>
+            <cac:TaxCategory>
+              <cbc:ID>S</cbc:ID>
+              <cbc:Percent>18.00</cbc:Percent>
+              <cbc:TaxExemptionReasonCode>10</cbc:TaxExemptionReasonCode>
+              <cac:TaxScheme>
+                <cbc:ID>1000</cbc:ID>
+                <cbc:Name>IGV</cbc:Name>
+                <cbc:TaxTypeCode>VAT</cbc:TaxTypeCode>
+              </cac:TaxScheme>
+            </cac:TaxCategory>
+          </cac:TaxSubtotal>
+        </cac:TaxTotal>
+        <cac:LegalMonetaryTotal>
+          <cbc:LineExtensionAmount currencyID="PEN">100.00</cbc:LineExtensionAmount>
+          <cbc:TaxInclusiveAmount currencyID="PEN">118.00</cbc:TaxInclusiveAmount>
+          <cbc:PayableAmount currencyID="PEN">118.00</cbc:PayableAmount>
+        </cac:LegalMonetaryTotal>
+        <cac:InvoiceLine>
+          <cbc:ID>1</cbc:ID>
+          <cbc:InvoicedQuantity unitCode="NIU">1</cbc:InvoicedQuantity>
+          <cbc:LineExtensionAmount currencyID="PEN">100.00</cbc:LineExtensionAmount>
+          <cac:TaxTotal>
+            <cbc:TaxAmount currencyID="PEN">18.00</cbc:TaxAmount>
+            <cac:TaxSubtotal>
+              <cbc:TaxableAmount currencyID="PEN">100.00</cbc:TaxableAmount>
+              <cbc:TaxAmount currencyID="PEN">18.00</cbc:TaxAmount>
+              <cac:TaxCategory>
+                <cbc:ID>S</cbc:ID>
+                <cbc:Percent>18.00</cbc:Percent>
+                <cbc:TaxExemptionReasonCode>10</cbc:TaxExemptionReasonCode>
+                <cac:TaxScheme>
+                  <cbc:ID>1000</cbc:ID>
+                  <cbc:Name>IGV</cbc:Name>
+                  <cbc:TaxTypeCode>VAT</cbc:TaxTypeCode>
+                </cac:TaxScheme>
+              </cac:TaxCategory>
+            </cac:TaxSubtotal>
+          </cac:TaxTotal>
+          <cac:Item>
+            <cbc:Description>Venta de prueba (PRUEBA)</cbc:Description>
+          </cac:Item>
+          <cac:Price>
+            <cbc:PriceAmount currencyID="PEN">100.00</cbc:PriceAmount>
+          </cac:Price>
+        </cac:InvoiceLine>
+      </Invoice>
+      ```
+
+      Debe salir «XML subido.», la etiqueta «XML subido el [fecha y hora]», «Descargar XML», un ítem «Venta de prueba (PRUEBA)» con «Gravado (10)» y las siete filas de la comparación en «Coincide». «Subir XML» ya no aparece: un XML subido no se reemplaza.
+13. **Cruce con SOL.** Entra con un usuario con `sire.descargar` (el Dueño `ua@seed.contapp.test`) y guarda la clave SOL de prueba del cliente si no la tienes (módulo 06). En la tarjeta «Cruce con SOL», haz clic en «Cruzar con SOL». Verás «Cruzando con SOL…» y, en unos segundos, «Último cruce: [fecha y hora]».
+    - **Faltantes.** Debes ver, en «Emitidos en SOL que faltan en la propuesta», estos comprobantes simulados, cada uno con «Agregar»: la factura F002-3 (2026-10-10, «PRUEBA PROVEEDOR MIXTO S.A.C.», 118.00), la boleta B001-291 (2026-10-04, «—», 118.00), que el simulador trae dos veces y por eso sale también como B001-00000291, y la nota de crédito F001-5 (2026-10-08, «PRUEBA PROVEEDOR ISC S.A.C.», -59.00).    - **Anulados.** En «Anulados en SOL» debe estar la factura F001-20 (2026-10-12, 236.00), sin botón.
+    - **Lo que no sale.** Las demás ventas de la propuesta (F001-10, B001-290, la 07 F001-1…) no aparecen: SOL las tiene y el SIRE también. Si excluyes una venta del archivo, tampoco aparecería como faltante.
+    - **Agregar la boleta.** En la B001-291, «Agregar». El formulario viene con tipo `03`, serie `B001`, número `291`, fecha 2026-10-04, moneda PEN, base gravada `100.00`, IGV `18.00` y total `118.00`. Haz clic en «Agregar»: «Venta agregada.», la B001-291 con «Manual», «Saltos por revisar: 1», la serie B001 en «Numeración completa», y la boleta fuera de la lista de faltantes **sin volver a cruzar**.
+    - **La nota de crédito.** En la F001-5, «Agregar»: los tres montos ya vienen en negativo (-50.00, -9.00, -59.00). Al guardar, la venta entra en negativo y resta en el resumen.
+    - **La factura en USD.** En la F002-3, «Agregar»: moneda USD y tipo de cambio `3.752`, base `100.00`, IGV `18.00`, total `118.00`. Se guarda sin perder decimales.
+    - **Sin permiso.** Entra con un usuario de rol Lectura asignado al cliente: ves la tarjeta y el último cruce, pero no «Cruzar con SOL» ni «Agregar».
+    - **Clave rechazada.** Con la clave SOL guardada como `clave-errada`, «Cruzar con SOL» termina en «No se pudo cruzar con SOL. Inténtalo de nuevo.» y no cambia nada. <!-- VERIFICAR: el mensaje exacto que ve el usuario cuando SOL rechaza la clave (el trabajo falla, y 409 credencial_invalida solo aplica si la credencial ya estaba marcada inválida) -->
+    - Para repetir, quita las ventas «Manual» que agregaste («Quitar») y vuelve a cruzar: las ventas quitadas reaparecen como faltantes.
+14. **Importar (opcional, solo en desarrollo).** Si ya agregaste la F002-3 desde el cruce (paso 13), quítala antes: el archivo trae esa misma factura. Guarda este texto como `ventas.csv`:
 
     ```text
     tipo,serie,numero,tipoDocContraparte,docContraparte,fechaEmision,moneda,tipoCambio,baseGravada,igv,exonerada,inafecta,isc,icbper,otros,total
@@ -283,6 +486,13 @@ En los tres casos no se guarda ninguna venta.
 | Una venta USD no aparece en el resumen. | No tiene tipo de cambio. | Corrígela en origen y descarga de nuevo, o exclúyela para generar. |
 | Volví a descargar y una venta sigue con el valor viejo. | La descarga complementaria nunca pisa lo existente. | Revisa «Diferencias de la última descarga» y decide. |
 | La importación da error general. | Falta una columna obligatoria en la cabecera. | Compara la cabecera con la lista de columnas. |
+| La lupa no ofrece «Subir XML». | Ya hay un XML subido o real, el tipo no admite XML (`01`, `03`, `07` y `08` sí), no tienes `sire.clasificar` o el cliente está archivado. | Revisa el tipo y tu rol. Un XML subido no se reemplaza. |
+| Subí el XML y salió «El XML no corresponde a este comprobante…». | El XML es de otro comprobante: no coincide el RUC del emisor, el tipo, la serie, el número o el receptor. | Sube el XML correcto. El mensaje dice qué campos no coinciden. |
+| No veo «Cruzar con SOL». | Tu rol no tiene `sire.descargar`, el cliente está archivado o el periodo escrito es inválido. | Pide el rol adecuado o corrige el periodo. |
+| Cruzo y no sale ningún faltante. | Todo lo emitido en SOL ya está en la propuesta (o lo agregaste después), o solo hay anulados. | Es lo esperado: lee «Todo lo emitido en SOL está en la propuesta». |
+| Agregué la venta y sigue saliendo en «Emitidos en SOL…». | Estás viendo un cruce anterior sin recargar. | Recarga la pantalla: la lista se compara siempre con las ventas de ahora. |
+| Un comprobante que veo en SOL no sale como faltante. | Ya lo tienes en la propuesta (del SIRE, a mano o excluido), o SOL lo marca como anulado. | Búscalo en la grilla; si es anulado, mira «Anulados en SOL». |
+| «Agregar» desde el cruce me da error de periodo. | El periodo está revisado o generado. | Pide que lo reabran (módulo 10). |
 
 ## Comprueba lo aprendido
 
@@ -291,6 +501,9 @@ En los tres casos no se guarda ninguna venta.
 3. Un asistente intenta agregar una venta, pero el periodo está revisado. ¿Qué ve y quién puede hacerlo?
 4. La F002-2 está en USD sin tipo de cambio y no te deja generar el archivo. ¿Puedes editarla? ¿Qué opciones tienes?
 5. ¿Por qué el total del resumen de prueba tiene 10 ventas si la grilla muestra 11?
+6. Subiste a la lupa de la B001-292 el XML de la B001-290. ¿Qué pasa y por qué?
+7. El cruce con SOL lista la F001-5 (nota de crédito) y la F001-20 como anulada. ¿Qué puedes hacer con cada una?
+8. Cruzaste, agregaste la B001-291 y no volviste a cruzar. ¿Sigue en la lista de faltantes? ¿Con qué origen quedó la venta?
 
 <details>
 <summary>Soluciones</summary>
@@ -300,12 +513,16 @@ En los tres casos no se guarda ninguna venta.
 3. Los botones están deshabilitados y ve «El periodo está revisado: solo quien puede aprobar y generar modifica las ventas.». Puede hacerlo quien tiene `sire.aprobar_generar` (Contador, Administrador o Dueño), o se reabre el periodo.
 4. No: las ventas del SIRE no se editan. La corrección real se hace en el sistema de facturación y con una descarga nueva. Para generar ya, puedes excluirla con un motivo y restaurarla después.
 5. Porque la F002-2 está en USD sin tipo de cambio: no se puede convertir a soles, así que no se suma y aparece el aviso.
+6. No se guarda. ContApp responde «El XML no corresponde a este comprobante…» y nombra el campo que no coincide, aquí el número. Solo acepta el XML con el mismo emisor, tipo, serie y número.
+7. La F001-5 tiene «Agregar»: abre el formulario prellenado, con los montos en negativo, y se guarda como venta «Manual». La F001-20 es solo informativa: SOL la marca como anulada y no se puede agregar.
+8. No, ya salió de la lista: el cruce se compara con las ventas actuales sin volver a cruzar. Quedó con origen «Manual», aunque el dato viniera de SOL.
 
 </details>
 
 ## Para saber más
 
 - Curso técnico: [11 · Ventas y correlatividad](../curso/11-ventas-y-correlatividad.md) · [10 · Prevalidación y archivo SIRE](../curso/10-prevalidacion-y-archivo-sire.md)
-- Specs: [`docs/specs/013-ventas/spec.md`](../specs/013-ventas/spec.md) · [`docs/specs/012b-generar-archivo/spec.md`](../specs/012b-generar-archivo/spec.md) (estado del periodo y excluir ventas, D5 y D12)
-- Requisitos: RF-050, RF-051, RF-052, RF-053, RF-055, RF-056, RF-071 (ventas) · HU-11, HU-12.
+- Specs: [`docs/specs/013-ventas/spec.md`](../specs/013-ventas/spec.md) · [`docs/specs/012b-generar-archivo/spec.md`](../specs/012b-generar-archivo/spec.md) (estado del periodo y excluir ventas, D5 y D12) · [`docs/specs/034-lupa-ventas/spec.md`](../specs/034-lupa-ventas/spec.md) (lupa de ventas) · [`docs/specs/035-cruce-emitidos-sol/spec.md`](../specs/035-cruce-emitidos-sol/spec.md) (cruce con SOL)
+- Requisitos: RF-050, RF-051, RF-052, RF-053, RF-055, RF-056, RF-071 (ventas) · RF-054 (cruce con SOL) · RF-090 a RF-093, RF-096, RF-098, RF-099 (lupa de ventas) · HU-11, HU-12, HU-13, HU-20, HU-22.
+- La lupa y el XML, con más detalle: [09 · La lupa y el XML](09-lupa-y-xml.md).
 - Siguiente paso: [08 · Compras (RCE)](08-compras.md). Para generar el archivo de ventas: [10 · Generar el archivo SIRE](10-generar-archivo.md).

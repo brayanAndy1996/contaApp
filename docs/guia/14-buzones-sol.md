@@ -1,6 +1,6 @@
 # 14 · Buzones SOL
 
-> Anterior: [13 · Reglas aprendidas](13-reglas-aprendidas.md) · Índice: [00-indice.md](00-indice.md)
+> Anterior: [13 · Reglas aprendidas](13-reglas-aprendidas.md) · Siguiente: [15 · Prorrata del IGV](15-prorrata-igv.md) · Índice: [00-indice.md](00-indice.md)
 
 Al terminar este módulo vas a poder hacer que ContApp revise el buzón SOL de tus clientes, pedir una revisión al momento, reconocer los mensajes críticos, leer un mensaje y sus adjuntos, y marcar como atendido lo que tu equipo ya gestionó, cliente por cliente o desde una sola bandeja.
 

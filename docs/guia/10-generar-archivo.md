@@ -138,7 +138,7 @@ Reabrir nunca borra versiones.
 | «Falta el tipo de cambio de un comprobante en USD» (`USD_SIN_TC`) | Compras y ventas | Un comprobante en USD no tiene tipo de cambio. | Sí |
 | `DUPLICADO`, `FECHA_INVALIDA`, `FECHA_POSTERIOR_AL_PERIODO`, `TC_INVALIDO` | Compras y ventas | Comprobante repetido, fecha mal escrita o posterior al periodo, tipo de cambio inválido. | Sí |
 | `SIN_FILAS` | Compras y ventas | «No hay filas para generar: la lista está vacía o todas las filas están excluidas». | Sí |
-| `R-ISC`, `R-NEW`, `R-GP` | Solo compras | Posible ISC en la base, proveedor nuevo, posible gasto personal. | No |
+| `R-ISC`, `R-NEW`, `R-GP` | Solo compras | Posible ISC en la base, proveedor nuevo, posible gasto no deducible. | No |
 | «Salto en la correlatividad de los comprobantes» (`SALTO_CORRELATIVIDAD`) | Solo ventas | «Falta B001-291» o «Faltan B003-402 a B003-404». Se justifica en el [módulo 07](07-ventas.md). | No |
 | `RAZON_SOCIAL_RECORTADA` | Compras y ventas | La razón social tenía más de 100 caracteres y se recortó a 100. | No |
 

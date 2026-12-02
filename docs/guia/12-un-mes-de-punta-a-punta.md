@@ -13,19 +13,19 @@ En un estudio, el cierre del mes de cada cliente se repite: bajar la propuesta d
 | Momento | Qué haces | Módulo |
 |---|---|---|
 | **1. Preparar** (una vez por cliente) | Alta del cliente, perfil fiscal, responsable y credenciales | [05](05-clientes.md), [03](03-equipo-roles-asignaciones.md), [06](06-credenciales-y-trabajos.md) |
-| **2. Traer** | Descargar la propuesta de compras y de ventas del periodo | [07](07-ventas.md), [08](08-compras.md) |
-| **3. Revisar y corregir** | Alertas, sugerencias, lupa con el XML, correlatividad, exclusiones | [08](08-compras.md), [09](09-lupa-y-xml.md), [07](07-ventas.md) |
+| **2. Traer** | Descargar la propuesta de compras y de ventas del periodo (simulada, o real si activas la conexión) | [07](07-ventas.md), [08](08-compras.md), [19](19-sire-real.md) |
+| **3. Revisar y corregir** | Alertas, sugerencias, lupa con el XML, posibles gastos no deducibles, correlatividad, cruce con SOL, exclusiones | [08](08-compras.md), [09](09-lupa-y-xml.md), [16](16-gastos-no-deducibles.md), [07](07-ventas.md) |
 | **4. Cerrar** | Prevalidar, ver el resumen de cambios, generar y descargar el archivo | [10](10-generar-archivo.md) |
-| **5. Controlar** | Buzón SOL del cliente, auditoría de quién hizo qué y notificaciones | [14](14-buzones-sol.md), [11](11-auditoria-y-notificaciones.md) |
-| **Mes siguiente** | Las compras de los proveedores que pediste «Recordar» (o que activaste al importar el historial) llegan ya clasificadas | [13](13-reglas-aprendidas.md) |
+| **5. Controlar** | Prorrata e IGV estimado del mes, buzón SOL del cliente, auditoría de quién hizo qué y notificaciones (campana y correo) | [15](15-prorrata-igv.md), [14](14-buzones-sol.md), [11](11-auditoria-y-notificaciones.md) |
+| **Mes siguiente** | Las compras de los proveedores que pediste «Recordar» (o que activaste al importar el historial) llegan ya clasificadas. El catálogo de proveedores de ContApp afina los avisos de ISC e ICBPER | [13](13-reglas-aprendidas.md), [18](18-catalogo-de-proveedores.md) |
 
 ## Quién puede usarlo
 
 | Rol | En este recorrido |
 |---|---|
-| Dueño o Administrador | Todo: alta del cliente, credenciales, correcciones, generar y reabrir. |
-| Contador | Credenciales, descargas, correcciones y generar el archivo (tiene `sire.aprobar_generar`). No crea clientes. |
-| Asistente | Correcciones en los clientes asignados. Ve el previo y descarga versiones, pero no genera. |
+| Dueño o Administrador | Todo: alta del cliente, credenciales, correcciones, cruce con SOL, prorrata, generar y reabrir. |
+| Contador | Credenciales, descargas, correcciones, cruce con SOL, prorrata y generar el archivo (tiene `sire.aprobar_generar`). No crea clientes. |
+| Asistente | Correcciones y cruce con SOL en los clientes asignados. Ve el previo y descarga versiones, pero no genera ni gestiona la prorrata. |
 | Lectura | Solo mira. |
 
 El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
@@ -33,7 +33,8 @@ El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
 ## Antes de empezar
 
 - ContApp arrancado como en el [módulo 01](01-preparar-entorno.md), **con `STORAGE=local` y una ruta completa en `STORAGE_DIR`**. Sin eso, la descarga del archivo generado falla.
-- Entra con `ua@seed.contapp.test` (Dueño del «Estudio A (seed)»), contraseña `desarrollo-contapp-2026` (solo para pruebas locales).
+- Entra con `ua@seed.contapp.test` (Dueño del «Estudio A (seed)»), contraseña `desarrollo-contapp-2026` (solo para pruebas locales). Como es Dueño, la primera vez debe activar la verificación en dos pasos con una aplicación autenticadora ([módulo 17](17-seguridad-de-tu-cuenta.md)); después, cada ingreso pide el código.
+- Deja `SIRE_CLIENT=mock` (el valor de `.env.example`): los números de este recorrido son los de los datos de prueba. Con la conexión real ([módulo 19](19-sire-real.md)) no se repiten.
 - Usa únicamente datos de prueba y claves inventadas. Lee el aviso del [índice](00-indice.md).
 
 ## Paso a paso
@@ -59,37 +60,38 @@ El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
 
 8. Lee las alertas de la grilla:
    - F001-2056: «R-MIX: 1.61 no es 18 % ni 10 % de 21.48; el XML indica gravado 8.97».
-   - F001-5070: «R-GP: Posible gasto personal: la glosa dice "zapatilla"».
+   - F001-5070: el chip «Posible gasto no deducible · N puntos» en la columna «Comprobante», junto a la insignia de alerta «R-GP» (spec 027; ver [módulo 16](16-gastos-no-deducibles.md)).
    - Todas: «R-NEW: Proveedor nuevo: elige la clasificación» (es el primer periodo del cliente).
 9. Abre «Generar archivo» **antes** de corregir: en «Errores» está F001-2056 con `IGV` y «1.61 no es 18 % ni 10 % de 21.48», con «Ubicar en la grilla». El botón «Generar» está deshabilitado. Esto es la prevalidación: el sistema no te deja generar un archivo que SUNAT procesaría con errores.
 10. En F001-2056: «Acciones» → «Aceptar sugerencias» → «Aceptar» en «R-MIX · Compra mixta». Sale «Sugerencia aceptada.» y la fila queda con 8.97 de base, 1.61 de IGV y 12.51 de no gravado.
 11. Vista «Sin IGV», F001-1040 (San Juan): «R-ISC: Base gravada con IGV 0: el XML indica ISC». «Acciones» → «Aceptar sugerencias» → «Aceptar». La base pasa a 0.00 y el ISC a 770.00.
 12. Mira el resumen: Base DG vigente 259.47, No gravado +12.51, ISC +770.00 y el **Total sigue en 1,090.19 «(sin cambio)»**. Corregiste dónde va cada monto, no cuánto suman.
 13. Abre la lupa de F001-2056 (botón «Ver comprobante» de la columna «Lupa»): en «Comparación SIRE y XML» todas las filas dicen «Coincide».
-14. Excluye la zapatilla: F001-5070 → «Acciones» → «Excluir», motivo «Gasto personal: zapatillas» (el motivo es opcional, pero conviene escribirlo) → «Excluir». El Total pasa a «1,090.19 | 913.19 | -177.00 (disminuye)».
+14. **Gastos no deducibles ([módulo 16](16-gastos-no-deducibles.md)).** Abre la lupa de F001-5070. En «Señales del puntaje» verás «Palabra clave: zapatilla (1 de 1 ítems)», «Rubro del proveedor no relacionado» y «Categoría no permitida para el giro: calzado-ropa». Es un indicio, no una sentencia: tú decides.15. Excluye la zapatilla: F001-5070 → «Acciones» → «Excluir», motivo «Gasto personal: zapatillas» (el motivo es opcional, pero conviene escribirlo) → «Excluir». El Total pasa a «1,090.19 | 913.19 | -177.00 (disminuye)». ContApp puede ofrecerte «Aprender estas palabras»: pulsa «Ahora no» si no quieres ampliar el diccionario del estudio. Si lo cambias, «Volver a evaluar» revisa de nuevo las compras del periodo abierto.
 
 ### Momento 4: cerrar el periodo
 
-15. Abre «Generar archivo». Ya no hay errores y «Generar» está habilitado. Púlsalo.
-16. En unos segundos aparece en «Versiones generadas»: «Versión 1 · Generado el <fecha> por Usuario A», `CONTAPP-PROVISIONAL-20700000002-202610-RCE.zip · 4 líneas`, la huella «SHA-256 del ZIP» completa y «Provisional: no subir a SUNAT». El estado del periodo pasa a «Generado» y «Acciones» de la grilla queda deshabilitado («El periodo ya está generado: reábrelo para modificarlo.»).
-17. Pulsa «Descargar» en la versión 1. El ZIP trae un TXT con 4 líneas (la zapatilla excluida no está), con F001-2056 como `8.97|1.61|…|12.51|…|23.09` y F001-1040 con 770.00 en la columna de ISC.
+16. Abre «Generar archivo». Ya no hay errores y «Generar» está habilitado. Púlsalo.
+17. En unos segundos aparece en «Versiones generadas»: «Versión 1 · Generado el <fecha> por Usuario A», `CONTAPP-PROVISIONAL-20700000002-202610-RCE.zip · 4 líneas`, la huella «SHA-256 del ZIP» completa y «Provisional: no subir a SUNAT». El estado del periodo pasa a «Generado» y «Acciones» de la grilla queda deshabilitado («El periodo ya está generado: reábrelo para modificarlo.»).
+18. Pulsa «Descargar» en la versión 1. El ZIP trae un TXT con 4 líneas (la zapatilla excluida no está), con F001-2056 como `8.97|1.61|…|12.51|…|23.09` y F001-1040 con 770.00 en la columna de ISC.
 
 **Para probar las versiones:**
 
-18. «Reabrir» → «Confirmar». En «Excluidas», F001-5070 → «Acciones» → «Restaurar»: «Compra restaurada.».
-19. «Generar archivo»: el panel avisa «Reabierto después de la última versión». «Generar» crea la «Versión 2» con 5 líneas, y la versión 1 sigue en la lista con su huella original.
+19. «Reabrir» → «Confirmar». En «Excluidas», F001-5070 → «Acciones» → «Restaurar»: «Compra restaurada.».
+20. «Generar archivo»: el panel avisa «Reabierto después de la última versión». «Generar» crea la «Versión 2» con 5 líneas, y la versión 1 sigue en la lista con su huella original.
 
 ### Momento 2 y 3 en ventas
 
-20. Desde «Compras», el enlace «Ventas» del encabezado, que conserva el periodo. También llegas desde la ficha del cliente (enlace «Ventas»: ahí escribe `202610`) o con la dirección terminada en `/ventas?periodo=202610`. Pulsa «Descargar»: «11 nuevos, 0 difieren».
-21. En el resumen, el total del periodo es 1784.30 (10 comprobantes que suman; la F002-2 en dólares no suma porque no trae tipo de cambio). En la correlatividad: «Falta B001-291» y «Faltan B003-402 a B003-404». Justifícalos o agrega las ventas que falten ([módulo 07](07-ventas.md)).
-22. «Generar archivo»: en «Errores», «F002-2 · Falta el tipo de cambio de un comprobante en USD». Las ventas no se editan en ContApp (se corrigen en el sistema de facturación): pulsa «Excluir» en ese error con un motivo y genera la versión 1 del RVIE.
+21. Desde «Compras», el enlace «Ventas» del encabezado, que conserva el periodo. También llegas desde la ficha del cliente (enlace «Ventas»: ahí escribe `202610`) o con la dirección terminada en `/ventas?periodo=202610`. Pulsa «Descargar»: «11 nuevos, 0 difieren».
+22. En el resumen, el total del periodo es 1784.30 (10 comprobantes que suman; la F002-2 en dólares no suma porque no trae tipo de cambio). En la correlatividad: «Falta B001-291» y «Faltan B003-402 a B003-404». Justifícalos o agrega las ventas que falten ([módulo 07](07-ventas.md)).
+23. **Cruce con SOL.** En la tarjeta «Cruce con SOL» (aún dice «Aún no se cruzó este periodo con SOL.») pulsa «Cruzar con SOL». Espera unos segundos («Cruzando con SOL…»). En «Emitidos en SOL que faltan en la propuesta» aparecen B001-291 (2026-10-04, 118.00, también como B001-00000291), la factura F002-3 y la nota de crédito F001-5, cada una con «Agregar»; en «Anulados en SOL», F001-20, sin botón. Pulsa «Agregar»: el formulario «Agregar venta» sale prellenado. Confírmalo con «Agregar»: «Venta agregada.» y la serie B001 pasa a «Numeración completa». Los emitidos de SOL son simulados ([módulo 07](07-ventas.md)).
+24. «Generar archivo»: en «Errores», «F002-2 · Falta el tipo de cambio de un comprobante en USD». Las ventas no se editan en ContApp (se corrigen en el sistema de facturación): pulsa «Excluir» en ese error con un motivo y genera la versión 1 del RVIE.
 
 ### Momento 5: controlar
 
-23. **Buzón SOL.** En la ficha del cliente pulsa «Revisar buzón ahora» (o espera la revisión automática): «Revisión encolada.». Luego, en el menú, «Buzones» → «Críticos pendientes». Con los datos de prueba verás seis críticos, entre ellos «Crítico · Coactiva». Abre la coactiva, pulsa «Abrir en SUNAT» → «Confirmar» para leerla y, cuando la hayas gestionado, escribe un «Comentario» y pulsa «Marcar como atendido» ([módulo 14](14-buzones-sol.md)).
-24. «Auditoría» (en el menú lateral; en celular, dentro de «Más»): verás las acciones de este recorrido, como la creación del cliente, las credenciales guardadas, las sugerencias aceptadas, la exclusión y la generación, con autor y hora.
-25. La campana «Notificaciones» del menú muestra los trabajos terminados que lanzaste (verificaciones, descargas, generación) y un aviso «Mensaje crítico en el buzón SOL de PRUEBA CONTRIBUYENTE S.A.C.: …» por cada mensaje crítico nuevo.
+25. **Prorrata e IGV estimado** ([módulo 15](15-prorrata-igv.md)). En la ficha del cliente, enlace «Prorrata» (`/clientes/<id>/prorrata`). En «Mes de cálculo» elige `202610` y pulsa «Obtener declaraciones» (en «Trabajos» aparece `sol.declaraciones.descargar`, simulado). Verás «Sin declaración en: 2026-10»: ese mes toma las ventas del SIRE (origen «SIRE»); los demás, «Declarado» o «Rectificatoria». La tarjeta «Coeficiente de prorrata» sale «Provisional» mientras falte algún mes, y «IGV estimado del mes» descompone IGV de ventas, crédito de compras DG, crédito DGNG por la prorrata y IGV DNG sin crédito. Si falta un mes, usa «Ingresar a mano». El coeficiente sale «73,14 %»; el IGV depende de cómo clasificaste las compras (con las compras sin clasificar, «A pagar» `202.59`). El estimado no incluye saldo a favor anterior, percepciones ni retenciones.26. **Buzón SOL.** En la ficha del cliente pulsa «Revisar buzón ahora» (o espera la revisión automática): «Revisión encolada.». Luego, en el menú, «Buzones» → «Críticos pendientes». Con los datos de prueba verás seis críticos, entre ellos «Crítico · Coactiva». Abre la coactiva, pulsa «Abrir en SUNAT» → «Confirmar» para leerla y, cuando la hayas gestionado, escribe un «Comentario» y pulsa «Marcar como atendido» ([módulo 14](14-buzones-sol.md)).
+27. «Auditoría» (en el menú lateral; en celular, dentro de «Más»): verás las acciones de este recorrido, como la creación del cliente, las credenciales guardadas, las sugerencias aceptadas, la exclusión y la generación, con autor y hora.
+28. La campana «Notificaciones» del menú muestra los trabajos terminados que lanzaste (verificaciones, descargas, generación) y un aviso «Mensaje crítico en el buzón SOL de PRUEBA CONTRIBUYENTE S.A.C.: …» por cada mensaje crítico nuevo. Los hechos críticos también llegan por correo, y un resumen diario, según lo que elijas en «Correo» de tu cuenta ([módulo 11](11-auditoria-y-notificaciones.md)); con `CORREO_PROVIDER=consola` los verás en la terminal 1.
 
 ## Qué ves en pantalla
 
@@ -99,6 +101,8 @@ El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
 | Compras / Ventas | Estado «Abierto», descarga hecha, alertas revisadas. |
 | Generar archivo | «Errores» vacío, avisos leídos, resumen de cambios que tenga sentido. |
 | Versiones generadas | La versión con su huella; el periodo «Generado». |
+| Ventas, «Cruce con SOL» | Los faltantes agregados o justificados; la serie B001 en «Numeración completa». |
+| Prorrata del cliente | Coeficiente y «IGV estimado del mes» revisados (si dice «Provisional», faltan meses). |
 | Buzones | «Críticos pendientes» vacío: cada crítico atendido, con su comentario. |
 
 ## Reglas y límites
@@ -107,14 +111,17 @@ El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
 
 | Falta | Qué significa para ti hoy | Cuándo |
 |---|---|---|
-| Conexión real con SUNAT | Las descargas, la consulta RUC, la verificación de credenciales y los XML son simulados. No sirven para clientes reales. | Spec futura de adaptadores reales |
-| Formato oficial del TXT | El archivo es «Provisional: no subir a SUNAT». En producción, «Generar» queda deshabilitado (`formato_no_oficial`). | Cuando llegue el anexo oficial de SUNAT |
-| Enviar el archivo a SUNAT y seguir el ticket | Lo descargas y lo subes tú (cuando el formato sea oficial). | R2 (spec 032) |
-| Lupa de ventas | Solo las compras tienen lupa. | R2 (spec 034) |
-| Prorrata, gastos no deducibles, correos de aviso, TOTP | No están. Las reglas aprendidas, la importación del historial y los buzones SOL sí: ver los módulos [13](13-reglas-aprendidas.md) y [14](14-buzones-sol.md). | R2 |
-| Buzón SOL real | El buzón es una simulación: ContApp no entra al portal de SUNAT. Tampoco responde ni sube documentos a SUNAT: solo lee. | Spec futura del portal SOL real |
-| Registro presentado real del SIRE | «Importar historial» lee periodos simulados, iguales para cualquier RUC sin datos propios. | R2 (spec 032) |
-| Vencimiento de la prueba y cambio de plan por el Dueño | La prueba de 14 días no vence sola; los planes los cambia el super-admin. | R3 |
+| **Enviar el archivo a SUNAT** y seguir el ticket | Lo descargas y lo subes tú. Hoy el archivo es «Provisional: no subir a SUNAT». | Spec 032, bloqueada hasta que exista el formato oficial de importación |
+| Formato oficial del TXT | En producción, «Generar» queda deshabilitado (`formato_no_oficial`). | Cuando llegue el anexo oficial de SUNAT |
+| **Buzón SOL real** | El buzón es una simulación: ContApp no entra al portal de SUNAT. Tampoco responde ni sube documentos: solo lee. | Spec futura del portal SOL real |
+| **Consulta RUC real** | Los datos del contribuyente al crear un cliente salen de un simulador. | Spec futura |
+| **XML reales** | La lupa y las reglas que usan el XML (R-MIX, R-ISC, R-GP, R-ICB) leen XML simulados. Con propuestas reales no coinciden. | Spec futura: la fuente XML real la entrega el equipo |
+| **Emitidos y PDT 621 reales de SOL** | «Cruzar con SOL» y «Obtener declaraciones» (prorrata) usan datos de prueba. La clave SOL tampoco se verifica contra SUNAT. | Spec futura del portal SOL real |
+| **Producción** | No hay despliegue ni llaves de producción: la llave de cifrado `mock` está en el repositorio. Con claves reales, solo con `KEY_PROVIDER=local` y tu propia llave. En producción el worker no arranca con adaptadores `mock`, salvo `PERMITIR_ADAPTADORES_MOCK=1`. | Spec de despliegue |
+| Saldo a favor, percepciones y retenciones en el IGV estimado; generar o presentar el PDT 621 | El «IGV estimado del mes» es solo una guía. | Sin fecha |
+| Vencimiento de la prueba | La prueba de 14 días no vence sola; los planes los cambia el super-admin. | R3 |
+
+Sí existe, en cambio, la **descarga real del SIRE** (propuestas de compras y ventas y registro presentado), solo lectura y apagada por defecto: [módulo 19](19-sire-real.md).
 
 ### Detalles de pantalla que vas a notar
 
@@ -123,7 +130,7 @@ Los encontraron la prueba en vivo o la revisión del código. No impiden usar Co
 - Al recargar compras o ventas con F5 se pierde el periodo escrito: escribirlo no cambia la dirección. Usa la dirección con `?periodo=AAAAMM`, o entra a Ventas desde el enlace del encabezado de Compras, que lleva el periodo.
 - No hay botón «Cerrar todas mis sesiones»: cambiar la contraseña cierra las demás.
 - El menú no tiene un enlace «Inicio»: abre `http://localhost:3000/`.
-- El panel «Trabajos» no muestra la posición en la cola, y tres tipos de trabajo salen con su nombre técnico (`xml.obtener`, `archivo.generar`, `reglas.historial.importar`). La campana también nombra «Revisar buzón ahora», «Abrir en SUNAT» e «Importar historial» como «Un trabajo en segundo plano».
+- El panel «Trabajos» no muestra la posición en la cola, y varios tipos de trabajo salen con su nombre técnico (`xml.obtener`, `archivo.generar`, `reglas.historial.importar`, `sol.declaraciones.descargar`, `sol.ventas.cruzar`, `compras.reevaluar`). La campana también nombra «Revisar buzón ahora», «Abrir en SUNAT» e «Importar historial» como «Un trabajo en segundo plano».
 - Al abrir un mensaje desde «Buzones», el detalle se abre en el «Buzón SOL» de su cliente; «Volver» regresa a esa bandeja, no a la general.
 - La bandeja de buzones no se actualiza sola: se vuelve a leer al cambiar un filtro o al volver a la pestaña.
 - La ficha del cliente no muestra el estado ni la condición del contribuyente que trae la consulta RUC.
@@ -131,7 +138,7 @@ Los encontraron la prueba en vivo o la revisión del código. No impiden usar Co
 
 ## Pruébalo con los datos de prueba
 
-Todo este módulo es el «Pruébalo»: los pasos 1 a 25 usan el contribuyente `20700000002` y el periodo `202610`. Si quieres repetirlo desde cero, sigue «Empezar de cero» del [módulo 01](01-preparar-entorno.md).
+Todo este módulo es el «Pruébalo»: los pasos 1 a 28 usan el contribuyente `20700000002` y el periodo `202610`. Si quieres repetirlo desde cero, sigue «Empezar de cero» del [módulo 01](01-preparar-entorno.md).
 
 ## Problemas frecuentes
 
@@ -161,12 +168,12 @@ Todo este módulo es el «Pruébalo»: los pasos 1 a 25 usan el contribuyente `2
 2. Porque las sugerencias mueven montos entre columnas (de base gravada a no gravado o a ISC) sin cambiar la suma. Es una reclasificación, como un asiento que debe y haber compensan.
 3. El `.env` del servidor: con `STORAGE=mock` el backend no encuentra los ZIP que guardó el worker (`archivo_alterado`). Hay que pasar a `STORAGE=local` con una ruta completa y volver a generar.
 4. No: las ventas llegan del SIRE tal como las emitió el cliente y se corrigen en su sistema de facturación. En ContApp la excluyes con un motivo para poder generar el periodo, y la restauras cuando llegue corregida.
-5. No: el formato es provisional («Provisional: no subir a SUNAT») y los datos vienen de simulaciones. Se podrá cuando existan el formato oficial y la conexión real con SUNAT.
+5. No: el formato es provisional («Provisional: no subir a SUNAT») y, además, enviar a SUNAT no existe todavía (spec 032, bloqueada hasta el formato oficial). Aunque la descarga del SIRE pueda ser real ([módulo 19](19-sire-real.md)), es solo lectura.
 
 </details>
 
 ## Para saber más
 
 - Curso técnico: [10 · Prevalidación y archivo SIRE](../curso/10-prevalidacion-y-archivo-sire.md), [12 · Compras](../curso/12-compras.md) y [15 · Pruebas E2E](../curso/15-pruebas-e2e.md), que automatiza un recorrido parecido a este.
-- Siguiente paso: [13 · Reglas aprendidas](13-reglas-aprendidas.md), para que el mes siguiente las compras de tus proveedores recurrentes lleguen ya clasificadas.
+- Siguiente paso: [13 · Reglas aprendidas](13-reglas-aprendidas.md), para que el mes siguiente las compras de tus proveedores recurrentes lleguen ya clasificadas. Para conectar con el SIRE real: [19 · SIRE real](19-sire-real.md).
 - Tablero del proyecto: [`docs/specs/ESTADO.md`](../specs/ESTADO.md), con lo hecho y la hoja de ruta de R2.

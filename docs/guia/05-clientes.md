@@ -2,7 +2,7 @@
 
 > Anterior: [04 · Planes y límites](04-planes-y-limites.md) · Siguiente: [06 · Credenciales y trabajos](06-credenciales-y-trabajos.md) · Índice: [00-indice.md](00-indice.md)
 
-Al terminar este módulo vas a poder dar de alta a un cliente con su RUC, registrar su perfil fiscal, encontrarlo con los filtros del listado, archivarlo y reactivarlo, y cargar muchos clientes de una vez desde un Excel o un CSV, sin pasarte del cupo de tu plan.
+Al terminar este módulo vas a poder dar de alta a un cliente con su RUC, registrar su perfil fiscal, encontrarlo con los filtros del listado, archivarlo y reactivarlo, eliminarlo definitivamente si lo necesitas, y cargar muchos clientes de una vez desde un Excel o un CSV, sin pasarte del cupo de tu plan.
 
 ## Para qué sirve
 
@@ -13,6 +13,7 @@ Piénsalo como el archivador de expedientes del estudio:
 - **Crear un cliente** es abrir su expediente. Basta el RUC: ContApp revisa que el número sea válido y, en segundo plano, consulta los datos del contribuyente.
 - **El perfil fiscal** es la carátula del expediente: régimen, zona, si vende exonerado o mixto y en qué moneda opera.
 - **Archivar** es mandar el expediente al depósito: no se borra, pero queda de solo lectura y deja de ocupar un lugar en tu plan.
+- **Eliminar definitivamente** es la destrucción del expediente: se borra todo, tras un plazo de 7 días en el que puedes arrepentirte.
 - **Importar** es cuando llegas con la cartera completa en una hoja de cálculo y no quieres digitar cliente por cliente.
 
 Normalmente lo usas al empezar con ContApp (para cargar toda tu cartera) y luego cada vez que entra o sale un cliente del estudio.
@@ -21,16 +22,17 @@ Normalmente lo usas al empezar con ContApp (para cargar toda tu cartera) y luego
 
 Los permisos salen de la matriz de roles de ContApp. Si no ves un botón, casi siempre es por tu rol.
 
-| Rol | Ver clientes | Crear, importar | Editar datos fiscales | Archivar / reactivar | Asignar responsable |
-|---|---|---|---|---|---|
-| Dueño | Todos | Sí | Sí | Sí | Sí |
-| Administrador | Todos | Sí | Sí | Sí | Sí |
-| Contador | Solo los asignados | No | No | No | No |
-| Asistente | Solo los asignados | No | No | No | No |
-| Lectura | Solo los asignados | No | No | No | No |
+| Rol | Ver clientes | Crear, importar | Editar datos fiscales | Archivar / reactivar | Eliminar definitivamente | Asignar responsable |
+|---|---|---|---|---|---|---|
+| Dueño | Todos | Sí | Sí | Sí | Sí | Sí |
+| Administrador | Todos | Sí | Sí | Sí | No | Sí |
+| Contador | Solo los asignados | No | No | No | No | No |
+| Asistente | Solo los asignados | No | No | No | No | No |
+| Lectura | Solo los asignados | No | No | No | No | No |
 
 - «Nuevo cliente» e «Importar clientes» solo aparecen con el permiso `clientes.crear` (Dueño y Administrador).
 - Un Contador, Asistente o Lectura **solo ve los clientes que tiene asignados**. Si abre por enlace un cliente que no le toca, ve «No se encontró lo que buscas.», el mismo mensaje que para un cliente que no existe.
+- «Eliminar definitivamente» y «Cancelar eliminación» son **solo del Dueño**. Ni el Administrador ni el super-admin de ContApp pueden.
 - Las asignaciones (responsable y colaboradores) se explican en [03 · Tu equipo](03-equipo-roles-asignaciones.md).
 
 ## Antes de empezar
@@ -112,6 +114,58 @@ Estos datos describen al cliente. Uno ya se usa: si marcas «Zona» «Amazonía�
 
 **Resultado esperado:** desaparece el aviso de solo lectura y el cliente vuelve a ser editable. Sus credenciales siguen ahí: no hay que volver a ingresarlas. Si tu plan está lleno verás «Llegaste al límite de RUCs de tu plan.» con el recuadro de uso del plan.
 
+### Eliminar un cliente definitivamente
+
+Úsalo cuando un cliente se va y debes borrar sus datos (por ejemplo, si te pide la cancelación de sus datos personales). Es distinto de archivar: archivar conserva todo, eliminar lo borra.
+
+1. Entra como Dueño. En «Clientes», marca «Mostrar archivados» y abre la ficha del cliente. **Tiene que estar archivado**: si está activo, archívalo primero.
+2. Haz clic en «Eliminar definitivamente» (debajo de «Reactivar»).
+3. Lee la ventana «¿Eliminar definitivamente este cliente?»: «Se borrarán los datos del cliente de forma permanente. Tienes 7 días para cancelar la eliminación; pasado ese plazo ya no se podrá deshacer.»
+4. En «Escribe el RUC del cliente para confirmar», escribe el RUC exacto, sin espacios. «Confirmar eliminación» se activa solo cuando coincide.
+5. Haz clic en «Confirmar eliminación» (o «Cancelar» para no hacer nada).
+
+**Resultado esperado:** la ficha muestra el aviso «Eliminación programada»: «Este cliente se eliminará definitivamente el <fecha> salvo que se cancele.». Los botones «Reactivar» y «Eliminar definitivamente» desaparecen. Todavía no se borró nada.
+
+Si repites la solicitud, la fecha no cambia: sigue contando desde la primera.
+
+#### Cancelar la eliminación
+
+1. Durante los 7 días, abre la ficha del cliente.
+2. En el aviso «Eliminación programada», haz clic en «Cancelar eliminación».
+
+**Resultado esperado:** desaparece el aviso y el cliente sigue archivado, con todos sus datos. Puedes reactivarlo. Pasados los 7 días ya no se puede: verás «El plazo de 7 días ya venció: la eliminación ya no se puede cancelar.».
+
+#### Qué pasa durante los 7 días
+
+El cliente queda congelado. No puedes reactivarlo, editarlo, asignarlo, tocar sus credenciales ni lanzarle trabajos: verás «El cliente está en proceso de eliminación.». Los trabajos que tenía en cola se cancelan.
+
+#### Qué pasa al vencer el plazo
+
+Un proceso automático diario borra al cliente. No hace falta que hagas nada.
+
+| Se borra | Se conserva |
+|---|---|
+| El cliente y su perfil fiscal. | Los registros de auditoría sobre el cliente, pero **anonimizados**: quedan la acción, quién la hizo y cuándo; el contenido (RUC, razón social, cambios) se reemplaza por una marca de «anonimizado». |
+| Sus compras, ventas, archivos generados, XML y adjuntos del buzón. | La auditoría se guarda 5 años; pasado ese tiempo también se elimina. |
+| Sus credenciales (clave SOL y de SIRE), mensajes del buzón, reglas aprendidas y trabajos. | La fila «Cliente eliminado» en el «Historial» de auditoría, con quién lo solicitó. |
+| Sus notificaciones y avisos por correo. | Los datos de los demás clientes y de los demás estudios: no se tocan. |
+| Lo que el estudio aportó al catálogo compartido sobre ese cliente ([módulo 18](18-catalogo-de-proveedores.md)). | El catálogo de ContApp ya publicado: no cambia. |
+
+**Esto no se puede deshacer.** No hay copia para recuperar al cliente ni exportación previa: si necesitas sus archivos, descárgalos antes de confirmar.
+
+#### Avisos a los Dueños
+
+Todos los Dueños activos reciben una notificación en la campana ([módulo 11](11-auditoria-y-notificaciones.md)) en tres momentos:
+
+- Al solicitar: «Se solicitó eliminar definitivamente a <cliente>. Se borrará el <fecha> salvo que se cancele.»
+- Al cancelar: «Se canceló la eliminación de <cliente>. El cliente sigue archivado.»
+- Al completarse: «Se eliminó definitivamente un cliente del estudio.» (sin nombre, porque ya no existe).
+
+#### Volver a dar de alta el mismo RUC
+
+Una vez completada la eliminación, el RUC queda libre. Puedes crear el cliente de nuevo con «Nuevo cliente», como si nunca hubiera existido: empieza vacío, sin credenciales ni historial, y ocupa un lugar en el cupo como cualquier alta. Mientras dura la eliminación (los 7 días) el RUC sigue ocupado y verás «Ya existe un cliente con ese RUC.».
+
+
 ### Importar clientes desde Excel o CSV
 
 1. En «Clientes», haz clic en «Importar clientes». Se abre «Importar clientes» (`/clientes/importar`).
@@ -160,10 +214,16 @@ Estos datos describen al cliente. Uno ya se usa: si marcas «Zona» «Amazonía�
 
 ### Ficha del cliente (`/clientes/<id>`)
 
+![Ventana «¿Eliminar definitivamente este cliente?» con el RUC escrito y el botón «Confirmar eliminación»](web/img/eliminar-cliente.png)
+
+![Ficha de un cliente archivado con el aviso «Eliminación programada» y el botón «Cancelar eliminación»](web/img/eliminacion-programada.png)
+
 | Parte | Qué hay |
 |---|---|
 | Encabezado | Razón social, «RUC …» y los enlaces «Compras · Ventas · Reglas aprendidas · Buzón SOL»: la grilla de compras ([08](08-compras.md)), la pantalla de ventas ([07](07-ventas.md)), las reglas aprendidas del cliente ([13](13-reglas-aprendidas.md)) y su buzón SOL ([14](14-buzones-sol.md)). «Reglas aprendidas» y «Buzón SOL» salen según tu rol. En escritorio van a la derecha del título; en celular, debajo. |
 | «Archivar» / «Reactivar» | Botón con confirmación (solo Dueño y Administrador). |
+| «Eliminar definitivamente» | Solo el Dueño y solo si el cliente está archivado. Abre la ventana que pide el RUC. |
+| «Eliminación programada» | Aviso con la fecha de borrado y, para el Dueño, el botón «Cancelar eliminación». Mientras está, no se ven «Archivar», «Reactivar» ni «Eliminar definitivamente». |
 | «Revisar buzón ahora» | Pide una revisión del buzón SOL al momento (con `buzon.ver`). Deshabilitado, con el motivo debajo, si el cliente está archivado o no tiene clave SOL válida ([14](14-buzones-sol.md)). |
 | «Datos fiscales» | Formulario editable o, si no puedes editar o el cliente está archivado, el texto de cada dato. |
 | «Credenciales» | Estado y formulario de SOL y SIRE ([06 · Credenciales y trabajos](06-credenciales-y-trabajos.md)). |
@@ -202,6 +262,11 @@ Motivos por fila que puedes ver:
 | «Ya existe un cliente con ese RUC.» | El RUC ya está en tu estudio, activo o archivado. | Búscalo en el listado (marca «Mostrar archivados») y, si está archivado, reactívalo. |
 | «Llegaste al límite de RUCs de tu plan.» | Tu plan no tiene cupo libre para crear o reactivar. | Archiva un cliente que ya no atiendas o pide a ContApp subir de plan ([04](04-planes-y-limites.md)). |
 | «El cliente está archivado y es de solo lectura.» | Intentaste editar, asignar o tocar credenciales de un archivado. | Reactívalo primero. |
+| «El RUC no coincide con el del cliente.» | El RUC que escribiste para confirmar la eliminación no es el del cliente. | Escríbelo exacto, sin espacios. |
+| «Solo se puede eliminar un cliente archivado.» | El cliente se reactivó mientras tenías la ventana abierta. | Archívalo de nuevo y repite. |
+| «El plazo de 7 días ya venció: la eliminación ya no se puede cancelar.» | Pasó la fecha del aviso «Eliminación programada». | Ya no hay vuelta atrás: da de alta el cliente de nuevo si lo necesitas. |
+| «Esta eliminación ya no está programada.» | Otra persona la canceló, o ya se completó. | Recarga la ficha. |
+| «El cliente está en proceso de eliminación.» | Intentaste reactivar, editar, asignar o tocar credenciales durante los 7 días. | Cancela la eliminación primero. |
 | «Hay clientes archivados en la selección. Reactívalos o quítalos para asignar.» | La asignación masiva incluía un archivado. | Quítalo de la selección. |
 | «Tu estudio se creó, pero no tiene plan: …» | El estudio no tiene suscripción activa. | Contacta a ContApp para activar un plan. |
 | «El archivo no es válido. Usa la plantilla (.xlsx) o un .csv.» | El archivo no es un `.xlsx` o `.csv` legible. | Descarga la plantilla y vuelve a llenarla. |
@@ -211,7 +276,8 @@ Motivos por fila que puedes ver:
 
 Otras reglas:
 
-- **Archivar no borra.** Las compras, ventas, archivos y credenciales del cliente se conservan. La eliminación definitiva llegará en una versión posterior.
+- **Archivar no borra.** Las compras, ventas, archivos y credenciales del cliente se conservan. Para borrar de verdad, usa «Eliminar definitivamente» (más arriba).
+- **Eliminar tiene 7 días de gracia y luego es irreversible.** Solo el Dueño, solo con el cliente archivado y escribiendo su RUC exacto.
 - **Un archivado no trabaja.** Si tenía trabajos en cola, se cancelan con el motivo «Acceso retirado».
 - **Las filas en blanco del archivo se ignoran.** Solo se lee la hoja «Clientes».
 - **«Confirmar importación»** se desactiva si no hay ninguna fila válida.
@@ -239,6 +305,7 @@ Entra como `ua@seed.contapp.test` (Dueño). El «Estudio A (seed)» ya trae tres
 | La razón social sigue como «RUC 20…». | La consulta RUC falló, se omitió o aún no termina. | Revisa «Trabajos». Si terminó con error, edita la razón social en la ficha. |
 | La razón social es «EMPRESA MOCK …» y no la real. | La consulta RUC es una simulación. | Corrígela a mano. Con la conexión real (versión posterior) llegará la de SUNAT. |
 | No encuentro un cliente que sé que existe. | Está archivado o un filtro lo oculta. | Pon «Todos» y «Todas», borra la búsqueda y marca «Mostrar archivados». |
+| No veo «Eliminar definitivamente». | No eres Dueño, o el cliente no está archivado, o ya hay una eliminación programada. | Entra como Dueño, archiva el cliente primero y revisa si ya aparece «Eliminación programada». |
 | No puedo editar nada en la ficha. | El cliente está archivado o tu rol no tiene permiso de editar. | Reactívalo o pide ayuda a un Dueño o Administrador. |
 | La importación creó menos clientes de los que esperaba. | Filas con error, RUC existentes o cupo lleno. | Revisa la tabla de no importadas y su motivo. |
 
@@ -249,6 +316,9 @@ Entra como `ua@seed.contapp.test` (Dueño). El «Estudio A (seed)» ya trae tres
 3. Tu archivo de importación tiene 50 filas válidas y solo hay 30 lugares libres. ¿Qué pasa al confirmar?
 4. Un Contador te dice que no ve el botón «Archivar». ¿Es un error?
 5. Archivaste un cliente con su clave SOL guardada. Al reactivarlo, ¿debes ingresarla de nuevo?
+6. Eres Administrador y quieres borrar un cliente archivado. ¿Puedes?
+7. Programaste la eliminación hace 3 días y el cliente te pide que no lo borres. ¿Qué haces? ¿Y si pasaron 8 días?
+8. Ya se eliminó un cliente. Seis meses después vuelve. ¿Qué recuperas de lo anterior?
 
 <details>
 <summary>Soluciones</summary>
@@ -258,6 +328,9 @@ Entra como `ua@seed.contapp.test` (Dueño). El «Estudio A (seed)» ya trae tres
 3. Se crean las primeras 30 filas válidas en el orden del archivo y las otras 20 salen como no importadas con «No cabe en el cupo de RUCs de tu plan.». La vista previa ya te lo advertía con «Excedentes que no caben: 20».
 4. No. Archivar y reactivar requieren el permiso `clientes.archivar`, que solo tienen el Dueño y el Administrador.
 5. No. Archivar conserva las credenciales cifradas; al reactivar siguen ahí.
+6. No. Solo el Dueño ve «Eliminar definitivamente». Pídeselo a un Dueño.
+7. A los 3 días, un Dueño abre la ficha y hace clic en «Cancelar eliminación»: el cliente sigue archivado con todo. A los 8 días ya se borró y verás «El plazo de 7 días ya venció…» si llegas a intentarlo.
+8. Nada. Das de alta el RUC como cliente nuevo y empieza vacío. De lo anterior solo queda la auditoría anonimizada (5 años).
 
 </details>
 
@@ -265,4 +338,5 @@ Entra como `ua@seed.contapp.test` (Dueño). El «Estudio A (seed)» ya trae tres
 
 - Curso técnico: [03 · RLS y withTenant](../curso/03-rls-y-withtenant.md) (por qué cada estudio y cada usuario solo ve lo suyo) · [05 · BullMQ y la cola](../curso/05-bullmq-y-la-cola.md) (la consulta RUC como trabajo).
 - Specs: [`docs/specs/007a-clientes/spec.md`](../specs/007a-clientes/spec.md) (alta, perfil fiscal, cupo, archivado, listado) · [`docs/specs/007b-credenciales/spec.md`](../specs/007b-credenciales/spec.md) (consulta RUC e importación).
-- Requisitos: RF-030 a RF-037 y RF-039 (RF-038, eliminación definitiva, es de una versión posterior) · HU-06.
+- [`docs/specs/037-eliminar-cliente/spec.md`](../specs/037-eliminar-cliente/spec.md) (eliminación definitiva y retención de la auditoría).
+- Requisitos: RF-030 a RF-039 (RF-038 es la eliminación definitiva) · HU-06.

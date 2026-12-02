@@ -91,7 +91,7 @@ Cada fila con hallazgos muestra «⚠ Con alerta: R-…» en la columna «Compro
 | R-RED | «Redondeo» | La suma de las columnas no da el total por céntimos. | Ajustar el total a la suma (o la columna que indique el XML). |
 | R-NEW | «Proveedor nuevo» | El proveedor no aparece en otros periodos de este cliente. En el primer periodo de un cliente, todos son nuevos. | Elegir el destino (DG, DGNG o DNG). |
 | R-STD | «DNG por perfil» | El cliente es de la Amazonía, vende exonerado y no tiene ventas mixtas, y la compra tiene base en DG o DGNG de un proveedor sin regla aprendida. Solo en esos clientes ([módulo 13](13-reglas-aprendidas.md)). | Pasar la compra a DNG. No pide dato ni confirmación. |
-| R-GP | «Glosa de gasto personal» | La descripción del XML tiene una palabra típica de consumo personal (zapatilla, polo, casaca…). Es un indicio, no una prueba. | Excluir la compra del registro. |
+| R-GP | «Glosa de gasto personal» | Posible gasto no deducible: la compra suma puntos por señales como una palabra de consumo personal en la descripción del XML (zapatilla, polo, casaca…), un rubro del proveedor ajeno al giro del cliente o una fecha feriada. Si llega al umbral, la grilla muestra el chip «Posible gasto no deducible · N puntos». Es un indicio, no una prueba ([módulo 16](16-gastos-no-deducibles.md)). | Excluir la compra del registro. |
 
 Las reglas que miran el XML (R-MIX exacta, R-ISC con el ISC del XML, R-GP) dependen de que el XML haya llegado. En tu entorno de prueba, el XML simulado entra en las reglas solo si `XML_SIMULADO_EN_REGLAS=1` (así viene en `.env.example`). Ver [09 · La lupa y el XML](09-lupa-y-xml.md).
 

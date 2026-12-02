@@ -6,11 +6,13 @@ Si quieres entender **cómo está construido** por dentro (PostgreSQL, colas, ci
 
 ## Antes de empezar: lee esto
 
-> **Esta guía ya refleja el diseño nuevo.** La spec 038 (noviembre de 2026) aplicó el diseño verde petróleo a todas las pantallas: menú lateral en escritorio, barra inferior en celular y «Ventas» accesible desde la ficha del cliente. Los pasos, las capturas y la ubicación de los menús de esta guía corresponden a ese diseño. Las reglas aprendidas (specs 021 y 025) tienen su propio módulo, el [13](13-reglas-aprendidas.md), y los buzones SOL (specs 023 y 024), el [14](14-buzones-sol.md).
+> **Esta guía está al día con `main` (diciembre de 2026).** Refleja el diseño verde petróleo (spec 038) y las funciones nuevas: prorrata del IGV ([15](15-prorrata-igv.md)), gastos no deducibles ([16](16-gastos-no-deducibles.md)), verificación en dos pasos ([17](17-seguridad-de-tu-cuenta.md)), catálogo de proveedores ([18](18-catalogo-de-proveedores.md)), SIRE real ([19](19-sire-real.md)), roles propios ([03](03-equipo-roles-asignaciones.md)), eliminar un cliente ([05](05-clientes.md)), cruce de ventas con SOL y lupa de ventas ([07](07-ventas.md)) y consulta de auditoría y avisos por correo ([11](11-auditoria-y-notificaciones.md)).
 
-> **ContApp todavía no se conecta con SUNAT.** La versión actual (Release 1) está completa y probada, pero las conexiones con SUNAT son **simulaciones**: la descarga de propuestas SIRE y de los registros ya presentados, la consulta RUC, la verificación de credenciales, el buzón SOL y los XML de los comprobantes devuelven datos de prueba. Con un RUC real no verás los comprobantes reales de tu cliente.
+> **ContApp ya lee del SIRE real, pero lo demás sigue simulado.** Con `SIRE_CLIENT=http` descarga de SUNAT las propuestas reales de compras y ventas y el registro presentado ([módulo 19](19-sire-real.md)); por defecto sigue la simulación. El buzón SOL, la consulta RUC, los XML de los comprobantes, los emitidos de SOL y las declaraciones del PDT 621 **siguen simulados**, y ContApp **todavía no envía** el archivo a SUNAT (spec 032, pendiente).
 
-> **No ingreses claves SOL ni credenciales SIRE reales en tu entorno de prueba.** En modo desarrollo las credenciales se cifran con una llave de pruebas cuya parte privada está guardada en el propio repositorio (`packages/crypto/fixtures/mock-kek/`). Quien tenga acceso al repositorio podría descifrarlas. Usa siempre los datos de prueba que trae el proyecto y una clave inventada, como `CLAVEPRUEBA1`. Las credenciales reales se podrán usar cuando existan la configuración de producción y la conexión real con SUNAT.
+> **No ingreses claves SOL ni credenciales SIRE reales en tu entorno de prueba.** En modo desarrollo las credenciales se cifran con una llave de pruebas cuya parte privada está guardada en el propio repositorio (`packages/crypto/fixtures/mock-kek/`). Quien tenga acceso al repositorio podría descifrarlas. Usa siempre los datos de prueba que trae el proyecto y una clave inventada, como `CLAVEPRUEBA1`. Las credenciales reales se podrán usar cuando existan la configuración de producción y la conexión real con SUNAT. Para usar el SIRE real sin ese riesgo, sigue el [módulo 19](19-sire-real.md), que explica cómo cambiar a una llave propia.
+
+> **Los usuarios de prueba con rol Dueño o Administrador deben activar la verificación en dos pasos** la primera vez que entran: necesitas una app autenticadora en el celular ([módulo 17](17-seguridad-de-tu-cuenta.md)).
 
 Para probar, el proyecto trae un **contribuyente de prueba** (RUC `20700000002`, «PRUEBA CONTRIBUYENTE S.A.C.») con propuestas de compras y de ventas del periodo **octubre de 2026 (`202610`)**. Esos datos están pensados para mostrar cada función: una compra con el ISC mal ubicado (caso San Juan), una compra mixta con el IGV mal calculado, una boleta faltante (la 291), ventas en dólares y una nota de crédito. Todos los módulos los usan en su sección «Pruébalo».
 
@@ -21,11 +23,12 @@ ContApp ayuda a un estudio contable a **revisar y corregir los registros de comp
 1. **Descarga la propuesta** de SUNAT (compras RCE y ventas RVIE) de cada cliente.
 2. **Detecta errores** con reglas de contador: IGV que no es 18 % ni 10 %, ISC registrado como base gravada, compras mixtas, redondeos, proveedores nuevos y posibles gastos personales.
 3. **Sugiere la corrección** y te deja aplicarla con un clic, o editar a mano en una grilla tipo Excel con el cuadre en vivo. Si se lo pides, **recuerda cómo clasificaste a cada proveedor** y clasifica solas sus compras de los meses siguientes. Con un cliente nuevo, **importa su historial** del SIRE y te propone una regla por proveedor; con un cliente de la selva que vende exonerado, sugiere DNG desde el primer mes.
-4. **Compara con el XML** del comprobante (la «lupa») para confirmar qué dice la factura real.
-5. **Revisa la correlatividad** de las ventas (boletas o facturas que faltan).
-6. **Genera el archivo de reemplazo** (TXT dentro de un ZIP) solo si todo está correcto, y guarda cada versión con su huella para descargarla después.
-7. **Revisa los buzones SOL** de tus clientes, te avisa al momento de una coactiva, una resolución o un requerimiento, y junta todos los mensajes en una bandeja donde tu equipo marca lo ya atendido.
-8. Todo con **varios usuarios, roles y permisos**, un **registro de auditoría** de quién hizo qué, y **notificaciones** dentro del sistema.
+4. **Compara con el XML** del comprobante (la «lupa», en compras y en ventas) para confirmar qué dice la factura real.
+5. **Revisa la correlatividad** de las ventas (boletas o facturas que faltan) y **cruza las ventas con lo emitido en SOL** para encontrar lo que el SIRE no trajo.
+6. **Marca posibles gastos no deducibles** con un puntaje y **calcula la prorrata del IGV** y el IGV estimado del mes.
+7. **Genera el archivo de reemplazo** (TXT dentro de un ZIP) solo si todo está correcto, y guarda cada versión con su huella para descargarla después.
+8. **Revisa los buzones SOL** de tus clientes, te avisa al momento de una coactiva, una resolución o un requerimiento, y junta todos los mensajes en una bandeja donde tu equipo marca lo ya atendido.
+9. Todo con **varios usuarios, roles y permisos** (también roles propios), **verificación en dos pasos**, un **registro de auditoría** con filtros, y **notificaciones** dentro del sistema y por correo.
 
 ## Mapa de módulos
 
@@ -46,20 +49,27 @@ ContApp ayuda a un estudio contable a **revisar y corregir los registros de comp
 | 12 | [Un mes de trabajo de punta a punta](12-un-mes-de-punta-a-punta.md) | El cierre de un periodo completo con todos los módulos, lo que aún no hace y cómo resolver problemas comunes. |
 | 13 | [Reglas aprendidas](13-reglas-aprendidas.md) | Recordar la clasificación de un proveedor, compras «Según historial», importar el historial de un cliente nuevo, modo estándar (R-STD) y reglas del motor. |
 | 14 | [Buzones SOL](14-buzones-sol.md) | Revisión automática y «Revisar buzón ahora», mensajes críticos, abrir un mensaje y sus adjuntos, la bandeja «Buzones» y marcar como atendido. |
+| 15 | [Prorrata del IGV](15-prorrata-igv.md) | Obtener las declaraciones del PDT 621, calcular el coeficiente de prorrata, ingresar meses a mano y ver el IGV estimado del mes. |
+| 16 | [Gastos no deducibles](16-gastos-no-deducibles.md) | El chip «Posible gasto no deducible», sus señales y su puntaje, y cómo ajustar palabras, umbral y categorías permitidas. |
+| 17 | [Seguridad de tu cuenta](17-seguridad-de-tu-cuenta.md) | Verificación en dos pasos con app autenticadora, códigos de recuperación y sesiones abiertas. |
+| 18 | [Catálogo de proveedores](18-catalogo-de-proveedores.md) | Marcas del catálogo de ContApp, la regla R-ICB de bolsas plásticas y la consola del super-admin. |
+| 19 | [Conectar con el SIRE real](19-sire-real.md) | Activar la descarga real del SIRE, las credenciales que pide y cómo hacerlo sin exponer claves. |
 
 ## Orden recomendado
 
 ```text
-01 → 02 → 05 → 06 → 07 → 08 → 09 → 10 → 12 → 13
-              ↘ 03 → 04            ↘ 11
-                  ↘ 14
+01 → 02 → 17 → 05 → 06 → 07 → 08 → 09 → 10 → 12 → 13
+                    ↘ 03 → 04 → 18      ↘ 11    ↘ 15 → 16
+                        ↘ 14                ↘ 19
 ```
 
-- **Para probar rápido (1 hora):** 01, 02, 05, 08 y 10. Con eso levantas el sistema, creas un cliente, corriges sus compras y generas el archivo.
+- **Para probar rápido (1 hora):** 01, 02, 17, 05, 08 y 10. Con eso levantas el sistema, creas un cliente, corriges sus compras y generas el archivo.
 - **Si vas a trabajar con un equipo:** agrega 03 (roles) y 11 (auditoría).
 - **Para ver el ciclo completo:** termina con el 12.
 - **Cuando ya clasifiques compras cada mes:** lee el 13 para que ContApp recuerde la clasificación de cada proveedor, o la aprenda del historial de un cliente nuevo.
 - **Para vigilar las notificaciones de SUNAT:** lee el 14 en cuanto guardes las claves SOL de tus clientes (módulo 06).
+- **Para el cierre tributario del mes:** el 15 (prorrata e IGV estimado) y el 16 (gastos no deducibles).
+- **Para trabajar con datos reales de SUNAT:** el 19, después del 06.
 
 ## Cómo está escrito cada módulo
 
@@ -97,6 +107,12 @@ ContApp ayuda a un estudio contable a **revisar y corregir los registros de comp
 | **Previo** | La revisión del periodo antes de generar: errores que bloquean, avisos y resumen de cambios. |
 | **Trabajo** | Una tarea que corre en segundo plano (descargar, verificar credenciales, consultar RUC, generar, revisar un buzón, importar un historial). Se sigue en «Trabajos». |
 | **Versión del archivo** | Cada archivo generado queda guardado con número, fecha, autor y huella SHA-256. |
+| **Prorrata** | Porcentaje que dice cuánto del IGV de las compras DGNG puedes usar como crédito. ContApp lo calcula con las declaraciones del PDT 621 de los últimos 12 meses. |
+| **Posible gasto no deducible** | Marca que ContApp pone a una compra cuando suma suficientes puntos por señales (palabra de consumo personal, rubro del proveedor, feriado…). Es un indicio, no una decisión. |
+| **Verificación en dos pasos** | Segundo paso del inicio de sesión: un código de 6 dígitos de tu app autenticadora. Es obligatoria para Dueños y Administradores. |
+| **Rol propio** | Rol que crea tu estudio eligiendo sus permisos, además de los cinco roles de sistema. |
+| **Catálogo de proveedores** | Lista de proveedores que mantiene ContApp con su «error típico» (por ejemplo, emisor de ISC o de ICBPER). Sus marcas ayudan a las reglas R-ISC y R-ICB. |
+| **Eliminación programada** | Estado de un cliente archivado cuyo borrado definitivo ya se pidió. Tienes 7 días para cancelarlo. |
 
 ## Ejercicios de calentamiento
 

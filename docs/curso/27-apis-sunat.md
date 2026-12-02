@@ -1,8 +1,10 @@
-# 19 · Las APIs de SUNAT: qué son y cómo se conectan a ContApp
+# 27 · Las APIs de SUNAT: qué son y cómo se conectan a ContApp
 
-> Módulo anterior: [18-diseno-visual.md](18-diseno-visual.md) · Índice: [00-indice.md](00-indice.md)
+> Módulo anterior: [26-eliminar-cliente.md](26-eliminar-cliente.md) · Índice: [00-indice.md](00-indice.md)
 >
 > Cubre la spec **041** (SIRE real de solo lectura) y la investigación `docs/investigacion/conexiones-sol.md`, que todavía no es una spec. Conviene haber leído [01](01-arquitectura-general.md) (puertos y adaptadores), [05](05-bullmq-y-la-cola.md) (cola y reintentos) y [07](07-seguridad-cifrado-y-sesiones.md) (cifrado de credenciales).
+>
+> **Relación con el [25 · SIRE real](25-sire-real.md):** el 25 explica a fondo el adaptador del SIRE (transporte, ZIP seguro, hallazgos). Este módulo da la vista de conjunto: todas las «ventanillas» de SUNAT, qué puerto usaría cada una y lo que encontró la investigación. Si ya leíste el 25, puedes saltar de §3 a §4.
 
 ## Lo que aprenderás
 
