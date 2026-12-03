@@ -29,7 +29,7 @@ Esta spec permite importar ese archivo real en ventas y en compras, sin credenci
 ## Criterios de aceptación
 - [ ] CA-1: El archivo real de ventas de `fixtures/sire/http` (TXT, y el mismo dentro de un ZIP) muestra en la vista previa el mismo número de filas válidas y los mismos montos que la descarga de la 041 con ese archivo. Al confirmar se guarda como «importacion».
 - [ ] CA-2: Lo mismo en compras. El trabajo `sire.propuesta.importar` deja las compras con las mismas alertas y sugerencias (R-ISC, R-MIX, R-NEW, R-GP…) que la descarga del mismo contenido, y encola la obtención de XML.
-- [ ] CA-3: Un archivo con otro RUC, otro periodo, una columna faltante, columnas permutadas o un encabezado de otro libro se rechaza entero, con un mensaje claro y sin guardar nada.
+- [ ] CA-3: Un archivo con otro RUC, otro periodo, una columna faltante o un encabezado de otro libro se rechaza entero, con un mensaje claro y sin guardar nada. Las columnas en otro orden se aceptan, porque se leen por nombre (como en la 041).
 - [ ] CA-4: Con `NODE_ENV=production` el formato real se acepta y el provisional responde `layout_no_oficial`.
 - [ ] CA-5: Un ZIP que supera los topes de A6, con más entradas de las permitidas, malformado o con un TXT que no es UTF-8, se rechaza sin agotar la memoria del proceso.
 - [ ] CA-6: Una fila con monto en una columna sin equivalente (exportación, IVAP…) se trata como en la descarga de la 041 (P-7), con un mensaje que lo explica.
