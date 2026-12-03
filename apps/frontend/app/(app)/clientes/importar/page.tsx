@@ -22,8 +22,8 @@ import { MENSAJES, usePuede } from "../../../../lib/acceso";
 import {
   MASCARA_CLAVE,
   MENSAJES_IMPORTACION as M,
-  URL_PLANTILLA,
   confirmarImportacion,
+  descargarPlantilla,
   revisarArchivo,
   textoMotivo,
   type InformeImportacion,
@@ -47,6 +47,32 @@ export default function ImportarClientes() {
   const [informe, setInforme] = useState<InformeImportacion | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [bajandoPlantilla, setBajandoPlantilla] = useState(false);
+  const [errorPlantilla, setErrorPlantilla] = useState<string | null>(null);
+
+  // La plantilla se pide con `fetch` y X-Estudio, y se guarda con un enlace temporal (como «Exportar a Excel»).
+  async function bajarPlantilla() {
+    setBajandoPlantilla(true);
+    setErrorPlantilla(null);
+    try {
+      const r = await descargarPlantilla();
+      if (!r.ok) {
+        if (r.status !== 401) setErrorPlantilla(M.errorPlantilla);
+        return;
+      }
+      const url = URL.createObjectURL(r.archivo);
+      const temporal = document.createElement("a");
+      temporal.href = url;
+      temporal.download = r.nombre;
+      temporal.rel = "noopener";
+      document.body.appendChild(temporal);
+      temporal.click();
+      temporal.remove();
+      URL.revokeObjectURL(url);
+    } finally {
+      setBajandoPlantilla(false);
+    }
+  }
 
   if (puede === undefined) return <main className="p-6 text-tinta-suave">Cargando…</main>;
   if (puede === false) {
@@ -130,9 +156,19 @@ export default function ImportarClientes() {
       />
 
       <Card>
-        <a href={URL_PLANTILLA} download className={cn(enlace, "self-start text-sm max-lg:flex max-lg:min-h-11 max-lg:items-center")}>
+        <button
+          type="button"
+          onClick={() => void bajarPlantilla()}
+          disabled={bajandoPlantilla}
+          className={cn(enlace, "self-start text-left text-sm disabled:opacity-60 max-lg:flex max-lg:min-h-11 max-lg:items-center")}
+        >
           {M.plantilla}
-        </a>
+        </button>
+        {errorPlantilla && (
+          <Alert tono="error" role="alert">
+            {errorPlantilla}
+          </Alert>
+        )}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="archivo-importacion">Archivo (.xlsx o .csv)</Label>
           <input

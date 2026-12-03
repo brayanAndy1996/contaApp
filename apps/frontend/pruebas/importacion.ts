@@ -7,6 +7,8 @@ import type { Mock } from "vitest";
 export const MENSAJES_IMPORTACION = {
   titulo: "Importar clientes",
   plantilla: "Descargar plantilla",
+  // Fallo al descargar la plantilla (409 estudio_desfasado, 5xx o red): aviso y nada se guarda.
+  errorPlantilla: "No se pudo descargar la plantilla. Inténtalo de nuevo.",
   // 400 archivo_invalido (ni .xlsx ni .csv legible, vacío, no zip…).
   archivoInvalido:
     "El archivo no es válido. Usa la plantilla (.xlsx) o un .csv.",

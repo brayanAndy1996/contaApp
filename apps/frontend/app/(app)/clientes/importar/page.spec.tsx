@@ -149,16 +149,62 @@ describe("/clientes/importar · asistente de importación (007b)", () => {
     vi.restoreAllMocks();
   });
 
+  describe("descargar plantilla (defecto: el enlace directo no enviaba X-Estudio → 409 estudio_desfasado)", () => {
+    const URL_PLANTILLA = "/api/clientes/importacion/plantilla";
+    const crearUrl = vi.fn(() => "blob:plantilla-1");
+    const revocarUrl = vi.fn();
+    const clics: { descarga: string; href: string }[] = [];
+
+    beforeEach(() => {
+      clics.length = 0;
+      crearUrl.mockClear();
+      revocarUrl.mockClear();
+      Object.assign(URL, { createObjectURL: crearUrl, revokeObjectURL: revocarUrl });
+      vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+        this: HTMLAnchorElement,
+      ) {
+        clics.push({ descarga: this.download, href: this.href });
+      });
+    });
+
+    it("feliz: pide la plantilla con la cabecera X-Estudio del estudio activo y la guarda", async () => {
+      const f = await montar({ [`GET ${URL_PLANTILLA}`]: { status: 200, cuerpo: {} } });
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: M.plantilla }));
+
+      await vi.waitFor(() => expect(clics).toHaveLength(1));
+      const pedidos = f.de(`GET ${URL_PLANTILLA}`);
+      expect(pedidos).toHaveLength(1);
+      expect(pedidos[0]!.headers["x-estudio"]).toBe("e-a");
+      expect(pedidos[0]!.credentials).toBe("same-origin");
+      expect(clics[0]!.descarga).toBe("plantilla-clientes.xlsx");
+      expect(clics[0]!.href).toBe("blob:plantilla-1");
+      expect(revocarUrl).toHaveBeenCalledWith("blob:plantilla-1");
+      expect(screen.queryByText(M.errorPlantilla)).toBeNull();
+    });
+
+    it("error: si el servidor responde 409 se avisa y no se guarda nada", async () => {
+      await montar({
+        [`GET ${URL_PLANTILLA}`]: { status: 409, cuerpo: { codigo: "estudio_desfasado" } },
+      });
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: M.plantilla }));
+
+      expect(await screen.findByText(M.errorPlantilla)).toBeTruthy();
+      expect(clics).toHaveLength(0);
+      expect(crearUrl).not.toHaveBeenCalled();
+    });
+  });
+
   describe("estructura y permisos", () => {
     it("con clientes.crear: título, enlace a la plantilla, selector de archivo y Revisar deshabilitado", async () => {
       await montar();
       expect(
         await screen.findByRole("heading", { name: M.titulo, level: 1 }),
       ).toBeTruthy();
-      const enlace = screen.getByRole("link", { name: M.plantilla });
-      expect(enlace.getAttribute("href")).toBe(
-        "/api/clientes/importacion/plantilla",
-      );
+      // La plantilla se pide con `fetch` y X-Estudio (un enlace directo no envía la cabecera: 409).
+      expect(screen.getByRole("button", { name: M.plantilla })).toBeTruthy();
+      expect(screen.queryByRole("link", { name: M.plantilla })).toBeNull();
       const entrada = await selector();
       expect(entrada.getAttribute("type")).toBe("file");
       expect(entrada.getAttribute("accept")).toMatch(/\.xlsx/);
