@@ -1,6 +1,6 @@
 # Spec 044 · Importar el archivo real del SIRE (ventas y compras)
 
-Estado: borrador (pedida por el usuario 2026-12-03; espera respuesta a P-1 a P-8).
+Estado: aprobada (usuario 2026-12-03: P-1 a P-8 con la recomendación (a)).
 Nivel de riesgo: A. Por 04 §2.1: (1) sí, un mapeo errado pone montos o clasificaciones donde no van; (2) sí, un archivo de otro contribuyente terminaría en el cliente equivocado; (3) sí, un corrimiento de columna no se ve en la grilla; (4) sí, son archivos subidos por el usuario (ZIP, codificaciones, filas raras). El lector ya pasó tres rondas adversariales en la 041; lo nuevo es la entrada por archivo.
 Cubre: RF-051 (ventas: formato real de SUNAT) · RF-060, parte «o importarla» (compras), diferida por la 014 (DU-8) hasta conocer el formato real · HU-12 y HU-14.
 
@@ -43,6 +43,8 @@ Esta spec permite importar ese archivo real en ventas y en compras, sin credenci
 - Externas: ninguna; se usa el archivo que el contador baja del portal SIRE.
 
 ## Preguntas abiertas (recomendación entre corchetes)
+
+**Decisión del usuario (2026-12-03): todas con la recomendación (a).**
 - **P-1 · Dónde vive el lector.** [(a) En `packages/domain/src/sire-archivo/`, puro y reexportado por `sunat`. La extracción del ZIP usa `node:zlib`, que es cálculo y no IO.] (b) Un paquete nuevo `packages/sire-archivo`.
 - **P-2 · Compras al confirmar.** [(a) Trabajo en la cola con el persistidor de la descarga: un solo camino y las mismas reglas.] (b) Guardar en el backend, lo que duplica reglas, XML e historial.
 - **P-3 · Ventas.** [(a) Mantener el flujo síncrono de la 013 y sumar el formato real.] (b) Pasar ventas también a la cola, como compras.
