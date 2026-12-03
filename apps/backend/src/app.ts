@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { Logger, type INestApplication } from "@nestjs/common";
+import { HttpException, HttpStatus, Logger, type INestApplication } from "@nestjs/common";
 import { NestFactory, Reflector } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { json, raw } from "express";
@@ -98,6 +98,32 @@ const RUTAS_IMPORTACION_VENTAS = [
 ];
 
 /**
+ * «Importar propuesta» de compras con el archivo real del SIRE (044, P-6): el archivo crudo (TXT o ZIP) de hasta 8 MB, como
+ * ventas. Con más, el analizador corta por `Content-Length` sin leer el cuerpo y responde 413 `archivo_demasiado_grande`.
+ */
+export const LIMITE_ARCHIVO_COMPRAS = "8mb";
+const RUTAS_IMPORTACION_COMPRAS = [
+  "/clientes/:clienteId/periodos/:periodo/compras/importar/vista-previa",
+  "/clientes/:clienteId/periodos/:periodo/compras/importar/confirmar",
+];
+
+type Siguiente = (error?: unknown) => void;
+
+/** El analizador crudo de compras con el 413 del analizador traducido al código de la importación (sin su mensaje). */
+function crudoDeImportacionCompras(): (req: never, res: never, next: Siguiente) => void {
+  const analizador = raw({ type: "application/octet-stream", limit: LIMITE_ARCHIVO_COMPRAS });
+  return (req, res, next) =>
+    analizador(req, res, (error?: unknown) => {
+      const estado = (error as { status?: unknown } | undefined)?.status;
+      next(
+        estado === HttpStatus.PAYLOAD_TOO_LARGE
+          ? new HttpException({ codigo: "archivo_demasiado_grande" }, HttpStatus.PAYLOAD_TOO_LARGE)
+          : error,
+      );
+    });
+}
+
+/**
  * XML de comprobantes (016, D-1, P-5): subir el XML de una compra y agregar desde XML reciben el archivo crudo de hasta 1 MiB
  * exactos. Con un byte más, el analizador responde 413 por `Content-Length` (o al pasar el límite, si el cuerpo viene
  * fragmentado) antes de llegar al controlador, sin guardar nada. Se lee como bytes con CUALQUIER `Content-Type` (el plan nombra
@@ -169,6 +195,7 @@ export async function crearApp(o: OpcionesApp = {}): Promise<INestApplication> {
   app.use(RUTAS_CANDIDATAS_LOTE, json({ limit: LIMITE_JSON_CANDIDATAS }));
   app.use(RUTAS_IMPORTACION, raw({ type: "application/octet-stream", limit: LIMITE_ARCHIVO_IMPORTACION }));
   app.use(RUTAS_IMPORTACION_VENTAS, raw({ type: "application/octet-stream", limit: LIMITE_ARCHIVO_VENTAS }));
+  app.use(RUTAS_IMPORTACION_COMPRAS, crudoDeImportacionCompras());
   app.use(RUTAS_XML, raw({ type: (req) => req.method === "POST", limit: LIMITE_ARCHIVO_XML }));
   // Baja de un clic de RFC 8058 (028): el campo `List-Unsubscribe=One-Click` en urlencoded (26 bytes) o `multipart/form-data` (§3.1, SHOULD;
   // H-028-2-8); se lee como bytes, lo interpreta `esCuerpoUnClic` y no se registra.
