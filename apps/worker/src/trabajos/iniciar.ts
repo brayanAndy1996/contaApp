@@ -52,6 +52,7 @@ import { authPurgar } from "./procesadores/auth-purgar.js";
 import { consultarRuc } from "./procesadores/consultar-ruc.js";
 import { cruzarEmitidosSol } from "./procesadores/cruzar-emitidos.js";
 import { descargarPropuesta } from "./procesadores/descargar-propuesta.js";
+import { importarPropuesta } from "./procesadores/importar-propuesta.js";
 import { enviarCorreo } from "./procesadores/enviar-correo.js";
 import { generarArchivo } from "./procesadores/generar-archivo.js";
 import { importarHistorial } from "./procesadores/importar-historial.js";
@@ -324,6 +325,8 @@ export async function iniciarTrabajos(
         prefijo,
         logger,
       }),
+      // 044: el archivo del SIRE que subió el contador en compras; mismo persistidor que la descarga, sin SUNAT.
+      "sire.propuesta.importar": importarPropuesta({ db, storage, redis, prefijo, logger }),
       // 025: importación del historial (cola `sire`, credencial `sire_api`): lee fuera de transacción y escribe una vez.
       "reglas.historial.importar": importarHistorial({
         db,

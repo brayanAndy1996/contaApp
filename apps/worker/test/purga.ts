@@ -92,9 +92,9 @@ export async function cargarPurgarClientes(): Promise<PurgarClientes> {
 // Doble de StoragePurga
 // ---------------------------------------------------------------------------------------------------------------
 
-export const CARPETAS = ["archivos", "xml", "buzon"] as const;
+export const CARPETAS = ["archivos", "xml", "buzon", "importaciones"] as const; // importaciones: spec 044
 const FORMA_PREFIJO =
-  /^(archivos|xml|buzon)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/$/;
+  /^(archivos|xml|buzon|importaciones)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/$/;
 
 /** Los 3 prefijos `archivos|xml|buzon/{t}/{c}/` de un cliente (como `prefijosCliente` de @contapp/storage). */
 export const prefijosDe = (tenantId: string, clienteId: string): string[] =>
