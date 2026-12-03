@@ -7,6 +7,7 @@ import {
 } from "@contapp/shared";
 import { api } from "./api";
 import { MENSAJES } from "./acceso";
+import { obtenerSesion } from "./sesion";
 
 // Llamadas HTTP de la importación de clientes (spec 007b, D7–D9). El archivo viaja como cuerpo crudo y
 // solo vive en memoria del paso; lo que devuelve el backend ya no lleva claves. Aquí no se calcula nada
@@ -17,9 +18,41 @@ export type { InformeImportacion, VistaPrevia };
 export const URL_PLANTILLA = "/api/clientes/importacion/plantilla";
 export const MASCARA_CLAVE = "••••";
 
+export type ResultadoPlantilla =
+  | { ok: true; archivo: Blob; nombre: string }
+  | { ok: false; status: number };
+
+/**
+ * `GET /clientes/importacion/plantilla`: el `.xlsx` como `Blob`. Usa `fetch` con las cabeceras de sesión
+ * (X-Estudio) porque un enlace directo no las envía y el backend responde 409 `estudio_desfasado`.
+ * El archivo nunca se interpreta aquí.
+ */
+export async function descargarPlantilla(): Promise<ResultadoPlantilla> {
+  try {
+    const sesion = await obtenerSesion();
+    if (!sesion) return { ok: false, status: 401 };
+    const headers: Record<string, string> = {};
+    if (sesion.estudioActivo) headers["X-Estudio"] = sesion.estudioActivo.id;
+    const respuesta = await fetch(URL_PLANTILLA, {
+      method: "GET",
+      credentials: "same-origin",
+      headers,
+    });
+    if (!respuesta.ok) return { ok: false, status: respuesta.status };
+    const archivo = await respuesta.blob();
+    const disposicion = respuesta.headers.get("content-disposition") ?? "";
+    const nombre =
+      /filename="([A-Za-z0-9._-]{1,100})"/.exec(disposicion)?.[1] ?? "plantilla-clientes.xlsx";
+    return { ok: true, archivo, nombre };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+
 export const MENSAJES_IMPORTACION = {
   titulo: "Importar clientes",
   plantilla: "Descargar plantilla",
+  errorPlantilla: "No se pudo descargar la plantilla. Inténtalo de nuevo.",
   archivoInvalido:
     "El archivo no es válido. Usa la plantilla (.xlsx) o un .csv.",
   columnasFaltantes:
