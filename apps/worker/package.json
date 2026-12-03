@@ -25,6 +25,7 @@
     "@contapp/domain": "workspace:*",
     "@contapp/queue": "workspace:*",
     "@contapp/shared": "workspace:*",
+    "@contapp/sire-archivo": "workspace:*",
     "@contapp/storage": "workspace:*",
     "@contapp/sunat": "workspace:*",
     "@nestjs/common": "^12.0.1",

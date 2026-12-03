@@ -1,6 +1,7 @@
 // Lector del archivo del SIRE (TXT y ZIP): movido de `packages/sunat/src/http` en la spec 044 (T1), sin cambiar su lógica.
 // `sunat`, `apps/backend` y `apps/worker` lo importan; `domain` y `apps/frontend` no.
 export * from "./errores.js";
+export { detectarFormato, type FormatoArchivoSire } from "./detectar.js";
 export * from "./filas.js";
 export { indicesPorEncabezado, mismoEncabezado, normalizarEncabezado } from "./txt/encabezados.js";
 export { leerTxt, type TxtLeido } from "./txt/leer-txt.js";

@@ -52,6 +52,9 @@ importers:
       '@contapp/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@contapp/sire-archivo':
+        specifier: workspace:*
+        version: link:../../packages/sire-archivo
       '@contapp/storage':
         specifier: workspace:*
         version: link:../../packages/storage
@@ -234,6 +237,9 @@ importers:
       '@contapp/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@contapp/sire-archivo':
+        specifier: workspace:*
+        version: link:../../packages/sire-archivo
       '@contapp/storage':
         specifier: workspace:*
         version: link:../../packages/storage

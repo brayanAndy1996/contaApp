@@ -55,3 +55,12 @@ export function prefijosCliente(tenantId: string, clienteId: string): string[] {
   }
   return ["archivos", "xml", "buzon"].map((area) => `${area}/${tenantId}/${clienteId}/`);
 }
+
+/**
+ * `importaciones/{tenant}/{cliente}/{uuid}`: el archivo que el contador sube en «Importar propuesta» de compras, mientras espera al
+ * trabajo `sire.propuesta.importar` (spec 044, A3, P-8). STUB de T2: las pruebas de `importaciones.spec.ts` fallan hasta T4.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- stub de T2
+export function rutaImportacion(_tenantId: string, _clienteId: string, _id: string): string {
+  throw new Error("rutaImportacion: no implementado (spec 044, T4)");
+}
