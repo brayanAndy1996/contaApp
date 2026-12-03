@@ -10,7 +10,7 @@ Hoy «Importar propuesta» de ventas solo acepta el formato **provisional** de l
 Esta spec permite importar ese archivo real en ventas y en compras, sin credenciales de API. Reutiliza el lector de la 041, que ya conoce el formato.
 
 ## Alcance
-- A1. **El lector pasa a `packages/domain`.** Lectura del TXT, encabezados, valores, mapeo de ventas y de compras, y extracción segura del ZIP, sin cambiar su lógica. `packages/sunat` los reexporta y la descarga sigue igual. Así el backend los usa sin depender de `packages/sunat`, como exige 03-arquitectura (P-1).
+- A1. **El lector pasa a un paquete nuevo, `packages/sire-archivo` (P-1 = b).** Lectura del TXT, encabezados, valores, mapeo de ventas y de compras, y extracción segura del ZIP, sin cambiar su lógica. `packages/sunat` los reexporta y la descarga sigue igual. Así el backend los usa sin depender de `packages/sunat`, como exige 03-arquitectura (P-1).
 - A2. **Ventas:** «Importar propuesta» detecta el formato real (TXT o ZIP del SIRE) y lo mapea con A1. El formato provisional sigue funcionando igual. La vista previa, la confirmación de todo o nada y el complemento no cambian (P-3).
 - A3. **Compras:** nueva pantalla «Importar propuesta» (`/clientes/<id>/compras/importar`), con vista previa por fila y confirmación.
   - Al confirmar, el archivo se guarda temporalmente y se encola el trabajo `sire.propuesta.importar`.
@@ -44,7 +44,7 @@ Esta spec permite importar ese archivo real en ventas y en compras, sin credenci
 
 ## Preguntas abiertas (recomendación entre corchetes)
 
-**Decisión del usuario (2026-12-03): todas con la recomendación (a).**
+**Decisión del usuario (2026-12-03): todas con la recomendación (a), salvo P-1 = (b) (2026-12-03, T1): `domain` prohíbe `node:*`, `Buffer` y `TextDecoder` (regla de 010 CA-12) y el lector los usa; el paquete nuevo lo mueve sin cambiar su lógica.**
 - **P-1 · Dónde vive el lector.** [(a) En `packages/domain/src/sire-archivo/`, puro y reexportado por `sunat`. La extracción del ZIP usa `node:zlib`, que es cálculo y no IO.] (b) Un paquete nuevo `packages/sire-archivo`.
 - **P-2 · Compras al confirmar.** [(a) Trabajo en la cola con el persistidor de la descarga: un solo camino y las mismas reglas.] (b) Guardar en el backend, lo que duplica reglas, XML e historial.
 - **P-3 · Ventas.** [(a) Mantener el flujo síncrono de la 013 y sumar el formato real.] (b) Pasar ventas también a la cola, como compras.

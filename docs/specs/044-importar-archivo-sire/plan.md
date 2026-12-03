@@ -1,19 +1,19 @@
 # Plan 044 · Importar el archivo real del SIRE
 
-Supone las recomendaciones (a) de P-1 a P-8. Si el usuario elige otra, el arquitecto ajusta este plan antes de T1.
+Supone las recomendaciones (a) de P-2 a P-8 y P-1 = (b): paquete nuevo `packages/sire-archivo`. Si el usuario elige otra, el arquitecto ajusta este plan antes de T1.
 
 ## Archivos
 | Acción | Ruta | Para qué |
 |---|---|---|
-| mover | `packages/sunat/src/http/txt/*` y `zip-seguro.ts` → `packages/domain/src/sire-archivo/` (con sus `*.spec.ts`) | Lector puro del TXT y del ZIP (A1) |
-| modificar | `packages/sunat/src/http/*` e `index.ts` | Importar desde `@contapp/domain` y reexportar; nada más |
-| modificar | `packages/domain/src/index.ts` | Exportar `leerArchivoSire`, `mapearVentas`, `mapearCompras` y `extraerTxtDeZip` |
-| crear | `packages/domain/src/sire-archivo/detectar.ts` | `detectarFormato(bytes)` → `sire-ventas` · `sire-compras` · `zip-sire` · `xlsx` · `texto` |
+| mover | `packages/sunat/src/http/txt/*` y `zip-seguro.ts` → `packages/sire-archivo/src/` (con sus `*.spec.ts`) | Lector puro del TXT y del ZIP (A1) |
+| modificar | `packages/sunat/src/http/*` e `index.ts` | Importar desde `@contapp/sire-archivo` y reexportar; nada más |
+| crear | `packages/sire-archivo/{package.json,tsconfig,src/index.ts}` (depende de `domain` y `shared`); reglas de arquitectura en `eslint.config.mjs` y `03-arquitectura.md` (lo pueden importar `sunat`, backend y worker) | Exportar `leerArchivoSire`, `mapearVentas`, `mapearCompras` y `extraerTxtDeZip` |
+| crear | `packages/sire-archivo/src/detectar.ts` | `detectarFormato(bytes)` → `sire-ventas` · `sire-compras` · `zip-sire` · `xlsx` · `texto` |
 | modificar | `apps/backend/src/modules/ventas/importar-propuesta.service.ts` | Rama del formato real (A2), RUC y periodo esperados (A4); gate solo para el provisional (A5) |
 | crear | `apps/backend/src/modules/compras/importar-propuesta.{controller,service}.ts` | `POST …/compras/importar/vista-previa` y `…/importar/confirmar`, con el periodo como en ventas |
 | modificar | `apps/backend/src/app.ts` | Ruta cruda de compras con el mismo límite que ventas (P-6) |
 | crear | `packages/queue`: tipo `sire.propuesta.importar` | Trabajo con `{ clienteId, periodo, libro: "compras", objeto }` |
-| crear | `apps/worker/src/trabajos/procesadores/importar-propuesta.ts` | Lee el objeto, mapea con `domain` y llama al persistidor de compras; borra el objeto |
+| crear | `apps/worker/src/trabajos/procesadores/importar-propuesta.ts` | Lee el objeto, mapea con `sire-archivo` y llama al persistidor de compras; borra el objeto |
 | modificar | `packages/storage` | Área `importaciones/{tenant}/{cliente}/` con borrado y caducidad de 24 h (P-8) |
 | modificar | purga de la 037 (`packages/storage/src/purga.ts` y su inventario) | Incluir el área nueva (CA-8) |
 | crear | `apps/frontend/app/(app)/clientes/[clienteId]/compras/importar/page.tsx` | Pantalla como la de ventas, con `.txt` y `.zip` |

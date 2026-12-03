@@ -4,7 +4,7 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 |---|---|---|---|---|---|---|---|
-| T1 | Mover el lector de la 041 a `domain` y reexportarlo desde `sunat` | backend | sonnet | spec aprobada | — | — | [ ] |
+| T1 | Mover el lector de la 041 a `packages/sire-archivo` y reexportarlo desde `sunat` | backend | sonnet | spec aprobada | — | — | [ ] |
 | T2 | Pruebas en rojo: `detectarFormato`, ventas en formato real, compras (HTTP, trabajo y pantalla) | tester | sonnet | T1 | ✓ | — | [ ] |
 | T3 | Ventas: formato real, RUC y periodo esperados, gate solo para el provisional | backend | sonnet | T2 | ✓ | — | [ ] |
 | T4 | Compras: rutas, almacenamiento temporal, trabajo `sire.propuesta.importar` y purga de la 037 | backend | opus | T2 ∥ T3 | ✓ | — | [ ] |
@@ -19,8 +19,8 @@ Escalamientos: —
 
 ## T1 · Mover el lector
 - **Contexto**: `plan.md#archivos`, `packages/sunat/src/http/txt/`, `packages/sunat/src/http/zip-seguro.ts`, `eslint.config.mjs` (reglas de arquitectura).
-- **Hacer**: `git mv` del código y de sus pruebas a `packages/domain/src/sire-archivo/`. Ajustar los imports, exportar desde `domain` y reexportar desde `sunat`, sin cambiar la lógica.
-- **Hecho cuando**: las pruebas de `domain` y `sunat` y el lint del monorepo están en verde (CA-9).
+- **Hacer**: `git mv` del código y de sus pruebas a `packages/sire-archivo/src/`. Ajustar los imports, exportar desde `domain` y reexportar desde `sunat`, sin cambiar la lógica.
+- **Hecho cuando**: las pruebas de `sire-archivo` y `sunat` y el lint del monorepo están en verde (CA-9).
 
 ## T2 · Pruebas en rojo
 - **Contexto**: `spec.md` (CA-1 a CA-8), `plan.md#contratos`, `fixtures/sire/http/`, `apps/backend/src/modules/ventas/importacion.int.spec.ts` como modelo.
@@ -43,7 +43,7 @@ Escalamientos: —
 - **Hecho cuando**: las pruebas del frontend de T2 están en verde.
 
 ## T6 · Ronda adversarial
-- **Contexto**: `spec.md`, rutas de importación, `packages/domain/src/sire-archivo/`.
+- **Contexto**: `spec.md`, rutas de importación, `packages/sire-archivo/src/`.
 - **Hacer**: unas 15 pruebas `*.adv.spec.ts`:
   - ZIP bomb y ZIP con muchas entradas;
   - TXT en latin1;
