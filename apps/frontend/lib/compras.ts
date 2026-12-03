@@ -50,6 +50,7 @@ import {
 } from "@contapp/shared";
 import { MENSAJES } from "./acceso";
 import { api } from "./api";
+import { MENSAJES_ARCHIVO_SIRE, mensajeDeArchivoSire } from "./importar-sire";
 import { obtenerSesion } from "./sesion";
 
 // Cliente HTTP y textos de la pantalla de compras (spec 015, D-2, D-4). Habla con las rutas de 014
@@ -956,3 +957,121 @@ export const reabrirPeriodoCompras = (
     method: "POST",
     body: datos,
   });
+
+// ---------------------------------------------------------------------------------------------
+// Spec 044: importar el archivo real del SIRE (.txt o .zip) como propuesta de compras
+// ---------------------------------------------------------------------------------------------
+
+export const MENSAJES_IMPORTAR_COMPRAS = {
+  ...MENSAJES_ARCHIVO_SIRE,
+  titulo: "Importar propuesta de compras",
+  enlaceImportar: "Importar propuesta",
+  volverACompras: "Volver a compras",
+  etiquetaPeriodo: "Periodo (AAAAMM)",
+  periodoInvalido: "Ingresa un periodo válido (AAAAMM).",
+  archivo: "Archivo del SIRE (.txt o .zip)",
+  revisarArchivo: "Revisar archivo",
+  confirmarImportacion: "Confirmar importación",
+  cancelar: "Cancelar",
+  validas: (n: number) => `Filas válidas: ${n}`,
+  conError: (n: number) => `Filas con error: ${n}`,
+  estadoFila: { valida: "Válida", conError: "Con error" },
+  corregirFilas: "Corrige las filas con error: si alguna falla no se guarda nada.",
+  filasOcultas: (n: number) =>
+    `Se omiten ${n} filas válidas de la lista; las filas con error se muestran todas.`,
+  motivos: { fila_invalida: "La fila no tiene el formato del archivo del SIRE." },
+  // 202 { trabajoId }: la importación corre en segundo plano.
+  enCola: "La importación quedó en cola. Cuando termine verás las compras del periodo.",
+  verCompras: "Ver compras del periodo",
+  archivoInvalido: "El archivo no es válido. Usa el .txt o el .zip que baja del portal SIRE.",
+  archivoGrande: "El archivo supera el tamaño permitido.",
+} as const;
+
+/** Fila de la vista previa: solo número, estado y códigos de motivo; nunca el contenido del archivo. */
+export interface FilaImportacionCompra {
+  n: number;
+  estado: "valida" | "error";
+  motivos: string[];
+  advertencias: string[];
+}
+
+export interface VistaPreviaImportacionCompras {
+  filas: FilaImportacionCompra[];
+  validas: number;
+  conError: number;
+  conAdvertencia: number;
+}
+
+const esquemaVistaPreviaImportacion: Esquema<VistaPreviaImportacionCompras> = {
+  safeParse(valor) {
+    const v = valor as Partial<VistaPreviaImportacionCompras> | null;
+    const ok =
+      v !== null &&
+      typeof v === "object" &&
+      Array.isArray(v.filas) &&
+      typeof v.validas === "number" &&
+      typeof v.conError === "number" &&
+      v.filas.every(
+        (f) =>
+          typeof f?.n === "number" &&
+          (f.estado === "valida" || f.estado === "error") &&
+          Array.isArray(f.motivos),
+      );
+    return ok
+      ? {
+          success: true,
+          data: {
+            filas: v.filas!.map((f) => ({ ...f, advertencias: f.advertencias ?? [] })),
+            validas: v.validas!,
+            conError: v.conError!,
+            conAdvertencia: v.conAdvertencia ?? 0,
+          },
+        }
+      : { success: false };
+  },
+};
+
+/** Mensaje visible de un error de la vista previa o de la confirmación; nunca el cuerpo de la respuesta. */
+export function mensajeDeErrorImportacionCompras(error: ErrorCompras): string {
+  const delArchivo = mensajeDeArchivoSire(error.status, { codigo: error.codigo });
+  if (delArchivo !== null) return delArchivo;
+  if (error.status === 413) return MENSAJES_IMPORTAR_COMPRAS.archivoGrande;
+  if (error.status === 400 && error.codigo === "archivo_invalido") {
+    return MENSAJES_IMPORTAR_COMPRAS.archivoInvalido;
+  }
+  return error.mensaje;
+}
+
+/** Vista previa de la importación: el archivo viaja como bytes crudos. */
+export const vistaPreviaImportacionCompras = (
+  clienteId: string,
+  periodo: string,
+  archivo: Blob,
+): Promise<ResultadoCompras<VistaPreviaImportacionCompras>> =>
+  pedir(`${base(clienteId, periodo)}/importar/vista-previa`, esquemaVistaPreviaImportacion, {
+    method: "POST",
+    cuerpoCrudo: archivo,
+  });
+
+/** Confirma la importación: 202 `{trabajoId}`; el trabajo corre en segundo plano. */
+export const confirmarImportacionCompras = (
+  clienteId: string,
+  periodo: string,
+  archivo: Blob,
+): Promise<ResultadoCompras<{ trabajoId: string }>> =>
+  pedir(`${base(clienteId, periodo)}/importar/confirmar`, esquemaTrabajo, {
+    method: "POST",
+    cuerpoCrudo: archivo,
+  });
+
+/** Motivo legible por el que no se puede importar por el estado del periodo, o `null` (P-1, P-9). */
+export function bloqueoImportacionCompras(
+  estado: EstadoPeriodoCompras,
+  aprobarGenerar: boolean,
+): string | null {
+  if (estado === "generado") return MENSAJES_COMPRAS.soloLectura.generado;
+  if (estado === "revisado" && !aprobarGenerar) {
+    return MENSAJES_COMPRAS.soloLectura.revisadoSinAprobar;
+  }
+  return null;
+}

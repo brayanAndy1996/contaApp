@@ -20,6 +20,7 @@ import {
 } from "@contapp/shared";
 import { MENSAJES } from "./acceso";
 import { api, type RespuestaApi } from "./api";
+import { MENSAJES_ARCHIVO_SIRE, mensajeDeArchivoSire } from "./importar-sire";
 
 // Cliente HTTP y textos de la pantalla de ventas (spec 013, D14). Solo envía y recibe lo del contrato de
 // `@contapp/shared`. Los montos son SIEMPRE cadenas del servidor: aquí no se convierten, suman ni comparan.
@@ -163,6 +164,8 @@ export const MENSAJES_VENTAS = {
   archivoInvalido:
     "El archivo no es válido. Usa un .xlsx, .csv o .txt con el layout provisional.",
   archivoGrande: "El archivo supera el tamaño permitido.",
+  // Spec 044: errores del archivo real del SIRE (.txt o .zip).
+  ...MENSAJES_ARCHIVO_SIRE,
   propuestaGrande: "La propuesta supera las 20.000 filas permitidas.",
   filasOcultas: (n: number) =>
     `Se omiten ${n} filas válidas de la lista; las filas con error se muestran todas.`,
@@ -265,6 +268,8 @@ export function mensajeDeErrorImportacionVentas(
   datos: unknown,
 ): string {
   const codigo = codigoDe(datos);
+  const delArchivo = mensajeDeArchivoSire(status, datos);
+  if (delArchivo !== null) return delArchivo;
   if (status === 413) return MENSAJES_VENTAS.archivoGrande;
   if (status === 403) {
     return codigo === "periodo_revisado"
