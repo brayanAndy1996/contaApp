@@ -19,7 +19,7 @@ Escalamientos: —
 
 ## T1 · Mover el lector
 - **Contexto**: `plan.md#archivos`, `packages/sunat/src/http/txt/`, `packages/sunat/src/http/zip-seguro.ts`, `eslint.config.mjs` (reglas de arquitectura).
-- **Hacer**: `git mv` del código y de sus pruebas a `packages/sire-archivo/src/`. Ajustar los imports, exportar desde `domain` y reexportar desde `sunat`, sin cambiar la lógica.
+- **Hacer**: `git mv` del código y de sus pruebas a `packages/sire-archivo/src/`. Ajustar los imports, exportar desde `sire-archivo` y reexportar desde `sunat`, sin cambiar la lógica.
 - **Hecho cuando**: las pruebas de `sire-archivo` y `sunat` y el lint del monorepo están en verde (CA-9).
 
 ## T2 · Pruebas en rojo
@@ -29,7 +29,7 @@ Escalamientos: —
 
 ## T3 · Ventas
 - **Contexto**: `importar-propuesta.service.ts`, `plan.md#contratos`, pruebas de T2.
-- **Hacer**: rama del formato real con `domain` y `{ ruc, periodo }` del cliente, traducción de errores, gate solo para el provisional.
+- **Hacer**: rama del formato real con `sire-archivo` y `{ ruc, periodo }` del cliente, traducción de errores, gate solo para el provisional.
 - **Hecho cuando**: las pruebas de ventas de T2 y las de la 013 están en verde.
 
 ## T4 · Compras
