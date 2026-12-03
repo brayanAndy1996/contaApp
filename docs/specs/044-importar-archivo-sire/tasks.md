@@ -1,0 +1,60 @@
+# Tareas 044 · Importar el archivo real del SIRE
+
+Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario` · `devops` | modelo `opus` · `sonnet` · `haiku` | `TDD` pruebas primero | `ADV` ronda adversarial | `∥` puede ir en paralelo con la anterior | estado `[ ]` pendiente · `[~]` en curso · `[x]` hecha
+
+| # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
+|---|---|---|---|---|---|---|---|
+| T1 | Mover el lector de la 041 a `domain` y reexportarlo desde `sunat` | backend | sonnet | spec aprobada | — | — | [ ] |
+| T2 | Pruebas en rojo: `detectarFormato`, ventas en formato real, compras (HTTP, trabajo y pantalla) | tester | sonnet | T1 | ✓ | — | [ ] |
+| T3 | Ventas: formato real, RUC y periodo esperados, gate solo para el provisional | backend | sonnet | T2 | ✓ | — | [ ] |
+| T4 | Compras: rutas, almacenamiento temporal, trabajo `sire.propuesta.importar` y purga de la 037 | backend | opus | T2 ∥ T3 | ✓ | — | [ ] |
+| T5 | Pantalla de compras, `.zip` en ventas, mensajes y enlace «Importar propuesta» | frontend | sonnet | T2 ∥ T4 | ✓ | — | [ ] |
+| T6 | Ronda adversarial (1 ronda; la 2.ª solo con hallazgos de severidad media o alta) | adversario | opus | T3, T4, T5 | — | ✓ | [ ] |
+| T7 | Corregir hallazgos | backend (+frontend) | opus (sonnet) | T6 | — | — | [ ] |
+| T8 | Verificar CA-1 a CA-9, E2E y PR en borrador con el CI completo | tester | sonnet | T7 | — | — | [ ] |
+| T9 | Prueba manual con un archivo real del usuario y guía 07, 08 y curso 25 | tester | sonnet | T8 | — | — | [ ] |
+| T10 | Cierre: `tasks.md`, `cierre.md` y `ESTADO.md` | devops | haiku | T9 | — | — | [ ] |
+
+Escalamientos: —
+
+## T1 · Mover el lector
+- **Contexto**: `plan.md#archivos`, `packages/sunat/src/http/txt/`, `packages/sunat/src/http/zip-seguro.ts`, `eslint.config.mjs` (reglas de arquitectura).
+- **Hacer**: `git mv` del código y de sus pruebas a `packages/domain/src/sire-archivo/`. Ajustar los imports, exportar desde `domain` y reexportar desde `sunat`, sin cambiar la lógica.
+- **Hecho cuando**: las pruebas de `domain` y `sunat` y el lint del monorepo están en verde (CA-9).
+
+## T2 · Pruebas en rojo
+- **Contexto**: `spec.md` (CA-1 a CA-8), `plan.md#contratos`, `fixtures/sire/http/`, `apps/backend/src/modules/ventas/importacion.int.spec.ts` como modelo.
+- **Hacer**: pruebas de `detectarFormato`, de la vista previa y la confirmación de ventas con el TXT y el ZIP reales, de las rutas y el trabajo de compras, del archivo ajeno, de producción y de la pantalla de compras.
+- **Hecho cuando**: fallan solo porque falta la implementación.
+
+## T3 · Ventas
+- **Contexto**: `importar-propuesta.service.ts`, `plan.md#contratos`, pruebas de T2.
+- **Hacer**: rama del formato real con `domain` y `{ ruc, periodo }` del cliente, traducción de errores, gate solo para el provisional.
+- **Hecho cuando**: las pruebas de ventas de T2 y las de la 013 están en verde.
+
+## T4 · Compras
+- **Contexto**: `plan.md` (completo), `apps/worker/src/trabajos/persistidores/compras.ts`, `procesadores/descargar-propuesta.ts`, `packages/storage/src/purga.ts`.
+- **Hacer**: rutas, objeto temporal, trabajo que llama al persistidor de compras, borrado del objeto y área en la purga.
+- **Hecho cuando**: las pruebas de compras de T2, las de la 014 y las de la purga de la 037 están en verde.
+
+## T5 · Pantallas
+- **Contexto**: `apps/frontend/app/(app)/clientes/[clienteId]/ventas/importar/page.tsx`, `lib/ventas.ts`, `lib/compras.ts`, pruebas de T2.
+- **Hacer**: pantalla de compras con el mismo flujo, `.zip` en `accept` y enlace desde compras.
+- **Hecho cuando**: las pruebas del frontend de T2 están en verde.
+
+## T6 · Ronda adversarial
+- **Contexto**: `spec.md`, rutas de importación, `packages/domain/src/sire-archivo/`.
+- **Hacer**: unas 15 pruebas `*.adv.spec.ts`:
+  - ZIP bomb y ZIP con muchas entradas;
+  - TXT en latin1;
+  - RUC ajeno en una sola fila;
+  - archivo de compras subido en ventas;
+  - CSV injection;
+  - carrera entre dos confirmaciones;
+  - objeto ajeno en el trabajo.
+- **Hecho cuando**: los hallazgos están registrados con su severidad.
+
+## T8 · Verificación
+- **Contexto**: `spec.md#criterios-de-aceptación`.
+- **Hacer**: evidencia por criterio en `resultados.md`, E2E de importar compras y ventas, y PR en borrador con el CI completo.
+- **Hecho cuando**: CA-1 a CA-9 tienen evidencia y el CI completo está en verde.
