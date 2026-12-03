@@ -6,7 +6,7 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 |---|---|---|---|---|---|---|---|
 | T1 | Mover el lector de la 041 a `packages/sire-archivo` y reexportarlo desde `sunat` | backend | sonnet | spec aprobada | — | — | [x] |
 | T2 | Pruebas en rojo: `detectarFormato`, ventas en formato real, compras (HTTP, trabajo y pantalla) | tester | sonnet | T1 | ✓ | — | [ ] |
-| T3 | Ventas: formato real, RUC y periodo esperados, gate solo para el provisional | backend | sonnet | T2 | ✓ | — | [ ] |
+| T3 | Ventas: formato real, RUC y periodo esperados, gate solo para el provisional | backend | sonnet | T2 | ✓ | — | [x] |
 | T4 | Compras: rutas, almacenamiento temporal, trabajo `sire.propuesta.importar` y purga de la 037 | backend | opus | T2 ∥ T3 | ✓ | — | [ ] |
 | T5 | Pantalla de compras, `.zip` en ventas, mensajes y enlace «Importar propuesta» | frontend | sonnet | T2 ∥ T4 | ✓ | — | [x] |
 | T6 | Ronda adversarial (1 ronda; la 2.ª solo con hallazgos de severidad media o alta) | adversario | opus | T3, T4, T5 | — | ✓ | [ ] |

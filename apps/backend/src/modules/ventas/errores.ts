@@ -12,6 +12,8 @@ export type CodigoVentas =
   | "filas_con_errores"
   | "archivo_invalido"
   | "columnas_faltantes"
+  | "archivo_ajeno"
+  | "columna_sin_equivalente"
   | "archivo_demasiado_grande"
   | "periodo_revisado"
   | "periodo_generado"
@@ -40,6 +42,10 @@ const ESTADO: Record<CodigoVentas, number> = {
   // El lector de archivos de 007b (los mismos códigos y estados que la importación de clientes).
   archivo_invalido: HttpStatus.BAD_REQUEST,
   columnas_faltantes: HttpStatus.BAD_REQUEST,
+  // 044: el archivo real del SIRE trae otro RUC u otro periodo (en una sola fila basta); no es de este cliente y periodo.
+  archivo_ajeno: HttpStatus.UNPROCESSABLE_ENTITY,
+  // 044, P-7: una columna del SIRE sin equivalente en el puerto trae un monto distinto de cero; se rechaza el archivo entero.
+  columna_sin_equivalente: HttpStatus.UNPROCESSABLE_ENTITY,
   archivo_demasiado_grande: HttpStatus.PAYLOAD_TOO_LARGE,
   // 012b D5, P-9: el periodo está revisado y quien escribe no tiene `sire.aprobar_generar`.
   periodo_revisado: HttpStatus.FORBIDDEN,

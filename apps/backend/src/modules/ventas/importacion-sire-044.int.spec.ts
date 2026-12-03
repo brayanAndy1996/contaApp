@@ -81,7 +81,7 @@ const esperadas = (bytes: Uint8Array, ruc = RUC_FIXTURE, periodo = PERIODO_FIXTU
 
 /** CA-1: lo guardado es, fila por fila y monto por monto, lo que produce el mapeo de 041 con ese archivo. */
 async function igualAlMapeo(clienteId: string, bytes: Uint8Array): Promise<void> {
-  const esp = esperadas(bytes);
+  const esp = esperadas(bytes === ZIP ? TXT : bytes); // el ZIP lleva el mismo TXT: el lector de TXT no lee un ZIP
   const bd = await v.ventas(clienteId);
   expect(bd).toHaveLength(esp.length);
   for (const f of esp) {
@@ -102,7 +102,7 @@ async function igualAlMapeo(clienteId: string, bytes: Uint8Array): Promise<void>
       otros: x!.otros,
       total: x!.total,
     }).toEqual({
-      tipo_doc_contraparte: f.tipoDocContraparte ?? null,
+      tipo_doc_contraparte: f.tipoDocContraparte ?? "0", // la columna es NOT NULL: sin tipo, 013 guarda "0" (TIPO_DOC_AUSENTE)
       doc_contraparte: f.docContraparte,
       fecha: f.fechaEmision,
       moneda: f.moneda,
@@ -185,7 +185,7 @@ describe("CA-1 · confirmar el archivo real: se guarda como importacion, igual q
     expect(por("07|F001|1")).toMatchObject({ total: "-59.00", base_gravada: "-50.00", igv: "-9.00" });
     expect(por("01|F002|1")).toMatchObject({ moneda: "USD", total: "236.00" });
     expect(sinCeros(por("01|F002|1")!.tipo_cambio)).toBe("3.3");
-    expect(por("03|B001|290")).toMatchObject({ doc_contraparte: "-", tipo_doc_contraparte: null, total: "118.00" });
+    expect(por("03|B001|290")).toMatchObject({ doc_contraparte: "-", tipo_doc_contraparte: "0", total: "118.00" });
     expect(por("03|B001|292")).toBeDefined();
     expect(por("03|B001|291")).toBeUndefined();
   });
