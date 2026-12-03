@@ -1,27 +1,18 @@
-/** Motivos con los que un error de SUNAT agota el flujo de un trabajo (catálogo de `shared`). */
-export type MotivoSunat =
-  | "sunat_no_responde"
-  | "credencial_invalida"
-  | "datos_invalidos"
-  | "portal_cambio";
+import { ErrorSunat, type ClaseError, type MotivoSunat } from "@contapp/sire-archivo";
 
-export type ClaseError = "transitorio" | "credencial" | "datos" | "portal";
-
-/**
- * Base de los errores del adaptador SUNAT. El `message` es fijo por clase: la causa (error crudo,
- * respuesta o datos de entrada) se descarta a propósito para que nunca llegue a un log, a un
- * `JSON.stringify` ni al `stack` (CA-16). `_causa` solo existe para la firma del constructor.
- */
-export abstract class ErrorSunat extends Error {
-  abstract readonly codigo: MotivoSunat;
-  abstract readonly clase: ClaseError;
-
-  protected constructor(mensaje: string, causa?: unknown) {
-    super(mensaje);
-    void causa; // descartada a propósito
-    this.name = new.target.name;
-  }
-}
+// Spec 044 (T1): la base de los errores y los del lector del archivo del SIRE viven en `@contapp/sire-archivo`;
+// se reexportan con los mismos nombres y códigos para que el resto de `sunat` y el worker no cambien.
+export {
+  ErrorSunat,
+  ErrorDatos,
+  ErrorPortal,
+  ErrorDatosSire,
+  ErrorPortalSire,
+  type ClaseError,
+  type MotivoSunat,
+  type DetalleDatosSire,
+  type DetallePortalSire,
+} from "@contapp/sire-archivo";
 
 /** Timeout, 5xx o red caída: se reintenta. */
 export class ErrorTransitorio extends ErrorSunat {
@@ -38,24 +29,6 @@ export class ErrorCredencial extends ErrorSunat {
   readonly clase = "credencial";
   constructor(causa?: unknown) {
     super("SUNAT rechazó la credencial", causa);
-  }
-}
-
-/** Datos rechazados por SUNAT (4xx de negocio); no se reintenta. */
-export class ErrorDatos extends ErrorSunat {
-  readonly codigo = "datos_invalidos";
-  readonly clase = "datos";
-  constructor(causa?: unknown) {
-    super("SUNAT rechazó los datos enviados", causa);
-  }
-}
-
-/** El portal cambió de contrato o de forma; no se reintenta. */
-export class ErrorPortal extends ErrorSunat {
-  readonly codigo = "portal_cambio";
-  readonly clase = "portal";
-  constructor(causa?: unknown) {
-    super("El portal de SUNAT cambió", causa);
   }
 }
 
@@ -84,53 +57,7 @@ export class TokenRechazadoError extends Error {
   }
 }
 
-export type DetalleDatosSire = "respuesta_ajena" | "fila_invalida" | "columna_no_soportada" | "ticket_con_errores" | "sin_datos";
-export type DetallePortalSire =
-  | "encabezado"
-  | "zip_invalido"
-  | "codificacion"
-  | "respuesta_inesperada"
-  | "estado_desconocido"
-  | "nombre_archivo"
-  | "solicitud_rechazada";
 export type DetalleTransitorioSire = "ticket_pendiente" | "red" | "timeout" | "servidor";
-
-/** `ErrorDatos` del SIRE con un `detalle` literal (nunca datos de la respuesta). */
-export class ErrorDatosSire extends ErrorDatos {
-  constructor(readonly detalle: DetalleDatosSire) {
-    super();
-  }
-}
-
-/** Código de error de SUNAT que puede viajar en un `ErrorPortalSire` (solo dígitos; nunca el `msg`). */
-const GRAMATICA_COD_SUNAT = /^\d{1,6}$/;
-/** Tope de códigos de SUNAT por error. */
-const MAX_CODIGOS_SUNAT = 5;
-
-/**
- * `ErrorPortal` del SIRE con un `detalle` literal (nunca datos de la respuesta). `codigosSunat` (plan 041, P-3): solo en
- * `solicitud_rechazada`, los `cod` del cuerpo de error filtrados a `^\d{1,6}$` y con tope de 5; es una copia congelada.
- */
-export class ErrorPortalSire extends ErrorPortal {
-  readonly codigosSunat: readonly string[];
-
-  constructor(
-    readonly detalle: DetallePortalSire,
-    codigosSunat?: readonly string[],
-  ) {
-    super();
-    this.codigosSunat = Object.freeze(detalle === "solicitud_rechazada" ? filtrarCodigosSunat(codigosSunat) : []);
-  }
-}
-
-function filtrarCodigosSunat(codigos: readonly unknown[] | undefined): string[] {
-  const r: string[] = [];
-  for (const c of codigos ?? []) {
-    if (r.length >= MAX_CODIGOS_SUNAT) break;
-    if (typeof c === "string" && GRAMATICA_COD_SUNAT.test(c)) r.push(c);
-  }
-  return r;
-}
 
 /** `ErrorTransitorio` del SIRE con un `detalle` literal (nunca la causa original). */
 export class ErrorTransitorioSire extends ErrorTransitorio {

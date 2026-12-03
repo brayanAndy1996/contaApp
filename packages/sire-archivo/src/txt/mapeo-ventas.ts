@@ -3,7 +3,7 @@
  * Síncrona y pura. Columnas por nombre normalizado (`Ruc`; el BOM ya lo quitó `leerTxt`). Consumidor final (tipo y
  * número de documento vacíos) = `docContraparte` "-" sin `tipoDocContraparte`. Se valida TODO antes de devolver filas.
  */
-import type { FilaVentaSire } from "../../puertos.js";
+import type { FilaVentaSire } from "../filas.js";
 import type { TxtLeido } from "./leer-txt.js";
 import {
   celda,

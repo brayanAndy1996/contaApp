@@ -397,6 +397,25 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@24.19.2)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
+  packages/sire-archivo:
+    dependencies:
+      '@contapp/domain':
+        specifier: workspace:*
+        version: link:../domain
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.2
+      '@vitest/coverage-v8':
+        specifier: 5.0.5
+        version: 5.0.5(vitest@5.0.5)
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@24.19.2)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
   packages/storage:
     dependencies:
       '@contapp/shared':
@@ -421,6 +440,9 @@ importers:
       '@contapp/shared':
         specifier: workspace:*
         version: link:../shared
+      '@contapp/sire-archivo':
+        specifier: workspace:*
+        version: link:../sire-archivo
       fflate:
         specifier: 0.8.3
         version: 0.8.3

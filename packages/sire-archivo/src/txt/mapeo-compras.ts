@@ -3,7 +3,7 @@
  * Síncrona y pura. Columnas por nombre normalizado; el proveedor es `Apellidos Nombres/ Razón Social` (col. 14), nunca
  * la del contribuyente. Se valida TODO el archivo antes de devolver filas.
  */
-import type { FilaPropuestaSire } from "../../puertos.js";
+import type { FilaPropuestaSire } from "../filas.js";
 import type { TxtLeido } from "./leer-txt.js";
 import {
   celda,

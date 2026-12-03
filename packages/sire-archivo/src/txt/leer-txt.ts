@@ -4,7 +4,7 @@
  * exactamente tantas celdas como el encabezado: se acepta UNA celda vacía de más (el `|` final). Errores con
  * mensaje fijo: no llevan texto del archivo.
  */
-import { ErrorDatosSire, ErrorPortalSire } from "../../errores.js";
+import { ErrorDatosSire, ErrorPortalSire } from "../errores.js";
 
 export interface TxtLeido {
   encabezado: string[];

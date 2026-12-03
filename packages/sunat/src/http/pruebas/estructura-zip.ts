@@ -9,7 +9,7 @@
  */
 import { crc32 } from "node:zlib";
 import { Inflate } from "fflate";
-import { RAZON_MAX_ZIP, TOPE_ZIP_COMPRIMIDO, TOPE_ZIP_DESCOMPRIMIDO, extraerTxtDeZip } from "../zip-seguro.js";
+import { RAZON_MAX_ZIP, TOPE_ZIP_COMPRIMIDO, TOPE_ZIP_DESCOMPRIMIDO, extraerTxtDeZip } from "@contapp/sire-archivo";
 
 const FIRMA_LOCAL = 0x04034b50;
 const FIRMA_CENTRAL = 0x02014b50;

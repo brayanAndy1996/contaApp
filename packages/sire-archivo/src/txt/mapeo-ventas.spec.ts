@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FilaVentaSire } from "../../puertos.js";
+import type { FilaVentaSire } from "../filas.js";
 import { capturarSync, esperarError, fixture, sinSecretos } from "../pruebas/ayudas-http.js";
 import { aBytes, conCelda, conEncabezado, leerTabla, sinColumna } from "../pruebas/ayudas-txt.js";
 import { leerTxt } from "./leer-txt.js";

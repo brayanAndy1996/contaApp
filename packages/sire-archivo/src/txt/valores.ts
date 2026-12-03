@@ -4,7 +4,7 @@
  * Errores con mensaje fijo: no copian el valor de la celda.
  */
 import { Money } from "@contapp/domain";
-import { ErrorDatosSire } from "../../errores.js";
+import { ErrorDatosSire } from "../errores.js";
 import { indicesPorEncabezado, normalizarEncabezado } from "./encabezados.js";
 
 export interface EsperadoTxt {

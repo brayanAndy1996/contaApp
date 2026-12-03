@@ -1,0 +1,17 @@
+// Lector del archivo del SIRE (TXT y ZIP): movido de `packages/sunat/src/http` en la spec 044 (T1), sin cambiar su lógica.
+// `sunat`, `apps/backend` y `apps/worker` lo importan; `domain` y `apps/frontend` no.
+export * from "./errores.js";
+export * from "./filas.js";
+export { indicesPorEncabezado, mismoEncabezado, normalizarEncabezado } from "./txt/encabezados.js";
+export { leerTxt, type TxtLeido } from "./txt/leer-txt.js";
+export { mapearCompras } from "./txt/mapeo-compras.js";
+export { mapearVentas } from "./txt/mapeo-ventas.js";
+export { celda, fecha, monto, tipoCambio, type EsperadoTxt } from "./txt/valores.js";
+export {
+  MAX_ENTRADAS_ZIP,
+  RAZON_MAX_ZIP,
+  TOPE_ZIP_COMPRIMIDO,
+  TOPE_ZIP_DESCOMPRIMIDO,
+  TOPE_ZIP_DESCOMPRIMIDO_TOTAL,
+  extraerTxtDeZip,
+} from "./zip-seguro.js";

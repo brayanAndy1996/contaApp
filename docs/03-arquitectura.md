@@ -42,6 +42,7 @@ Los tres comparten código de `packages/*`. La lógica de negocio pura (reglas, 
 ├──────────────────────────────────────────────────────────────┤
 │ packages/domain    Lógica pura (sin IO)                       │
 │ packages/sunat     Adaptadores externos (puertos + adaptadores)│
+│ packages/sire-archivo  Lector del archivo del SIRE (TXT/ZIP)  │
 │ packages/crypto    Cifrado de credenciales                    │
 │ packages/db        Esquema, migraciones, RLS, transacciones    │
 │ packages/queue     Colas, payloads, despachador justo          │
@@ -57,7 +58,8 @@ Regla de dependencias. Se valida con lint en `eslint.config.mjs`: `no-restricted
 | `shared` | nada (solo `zod`, `decimal.js`) |
 | `domain` | `shared` |
 | `db`, `crypto`, `storage`, `queue` | `shared` |
-| `sunat` | `shared`, `domain` (para formatos y montos) |
+| `sire-archivo` | `shared`, `domain` (para `Money`). Lo importan `sunat`, `apps/backend` y `apps/worker`; nunca `domain` ni `apps/frontend` (spec 044) |
+| `sunat` | `shared`, `domain` (para formatos y montos), `sire-archivo` (lector del archivo del SIRE) |
 | `apps/backend` | `packages/*` excepto `sunat` (el backend no habla con SUNAT); de `crypto` solo cifra (ADR-06). Ninguna otra app |
 | `apps/worker` | todos los `packages/*`. Ninguna otra app |
 | `apps/frontend` | solo `shared` |
@@ -391,6 +393,9 @@ contapp/
 │   │       ├── aprendizaje/              # derivar reglas desde historial
 │   │       └── texto/                    # normalización de glosas
 │   │       # tests/casos-reales/: San Juan ISC, mixta 21.48/1.61, redondeo USD, boleta 291, zapatilla
+│   │
+│   ├── sire-archivo/                     # lector puro del archivo del SIRE: TXT, ZIP seguro y mapeo a filas (044; salió de sunat/http)
+│   │   └── src/                          # errores.ts, filas.ts, zip-seguro.ts, txt/ (encabezados, leer-txt, mapeo-ventas, mapeo-compras)
 │   │
 │   ├── sunat/                            # adaptadores externos
 │   │   └── src/
