@@ -44,7 +44,7 @@ Esta spec permite importar ese archivo real en ventas y en compras, sin credenci
 
 ## Preguntas abiertas (recomendación entre corchetes)
 
-**Decisión del usuario (2026-12-03): todas con la recomendación (a), salvo P-1 = (b) (2026-12-03, T1): `domain` prohíbe `node:*`, `Buffer` y `TextDecoder` (regla de 010 CA-12) y el lector los usa; el paquete nuevo lo mueve sin cambiar su lógica.**
+**Decisión del usuario (2026-12-03): todas con la recomendación (a), salvo P-1 = (b) y P-8 ajustada (2026-12-04, T4): el archivo se borra al terminar, al fallar, al cancelar el trabajo y en la purga de la 037, sin caducidad de 24 h (el almacenamiento no lista objetos). Auditoría `compras.propuesta_importada` con migración y función como en la 035; el usuario aprobó actualizar el conteo de acciones y el inventario de `escalada.adv.spec.ts`. P-1 = (b) (2026-12-03, T1): `domain` prohíbe `node:*`, `Buffer` y `TextDecoder` (regla de 010 CA-12) y el lector los usa; el paquete nuevo lo mueve sin cambiar su lógica.**
 - **P-1 · Dónde vive el lector.** [(a) En `packages/domain/src/sire-archivo/`, puro y reexportado por `sunat`. La extracción del ZIP usa `node:zlib`, que es cálculo y no IO.] (b) Un paquete nuevo `packages/sire-archivo`.
 - **P-2 · Compras al confirmar.** [(a) Trabajo en la cola con el persistidor de la descarga: un solo camino y las mismas reglas.] (b) Guardar en el backend, lo que duplica reglas, XML e historial.
 - **P-3 · Ventas.** [(a) Mantener el flujo síncrono de la 013 y sumar el formato real.] (b) Pasar ventas también a la cola, como compras.
