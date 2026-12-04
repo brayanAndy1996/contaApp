@@ -78,9 +78,10 @@ async function fresco() {
 
 describe("H-044-2-1 · ventas: el tope acota las celdas de una línea gigante", () => {
   // Va primero: el pico de memoria residente del proceso es monótono.
-  it("ZIP < 8 MB con ~60 MiB de filas separadas solo por `\\r`: 422 propuesta_demasiado_grande sin cientos de MiB", async () => {
+  it("ZIP < 8 MB con ~15 MiB de filas separadas solo por `\\r` (bajo el tope de 16 MiB de R-1): 422 propuesta_demasiado_grande sin cientos de MiB", async () => {
     const { c, a } = await fresco();
-    const tope = 60 * MIB;
+    // R-1 (decisión del usuario): el tope descomprimido de importar es 16 MiB.
+    const tope = 15 * MIB;
     const buf = Buffer.alloc(tope);
     let pos = buf.write(LINEAS[0]! + "\n", 0, "utf8");
     let n = 0;

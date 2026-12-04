@@ -18,7 +18,7 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 Escalamientos:
 - T4 (2026-12-03): la auditoría `compras.propuesta_importada` que pide la prueba A7 necesita una migración (acción en el CHECK de `auditoria` y una función SECURITY DEFINER acotada, como `venta_cruce_auditar_solicitud`) y actualizar los inventarios exactos `packages/shared/src/auditoria/acciones.spec.ts` (70 acciones) y `tests/aislamiento/escalada.adv.spec.ts` (funciones de `public`), este último adversarial. Resuelto (usuario 2026-12-03): migración 0098 con `compras_importacion_auditar` y los dos inventarios actualizados. P-8 sin caducidad de 24 h: el archivo se borra también al cancelar el trabajo (desde «Trabajos» o por el despachador). La vista previa aplica la validación del persistidor (`validarFilaCompraSire`, movida a `sire-archivo`).
 - Ronda 2 (2026-12-04, 7c28e682): H-044-2-1 y H-044-2-2 corregidos; el `eslint-disable` sin uso de los `importar-propuesta.adv2.int.spec.ts` se quitó en 99922a58.
-- Revisión final del arquitecto: aprobada con observaciones; R-1 a R-8 atendidas (`revision.md`).
+- Revisión final del arquitecto: aprobada con observaciones (`revision.md`). R-1 (tope de 16 MiB, decisión del usuario), R-2 a R-7 corregidas; las dos pruebas adversariales de memoria pasan a 15 MiB para seguir atacando el conteo de filas bajo el tope nuevo. R-8 aceptada: CA-1 compara contra `mapearVentas`, el mismo mapeo que usa la descarga de 041.
 
 ## T1 · Mover el lector
 - **Contexto**: `plan.md#archivos`, `packages/sunat/src/http/txt/`, `packages/sunat/src/http/zip-seguro.ts`, `eslint.config.mjs` (reglas de arquitectura).

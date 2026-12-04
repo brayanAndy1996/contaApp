@@ -165,10 +165,11 @@ describe("T6 · ZIP bomb y ZIP raros: 400 archivo_invalido sin agotar la memoria
     await nadaGuardado(F.tenantId, c.id);
   });
 
-  it("un ZIP de < 8 MB que se expande a ~60 MiB (más de 20.000 filas): 422 propuesta_demasiado_grande sin cientos de MiB de memoria", async () => {
+  it("un ZIP de < 8 MB que se expande a ~15 MiB, bajo el tope de 16 MiB de R-1 (más de 20.000 filas): 422 propuesta_demasiado_grande sin cientos de MiB de memoria", async () => {
     const { F, c, a } = await fresco();
     // Se arma directo en un búfer para que la prueba misma no suba el pico de memoria.
-    const tope = 60 * MIB;
+    // R-1 (decisión del usuario): el tope descomprimido de importar es 16 MiB; un ZIP mayor se rechaza antes (400 archivo_invalido).
+    const tope = 15 * MIB;
     const buf = Buffer.alloc(tope);
     let pos = buf.write(LINEAS[0]! + "\n", 0, "utf8");
     let n = 0;
