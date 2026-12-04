@@ -74,3 +74,13 @@ otra), pero `withTenant` solo abre RR en modo `foto` (READ ONLY), así que no es
 
 Corre: `pnpm --filter @contapp/sire-archivo exec vitest run src/importacion-044.adv2.spec.ts`; con `.env` cargado,
 `pnpm --filter <@contapp/backend|@contapp/worker> exec vitest run --mode int <archivo>`.
+
+### Correcciones de la ronda 2 (2026-12-04)
+
+| ID | Estado | Commit | Corrección |
+|---|---|---|---|
+| H-044-2-1 | corregido | 7c28e682 | `superaFilasTxt` acota también las celdas que crearía `leerTxt` (`\|` + 1 por línea): el encabezado a lo sumo 128 y todas las líneas a lo sumo `encabezado + tope × (encabezado + 1)`, lo que cabe en `tope` filas válidas (nunca rechaza un archivo válido dentro del tope). Una línea gigante (filas separadas solo por `\r`) responde 422 `propuesta_demasiado_grande` sin partirse; pocas filas con `\r` siguen en `filas_con_errores`. El worker aplica el mismo tope antes de `leerTxt`. `leerTxt` y la descarga de 041 no cambian. Prueba de ventas equivalente en `ventas/importacion-sire-044.r2.int.spec.ts`. |
+| H-044-2-2 | corregido | 7c28e682 | `esSireEnOtraCodificacion` lee el encabezado también como UTF-16 LE y BE (con o sin BOM; sin BOM es UTF-8 válido con NUL). Ventas y compras rechazan el TXT (también dentro de un ZIP) con 400 `archivo_invalido` en todo entorno antes del tope y de `leerTxt`. |
+
+Pendiente: `importar-propuesta.adv2.int.spec.ts` de compras (backend) y del worker traen en la línea 1 un `eslint-disable` sin uso
+que hace fallar `lint` de `@contapp/backend` y `@contapp/worker` (`--max-warnings=0`); no se editaron (son del adversario).
