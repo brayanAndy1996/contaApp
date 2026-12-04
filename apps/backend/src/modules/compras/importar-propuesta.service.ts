@@ -9,6 +9,7 @@ import {
   extraerTxtDeZip,
   leerTxt,
   mapearCompras,
+  superaFilasTxt,
   validarFilaCompraSire,
   type FilaPropuestaSire,
 } from "@contapp/sire-archivo";
@@ -59,9 +60,9 @@ function leerArchivo(cuerpo: unknown, esperado: { ruc: string; periodo: string }
     const formato = detectarFormato(cuerpo);
     if (formato !== "zip-sire" && formato !== "sire-compras" && formato !== "sire-ventas") throw new ComprasError("archivo_invalido");
     const txt = formato === "zip-sire" ? extraerTxtDeZip(cuerpo) : cuerpo;
-    const filas = mapearCompras(leerTxt(txt), esperado);
-    if (filas.length > TOPE_FILAS) throw new ComprasError("propuesta_demasiado_grande");
-    return filas;
+    // H-044-1-1: el tope se mira sobre los bytes, antes de decodificar, partir en celdas y mapear cientos de miles de filas.
+    if (superaFilasTxt(txt, TOPE_FILAS)) throw new ComprasError("propuesta_demasiado_grande");
+    return mapearCompras(leerTxt(txt), esperado);
   } catch (e) {
     if (e instanceof ErrorDatosSire || e instanceof ErrorPortalSire) throw errorDeSire(e);
     throw e;

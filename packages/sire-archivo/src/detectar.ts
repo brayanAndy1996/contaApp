@@ -1,8 +1,9 @@
 /**
  * Detección del formato del archivo subido (spec 044, plan «Contratos»). Síncrona, pura y que nunca lanza: el rechazo del
  * archivo es de quien lo lee después. Solo mira la tabla de nombres del ZIP o el encabezado del texto (UTF-8 estricto; nunca
- * se adivina la codificación).
+ * se adivina la codificación). `esSireEnOtraCodificacion` solo reconoce un encabezado del SIRE fuera de UTF-8 para rechazarlo.
  */
+import { isUtf8 } from "node:buffer";
 import { normalizarEncabezado } from "./txt/encabezados.js";
 
 export type FormatoArchivoSire = "sire-ventas" | "sire-compras" | "zip-sire" | "xlsx" | "texto";
@@ -63,11 +64,42 @@ function nombresDelZip(bytes: Uint8Array): string[] | undefined {
   return nombres;
 }
 
-function detectarTexto(bytes: Uint8Array): FormatoArchivoSire {
-  const ventana = bytes.subarray(0, MAX_ENCABEZADO);
-  const salto = ventana.indexOf(0x0a);
-  if (salto < 0 && bytes.length > MAX_ENCABEZADO) return "texto";
-  const linea = decodificador.decode(salto < 0 ? ventana : ventana.subarray(0, salto));
+/** BOM de UTF-8: el decodificador lo quita al inicio del texto; aquí se salta antes de buscar la primera línea con contenido. */
+const esBom = (b: Uint8Array): boolean => b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf;
+
+/**
+ * Spec 044 (H-044-1-5): ¿es un TXT del SIRE en otra codificación (p. ej. latin1)? `true` si NO es UTF-8 válido y su encabezado,
+ * leído como windows-1252, es el de un TXT del SIRE. Así quien recibe el archivo lo rechaza por su codificación (`leerTxt` →
+ * `codificacion`) en vez de tratarlo como otro formato. Nunca lanza; no cambia `detectarFormato`, que sigue diciendo `texto`.
+ */
+export function esSireEnOtraCodificacion(bytes: Uint8Array): boolean {
+  // windows-1252 decodifica cualquier byte: no lanza.
+  if (esZipCrudo(bytes) || isUtf8(bytes)) return false;
+  return detectarTexto(bytes, decodificadorLatin1) !== "texto";
+}
+
+const decodificadorLatin1 = new TextDecoder("latin1");
+const esZipCrudo = (b: Uint8Array): boolean => b.length >= 2 && b[0] === 0x50 && b[1] === 0x4b;
+
+function detectarTexto(bytes: Uint8Array, deco: TextDecoder = decodificador): FormatoArchivoSire {
+  // Como `leerTxt` (H-044-1-2): las líneas vacías (`\n` o `\r\n`) antes del encabezado no cuentan; el encabezado es la primera con
+  // contenido y su salto de línea se busca en una ventana de MAX_ENCABEZADO bytes.
+  let inicio = esBom(bytes) ? 3 : 0;
+  for (;;) {
+    const ventana = bytes.subarray(inicio, inicio + MAX_ENCABEZADO);
+    const salto = ventana.indexOf(0x0a);
+    if (salto < 0 && bytes.length - inicio > MAX_ENCABEZADO) return "texto";
+    const crudo = salto < 0 ? ventana : ventana.subarray(0, salto);
+    if (crudo.length === 0 || (crudo.length === 1 && crudo[0] === 0x0d)) {
+      if (salto < 0) return "texto";
+      inicio += salto + 1;
+      continue;
+    }
+    return detectarEncabezado(deco.decode(crudo));
+  }
+}
+
+function detectarEncabezado(linea: string): FormatoArchivoSire {
   const columnas = new Set(linea.split("|").map(normalizarEncabezado));
   if (columnas.size < 2 || !columnas.has("ruc") || !columnas.has("tipo cp/doc.")) return "texto";
   return columnas.has("bi gravado dg") ? "sire-compras" : "sire-ventas";

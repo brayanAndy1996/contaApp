@@ -2,7 +2,9 @@
 // «Importar propuesta» de compras. No habla con SUNAT ni usa el token.
 //  (1) Parámetros estrictos del catálogo y la ruta del objeto: el estudio y el cliente de la ruta deben ser los del trabajo; si no,
 //      `objeto_ajeno` y el objeto NO se lee ni se borra (no es de este cliente).
-//  (2) Desde aquí el objeto es del trabajo: se lee UNA vez y se borra siempre al terminar, bien o mal (CA-8).
+//  (2) Desde aquí el objeto es del trabajo: se lee y se borra al terminar bien o con un error definitivo (CA-8). Con un error que
+//      se reintenta queda para el reintento (H-044-1-4); si el trabajo termina en error (último intento) o el reconciliador lo da
+//      por interrumpido, lo borran los ganchos del ejecutor y del reconciliador (`borrarImportacionDescartada`, H-044-1-3).
 //  (3) Detección (TXT o ZIP del SIRE de compras) y mapeo con `@contapp/sire-archivo` con el RUC del cliente y el periodo del trabajo.
 //  (4) El mismo persistidor y el mismo complemento que la descarga (`persistirPropuesta`), con `fuente = "importacion"`.
 // Ningún error, log ni resultado lleva el contenido del archivo: los errores son `ErrorPropuesta` con un `detalle` literal.
@@ -17,6 +19,7 @@ import {
   type FilaPropuestaSire,
 } from "@contapp/sire-archivo";
 import { ArchivoNoEncontradoError, importacionDelCliente, type StorageProvider } from "@contapp/storage";
+import { clasificarError } from "@contapp/sunat";
 import type { ContextoProcesador } from "../ejecutor.js";
 import { ErrorPropuesta, type DetalleErrorPropuesta } from "../persistidores/errores.js";
 import { PERSISTIDORES } from "../persistidores/index.js";
@@ -49,8 +52,10 @@ interface TrabajoDescartado {
 }
 
 /**
- * CA-8 (decisión del usuario 2026-12-03, en lugar de la caducidad de 24 h): un `sire.propuesta.importar` que el despachador cancela
- * antes de correr (acceso retirado) borra su archivo temporal. Solo ese tipo y solo una ruta del mismo estudio y cliente.
+ * CA-8 (decisión del usuario 2026-12-03, en lugar de la caducidad de 24 h): un `sire.propuesta.importar` que termina sin borrar su
+ * archivo temporal lo borra aquí: cancelado por el despachador antes de correr (acceso retirado), en error tras el último intento
+ * (ejecutor, H-044-1-4) o interrumpido por el reconciliador (worker muerto, H-044-1-3). Solo ese tipo y solo una ruta del mismo
+ * estudio y cliente.
  */
 export function borrarImportacionDescartada(
   storage: Pick<StorageProvider, "eliminar">,
@@ -111,10 +116,17 @@ export function importarPropuesta(d: DepsImportarPropuesta): (ctx: ContextoProce
         throw e;
       }
       const filas = filasDelArchivo(bytes, { ruc: t.ruc, periodo });
-      return await persistirPropuesta(d, t, { libro, periodo, fuente: "importacion", usuarioId, persistidor, filas });
-    } finally {
-      // CA-8: el archivo temporal no sobrevive al trabajo. Un fallo al borrar no cambia el resultado (la purga y la caducidad lo cubren).
-      await d.storage.eliminar(objeto).catch(() => undefined);
+      const r = await persistirPropuesta(d, t, { libro, periodo, fuente: "importacion", usuarioId, persistidor, filas });
+      await borrar(d, objeto);
+      return r;
+    } catch (e) {
+      // H-044-1-4: un error que el ejecutor reintenta (transitorio: p. ej. la BD se cortó) deja el archivo para el reintento; si era
+      // el último intento, lo borra el gancho `alTerminarConError` del ejecutor. Uno definitivo (datos) lo borra aquí.
+      if (clasificarError(e).clase !== "transitorio") await borrar(d, objeto);
+      throw e;
     }
   };
 }
+
+/** CA-8: el archivo temporal no sobrevive al trabajo. Un fallo al borrar no cambia el resultado (la purga del cliente lo cubre). */
+const borrar = (d: DepsImportarPropuesta, objeto: string): Promise<void> => d.storage.eliminar(objeto).catch(() => undefined);

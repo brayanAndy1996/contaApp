@@ -86,6 +86,11 @@ export interface DepsEjecutor {
   notificador: Notificador;
   logger: LoggerTrabajos;
   latidoMs: number;
+  /**
+   * Tras el commit de un trabajo que terminó en `error` (sin más reintentos). Spec 044 (H-044-1-4): el worker borra ahí el archivo
+   * temporal de un `sire.propuesta.importar` que falló con un error transitorio en su último intento. Su fallo no cambia nada.
+   */
+  alTerminarConError?: (fila: TrabajoFila) => Promise<void>;
 }
 
 /** Sin fila de configuración (no debería pasar: el worker solo atiende colas configuradas): sin reintentos ni espera. */
@@ -326,6 +331,13 @@ export class Ejecutor {
       vistaDeFila(f, { estado: f.estado, motivo: f.motivo }),
       { prefijo: this.prefijo },
     );
+    if (f.estado === "error" && this.d.alTerminarConError !== undefined) {
+      try {
+        await this.d.alTerminarConError(f);
+      } catch {
+        registrar(logger, "warn", { evento: "trabajo_limpieza_fallida", ...campos });
+      }
+    }
   }
 
   private avisar(

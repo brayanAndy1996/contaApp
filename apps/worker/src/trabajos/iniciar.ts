@@ -401,6 +401,8 @@ export async function iniciarTrabajos(
     notificador,
     logger,
     latidoMs: intervalos.latidoMs,
+    // 044 (H-044-1-4): un `sire.propuesta.importar` que falla en su último intento no deja su archivo temporal.
+    alTerminarConError: borrarImportacionDescartada(storage),
   });
 
   const colas = crearColas({ conexion, prefijo });
@@ -427,6 +429,8 @@ export async function iniciarTrabajos(
     redis,
     reloj,
     prefijo,
+    // 044 (H-044-1-3): tampoco uno interrumpido (worker muerto en su último intento).
+    alInterrumpir: borrarImportacionDescartada(storage),
     ...(deps.antiguedadSeg === undefined
       ? {}
       : { antiguedadSeg: deps.antiguedadSeg }),

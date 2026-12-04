@@ -1,10 +1,12 @@
 // Lector del archivo del SIRE (TXT y ZIP): movido de `packages/sunat/src/http` en la spec 044 (T1), sin cambiar su lógica.
 // `sunat`, `apps/backend` y `apps/worker` lo importan; `domain` y `apps/frontend` no.
 export * from "./errores.js";
-export { detectarFormato, type FormatoArchivoSire } from "./detectar.js";
+export { detectarFormato, esSireEnOtraCodificacion, type FormatoArchivoSire } from "./detectar.js";
 export * from "./filas.js";
 export { indicesPorEncabezado, mismoEncabezado, normalizarEncabezado } from "./txt/encabezados.js";
 export { leerTxt, type TxtLeido } from "./txt/leer-txt.js";
+// Spec 044 (H-044-1-1): el tope de filas de la importación, antes de leer.
+export { superaFilasTxt } from "./txt/contar-filas.js";
 export { mapearCompras } from "./txt/mapeo-compras.js";
 export { mapearVentas } from "./txt/mapeo-ventas.js";
 export { celda, fecha, monto, tipoCambio, type EsperadoTxt } from "./txt/valores.js";

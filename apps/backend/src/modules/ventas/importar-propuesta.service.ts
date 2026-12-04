@@ -23,11 +23,13 @@ import {
 } from "@contapp/domain";
 import {
   detectarFormato,
+  esSireEnOtraCodificacion,
   ErrorDatosSire,
   ErrorPortalSire,
   extraerTxtDeZip,
   leerTxt,
   mapearVentas,
+  superaFilasTxt,
   type FilaVentaSire,
   type FormatoArchivoSire,
 } from "@contapp/sire-archivo";
@@ -128,12 +130,14 @@ function evaluar(f: FilaTabla<string>): FilaEvaluada {
 const esZip = (b: Uint8Array): boolean => b.length >= 2 && b[0] === 0x50 && b[1] === 0x4b;
 
 /**
- * Archivo real del SIRE (044): el TXT del RVIE, el de compras (se rechaza al leerlo: `columnas_faltantes`), el ZIP con un TXT o
- * un ZIP que no es un `.xlsx` (truncado o ilegible: `archivo_invalido`). Lo demás es el layout provisional de 013.
+ * Archivo real del SIRE (044): el TXT del RVIE, el de compras (se rechaza al leerlo: `columnas_faltantes`), el ZIP con un TXT,
+ * un ZIP que no es un `.xlsx` (truncado o ilegible: `archivo_invalido`) o un TXT del SIRE que no es UTF-8 (H-044-1-5: el lector lo
+ * rechaza con `archivo_invalido` en todo entorno, en vez de caer en `layout_no_oficial`). Lo demás es el layout provisional de 013.
  */
 function esFormatoReal(formato: FormatoArchivoSire, cuerpo: Uint8Array): boolean {
   if (formato === "sire-ventas" || formato === "sire-compras" || formato === "zip-sire") return true;
-  return formato !== "xlsx" && esZip(cuerpo);
+  if (esZip(cuerpo)) return formato !== "xlsx";
+  return esSireEnOtraCodificacion(cuerpo);
 }
 
 /** Error del lector → código de ventas; el mensaje nunca lleva el contenido de una celda. */
@@ -182,9 +186,9 @@ function aFilaTabla(f: FilaVentaSire, n: number): FilaTabla<string> {
 function leerArchivoReal(cuerpo: Uint8Array, esperado: { ruc: string; periodo: string }): FilaEvaluada[] {
   try {
     const txt = esZip(cuerpo) ? extraerTxtDeZip(cuerpo) : cuerpo;
-    const filas = mapearVentas(leerTxt(txt), esperado);
-    if (filas.length > LIMITES_VENTAS.maxFilas) throw new VentasError("propuesta_demasiado_grande");
-    return filas.map((f, i) => evaluar(aFilaTabla(f, i + 2)));
+    // H-044-1-1: el tope se mira sobre los bytes, antes de decodificar, partir en celdas y mapear cientos de miles de filas.
+    if (superaFilasTxt(txt, LIMITES_VENTAS.maxFilas)) throw new VentasError("propuesta_demasiado_grande");
+    return mapearVentas(leerTxt(txt), esperado).map((f, i) => evaluar(aFilaTabla(f, i + 2)));
   } catch (e) {
     if (e instanceof ErrorDatosSire || e instanceof ErrorPortalSire) throw errorDeSire(e);
     throw e;
