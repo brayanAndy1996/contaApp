@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { leerClienteDto, leerEstadoPeriodo, type Alcance, type ContappDb, type Tx } from "@contapp/db";
+import { auditarImportacionCompras, leerClienteDto, leerEstadoPeriodo, type Alcance, type ContappDb, type Tx } from "@contapp/db";
 import { puedeEscribir } from "@contapp/domain";
 import {
   detectarFormato,
@@ -149,6 +149,11 @@ export class ImportarPropuestaComprasService {
         // Lo mismo, en la transacción del encolado: el periodo pudo generarse o el cliente archivarse mientras se guardaba.
         async (tx) => {
           await exigirImportable(tx, clienteId, periodo, alcance, permisos, true);
+        },
+        // A7: la auditoría va en la misma transacción que el trabajo (`datos = {periodo, trabajoId}`); el objeto es único, así que
+        // el trabajo siempre es nuevo.
+        async (tx, resultado) => {
+          if (resultado.nuevo) await auditarImportacionCompras(tx, { clienteId, periodo, trabajoId: resultado.trabajo.id });
         },
       );
       return { trabajoId: r.trabajo.id };

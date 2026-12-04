@@ -90,6 +90,9 @@ export const ACCIONES_AUDITORIA = [
   // `cliente.eliminado` (R1) queda como la huella de la purga.
   "cliente.eliminacion_solicitada",
   "cliente.eliminacion_cancelada",
+  // Spec 044: «Importar propuesta» de compras. La registra el backend al confirmar con `compras_importacion_auditar`
+  // (`datos = {periodo, trabajoId}`; nunca montos, RUC de proveedores ni contenido del archivo).
+  "compras.propuesta_importada",
 ] as const;
 
 export type AccionAuditoria = (typeof ACCIONES_AUDITORIA)[number];

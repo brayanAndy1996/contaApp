@@ -93,6 +93,9 @@ export const ACCIONES_AUDITORIA_BD = [
   // usuario; datos = {purgaEn}). `cliente.eliminado` (ya estaba) la registra la purga.
   "cliente.eliminacion_solicitada",
   "cliente.eliminacion_cancelada",
+  // Spec 044 (0098): «Importar propuesta» de compras con el archivo real del SIRE, por `compras_importacion_auditar` (actor usuario;
+  // datos = {periodo, trabajoId}: sin montos, sin RUC de proveedores ni contenido del archivo).
+  "compras.propuesta_importada",
 ] as const;
 
 const lista = (valores: readonly string[]) => sql.raw(valores.map((v) => `'${v}'`).join(", "));
