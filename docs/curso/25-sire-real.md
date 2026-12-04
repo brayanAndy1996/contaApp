@@ -2,7 +2,7 @@
 
 > Módulo anterior: [24-catalogo-lupa-ventas-y-cruce-sol.md](24-catalogo-lupa-ventas-y-cruce-sol.md) · Siguiente: [26-eliminar-cliente.md](26-eliminar-cliente.md) · Índice: [00-indice.md](00-indice.md)
 >
-> Cubre la spec **041** (SIRE real de solo lectura: `HttpSireAuth` y `HttpSireApiClient`). Conviene haber leído [01](01-arquitectura-general.md), [04](04-redis.md), [05](05-bullmq-y-la-cola.md), [07](07-seguridad-cifrado-y-sesiones.md) y [11](11-ventas-y-correlatividad.md).
+> Cubre la spec **041** (SIRE real de solo lectura: `HttpSireAuth` y `HttpSireApiClient`) y, en la sección 9, la **044** (importar el archivo real del SIRE con el mismo lector). Conviene haber leído [01](01-arquitectura-general.md), [04](04-redis.md), [05](05-bullmq-y-la-cola.md), [07](07-seguridad-cifrado-y-sesiones.md) y [11](11-ventas-y-correlatividad.md).
 
 ## Lo que aprenderás
 
@@ -388,6 +388,35 @@ En `importar-historial`, todo `ErrorDatos` contaba como «periodo sin datos». C
 
 **Lección:** «no hay nada» y «no pude leerlo» son cosas distintas. Mezclarlas esconde errores bajo una respuesta tranquila.
 
+## 9. El mismo lector para importar (spec 044)
+
+La 041 descarga la propuesta con la API. El contador, además, puede bajar **el mismo archivo** del portal SIRE y subirlo a ContApp en «Importar propuesta», en ventas y en compras (guías [07](../guia/07-ventas.md) y [08](../guia/08-compras.md)). Antes, ventas solo entendía un CSV provisional de la 013 y compras no importaba nada. La 044 no escribe otro lector: **reutiliza el de las secciones 5 y 6**.
+
+### Un paquete nuevo, `packages/sire-archivo`
+
+El lector (ZIP seguro, `leerTxt`, encabezados, valores, `mapearCompras` y `mapearVentas`) se **movió sin cambiar su lógica** de `packages/sunat` a `packages/sire-archivo`. `packages/sunat` lo reexporta, así que la descarga de la 041 no se entera. El motivo es una regla de arquitectura: el backend recibe el archivo y necesita leerlo, pero **nunca importa `packages/sunat`** (03-arquitectura; la regla vive en `tests/limites`).
+
+¿Por qué no en `packages/domain`, que es puro y lo importa todo el mundo? Porque `domain` no puede tocar el sistema: la regla de la spec 010 (CA-12) le prohíbe `node:*`, `Buffer` y `TextDecoder`, y el lector usa `node:zlib` para inflar el ZIP y `TextDecoder` para decodificar el TXT. Que sea «cálculo» no basta: el lenguaje y las APIs que usa lo sacan de `domain`. Se prefirió un paquete propio (decisión P-1 = b) antes que aflojar la regla.
+
+### `detectarFormato`
+
+El usuario puede subir cualquier cosa. `detectarFormato(bytes)` decide qué es: `sire-ventas`, `sire-compras`, `zip-sire`, `xlsx` o `texto` (el provisional). Mira solo los **primeros bytes y el encabezado** (saltando el BOM y las líneas vacías, como `leerTxt`) y **nunca adivina la codificación**: un TXT en latin1 o UTF-16 se rechaza con `archivo_invalido` y un mensaje claro, en vez de caer en el formato provisional.
+
+### Topes de importación
+
+Los de la 041 más uno propio: **8 MB** de cuerpo, **16 MiB** descomprimidos (`TOPE_IMPORTACION_DESCOMPRIMIDO`, solo al importar: la descarga conserva sus 64 MiB) y **20.000 filas** (`TOPE_FILAS_IMPORTACION`). `superaFilasTxt` los comprueba sobre los bytes **antes** de partir el TXT en celdas.
+
+### El trabajo `sire.propuesta.importar`
+
+En compras, «Confirmar importación» no guarda: el backend deja el archivo en `importaciones/{estudio}/{cliente}/{uuid}` del almacenamiento y encola `sire.propuesta.importar`. El procesador del worker (`apps/worker/src/trabajos/procesadores/importar-propuesta.ts`) lo lee con `leerArchivoCompras` (la **misma función** que la vista previa, para que lo que ella acepta no falle después) y lo entrega a `persistirPropuesta`, **el mismo persistidor de la descarga**, con `fuente = "importacion"`. Reglas del motor, reglas aprendidas, gastos no deducibles y obtención de XML salen gratis: hay un solo camino. El archivo se borra al terminar, al fallar, al cancelar y al eliminar el cliente (037).
+
+### Los hallazgos como lección
+
+- **H-044-1-1 (alta).** El tope de 20.000 filas se comprobaba **después** de decodificar, partir y mapear todo. Un ZIP de menos de 8 MB que se expande a ~60 MiB y ~238.000 filas subía ~530 MiB de memoria por petición. Se corrigió contando filas sobre los bytes antes de parsear.
+- **H-044-2-1 (alta).** La corrección anterior **contaba líneas**, no celdas. Con las filas separadas solo por `\r` el archivo era «una línea» enorme y, al partirla por `|`, se creaban ~10 millones de celdas (+518 MiB). La segunda ronda reabrió el hallazgo. Hoy `superaFilasTxt` acota también las celdas que crearía `leerTxt`.
+
+**Lección:** un tope debe medir **lo que consume el recurso** (aquí, celdas) y ejecutarse **antes del trabajo caro**. Medir un sustituto (líneas) deja la misma puerta abierta con otro disfraz, y por eso una corrección de seguridad merece otra ronda adversarial.
+
 ## Práctica
 
 **A. Pruebas del adaptador** (no necesitan PostgreSQL ni Redis):
@@ -462,7 +491,7 @@ head -1 fixtures/sire/http/ventas-propuesta-202610.txt | tr '|' '\n' | wc -l    
 
 ## Para profundizar
 
-- Specs: [041 spec](../specs/041-sire-real-lectura/spec.md), su `plan.md` (endpoints, decisiones de las tres rondas y P-3) y `resultados.md` (CA a evidencia).
+- Specs: [041 spec](../specs/041-sire-real-lectura/spec.md), su `plan.md` (endpoints, decisiones de las tres rondas y P-3) y `resultados.md` (CA a evidencia). Para la sección 9: [044 spec](../specs/044-importar-archivo-sire/spec.md) y su `resultados.md` (rondas adversariales, H-044-1-1 y H-044-2-1).
 - `docs/specs/HALLAZGOS.md`: filas de `041-sire-real-lectura`.
 - `docs/03-arquitectura.md` §3 (puertos y adaptadores) y `tools/sire-postman/README.md` (cómo explorar el SIRE a mano, solo lectura).
 - Código: `packages/sunat/src/http/` (adaptadores), `packages/sunat/src/puertos.ts` (puertos) y `apps/worker/src/adaptadores/adaptadores.module.ts` (selección por entorno).
