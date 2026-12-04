@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- filas de BD dinámicas en pruebas */
 // Spec 044 · T6 (ronda adversarial 2): ataques a las correcciones de T7 (6f466ae9) en el worker: el archivo sobrevive al reintento de
 // un error transitorio (H-044-1-4), el gancho `alTerminarConError` del ejecutor y el `alInterrumpir` del reconciliador (H-044-1-3) solo
 // borran lo del trabajo que terminó. Worker real (`arrancar`), PostgreSQL y Redis reales. Cada prueba que falla es un hallazgo

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- cuerpos JSON y filas de BD dinámicos en pruebas */
 // Spec 044 · T6 (ronda adversarial 2): ataques a las correcciones de T7 (6f466ae9) en «Importar propuesta» de COMPRAS: el tope de filas
 // sobre los bytes (`superaFilasTxt`, H-044-1-1) y la migración 0099 (`compras_importacion_auditar` una vez por trabajo, H-044-1-6).
 // Cada prueba que falla es un hallazgo H-044-2-n (`docs/specs/044-importar-archivo-sire/resultados.md`). Solo pruebas.
