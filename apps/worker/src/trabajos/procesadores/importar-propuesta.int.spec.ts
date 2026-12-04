@@ -20,6 +20,7 @@
 import { randomUUID } from "node:crypto";
 import type { ContappDb } from "@contapp/db";
 import { leerTxt, mapearCompras } from "@contapp/sire-archivo";
+import { clasificarError } from "@contapp/sunat";
 import type { Redis } from "ioredis";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { arrancar007b, esperarTerminal } from "../../../test/procesadores-007b.js";
@@ -48,7 +49,7 @@ import {
   type MundoVentas,
 } from "../../../test/ventas.js";
 import { descargarPropuesta } from "./descargar-propuesta.js";
-import { importarPropuesta } from "./importar-propuesta.js";
+import { borrarImportacionDescartada, importarPropuesta } from "./importar-propuesta.js";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 
@@ -346,17 +347,42 @@ describe("CA-8 · el objeto temporal se borra al terminar y al fallar", () => {
     }
   });
 
-  it("un fallo de la BD al guardar: el trabajo falla, no queda nada escrito y el objeto se borra igual", async () => {
+  // H-044-1-4: un fallo transitorio (la BD se cortó) lo reintenta el ejecutor; el archivo debe sobrevivir al reintento y, si era el
+  // último intento, lo borra el gancho `alTerminarConError` del ejecutor (`borrarImportacionDescartada`, el que cablea `iniciar.ts`).
+  async function fallaPorBdCaida() {
     const { m, id } = await mundo();
     const almacen = new AlmacenFalso();
     const objeto = rutaObjeto(m.T, m.c.id);
     await almacen.guardar(objeto, TXT);
     const dbRota = { withTenant: () => Promise.reject(new Error("BD caída")) } as never;
-    const { c } = ctx(m, id, { periodo: PERIODO, libro: "compras", objeto });
+    const parametros = { periodo: PERIODO, libro: "compras", objeto };
+    const { c } = ctx(m, id, parametros);
+    const err = await falla(importarPropuesta({ db: dbRota, storage: almacen })(c as never));
+    return { m, almacen, objeto, parametros, err };
+  }
+
+  it("un fallo transitorio de la BD al guardar (con reintentos disponibles): el trabajo falla, no escribe nada y el objeto se CONSERVA para el reintento", async () => {
+    const { m, almacen, objeto, err } = await fallaPorBdCaida();
     try {
-      const err = await falla(importarPropuesta({ db: dbRota, storage: almacen })(c as never));
       expect(String(err.message)).toContain("BD caída");
+      expect(clasificarError(err).clase).toBe("transitorio");
+      expect(almacen.objetos.has(objeto), "el objeto sigue para el reintento").toBe(true);
+      expect(almacen.borrados).not.toContain(objeto);
+      await nadaEscrito(m);
+    } finally {
+      await cancelarEnCola(m);
+    }
+  });
+
+  it("el último intento de un fallo transitorio: el gancho del ejecutor borra el objeto y no queda nada escrito", async () => {
+    const { m, almacen, objeto, parametros, err } = await fallaPorBdCaida();
+    try {
+      expect(String(err.message)).toContain("BD caída");
+      expect(almacen.objetos.has(objeto), "hasta aquí el procesador lo conservó").toBe(true);
+      const fila = { tipo: TIPO, tenantId: m.T, clienteId: m.c.id, parametros };
+      await borrarImportacionDescartada(almacen)(fila as never);
       expect(almacen.objetos.has(objeto), "el objeto se borró").toBe(false);
+      expect(almacen.borrados).toContain(objeto);
       await nadaEscrito(m);
     } finally {
       await cancelarEnCola(m);
