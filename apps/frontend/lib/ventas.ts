@@ -172,7 +172,10 @@ export const MENSAJES_VENTAS = {
     fecha_invalida: "La fecha no es válida.",
     moneda_invalida: "La moneda no es válida.",
     tipo_cambio_invalido: "El tipo de cambio no es válido.",
-    documento_invalido: "El documento de la contraparte no es válido.",
+    documento_invalido:
+      "El número de documento de la contraparte no es válido: solo letras, dígitos o guiones, hasta 20 caracteres.",
+    tipo_documento_invalido:
+      "El tipo de documento de la contraparte no es válido: debe ser el código de SUNAT de un carácter (por ejemplo, 1 = DNI, 6 = RUC).",
     monto_invalido: "Un monto no es válido.",
     celda_peligrosa: "La fila contiene una fórmula o un carácter no permitido.",
   } satisfies Record<MotivoFilaVenta, string>,

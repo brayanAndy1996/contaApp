@@ -86,6 +86,11 @@ describe("motivos de fila: los códigos del dominio, traducidos a la lista cerra
     for (const f of r.filas) for (const m of f.motivos) expect(MOTIVOS_FILA_VENTA).toContain(m);
   });
 
+  it("el tipo de documento inválido tiene su propio motivo, distinto del número (044, T9)", async () => {
+    const r = await previa(csv(BUENA, con("tipoDocContraparte", "-"), con("docContraparte", "a b")));
+    expect(r.filas.map((f) => f.motivos)).toEqual([[], ["tipo_documento_invalido"], ["documento_invalido"]]);
+  });
+
   it("una fila descuadrada pero legible es válida con la advertencia `descuadre` (D3, D22: se guarda tal cual llegó)", async () => {
     const r = await previa(csv(con("total", "999.00")));
     expect(r.filas[0]).toEqual({ n: 2, estado: "valida", motivos: [], advertencias: ["descuadre"] });

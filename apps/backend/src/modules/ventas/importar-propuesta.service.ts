@@ -69,7 +69,7 @@ const MOTIVO: Readonly<Record<string, MotivoFilaVenta>> = {
   TIPO_CAMBIO_INVALIDO: "tipo_cambio_invalido",
   TIPO_CAMBIO_SOLO_EN_USD: "tipo_cambio_invalido",
   DOCUMENTO_INVALIDO: "documento_invalido",
-  TIPO_DOCUMENTO_INVALIDO: "documento_invalido",
+  TIPO_DOCUMENTO_INVALIDO: "tipo_documento_invalido",
   MONTO_INVALIDO: "monto_invalido",
 };
 
