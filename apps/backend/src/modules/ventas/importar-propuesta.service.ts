@@ -24,12 +24,12 @@ import {
 import {
   detectarFormato,
   esSireEnOtraCodificacion,
+  ErrorArchivoDemasiadoGrande,
   ErrorDatosSire,
   ErrorPortalSire,
-  extraerTxtDeZip,
   leerTxt,
   mapearVentas,
-  superaFilasTxt,
+  txtParaImportar,
   type FilaVentaSire,
   type FormatoArchivoSire,
 } from "@contapp/sire-archivo";
@@ -185,13 +185,12 @@ function aFilaTabla(f: FilaVentaSire, n: number): FilaTabla<string> {
 /** Formato real: `mapearVentas(leerTxt(bytes), { ruc, periodo })` con el RUC del cliente y el periodo de la ruta. */
 function leerArchivoReal(cuerpo: Uint8Array, esperado: { ruc: string; periodo: string }): FilaEvaluada[] {
   try {
-    const txt = esZip(cuerpo) ? extraerTxtDeZip(cuerpo) : cuerpo;
-    // H-044-2-2: un TXT del SIRE en UTF-16 sin BOM es UTF-8 válido (NUL entre letras): se rechaza por su codificación, como latin1.
-    if (esSireEnOtraCodificacion(txt)) throw new VentasError("archivo_invalido");
-    // H-044-1-1, H-044-2-1: el tope (filas y celdas) se mira sobre los bytes, antes de decodificar, partir en celdas y mapear.
-    if (superaFilasTxt(txt, LIMITES_VENTAS.maxFilas)) throw new VentasError("propuesta_demasiado_grande");
+    // Lo mismo que la importación de compras (R-1, R-3): ZIP con tope descomprimido de 16 MiB, otra codificación rechazada y tope de
+    // filas y celdas sobre los bytes, todo en `txtParaImportar` de `sire-archivo`.
+    const txt = txtParaImportar(cuerpo, LIMITES_VENTAS.maxFilas);
     return mapearVentas(leerTxt(txt), esperado).map((f, i) => evaluar(aFilaTabla(f, i + 2)));
   } catch (e) {
+    if (e instanceof ErrorArchivoDemasiadoGrande) throw new VentasError("propuesta_demasiado_grande");
     if (e instanceof ErrorDatosSire || e instanceof ErrorPortalSire) throw errorDeSire(e);
     throw e;
   }

@@ -20,3 +20,12 @@ export {
 } from "./zip-seguro.js";
 // Spec 044: validación de una fila de compras del SIRE, la del persistidor del worker y la vista previa de «Importar propuesta».
 export { validarFilaCompraSire, type ColumnaMontoSire, type FilaCompraSireValida } from "./fila-compras.js";
+// Spec 044 (R-1, R-3): la lectura del archivo que se importa, una sola para el backend y el worker; tope descomprimido de 16 MiB.
+export {
+  ErrorArchivoDemasiadoGrande,
+  TOPE_FILAS_IMPORTACION,
+  TOPE_IMPORTACION_DESCOMPRIMIDO,
+  leerArchivoCompras,
+  txtParaImportar,
+  type FilaCompraLeida,
+} from "./importar.js";

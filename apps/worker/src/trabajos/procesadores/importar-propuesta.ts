@@ -5,27 +5,19 @@
 //  (2) Desde aquí el objeto es del trabajo: se lee y se borra al terminar bien o con un error definitivo (CA-8). Con un error que
 //      se reintenta queda para el reintento (H-044-1-4); si el trabajo termina en error (último intento) o el reconciliador lo da
 //      por interrumpido, lo borran los ganchos del ejecutor y del reconciliador (`borrarImportacionDescartada`, H-044-1-3).
-//  (3) Detección (TXT o ZIP del SIRE de compras) y mapeo con `@contapp/sire-archivo` con el RUC del cliente y el periodo del trabajo.
+//  (3) Lectura con `leerArchivoCompras` de `@contapp/sire-archivo` (detección, tope de 16 MiB descomprimidos y de filas, mapeo con el RUC
+//      del cliente y el periodo del trabajo): la misma función que la vista previa del backend (R-3).
 //  (4) El mismo persistidor y el mismo complemento que la descarga (`persistirPropuesta`), con `fuente = "importacion"`.
 // Ningún error, log ni resultado lleva el contenido del archivo: los errores son `ErrorPropuesta` con un `detalle` literal.
 import { SIRE_PROPUESTA_IMPORTAR } from "@contapp/queue";
-import {
-  detectarFormato,
-  ErrorDatosSire,
-  ErrorPortalSire,
-  extraerTxtDeZip,
-  leerTxt,
-  mapearCompras,
-  superaFilasTxt,
-  type FilaPropuestaSire,
-} from "@contapp/sire-archivo";
+import { ErrorArchivoDemasiadoGrande, ErrorDatosSire, ErrorPortalSire, leerArchivoCompras, type FilaPropuestaSire } from "@contapp/sire-archivo";
 import { ArchivoNoEncontradoError, importacionDelCliente, type StorageProvider } from "@contapp/storage";
 import { clasificarError } from "@contapp/sunat";
 import type { ContextoProcesador } from "../ejecutor.js";
 import { ErrorPropuesta, type DetalleErrorPropuesta } from "../persistidores/errores.js";
 import { PERSISTIDORES } from "../persistidores/index.js";
 import type { PersistidoresLibro } from "../persistidores/tipos.js";
-import { persistirPropuesta, TOPE_FILAS, type DepsDescargarPropuesta, type ResultadoDescarga } from "./descargar-propuesta.js";
+import { persistirPropuesta, type DepsDescargarPropuesta, type ResultadoDescarga } from "./descargar-propuesta.js";
 
 export interface DepsImportarPropuesta extends Pick<DepsDescargarPropuesta, "db" | "redis" | "prefijo" | "logger"> {
   /** Donde el backend dejó el archivo (`importaciones/{tenant}/{cliente}/{uuid}`). */
@@ -79,21 +71,19 @@ function traducir(e: unknown): unknown {
     };
     return new ErrorPropuesta(detalle[e.detalle] ?? "archivo_invalido");
   }
+  if (e instanceof ErrorArchivoDemasiadoGrande) return new ErrorPropuesta("propuesta_demasiado_grande");
   if (e instanceof ErrorPortalSire) return new ErrorPropuesta("archivo_invalido");
   return e;
 }
 
-/** TXT o ZIP del SIRE de COMPRAS -> filas del puerto. Cualquier otro formato (ventas, xlsx, CSV, vacío) es `archivo_invalido`. */
+/**
+ * TXT o ZIP del SIRE de COMPRAS -> filas del puerto, con `leerArchivoCompras` de `sire-archivo`: la misma función que usa el backend
+ * en la vista previa y al confirmar (R-3), así que lo que aquella aceptó no falla aquí por otra detección ni otro tope. Cualquier
+ * otro formato (ventas, xlsx, CSV, vacío) es `archivo_invalido`. Las filas inválidas las rechaza el persistidor (`fila_invalida`).
+ */
 function filasDelArchivo(bytes: Uint8Array, esperado: { ruc: string; periodo: string }): FilaPropuestaSire[] {
   try {
-    const formato = detectarFormato(bytes);
-    const txt = formato === "zip-sire" ? extraerTxtDeZip(bytes) : bytes;
-    if ((formato === "zip-sire" ? detectarFormato(txt) : formato) !== "sire-compras") {
-      throw new ErrorPropuesta("archivo_invalido");
-    }
-    // H-044-2-1: el mismo tope (filas y celdas) que el backend, sobre los bytes y antes de que `leerTxt` parta el archivo en celdas.
-    if (superaFilasTxt(txt, TOPE_FILAS)) throw new ErrorPropuesta("propuesta_demasiado_grande");
-    return mapearCompras(leerTxt(txt), esperado);
+    return leerArchivoCompras(bytes, esperado).map((f) => f.fila);
   } catch (e) {
     throw traducir(e);
   }
@@ -131,5 +121,8 @@ export function importarPropuesta(d: DepsImportarPropuesta): (ctx: ContextoProce
   };
 }
 
-/** CA-8: el archivo temporal no sobrevive al trabajo. Un fallo al borrar no cambia el resultado (la purga del cliente lo cubre). */
+/**
+ * CA-8: el archivo temporal no sobrevive al trabajo. Un fallo al borrar no cambia el resultado; el objeto queda hasta que se elimine
+ * el cliente (purga de 037): límite conocido, sin caducidad (P-8; R-7 de la revisión).
+ */
 const borrar = (d: DepsImportarPropuesta, objeto: string): Promise<void> => d.storage.eliminar(objeto).catch(() => undefined);

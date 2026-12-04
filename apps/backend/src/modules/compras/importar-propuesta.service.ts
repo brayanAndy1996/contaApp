@@ -2,18 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { auditarImportacionCompras, leerClienteDto, leerEstadoPeriodo, type Alcance, type ContappDb, type Tx } from "@contapp/db";
 import { puedeEscribir } from "@contapp/domain";
-import {
-  detectarFormato,
-  esSireEnOtraCodificacion,
-  ErrorDatosSire,
-  ErrorPortalSire,
-  extraerTxtDeZip,
-  leerTxt,
-  mapearCompras,
-  superaFilasTxt,
-  validarFilaCompraSire,
-  type FilaPropuestaSire,
-} from "@contapp/sire-archivo";
+import { ErrorArchivoDemasiadoGrande, ErrorDatosSire, ErrorPortalSire, leerArchivoCompras } from "@contapp/sire-archivo";
 import { rutaImportacion, type StorageProvider } from "@contapp/storage";
 import { AccesoError } from "../acceso/errores.js";
 import type { SesionResuelta } from "../auth/auth.service.js";
@@ -34,9 +23,6 @@ export interface VistaPreviaCompras {
   conError: number;
 }
 
-/** Tope de filas del archivo: el mismo de la descarga (013 P-9, `TOPE_FILAS` del worker). */
-const TOPE_FILAS = 20_000;
-
 /** Error del lector del SIRE (041) -> código de compras (plan 044, «Contratos»); nunca copia datos del archivo. */
 function errorDeSire(e: ErrorDatosSire | ErrorPortalSire): ComprasError {
   if (e instanceof ErrorDatosSire) {
@@ -51,34 +37,22 @@ function errorDeSire(e: ErrorDatosSire | ErrorPortalSire): ComprasError {
 }
 
 /**
- * El TXT de compras del SIRE, o ese TXT dentro de un ZIP, mapeado con el RUC del cliente y el periodo de la ruta (A4: una fila de
- * otro RUC u otro periodo rechaza el archivo entero). Compras no tiene formato provisional: xlsx, CSV, vacío o el TXT de ventas
- * son `archivo_invalido` o `columnas_faltantes`. Lo mismo que hace el worker al procesar el trabajo.
+ * El archivo de compras del SIRE (TXT, o ZIP con ese TXT) leído con `leerArchivoCompras` de `sire-archivo`, la misma función que usa
+ * el worker al procesar el trabajo (R-3): detección, tope descomprimido y de filas, mapeo con el RUC del cliente y el periodo de la
+ * ruta, y la validación de cada fila del persistidor. Compras no tiene formato provisional: xlsx, CSV, vacío o el TXT de ventas son
+ * `archivo_invalido` o `columnas_faltantes`. `n` = línea del archivo.
  */
-function leerArchivo(cuerpo: unknown, esperado: { ruc: string; periodo: string }): FilaPropuestaSire[] {
+function leerArchivo(cuerpo: unknown, esperado: { ruc: string; periodo: string }): VistaPreviaCompras["filas"] {
   if (!(cuerpo instanceof Uint8Array)) throw new ComprasError("archivo_invalido");
   try {
-    const formato = detectarFormato(cuerpo);
-    if (formato !== "zip-sire" && formato !== "sire-compras" && formato !== "sire-ventas") throw new ComprasError("archivo_invalido");
-    const txt = formato === "zip-sire" ? extraerTxtDeZip(cuerpo) : cuerpo;
-    // H-044-2-2: el TXT del ZIP en UTF-16 (sin BOM es UTF-8 válido) o latin1 se rechaza por su codificación.
-    if (esSireEnOtraCodificacion(txt)) throw new ComprasError("archivo_invalido");
-    // H-044-1-1, H-044-2-1: el tope (filas y celdas) se mira sobre los bytes, antes de decodificar, partir en celdas y mapear.
-    if (superaFilasTxt(txt, TOPE_FILAS)) throw new ComprasError("propuesta_demasiado_grande");
-    return mapearCompras(leerTxt(txt), esperado);
+    return leerArchivoCompras(cuerpo, esperado).map(({ n, valida }) =>
+      valida ? { n, estado: "valida", motivos: [] } : { n, estado: "error", motivos: ["fila_invalida"] },
+    );
   } catch (e) {
+    if (e instanceof ErrorArchivoDemasiadoGrande) throw new ComprasError("propuesta_demasiado_grande");
     if (e instanceof ErrorDatosSire || e instanceof ErrorPortalSire) throw errorDeSire(e);
     throw e;
   }
-}
-
-/** Cada fila con la validación del persistidor de compras (`validarFilaCompraSire` de `sire-archivo`); `n` = línea del archivo. */
-function evaluar(filas: readonly FilaPropuestaSire[]): VistaPreviaCompras["filas"] {
-  return filas.map((f, i) =>
-    validarFilaCompraSire(f) === null
-      ? { n: i + 2, estado: "error", motivos: ["fila_invalida"] }
-      : { n: i + 2, estado: "valida", motivos: [] },
-  );
 }
 
 /**
@@ -132,7 +106,7 @@ export class ImportarPropuestaComprasService {
     );
     // Una celda ilegible para el lector rechaza el archivo entero (como la descarga de 041); lo que el persistidor del trabajo
     // rechazaría (serie, documento, fecha, montos fuera de NUMERIC(14,2)…) sale aquí como error de su fila.
-    const filas = evaluar(leerArchivo(cuerpo, { ruc, periodo }));
+    const filas = leerArchivo(cuerpo, { ruc, periodo });
     const validas = filas.filter((f) => f.estado === "valida").length;
     return { filas, validas, conError: filas.length - validas };
   }
@@ -151,7 +125,7 @@ export class ImportarPropuestaComprasService {
     const ctx = contextoDe(sesion);
     const ruc = await this.db.withTenant(ctx, (tx) => exigirImportable(tx, clienteId, periodo, alcance, permisos, true));
     // Todo o nada (como ventas): una fila que el trabajo rechazaría y no se guarda ni se encola nada.
-    if (evaluar(leerArchivo(cuerpo, { ruc, periodo })).some((f) => f.estado === "error")) throw new ComprasError("filas_con_errores");
+    if (leerArchivo(cuerpo, { ruc, periodo }).some((f) => f.estado === "error")) throw new ComprasError("filas_con_errores");
 
     const objeto = rutaImportacion(ctx.tenantId, clienteId, randomUUID());
     await this.storage.guardar(objeto, cuerpo as Uint8Array);
@@ -171,7 +145,7 @@ export class ImportarPropuestaComprasService {
       );
       return { trabajoId: r.trabajo.id };
     } catch (e) {
-      // Sin trabajo no hay quién lo borre: el objeto no queda huérfano (la purga de 037 y la caducidad cubren un corte aquí).
+      // Sin trabajo no hay quién lo borre: el objeto no queda huérfano (sin caducidad, P-8: un corte aquí lo cubre la purga de 037 al eliminar el cliente).
       await this.storage.eliminar(objeto).catch(() => undefined);
       throw e;
     }

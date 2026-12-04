@@ -3,10 +3,10 @@
 // SU PROPIO `withTenant({ tenantId })` (nunca anidados):
 //   1) descubre las eliminaciones vencidas o con el storage pendiente (el corte va en SQL, `now()`);
 //   2) por cliente llama `cliente_eliminacion_purgar` (BD) y, si hay notificador, lee los destinatarios en la MISMA transacción;
-//   3) tras el commit avisa por campana sin esperarlo y, si quedó `purgada` o `ya_purgada`, borra los 3 prefijos del storage SIN
-//      transacción abierta y solo si los 3 terminan marca el storage como purgado en un `withTenant` nuevo;
+//   3) tras el commit avisa por campana sin esperarlo y, si quedó `purgada` o `ya_purgada`, borra los 4 prefijos del storage SIN
+//      transacción abierta y solo si los 4 terminan marca el storage como purgado en un `withTenant` nuevo;
 //   4) barrido de seguridad (D-9, CA-13): en un `withTenant` propio lee los purgados hace menos de 30 días con el storage ya marcado y,
-//      SIN transacción abierta, vuelve a borrar sus 3 prefijos (los ya procesados en esta corrida se saltan). No escribe en la BD;
+//      SIN transacción abierta, vuelve a borrar sus 4 prefijos (los ya procesados en esta corrida se saltan). No escribe en la BD;
 //   5) al final del estudio corre la retención de auditoría de más de 5 años.
 // Un fallo de un cliente (BD o storage) no detiene a los demás ni a la retención: la corrida diaria siguiente lo reintenta.
 // Los logs y el resultado llevan solo ids y conteos: nunca el mensaje de un error, un RUC, una razón social ni un prefijo.
@@ -51,7 +51,7 @@ export interface ResultadoPurgarClientes {
   /** Filas de `auditoria` y de `auditoria_descifrado` con más de 5 años que se borraron. */
   auditoria: number;
   descifrado: number;
-  /** Barrido de 30 días (D-9): clientes cuyos 3 prefijos se volvieron a borrar sin fallos. */
+  /** Barrido de 30 días (D-9): clientes cuyos 4 prefijos se volvieron a borrar sin fallos. */
   barridos: number;
   /** Barrido de 30 días (D-9): objetos que reaparecieron bajo un cliente purgado y se borraron. */
   reaparecidos: number;
@@ -134,7 +134,7 @@ export async function purgarClientes(o: OpcionesPurgarClientes): Promise<Resulta
     }
   };
 
-  /** Borra los 3 prefijos del cliente sin transacción abierta; un prefijo que falla no impide intentar los demás. */
+  /** Borra los 4 prefijos del cliente sin transacción abierta; un prefijo que falla no impide intentar los demás. */
   const borrarPrefijos = async (tenantId: string, clienteId: string): Promise<{ objetos: number; completo: boolean }> => {
     let objetos = 0;
     let completo = true;
@@ -152,7 +152,7 @@ export async function purgarClientes(o: OpcionesPurgarClientes): Promise<Resulta
     return { objetos, completo };
   };
 
-  /** Borra los 3 prefijos (sin transacción abierta) y, solo si todos terminan, marca el storage como purgado. */
+  /** Borra los 4 prefijos (sin transacción abierta) y, solo si todos terminan, marca el storage como purgado. */
   const purgarStorage = async (tenantId: string, clienteId: string): Promise<void> => {
     const { objetos, completo } = await borrarPrefijos(tenantId, clienteId);
     r.objetos += objetos;

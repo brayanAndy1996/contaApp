@@ -10,6 +10,7 @@
 import { aplicarComplemento, hashContenido, type ContappDb, type FuentePropuesta } from "@contapp/db";
 import { planificarComplemento } from "@contapp/domain";
 import { SIRE_PROPUESTA_DESCARGAR } from "@contapp/queue";
+import { TOPE_FILAS_IMPORTACION } from "@contapp/sire-archivo";
 import type { SireApiClient } from "@contapp/sunat";
 import type { ContextoProcesador } from "../ejecutor.js";
 import type { RedisEncolado } from "../encolar-xml.js";
@@ -21,8 +22,8 @@ import type { PersistidoresLibro, PersistidorLibro } from "../persistidores/tipo
 // El hash vive en `packages/db`: la importación del backend lo calcula igual.
 export { hashContenido };
 
-/** Tope de filas RECIBIDAS en una descarga (P-9, D10, D19); no limita las filas vivas del periodo. */
-export const TOPE_FILAS = 20_000;
+/** Tope de filas RECIBIDAS en una descarga (P-9, D10, D19); no limita las filas vivas del periodo. Es el mismo de la importación (R-3). */
+export const TOPE_FILAS = TOPE_FILAS_IMPORTACION;
 /** Claves que lista el `resultado` (la lista completa queda en `propuesta_diferencia`). */
 export const TOPE_CLAVES_RESULTADO = 40;
 
