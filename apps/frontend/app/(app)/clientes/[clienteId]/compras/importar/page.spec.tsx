@@ -314,6 +314,7 @@ describe("/clientes/:id/compras/importar · importar el archivo real del SIRE (0
       [422, { codigo: "filas_con_errores" }, M.filasConErrores],
       [400, { codigo: "archivo_invalido" }, M.archivoInvalido],
       [413, { codigo: "archivo_demasiado_grande" }, M.archivoGrande],
+      [422, { codigo: "propuesta_demasiado_grande" }, M.propuestaGrande],
       [403, { codigo: "permiso_denegado" }, MENSAJES_ACCESO.sinPermiso],
       [500, {}, MENSAJES_ACCESO.errorGeneral],
     ])("%i %j: mensaje en un alert, sin vista previa ni confirmar", async (status, cuerpo, mensaje) => {

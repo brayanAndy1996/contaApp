@@ -36,8 +36,9 @@ export const MENSAJES_IMPORTAR_COMPRAS = {
   // 202 { trabajoId }: la importación corre en segundo plano.
   enCola: "La importación quedó en cola. Cuando termine verás las compras del periodo.",
   verCompras: "Ver compras del periodo",
-  archivoInvalido: "El archivo no es válido. Usa el .txt o el .zip que baja del portal SIRE.",
+  archivoInvalido: "El archivo no es válido. Usa el TXT o el ZIP tal como lo descargaste del portal SIRE (en desarrollo también sirve el .xlsx o .csv del formato de ContApp).",
   archivoGrande: "El archivo supera el tamaño permitido.",
+  propuestaGrande: "La propuesta supera las 20.000 filas permitidas.",
 } as const;
 
 export type MotivoFilaCompraImportada = keyof typeof MENSAJES_IMPORTAR_COMPRAS.motivos;

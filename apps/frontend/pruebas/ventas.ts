@@ -156,9 +156,9 @@ export const MENSAJES_VENTAS = {
   corregirFilas:
     "Corrige las filas con error: si alguna falla no se guarda nada.",
   layoutNoOficial:
-    "La importación no está disponible: el diseño de columnas es provisional y no oficial.",
+    "Este formato solo existe para pruebas. Importa el archivo que descargaste del portal SIRE.",
   archivoInvalido:
-    "El archivo no es válido. Usa un .xlsx, .csv o .txt con el layout provisional.",
+    "El archivo no es válido. Usa el TXT o el ZIP tal como lo descargaste del portal SIRE (en desarrollo también sirve el .xlsx o .csv del formato de ContApp).",
   archivoGrande: "El archivo supera el tamaño permitido.",
   propuestaGrande: "La propuesta supera las 20.000 filas permitidas.",
   // Motivos de fila de la vista previa (códigos cerrados de `validarFilaVenta`).

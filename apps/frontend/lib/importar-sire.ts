@@ -13,6 +13,16 @@ export const MENSAJES_ARCHIVO_SIRE = {
     "El archivo trae importes en columnas que ContApp aún no maneja (exportaciones, IVAP, descuentos u operaciones gratuitas). No se importó nada.",
   // 422 filas_con_errores desde el lector del archivo real (monto, fecha o moneda ilegibles).
   filasConErrores: "El archivo tiene filas que no se pueden leer. No se importó nada.",
+  // 400 archivo_invalido: ni TXT/ZIP del SIRE ni formato de ContApp (solo en desarrollo).
+  archivoInvalido:
+    "El archivo no es válido. Usa el TXT o el ZIP tal como lo descargaste del portal SIRE (en desarrollo también sirve el .xlsx o .csv del formato de ContApp).",
+  // 422 layout_no_oficial: el formato de ContApp está bloqueado en producción.
+  layoutNoOficial:
+    "Este formato solo existe para pruebas. Importa el archivo que descargaste del portal SIRE.",
+  // 413 archivo_demasiado_grande.
+  archivoGrande: "El archivo supera el tamaño permitido.",
+  // 422 propuesta_demasiado_grande.
+  propuestaGrande: "La propuesta supera las 20.000 filas permitidas.",
 } as const;
 
 /** Mensaje de un código propio del archivo real, o `null` si el código no es de este grupo. */
@@ -24,5 +34,11 @@ export function mensajeDeArchivoSire(status: number, datos: unknown): string | n
     return MENSAJES_ARCHIVO_SIRE.columnaSinEquivalente;
   }
   if (status === 422 && codigo === "filas_con_errores") return MENSAJES_ARCHIVO_SIRE.filasConErrores;
+  if (status === 400 && codigo === "archivo_invalido") return MENSAJES_ARCHIVO_SIRE.archivoInvalido;
+  if (status === 422 && codigo === "layout_no_oficial") return MENSAJES_ARCHIVO_SIRE.layoutNoOficial;
+  if (status === 413) return MENSAJES_ARCHIVO_SIRE.archivoGrande;
+  if (status === 422 && codigo === "propuesta_demasiado_grande") {
+    return MENSAJES_ARCHIVO_SIRE.propuestaGrande;
+  }
   return null;
 }

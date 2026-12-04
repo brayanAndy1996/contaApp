@@ -983,8 +983,6 @@ export const MENSAJES_IMPORTAR_COMPRAS = {
   // 202 { trabajoId }: la importación corre en segundo plano.
   enCola: "La importación quedó en cola. Cuando termine verás las compras del periodo.",
   verCompras: "Ver compras del periodo",
-  archivoInvalido: "El archivo no es válido. Usa el .txt o el .zip que baja del portal SIRE.",
-  archivoGrande: "El archivo supera el tamaño permitido.",
 } as const;
 
 /** Fila de la vista previa: solo número, estado y códigos de motivo; nunca el contenido del archivo. */
@@ -1035,10 +1033,6 @@ const esquemaVistaPreviaImportacion: Esquema<VistaPreviaImportacionCompras> = {
 export function mensajeDeErrorImportacionCompras(error: ErrorCompras): string {
   const delArchivo = mensajeDeArchivoSire(error.status, { codigo: error.codigo });
   if (delArchivo !== null) return delArchivo;
-  if (error.status === 413) return MENSAJES_IMPORTAR_COMPRAS.archivoGrande;
-  if (error.status === 400 && error.codigo === "archivo_invalido") {
-    return MENSAJES_IMPORTAR_COMPRAS.archivoInvalido;
-  }
   return error.mensaje;
 }
 

@@ -159,14 +159,8 @@ export const MENSAJES_VENTAS = {
   errorQuitar: "No se pudo quitar la venta.",
   corregirFilas:
     "Corrige las filas con error: si alguna falla no se guarda nada.",
-  layoutNoOficial:
-    "La importación no está disponible: el diseño de columnas es provisional y no oficial.",
-  archivoInvalido:
-    "El archivo no es válido. Usa un .xlsx, .csv o .txt con el layout provisional.",
-  archivoGrande: "El archivo supera el tamaño permitido.",
   // Spec 044: errores del archivo real del SIRE (.txt o .zip).
   ...MENSAJES_ARCHIVO_SIRE,
-  propuestaGrande: "La propuesta supera las 20.000 filas permitidas.",
   filasOcultas: (n: number) =>
     `Se omiten ${n} filas válidas de la lista; las filas con error se muestran todas.`,
   // Códigos cerrados de `MOTIVOS_FILA_VENTA` (shared); el texto nunca incluye el contenido de la celda.
@@ -270,19 +264,11 @@ export function mensajeDeErrorImportacionVentas(
   const codigo = codigoDe(datos);
   const delArchivo = mensajeDeArchivoSire(status, datos);
   if (delArchivo !== null) return delArchivo;
-  if (status === 413) return MENSAJES_VENTAS.archivoGrande;
   if (status === 403) {
     return codigo === "periodo_revisado"
       ? MENSAJES_VENTAS.errores.periodo_revisado!
       : MENSAJES.sinPermiso;
   }
-  if (status === 422) {
-    if (codigo === "layout_no_oficial") return MENSAJES_VENTAS.layoutNoOficial;
-    if (codigo === "propuesta_demasiado_grande")
-      return MENSAJES_VENTAS.propuestaGrande;
-  }
-  if (status === 400 && codigo === "archivo_invalido")
-    return MENSAJES_VENTAS.archivoInvalido;
   if (status === 409 && codigo === "cliente_archivado")
     return MENSAJES_VENTAS.clienteArchivado;
   if (status === 409 && codigo === "periodo_generado")
