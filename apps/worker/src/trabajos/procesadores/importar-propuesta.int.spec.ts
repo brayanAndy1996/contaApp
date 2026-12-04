@@ -55,6 +55,12 @@ vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 
 const TIPO = "sire.propuesta.importar";
 const TXT = new Uint8Array(leerFixture("compras-propuesta-202610.txt"));
+
+/** El encabezado del fixture y `n` filas (cicla las del fixture) separadas por `sep`. */
+function conFilas(n: number, sep: string): Uint8Array {
+  const [enc, ...datos] = Buffer.from(TXT).toString("utf8").replace("\uFEFF", "").split("\n").map((l) => l.replace(/\r$/, "")).filter((l) => l !== "");
+  return new Uint8Array(Buffer.from(enc + "\n" + Array.from({ length: n }, (_, i) => datos[i % datos.length]).join(sep) + sep, "utf8"));
+}
 const FILAS = filasDeDatos(TXT);
 const PROVEEDORES = ["PRUEBA PROVEEDOR", "20700000011", "20700000045"];
 
@@ -330,6 +336,9 @@ describe("CA-8 · el objeto temporal se borra al terminar y al fallar", () => {
     ["vacío", new Uint8Array(0), "archivo_invalido"],
     ["monto ilegible", conCelda(TXT, 2, "BI Gravado DG", "12,5x"), "fila_invalida"],
     ["columna sin equivalente con monto", conCelda(TXT, 2, "IMB", "5.00"), "columna_sin_equivalente"],
+    // H-044-2-1: el mismo tope que el backend (filas y celdas) antes de `leerTxt`.
+    ["20.001 filas", conFilas(20_001, "\n"), "propuesta_demasiado_grande"],
+    ["25.000 filas separadas solo por `\r` (una línea con más celdas que el tope)", conFilas(25_000, "\r"), "propuesta_demasiado_grande"],
   ];
 
   it.each(INVALIDOS)("archivo con %s: el trabajo falla (datos, sin reintento), no escribe nada y borra el objeto", async (_n, bytes, detalle) => {

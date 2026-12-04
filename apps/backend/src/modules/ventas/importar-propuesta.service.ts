@@ -186,7 +186,9 @@ function aFilaTabla(f: FilaVentaSire, n: number): FilaTabla<string> {
 function leerArchivoReal(cuerpo: Uint8Array, esperado: { ruc: string; periodo: string }): FilaEvaluada[] {
   try {
     const txt = esZip(cuerpo) ? extraerTxtDeZip(cuerpo) : cuerpo;
-    // H-044-1-1: el tope se mira sobre los bytes, antes de decodificar, partir en celdas y mapear cientos de miles de filas.
+    // H-044-2-2: un TXT del SIRE en UTF-16 sin BOM es UTF-8 válido (NUL entre letras): se rechaza por su codificación, como latin1.
+    if (esSireEnOtraCodificacion(txt)) throw new VentasError("archivo_invalido");
+    // H-044-1-1, H-044-2-1: el tope (filas y celdas) se mira sobre los bytes, antes de decodificar, partir en celdas y mapear.
     if (superaFilasTxt(txt, LIMITES_VENTAS.maxFilas)) throw new VentasError("propuesta_demasiado_grande");
     return mapearVentas(leerTxt(txt), esperado).map((f, i) => evaluar(aFilaTabla(f, i + 2)));
   } catch (e) {

@@ -16,6 +16,7 @@ import {
   extraerTxtDeZip,
   leerTxt,
   mapearCompras,
+  superaFilasTxt,
   type FilaPropuestaSire,
 } from "@contapp/sire-archivo";
 import { ArchivoNoEncontradoError, importacionDelCliente, type StorageProvider } from "@contapp/storage";
@@ -24,7 +25,7 @@ import type { ContextoProcesador } from "../ejecutor.js";
 import { ErrorPropuesta, type DetalleErrorPropuesta } from "../persistidores/errores.js";
 import { PERSISTIDORES } from "../persistidores/index.js";
 import type { PersistidoresLibro } from "../persistidores/tipos.js";
-import { persistirPropuesta, type DepsDescargarPropuesta, type ResultadoDescarga } from "./descargar-propuesta.js";
+import { persistirPropuesta, TOPE_FILAS, type DepsDescargarPropuesta, type ResultadoDescarga } from "./descargar-propuesta.js";
 
 export interface DepsImportarPropuesta extends Pick<DepsDescargarPropuesta, "db" | "redis" | "prefijo" | "logger"> {
   /** Donde el backend dejó el archivo (`importaciones/{tenant}/{cliente}/{uuid}`). */
@@ -90,6 +91,8 @@ function filasDelArchivo(bytes: Uint8Array, esperado: { ruc: string; periodo: st
     if ((formato === "zip-sire" ? detectarFormato(txt) : formato) !== "sire-compras") {
       throw new ErrorPropuesta("archivo_invalido");
     }
+    // H-044-2-1: el mismo tope (filas y celdas) que el backend, sobre los bytes y antes de que `leerTxt` parta el archivo en celdas.
+    if (superaFilasTxt(txt, TOPE_FILAS)) throw new ErrorPropuesta("propuesta_demasiado_grande");
     return mapearCompras(leerTxt(txt), esperado);
   } catch (e) {
     throw traducir(e);

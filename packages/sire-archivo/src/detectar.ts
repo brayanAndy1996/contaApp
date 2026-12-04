@@ -68,17 +68,36 @@ function nombresDelZip(bytes: Uint8Array): string[] | undefined {
 const esBom = (b: Uint8Array): boolean => b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf;
 
 /**
- * Spec 044 (H-044-1-5): ¿es un TXT del SIRE en otra codificación (p. ej. latin1)? `true` si NO es UTF-8 válido y su encabezado,
- * leído como windows-1252, es el de un TXT del SIRE. Así quien recibe el archivo lo rechaza por su codificación (`leerTxt` →
- * `codificacion`) en vez de tratarlo como otro formato. Nunca lanza; no cambia `detectarFormato`, que sigue diciendo `texto`.
+ * Spec 044 (H-044-1-5, H-044-2-2): ¿es un TXT del SIRE en otra codificación? `true` si su encabezado es el de un TXT del SIRE
+ * leído como UTF-16 (LE o BE, con o sin BOM: el «Unicode» del Bloc de notas; sin BOM puede ser UTF-8 válido, con NUL entre letras)
+ * o, si NO es UTF-8 válido, leído como windows-1252 (latin1). Así quien recibe el archivo lo rechaza por su codificación
+ * (`archivo_invalido`) en vez de tratarlo como otro formato. Nunca lanza; no cambia `detectarFormato`, que sigue diciendo `texto`.
  */
 export function esSireEnOtraCodificacion(bytes: Uint8Array): boolean {
+  if (esZipCrudo(bytes)) return false;
+  if (decodificadoresUtf16.some((deco) => esSireUtf16(bytes, deco))) return true;
   // windows-1252 decodifica cualquier byte: no lanza.
-  if (esZipCrudo(bytes) || isUtf8(bytes)) return false;
+  if (isUtf8(bytes)) return false;
   return detectarTexto(bytes, decodificadorLatin1) !== "texto";
 }
 
 const decodificadorLatin1 = new TextDecoder("latin1");
+// Sin `fatal`: un par suelto sale como U+FFFD y no lanza; el BOM de su orden de bytes se quita.
+const decodificadoresUtf16 = [new TextDecoder("utf-16le"), new TextDecoder("utf-16be")];
+
+/** El encabezado (la primera línea con contenido, entera dentro de 2 × MAX_ENCABEZADO bytes) leído como UTF-16 es del SIRE. */
+function esSireUtf16(bytes: Uint8Array, deco: TextDecoder): boolean {
+  const largo = Math.min(bytes.length, 2 * MAX_ENCABEZADO) & ~1;
+  const texto = deco.decode(bytes.subarray(0, largo));
+  for (let desde = 0; ; ) {
+    const salto = texto.indexOf("\n", desde);
+    if (salto < 0 && largo < bytes.length) return false;
+    const linea = texto.slice(desde, salto < 0 ? texto.length : salto).replace(/\r$/u, "");
+    if (linea !== "") return detectarEncabezado(linea) !== "texto";
+    if (salto < 0) return false;
+    desde = salto + 1;
+  }
+}
 const esZipCrudo = (b: Uint8Array): boolean => b.length >= 2 && b[0] === 0x50 && b[1] === 0x4b;
 
 function detectarTexto(bytes: Uint8Array, deco: TextDecoder = decodificador): FormatoArchivoSire {

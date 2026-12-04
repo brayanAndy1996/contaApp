@@ -58,3 +58,20 @@ describe("detectarFormato con un directorio central roto (no lanza)", () => {
     expect(detectarFormato(nombreLargo.bytes)).toBe("texto");
   });
 });
+
+describe("esSireEnOtraCodificacion · UTF-16 (H-044-2-2)", () => {
+  const enc = "RUC|Tipo CP/Doc.|Serie del CDP\n20700000002|01|F001\n";
+  const le = Buffer.from(enc, "utf16le");
+  it("UTF-16BE sin BOM y con líneas vacías antes del encabezado: true", () => {
+    expect(esSireEnOtraCodificacion(new Uint8Array(Buffer.from(le).swap16()))).toBe(true);
+    expect(esSireEnOtraCodificacion(new Uint8Array(Buffer.from("\r\n\n" + enc, "utf16le")))).toBe(true);
+  });
+  it("UTF-16 sin encabezado del SIRE, con solo líneas vacías o con el encabezado fuera de la ventana: false", () => {
+    expect(esSireEnOtraCodificacion(new Uint8Array(Buffer.from("a|b\n1|2\n", "utf16le")))).toBe(false);
+    expect(esSireEnOtraCodificacion(new Uint8Array(Buffer.from("\n\r\n", "utf16le")))).toBe(false);
+    expect(esSireEnOtraCodificacion(new Uint8Array(Buffer.from("x".repeat(70 * 1024) + enc, "utf16le")))).toBe(false);
+  });
+  it("el TXT del SIRE en UTF-8 no es «otra codificación»", () => {
+    expect(esSireEnOtraCodificacion(new Uint8Array(Buffer.from(enc, "utf8")))).toBe(false);
+  });
+});

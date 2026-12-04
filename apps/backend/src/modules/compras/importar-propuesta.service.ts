@@ -4,6 +4,7 @@ import { auditarImportacionCompras, leerClienteDto, leerEstadoPeriodo, type Alca
 import { puedeEscribir } from "@contapp/domain";
 import {
   detectarFormato,
+  esSireEnOtraCodificacion,
   ErrorDatosSire,
   ErrorPortalSire,
   extraerTxtDeZip,
@@ -60,7 +61,9 @@ function leerArchivo(cuerpo: unknown, esperado: { ruc: string; periodo: string }
     const formato = detectarFormato(cuerpo);
     if (formato !== "zip-sire" && formato !== "sire-compras" && formato !== "sire-ventas") throw new ComprasError("archivo_invalido");
     const txt = formato === "zip-sire" ? extraerTxtDeZip(cuerpo) : cuerpo;
-    // H-044-1-1: el tope se mira sobre los bytes, antes de decodificar, partir en celdas y mapear cientos de miles de filas.
+    // H-044-2-2: el TXT del ZIP en UTF-16 (sin BOM es UTF-8 válido) o latin1 se rechaza por su codificación.
+    if (esSireEnOtraCodificacion(txt)) throw new ComprasError("archivo_invalido");
+    // H-044-1-1, H-044-2-1: el tope (filas y celdas) se mira sobre los bytes, antes de decodificar, partir en celdas y mapear.
     if (superaFilasTxt(txt, TOPE_FILAS)) throw new ComprasError("propuesta_demasiado_grande");
     return mapearCompras(leerTxt(txt), esperado);
   } catch (e) {
