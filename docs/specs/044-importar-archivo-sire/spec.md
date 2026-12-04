@@ -27,16 +27,16 @@ Esta spec permite importar ese archivo real en ventas y en compras, sin credenci
 - Cambiar la descarga por API de la 041.
 
 ## Criterios de aceptación
-- [ ] CA-1: El archivo real de ventas de `fixtures/sire/http` (TXT, y el mismo dentro de un ZIP) muestra en la vista previa el mismo número de filas válidas y los mismos montos que la descarga de la 041 con ese archivo. Al confirmar se guarda como «importacion».
-- [ ] CA-2: Lo mismo en compras. El trabajo `sire.propuesta.importar` deja las compras con las mismas alertas y sugerencias (R-ISC, R-MIX, R-NEW, R-GP…) que la descarga del mismo contenido, y encola la obtención de XML.
-- [ ] CA-3: Un archivo con otro RUC, otro periodo, una columna faltante o un encabezado de otro libro se rechaza entero, con un mensaje claro y sin guardar nada. Las columnas en otro orden se aceptan, porque se leen por nombre (como en la 041).
-- [ ] CA-4: Con `NODE_ENV=production` el formato real se acepta y el provisional responde `layout_no_oficial`.
-- [ ] CA-5: Un ZIP que supera los topes de A6, con más entradas de las permitidas, malformado o con un TXT que no es UTF-8, se rechaza sin agotar la memoria del proceso.
-- [ ] CA-6: Una fila con monto en una columna sin equivalente (exportación, IVAP…) se trata como en la descarga de la 041 (P-7), con un mensaje que lo explica.
-- [ ] CA-7: Permisos y aislamiento como en la descarga: sin `sire.descargar` → 403; un cliente de otro estudio o no asignado → 404; periodo `generado` → 409.
-- [ ] CA-8: El archivo temporal de compras se borra al terminar el trabajo, al fallar y al eliminar el cliente (037). Nunca va a logs, a la auditoría ni a la respuesta.
-- [ ] CA-9: Las pruebas de la 041 siguen en verde después de mover el lector, y la regla de arquitectura «el backend no importa `packages/sunat`» sigue activa.
-- [ ] Casos reales aplicables: notas de crédito negativas, factura en USD con tipo de cambio y boletas sin documento, con los fixtures sintéticos de la 041.
+- [x] CA-1: El archivo real de ventas de `fixtures/sire/http` (TXT, y el mismo dentro de un ZIP) muestra en la vista previa el mismo número de filas válidas y los mismos montos que la descarga de la 041 con ese archivo. Al confirmar se guarda como «importacion».
+- [x] CA-2: Lo mismo en compras. El trabajo `sire.propuesta.importar` deja las compras con las mismas alertas y sugerencias (R-ISC, R-MIX, R-NEW, R-GP…) que la descarga del mismo contenido, y encola la obtención de XML.
+- [x] CA-3: Un archivo con otro RUC, otro periodo, una columna faltante o un encabezado de otro libro se rechaza entero, con un mensaje claro y sin guardar nada. Las columnas en otro orden se aceptan, porque se leen por nombre (como en la 041).
+- [x] CA-4: Con `NODE_ENV=production` el formato real se acepta y el provisional responde `layout_no_oficial`.
+- [x] CA-5: Un ZIP que supera los topes de A6, con más entradas de las permitidas, malformado o con un TXT que no es UTF-8, se rechaza sin agotar la memoria del proceso.
+- [x] CA-6: Una fila con monto en una columna sin equivalente (exportación, IVAP…) se trata como en la descarga de la 041 (P-7), con un mensaje que lo explica.
+- [x] CA-7: Permisos y aislamiento como en la descarga: sin `sire.descargar` → 403; un cliente de otro estudio o no asignado → 404; periodo `generado` → 409.
+- [x] CA-8: El archivo temporal de compras se borra al terminar el trabajo, al fallar y al eliminar el cliente (037). Nunca va a logs, a la auditoría ni a la respuesta.
+- [x] CA-9: Las pruebas de la 041 siguen en verde después de mover el lector, y la regla de arquitectura «el backend no importa `packages/sunat`» sigue activa.
+- [x] Casos reales aplicables: notas de crédito negativas, factura en USD con tipo de cambio y boletas sin documento, con los fixtures sintéticos de la 041.
 
 ## Dependencias
 - Specs: 041 (lector y fixtures), 013 (importación de ventas), 014 (persistidor de compras), 008 (cola), 037 (purga del almacenamiento).
