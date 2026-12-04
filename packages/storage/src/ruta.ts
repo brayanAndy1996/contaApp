@@ -69,3 +69,16 @@ export function rutaImportacion(tenantId: string, clienteId: string, id: string)
   }
   return `importaciones/${tenantId}/${clienteId}/${id}`;
 }
+
+const RE_IMPORTACION = new RegExp(`^importaciones/(${UUID})/(${UUID})/${UUID}$`);
+
+/**
+ * La ruta de `importaciones/` de un trabajo si `objeto` cumple la gramática y es del estudio y del cliente dados (044, CA-8);
+ * si no, `null`. Así quien borra el archivo de un trabajo nunca toca uno de otro cliente aunque el parámetro venga forjado.
+ */
+export function importacionDelCliente(objeto: unknown, tenantId: string, clienteId: string): string | null {
+  if (typeof objeto !== "string" || typeof tenantId !== "string" || typeof clienteId !== "string") return null;
+  const m = RE_IMPORTACION.exec(objeto);
+  if (m === null) return null;
+  return m[1] === tenantId.toLowerCase() && m[2] === clienteId.toLowerCase() ? objeto : null;
+}

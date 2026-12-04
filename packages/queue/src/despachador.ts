@@ -60,6 +60,11 @@ export interface OpcionesDespachador {
   reloj: Reloj;
   prefijo?: string;
   agregarACola: AgregarACola;
+  /**
+   * Tras el commit, por cada trabajo que el despachador termina sin ejecutarlo (`cancelado` por acceso o credencial, `error` por tipo
+   * desconocido). Spec 044: el worker borra ahí el archivo temporal de `sire.propuesta.importar`. Su fallo no cambia nada.
+   */
+  alDescartar?: (fila: TrabajoFila) => Promise<void>;
 }
 
 interface Descartado {
@@ -88,6 +93,7 @@ export class Despachador {
   private readonly prefijo: string;
   private readonly k: ClavesCola;
   private readonly agregarACola: AgregarACola;
+  private readonly alDescartar: ((fila: TrabajoFila) => Promise<void>) | undefined;
   private readonly config: CacheConfig;
   /** Identidad de este despachador para el liderazgo. */
   private readonly id = randomUUID();
@@ -100,6 +106,7 @@ export class Despachador {
     this.prefijo = o.prefijo ?? PREFIJO_POR_DEFECTO;
     this.k = crearClaves(this.prefijo);
     this.agregarACola = o.agregarACola;
+    this.alDescartar = o.alDescartar;
     this.config = new CacheConfig(o.db, o.reloj);
   }
 
@@ -411,6 +418,13 @@ export class Despachador {
         }),
         { prefijo: this.prefijo },
       );
+      if (this.alDescartar !== undefined) {
+        try {
+          await this.alDescartar(d.fila);
+        } catch {
+          registrarFallo("despachador: fallo al limpiar un trabajo descartado");
+        }
+      }
     }
     const f = a.despachado;
     if (f === null) return false; // ventana agotada: el puntero no se mueve (D21 (5))

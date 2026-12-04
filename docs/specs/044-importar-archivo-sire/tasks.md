@@ -7,7 +7,7 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | T1 | Mover el lector de la 041 a `packages/sire-archivo` y reexportarlo desde `sunat` | backend | sonnet | spec aprobada | — | — | [x] |
 | T2 | Pruebas en rojo: `detectarFormato`, ventas en formato real, compras (HTTP, trabajo y pantalla) | tester | sonnet | T1 | ✓ | — | [ ] |
 | T3 | Ventas: formato real, RUC y periodo esperados, gate solo para el provisional | backend | sonnet | T2 | ✓ | — | [x] |
-| T4 | Compras: rutas, almacenamiento temporal, trabajo `sire.propuesta.importar` y purga de la 037 | backend | opus | T2 ∥ T3 | ✓ | — | [~] |
+| T4 | Compras: rutas, almacenamiento temporal, trabajo `sire.propuesta.importar` y purga de la 037 | backend | opus | T2 ∥ T3 | ✓ | — | [x] |
 | T5 | Pantalla de compras, `.zip` en ventas, mensajes y enlace «Importar propuesta» | frontend | sonnet | T2 ∥ T4 | ✓ | — | [x] |
 | T6 | Ronda adversarial (1 ronda; la 2.ª solo con hallazgos de severidad media o alta) | adversario | opus | T3, T4, T5 | — | ✓ | [ ] |
 | T7 | Corregir hallazgos | backend (+frontend) | opus (sonnet) | T6 | — | — | [ ] |
@@ -16,7 +16,7 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | T10 | Cierre: `tasks.md`, `cierre.md` y `ESTADO.md` | devops | haiku | T9 | — | — | [ ] |
 
 Escalamientos:
-- T4 (2026-12-03): la auditoría `compras.propuesta_importada` que pide la prueba A7 necesita una migración (acción en el CHECK de `auditoria` y una función SECURITY DEFINER acotada, como `venta_cruce_auditar_solicitud`) y actualizar los inventarios exactos `packages/shared/src/auditoria/acciones.spec.ts` (70 acciones) y `tests/aislamiento/escalada.adv.spec.ts` (funciones de `public`), este último adversarial. Pendiente de decisión del arquitecto. Tampoco hay aún caducidad de 24 h del área `importaciones` (P-8): solo borrado por el trabajo y la purga de la 037.
+- T4 (2026-12-03): la auditoría `compras.propuesta_importada` que pide la prueba A7 necesita una migración (acción en el CHECK de `auditoria` y una función SECURITY DEFINER acotada, como `venta_cruce_auditar_solicitud`) y actualizar los inventarios exactos `packages/shared/src/auditoria/acciones.spec.ts` (70 acciones) y `tests/aislamiento/escalada.adv.spec.ts` (funciones de `public`), este último adversarial. Resuelto (usuario 2026-12-03): migración 0098 con `compras_importacion_auditar` y los dos inventarios actualizados. P-8 sin caducidad de 24 h: el archivo se borra también al cancelar el trabajo (desde «Trabajos» o por el despachador). La vista previa aplica la validación del persistidor (`validarFilaCompraSire`, movida a `sire-archivo`).
 
 ## T1 · Mover el lector
 - **Contexto**: `plan.md#archivos`, `packages/sunat/src/http/txt/`, `packages/sunat/src/http/zip-seguro.ts`, `eslint.config.mjs` (reglas de arquitectura).

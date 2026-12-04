@@ -1,4 +1,5 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
+import { importacionDelCliente, type StorageProvider } from "@contapp/storage";
 import {
   clienteVisible,
   leerTrabajo,
@@ -33,6 +34,7 @@ import { efectivoDe } from "../acceso/efectivo.js";
 import { AccesoError } from "../acceso/errores.js";
 import { esUuid } from "../clientes/contexto.js";
 import { TrabajosError } from "./errores.js";
+import { STORAGE } from "../storage/storage.module.js";
 import { RedisTrabajos } from "./redis.js";
 
 /** Rol y alcance del usuario en el estudio de la sesión, leídos en cada petición (D3 de 005, sin caché). */
@@ -136,6 +138,8 @@ export class TrabajosService {
   constructor(
     @Inject(DB) private readonly db: Pick<ContappDb, "withTenant">,
     @Inject(RedisTrabajos) private readonly redis: RedisTrabajos,
+    // 044: para borrar el archivo temporal de un `sire.propuesta.importar` cancelado (opcional: los dobles de pruebas no lo pasan).
+    @Optional() @Inject(STORAGE) private readonly storage?: Pick<StorageProvider, "eliminar">,
   ) {}
 
   /** Últimos 100 visibles, `creado_en DESC`, con la posición en la cola del estudio para los `en_cola`. */
@@ -180,7 +184,7 @@ export class TrabajosService {
   ): Promise<TrabajoVista> {
     if (!esUuid(trabajoId)) throw new AccesoError("no_encontrado");
     const ctx = contextoSesion(sesion);
-    const vista = await this.db.withTenant(ctx, async (tx) => {
+    const resultado = await this.db.withTenant(ctx, async (tx) => {
       const actor = await actorDe(tx, sesion.usuarioId);
       if (actor === null) throw new AccesoError("estudio_requerido");
       const fila = await leerTrabajo(tx, trabajoId);
@@ -200,8 +204,10 @@ export class TrabajosService {
         }));
       if (!gano) throw new TrabajosError("trabajo_iniciado");
       const cancelada = await leerTrabajo(tx, trabajoId);
-      return vistaDe(cancelada as TrabajoFila);
+      return { vista: vistaDe(cancelada as TrabajoFila), fila };
     });
+    await this.borrarImportacion(resultado.fila);
+    const vista = resultado.vista;
     const redis = this.redis.publicador();
     if (redis !== null) {
       await publicarEvento(redis, ctx.tenantId, vista, {
@@ -209,5 +215,16 @@ export class TrabajosService {
       });
     }
     return vista;
+  }
+
+  /**
+   * Spec 044 (CA-8, en lugar de la caducidad de 24 h): tras el commit, un `sire.propuesta.importar` cancelado borra su archivo temporal
+   * (solo una ruta de `importaciones/` del mismo estudio y cliente). Un fallo del storage no cambia la cancelación.
+   */
+  private async borrarImportacion(fila: TrabajoFila): Promise<void> {
+    if (this.storage === undefined || fila.tipo !== "sire.propuesta.importar") return;
+    const objeto = (fila.parametros as { objeto?: unknown } | null)?.objeto;
+    const ruta = importacionDelCliente(objeto, fila.tenantId, fila.clienteId);
+    if (ruta !== null) await this.storage.eliminar(ruta).catch(() => undefined);
   }
 }

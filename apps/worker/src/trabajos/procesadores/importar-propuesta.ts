@@ -16,7 +16,7 @@ import {
   mapearCompras,
   type FilaPropuestaSire,
 } from "@contapp/sire-archivo";
-import { ArchivoNoEncontradoError, type StorageProvider } from "@contapp/storage";
+import { ArchivoNoEncontradoError, importacionDelCliente, type StorageProvider } from "@contapp/storage";
 import type { ContextoProcesador } from "../ejecutor.js";
 import { ErrorPropuesta, type DetalleErrorPropuesta } from "../persistidores/errores.js";
 import { PERSISTIDORES } from "../persistidores/index.js";
@@ -37,9 +37,30 @@ function leerParametros(p: unknown) {
 }
 
 /** El objeto es del estudio y del cliente del trabajo (la gramática ya la validó el catálogo). */
-function esDelTrabajo(objeto: string, tenantId: string, clienteId: string): boolean {
-  const [, tenant, cliente] = objeto.split("/");
-  return tenant === tenantId.toLowerCase() && cliente === clienteId.toLowerCase();
+const esDelTrabajo = (objeto: string, tenantId: string, clienteId: string): boolean =>
+  importacionDelCliente(objeto, tenantId, clienteId) !== null;
+
+/** Lo que el despachador sabe de un trabajo que termina sin ejecutarse. */
+interface TrabajoDescartado {
+  tipo: string;
+  tenantId: string;
+  clienteId: string | null;
+  parametros: unknown;
+}
+
+/**
+ * CA-8 (decisión del usuario 2026-12-03, en lugar de la caducidad de 24 h): un `sire.propuesta.importar` que el despachador cancela
+ * antes de correr (acceso retirado) borra su archivo temporal. Solo ese tipo y solo una ruta del mismo estudio y cliente.
+ */
+export function borrarImportacionDescartada(
+  storage: Pick<StorageProvider, "eliminar">,
+): (fila: TrabajoDescartado) => Promise<void> {
+  return async (fila) => {
+    if (fila.tipo !== SIRE_PROPUESTA_IMPORTAR.tipo || fila.clienteId === null) return;
+    const objeto = (fila.parametros as { objeto?: unknown } | null)?.objeto;
+    const ruta = importacionDelCliente(objeto, fila.tenantId, fila.clienteId);
+    if (ruta !== null) await storage.eliminar(ruta);
+  };
 }
 
 /** Errores del lector del archivo -> `detalle` de la importación (mismos criterios que el backend al validar). */

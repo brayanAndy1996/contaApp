@@ -52,7 +52,7 @@ import { authPurgar } from "./procesadores/auth-purgar.js";
 import { consultarRuc } from "./procesadores/consultar-ruc.js";
 import { cruzarEmitidosSol } from "./procesadores/cruzar-emitidos.js";
 import { descargarPropuesta } from "./procesadores/descargar-propuesta.js";
-import { importarPropuesta } from "./procesadores/importar-propuesta.js";
+import { borrarImportacionDescartada, importarPropuesta } from "./procesadores/importar-propuesta.js";
 import { enviarCorreo } from "./procesadores/enviar-correo.js";
 import { generarArchivo } from "./procesadores/generar-archivo.js";
 import { importarHistorial } from "./procesadores/importar-historial.js";
@@ -419,6 +419,8 @@ export async function iniciarTrabajos(
     reloj,
     prefijo,
     agregarACola: (...a) => colas.agregarACola(...a),
+    // 044 (CA-8): un `sire.propuesta.importar` cancelado antes de correr no deja su archivo temporal.
+    alDescartar: borrarImportacionDescartada(storage),
   });
   const reconciliador = new Reconciliador({
     db,

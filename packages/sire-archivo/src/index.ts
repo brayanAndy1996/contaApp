@@ -16,3 +16,5 @@ export {
   TOPE_ZIP_DESCOMPRIMIDO_TOTAL,
   extraerTxtDeZip,
 } from "./zip-seguro.js";
+// Spec 044: validación de una fila de compras del SIRE, la del persistidor del worker y la vista previa de «Importar propuesta».
+export { validarFilaCompraSire, type ColumnaMontoSire, type FilaCompraSireValida } from "./fila-compras.js";

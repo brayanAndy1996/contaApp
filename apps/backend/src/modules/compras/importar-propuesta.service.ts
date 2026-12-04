@@ -9,6 +9,7 @@ import {
   extraerTxtDeZip,
   leerTxt,
   mapearCompras,
+  validarFilaCompraSire,
   type FilaPropuestaSire,
 } from "@contapp/sire-archivo";
 import { rutaImportacion, type StorageProvider } from "@contapp/storage";
@@ -67,6 +68,15 @@ function leerArchivo(cuerpo: unknown, esperado: { ruc: string; periodo: string }
   }
 }
 
+/** Cada fila con la validación del persistidor de compras (`validarFilaCompraSire` de `sire-archivo`); `n` = línea del archivo. */
+function evaluar(filas: readonly FilaPropuestaSire[]): VistaPreviaCompras["filas"] {
+  return filas.map((f, i) =>
+    validarFilaCompraSire(f) === null
+      ? { n: i + 2, estado: "error", motivos: ["fila_invalida"] }
+      : { n: i + 2, estado: "valida", motivos: [] },
+  );
+}
+
 /**
  * Cliente del alcance (404; con `escritura`, archivado 409), estado del periodo de compras (`generado` 409; `revisado` sin
  * `sire.aprobar_generar` 403, 014 D-9) y el RUC del cliente: lo que cada fila del archivo debe traer.
@@ -116,13 +126,11 @@ export class ImportarPropuestaComprasService {
     const ruc = await this.db.withTenant(contextoDe(sesion), (tx) =>
       exigirImportable(tx, clienteId, periodo, alcance, permisos, false),
     );
-    const filas = leerArchivo(cuerpo, { ruc, periodo });
-    // Una fila ilegible rechaza el archivo entero (como la descarga de 041): las que llegan aquí son todas válidas.
-    return {
-      filas: filas.map((_, i) => ({ n: i + 2, estado: "valida", motivos: [] })),
-      validas: filas.length,
-      conError: 0,
-    };
+    // Una celda ilegible para el lector rechaza el archivo entero (como la descarga de 041); lo que el persistidor del trabajo
+    // rechazaría (serie, documento, fecha, montos fuera de NUMERIC(14,2)…) sale aquí como error de su fila.
+    const filas = evaluar(leerArchivo(cuerpo, { ruc, periodo }));
+    const validas = filas.filter((f) => f.estado === "valida").length;
+    return { filas, validas, conError: filas.length - validas };
   }
 
   async confirmar(
@@ -138,7 +146,8 @@ export class ImportarPropuestaComprasService {
     const clienteId = clienteCrudo.toLowerCase();
     const ctx = contextoDe(sesion);
     const ruc = await this.db.withTenant(ctx, (tx) => exigirImportable(tx, clienteId, periodo, alcance, permisos, true));
-    leerArchivo(cuerpo, { ruc, periodo });
+    // Todo o nada (como ventas): una fila que el trabajo rechazaría y no se guarda ni se encola nada.
+    if (evaluar(leerArchivo(cuerpo, { ruc, periodo })).some((f) => f.estado === "error")) throw new ComprasError("filas_con_errores");
 
     const objeto = rutaImportacion(ctx.tenantId, clienteId, randomUUID());
     await this.storage.guardar(objeto, cuerpo as Uint8Array);
