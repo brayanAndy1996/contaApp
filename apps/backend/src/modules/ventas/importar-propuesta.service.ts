@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
   aplicarComplemento,
+  leerClienteDto,
   existenteComplementable,
   hashContenido,
   insertarVentas,
@@ -9,6 +10,7 @@ import {
   type Alcance,
   type ContappDb,
   type FilaComplementable,
+  type Tx,
   type VentaNueva,
 } from "@contapp/db";
 import {
@@ -19,6 +21,18 @@ import {
   type ErrorFilaVenta,
   type FilaVentaValida,
 } from "@contapp/domain";
+import {
+  detectarFormato,
+  esSireEnOtraCodificacion,
+  ErrorArchivoDemasiadoGrande,
+  ErrorDatosSire,
+  ErrorPortalSire,
+  leerTxt,
+  mapearVentas,
+  txtParaImportar,
+  type FilaVentaSire,
+  type FormatoArchivoSire,
+} from "@contapp/sire-archivo";
 import type {
   MotivoAdvertenciaVenta,
   MotivoFilaVenta,
@@ -26,6 +40,7 @@ import type {
   VistaPreviaVentas,
 } from "@contapp/shared";
 import type { SesionResuelta } from "../auth/auth.service.js";
+import { AccesoError } from "../acceso/errores.js";
 import { DB } from "../auth/inyeccion.js";
 import { contextoDe } from "../clientes/contexto.js";
 import { leerCsvTabla } from "../importacion/lector-csv.js";
@@ -54,7 +69,7 @@ const MOTIVO: Readonly<Record<string, MotivoFilaVenta>> = {
   TIPO_CAMBIO_INVALIDO: "tipo_cambio_invalido",
   TIPO_CAMBIO_SOLO_EN_USD: "tipo_cambio_invalido",
   DOCUMENTO_INVALIDO: "documento_invalido",
-  TIPO_DOCUMENTO_INVALIDO: "documento_invalido",
+  TIPO_DOCUMENTO_INVALIDO: "tipo_documento_invalido",
   MONTO_INVALIDO: "monto_invalido",
 };
 
@@ -114,13 +129,75 @@ function evaluar(f: FilaTabla<string>): FilaEvaluada {
 /** Un `.xlsx` es un zip (`PK`); lo demás se lee como texto (`.csv`/`.txt` con `,` o `;`). */
 const esZip = (b: Uint8Array): boolean => b.length >= 2 && b[0] === 0x50 && b[1] === 0x4b;
 
+/**
+ * Archivo real del SIRE (044): el TXT del RVIE, el de compras (se rechaza al leerlo: `columnas_faltantes`), el ZIP con un TXT,
+ * un ZIP que no es un `.xlsx` (truncado o ilegible: `archivo_invalido`) o un TXT del SIRE que no es UTF-8 (H-044-1-5: el lector lo
+ * rechaza con `archivo_invalido` en todo entorno, en vez de caer en `layout_no_oficial`). Lo demás es el layout provisional de 013.
+ */
+function esFormatoReal(formato: FormatoArchivoSire, cuerpo: Uint8Array): boolean {
+  if (formato === "sire-ventas" || formato === "sire-compras" || formato === "zip-sire") return true;
+  if (esZip(cuerpo)) return formato !== "xlsx";
+  return esSireEnOtraCodificacion(cuerpo);
+}
+
 /** Error del lector → código de ventas; el mensaje nunca lleva el contenido de una celda. */
 function errorDeArchivo(e: ErrorArchivo): VentasError {
   return new VentasError(e.codigo === "demasiadas_filas" ? "propuesta_demasiado_grande" : e.codigo);
 }
 
+/** Error del lector del SIRE (041) → código de ventas (plan 044, «Contratos»); nunca copia datos del archivo. */
+function errorDeSire(e: ErrorDatosSire | ErrorPortalSire): VentasError {
+  if (e instanceof ErrorDatosSire) {
+    if (e.detalle === "respuesta_ajena") return new VentasError("archivo_ajeno");
+    if (e.detalle === "fila_invalida") return new VentasError("filas_con_errores");
+    if (e.detalle === "columna_no_soportada") return new VentasError("columna_sin_equivalente");
+    return new VentasError("archivo_invalido");
+  }
+  return new VentasError(e.detalle === "encabezado" ? "columnas_faltantes" : "archivo_invalido");
+}
+
+/** Una fila del SIRE como las celdas de texto del layout provisional, para pasar por el mismo `validarFilaVenta`. */
+function aFilaTabla(f: FilaVentaSire, n: number): FilaTabla<string> {
+  return {
+    n,
+    formulas: [],
+    valores: {
+      tipo: f.tipo,
+      serie: f.serie,
+      numero: f.numero,
+      tipoDocContraparte: f.tipoDocContraparte ?? "",
+      docContraparte: f.docContraparte,
+      fechaEmision: f.fechaEmision,
+      moneda: f.moneda,
+      tipoCambio: f.tipoCambio ?? "",
+      baseGravada: f.baseGravada,
+      igv: f.igv,
+      exonerada: f.exonerada,
+      inafecta: f.inafecta,
+      isc: f.isc,
+      icbper: f.icbper,
+      otros: f.otros,
+      total: f.total,
+    },
+  };
+}
+
+/** Formato real: `mapearVentas(leerTxt(bytes), { ruc, periodo })` con el RUC del cliente y el periodo de la ruta. */
+function leerArchivoReal(cuerpo: Uint8Array, esperado: { ruc: string; periodo: string }): FilaEvaluada[] {
+  try {
+    // Lo mismo que la importación de compras (R-1, R-3): ZIP con tope descomprimido de 16 MiB, otra codificación rechazada y tope de
+    // filas y celdas sobre los bytes, todo en `txtParaImportar` de `sire-archivo`.
+    const txt = txtParaImportar(cuerpo, LIMITES_VENTAS.maxFilas);
+    return mapearVentas(leerTxt(txt), esperado).map((f, i) => evaluar(aFilaTabla(f, i + 2)));
+  } catch (e) {
+    if (e instanceof ErrorArchivoDemasiadoGrande) throw new VentasError("propuesta_demasiado_grande");
+    if (e instanceof ErrorDatosSire || e instanceof ErrorPortalSire) throw errorDeSire(e);
+    throw e;
+  }
+}
+
 /** El archivo llega crudo (`Buffer`, analizado en `crearApp`); cualquier otro cuerpo no es un archivo. */
-function leerArchivo(cuerpo: unknown): FilaEvaluada[] {
+function leerArchivoProvisional(cuerpo: unknown): FilaEvaluada[] {
   if (!(cuerpo instanceof Uint8Array)) throw new VentasError("archivo_invalido");
   try {
     const filas = esZip(cuerpo) ? leerXlsxTabla(cuerpo, PERFIL_VENTAS) : leerCsvTabla(cuerpo, PERFIL_VENTAS);
@@ -134,12 +211,40 @@ function leerArchivo(cuerpo: unknown): FilaEvaluada[] {
 /**
  * El layout provisional solo se acepta con `NODE_ENV` exactamente `development` o `test` (D20, falla cerrado): con
  * `production`, `prod`, `staging`, vacío o sin definir responde `layout_no_oficial`. Se lee en cada petición y jamás de
- * la petición; va después de la autorización (guards) y antes de leer el archivo.
+ * la petición; va después de la autorización (guards) y antes de leer el archivo. El formato real del SIRE (044) no pasa por
+ * aquí: se acepta en todo entorno.
  */
 function exigirLayoutOficial(): void {
   const entorno = process.env["NODE_ENV"];
   if (LAYOUT_VENTAS_PROVISIONAL.oficial) return;
   if (entorno !== "development" && entorno !== "test") throw new VentasError("layout_no_oficial");
+}
+
+/** Qué se va a leer: el formato real (con el RUC esperado más tarde) o el provisional. */
+function clasificar(cuerpo: unknown): "real" | "provisional" {
+  const real = cuerpo instanceof Uint8Array && esFormatoReal(detectarFormato(cuerpo), cuerpo);
+  if (!real) exigirLayoutOficial();
+  return real ? "real" : "provisional";
+}
+
+/** Lee el archivo según su formato; para el real, el RUC esperado es el del cliente y el periodo el de la ruta. */
+function leerArchivo(uso: "real" | "provisional", cuerpo: unknown, ruc: string, periodo: string): FilaEvaluada[] {
+  return uso === "provisional" ? leerArchivoProvisional(cuerpo) : leerArchivoReal(cuerpo as Uint8Array, { ruc, periodo });
+}
+
+/** Cliente del alcance y, solo con el formato real, su RUC (lo que el archivo debe traer en cada fila). */
+async function exigirClienteYRuc(
+  tx: Tx,
+  clienteId: string,
+  alcance: Alcance,
+  escritura: boolean,
+  uso: "real" | "provisional",
+): Promise<string> {
+  await exigirCliente(tx, clienteId, alcance, escritura);
+  if (uso === "provisional") return "";
+  const cliente = await leerClienteDto(tx, clienteId);
+  if (cliente === null) throw new AccesoError("no_encontrado");
+  return cliente.ruc;
 }
 
 /**
@@ -159,10 +264,10 @@ export class ImportarPropuestaService {
     periodoCrudo: string,
     cuerpo: unknown,
   ): Promise<VistaPreviaVentas> {
-    periodoDe(periodoCrudo);
-    exigirLayoutOficial();
-    await this.db.withTenant(contextoDe(sesion), (tx) => exigirCliente(tx, clienteId, alcance, false));
-    const filas = leerArchivo(cuerpo);
+    const periodo = periodoDe(periodoCrudo);
+    const uso = clasificar(cuerpo);
+    const ruc = await this.db.withTenant(contextoDe(sesion), (tx) => exigirClienteYRuc(tx, clienteId, alcance, false, uso));
+    const filas = leerArchivo(uso, cuerpo, ruc, periodo);
     const validas = filas.filter((f) => f.fila !== undefined).length;
     return {
       filas: filas.map((f) => ({
@@ -186,11 +291,11 @@ export class ImportarPropuestaService {
     cuerpo: unknown,
   ): Promise<{ propuesta: PropuestaVentasDto }> {
     const periodo = periodoDe(periodoCrudo);
-    exigirLayoutOficial();
+    const uso = clasificar(cuerpo);
     const ctx = contextoDe(sesion);
     // Un cliente archivado se rechaza antes de leer el archivo; la transacción de abajo lo repite al escribir.
-    await this.db.withTenant(ctx, (tx) => exigirCliente(tx, clienteId, alcance, true));
-    const evaluadas = leerArchivo(cuerpo);
+    const ruc = await this.db.withTenant(ctx, (tx) => exigirClienteYRuc(tx, clienteId, alcance, true, uso));
+    const evaluadas = leerArchivo(uso, cuerpo, ruc, periodo);
     // Todo o nada (D3): una fila con error, o con una fórmula, y no se guarda nada ni el encabezado.
     if (evaluadas.some((f) => f.fila === undefined)) throw new VentasError("filas_con_errores");
 

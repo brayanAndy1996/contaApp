@@ -84,7 +84,12 @@ describe("prefijosCliente", () => {
   it("devuelve los 3 prefijos archivos|xml|buzon/{tenant}/{cliente}/", () => {
     const t = randomUUID();
     const c = randomUUID();
-    expect([...prefijosCliente(t, c)].sort()).toEqual([`archivos/${t}/${c}/`, `buzon/${t}/${c}/`, `xml/${t}/${c}/`]);
+    expect([...prefijosCliente(t, c)].sort()).toEqual([
+      `archivos/${t}/${c}/`,
+      `buzon/${t}/${c}/`,
+      `importaciones/${t}/${c}/`, // 044
+      `xml/${t}/${c}/`,
+    ]);
   });
 
   it("los prefijos son prefijo de las rutas reales del cliente y no de las de otro cliente", () => {
@@ -132,7 +137,7 @@ describe.each(fabricas)("%s · contrato StoragePurga", (_nombre, crear) => {
     const conteos: number[] = [];
     for (const p of prefijosCliente(e, a)) conteos.push(await s.eliminarPrefijo(p));
     expect(conteos.reduce((x, y) => x + y, 0)).toBe(deA.length);
-    expect([...conteos].sort()).toEqual([1, 2, 3]);
+    expect([...conteos].sort()).toEqual([0, 1, 2, 3]); // 044: el 4.º prefijo (importaciones) está vacío aquí
     for (const r of deA) expect(await existe(s, r)).toBe(false);
     for (const r of [...deB, ...deC]) expect(await existe(s, r)).toBe(true);
     // El contenido de B y C no cambia.

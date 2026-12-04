@@ -54,6 +54,7 @@ import { obtenerCliente, type ClienteDto } from "../../../../../lib/clientes";
 import {
   FILTROS_INICIALES,
   MENSAJES_COMPRAS as M,
+  MENSAJES_IMPORTAR_COMPRAS,
   PERIODO_VALIDO,
   PERMISO_APROBAR_GENERAR,
   PERMISO_CLASIFICAR,
@@ -481,6 +482,10 @@ function Compras() {
     periodoValido ? `?periodo=${periodo}` : ""
   }`;
 
+  const hrefImportar = `/clientes/${clienteHref}/compras/importar${
+    periodoValido ? `?periodo=${periodo}` : ""
+  }`;
+
   return (
     // En celular (P-3) «Generar archivo» queda fijo abajo: el `pb-28` deja ver el final de la página.
     // T13a: «Aprender estas palabras» sale de un anfitrión por encima de la grilla (al excluir, la fila se desmonta).
@@ -532,6 +537,11 @@ function Compras() {
               className="font-mono min-h-11 lg:min-h-10"
             />
           </Label>
+          {puedeDescargar && estado !== "generado" && (
+            <Button asChild variant="secundario" className="max-lg:h-11">
+              <Link href={hrefImportar}>{MENSAJES_IMPORTAR_COMPRAS.enlaceImportar}</Link>
+            </Button>
+          )}
           <ExportarCompras
             key={`exportar|${clienteId}|${periodo}`}
             clienteId={clienteId}

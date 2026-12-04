@@ -10,7 +10,7 @@ import { deflateSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { esperarError, sinSecretos } from "./pruebas/ayudas-http.js";
 import { MIB, bombaDeflate, utf8 } from "./pruebas/ayudas-txt.js";
-import { extraerTxtDeZip } from "./zip-seguro.js";
+import { extraerTxtDeZip } from "@contapp/sire-archivo";
 
 const B = "LE20700000002202610";
 const ARCHIVO = `${B}/${B}.txt`;

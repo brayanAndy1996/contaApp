@@ -171,6 +171,38 @@ export const SIRE_PROPUESTA_DESCARGAR: DefinicionTrabajo<ParametrosDescargarProp
       .strict(),
   };
 
+export interface ParametrosImportarPropuesta {
+  periodo: string;
+  libro: "compras";
+  objeto: string;
+}
+
+const UUID_MIN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+/** La ruta del área temporal de `@contapp/storage` (`rutaImportacion`): `importaciones/{tenant}/{cliente}/{uuid}`, sin extensión. */
+const RE_OBJETO_IMPORTACION = new RegExp(`^importaciones/${UUID_MIN}/${UUID_MIN}/${UUID_MIN}$`);
+
+/**
+ * Spec 044 (A3, P-2): procesa el archivo del SIRE que el contador subió en «Importar propuesta» de compras con el mismo persistidor
+ * que `sire.propuesta.descargar`. Cola `sire` (como la descarga), sin canal ni credencial: no habla con SUNAT. Parámetros estrictos
+ * `{periodo, libro: "compras", objeto}`: el cliente sale del trabajo; `objeto` es solo la ruta del almacenamiento (el contenido nunca
+ * viaja por la cola) y el worker comprueba que el estudio y el cliente de la ruta sean los del trabajo.
+ */
+export const SIRE_PROPUESTA_IMPORTAR: DefinicionTrabajo<ParametrosImportarPropuesta> = {
+  tipo: "sire.propuesta.importar",
+  cola: "sire",
+  canal: "ninguno",
+  credencial: null,
+  permiso: "sire.descargar",
+  idempotente: true,
+  parametros: z
+    .object({
+      periodo: periodoSireSchema,
+      libro: z.literal("compras"),
+      objeto: z.string().regex(RE_OBJETO_IMPORTACION),
+    })
+    .strict(),
+};
+
 /** Lote de `xml.obtener`: de 1 a 100 compras. */
 export const TOPE_LOTE_XML = 100;
 
@@ -371,6 +403,7 @@ registrarTipo(CLIENTE_CONSULTAR_RUC);
 registrarTipo(CREDENCIAL_VERIFICAR_SOL);
 registrarTipo(CREDENCIAL_VERIFICAR_SIRE);
 registrarTipo(SIRE_PROPUESTA_DESCARGAR);
+registrarTipo(SIRE_PROPUESTA_IMPORTAR);
 registrarTipo(XML_OBTENER);
 registrarTipo(ARCHIVO_GENERAR);
 registrarTipo(SOL_BUZON_REVISAR);

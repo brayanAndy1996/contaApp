@@ -84,12 +84,12 @@ Lo que tú trabajaste (ventas agregadas a mano, justificaciones, exclusiones) se
 
 **Resultado esperado:** si nada cambió, «0 nuevos, 0 difieren» y «La última descarga no trajo diferencias.».
 
-### Importar la propuesta desde un archivo (TXT o Excel)
+### Importar la propuesta desde un archivo (TXT o ZIP del SIRE)
 
-Sirve cuando tienes la propuesta en un archivo en vez de descargarla. Se hace en **dos fases**: primero ves una vista previa sin guardar nada y luego confirmas.
+Sirve cuando tienes la propuesta en un archivo en vez de descargarla con «Descargar». El archivo es el que baja el contador del portal SIRE: la propuesta de ventas del RUC y del periodo que vas a revisar. Súbelo **tal como lo entrega el portal**, el TXT o el ZIP que lo contiene, sin abrirlo ni volver a guardarlo desde Excel o el Bloc de notas. Se hace en **dos fases**: primero ves una vista previa sin guardar nada y luego confirmas.
 
 1. Haz clic en «Importar propuesta» (junto al periodo). Se abre «Importar propuesta de ventas».
-2. Revisa el periodo y elige el archivo en «Archivo (.xlsx, .csv o .txt)».
+2. Revisa el periodo y elige el archivo en «Archivo (.xlsx, .csv o .txt)». También acepta el `.zip` del portal.
 3. Haz clic en «Revisar archivo». Verás:
    - «Filas válidas: N», «Filas con error: N» y, si hay, «Filas con advertencia: N».
    - Una tabla «Fila | Estado | Motivos», con el número de fila del archivo (la cabecera es la fila 1) y el estado «Válida», «Válida con advertencia» o «Con error».
@@ -97,11 +97,21 @@ Sirve cuando tienes la propuesta en un archivo en vez de descargarla. Se hace en
 5. Si solo hay advertencias, puedes seguir: «Las filas con advertencia se pueden confirmar: se guardan tal cual.».
 6. Haz clic en «Confirmar importación». Para descartar, «Cancelar».
 
-**Resultado esperado:** «N nuevos, M difieren» y el enlace «Ver ventas del periodo». La importación usa la misma regla complementaria que la descarga.
+**Resultado esperado:** «N nuevos, M difieren» y el enlace «Ver ventas del periodo». La importación usa la misma regla complementaria que la descarga, y la propuesta queda registrada como importada, no como descargada. La auditoría registra que importaste, sin montos ni contenido del archivo.
 
-**El formato del archivo.** La primera fila lleva estos nombres de columna (no importan mayúsculas ni tildes): `tipo`, `serie`, `numero`, `tipoDocContraparte`, `docContraparte`, `fechaEmision`, `moneda`, `tipoCambio`, `baseGravada`, `igv`, `exonerada`, `inafecta`, `isc`, `icbper`, `otros`, `total`. Solo `tipoDocContraparte` y `tipoCambio` pueden quedar vacías. La fecha va como `AAAA-MM-DD`, la moneda `PEN` o `USD`, el documento `-` para el consumidor final, y los montos con punto decimal. En CSV o TXT separa con coma o punto y coma.
+**Qué acepta y qué rechaza.** Es el mismo lector que usa la descarga, así que ve lo mismo:
 
-**Por qué solo funciona en desarrollo.** Ese diseño de columnas es **provisional**: SUNAT todavía no ha entregado el anexo oficial ni un archivo de muestra. Para no importar datos tributarios con un formato inventado, el servidor solo acepta este layout cuando corre en modo desarrollo o pruebas. En cualquier otro entorno verás «La importación no está disponible: el diseño de columnas es provisional y no oficial.».
+- **Las columnas se leen por nombre.** Si el archivo trae las mismas columnas en otro orden, se acepta igual; si le falta una, se rechaza entero con «Al archivo le faltan columnas del archivo del SIRE. Descárgalo de nuevo del portal sin modificarlo.».
+- **Solo del cliente y del periodo elegidos.** Si **una sola** fila trae otro RUC u otro periodo, se rechaza todo el archivo con «El archivo no corresponde a este cliente o a este periodo. Descarga del portal SIRE el archivo del RUC y del periodo elegidos.». No se guarda nada, aunque las demás filas estén bien.
+- **Importes que ContApp aún no maneja.** Si una fila trae monto en una columna sin equivalente (exportación, IVAP, descuentos u operaciones gratuitas), se rechaza todo con «El archivo trae importes en columnas que ContApp aún no maneja (exportaciones, IVAP, descuentos u operaciones gratuitas). No se importó nada.». Sumarlos a otra columna cambiaría su sentido tributario; ampliar el modelo es otra spec. Es lo mismo que pasa en la descarga.
+- **Filas ilegibles.** Un monto, una fecha o una moneda que no se pueden leer dan «El archivo tiene filas que no se pueden leer. No se importó nada.».
+- **Codificación.** El TXT debe estar en UTF-8, como lo baja el portal. Si lo guardaste de nuevo en otra codificación (por ejemplo «Unicode» del Bloc de notas), ves «El archivo no es válido. Usa el TXT o el ZIP tal como lo descargaste del portal SIRE (en desarrollo también sirve el .xlsx o .csv del formato de ContApp).».
+- **Topes.** El archivo pesa como máximo **8 MB**; un ZIP no puede expandirse a más de **16 MiB** y debe traer un solo TXT; y la propuesta admite hasta **20.000 filas**. Si te pasas: «El archivo supera el tamaño permitido.» o «La propuesta supera las 20.000 filas permitidas.». Un ZIP dañado o fuera de esos topes da «El archivo no es válido…».
+- **Estado del periodo.** Con el periodo generado, o revisado sin `sire.aprobar_generar`, el botón queda deshabilitado con el motivo; el servidor lo vuelve a comprobar.
+
+**El formato provisional (solo en desarrollo).** Antes de este soporte, «Importar propuesta» solo entendía un CSV o Excel con nombres de columna inventados por ContApp. Ese formato sigue funcionando **solo en desarrollo y pruebas**, porque SUNAT no lo define y no se importan datos tributarios con un diseño inventado. En cualquier otro entorno, ese archivo recibe «Este formato solo existe para pruebas. Importa el archivo que descargaste del portal SIRE.». El archivo real del portal se acepta en todos los entornos.
+
+La primera fila del formato provisional lleva estos nombres de columna (no importan mayúsculas ni tildes): `tipo`, `serie`, `numero`, `tipoDocContraparte`, `docContraparte`, `fechaEmision`, `moneda`, `tipoCambio`, `baseGravada`, `igv`, `exonerada`, `inafecta`, `isc`, `icbper`, `otros`, `total`. Solo `tipoDocContraparte` y `tipoCambio` pueden quedar vacías. La fecha va como `AAAA-MM-DD`, la moneda `PEN` o `USD`, el documento `-` para el consumidor final, y los montos con punto decimal. En CSV o TXT separa con coma o punto y coma.
 
 ### Leer la grilla y buscar
 
@@ -317,7 +327,7 @@ Con el periodo bloqueado, los botones siguen visibles pero deshabilitados; al pa
 | «El periodo ya está generado: reábrelo para modificarlo.» | Intentaste escribir en un periodo generado. | Pide a quien aprueba que lo reabra. |
 | «El periodo está revisado: solo quien puede aprobar y generar lo modifica.» | Tu rol no puede escribir en un periodo revisado. | Pide a un Contador o al Dueño. |
 | «El estado del periodo cambió. Se recargó la pantalla.» | Otra persona cambió el estado mientras mirabas. | Revisa el estado nuevo y repite. |
-| «La importación no está disponible: el diseño de columnas es provisional y no oficial.» | El servidor no corre en modo desarrollo. | Usa «Descargar», o prueba en tu entorno local. |
+| «Este formato solo existe para pruebas. Importa el archivo que descargaste del portal SIRE.» | Subiste el CSV o Excel provisional y el servidor no corre en desarrollo. | Importa el TXT o el ZIP del portal SIRE, o usa «Descargar». |
 | «El archivo está vacío.» / «El archivo pesa más de 1 MiB: no se envió.» | Al subir un XML en la lupa. | Elige el XML correcto. |
 | «El archivo no es un XML válido.» / «El XML no trae todos los datos del comprobante.» | El archivo no es XML, está dañado o le faltan datos (por ejemplo, el total). | Baja otra vez el XML desde la fuente original. |
 | «El XML no corresponde a este comprobante: no coincide el RUC del emisor y el número.» | Subiste el XML de otra venta. El mensaje nombra los campos que no coinciden. | Sube el XML de esa venta. |
@@ -328,8 +338,12 @@ Con el periodo bloqueado, los botones siguen visibles pero deshabilitados; al pa
 | «Primero guarda la credencial.» | Al cruzar, el cliente no tiene credencial guardada. | Guárdala en la ficha del cliente (módulo 06). |
 | «Si cambió la clave SOL, guarde o verifique de nuevo la credencial SIRE.» | La credencial guardada fue rechazada al pedir el cruce. | Corrige la clave y vuelve a cruzar. |
 | «No tienes permiso para realizar esta acción.» | Intentaste cruzar sin `sire.descargar`. | Pide a un Contador, Administrador o Dueño que lo haga. |
-| «El archivo no es válido. Usa un .xlsx, .csv o .txt con el layout provisional.» | El archivo no se puede leer. | Revisa formato y cabecera. |
-| «El archivo supera el tamaño permitido.» / «La propuesta supera las 20.000 filas permitidas.» | Límites de una importación. | Divide el archivo. |
+| «El archivo no es válido. Usa el TXT o el ZIP tal como lo descargaste del portal SIRE (en desarrollo también sirve el .xlsx o .csv del formato de ContApp).» | El archivo no es el TXT o el ZIP del SIRE: está dañado, de otro libro, o en una codificación distinta de UTF-8. | Descárgalo de nuevo del portal y súbelo sin abrirlo ni guardarlo. |
+| «El archivo no corresponde a este cliente o a este periodo. Descarga del portal SIRE el archivo del RUC y del periodo elegidos.» | Una fila trae otro RUC u otro periodo que los elegidos. No se guarda nada. | Revisa el cliente y el periodo, y descarga el archivo correcto. |
+| «Al archivo le faltan columnas del archivo del SIRE. Descárgalo de nuevo del portal sin modificarlo.» | Falta una columna del encabezado del SIRE (alguien borró una columna, o es el archivo de compras). | Descárgalo de nuevo y no lo edites. |
+| «El archivo trae importes en columnas que ContApp aún no maneja (exportaciones, IVAP, descuentos u operaciones gratuitas). No se importó nada.» | Una fila tiene monto en una columna que ContApp no representa. | Ese periodo hoy no se puede importar con ContApp; trabájalo en el portal. |
+| «El archivo tiene filas que no se pueden leer. No se importó nada.» | Un monto, una fecha o una moneda ilegibles. | Descarga el archivo de nuevo. |
+| «El archivo supera el tamaño permitido.» / «La propuesta supera las 20.000 filas permitidas.» | Límites de una importación: 8 MB, 16 MiB ya descomprimido y 20.000 filas. | Divide la propuesta o descárgala por «Descargar». |
 
 Otros límites: una descarga o importación admite hasta 20.000 filas; «todas» muestra como máximo 5.000. Las ventas no se editan: si algo está mal en una venta del SIRE, se corrige en origen.
 
@@ -466,6 +480,13 @@ Usa el cliente `20700000002` con su credencial SIRE guardada (clave inventada) y
 
     En «Importar propuesta» elige el archivo y «Revisar archivo». Debes ver «Filas válidas: 3», «Filas con error: 0» y «Filas con advertencia: 2»: la fila 3 dice «El total no cuadra con la suma de los componentes; se guardará tal cual.» y la fila 4 «Falta el tipo de cambio de la venta en USD; no se incluirá en el resumen.». «Confirmar importación» da «3 nuevos, 0 difieren». En la grilla, la B001-294 sale «No cuadra». Si importas el mismo archivo otra vez: «0 nuevos, 0 difieren».
 
+15. **Importar el archivo real del SIRE.** Usa `fixtures/sire/http/ventas-propuesta-202610.txt`, un TXT con el formato del portal (40 columnas separadas por `|`) del contribuyente de prueba, periodo `202610`. A diferencia del paso 14, este formato funciona **en cualquier entorno**. Hazlo en un periodo sin ventas (por ejemplo antes del paso 1); si ya hay ventas, rige la regla complementaria y verás «difieren» en lo que no coincida.
+    - En «Importar propuesta», elige el archivo y «Revisar archivo»: «Filas válidas: 8» y «Filas con error: 0». «Confirmar importación» da «8 nuevos, 0 difieren».
+    - En la grilla verás las boletas B001-290 y B001-292 (y «Falta B001-291» en la correlatividad), las facturas F001-10, F001-11, F001-12 y F001-13, la F002-1 en USD con «T. cambio» 3.300 y la nota de crédito `07` F001-1 con montos negativos.
+    - **El mismo archivo en ZIP.** Comprime el TXT en un `.zip` y súbelo: debe dar las mismas 8 filas; si ya importaste el TXT, «0 nuevos, 0 difieren».
+    - **Otro orden de columnas.** `fixtures/sire/http/ventas-propuesta-202610-permutado.txt` trae las mismas columnas en otro orden y da lo mismo.
+    - **Rechazos.** `ventas-propuesta-202610-ruc-ajeno.txt` y `ventas-propuesta-202610-periodo-ajeno.txt` muestran «El archivo no corresponde a este cliente o a este periodo…» y no dejan guardar nada; `ventas-propuesta-202610-columna-faltante.txt` muestra «Al archivo le faltan columnas del archivo del SIRE…».
+
 **Para ver los errores de descarga** (los «centinelas» del simulador, módulo 06):
 
 - Sin credencial SIRE guardada, «Descargar» responde «Primero guarda la credencial.».
@@ -485,7 +506,11 @@ En los tres casos no se guarda ninguna venta.
 | No veo «Excluir» en una venta con error. | Solo aparece en las ventas «No cuadra» o después de abrir el panel «Generar archivo». | Abre el panel y excluye desde el error. |
 | Una venta USD no aparece en el resumen. | No tiene tipo de cambio. | Corrígela en origen y descarga de nuevo, o exclúyela para generar. |
 | Volví a descargar y una venta sigue con el valor viejo. | La descarga complementaria nunca pisa lo existente. | Revisa «Diferencias de la última descarga» y decide. |
-| La importación da error general. | Falta una columna obligatoria en la cabecera. | Compara la cabecera con la lista de columnas. |
+| Al importar el TXT del portal sale «El archivo no corresponde a este cliente o a este periodo…». | El archivo es de otro RUC o de otro periodo que los de la pantalla (basta una fila). | Revisa el cliente y el periodo escritos y descarga del portal el archivo correcto. |
+| Importo y sale «Al archivo le faltan columnas…». | Se editó el archivo, o es el de compras. | Descárgalo de nuevo del portal y súbelo sin abrirlo. |
+| Importo y sale «El archivo trae importes en columnas que ContApp aún no maneja…». | La propuesta tiene exportaciones, IVAP, descuentos u operaciones gratuitas con monto. | Hoy no se puede importar ese periodo; el modelo aún no tiene esas columnas. |
+| Importo mi CSV o Excel de ContApp y sale «Este formato solo existe para pruebas…». | Ese formato solo existe en desarrollo y pruebas. | Importa el archivo del portal SIRE. |
+| Mi TXT del portal da «El archivo no es válido…». | Se guardó de nuevo en otra codificación (por ejemplo «Unicode») o el ZIP está dañado. | Descárgalo otra vez y súbelo sin guardarlo. |
 | La lupa no ofrece «Subir XML». | Ya hay un XML subido o real, el tipo no admite XML (`01`, `03`, `07` y `08` sí), no tienes `sire.clasificar` o el cliente está archivado. | Revisa el tipo y tu rol. Un XML subido no se reemplaza. |
 | Subí el XML y salió «El XML no corresponde a este comprobante…». | El XML es de otro comprobante: no coincide el RUC del emisor, el tipo, la serie, el número o el receptor. | Sube el XML correcto. El mensaje dice qué campos no coinciden. |
 | No veo «Cruzar con SOL». | Tu rol no tiene `sire.descargar`, el cliente está archivado o el periodo escrito es inválido. | Pide el rol adecuado o corrige el periodo. |
@@ -522,7 +547,7 @@ En los tres casos no se guarda ninguna venta.
 ## Para saber más
 
 - Curso técnico: [11 · Ventas y correlatividad](../curso/11-ventas-y-correlatividad.md) · [10 · Prevalidación y archivo SIRE](../curso/10-prevalidacion-y-archivo-sire.md)
-- Specs: [`docs/specs/013-ventas/spec.md`](../specs/013-ventas/spec.md) · [`docs/specs/012b-generar-archivo/spec.md`](../specs/012b-generar-archivo/spec.md) (estado del periodo y excluir ventas, D5 y D12) · [`docs/specs/034-lupa-ventas/spec.md`](../specs/034-lupa-ventas/spec.md) (lupa de ventas) · [`docs/specs/035-cruce-emitidos-sol/spec.md`](../specs/035-cruce-emitidos-sol/spec.md) (cruce con SOL)
-- Requisitos: RF-050, RF-051, RF-052, RF-053, RF-055, RF-056, RF-071 (ventas) · RF-054 (cruce con SOL) · RF-090 a RF-093, RF-096, RF-098, RF-099 (lupa de ventas) · HU-11, HU-12, HU-13, HU-20, HU-22.
+- Specs: [`docs/specs/013-ventas/spec.md`](../specs/013-ventas/spec.md) · [`docs/specs/012b-generar-archivo/spec.md`](../specs/012b-generar-archivo/spec.md) (estado del periodo y excluir ventas, D5 y D12) · [`docs/specs/034-lupa-ventas/spec.md`](../specs/034-lupa-ventas/spec.md) (lupa de ventas) · [`docs/specs/035-cruce-emitidos-sol/spec.md`](../specs/035-cruce-emitidos-sol/spec.md) (cruce con SOL) · [`docs/specs/044-importar-archivo-sire/spec.md`](../specs/044-importar-archivo-sire/spec.md) (importar el archivo real del SIRE)
+- Requisitos: RF-050, RF-051, RF-052, RF-053, RF-055, RF-056, RF-071 (ventas) · RF-054 (cruce con SOL) · RF-051 (formato real de SUNAT) · RF-090 a RF-093, RF-096, RF-098, RF-099 (lupa de ventas) · HU-11, HU-12, HU-13, HU-20, HU-22.
 - La lupa y el XML, con más detalle: [09 · La lupa y el XML](09-lupa-y-xml.md).
 - Siguiente paso: [08 · Compras (RCE)](08-compras.md). Para generar el archivo de ventas: [10 · Generar el archivo SIRE](10-generar-archivo.md).

@@ -169,7 +169,7 @@ describe("D-9: cada corrida diaria vuelve a borrar el storage de los purgados ha
 
     expect([...s.llamadas].sort()).toEqual(prefijosDe(E1, C2).sort());
     expect(s.quedanDe(E1, C2)).toEqual([]);
-    expect(r).toMatchObject({ barridos: 1, reaparecidos: 6 });
+    expect(r).toMatchObject({ barridos: 1, reaparecidos: 8 });
   });
 
   it("sin objetos reaparecidos igual barre (idempotente) y `reaparecidos` es 0", async () => {
@@ -198,18 +198,18 @@ describe("D-9: cada corrida diaria vuelve a borrar el storage de los purgados ha
     expect([...s.llamadas].sort()).toEqual(
       [...prefijosDe(E1, C2), ...prefijosDe(E1, C3)].sort(),
     );
-    expect(s.quedanDe(E1, C4)).toHaveLength(3);
-    expect(r).toMatchObject({ barridos: 2, reaparecidos: 6 });
+    expect(s.quedanDe(E1, C4)).toHaveLength(4);
+    expect(r).toMatchObject({ barridos: 2, reaparecidos: 8 });
   });
 
   it("nunca llama al storage con un prefijo que no sea de `prefijosCliente` (el doble rechaza cualquier otra forma)", async () => {
     h.barridos.set(E1, [C2, C3]);
     const s = almacen();
     const r = await purgarClientes({ db: db() as never, storage: s });
-    expect(s.llamadas).toHaveLength(6);
+    expect(s.llamadas).toHaveLength(8);
     for (const p of s.llamadas)
       expect(p).toMatch(
-        /^(archivos|xml|buzon)\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/$/,
+        /^(archivos|xml|buzon|importaciones)\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/$/,
       );
     expect(r.fallos).toBe(0);
   });
@@ -238,7 +238,7 @@ describe("D-9: orden y transacciones", () => {
     const delBarrido = prefijosDe(E1, C2).flatMap((p) =>
       indices(`storage ${p}`),
     );
-    expect(delBarrido).toHaveLength(3);
+    expect(delBarrido).toHaveLength(4);
     for (const i of delBarrido) {
       expect(i).toBeGreaterThan(iBarrido);
       expect(i).toBeLessThan(iRetencion);
@@ -258,7 +258,7 @@ describe("D-9: orden y transacciones", () => {
     expect(
       h.abiertasAlLlamar,
       "el storage del barrido corre sin transacción abierta",
-    ).toEqual([0, 0, 0]);
+    ).toEqual([0, 0, 0, 0]);
     expect(h.maxAbiertas).toBe(1);
     for (const c of h.ctxs.filter((x) => x !== undefined))
       expect(c).toEqual({ tenantId: E1 });
@@ -312,7 +312,7 @@ describe("D-9: orden y transacciones", () => {
         (p) => p.includes(`${E1}/${C3}/`) || p.includes(`${E2}/${C2}/`),
       ),
     ).toBe(false);
-    expect(r).toMatchObject({ barridos: 2, reaparecidos: 6 });
+    expect(r).toMatchObject({ barridos: 2, reaparecidos: 8 });
   });
 });
 
@@ -325,16 +325,16 @@ describe("D-9: un cliente purgado en esta corrida no se barre dos veces", () => 
     s.sembrar(E1, C2, 1);
     const r = await purgarClientes({ db: db() as never, storage: s });
     expect(s.llamadasDe(E1).filter((p) => p.includes(`/${C1}/`))).toHaveLength(
-      3,
+      4,
     );
     expect(s.llamadasDe(E1).filter((p) => p.includes(`/${C2}/`))).toHaveLength(
-      3,
+      4,
     );
     expect(r).toMatchObject({
       purgados: 1,
       archivos: 1,
       barridos: 1,
-      reaparecidos: 3,
+      reaparecidos: 4,
     });
   });
 
@@ -345,7 +345,7 @@ describe("D-9: un cliente purgado en esta corrida no se barre dos veces", () => 
     const s = almacen();
     s.sembrar(E1, C1, 1);
     const r = await purgarClientes({ db: db() as never, storage: s });
-    expect(s.llamadasDe(E1)).toHaveLength(3);
+    expect(s.llamadasDe(E1)).toHaveLength(4);
     expect(r).toMatchObject({
       purgados: 0,
       archivos: 1,
@@ -373,8 +373,8 @@ describe("D-9: un fallo no detiene a los demás ni a la retención", () => {
     expect(
       s.llamadasDe(E1).filter((p) => p.includes(`/${C2}/`)),
       "los 3 prefijos de C2 se intentan aunque uno falle",
-    ).toHaveLength(3);
-    expect(r).toMatchObject({ barridos: 1, reaparecidos: 3, fallos: 0 });
+    ).toHaveLength(4);
+    expect(r).toMatchObject({ barridos: 1, reaparecidos: 4, fallos: 0 });
     const pend = eventos.filter(
       (e) => e.evento === "cliente_barrido_pendiente",
     );
@@ -407,7 +407,7 @@ describe("D-9: un fallo no detiene a los demás ni a la retención", () => {
     for (const p of prefijosDe(E1, C2)) s.fallarEn(p, Infinity);
     const r = await purgarClientes({ db: db() as never, storage: s });
     expect(s.llamadasDe(E1).filter((p) => p.includes(`/${C3}/`))).toHaveLength(
-      3,
+      4,
     );
     expect(r).toMatchObject({ barridos: 1, reaparecidos: 0 });
   });
@@ -423,7 +423,7 @@ describe("D-9: un fallo no detiene a los demás ni a la retención", () => {
     expect(s.quedanDe(E2, C3)).toEqual([]);
     expect(h.tl).toContain(`retencion ${E1}`);
     expect(h.tl).toContain(`retencion ${E2}`);
-    expect(r).toMatchObject({ barridos: 1, reaparecidos: 3 });
+    expect(r).toMatchObject({ barridos: 1, reaparecidos: 4 });
   });
 
   it("si falla la lectura del barrido de un estudio: no lanza, no toca su storage y su retención y el estudio siguiente corren", async () => {
@@ -447,7 +447,7 @@ describe("D-9: un fallo no detiene a los demás ni a la retención", () => {
     expect(s.quedanDe(E2, C3)).toEqual([]);
     expect(h.tl).toContain(`retencion ${E1}`);
     expect(h.tl).toContain(`retencion ${E2}`);
-    expect(r).toMatchObject({ barridos: 1, reaparecidos: 3 });
+    expect(r).toMatchObject({ barridos: 1, reaparecidos: 4 });
     expect(JSON.stringify([eventos, r])).not.toContain(CANARIO_STORAGE);
     expect(JSON.stringify([eventos, r])).not.toContain(RUC);
     const aviso = eventos.find(
@@ -492,7 +492,7 @@ describe("D-9: un fallo no detiene a los demás ni a la retención", () => {
     };
     const r = await purgarClientes({ db: conFallo as never, storage: s });
     expect(s.quedanDe(E1, C2)).toEqual([]);
-    expect(r).toMatchObject({ barridos: 1, reaparecidos: 3 });
+    expect(r).toMatchObject({ barridos: 1, reaparecidos: 4 });
     expect(h.tl).toContain(`retencion ${E1}`);
   });
 });
@@ -518,7 +518,7 @@ describe("D-9: logs y resultado solo con ids y conteos", () => {
         nivel: "warn",
         tenant_id: E1,
         cliente_id: C3,
-        objetos: 6,
+        objetos: 8,
       },
     ]);
   });
@@ -553,7 +553,7 @@ describe("D-9: dos corridas valen una", () => {
     const s = almacen();
     s.sembrar(E1, C2, 2);
     const primera = await purgarClientes({ db: db() as never, storage: s });
-    expect(primera).toMatchObject({ barridos: 1, reaparecidos: 6 });
+    expect(primera).toMatchObject({ barridos: 1, reaparecidos: 8 });
     h.sqls = [];
     const segunda = await purgarClientes({ db: db() as never, storage: s });
     expect(s.objetos.size).toBe(0);
@@ -577,6 +577,6 @@ describe("D-9: dos corridas valen una", () => {
     s.sembrar(E1, C2, 1);
     const r = await purgarClientes({ db: db() as never, storage: s });
     expect(s.quedanDe(E1, C2)).toEqual([]);
-    expect(r).toMatchObject({ barridos: 1, reaparecidos: 3 });
+    expect(r).toMatchObject({ barridos: 1, reaparecidos: 4 });
   });
 });

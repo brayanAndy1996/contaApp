@@ -158,6 +158,7 @@ function ejecutor(
     procesadores?: Record<string, Procesador>;
     config?: CacheConfig;
     notificador?: () => Promise<void> | void;
+    alTerminarConError?: (f: TrabajoFila) => Promise<void>;
   } = {},
 ) {
   const logs: Array<{ nivel: string; e: EventoLog }> = [];
@@ -193,6 +194,7 @@ function ejecutor(
     notificador,
     logger,
     latidoMs: 10,
+    ...(o.alTerminarConError === undefined ? {} : { alTerminarConError: o.alTerminarConError }),
   });
   return { ex, logs, notificador, eventos: () => logs.map((l) => l.e.evento) };
 }
@@ -687,5 +689,35 @@ describe("Ejecutor: código del reintento (T22a, O-1)", () => {
     await ex.ejecutar("sire", payload(f));
     const r = logs.filter((l) => l.e.evento === "trabajo_reintento");
     expect(r.map((l) => l.e.codigo)).toEqual(["sunat_no_responde"]);
+  });
+});
+
+// Spec 044 · T7 (H-044-1-4): `alTerminarConError`. Tras el commit de un trabajo que termina en `error` (sin más reintentos) llega al
+// gancho (el worker borra ahí el archivo temporal de `sire.propuesta.importar`); un reintento no. Un fallo del gancho no cambia nada.
+describe("Ejecutor: alTerminarConError (044)", () => {
+  const transitorio = { "unit.eco": async () => Promise.reject(new ErrorTransitorio()) };
+
+  it("en el último intento llega al gancho tras el commit; con reintentos disponibles, no", async () => {
+    const vistos: Array<{ id: string; estado: string; orden: string[] }> = [];
+    const gancho = async (f: TrabajoFila) => {
+      vistos.push({ id: f.id, estado: f.estado, orden: [...db.orden] });
+    };
+    const reintenta = fila();
+    await ejecutor({ procesadores: transitorio, alTerminarConError: gancho }).ex.ejecutar("sire", payload(reintenta));
+    expect(db.filas.get(reintenta.id)).toMatchObject({ estado: "en_cola" });
+    expect(vistos).toEqual([]);
+    const ultimo = fila({ intentos: 2 });
+    await ejecutor({ procesadores: transitorio, alTerminarConError: gancho }).ex.ejecutar("sire", payload(ultimo));
+    expect(vistos).toHaveLength(1);
+    expect(vistos[0]).toMatchObject({ id: ultimo.id, estado: "error" });
+    expect(vistos[0]!.orden).toContain("commit");
+  });
+
+  it("si el gancho falla, el trabajo queda en error y se registra sin datos", async () => {
+    const f = fila({ intentos: 2 });
+    const { ex, eventos } = ejecutor({ procesadores: transitorio, alTerminarConError: () => Promise.reject(new Error("storage caído")) });
+    await expect(ex.ejecutar("sire", payload(f))).resolves.toBeUndefined();
+    expect(db.filas.get(f.id)).toMatchObject({ estado: "error" });
+    expect(eventos()).toContain("trabajo_limpieza_fallida");
   });
 });

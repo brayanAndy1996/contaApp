@@ -69,7 +69,7 @@ jobs:
       - name: Cobertura de @contapp/storage (90 % por archivo)
         run: pnpm cobertura:storage
 
-      - name: Cobertura de @contapp/sunat (90 % por archivo)
+      - name: Cobertura de @contapp/sire-archivo y @contapp/sunat (90 %)
         run: pnpm cobertura:sunat
 
   # Aislamiento entre estudios (RLS) y pruebas de integración de worker y backend. `ci:db` construye los paquetes,

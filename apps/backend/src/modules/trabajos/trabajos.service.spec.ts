@@ -62,6 +62,21 @@ describe("TrabajosService sin membresía activa", () => {
     });
   });
 
+  it("resumen responde estudio_requerido si el miembro ya no está activo", async () => {
+    const s = new TrabajosService(db([]) as never, redis);
+    await expect(s.resumen(sesion())).rejects.toMatchObject({
+      codigo: "estudio_requerido",
+    });
+  });
+
+  it("un rol que el catálogo no conoce no cuenta como actor (falla cerrado) al listar, resumir y cancelar", async () => {
+    const inventado = db([{ usuario_id: USUARIO, rol: "rol-inventado" }]);
+    const s = new TrabajosService(inventado as never, redis);
+    await expect(s.listar(sesion(), {})).rejects.toMatchObject({ codigo: "estudio_requerido" });
+    await expect(s.resumen(sesion())).rejects.toMatchObject({ codigo: "estudio_requerido" });
+    await expect(s.cancelar(sesion(), TRABAJO)).rejects.toMatchObject({ codigo: "estudio_requerido" });
+  });
+
   it("una fila de membresía de otro usuario no cuenta como actor (falla cerrado)", async () => {
     const otro = db([{ usuario_id: TENANT, rol: "dueno" }]);
     const s = new TrabajosService(otro as never, redis);

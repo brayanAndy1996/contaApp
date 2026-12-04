@@ -45,12 +45,16 @@ import {
 import { origenes, parsearJson, type OpcionesHttpSire } from "./sire-auth.http.js";
 import { interpretarConsultaTicket, planEsperaTicket, type ParteTicket } from "./ticket.js";
 import { pedir, type ContextoHttp } from "./transporte.js";
-import { mismoEncabezado } from "./txt/encabezados.js";
-import { leerTxt, type TxtLeido } from "./txt/leer-txt.js";
-import { mapearCompras } from "./txt/mapeo-compras.js";
-import { mapearVentas } from "./txt/mapeo-ventas.js";
-import type { EsperadoTxt } from "./txt/valores.js";
-import { TOPE_ZIP_DESCOMPRIMIDO_TOTAL, extraerTxtDeZip } from "./zip-seguro.js";
+import {
+  TOPE_ZIP_DESCOMPRIMIDO_TOTAL,
+  extraerTxtDeZip,
+  leerTxt,
+  mapearCompras,
+  mapearVentas,
+  mismoEncabezado,
+  type EsperadoTxt,
+  type TxtLeido,
+} from "@contapp/sire-archivo";
 
 /** Número de ticket que devuelve la exportación (va solo como parámetro de query). */
 const GRAMATICA_TICKET = /^[A-Za-z0-9_-]{1,64}$/;

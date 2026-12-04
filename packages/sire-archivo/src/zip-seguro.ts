@@ -20,7 +20,7 @@
  * Todo rechazo es `ErrorPortalSire("zip_invalido")` con mensaje fijo: ni nombres de entrada ni bytes.
  */
 import { crc32, inflateRawSync } from "node:zlib";
-import { ErrorPortalSire } from "../errores.js";
+import { ErrorPortalSire } from "./errores.js";
 
 const MIB = 1024 * 1024;
 /** Tope de bytes del ZIP recibido (CA-10). */

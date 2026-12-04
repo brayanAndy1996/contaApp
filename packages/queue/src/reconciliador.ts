@@ -36,6 +36,11 @@ export interface OpcionesReconciliador {
   prefijo?: string;
   /** Antigüedad mínima (s) sin cambios para considerar un estudio (por defecto 30). */
   antiguedadSeg?: number;
+  /**
+   * Tras el commit, por cada trabajo que el reconciliador pasa a `error/interrumpido` (worker muerto en su último intento). Spec 044
+   * (H-044-1-3): el worker borra ahí el archivo temporal de `sire.propuesta.importar`. Su fallo no cambia nada.
+   */
+  alInterrumpir?: (fila: TrabajoFila) => Promise<void>;
 }
 
 export interface ResumenReconciliacion {
@@ -58,8 +63,10 @@ export class Reconciliador {
   private readonly k: ClavesCola;
   private readonly antiguedadSeg: number;
   private readonly config: CacheConfig;
+  private readonly alInterrumpir: ((fila: TrabajoFila) => Promise<void>) | undefined;
 
   constructor(o: OpcionesReconciliador) {
+    this.alInterrumpir = o.alInterrumpir;
     this.db = o.db;
     this.redis = o.redis;
     this.prefijo = o.prefijo ?? PREFIJO_POR_DEFECTO;
@@ -201,6 +208,13 @@ export class Reconciliador {
         ),
         { prefijo: this.prefijo },
       );
+      if (r.hacia === "error" && this.alInterrumpir !== undefined) {
+        try {
+          await this.alInterrumpir(r.fila);
+        } catch {
+          registrarFallo("reconciliador: fallo al limpiar un trabajo interrumpido");
+        }
+      }
     }
     for (const cola of conPendientes) {
       await this.redis.sadd(this.k.tenants(cola), tenantId);

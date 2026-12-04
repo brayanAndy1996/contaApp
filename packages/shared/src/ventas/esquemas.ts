@@ -134,6 +134,7 @@ export const MOTIVOS_FILA_VENTA = [
   "moneda_invalida",
   "tipo_cambio_invalido",
   "documento_invalido",
+  "tipo_documento_invalido",
   "monto_invalido",
   "celda_peligrosa",
 ] as const;

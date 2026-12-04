@@ -308,6 +308,8 @@ export {
   rehacer,
 } from "./compras/operaciones";
 export { fijarEstadoPeriodo, leerEstadoPeriodo } from "./compras/periodo";
+// Spec 044 (0098): auditoría de la importación de la propuesta de compras.
+export { auditarImportacionCompras } from "./compras/importacion";
 export { leerExistentesCompras, leerProveedoresConocidos } from "./compras/existentes";
 export { leerFilasReemplazo } from "./compras/filas-reemplazo";
 export {

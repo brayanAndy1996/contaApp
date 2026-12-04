@@ -2,7 +2,7 @@
  * Encabezados del TXT del SIRE (plan 041, Decisiones «Encabezado»; spec CA-5, P-1): las columnas se buscan por NOMBRE
  * normalizado, nunca por posición. Errores con mensaje fijo: no copian el encabezado recibido.
  */
-import { ErrorPortalSire } from "../../errores.js";
+import { ErrorPortalSire } from "../errores.js";
 
 /** Quita el BOM, NFC, colapsa espacios y tabuladores en uno, recorta y pasa a minúsculas. Tildes y puntuación se conservan. */
 export function normalizarEncabezado(texto: string): string {
