@@ -46,3 +46,31 @@ Corre: `pnpm --filter @contapp/sire-archivo exec vitest run src/importacion-044.
 Pendiente (escalado): H-044-1-4 contradice la aserción de T3 `apps/worker/src/trabajos/procesadores/importar-propuesta.int.spec.ts`
 «un fallo de la BD al guardar: … el objeto se borra igual» (el procesador, con un error transitorio, ahora conserva el archivo para el
 reintento). No se editó; decide el orquestador si se ajusta esa prueba o se opta por hacer definitivo el error.
+
+## Ronda adversarial 2 (T6, 2026-12-04)
+
+Ataques a las correcciones de T7 (6f466ae9). Pruebas (quedan como regresión las que pasan):
+- `packages/sire-archivo/src/importacion-044.adv2.spec.ts` (17: 13 pasan, 4 fallan → H-044-2-1, H-044-2-2)
+- `apps/backend/src/modules/compras/importar-propuesta.adv2.int.spec.ts` (5: 4 pasan, 1 falla → H-044-2-1)
+- `apps/backend/src/modules/ventas/importacion-sire-044.adv2.int.spec.ts` (2: 1 pasa, 1 falla → H-044-2-2)
+- `apps/worker/src/trabajos/procesadores/importar-propuesta.adv2.int.spec.ts` (4: pasan)
+
+Sin hallazgo (pasan): `superaFilasTxt` cuenta igual que `leerTxt` con LF, CRLF, BOM, líneas vacías, `\r` sueltos y la última línea sin
+salto (también en el borde: 20.000 filas → 200, 20.001 → 422, dentro de un ZIP); `detectarFormato` y `leerTxt` ven el mismo encabezado
+con BOM, BOM tras una línea vacía y más de 64 KiB de líneas vacías; `esSireEnOtraCodificacion` con encabezado UTF-8 y cuerpo latin1
+(true) y sin falsos positivos (CSV latin1 con `;`, binario con el encabezado tras 64 KiB); 0099: la segunda transacción con el mismo
+trabajo espera el candado y responde 23505 (una fila), si la primera hace ROLLBACK la segunda sí audita, y el candado de un trabajo no
+bloquea al de otro; worker real: un error transitorio en el primer intento conserva el archivo y el reintento importa todo, uno en todos
+los intentos termina en `error` y `alTerminarConError` borra el archivo, un worker muerto en un intento que no es el último se re-encola
+con el archivo intacto, y `alInterrumpir` no borra un `objeto` forjado de otro cliente del estudio ni de otro estudio. La carrera
+cancelar/despachar/reconciliar es excluyente por `transicionar` (cancelar solo `en_cola`, el reconciliador solo `ejecutando`, el
+ejecutor no llama al gancho si perdió la transición final). La 0099 en `REPEATABLE READ` duplicaría (la instantánea no ve la fila de la
+otra), pero `withTenant` solo abre RR en modo `foto` (READ ONLY), así que no es alcanzable.
+
+| ID | Severidad | Archivo:línea | Escenario | Prueba |
+|---|---|---|---|---|
+| H-044-2-1 | alta | `packages/sire-archivo/src/txt/contar-filas.ts:9` (cuenta líneas, no celdas) con `txt/leer-txt.ts:37` (`linea.split("\|")`); llamada en `apps/backend/src/modules/compras/importar-propuesta.service.ts:64` y `ventas/importar-propuesta.service.ts:190` | Reabre H-044-1-1: un ZIP de < 8 MB (razón < 200:1) con ~60 MiB y ~238.600 filas separadas solo por `\r` (o cualquier segunda línea gigante con muchos `\|`) son 2 líneas para `superaFilasTxt`, así que el tope no salta; `leerTxt` decodifica y parte la «fila» en ~10 M celdas antes de ver que no cuadra con el encabezado (422 `filas_con_errores`). La vista previa sube **+518 MiB** de memoria residente por petición (CA-5). El tope debe acotar también el largo de la línea o las celdas, no solo los saltos. | compras `…adv2.int.spec.ts` «ZIP < 8 MB con ~60 MiB de filas separadas solo por `\r`»; sire-archivo «filas separadas solo por `\r`» |
+| H-044-2-2 | baja | `packages/sire-archivo/src/detectar.ts:75-78` (`esSireEnOtraCodificacion` lee como windows-1252) con `apps/backend/src/modules/ventas/importar-propuesta.service.ts:140` | El TXT real de ventas en UTF-16 (LE o BE, con o sin BOM; lo que deja el Bloc de notas al guardar como «Unicode»): leído como windows-1252 el encabezado trae NUL entre letras, no se reconoce, cae en el layout provisional y en producción responde 422 `layout_no_oficial` en vez de 400 `archivo_invalido` (el mismo caso que H-044-1-5 corrigió solo para latin1; CA-3 «mensaje claro»). | ventas `…adv2.int.spec.ts` «UTF-16LE con BOM»; sire-archivo «esSireEnOtraCodificacion … UTF-16» |
+
+Corre: `pnpm --filter @contapp/sire-archivo exec vitest run src/importacion-044.adv2.spec.ts`; con `.env` cargado,
+`pnpm --filter <@contapp/backend|@contapp/worker> exec vitest run --mode int <archivo>`.
