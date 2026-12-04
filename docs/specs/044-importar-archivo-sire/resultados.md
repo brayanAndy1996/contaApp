@@ -1,0 +1,33 @@
+# Resultados · Spec 044
+
+## Ronda adversarial 1 (T6, 2026-12-04)
+
+Pruebas (quedan como regresión las que pasan):
+- `packages/sire-archivo/src/importacion-044.adv.spec.ts` (14: 12 pasan, 2 fallan → H-044-1-2)
+- `apps/backend/src/modules/compras/importar-propuesta.adv.int.spec.ts` (16: 14 pasan, 2 fallan → H-044-1-1, H-044-1-6)
+- `apps/backend/src/modules/ventas/importacion-sire-044.adv.int.spec.ts` (9: 8 pasan, 1 falla → H-044-1-5)
+- `apps/worker/src/trabajos/procesadores/importar-propuesta.adv.int.spec.ts` (8: 5 pasan, 3 fallan → H-044-1-2, H-044-1-3, H-044-1-4)
+
+Sin hallazgo (pasan): ZIP bomb de 40 y 100 MiB (también la que declara 1 MiB) sin subir la memoria; ZIP con `../`, rutas absolutas,
+`\`, NUL o 9 a 100 entradas; UTF-16 con BOM; RUC o periodo ajeno solo en la última de 19.999 filas (TXT y ZIP); TXT de ventas en compras
+y de compras en ventas (`columnas_faltantes`, también en producción); fórmulas (`=`, `+`, `@`, `-`) en celdas del formato real (ventas
+las rechaza; compras no las devuelve); dos `confirmar` simultáneos (dos trabajos, dos objetos, una auditoría por trabajo) y dos trabajos a
+la vez sin compras duplicadas; periodo `generado` entre la vista previa y el confirmar (409) y entre el confirmar y el trabajo (falla sin
+escribir y borra); archivo ausente o cambiado por otro RUC; `objeto` de otro estudio, de otro cliente o en mayúsculas (no se lee ni se
+borra); cancelar desde otro estudio o sin asignación (404, el archivo sigue) y cancelar un trabajo con `objeto` forjado de otro cliente
+(ese archivo no se toca); la función de auditoría rechaza un trabajo inexistente, de otro estudio, de otro usuario o de otro periodo.
+
+| ID | Severidad | Archivo:línea | Escenario | Prueba |
+|---|---|---|---|---|
+| H-044-1-1 | alta | `apps/backend/src/modules/compras/importar-propuesta.service.ts:63` (tope después de `leerTxt` + `mapearCompras`; mismo patrón en `ventas/importar-propuesta.service.ts:186`) | Un ZIP de < 8 MB (razón < 200:1) que se expande a ~60 MiB con ~238.000 filas: la vista previa decodifica, parte en celdas y mapea TODAS las filas antes de mirar el tope de 20.000 y recién responde 422. El proceso del API sube ~530 MiB de memoria residente por petición; unas pocas en paralelo agotan el heap (CA-5 «sin agotar la memoria»). Lo puede hacer cualquier usuario con `sire.descargar`. | compras `…adv.int.spec.ts` «un ZIP de < 8 MB que se expande a ~60 MiB» |
+| H-044-1-2 | media | `packages/sire-archivo/src/detectar.ts:70-72` y `apps/worker/src/trabajos/procesadores/importar-propuesta.ts:85` | Un ZIP cuyo TXT empieza con una línea vacía (o un CRLF): el backend no vuelve a detectar el TXT de dentro del ZIP y `leerTxt` salta líneas vacías, así que la vista previa da todas las filas válidas y `confirmar` responde 202; el worker sí llama a `detectarFormato(txt)`, que solo mira la primera línea (vacía) y dice `texto`, y el trabajo falla con `archivo_invalido`. Rompe «lo que la vista previa acepta, el trabajo también». | sire-archivo «coherencia…»; worker «ZIP cuyo TXT empieza con una línea vacía»; backend (control) «la vista previa lo acepta entero» |
+| H-044-1-3 | media | `packages/queue/src/reconciliador.ts:148-153` (sin gancho como `alDescartar`, `apps/worker/src/trabajos/iniciar.ts:423`) | El worker muere a mitad del trabajo en su último intento; el reconciliador lo pasa a `error/interrumpido` y nadie borra `importaciones/{tenant}/{cliente}/{uuid}`. Sin la caducidad de 24 h (P-8 ajustada), el archivo con las compras del cliente queda indefinidamente hasta que se elimine el cliente (CA-8 «al fallar»). | worker «el worker muere a mitad del trabajo» |
+| H-044-1-4 | baja | `apps/worker/src/trabajos/procesadores/importar-propuesta.ts:115-117` con `packages/sunat/src/errores.ts:43` | Un error transitorio al persistir (conexión a la BD cortada) no es `ErrorSunat`, así que el ejecutor lo reintenta como `transitorio`; pero el `finally` ya borró el archivo y todos los reintentos terminan en `objeto_no_encontrado`. El contador ve un error de datos sobre un archivo válido y tiene que volver a subirlo. O el error debe ser definitivo o el archivo debe sobrevivir al reintento. | worker «un error transitorio de la BD al persistir» |
+| H-044-1-5 | media | `apps/backend/src/modules/ventas/importar-propuesta.service.ts:219-221` con `packages/sire-archivo/src/detectar.ts:70` | TXT real de ventas en latin1 (el encabezado trae «emisión» y «Razón»): `detectarFormato` no puede decodificarlo, lo da por `texto` y `clasificar` lo manda al layout provisional. En producción responde 422 `layout_no_oficial` («el formato no está disponible») en vez de 400 `archivo_invalido` como el mismo TXT dentro de un ZIP o en compras (CA-3 «mensaje claro», CA-5). Si el portal entrega latin1 (lo confirma T9), el contador no tiene cómo saber que el problema es la codificación. En `test` ya da `archivo_invalido`. | ventas `…adv.int.spec.ts` «NODE_ENV=production: TXT suelto en latin1» |
+| H-044-1-6 | baja | `packages/db/migrations/0098_compras_importacion_auditoria.sql:43-52` | `compras_importacion_auditar` acepta el mismo trabajo cualquier número de veces: un segundo llamado (error o reintento del backend) deja dos filas `compras.propuesta_importada` para una sola importación. La función ya se protege de lo que no se encoló; falta «una vez por trabajo». | compras `…adv.int.spec.ts` «el mismo trabajo dos veces» |
+
+Decisión sobre la nota de T2 (TXT latin1 que cae en `columnas_faltantes`): en `NODE_ENV=test` hoy responde `archivo_invalido`; en producción
+responde `layout_no_oficial`, que sí es engañoso → H-044-1-5.
+
+Corre: `pnpm --filter @contapp/sire-archivo exec vitest run src/importacion-044.adv.spec.ts`; con `.env` cargado,
+`pnpm --filter <backend|worker> exec vitest run --mode int <archivo>`.
