@@ -3050,6 +3050,44 @@ const CASOS: Caso[] = [
     },
   },
   {
+    // 044 (T4): importación de la propuesta de compras desde el archivo del SIRE (`sire.descargar`). Un cliente de B desde A da
+    // 404 antes de leer el archivo: no deja propuesta, compra, objeto temporal ni trabajo `sire.propuesta.importar` en B.
+    ruta: "POST /clientes/:clienteId/periodos/:periodo/compras/importar/vista-previa",
+    esperado: E404,
+    construir: (c) =>
+      idsDeCliente(c.ajeno).map((id) => ({
+        metodo: "POST" as const,
+        ruta: `/clientes/${id}/periodos/202610/compras/importar/vista-previa`,
+        binario: csvVentas([filaVenta("B001", 290)]),
+      })),
+    extra: async (c) => {
+      const f = await h.sql("select count(*)::int n from propuesta where cliente_id = any($1::uuid[])", [
+        c.ajeno.clientes,
+      ]);
+      expect(f[0].n).toBe(0);
+    },
+  },
+  {
+    ruta: "POST /clientes/:clienteId/periodos/:periodo/compras/importar/confirmar",
+    esperado: E404,
+    construir: (c) =>
+      idsDeCliente(c.ajeno).map((id) => ({
+        metodo: "POST" as const,
+        ruta: `/clientes/${id}/periodos/202610/compras/importar/confirmar`,
+        binario: csvVentas([filaVenta("B001", 290)]),
+      })),
+    extra: async (c) => {
+      const f = await h.sql(
+        `select (select count(*)::int from propuesta where cliente_id = any($1::uuid[])) as propuestas,
+                (select count(*)::int from compra where cliente_id = any($1::uuid[])) as compras,
+                (select count(*)::int from job_registro where cliente_id = any($1::uuid[]) and tipo = 'sire.propuesta.importar')
+                  as trabajos`,
+        [c.ajeno.clientes],
+      );
+      expect(f[0]).toEqual({ propuestas: 0, compras: 0, trabajos: 0 });
+    },
+  },
+  {
     // 034 (T7): lupa de ventas (`clientes.ver`). El detalle de una venta de B desde A da el mismo 404 antes de leer; no deja
     // XML, obtención ni trabajo en B. El id de venta es al azar: la ruta se resuelve por el cliente, antes que por él.
     ruta: "GET /clientes/:clienteId/periodos/:periodo/ventas/:ventaId/detalle",
