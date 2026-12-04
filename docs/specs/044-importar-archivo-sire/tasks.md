@@ -10,13 +10,14 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | T4 | Compras: rutas, almacenamiento temporal, trabajo `sire.propuesta.importar` y purga de la 037 | backend | opus | T2 ∥ T3 | ✓ | — | [x] |
 | T5 | Pantalla de compras, `.zip` en ventas, mensajes y enlace «Importar propuesta» | frontend | sonnet | T2 ∥ T4 | ✓ | — | [x] |
 | T6 | Ronda adversarial (1 ronda; la 2.ª solo con hallazgos de severidad media o alta) | adversario | opus | T3, T4, T5 | — | ✓ | [ ] |
-| T7 | Corregir hallazgos | backend (+frontend) | opus (sonnet) | T6 | — | — | [ ] |
+| T7 | Corregir hallazgos | backend (+frontend) | opus (sonnet) | T6 | — | — | [x] |
 | T8 | Verificar CA-1 a CA-9, E2E y PR en borrador con el CI completo | tester | sonnet | T7 | — | — | [ ] |
 | T9 | Prueba manual con un archivo real del usuario y guía 07, 08 y curso 25 | tester | sonnet | T8 | — | — | [ ] |
 | T10 | Cierre: `tasks.md`, `cierre.md` y `ESTADO.md` | devops | haiku | T9 | — | — | [ ] |
 
 Escalamientos:
 - T4 (2026-12-03): la auditoría `compras.propuesta_importada` que pide la prueba A7 necesita una migración (acción en el CHECK de `auditoria` y una función SECURITY DEFINER acotada, como `venta_cruce_auditar_solicitud`) y actualizar los inventarios exactos `packages/shared/src/auditoria/acciones.spec.ts` (70 acciones) y `tests/aislamiento/escalada.adv.spec.ts` (funciones de `public`), este último adversarial. Resuelto (usuario 2026-12-03): migración 0098 con `compras_importacion_auditar` y los dos inventarios actualizados. P-8 sin caducidad de 24 h: el archivo se borra también al cancelar el trabajo (desde «Trabajos» o por el despachador). La vista previa aplica la validación del persistidor (`validarFilaCompraSire`, movida a `sire-archivo`).
+- T7 (2026-12-04): la corrección de H-044-1-4 (no borrar ante un error transitorio que se reintenta) contradice la aserción de T3 «un fallo de la BD al guardar: … el objeto se borra igual» en `apps/worker/src/trabajos/procesadores/importar-propuesta.int.spec.ts`. No se editó; pendiente de decisión.
 
 ## T1 · Mover el lector
 - **Contexto**: `plan.md#archivos`, `packages/sunat/src/http/txt/`, `packages/sunat/src/http/zip-seguro.ts`, `eslint.config.mjs` (reglas de arquitectura).

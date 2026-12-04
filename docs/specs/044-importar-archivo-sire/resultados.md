@@ -31,3 +31,18 @@ responde `layout_no_oficial`, que sí es engañoso → H-044-1-5.
 
 Corre: `pnpm --filter @contapp/sire-archivo exec vitest run src/importacion-044.adv.spec.ts`; con `.env` cargado,
 `pnpm --filter <backend|worker> exec vitest run --mode int <archivo>`.
+
+### Correcciones de la ronda 1 (T7, 2026-12-04)
+
+| ID | Estado | Commit | Corrección |
+|---|---|---|---|
+| H-044-1-1 | corregido | 6f466ae9 | `superaFilasTxt` (`sire-archivo`) cuenta las filas sobre los bytes, con el criterio de línea de `leerTxt`, y corta en cuanto pasa el tope; compras y ventas la llaman antes de `leerTxt`/`mapear*`. La descarga de 041 no cambia. |
+| H-044-1-2 | corregido | 6f466ae9 | `detectarFormato` salta el BOM y las líneas vacías (`\n`, `\r\n`) antes del encabezado, como `leerTxt`. |
+| H-044-1-3 | corregido | 6f466ae9 | Gancho `alInterrumpir` del reconciliador (tras el commit; su fallo no cambia nada) con `borrarImportacionDescartada`: solo `sire.propuesta.importar` y solo una ruta del mismo estudio y cliente. |
+| H-044-1-4 | corregido | 6f466ae9 | El procesador borra en éxito o con un error no transitorio; con uno transitorio el archivo queda para el reintento y, si era el último intento, lo borra el gancho `alTerminarConError` del ejecutor (mismo criterio acotado). |
+| H-044-1-5 | corregido | 6f466ae9 | `esSireEnOtraCodificacion` (`sire-archivo`): un texto que no es UTF-8 cuyo encabezado, leído como windows-1252, es el del SIRE va al lector real (400 `archivo_invalido` en todo entorno). La basura no UTF-8 sigue en el gate del provisional (013 D6: 422 `layout_no_oficial` en producción). |
+| H-044-1-6 | corregido | 6f466ae9 | Migración 0099: `compras_importacion_auditar` (misma firma, dueño, REVOKE/GRANT) toma un candado de transacción por trabajo y responde 23505 si el trabajo ya tiene su `compras.propuesta_importada`. |
+
+Pendiente (escalado): H-044-1-4 contradice la aserción de T3 `apps/worker/src/trabajos/procesadores/importar-propuesta.int.spec.ts`
+«un fallo de la BD al guardar: … el objeto se borra igual» (el procesador, con un error transitorio, ahora conserva el archivo para el
+reintento). No se editó; decide el orquestador si se ajusta esa prueba o se opta por hacer definitivo el error.
