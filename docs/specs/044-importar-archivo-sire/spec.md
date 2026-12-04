@@ -1,6 +1,6 @@
 # Spec 044 · Importar el archivo real del SIRE (ventas y compras)
 
-Estado: aprobada (usuario 2026-12-03: P-1 a P-8 con la recomendación (a)).
+Estado: hecha (2026-12-04; merge 6586a1e, PR #15). Aprobada por el usuario el 2026-12-03 (P-1 a P-8 con la recomendación (a)). Detalle: `cierre.md`.
 Nivel de riesgo: A. Por 04 §2.1: (1) sí, un mapeo errado pone montos o clasificaciones donde no van; (2) sí, un archivo de otro contribuyente terminaría en el cliente equivocado; (3) sí, un corrimiento de columna no se ve en la grilla; (4) sí, son archivos subidos por el usuario (ZIP, codificaciones, filas raras). El lector ya pasó tres rondas adversariales en la 041; lo nuevo es la entrada por archivo.
 Cubre: RF-051 (ventas: formato real de SUNAT) · RF-060, parte «o importarla» (compras), diferida por la 014 (DU-8) hasta conocer el formato real · HU-12 y HU-14.
 
