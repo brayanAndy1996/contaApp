@@ -76,6 +76,26 @@ describe("mapearVentas · fixture base con BOM (CA-4)", () => {
     }
   });
 
+  it("boleta a consumidor final con `-` en tipo y número de documento (así lo manda el SIRE real): igual que vacíos", () => {
+    let bytes = BASE;
+    for (const i of [3, 4]) {
+      bytes = conCelda(bytes, i, "Tipo Doc Identidad", "-");
+      bytes = conCelda(bytes, i, "Nro Doc Identidad", "-");
+    }
+    expect(mapear(bytes)).toEqual(mapear(BASE));
+    for (const i of [2, 3]) {
+      const f = mapear(bytes)[i]!;
+      expect(f.docContraparte).toBe("-");
+      expect(f).not.toHaveProperty("tipoDocContraparte");
+    }
+  });
+
+  it("`-` solo en el tipo de documento con el número vacío: también es consumidor final", () => {
+    const f = mapear(conCelda(BASE, 3, "Tipo Doc Identidad", "-"))[2]!;
+    expect(f.docContraparte).toBe("-");
+    expect(f).not.toHaveProperty("tipoDocContraparte");
+  });
+
   it("`tipoCambio` solo en USD (en PEN el archivo trae 1.000 y no se copia)", () => {
     const r = mapear(BASE);
     expect(r.filter((f) => f.tipoCambio !== undefined).map((f) => f.numero)).toEqual(["1"]);
