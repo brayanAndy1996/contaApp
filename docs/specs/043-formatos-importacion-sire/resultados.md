@@ -1,0 +1,21 @@
+# Resultados 043 · Formatos oficiales de importación RCE/RVIE
+
+<!-- Evidencias, salidas de pruebas, mediciones y notas de cada tarea. Ningún agente lo lee para trabajar (04-metodologia §7 regla 13). -->
+
+## T1
+- Apéndice del plan con posiciones, regla del CAR y encabezados (hecha antes de T2).
+
+## T2
+- **Rojo confirmado** con `pnpm --filter @contapp/domain test -- formatos`: 8 archivos nuevos fallan al cargar (`Cannot find module .../formatos/oficial-rce`, que T3 crea); los otros 183 archivos (4087 pruebas) siguen en verde. No hay stubs ni cambios en producción.
+- Archivos (todos en `packages/domain`): `src/formatos/oficial-rce.spec.ts`, `oficial-rve.spec.ts`, `nombre-oficial.spec.ts`, `montos-oficial.spec.ts`, `car.spec.ts`, `prevalidacion-oficial.spec.ts`, `archivo-vacio.spec.ts`, `registro-oficial.spec.ts` y la ayuda `tests/ayudas/oficial.ts`. Unas 335 pruebas (conteo estático, con `it.each`).
+- Cobertura: CA-1 (11 líneas RCE y 9 RVIE escritas campo por campo, más `POSICIONES` columna n = campo n, largo y tipo del apéndice), CA-2, CA-3, CA-4, CA-5 (R-4, C-2 a C-4), CA-6, CA-8, R-5 (bordes del periodo y 87/88), R-6 (CAR) y R-2 (parámetros).
+- Comprobaciones aparte: cada línea esperada tiene exactamente 37 u 33 campos (script sobre el texto de las pruebas); las cifras de las filas sintéticas pasan hoy la prevalidación aritmética del provisional (cuadre, IGV, TC); lint de las pruebas sin avisos.
+- Decisiones donde el plan no fija el contrato (T3 las implementa o las corrige con el arquitecto):
+  1. La fila lleva los datos nuevos en la propiedad `datosOficiales` (tipo `DatosOficiales`); la cabecera, `razonSocialDeclarante`.
+  2. `POSICIONES` es `Record<number, string>` (clave 1..n) y cada archivo (`oficial-rce.ts`, `oficial-rve.ts`) exporta el suyo.
+  3. `armarCar(documento, tipo, serie, numero)` posicional, en `car.ts`; en 46 y 50–54 el llamador pasa el RUC del declarante.
+  4. Un documento modificado ausente o incompleto da un `FALTA_DOC_MODIFICADO` por cada dato que falta (`modFecha`, `modTipo`, `modSerie`, `modNumero`).
+  5. 91, 97 y 98 en el RCE: solo se fija un error en el campo `tipoComprobante` (el código lo elige T3).
+  6. El nombre `.zip` va en minúsculas y el TXT oficial en `.TXT`; `generarTxt` sigue exigiendo `nombreZip = base + ".zip"`.
+  7. El campo 9 (año DAM) solo se escribe en 50–54 y el 6 solo en 14, 46 y 50–54, aunque la fila traiga el dato en otro tipo.
+  8. `MONTO_FUERA_DE_RANGO` no se puede producir con una fila válida: `Money` ya rechaza más de 12 enteros (`999999999999.99`). Las pruebas fijan el borde (12 enteros pasan, 13 no cumplen el patrón del campo) y no hay una prueba del código.

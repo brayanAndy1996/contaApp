@@ -5,7 +5,7 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 |---|---|---|---|---|---|---|---|
 | T1 | Transcribir posiciones, regla del CAR y encabezados | arquitecto | opus | — | — | — | [x] |
-| T2 | Pruebas de oro del dominio (rojo) | tester | sonnet | T1 | ✓ | — | [~] |
+| T2 | Pruebas de oro del dominio (rojo) | tester | sonnet | T1 | ✓ | — | [x] |
 | T3 | Formatos oficiales en el dominio | backend | opus | T2 | ✓ | — | [ ] |
 | T4 | Pruebas de BD, propuesta e importación (rojo) | tester | sonnet | T1 ∥ | ✓ | — | [ ] |
 | T5 | Migración 0100, mapeo, persistidores, generar y DTO | backend | sonnet | T3, T4 | ✓ | — | [ ] |
