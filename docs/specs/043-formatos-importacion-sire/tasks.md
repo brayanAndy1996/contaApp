@@ -6,8 +6,8 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 |---|---|---|---|---|---|---|---|
 | T1 | Transcribir posiciones, regla del CAR y encabezados | arquitecto | opus | — | — | — | [x] |
 | T2 | Pruebas de oro del dominio (rojo) | tester | sonnet | T1 | ✓ | — | [x] |
-| T3 | Formatos oficiales en el dominio | backend | opus | T2 | ✓ | — | [ ] |
-| T4 | Pruebas de BD, propuesta e importación (rojo) | tester | sonnet | T1 ∥ | ✓ | — | [ ] |
+| T3 | Formatos oficiales en el dominio | backend | opus | T2 | ✓ | — | [~] |
+| T4 | Pruebas de BD, propuesta e importación (rojo) | tester | sonnet | T1 ∥ | ✓ | — | [~] |
 | T5 | Migración 0100, mapeo, persistidores, generar y DTO | backend | sonnet | T3, T4 | ✓ | — | [ ] |
 | T6 | Formularios y aviso de archivo vacío | frontend | sonnet | contrato de T5 ∥ | — | — | [ ] |
 | T7 | Ronda adversarial (2.ª solo con hallazgos media/alta) | adversario | opus | T5 | — | ✓ | [ ] |
