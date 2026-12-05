@@ -1,0 +1,15 @@
+{
+  "name": "contapp-sol-spike",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Spike desechable de SOL (buzón). No es parte del monorepo ni de producción.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "spike": "node spike.mjs",
+    "prueba": "node prueba-local.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}
