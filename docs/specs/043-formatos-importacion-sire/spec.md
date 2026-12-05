@@ -12,7 +12,7 @@ Que el archivo que genera 012b tenga la estructura oficial del reemplazo de la p
 - `FORMATO_OFICIAL_RCE` (37 campos) y `FORMATO_OFICIAL_RVIE` (33 campos) en `packages/domain/src/formatos/`, con posiciones fijas (§4).
 - Nombre oficial `LE{RUC}{AAAAMM}00{080400|140400}02{O}{I}{M}2.TXT` y su `.zip` (§3); `O=1`, `M=1`, `I` según haya filas.
 - Reglas de serialización (§2): montos con 2 decimales, negativos, texto sin `|`, `/` ni `\`, CLU y campos 34–40 / 38–41 omitidos, CAR vacío en RVIE.
-- Campos nuevos del modelo (decisión 3a): CAR, fecha de vencimiento o pago, año de la DAM, documento modificado (fecha, tipo, serie, número, código DAM) y, en ventas, nombre del cliente. Se guardan en compras y ventas y se llenan desde la propuesta (041) y la importación (044). En compras se editan con la edición versionada que ya existe. En ventas, que hoy no se editan, se escriben al agregar una venta a mano.
+- Campos nuevos del modelo (decisión 3a): CAR, fecha de vencimiento o pago, año de la DAM, documento modificado (fecha, tipo, serie, número, código DAM) y, en ventas, nombre del cliente. Se guardan en compras y ventas y se llenan desde la propuesta (041) y la importación (044). En compras se cargan en el alta manual y se editan con la edición versionada que ya existe (alta manual aprobada por el usuario 2026-12-05). En ventas, que hoy no se editan, se escriben al agregar una venta a mano.
 - Prevalidación de las reglas condicionales del formato (R-4).
 - Prueba de contrato manual con el **PVSIRE**, apagada por defecto, que corre el usuario.
 
@@ -51,7 +51,7 @@ Que el archivo que genera 012b tenga la estructura oficial del reemplazo de la p
 - [ ] CA-9: Adversarial: texto con `|`, `/`, `\`, CR/LF, Unicode fuera de latin1, montos extremos, NC sin referencia, boleta sin documento, fechas límite, DAM con año 1981, filas mezcladas de libros. Nada genera un archivo inválido sin error.
 - [ ] CA-10: Contrato PVSIRE (manual, apagado por defecto): un script genera un ZIP sintético por libro con todos los casos de CA-1. El usuario lo valida en el PVSIRE y `resultados.md` guarda solo «válido» o el código de error. Con ambos válidos, R-1 pasa los formatos a `oficial: true` y se actualiza la 032.
 - [ ] CA-11: Aislamiento y secretos: las columnas nuevas quedan bajo el RLS existente (`ENABLE + FORCE`). No hay datos reales en el repo (R-7).
-- [ ] CA-12: Sin regresiones: con los mismos fixtures de 041 y 044, descargar e importar la propuesta da exactamente las mismas filas que hoy, más los datos nuevos cuando vienen. Las suites y los E2E existentes de 041, 044, 012b, 013, 014 y 015 pasan sin modificarlos, salvo las pruebas del provisional, que solo cambian de registro (D-1).
+- [ ] CA-12: Sin regresiones: con los mismos fixtures de 041 y 044, descargar e importar la propuesta da exactamente las mismas filas que hoy, más los datos nuevos cuando vienen. Las suites y los E2E existentes de 041, 044, 012b, 013, 014 y 015 pasan sin cambios, salvo: (a) las pruebas del provisional, que solo cambian de registro (D-1); (b) las que afirman que los datos nuevos no existen (lista de columnas, campos «ignorados», tipos de la fila), donde solo se agregan los datos nuevos sin cambiar ningún valor ya comprobado (ajuste aprobado por el usuario 2026-12-05).
 - [ ] Casos reales aplicables: mixta 21.48-1.61 (DGNG en compras) y redondeo USD, con cifras sintéticas.
 
 ## Dependencias

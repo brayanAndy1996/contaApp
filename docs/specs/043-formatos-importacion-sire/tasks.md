@@ -8,7 +8,7 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | T2 | Pruebas de oro del dominio (rojo) | tester | sonnet | T1 | ✓ | — | [x] |
 | T3 | Formatos oficiales en el dominio | backend | opus | T2 | ✓ | — | [x] |
 | T4 | Pruebas de BD, propuesta e importación (rojo) | tester | sonnet | T1 ∥ | ✓ | — | [x] |
-| T5 | Migración 0100, mapeo, persistidores, generar y DTO | backend | sonnet | T3, T4 | ✓ | — | [ ] |
+| T5 | Migración 0100, mapeo, persistidores, generar y DTO | backend | sonnet | T3, T4 | ✓ | — | [~] |
 | T6 | Formularios y aviso de archivo vacío | frontend | sonnet | contrato de T5 ∥ | — | — | [ ] |
 | T7 | Ronda adversarial (2.ª solo con hallazgos media/alta) | adversario | opus | T5 | — | ✓ | [ ] |
 | T8 | Corregir hallazgos | backend | opus | T7 | — | — | [ ] |
@@ -43,7 +43,7 @@ Escalamientos: ninguno.
 
 ## T5 · Migración 0100, mapeo, persistidores, generar y DTO
 - **Contexto**: `plan.md`, pruebas de T4.
-- **Hacer**: migración `0100_formato_oficial.sql` y Drizzle; mapeo opcional en `sire-archivo`; persistidores de compras y ventas; `generar-archivo.ts` (cabecera con razón social, datos nuevos); DTO zod en `packages/shared` para la edición de compras y el alta de ventas; endpoints existentes sin rutas nuevas.
+- **Hacer**: migración `0100_formato_oficial.sql` y Drizzle; mapeo opcional en `sire-archivo`; persistidores de compras y ventas; `generar-archivo.ts` (cabecera con razón social, datos nuevos); DTO zod en `packages/shared` para el alta y la edición de compras y el alta de ventas; hallazgos de T4 (`resultados.md#T4`); endpoints existentes sin rutas nuevas.
 - **Hecho cuando**: T4 en verde y las suites de `db`, `sire-archivo`, `worker` y `backend` afectadas en verde.
 
 ## T6 · Formularios y aviso de archivo vacío
