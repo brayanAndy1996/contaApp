@@ -2,6 +2,7 @@
 import type { Justificado } from "../correlatividad/index";
 import type { Moneda } from "../dinero/index";
 import type { CabeceraTxt } from "../formatos/tipos";
+import type { RegistroFormatos } from "../formatos/registro";
 import type {
   FilaReemplazo,
   FilaReemplazoVenta,
@@ -30,6 +31,8 @@ export interface EntradaPrepararCompras {
   readonly vigente: readonly FilaReemplazo[];
   readonly reglas?: ContextoReglas;
   readonly permitirProvisional: boolean;
+  /** Registro de formatos (043): por defecto REGISTRO_FORMATOS; las pruebas del provisional pasan REGISTRO_PROVISIONAL. */
+  readonly registro?: RegistroFormatos;
 }
 
 export interface EntradaPrepararVentas {
@@ -40,6 +43,8 @@ export interface EntradaPrepararVentas {
   /** Saltos de correlatividad justificados (`venta_salto_justificado`). */
   readonly saltos?: readonly Justificado[];
   readonly permitirProvisional: boolean;
+  /** Registro de formatos (043): por defecto REGISTRO_FORMATOS. */
+  readonly registro?: RegistroFormatos;
 }
 
 export interface ArchivoPreparado {

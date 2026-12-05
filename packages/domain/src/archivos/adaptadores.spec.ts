@@ -6,6 +6,7 @@
 //    sigue siendo error de `prevalidar` (012 D13): el adaptador no limpia caracteres.
 //  - `ventaAFila(v) → FilaReemplazoVenta`: `excluida` → «excluida»; `manual` → «agregada»; `sire` → «original»; la
 //    contraparte sin tipo si `tipoDocContraparte` viene vacío; montos `Money` en la moneda de la venta; PEN → `tipoCambio` null.
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import { compraLeidaAFila, generarTxt, prevalidar, ventaAFila } from "../index";
 import type { CompraLeidaPlana } from "../index";
@@ -99,7 +100,7 @@ describe("compraLeidaAFila · D7 razón social de más de 100 caracteres (CA-11)
     const { fila, avisos } = compraLeidaAFila(conRazon(original));
     expect(fila.proveedor.razonSocial).toBe("A".repeat(100));
     expect(avisos).toHaveLength(1);
-    expect(prevalidar([fila], { cabecera: CABECERA }).errores).toEqual([]);
+    expect(prevalidar([fila], { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA }).errores).toEqual([]);
   });
 
   it("exactamente 100 puntos de código con emojis (200 unidades UTF-16) no se recorta", () => {
@@ -114,8 +115,8 @@ describe("compraLeidaAFila · D7 razón social de más de 100 caracteres (CA-11)
       const { fila, avisos } = compraLeidaAFila(conRazon("A".repeat(100) + c + "B"));
       expect(fila.proveedor.razonSocial).toBe("A".repeat(100));
       expect(avisos.map((a) => a.codigo)).toEqual(["RAZON_SOCIAL_RECORTADA"]);
-      expect(prevalidar([fila], { cabecera: CABECERA }).apto).toBe(true);
-      const txt = generarTxt([fila], CABECERA, { permitirProvisional: true });
+      expect(prevalidar([fila], { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA }).apto).toBe(true);
+      const txt = generarTxt([fila], CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL });
       expect(lineasCrlf(txt.bytes)[0]?.split("|")).toHaveLength(21);
     }
   });
@@ -124,7 +125,7 @@ describe("compraLeidaAFila · D7 razón social de más de 100 caracteres (CA-11)
     for (const c of ["|", " "]) {
       const { fila } = compraLeidaAFila(conRazon("A".repeat(99) + c + "B"));
       expect(fila.proveedor.razonSocial).toBe("A".repeat(99) + c);
-      const errores = prevalidar([fila], { cabecera: CABECERA }).errores;
+      const errores = prevalidar([fila], { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA }).errores;
       expect(errores).toHaveLength(1);
       expect(errores[0]).toMatchObject({ filaId: "c1", codigo: "CARACTER_NO_PERMITIDO", campo: "razonSocial" });
     }
@@ -132,7 +133,7 @@ describe("compraLeidaAFila · D7 razón social de más de 100 caracteres (CA-11)
 
   it("antes del recorte la razón de 101 con `|` en la posición 5 sigue siendo error: no se arregla lo que no está en el borde", () => {
     const { fila } = compraLeidaAFila(conRazon("ABCD|" + "A".repeat(96)));
-    expect(prevalidar([fila], { cabecera: CABECERA }).errores.map((e) => e.codigo)).toEqual(["CARACTER_NO_PERMITIDO"]);
+    expect(prevalidar([fila], { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA }).errores.map((e) => e.codigo)).toEqual(["CARACTER_NO_PERMITIDO"]);
   });
 });
 
@@ -176,9 +177,9 @@ describe("ventaAFila · mapeo", () => {
 
   it("la fila mapeada pasa por prevalidar de ventas: una cuadrada es apta, una descuadrada trae CUADRE con su id", () => {
     const ok = ventaAFila(ventaLeida());
-    expect(prevalidar([ok], { cabecera: CABECERA_VENTAS }).apto).toBe(true);
+    expect(prevalidar([ok], { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA_VENTAS }).apto).toBe(true);
     const mala = ventaAFila(ventaLeida({ id: "v2", numero: "291", total: "120.00" }));
-    const r = prevalidar([mala], { cabecera: CABECERA_VENTAS });
+    const r = prevalidar([mala], { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA_VENTAS });
     expect(r.errores.map((e) => [e.filaId, e.codigo])).toEqual([["v2", "CUADRE"]]);
   });
 

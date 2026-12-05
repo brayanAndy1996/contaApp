@@ -2,6 +2,7 @@
 // Contrato: `desde` lanza DefinicionFormatoInvalidaError; `seleccionarFormato(libro, periodo, registro?)`
 // elige la versión con `vigenteDesde` <= periodo más reciente (AAAAMM comparado como periodo completo,
 // no por mes) y lanza FormatoNoVigenteError si el periodo es anterior a toda versión o no hay libro.
+import { REGISTRO_PROVISIONAL } from "./registro";
 import { describe, expect, it } from "vitest";
 import {
   DefinicionFormatoInvalidaError,
@@ -227,7 +228,7 @@ describe("seleccionarFormato · registro por defecto", () => {
   });
 
   it("el provisional rige desde 202601: 202512 lanza y 202601 elige", () => {
-    expect(() => seleccionarFormato("compras", "202512")).toThrow(FormatoNoVigenteError);
-    expect(seleccionarFormato("compras", "202601").vigenteDesde).toBe("202601");
+    expect(() => seleccionarFormato("compras", "202512", REGISTRO_PROVISIONAL)).toThrow(FormatoNoVigenteError);
+    expect(seleccionarFormato("compras", "202601", REGISTRO_PROVISIONAL).vigenteDesde).toBe("202601");
   });
 });

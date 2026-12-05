@@ -6,6 +6,7 @@
 //    explicación `{igv} no es 18 % ni 10 % de {bi}`; cuadra si |igv - redondeo(bi x tasa)| <= 0.01 a
 //    18 % o a 10 %. Un IGV exactamente 0.00 con base != 0 NO es error IGV (R-ISC lo avisa, CA-1).
 //  - USD_SIN_TC / TC_INVALIDO: campo "tipoCambio". CONVERSION_USD: campo "origenUsd".
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { MontosComprobante, prevalidar } from "../index";
@@ -15,7 +16,7 @@ import { CABECERA, ctxBase, filaReemplazo, montosDe } from "../../tests/ayudas/f
 import type { Columnas } from "../../tests/ayudas/filas-reemplazo";
 
 const errores = (filas: FilaReemplazo[], conReglas = false): readonly ErrorPrevalidacion[] =>
-  prevalidar(filas, { cabecera: CABECERA, ...(conReglas ? { reglas: ctxBase() } : {}) }).errores;
+  prevalidar(filas, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA, ...(conReglas ? { reglas: ctxBase() } : {}) }).errores;
 
 /** Fila PEN con total explícito (puede no cuadrar). */
 const conTotal = (columnas: Columnas, total: string, over = {}): FilaReemplazo =>

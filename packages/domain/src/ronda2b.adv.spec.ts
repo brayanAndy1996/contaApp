@@ -123,6 +123,8 @@ describe("T13b · ronda adversarial 2b", () => {
       "compararIdentidadVenta",
       // 035 (T2, plan Contratos: domain): cruce-ventas/ (cruce de los emitidos en SOL con la propuesta).
       "cruzarEmitidos",
+      // 043 (T3, plan D-1): los formatos provisionales, fuera del registro por defecto y exportados para pruebas.
+      "REGISTRO_PROVISIONAL",
     ].sort();
     expect(Object.keys(Publico).sort()).toEqual(esperados);
 

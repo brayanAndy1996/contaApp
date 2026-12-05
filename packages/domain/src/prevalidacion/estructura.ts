@@ -4,12 +4,15 @@
 // documento es tipo 6, y la fecha de emisión.
 import { validarCampo } from "../formatos/campos";
 import type { CabeceraTxt, CampoTxt, CodigoCampo, FormatoTxt } from "../formatos/tipos";
-import { valorDeCampo } from "../formatos/valores";
+import { contextoValor, valorDeCampo } from "../formatos/valores";
+import type { ContextoValor } from "../formatos/valores";
 import type { Entero } from "../texto/entero";
 import { tipoCambioDe } from "./aritmetica";
 import { esVentaCopia, monedaDe } from "./entrada";
 import type { FilaTxt } from "./entrada";
 import { crearError } from "./errores";
+import { esFechaValida } from "./fecha";
+import { erroresOficiales } from "./oficial";
 import {
   FECHA_INVALIDA,
   caracterNoPermitido,
@@ -58,15 +61,21 @@ export function explicarCampo(codigo: CodigoCampo, campo: CampoTxt, valor: strin
 const tcValido = (tc: string | null): boolean => tc !== null && tipoCambioDe(tc) !== null;
 
 /**
- * Valor que generarTxt escribiría en el campo, o `null` si no se valida aquí: el periodo (de la
- * cabecera, se valida una vez en validarCabecera), una fecha o un TC de USD que ya tienen su propio
- * error (FECHA_INVALIDA, USD_SIN_TC o TC_INVALIDO). Todo campo registrado tiene valor (D21).
+ * Campos que salen de la cabecera y van igual en cada línea: se validan una sola vez, con `filaId: null`
+ * (validarCabecera; el RUC del declarante, en prevalidarCopia).
  */
-function valorDe(f: FilaTxt, nombre: string, cabecera: CabeceraTxt): string | null {
-  if (nombre === "periodo") return null;
+const CAMPOS_CABECERA: ReadonlySet<string> = new Set(["periodo", "rucDeclarante", "razonSocialDeclarante"]);
+
+/**
+ * Valor que generarTxt escribiría en el campo, o `null` si no se valida aquí: los de la cabecera, una
+ * fecha o un TC de USD que ya tienen su propio error (FECHA_INVALIDA, USD_SIN_TC o TC_INVALIDO). Todo
+ * campo registrado tiene valor (D21).
+ */
+function valorDe(f: FilaTxt, nombre: string, contexto: ContextoValor): string | null {
+  if (CAMPOS_CABECERA.has(nombre)) return null;
   if (nombre === "fechaEmision" && !esFechaValida(f.fechaEmision)) return null;
   if (nombre === "tipoCambio" && monedaDe(f) === "USD" && !tcValido(f.tipoCambio)) return null;
-  return valorDeCampo(nombre, cabecera.libro)(f, cabecera);
+  return valorDeCampo(nombre, contexto.cabecera.libro)(f, contexto);
 }
 
 /** Error de validarCampo de un campo del formato con su valor, o `null`. */
@@ -95,8 +104,9 @@ function definicionPara(f: FilaTxt, campo: CampoTxt): CampoTxt {
  */
 function camposDe(f: FilaTxt, formato: FormatoTxt, cabecera: CabeceraTxt): ErrorPrevalidacion[] {
   const errores: ErrorPrevalidacion[] = [];
+  const contexto = contextoValor(cabecera, formato);
   for (const campo of formato.campos) {
-    const valor = valorDe(f, campo.nombre, cabecera);
+    const valor = valorDe(f, campo.nombre, contexto);
     if (valor === null) continue;
     const definicion = definicionPara(f, campo);
     const e = errorDeCampo(f.id, definicion, valor, formato);
@@ -105,51 +115,25 @@ function camposDe(f: FilaTxt, formato: FormatoTxt, cabecera: CabeceraTxt): Error
   return errores;
 }
 
-/** Campos de la cabecera que van a cada línea (hoy el periodo), una sola vez y con `filaId: null`. */
+/**
+ * Campos de la cabecera que van a cada línea (el periodo y, en los oficiales, la razón social del declarante),
+ * una sola vez y con `filaId: null`. El RUC del declarante lo valida prevalidarCopia.
+ */
 export function validarCabecera(cabecera: CabeceraTxt, formato: FormatoTxt): ErrorPrevalidacion[] {
   const errores: ErrorPrevalidacion[] = [];
   for (const campo of formato.campos) {
-    if (campo.nombre !== "periodo") continue;
-    const e = errorDeCampo(null, campo, cabecera.periodo, formato);
+    let valor: string;
+    if (campo.nombre === "periodo") valor = cabecera.periodo;
+    else if (campo.nombre === "razonSocialDeclarante") valor = cabecera.razonSocialDeclarante ?? "";
+    else continue;
+    const e = errorDeCampo(null, campo, valor, formato);
     if (e !== null) errores.push(e);
   }
   return errores;
 }
 
 // ---------------------------------------------------------------- fecha de emisión
-/** El año 0000 no existe en el calendario gregoriano (H-012-3). */
-const FECHA = /^(?!0000)([0-9]{4})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/;
-/** Número de dos cifras múltiplo de 4 (00, 04, …, 96). */
-const MULTIPLO_DE_4 = /^([02468][048]|[13579][26])$/;
-const ULTIMO_DIA: Readonly<Record<string, string>> = Object.freeze({
-  "01": "31",
-  "02": "28",
-  "03": "31",
-  "04": "30",
-  "05": "31",
-  "06": "30",
-  "07": "31",
-  "08": "31",
-  "09": "30",
-  "10": "31",
-  "11": "30",
-  "12": "31",
-});
-
-/** Gregoriano: múltiplo de 4, salvo los siglos que no son múltiplo de 400. Solo texto, sin `number`. */
-function esBisiesto(anio: string): boolean {
-  const decenas = anio.slice(2);
-  return decenas === "00" ? MULTIPLO_DE_4.test(anio.slice(0, 2)) : MULTIPLO_DE_4.test(decenas);
-}
-
-/** `true` si `fecha` es AAAA-MM-DD (dígitos ASCII) y el día existe en ese mes. */
-export function esFechaValida(fecha: string): boolean {
-  const m = FECHA.exec(fecha);
-  if (m === null) return false;
-  const [, anio, mes, dia] = m as unknown as [string, string, string, string];
-  const ultimo = mes === "02" && esBisiesto(anio) ? "29" : (ULTIMO_DIA[mes] as string);
-  return dia <= ultimo;
-}
+export { esFechaValida } from "./fecha";
 
 function fechaDe(f: FilaTxt, periodo: string): ErrorPrevalidacion[] {
   if (!esFechaValida(f.fechaEmision)) {
@@ -170,5 +154,5 @@ function fechaDe(f: FilaTxt, periodo: string): ErrorPrevalidacion[] {
 
 /** Errores de estructura y de fecha de una fila no excluida (compras o ventas, 012b). */
 export function validarEstructura(f: FilaTxt, formato: FormatoTxt, cabecera: CabeceraTxt): ErrorPrevalidacion[] {
-  return [...camposDe(f, formato, cabecera), ...fechaDe(f, cabecera.periodo)];
+  return [...camposDe(f, formato, cabecera), ...fechaDe(f, cabecera.periodo), ...erroresOficiales(f, formato, cabecera)];
 }

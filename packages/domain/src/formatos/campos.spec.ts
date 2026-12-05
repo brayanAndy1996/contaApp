@@ -7,11 +7,12 @@
 //   desde 0) del primer carácter ofensor; `null` si el error no es de un carácter. Sin recorte,
 //   normalización ni transliteración: " A " mide 3.
 // Texto admitido: U+0020-U+007E y U+00A1-U+00FF (latin1), menos el separador del formato.
+import { REGISTRO_PROVISIONAL } from "./registro";
 import { describe, expect, it } from "vitest";
 import { RegistroFormatos, seleccionarFormato, validarCampo } from "../index";
 import { campoDePrueba, formatoDePrueba } from "../../tests/ayudas/formatos";
 
-const PROV = seleccionarFormato("compras", "202610"); // separador "|", latin1
+const PROV = seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL); // separador "|", latin1
 const texto = (over = {}) => campoDePrueba({ nombre: "razonSocial", obligatorio: false, longitudMax: 10, ...over });
 const val = (v: string, c = texto(), f = PROV) => validarCampo(v, c, f);
 

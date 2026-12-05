@@ -1,6 +1,7 @@
 // Spec 012 (T4, rojo): duplicados (D11; CA-6). La clave es tipo de comprobante + serie en mayúsculas
 // + número sin ceros a la izquierda + documento del proveedor (tipo y número). Cuando hay un
 // duplicado entre filas no excluidas, el error DUPLICADO va en TODAS las copias.
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import { prevalidar } from "../index";
 import type { FilaReemplazo } from "../index";
@@ -10,14 +11,14 @@ const compro = (id: string, serie: string, numero: string, over: Partial<FilaRee
   filaReemplazo(undefined, { id, comprobante: { tipo: "01", serie, numero }, ...over });
 
 const dup = (filas: FilaReemplazo[]) =>
-  prevalidar(filas, { cabecera: CABECERA }).errores.filter((e) => e.codigo === "DUPLICADO");
+  prevalidar(filas, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA }).errores.filter((e) => e.codigo === "DUPLICADO");
 
 describe("CA-6 · el mismo comprobante dos veces", () => {
   it("error en ambas copias", () => {
     const e = dup([compro("a", "F001", "123"), compro("b", "F001", "123")]);
     expect(e.map((x) => x.filaId)).toEqual(["a", "b"]);
     expect(e.every((x) => typeof x.explicacion === "string" && x.explicacion.length > 0)).toBe(true);
-    expect(prevalidar([compro("a", "F001", "123"), compro("b", "F001", "123")], { cabecera: CABECERA }).apto).toBe(false);
+    expect(prevalidar([compro("a", "F001", "123"), compro("b", "F001", "123")], { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA }).apto).toBe(false);
   });
 
   it("tres copias: error en las tres", () => {
@@ -80,7 +81,7 @@ describe("CA-6 · lo que no es duplicado", () => {
 
 describe("CA-6 · filas excluidas", () => {
   it("si una de las copias está excluida, no hay error en ninguna", () => {
-    const r = prevalidar([compro("a", "F001", "123"), compro("b", "F001", "123", { estado: "excluida" })], { cabecera: CABECERA });
+    const r = prevalidar([compro("a", "F001", "123"), compro("b", "F001", "123", { estado: "excluida" })], { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA });
     expect(r.errores).toEqual([]);
     expect(r.apto).toBe(true);
   });

@@ -1,5 +1,6 @@
 // Spec 027 · T12b. `prevalidar` (012) acepta `ResumenXml.fechaEmision` (desde T8): opcional, validada como en `reglas/entrada.ts`
 // (no texto → forma inválida; texto que no es AAAA-MM-DD válida → se omite). Con ella S4 (día no laborable) suma en el previo.
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import { EntradaPrevalidacionInvalidaError, prevalidar } from "../index";
 import type { FilaReemplazo, ResultadoPrevalidacion } from "../index";
@@ -15,7 +16,7 @@ const filaCon = (fechaEmision?: unknown): FilaReemplazo =>
     xml: { ...xmlDe({ gravado: "100.00", igv: "18.00", total: "118.00", glosas: ["ZAPATILLA URBANA T42"] }), fechaEmision } as never,
   });
 const prev = (f: FilaReemplazo): ResultadoPrevalidacion =>
-  prevalidar([f], { cabecera: CABECERA, reglas: reglas() } as Parameters<typeof prevalidar>[1]);
+  prevalidar([f], { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA, reglas: reglas() } as Parameters<typeof prevalidar>[1]);
 const codigosGp = (r: ResultadoPrevalidacion): string[] => {
   const a = r.avisos.find((x) => x.codigo === "R-GP") as unknown as { hallazgo: { sugerencia: { senales: { codigo: string }[] } } } | undefined;
   return a === undefined ? [] : a.hallazgo.sugerencia.senales.map((s) => s.codigo);

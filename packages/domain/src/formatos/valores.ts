@@ -1,13 +1,39 @@
 // Valor de cada campo conocido en la línea del TXT (plan 012, Ratificación 4). Lo usan generarTxt,
 // para serializar, y prevalidar, para validar contra el formato también los campos que no son
 // texto de la fila (fecha, moneda, TC, montos y total; H-012-23): se valida lo mismo que se escribe.
+// 043: campos de los formatos oficiales (Apéndice A), montos según `negativo` (D-3), CAR según `car`
+// (R-6) y NC de periodo anterior en los campos 16 y 18 del RVIE (R-5).
 import { COLUMNAS_COMPRA } from "../comprobante/index";
+import type { Money } from "../dinero/index";
 import { esVentaCopia, monedaDe } from "../prevalidacion/entrada";
 import type { FilaCopia, FilaTxt, FilaVentaCopia } from "../prevalidacion/entrada";
+import { esFechaValida } from "../prevalidacion/fecha";
+import { armarCar, emisorCar } from "./car";
+import { esDam, esNcDePeriodoAnterior, esNota, llevaVencimiento, modificadoEsDam } from "./condiciones";
 import { DefinicionFormatoInvalidaError } from "./errores";
-import type { CabeceraTxt, Libro, TipoCampo } from "./tipos";
+import { montoOficial } from "./montos-oficial";
+import type { CabeceraTxt, FormaNegativo, FormatoTxt, Libro, ModoCar, TipoCampo } from "./tipos";
 
-export type Valor = (f: FilaTxt, c: CabeceraTxt) => string;
+/** Lo que un valor necesita además de la fila: la cabecera y los parámetros del formato (043). */
+export interface ContextoValor {
+  readonly cabecera: CabeceraTxt;
+  readonly negativo: FormaNegativo;
+  readonly car: ModoCar;
+  /** El formato tiene la estructura de un anexo de SUNAT (`codigoLibro`): rigen R-5 y el documento «-» vacío. */
+  readonly sunat: boolean;
+}
+
+export type Valor = (f: FilaTxt, c: ContextoValor) => string;
+
+/** Contexto de los valores de una generación o prevalidación con `formato`. */
+export function contextoValor(cabecera: CabeceraTxt, formato: FormatoTxt): ContextoValor {
+  return Object.freeze({
+    cabecera,
+    negativo: formato.negativo,
+    car: formato.car,
+    sunat: formato.codigoLibro !== undefined,
+  });
+}
 
 /** TC aceptado por TipoCambio.desde, completado con ceros a 3 decimales como texto (`3` → `3.000`). */
 function tcConTresDecimales(tc: string): string {
@@ -19,6 +45,17 @@ function tcConTresDecimales(tc: string): string {
 function fechaTxt(fecha: string): string {
   return `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}/${fecha.slice(0, 4)}`;
 }
+
+/**
+ * Fecha opcional de los datos oficiales: «» sin dato; DD/MM/AAAA si es válida; si no, tal como llegó, para que
+ * el patrón del campo la rechace (nunca se inventa una fecha).
+ */
+function fechaOpcional(fecha: string): string {
+  if (fecha === "") return "";
+  return esFechaValida(fecha) ? fechaTxt(fecha) : fecha;
+}
+
+const CERO = "0.00";
 
 /**
  * Montos que solo existen en una venta (spec 013, D14b): el resto (`isc`, `icbper`, `total`) es común a
@@ -41,17 +78,53 @@ function venta(f: FilaTxt | undefined): FilaVentaCopia {
   return f;
 }
 
-/** Monto común a los dos libros (`isc`, `icbper`, `total`). */
-function comun(columna: "isc" | "icbper" | "total"): Valor {
+const monto = (m: Money, c: ContextoValor): string => montoOficial(m, c.negativo);
+
+/** Documento del consumidor final en una venta (013). */
+const CONSUMIDOR_FINAL = "-";
+
+/** Valor fijo de un campo propio de un libro: con una fila del otro libro (o sin fila) lanza, como `compra`. */
+function fijoEn(libro: (f: FilaTxt | undefined) => FilaTxt, valor: string): Valor {
   return (f) => {
-    if (esVentaCopia(f)) return f.montos[columna].toString();
-    return columna === "total" ? f.montos.total.toString() : f.montos.obtener(columna).toString();
+    libro(f);
+    return valor;
   };
 }
 
+/** Monto común a los dos libros (`isc`, `icbper`, `total`). */
+function comun(columna: "isc" | "icbper" | "total"): Valor {
+  return (f, c) => {
+    if (esVentaCopia(f)) return monto(f.montos[columna], c);
+    return monto(columna === "total" ? f.montos.total : f.montos.obtener(columna), c);
+  };
+}
+
+/** Libro de la fila. */
+const libroDe = (f: FilaTxt): Libro => (esVentaCopia(f) ? "ventas" : "compras");
+
+/** Dato del documento modificado: solo en NC y ND (en otro tipo no se escribe aunque venga). */
+function modificado(dato: "tipo" | "serie" | "numero"): Valor {
+  return (f) => (esNota(f.comprobante.tipo) ? f.datosOficiales.modificado[dato] : "");
+}
+
+/**
+ * CAR del campo 4 (R-6): en ventas siempre vacío; en compras, vacío con `car: "vacio"` y, con `"propuesta"`,
+ * el de la propuesta tal cual o, si falta, el armado por la Tabla 7.
+ */
+function carDe(f: FilaTxt, c: ContextoValor): string {
+  if (esVentaCopia(f) || c.car !== "propuesta") return "";
+  if (f.datosOficiales.car !== "") return f.datosOficiales.car;
+  const { tipo, serie, numero } = f.comprobante;
+  return armarCar(emisorCar(tipo, f.proveedor.numero, c.cabecera.rucDeclarante), tipo, serie, numero);
+}
+
+/** R-5: en una NC de periodo anterior del RVIE, base e IGV pasan a los campos 16 y 18. */
+const vaADescuento = (f: FilaVentaCopia, c: ContextoValor): boolean =>
+  c.sunat && esNcDePeriodoAnterior(f.comprobante.tipo, f.datosOficiales.modificado.fecha, c.cabecera.periodo);
+
 /** Valor de cada campo conocido; el texto va tal como llegó. */
 export const VALORES: ReadonlyMap<string, Valor> = new Map<string, Valor>([
-  ["periodo", (_f, c) => c.periodo],
+  ["periodo", (_f, c) => c.cabecera.periodo],
   ["tipoComprobante", (f) => f.comprobante.tipo],
   ["serie", (f) => f.comprobante.serie],
   ["numero", (f) => f.comprobante.numero],
@@ -63,21 +136,70 @@ export const VALORES: ReadonlyMap<string, Valor> = new Map<string, Valor>([
   // En PEN va vacío, también con origenUsd (Ratificación 4).
   ["tipoCambio", (f) => (monedaDe(f) === "USD" ? tcConTresDecimales(f.tipoCambio as string) : "")],
   ...COLUMNAS_COMPRA.filter((columna) => columna !== "isc" && columna !== "icbper").map(
-    (columna): [string, Valor] => [columna, (f) => compra(f).montos.obtener(columna).toString()],
+    (columna): [string, Valor] => [columna, (f, c) => monto(compra(f).montos.obtener(columna), c)],
   ),
   ["isc", comun("isc")],
   ["icbper", comun("icbper")],
   ["total", comun("total")],
+  // 043: comunes a los dos anexos (A.1 y A.2).
+  ["rucDeclarante", (_f, c) => c.cabecera.rucDeclarante],
+  ["razonSocialDeclarante", (_f, c) => c.cabecera.razonSocialDeclarante ?? ""],
+  ["car", carDe],
+  [
+    "fechaVencimiento",
+    (f) => (llevaVencimiento(libroDe(f), f.comprobante.tipo) ? fechaOpcional(f.datosOficiales.fechaVencimiento) : ""),
+  ],
+  ["numeroFinal", () => ""],
+  ["modFecha", (f) => (esNota(f.comprobante.tipo) ? fechaOpcional(f.datosOficiales.modificado.fecha) : "")],
+  ["modTipo", modificado("tipo")],
+  ["modSerie", modificado("serie")],
+  ["modNumero", modificado("numero")],
+  ["idProyecto", () => ""],
+]);
+
+/**
+ * Campos que solo existen en el RCE oficial (043, Apéndice A.1): año de la DAM, aduana del modificado y los
+ * que van vacíos o en 0.00 por el alcance (F-3, campo 36 y CAR original).
+ */
+const VALORES_COMPRAS: ReadonlyMap<string, Valor> = new Map<string, Valor>([
+  ["damAnio", (f) => (esDam(compra(f).comprobante.tipo) ? f.datosOficiales.damAnio : "")],
+  [
+    "modDam",
+    (f) => {
+      const { tipo, dam } = compra(f).datosOficiales.modificado;
+      return esNota(f.comprobante.tipo) && modificadoEsDam(tipo) ? dam : "";
+    },
+  ],
+  ["clasificacion", fijoEn(compra, "")],
+  ["porcentajeParticipacion", fijoEn(compra, "")],
+  ["imb", fijoEn(compra, CERO)],
+  ["carOriginal", fijoEn(compra, "")],
 ]);
 
 /**
  * Valor de los campos que solo existen en una venta (012b): el documento de la contraparte y su tipo
- * (el consumidor final va sin tipo) y los cinco montos propios.
+ * (el consumidor final va sin tipo) y los cinco montos propios. 043: nombre del cliente, R-5 y los montos
+ * fuera de alcance (exportación e IVAP) en 0.00.
  */
 const VALORES_VENTAS: ReadonlyMap<string, Valor> = new Map<string, Valor>([
   ["tipoDocContraparte", (f) => venta(f).contraparte.tipo ?? ""],
-  ["docContraparte", (f) => venta(f).contraparte.numero],
-  ...COLUMNAS_SOLO_VENTAS.map((columna): [string, Valor] => [columna, (f) => venta(f).montos[columna].toString()]),
+  // En el anexo el consumidor final («-») va sin documento.
+  [
+    "docContraparte",
+    (f, c) => {
+      const numero = venta(f).contraparte.numero;
+      return c.sunat && numero === CONSUMIDOR_FINAL ? "" : numero;
+    },
+  ],
+  ...COLUMNAS_SOLO_VENTAS.filter((columna) => columna !== "baseGravada" && columna !== "igv").map((columna): [string, Valor] => [columna, (f, c) => monto(venta(f).montos[columna], c)]),
+  ["baseGravada", (f, c) => (vaADescuento(venta(f), c) ? CERO : monto(venta(f).montos.baseGravada, c))],
+  ["igv", (f, c) => (vaADescuento(venta(f), c) ? CERO : monto(venta(f).montos.igv, c))],
+  ["descuentoBase", (f, c) => (vaADescuento(venta(f), c) ? monto(venta(f).montos.baseGravada, c) : CERO)],
+  ["descuentoIgv", (f, c) => (vaADescuento(venta(f), c) ? monto(venta(f).montos.igv, c) : CERO)],
+  ["nombreContraparte", (f) => venta(f).datosOficiales.nombreContraparte],
+  ["valorExportacion", fijoEn(venta, CERO)],
+  ["biIvap", fijoEn(venta, CERO)],
+  ["ivap", fijoEn(venta, CERO)],
 ]);
 
 /**
@@ -95,6 +217,16 @@ export const TIPOS_FIJOS: ReadonlyMap<string, TipoCampo> = new Map<string, TipoC
   ["total", "monto"],
   // Solo los ventas reconocen estos cinco (valorDeCampo los rechaza en compras).
   ...COLUMNAS_SOLO_VENTAS.map((columna): [string, TipoCampo] => [columna, "monto"]),
+  // 043.
+  ["rucDeclarante", "ruc"],
+  ["fechaVencimiento", "fecha"],
+  ["modFecha", "fecha"],
+  ["imb", "monto"],
+  ["descuentoBase", "monto"],
+  ["descuentoIgv", "monto"],
+  ["valorExportacion", "monto"],
+  ["biIvap", "monto"],
+  ["ivap", "monto"],
 ]);
 
 /**
@@ -105,8 +237,8 @@ export const TIPOS_FIJOS: ReadonlyMap<string, TipoCampo> = new Map<string, TipoC
 export function valorDeCampo(nombre: string, libro: Libro = "compras"): Valor {
   const valor = VALORES.get(nombre);
   if (valor !== undefined) return valor;
-  // Los campos propios de ventas (013) solo valen en ese libro; desde 012b se serializan.
-  const deVentas = libro === "ventas" ? VALORES_VENTAS.get(nombre) : undefined;
-  if (deVentas !== undefined) return deVentas;
+  // Los campos propios de cada libro solo valen en él (013; 043 para los del RCE oficial).
+  const propio = (libro === "ventas" ? VALORES_VENTAS : VALORES_COMPRAS).get(nombre);
+  if (propio !== undefined) return propio;
   throw new DefinicionFormatoInvalidaError();
 }

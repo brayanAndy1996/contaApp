@@ -6,6 +6,7 @@
 //    periodo|tipo|serie|numero|DD/MM/AAAA|tipoDoc|numDoc|razonSocial|moneda|TC(d.ddd o vacío)|
 //    10 columnas en orden de COLUMNAS_COMPRA|total   (montos con Money.toString()).
 //  - Orden: fecha, tipo, serie, número (numérico), documento; las excluidas se omiten (D14).
+import { REGISTRO_PROVISIONAL } from "./registro";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
@@ -29,10 +30,10 @@ import {
   lineasCrlf,
 } from "../../tests/ayudas/filas-reemplazo";
 
-const PERMITIR = { permitirProvisional: true } as const;
+const PERMITIR = { permitirProvisional: true, registro: REGISTRO_PROVISIONAL } as const;
 const gen = (filas: readonly FilaReemplazo[], opciones: Parameters<typeof generarTxt>[2] = PERMITIR) =>
   generarTxt(filas, CABECERA, opciones);
-const provisional = seleccionarFormato("compras", "202610");
+const provisional = seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL);
 const oficial = RegistroFormatos.desde([{ ...provisional, oficial: true, version: "1" }]);
 const resultadoDe = (e: unknown) => (e as { resultado: ResultadoPrevalidacion }).resultado;
 
@@ -116,8 +117,8 @@ describe("CA-7 · bloqueo por construcción (D4)", () => {
 describe("CA-9 · formato provisional y versiones (D5)", () => {
   it("sin permitirProvisional lanza FormatoProvisionalError, también con opciones vacías", () => {
     expect(() => generarTxt(filasValidas(2), CABECERA)).toThrow(FormatoProvisionalError);
-    expect(() => generarTxt(filasValidas(2), CABECERA, {})).toThrow(FormatoProvisionalError);
-    expect(() => generarTxt(filasValidas(2), CABECERA, { permitirProvisional: false })).toThrow(FormatoProvisionalError);
+    expect(() => generarTxt(filasValidas(2), CABECERA, { registro: REGISTRO_PROVISIONAL })).toThrow(FormatoProvisionalError);
+    expect(() => generarTxt(filasValidas(2), CABECERA, { permitirProvisional: false, registro: REGISTRO_PROVISIONAL })).toThrow(FormatoProvisionalError);
   });
 
   it("FormatoProvisionalError es un FormatosError con código estable y no devuelve bytes", () => {

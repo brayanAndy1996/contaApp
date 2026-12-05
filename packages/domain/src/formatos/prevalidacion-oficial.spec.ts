@@ -172,7 +172,7 @@ describe("CA-5 · RCE: texto con `|`, `/` o `\\`", () => {
   });
 
   it("una serie con `/` no pasa el patrón de la serie", () => {
-    const r = rce([compra({ biDg: "100.00", igvDg: "18.00" }, { serie: "F/01" })]);
+    const r = rce([compra({ biDg: "100.00", igvDg: "18.00" }, { serie: "F/01", id: "serie-con-barra" })]);
     expect(r.apto).toBe(false);
     expect(r.errores.some((e) => e.campo === "serie")).toBe(true);
   });

@@ -16,7 +16,7 @@ import {
 import { seleccionarFormato } from "./registro";
 import type { RegistroFormatos } from "./registro";
 import type { CabeceraTxt, NombresArchivo } from "./tipos";
-import { valorDeCampo } from "./valores";
+import { contextoValor, valorDeCampo } from "./valores";
 
 export interface OpcionesGenerarTxt {
   readonly permitirProvisional?: boolean;
@@ -92,7 +92,8 @@ function leerOpciones(o: unknown): { permitirProvisional: boolean; registro: Reg
  * `oficial: false` sin `permitirProvisional`) o ArchivoNoPrevalidadoError (sin bytes) antes de
  * serializar. Las líneas siguen un orden estable (D6) y omiten las excluidas si el formato no las
  * incluye (D14). `codificar` es la segunda barrera: lanza si un carácter no cabe. El libro sale de
- * `cabecera.libro` (012b): filas del otro libro → EntradaPrevalidacionInvalidaError.
+ * `cabecera.libro` (012b): filas del otro libro → EntradaPrevalidacionInvalidaError. Con un formato
+ * `permiteVacio` (043 R-3), 0 filas generables dan un TXT de 0 bytes con I = 0 en el nombre.
  */
 export function generarTxt(
   filas: readonly FilaReemplazoVenta[],
@@ -118,10 +119,16 @@ export function generarTxt(
   if (!resultado.apto) throw new ArchivoNoPrevalidadoError(resultado);
   // Todo campo registrado tiene valor: RegistroFormatos.desde rechaza los demás (D21).
   const valores = formato.campos.map((campo) => valorDeCampo(campo.nombre, cab.libro));
-  const nombres = nombresSeguros(formato.nombre({ ruc: cab.rucDeclarante, periodo: cab.periodo }));
+  const contexto = contextoValor(cab, formato);
   const ordenadas = [...generables].sort(compararFilas);
+  // 043: I = 1 solo si hay líneas (R-3); el provisional ignora `conInformacion`.
+  const nombres = nombresSeguros(
+    formato.nombre({ ruc: cab.rucDeclarante, periodo: cab.periodo, conInformacion: ordenadas.length > 0 }),
+  );
+  // R-2: con palote final cada línea termina también en el separador.
+  const cierre = (formato.palotFinal ? formato.separador : "") + formato.finDeLinea;
   const texto = ordenadas
-    .map((f) => valores.map((valor) => valor(f, cab)).join(formato.separador) + formato.finDeLinea)
+    .map((f) => valores.map((valor) => valor(f, contexto)).join(formato.separador) + cierre)
     .join("");
   return Object.freeze({
     bytes: codificar(texto, formato.codificacion),
