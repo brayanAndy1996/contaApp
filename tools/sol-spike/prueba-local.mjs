@@ -23,7 +23,10 @@ const bandeja = (leidos) => `
   <div class="paginador"><a href="#">«</a><a href="#">1</a><a href="#">2</a><a href="#">Siguiente</a></div>
   </body></html>`;
 
-const browser = await chromium.launch();
+// `--canal msedge` o `--canal chrome` usa el navegador instalado (sin descargar Chromium).
+const i = process.argv.indexOf("--canal");
+const CANAL = i >= 0 ? process.argv[i + 1] : undefined;
+const browser = await chromium.launch(CANAL ? { channel: CANAL } : {});
 try {
   const page = await browser.newPage();
   const estados = [false, false, false, true, true, true, true];

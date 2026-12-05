@@ -1,6 +1,6 @@
 # Spike SOL · buzón (solo lectura)
 
-Script **desechable** para medir, antes de la spec 043 («SOL base + SolAuth real») y la 044 («Buzón SOL real»):
+Script **desechable** para medir, antes de la spec 045 («SOL base + SolAuth real») y la 046 («Buzón SOL real»):
 
 1. si el login de SOL presenta **captcha o desafío anti-bot**;
 2. **cuánto tarda** el login y la apertura de la bandeja;
@@ -25,12 +25,20 @@ No es código de producción ni parte del monorepo (no está en `pnpm-workspace.
 4. Node 22 o superior en tu máquina.
 
 ## Cómo correrlo
+No necesita el backend, el frontend, la base ni Redis: es un script suelto.
+
+**Recomendado (sin descargar navegador):** usa el Edge o el Chrome que ya tienes instalado.
 ```bash
 cd tools/sol-spike
-npm install                      # instala playwright 1.63.0 solo en esta carpeta
-npx playwright install chromium  # una vez
-npm run prueba                   # opcional: prueba local con HTML sintético, sin red
-node spike.mjs                   # el spike real
+npm install                              # instala playwright 1.63.0 solo en esta carpeta
+node prueba-local.mjs --canal msedge     # opcional: prueba con HTML sintético, sin red
+node spike.mjs --canal msedge            # el spike real (o --canal chrome)
+```
+
+**Alternativa:** el Chromium de Playwright. Si `npx playwright install chromium` falla por tiempo de espera (red lenta, antivirus o proxy), sube el límite o usa la opción recomendada:
+```powershell
+$env:PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT="300000"; npx playwright install chromium
+node spike.mjs
 ```
 
 Opciones:
@@ -38,7 +46,7 @@ Opciones:
 | Opción | Para qué |
 |---|---|
 | `--repeticiones N` | Logins totales (mínimo 2, por defecto 3). Los dos primeros miden el buzón y los demás solo el tiempo de login |
-| `--canal chrome` | Usa tu Google Chrome instalado en vez del Chromium de Playwright (para comparar si SUNAT los trata distinto) |
+| `--canal msedge` / `--canal chrome` | Usa tu Edge o Chrome instalado en vez del Chromium de Playwright (no descarga nada) |
 | `--login-manual` | No pide la clave en la terminal: tú ingresas en el navegador. El tiempo de login no se mide |
 | `--sin-detalle` | Salta el paso de abrir un mensaje ya leído |
 
@@ -77,5 +85,5 @@ Opciones:
 | `tiempos.estimado_por_cliente_ms` | < 30000 | Cumple el objetivo de 023 (720 clientes en 3 h con 3 navegadores) |
 
 ## Pruebas del propio script (sin SUNAT)
-- `npm run prueba`: análisis sobre HTML sintético (bandeja en iframe, leídos/no leídos, captcha, sin filtraciones).
-- `node prueba-flujo.mjs`: flujo completo contra un SOL falso en `127.0.0.1` (login ok, login rechazado sin reintento, detalle de un leído, sin usuario secundario). Usa `SOL_SPIKE_PRUEBA_URL`, que solo acepta `127.0.0.1`.
+- `node prueba-local.mjs [--canal msedge]`: análisis sobre HTML sintético (bandeja en iframe, leídos/no leídos, captcha, sin filtraciones).
+- `node prueba-flujo.mjs [--canal msedge]`: flujo completo contra un SOL falso en `127.0.0.1` (login ok, login rechazado sin reintento, detalle de un leído, sin usuario secundario). Usa `SOL_SPIKE_PRUEBA_URL`, que solo acepta `127.0.0.1`.

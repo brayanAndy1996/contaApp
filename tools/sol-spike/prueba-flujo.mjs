@@ -8,6 +8,9 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
+// `--canal msedge` o `--canal chrome` usa el navegador instalado (sin descargar Chromium).
+const iCanal = process.argv.indexOf("--canal");
+const CANAL = iCanal >= 0 ? ["--canal", process.argv[iCanal + 1]] : [];
 const RUC = "20999999991";
 const USUARIO = "PRUEBA01";
 const CLAVE = "clave-falsa-123";
@@ -57,7 +60,7 @@ const URL = `http://127.0.0.1:${servidor.address().port}/cl-ti-itmenu/MenuIntern
 
 async function correr(respuestas, extra = []) {
   await rm(join(AQUI, "salida"), { recursive: true, force: true });
-  const hijo = spawn(process.execPath, [join(AQUI, "spike.mjs"), ...extra], {
+  const hijo = spawn(process.execPath, [join(AQUI, "spike.mjs"), ...extra, ...CANAL], {
     env: { ...process.env, SOL_SPIKE_PRUEBA_URL: URL },
     stdio: ["pipe", "pipe", "pipe"],
   });
@@ -114,7 +117,7 @@ try {
 
   // 4. Sin usuario secundario no corre.
   await rm(join(AQUI, "salida"), { recursive: true, force: true });
-  const hijo = spawn(process.execPath, [join(AQUI, "spike.mjs")], { env: { ...process.env, SOL_SPIKE_PRUEBA_URL: URL } });
+  const hijo = spawn(process.execPath, [join(AQUI, "spike.mjs"), ...CANAL], { env: { ...process.env, SOL_SPIKE_PRUEBA_URL: URL } });
   hijo.stdin.end([RUC, USUARIO, "n"].join("\n") + "\n");
   assert.equal(await new Promise((res) => hijo.on("close", res)), 1);
 

@@ -1,6 +1,6 @@
 # Spike SOL · resultados (buzón)
 
-Estado: **pendiente de correr** (script listo en `tools/sol-spike/`, 2026-12-05). Alimenta las specs 043 («SOL base + SolAuth real») y 044 («Buzón SOL real»).
+Estado: **pendiente de correr** (script listo en `tools/sol-spike/`, 2026-12-05). Alimenta las specs 045 («SOL base + SolAuth real») y 046 («Buzón SOL real»).
 Solo formas y tiempos: **nunca** RUC, nombres, asuntos, fechas de mensajes, montos, HTML real ni capturas.
 
 ## Decisiones del usuario (2026-12-05, todas con la recomendación)
@@ -8,8 +8,8 @@ Solo formas y tiempos: **nunca** RUC, nombres, asuntos, fechas de mensajes, mont
 - **P-3:** si hay captcha o desafío anti-bot, se detiene y se replantea. No se usan servicios de resolución.
 - **Spike:** puede abrir **un** mensaje ya leído. Se commitea en `tools/sol-spike/`, con la salida ignorada por git.
 - **P-5:** «Abrir» marca como leído, con auditoría (023 P-1). Sin cambios.
-- **043 · `obtenerDeclaraciones621` con `SOL_PORTAL=playwright`:** lanza `ErrorPortal` («no disponible») y la prorrata usa la carga manual de 026.
-- **P-4:** se decide en la 043, con un worker `sol` separado de la cola SIRE y XML.
+- **045 · `obtenerDeclaraciones621` con `SOL_PORTAL=playwright`:** lanza `ErrorPortal` («no disponible») y la prorrata usa la carga manual de 026.
+- **P-4:** se decide en la 045, con un worker `sol` separado de la cola SIRE y XML.
 - **P-9:** alguien del estudio pregunta a la mesa de ayuda de SUNAT por una API del buzón. No bloquea.
 
 ## Resultados (llenar tras correr `node spike.mjs`)
@@ -31,8 +31,8 @@ Solo formas y tiempos: **nunca** RUC, nombres, asuntos, fechas de mensajes, mont
 | Observaciones del usuario (sin datos) | | — |
 
 ## Qué decide cada resultado
-- **Captcha** → se detienen 043 y 044 y se replantea (P-3).
-- **Listar marca** → `listarMensajes` no puede usar la bandeja tal cual; 044 replantea la captura y RF-126.
-- **Estimado mayor de 30 s** → 044 ajusta la frecuencia del plan o reparte la franja (riesgo aceptado en 023).
-- **Formulario y selectores** → `sol/selectores.ts` de la 043.
-- **Iframe, JSON y paginación** → diseño de `listarMensajes` y del cursor en la 044.
+- **Captcha** → se detienen 045 y 046 y se replantea (P-3).
+- **Listar marca** → `listarMensajes` no puede usar la bandeja tal cual; 046 replantea la captura y RF-126.
+- **Estimado mayor de 30 s** → 046 ajusta la frecuencia del plan o reparte la franja (riesgo aceptado en 023).
+- **Formulario y selectores** → `sol/selectores.ts` de la 045.
+- **Iframe, JSON y paginación** → diseño de `listarMensajes` y del cursor en la 046.
