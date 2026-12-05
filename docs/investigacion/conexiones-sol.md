@@ -75,7 +75,7 @@ Todo eso hay que probarlo con Postman antes de la spec.
      - Ventas: 100, 101, 154, 155, 102, 103, 160–163, 106, 127, 105, 109, 112, 340, 131.
      - Compras: 107, 108, 156, 157, 110, 111, 113, 114–117, 119, 120, 122, 178, 172, **173**, 140.
      - Algunas **subfilas sin número de casilla** desglosan por tasa del 18 % y del 10 %.
-   - **Montos con coma de miles** (`19,322.50`) y celdas vacías donde la columna no aplica.
+   - **Montos con coma de miles** (`1,234.50`) y celdas vacías donde la columna no aplica.
    - La columna DDJJ va **redondeada a soles** (diferencias de céntimos contra la propuesta).
    - En el bloque Compras el encabezado dice `DDJJ N° 0`, pero la columna trae valores.
 
