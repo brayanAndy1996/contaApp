@@ -181,13 +181,13 @@ describe("D-3, D-4: la BD primero, el storage después del commit, la marca al f
 
     expect([...s.llamadas].sort()).toEqual(prefijosDe(E1, C1).sort());
     expect(s.quedanDe(E1, C1)).toEqual([]);
-    expect(h.abiertasAlLlamar).toEqual([0, 0, 0]);
+    expect(h.abiertasAlLlamar).toEqual([0, 0, 0, 0]);
     const iPurgar = indice(`purgar ${E1}/${C1}`);
     expect(iPurgar).toBeGreaterThanOrEqual(0);
     expect(h.tl[iPurgar + 1], "la purga cerró su transacción antes de seguir").toBe("tx-");
     expect(indice("storage ")).toBeGreaterThan(iPurgar);
     expect(indice(`marcar ${E1}/${C1}`)).toBeGreaterThan(ultimo("storage "));
-    expect(r).toMatchObject({ purgados: 1, archivos: 1, objetos: 6, pendientes: 0, esperando: 0, fallos: 0 });
+    expect(r).toMatchObject({ purgados: 1, archivos: 1, objetos: 8, pendientes: 0, esperando: 0, fallos: 0 });
   });
 
   it("llama a las funciones públicas con el id del cliente como único parámetro", async () => {
@@ -239,7 +239,7 @@ describe("D-3, D-4: la BD primero, el storage después del commit, la marca al f
       [...prefijosDe(E1, C1), ...prefijosDe(E1, C2), ...prefijosDe(E2, C3)].sort(),
     );
     expect(s.objetos.size).toBe(0);
-    expect(r).toMatchObject({ purgados: 3, archivos: 3, objetos: 18 });
+    expect(r).toMatchObject({ purgados: 3, archivos: 3, objetos: 24 });
     const marcados = h.sqls.filter((q) => q.sql.includes("cliente_eliminacion_archivos_purgados")).map((q) => [q.tenant, q.valores[0]]);
     expect(marcados).toEqual([
       [E1, C1],
@@ -283,7 +283,7 @@ describe("CA-8: un trabajo en vuelo del cliente (`esperando`)", () => {
 
     const r1 = await purgarClientes({ db: db() as never, storage: s, notificador: n, logger: log });
     expect(s.llamadas).toEqual([]);
-    expect(s.quedanDe(E1, C1)).toHaveLength(6);
+    expect(s.quedanDe(E1, C1)).toHaveLength(8);
     expect(h.tl.some((x) => x.startsWith("marcar"))).toBe(false);
     expect(n.avisar).not.toHaveBeenCalled();
     expect(r1).toMatchObject({ esperando: 1, purgados: 0, archivos: 0, objetos: 0 });
@@ -293,7 +293,7 @@ describe("CA-8: un trabajo en vuelo del cliente (`esperando`)", () => {
     });
 
     const r2 = await purgarClientes({ db: db() as never, storage: s, notificador: n, logger: log });
-    expect(r2).toMatchObject({ purgados: 1, archivos: 1, esperando: 0, objetos: 6 });
+    expect(r2).toMatchObject({ purgados: 1, archivos: 1, esperando: 0, objetos: 8 });
     expect(s.quedanDe(E1, C1)).toEqual([]);
     expect(h.tl.filter((x) => x.startsWith("marcar"))).toEqual([`marcar ${E1}/${C1}`]);
   });
@@ -374,7 +374,7 @@ describe("CA-5: el fallo del storage se reintenta hasta marcar", () => {
     const r = await purgarClientes({ db: db() as never, storage: s, notificador: n });
     expect(s.quedanDe(E1, C1)).toEqual([]);
     expect(h.tl.filter((x) => x.startsWith("marcar"))).toEqual([`marcar ${E1}/${C1}`]);
-    expect(r).toMatchObject({ purgados: 0, archivos: 1, objetos: 6 });
+    expect(r).toMatchObject({ purgados: 0, archivos: 1, objetos: 8 });
     expect(n.avisar).not.toHaveBeenCalled();
   });
 
@@ -459,7 +459,7 @@ describe("tolerancia a fallos de la BD", () => {
     const r = await purgarClientes({ db: db() as never, storage: s, logger: log });
 
     expect(r).toMatchObject({ fallos: 1, purgados: 1, archivos: 1 });
-    expect(s.quedanDe(E1, C1)).toHaveLength(6);
+    expect(s.quedanDe(E1, C1)).toHaveLength(8);
     expect(s.quedanDe(E1, C2)).toEqual([]);
     expect(eventos.find((e) => e.evento === "cliente_purga_fallo")).toMatchObject({
       tenant_id: E1,
@@ -563,7 +563,7 @@ describe("CA-9: logs y resultado sin datos del cliente", () => {
     expect(eventos.find((e) => e.evento === "cliente_archivos_purgados")).toMatchObject({
       tenant_id: E1,
       cliente_id: C1,
-      objetos: 6,
+      objetos: 8,
     });
   });
 

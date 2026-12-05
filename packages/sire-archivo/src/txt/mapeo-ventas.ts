@@ -1,9 +1,9 @@
 /**
  * TXT de la propuesta de ventas (RVIE) → `FilaVentaSire` (plan 041, «Mapeo»; spec CA-4, CA-5, CA-6, CA-7, P-5).
  * Síncrona y pura. Columnas por nombre normalizado (`Ruc`; el BOM ya lo quitó `leerTxt`). Consumidor final (tipo y
- * número de documento vacíos) = `docContraparte` "-" sin `tipoDocContraparte`. Se valida TODO antes de devolver filas.
+ * número de documento vacíos, o `-` como los manda el SIRE real) = `docContraparte` "-" sin `tipoDocContraparte`. Se valida TODO antes de devolver filas.
  */
-import type { FilaVentaSire } from "../../puertos.js";
+import type { FilaVentaSire } from "../filas.js";
 import type { TxtLeido } from "./leer-txt.js";
 import {
   celda,
@@ -63,8 +63,10 @@ export function mapearVentas(txt: TxtLeido, esperado: EsperadoTxt): FilaVentaSir
 
   return txt.filas.map((f) => {
     const m = moneda(celda(f, i.moneda));
-    const tipoDoc = celda(f, i.tipoDoc);
-    const nroDoc = celda(f, i.nroDoc);
+    // Consumidor final: el SIRE real manda `-` en tipo y número de documento (también puede venir vacío). Ambos = sin documento.
+    const sinDoc = (v: string): string => (v === CONSUMIDOR_FINAL ? "" : v);
+    const tipoDoc = sinDoc(celda(f, i.tipoDoc));
+    const nroDoc = sinDoc(celda(f, i.nroDoc));
     const fila: FilaVentaSire = {
       tipo: obligatorio(celda(f, i.tipo)),
       serie: celda(f, i.serie),

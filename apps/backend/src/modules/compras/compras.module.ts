@@ -10,6 +10,8 @@ import { DetalleComprasService } from "./detalle.service.js";
 import { ExportarComprasController } from "./exportar.controller.js";
 import { ExportarComprasService } from "./exportar.service.js";
 import { HistorialComprasService } from "./historial.service.js";
+import { ImportarPropuestaComprasController } from "./importar-propuesta.controller.js";
+import { ImportarPropuestaComprasService } from "./importar-propuesta.service.js";
 import { MasivasComprasService } from "./masivas.service.js";
 import { PeriodoComprasService } from "./periodo.service.js";
 import { ResumenComprasService } from "./resumen.service.js";
@@ -28,6 +30,8 @@ import { XmlComprasService } from "./xml.service.js";
     DetalleComprasController,
     XmlComprasController,
     DesdeXmlComprasController,
+    // 044: `importar/vista-previa` y `importar/confirmar` (solo POST) antes de `:compraId`.
+    ImportarPropuestaComprasController,
     ComprasController,
     ComprasAccionesController,
   ],
@@ -42,6 +46,7 @@ import { XmlComprasService } from "./xml.service.js";
     DetalleComprasService,
     XmlComprasService,
     DesdeXmlComprasService,
+    ImportarPropuestaComprasService,
   ],
   // Spec 026: la prorrata estima el IGV de M con las mismas filas del resumen de 014.
   exports: [ResumenComprasService],

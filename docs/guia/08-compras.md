@@ -2,7 +2,7 @@
 
 > Anterior: [07 · Ventas (RVIE)](07-ventas.md) · Siguiente: [09 · La lupa y el XML](09-lupa-y-xml.md) · Índice: [00-indice.md](00-indice.md)
 
-Al terminar este módulo vas a poder descargar las compras de un periodo, revisarlas en una grilla tipo Excel, corregir montos con el teclado viendo el cuadre en vivo, clasificar, aplicar las sugerencias de las reglas, excluir lo que no es deducible, agregar compras que faltan, deshacer y exportar a Excel. Cómo hacer que ContApp recuerde la clasificación de un proveedor está en el [módulo 13](13-reglas-aprendidas.md).
+Al terminar este módulo vas a poder traer las compras de un periodo (descargándolas o importándolas desde el archivo del portal SIRE), revisarlas en una grilla tipo Excel, corregir montos con el teclado viendo el cuadre en vivo, clasificar, aplicar las sugerencias de las reglas, excluir lo que no es deducible, agregar compras que faltan, deshacer y exportar a Excel. Cómo hacer que ContApp recuerde la clasificación de un proveedor está en el [módulo 13](13-reglas-aprendidas.md).
 
 ## Para qué sirve
 
@@ -24,15 +24,15 @@ Los permisos salen de `packages/shared/src/acceso/roles.ts`. Dueño y Administra
 
 | Rol | Qué puede hacer en Compras |
 |---|---|
-| Dueño, Administrador | Todo, en todos los clientes. |
-| Contador | Todo en sus clientes: descargar, editar, clasificar, aceptar sugerencias, excluir, agregar, deshacer, marcar revisado, **reabrir** y seguir editando un periodo **revisado**. También «Recordar» la clasificación de un proveedor ([módulo 13](13-reglas-aprendidas.md)). |
-| Asistente | Descargar, editar, clasificar, aceptar, excluir, restaurar, agregar, descartar, deshacer y marcar revisado, solo con el periodo **abierto**. No ve el aviso «Recordar». |
+| Dueño, Administrador | Todo, en todos los clientes (descargar e importar incluidos). |
+| Contador | Todo en sus clientes: descargar, importar, editar, clasificar, aceptar sugerencias, excluir, agregar, deshacer, marcar revisado, **reabrir** y seguir editando un periodo **revisado**. También «Recordar» la clasificación de un proveedor ([módulo 13](13-reglas-aprendidas.md)). |
+| Asistente | Descargar, importar, editar, clasificar, aceptar, excluir, restaurar, agregar, descartar, deshacer y marcar revisado, solo con el periodo **abierto**. No ve el aviso «Recordar». |
 | Lectura | Ver la grilla, filtrar, abrir el «Historial», ver el resumen y «Exportar a Excel». No ve «Acciones» ni puede editar; arriba aparece «No tienes permiso para modificar las compras.». |
 
 | Permiso | Para qué |
 |---|---|
 | `clientes.ver` | Abrir la pantalla, ver, filtrar, «Historial» y «Exportar a Excel». Sin él: «No tienes permiso para ver las compras de este cliente.». |
-| `sire.descargar` | Botón «Descargar». |
+| `sire.descargar` | Botón «Descargar» y enlace «Importar propuesta». |
 | `sire.clasificar` | Editar celdas, «Acciones» (clasificar, aceptar sugerencias, excluir, restaurar, descartar), acciones sobre la selección, «Agregar compra», «Deshacer», «Rehacer» y «Marcar como revisado». |
 | `sire.aprobar_generar` | «Reabrir», modificar un periodo revisado y generar el archivo. |
 | `reglas.gestionar` | El aviso «¿Recordar para este proveedor en este cliente?» al clasificar ([módulo 13](13-reglas-aprendidas.md)). |
@@ -52,6 +52,32 @@ Los permisos salen de `packages/shared/src/acceso/roles.ts`. Dueño y Administra
 3. Espera. La grilla se carga sola al terminar.
 
 **Resultado esperado:** «5 nuevas, 0 distintas», «Última descarga: <fecha>» y la grilla con las compras. Si falla: «La descarga falló: <motivo>» y «Reintentar». Volver a descargar **complementa**, como en ventas: agrega solo las compras nuevas, no toca las que ya trabajaste y lista las que llegaron con otros valores en «Diferencias de la última descarga» (comprobante, «Origen guardado» y «Valor del SIRE»). Ver el [módulo 07](07-ventas.md#volver-a-descargar-descarga-complementaria).
+
+### Importar la propuesta desde un archivo
+
+Sirve cuando tienes la propuesta de compras en un archivo en vez de descargarla con «Descargar». Es el archivo que baja el contador del portal SIRE: la propuesta de compras del RUC y del periodo que vas a revisar. Súbelo **tal como lo entrega el portal**, el TXT o el ZIP que lo contiene, sin abrirlo ni volver a guardarlo desde Excel o el Bloc de notas. A diferencia de ventas, aquí **no se guarda en el momento**: la importación corre como un trabajo en cola, igual que la descarga.
+
+1. En la pantalla **Compras**, con el periodo escrito, haz clic en «Importar propuesta» (junto al periodo). Se abre «Importar propuesta de compras» con el periodo ya puesto. Si cambias el periodo, la vista previa se descarta.
+2. Elige el archivo en «Archivo del SIRE (.txt o .zip)».
+3. Haz clic en «Revisar archivo». Verás «Filas válidas: N», «Filas con error: N» y la tabla «Fila | Estado | Motivos», con el estado «Válida» o «Con error». Una fila ilegible dice «La fila no tiene el formato del archivo del SIRE.». Si pasan de 200 las válidas, la lista omite algunas y lo avisa; las filas con error se muestran siempre todas.
+4. Si hay filas con error, corrige el archivo (mejor: descárgalo de nuevo del portal) y vuelve a elegirlo. La importación es **todo o nada**: «Corrige las filas con error: si alguna falla no se guarda nada.».
+5. Haz clic en «Confirmar importación». Para descartar, «Cancelar».
+6. Verás «La importación quedó en cola. Cuando termine verás las compras del periodo.» y el enlace «Ver compras del periodo».
+7. El trabajo se ve en **«Trabajos»** (menú, `/trabajos`) con el nombre `sire.propuesta.importar`: «En cola», «Ejecutando» y «Completado» (o «Con error» con su motivo). Mientras está en cola puedes «Cancelar» desde ahí.
+
+**Resultado esperado:** al completarse, las compras aparecen en la grilla de «Ver compras del periodo» con **las mismas alertas y sugerencias que una descarga** del mismo contenido (R-ISC, R-MIX, R-NEW, R-GP…, ver [«Entender los hallazgos de las reglas»](#entender-los-hallazgos-de-las-reglas)), las clasificaciones de las reglas aprendidas y las marcas de gasto no deducible. También se piden los XML, igual que tras una descarga. Es el mismo camino que la descarga: las compras que ya tenías no se pisan (complemento) y la propuesta queda registrada como importada. La auditoría guarda que importaste, sin montos ni contenido del archivo.
+
+**Qué acepta y qué rechaza.** Es el mismo lector de la descarga, así que ve lo mismo que en [ventas](07-ventas.md#importar-la-propuesta-desde-un-archivo-txt-o-zip-del-sire):
+
+- Las columnas se leen **por nombre**: otro orden se acepta; si falta una, se rechaza entero con «Al archivo le faltan columnas del archivo del SIRE. Descárgalo de nuevo del portal sin modificarlo.» (también si subiste el de ventas).
+- **Solo del cliente y del periodo elegidos:** si una sola fila trae otro RUC u otro periodo, se rechaza todo con «El archivo no corresponde a este cliente o a este periodo. Descarga del portal SIRE el archivo del RUC y del periodo elegidos.».
+- Una fila con monto en una columna sin equivalente en ContApp se rechaza con «El archivo trae importes en columnas que ContApp aún no maneja (exportaciones, IVAP, descuentos u operaciones gratuitas). No se importó nada.».
+- UTF-8, como lo baja el portal. Otra codificación o un ZIP dañado: «El archivo no es válido. Usa el TXT o el ZIP tal como lo descargaste del portal SIRE (en desarrollo también sirve el .xlsx o .csv del formato de ContApp).». Aquí el CSV o Excel de ContApp **no se importa**: el formato provisional es solo de ventas.
+- Topes: **8 MB** por archivo, **16 MiB** ya descomprimido y **20.000 filas**: «El archivo supera el tamaño permitido.» o «La propuesta supera las 20.000 filas permitidas.».
+
+**Quién y cuándo.** Hace falta `sire.descargar` (el enlace no aparece sin él) y las mismas condiciones que descargar: el cliente **no está archivado** («El cliente está archivado: las compras son de solo lectura.») y el periodo **no está generado** («El periodo ya está generado: reábrelo para modificarlo.»; en un periodo revisado, solo con `sire.aprobar_generar`: «El periodo está revisado: solo quien puede aprobar y generar lo modifica.»). Un cliente de otro estudio o que no tienes asignado responde «No se encontró lo que buscas.».
+
+**Qué pasa con tu archivo.** Al confirmar se guarda **temporalmente** en un área privada de tu estudio y del cliente, y se borra al terminar el trabajo, si falla, si lo cancelas y al eliminar el cliente. No va a logs, a la auditoría ni a ninguna respuesta. Si el trabajo falla, hay que volver a subir el archivo.
 
 ### Recorrer la grilla, filtrar y buscar
 
@@ -221,6 +247,12 @@ Los encabezados de la grilla separan las filas en «Con IGV (N)», «Sin IGV (N)
 | Mensaje que ves | Por qué | Qué hacer |
 |---|---|---|
 | «Faltan las credenciales SOL o SIRE del cliente: configúralas para descargar.» | No hay credencial guardada. | Módulo 06. |
+| «El archivo no corresponde a este cliente o a este periodo. Descarga del portal SIRE el archivo del RUC y del periodo elegidos.» | Al importar, una fila trae otro RUC u otro periodo. No se guarda nada. | Revisa el cliente y el periodo y descarga el archivo correcto. |
+| «Al archivo le faltan columnas del archivo del SIRE. Descárgalo de nuevo del portal sin modificarlo.» | Se editó el archivo, o es el de ventas. | Descárgalo de nuevo y súbelo sin abrirlo. |
+| «El archivo trae importes en columnas que ContApp aún no maneja (exportaciones, IVAP, descuentos u operaciones gratuitas). No se importó nada.» | Hay monto en una columna sin equivalente. | Hoy no se puede importar ese periodo. |
+| «El archivo tiene filas que no se pueden leer. No se importó nada.» | Un monto, una fecha o una moneda ilegibles. | Descarga el archivo de nuevo. |
+| «El archivo no es válido. Usa el TXT o el ZIP tal como lo descargaste del portal SIRE (en desarrollo también sirve el .xlsx o .csv del formato de ContApp).» | No es el TXT o ZIP del SIRE, está dañado o no está en UTF-8. | Descárgalo otra vez y súbelo sin guardarlo. |
+| «El archivo supera el tamaño permitido.» / «La propuesta supera las 20.000 filas permitidas.» | Límites de la importación: 8 MB, 16 MiB descomprimido y 20.000 filas. | Descarga con «Descargar». |
 | «Otra persona cambió esta compra. Se recargó la fila: revisa y repite.» | Alguien guardó otra versión de la fila mientras la tenías abierta. | Revisa lo que dejó y repite tu cambio. |
 | «La compra está excluida: restáurala antes de modificarla.» | Intentaste editar una excluida. | «Restaurar» primero. |
 | «Solo se pueden descartar las compras agregadas a mano.» | Intentaste descartar una del SIRE. | Exclúyela. |
@@ -232,7 +264,7 @@ Los encabezados de la grilla separan las filas en «Con IGV (N)», «Sin IGV (N)
 | «Hay más de 5000 compras en el filtro: filtra más para seleccionarlas.» | La selección en bloque tiene tope de 5.000. | Filtra más. |
 | «Solo se puede pegar un valor en la celda; no se pegan varias celdas a la vez.» | Pegaste un rango copiado de Excel. | Pega celda por celda. |
 
-Otros límites: el total, la fecha, el proveedor y la moneda no se editan en la grilla. Las acciones se aplican con la versión de la fila que tienes en pantalla; si cambió, el sistema te avisa en vez de pisar el cambio ajeno.
+Otros límites: una importación admite hasta 20.000 filas; el total, la fecha, el proveedor y la moneda no se editan en la grilla. Las acciones se aplican con la versión de la fila que tienes en pantalla; si cambió, el sistema te avisa en vez de pisar el cambio ajeno.
 
 ## Pruébalo con los datos de prueba
 
@@ -251,6 +283,12 @@ Usa el cliente `20700000002`, su credencial SIRE guardada y el periodo `202610`.
 11. **Exportar.** «Exportar a Excel» descarga `compras-202610.xlsx` con las hojas «Compras» y «Excluidas».
 12. **Estado.** «Marcar como revisado» → «Confirmar». Si entras con un Asistente asignado al cliente, verás «El periodo está revisado: solo quien puede aprobar y generar lo modifica.», con «Agregar compra» y «Acciones» deshabilitados. Con el Dueño, «Reabrir» → «Confirmar».
 13. **Descarga complementaria.** «Descargar» otra vez: «0 nuevas, 0 distintas». Tus correcciones siguen ahí.
+14. **Importar el archivo real del SIRE.** Usa `fixtures/sire/http/compras-propuesta-202610.txt`, un TXT con el formato del portal (80 columnas separadas por `|`, 9 compras) del contribuyente de prueba, periodo `202610`. Hazlo en un periodo sin compras (por ejemplo antes del paso 1); si ya descargaste, rige el complemento y no se pisa nada.
+    - En «Compras», clic en «Importar propuesta». Elige el archivo y «Revisar archivo»: «Filas válidas: 9» y «Filas con error: 0». «Confirmar importación» → «La importación quedó en cola. Cuando termine verás las compras del periodo.». Abre «Trabajos» y espera `sire.propuesta.importar` en «Completado».
+    - «Ver compras del periodo»: debe decir «9 nuevas, 0 distintas». La F001-2056 trae R-MIX («1.61 no es 18 % ni 10 % de 21.48») y R-NEW, y la F001-1040 (770.00 sin IGV, en «Sin IGV») trae R-ISC: las mismas alertas que la descarga.
+    - **El mismo archivo en ZIP.** Comprime el TXT en un `.zip` y repite: debe dar las mismas 9 filas válidas; al confirmar y terminar, no agrega compras repetidas.
+    - **Otro orden de columnas.** `fixtures/sire/http/compras-propuesta-202610-permutado.txt` trae las mismas columnas en otro orden y da lo mismo.
+    - **Rechazos.** `compras-propuesta-202610-ruc-ajeno.txt` y `compras-propuesta-202610-periodo-ajeno.txt` muestran «El archivo no corresponde a este cliente o a este periodo…», sin vista previa ni botón «Confirmar importación»; `compras-propuesta-202610-columna-faltante.txt` muestra «Al archivo le faltan columnas del archivo del SIRE…».
 
 **Para ver un error de descarga:** sin credencial guardada verás «Faltan las credenciales SOL o SIRE del cliente: configúralas para descargar.». Con un cliente cuyo RUC termine en 8 (`20700000088`) y su credencial guardada: «La descarga falló: Datos inválidos» con «Reintentar» (que vuelve a fallar igual). Con RUC terminado en 9 (`20700000029`): «La descarga falló: Credencial inválida». Con RUC terminado en 7 (`20700000037`): tras los reintentos, «La descarga falló: SUNAT no responde». En ningún caso se guarda una compra.
 
@@ -266,6 +304,11 @@ Usa el cliente `20700000002`, su credencial SIRE guardada y el periodo `202610`.
 | No aparece R-GP en la zapatilla. | R-GP necesita la glosa del XML. | Ver módulo 09, o excluye a mano. |
 | El resumen no cambia al filtrar. | Es del periodo entero, a propósito. | Usa los filtros solo para la grilla. |
 | La grilla se ve cortada. | Pantalla angosta. | Desplázate hacia la derecha dentro de la grilla. Para trabajar cómodo, usa al menos 1366 px. |
+| No veo «Importar propuesta». | Tu rol no tiene `sire.descargar`, el cliente está archivado o el periodo ya está generado. | Pide el rol adecuado, reactiva el cliente o reabre el periodo. |
+| Confirmé la importación y las compras no aparecen. | Es un trabajo en cola: aún no termina, o el worker no está corriendo. | Mira «Trabajos» (`sire.propuesta.importar`) y que el worker esté levantado (módulo 01). |
+| El trabajo `sire.propuesta.importar` terminó «Con error». | El periodo pasó a generado, o el archivo era de otro RUC o periodo. El archivo temporal ya se borró. | Corrige la causa y vuelve a subir el archivo. |
+| Importar me dice «El archivo no es válido…». | No es el TXT o ZIP del SIRE de compras, o se guardó en otra codificación. | Descárgalo de nuevo del portal y súbelo sin guardarlo. |
+| Importo el CSV o Excel de ContApp y no me deja. | En compras solo se importa el archivo real del portal SIRE. | Usa el TXT o el ZIP del portal. |
 
 ## Comprueba lo aprendido
 
@@ -289,6 +332,6 @@ Usa el cliente `20700000002`, su credencial SIRE guardada y el periodo `202610`.
 ## Para saber más
 
 - Curso técnico: [12 · Compras](../curso/12-compras.md) · [08 · Dinero y dominio](../curso/08-dinero-y-dominio.md) (motor de reglas)
-- Specs: [`docs/specs/014-compras-backend/spec.md`](../specs/014-compras-backend/spec.md) · [`docs/specs/015-compras-frontend/spec.md`](../specs/015-compras-frontend/spec.md) · [`docs/specs/011-motor-reglas/spec.md`](../specs/011-motor-reglas/spec.md) · [`docs/specs/038-diseno-visual/spec.md`](../specs/038-diseno-visual/spec.md) (diseño en escritorio y celular)
-- Requisitos: RF-060 a RF-071, RF-080 a RF-083, RF-085 · HU-14 a HU-19, HU-23, HU-24.
+- Specs: [`docs/specs/014-compras-backend/spec.md`](../specs/014-compras-backend/spec.md) · [`docs/specs/015-compras-frontend/spec.md`](../specs/015-compras-frontend/spec.md) · [`docs/specs/011-motor-reglas/spec.md`](../specs/011-motor-reglas/spec.md) · [`docs/specs/044-importar-archivo-sire/spec.md`](../specs/044-importar-archivo-sire/spec.md) (importar el archivo real del SIRE) · [`docs/specs/038-diseno-visual/spec.md`](../specs/038-diseno-visual/spec.md) (diseño en escritorio y celular)
+- Requisitos: RF-060 a RF-071 (la parte «o importarla» de RF-060, spec 044), RF-080 a RF-083, RF-085 · HU-14 a HU-19, HU-23, HU-24.
 - Siguiente paso: [09 · La lupa y el XML](09-lupa-y-xml.md) y luego [10 · Generar el archivo SIRE](10-generar-archivo.md).

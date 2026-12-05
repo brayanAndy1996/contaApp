@@ -48,7 +48,7 @@ import {
 // viaja como cuerpo crudo y nunca se lee ni se muestra aquí: la vista previa trae únicamente números de fila,
 // estado y códigos de motivo. Todo o nada: con una fila con error no se puede confirmar; las advertencias (D22) no bloquean. Sin cálculos.
 
-const ACEPTA = ".xlsx,.csv,.txt,text/csv,text/plain";
+const ACEPTA = ".xlsx,.csv,.txt,.zip,text/csv,text/plain,application/zip";
 /** Filas válidas que se listan; las filas con error se muestran siempre todas. */
 const MAX_VALIDAS_LISTADAS = 200;
 

@@ -309,3 +309,35 @@ describe("ejecutando con arriendo vencido (CA-10)", () => {
     expect(extra.antiguedades).toEqual([5]);
   });
 });
+
+// Spec 044 · T7 (H-044-1-3): `alInterrumpir`. Tras el commit, cada trabajo que pasa a error/interrumpido llega al gancho (el worker
+// borra ahí el archivo temporal de `sire.propuesta.importar`); el reencolado no. Un fallo del gancho no cambia nada.
+describe("alInterrumpir (044)", () => {
+  const corriendo = async (o: Partial<FilaTrabajo> = {}) => {
+    const f = sembrar({ estado: "ejecutando", iniciadoEn: reloj.ahora(), ...o });
+    await tomarCupos(redis as never, k, f, reloj.ms());
+    await tomarLockRuc(redis as never, k, f);
+    return f;
+  };
+  const con = (alInterrumpir: (f: FilaTrabajo) => Promise<void>) =>
+    new Reconciliador({ db: dbFalsa as never, redis: redis as never, reloj, prefijo: "r:", alInterrumpir: alInterrumpir as never });
+
+  it("el interrumpido llega al gancho con sus parámetros; el reencolado no", async () => {
+    const interrumpido = await corriendo({ tipo: "rec.unico", parametros: { objeto: "x" } });
+    await corriendo();
+    reloj.avanzar(ARRIENDO_MS + 1);
+    const vistos: Array<{ id: string; parametros: unknown }> = [];
+    const r = await con(async (f) => {
+      vistos.push({ id: f.id, parametros: f.parametros });
+    }).ciclo();
+    expect(r).toMatchObject({ reencolados: 1, interrumpidos: 1 });
+    expect(vistos).toEqual([{ id: interrumpido.id, parametros: { objeto: "x" } }]);
+  });
+
+  it("si el gancho falla, el trabajo queda interrumpido y el ciclo no lanza", async () => {
+    const f = await corriendo({ tipo: "rec.unico" });
+    reloj.avanzar(ARRIENDO_MS + 1);
+    await expect(con(() => Promise.reject(new Error("storage caído"))).ciclo()).resolves.toMatchObject({ interrumpidos: 1 });
+    expect(f).toMatchObject({ estado: "error", motivo: "interrumpido" });
+  });
+});

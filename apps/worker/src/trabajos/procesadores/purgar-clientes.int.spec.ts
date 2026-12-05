@@ -125,8 +125,8 @@ describe("CA-5: el storage se borra después del commit, solo el del cliente, y 
     expect([...s.llamadasDe(T)].sort()).toEqual(prefijosDe(T, A.id).sort());
     expect(s.llamadasDe(F), "C está en plazo: no se toca").toEqual([]);
     expect(s.quedanDe(T, A.id)).toEqual([]);
-    expect(s.quedanDe(T, B.id)).toHaveLength(6);
-    expect(s.quedanDe(F, C.id)).toHaveLength(6);
+    expect(s.quedanDe(T, B.id)).toHaveLength(8);
+    expect(s.quedanDe(F, C.id)).toHaveLength(8);
     expect(
       alPrimerBorrado.length,
       "el storage corrió 3 veces para A",
@@ -233,7 +233,7 @@ describe("CA-8: concurrencia", () => {
     await correr(s, c1);
     expect(c1.de("cliente_purga_esperando", T, A.id)).toHaveLength(1);
     expect(s.llamadasDe(T)).toEqual([]);
-    expect(s.quedanDe(T, A.id)).toHaveLength(6);
+    expect(s.quedanDe(T, A.id)).toHaveLength(8);
     expect(await contar(admin, "cliente", A.id)).toBe(1);
     expect(await contar(admin, "job_registro", A.id)).toBe(1);
     expect((await filaEliminacion(admin, A.id))?.purgada_en).toBeNull();

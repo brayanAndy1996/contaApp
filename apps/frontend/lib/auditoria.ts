@@ -151,6 +151,8 @@ const ACCIONES: Record<AccionAuditoria, string> = {
   "ventas.cruce_ejecutado": "Cruzó las ventas con los emitidos en SOL",
   "plataforma.suscripcion_asignada": "Suscripción asignada por la plataforma",
   "plataforma.plan_editado": "Plan editado por la plataforma",
+  // Spec 044: «Importar propuesta» de compras con el archivo real del SIRE.
+  "compras.propuesta_importada": "Importó la propuesta de compras",
 };
 
 /** Spec 025 (D-5): una regla creada al activar una candidata del historial no se lee como «Recordó una regla». */

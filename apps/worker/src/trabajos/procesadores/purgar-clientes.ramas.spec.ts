@@ -67,7 +67,7 @@ describe("purgarClientes · ramas de error", () => {
     const s = new StoragePurgaDoble();
     s.sembrar(E1, C1);
     const r = await purgarClientes({ db: d.db, storage: s, logger: d.logger });
-    expect(r).toMatchObject({ purgados: 1, archivos: 0, fallos: 1, objetos: 6 });
+    expect(r).toMatchObject({ purgados: 1, archivos: 0, fallos: 1, objetos: 8 });
     expect(d.eventos.find((e) => e.evento === "cliente_purga_fallo")).toMatchObject({ codigo: "40001" });
   });
 

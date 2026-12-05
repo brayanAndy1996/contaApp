@@ -16,6 +16,7 @@
   "dependencies": {
     "@contapp/domain": "workspace:*",
     "@contapp/shared": "workspace:*",
+    "@contapp/sire-archivo": "workspace:*",
     "fflate": "0.8.3",
     "zod": "^4.6.7"
   },

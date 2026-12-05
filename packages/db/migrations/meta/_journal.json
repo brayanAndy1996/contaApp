@@ -687,6 +687,20 @@
       "when": 1796002431097,
       "tag": "0097_cliente_eliminacion_r2",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796346425205,
+      "tag": "0098_compras_importacion_auditoria",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796348398558,
+      "tag": "0099_compras_importacion_auditoria_r1",
+      "breakpoints": true
     }
   ]
 }

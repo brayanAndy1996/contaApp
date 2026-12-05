@@ -57,11 +57,17 @@ const POLITICAS = {
     mensaje: "apps/worker no puede importar otras apps (03-arquitectura §2).",
   },
   "packages/domain": {
-    prohibidos: ["db", "sunat", "storage", "queue", "crypto"].map(
+    prohibidos: ["db", "sunat", "sire-archivo", "storage", "queue", "crypto"].map(
       (n) => `packages/${n}`,
     ),
     mensaje:
       "packages/domain no puede importar paquetes de IO (03-arquitectura §2).",
+  },
+  // 044 (P-1): el lector del archivo del SIRE puede usar domain (Money) y shared; ni frontend ni domain lo importan.
+  "packages/sire-archivo": {
+    soloPermitidos: ["packages/domain", "packages/shared"],
+    mensaje:
+      "packages/sire-archivo solo puede importar packages/domain y packages/shared (03-arquitectura §2; spec 044).",
   },
   "packages/storage": {
     soloPermitidos: ["packages/shared"],
@@ -544,7 +550,9 @@ const restriccionesImports = (conDecimal) => ({
         "packages/domain no hace IO: sin node:*, drizzle-orm ni @nestjs/* (spec 010, CA-12).",
     },
     {
-      group: ["db", "sunat", "storage", "queue", "crypto"].flatMap(paquete),
+      group: ["db", "sunat", "sire-archivo", "storage", "queue", "crypto"].flatMap(
+        paquete,
+      ),
       message:
         "packages/domain no puede importar paquetes de IO (03-arquitectura §2).",
     },
@@ -757,6 +765,21 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  // 044 (P-1): packages/sire-archivo solo importa domain y shared; ni paquetes de IO, ni sunat, ni apps.
+  {
+    files: ["packages/sire-archivo/**"],
+    rules: limite(
+      [
+        ...["db", "sunat", "storage", "queue", "crypto", "correo"].flatMap(
+          paquete,
+        ),
+        ...app("backend"),
+        ...app("worker"),
+        ...app("frontend"),
+      ],
+      "packages/sire-archivo solo puede importar packages/domain y packages/shared (03-arquitectura §2; spec 044).",
+    ),
   },
   {
     files: ["packages/crypto/src/cifrado/**"],

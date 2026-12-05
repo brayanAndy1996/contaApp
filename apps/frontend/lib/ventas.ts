@@ -20,6 +20,7 @@ import {
 } from "@contapp/shared";
 import { MENSAJES } from "./acceso";
 import { api, type RespuestaApi } from "./api";
+import { MENSAJES_ARCHIVO_SIRE, mensajeDeArchivoSire } from "./importar-sire";
 
 // Cliente HTTP y textos de la pantalla de ventas (spec 013, D14). Solo envía y recibe lo del contrato de
 // `@contapp/shared`. Los montos son SIEMPRE cadenas del servidor: aquí no se convierten, suman ni comparan.
@@ -158,12 +159,8 @@ export const MENSAJES_VENTAS = {
   errorQuitar: "No se pudo quitar la venta.",
   corregirFilas:
     "Corrige las filas con error: si alguna falla no se guarda nada.",
-  layoutNoOficial:
-    "La importación no está disponible: el diseño de columnas es provisional y no oficial.",
-  archivoInvalido:
-    "El archivo no es válido. Usa un .xlsx, .csv o .txt con el layout provisional.",
-  archivoGrande: "El archivo supera el tamaño permitido.",
-  propuestaGrande: "La propuesta supera las 20.000 filas permitidas.",
+  // Spec 044: errores del archivo real del SIRE (.txt o .zip).
+  ...MENSAJES_ARCHIVO_SIRE,
   filasOcultas: (n: number) =>
     `Se omiten ${n} filas válidas de la lista; las filas con error se muestran todas.`,
   // Códigos cerrados de `MOTIVOS_FILA_VENTA` (shared); el texto nunca incluye el contenido de la celda.
@@ -175,7 +172,10 @@ export const MENSAJES_VENTAS = {
     fecha_invalida: "La fecha no es válida.",
     moneda_invalida: "La moneda no es válida.",
     tipo_cambio_invalido: "El tipo de cambio no es válido.",
-    documento_invalido: "El documento de la contraparte no es válido.",
+    documento_invalido:
+      "El número de documento de la contraparte no es válido: solo letras, dígitos o guiones, hasta 20 caracteres.",
+    tipo_documento_invalido:
+      "El tipo de documento de la contraparte no es válido: debe ser el código de SUNAT de un carácter (por ejemplo, 1 = DNI, 6 = RUC).",
     monto_invalido: "Un monto no es válido.",
     celda_peligrosa: "La fila contiene una fórmula o un carácter no permitido.",
   } satisfies Record<MotivoFilaVenta, string>,
@@ -265,19 +265,13 @@ export function mensajeDeErrorImportacionVentas(
   datos: unknown,
 ): string {
   const codigo = codigoDe(datos);
-  if (status === 413) return MENSAJES_VENTAS.archivoGrande;
+  const delArchivo = mensajeDeArchivoSire(status, datos);
+  if (delArchivo !== null) return delArchivo;
   if (status === 403) {
     return codigo === "periodo_revisado"
       ? MENSAJES_VENTAS.errores.periodo_revisado!
       : MENSAJES.sinPermiso;
   }
-  if (status === 422) {
-    if (codigo === "layout_no_oficial") return MENSAJES_VENTAS.layoutNoOficial;
-    if (codigo === "propuesta_demasiado_grande")
-      return MENSAJES_VENTAS.propuestaGrande;
-  }
-  if (status === 400 && codigo === "archivo_invalido")
-    return MENSAJES_VENTAS.archivoInvalido;
   if (status === 409 && codigo === "cliente_archivado")
     return MENSAJES_VENTAS.clienteArchivado;
   if (status === 409 && codigo === "periodo_generado")

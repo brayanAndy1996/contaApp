@@ -141,6 +141,7 @@ describe("T22a: esquemas y motivos sin uso", () => {
       "moneda_invalida",
       "tipo_cambio_invalido",
       "documento_invalido",
+      "tipo_documento_invalido",
       "monto_invalido",
       "celda_peligrosa",
     ]);

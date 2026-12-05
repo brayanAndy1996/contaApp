@@ -30,11 +30,14 @@ import type { CredencialSire, FilaPropuestaSire, FilaVentaSire, LibroSire, Token
 import { COD_SIN_DATOS_REGISTRO, ORIGEN_SEGURIDAD, ORIGEN_SIRE, armarUrl, origenDe, rutaRegistroPresentado } from "../endpoints.js";
 import { HttpSireApiClient } from "../sire-api-client.http.js";
 import { HttpSireAuth, type OpcionesHttpSire } from "../sire-auth.http.js";
-import { mismoEncabezado, normalizarEncabezado } from "../txt/encabezados.js";
-import { leerTxt } from "../txt/leer-txt.js";
-import { mapearCompras } from "../txt/mapeo-compras.js";
-import { mapearVentas } from "../txt/mapeo-ventas.js";
-import { extraerTxtDeZip } from "../zip-seguro.js";
+import {
+  extraerTxtDeZip,
+  leerTxt,
+  mapearCompras,
+  mapearVentas,
+  mismoEncabezado,
+  normalizarEncabezado,
+} from "@contapp/sire-archivo";
 import { diagnosticarZip, lineaReferenciaPropuesta, lineasEstructura, type DiagnosticoZip, type EstructuraZip } from "./estructura-zip.js";
 import { zipRaro, zipRegistroReal } from "./zip-manual.js";
 import {

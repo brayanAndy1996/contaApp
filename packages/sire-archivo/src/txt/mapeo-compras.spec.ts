@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { generarFilasComprasVolumen } from "../../mock/sire-api-client.mock.js";
-import type { FilaPropuestaSire } from "../../puertos.js";
+import { generarFilasComprasVolumen } from "../pruebas/generador-compras.js";
+import type { FilaPropuestaSire } from "../filas.js";
 import { capturarSync, esperarError, fixture, sinSecretos } from "../pruebas/ayudas-http.js";
 import { MIB, conCelda, conEncabezado, leerTabla, sinColumna, utf8, zipSyncDe } from "../pruebas/ayudas-txt.js";
 import { extraerTxtDeZip } from "../zip-seguro.js";

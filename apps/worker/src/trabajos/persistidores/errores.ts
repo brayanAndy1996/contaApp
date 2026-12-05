@@ -8,7 +8,13 @@ export type DetalleErrorPropuesta =
   | "usuario_requerido"
   | "respuesta_inconsistente"
   | "fila_invalida"
-  | "propuesta_demasiado_grande";
+  | "propuesta_demasiado_grande"
+  // Spec 044: `sire.propuesta.importar` (el archivo que subió el contador).
+  | "objeto_no_encontrado"
+  | "objeto_ajeno"
+  | "archivo_ajeno"
+  | "archivo_invalido"
+  | "columna_sin_equivalente";
 
 export class ErrorPropuesta extends ErrorDatos {
   constructor(readonly detalle: DetalleErrorPropuesta) {

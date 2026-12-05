@@ -52,6 +52,7 @@ import { authPurgar } from "./procesadores/auth-purgar.js";
 import { consultarRuc } from "./procesadores/consultar-ruc.js";
 import { cruzarEmitidosSol } from "./procesadores/cruzar-emitidos.js";
 import { descargarPropuesta } from "./procesadores/descargar-propuesta.js";
+import { borrarImportacionDescartada, importarPropuesta } from "./procesadores/importar-propuesta.js";
 import { enviarCorreo } from "./procesadores/enviar-correo.js";
 import { generarArchivo } from "./procesadores/generar-archivo.js";
 import { importarHistorial } from "./procesadores/importar-historial.js";
@@ -324,6 +325,8 @@ export async function iniciarTrabajos(
         prefijo,
         logger,
       }),
+      // 044: el archivo del SIRE que subió el contador en compras; mismo persistidor que la descarga, sin SUNAT.
+      "sire.propuesta.importar": importarPropuesta({ db, storage, redis, prefijo, logger }),
       // 025: importación del historial (cola `sire`, credencial `sire_api`): lee fuera de transacción y escribe una vez.
       "reglas.historial.importar": importarHistorial({
         db,
@@ -398,6 +401,8 @@ export async function iniciarTrabajos(
     notificador,
     logger,
     latidoMs: intervalos.latidoMs,
+    // 044 (H-044-1-4): un `sire.propuesta.importar` que falla en su último intento no deja su archivo temporal.
+    alTerminarConError: borrarImportacionDescartada(storage),
   });
 
   const colas = crearColas({ conexion, prefijo });
@@ -416,12 +421,16 @@ export async function iniciarTrabajos(
     reloj,
     prefijo,
     agregarACola: (...a) => colas.agregarACola(...a),
+    // 044 (CA-8): un `sire.propuesta.importar` cancelado antes de correr no deja su archivo temporal.
+    alDescartar: borrarImportacionDescartada(storage),
   });
   const reconciliador = new Reconciliador({
     db,
     redis,
     reloj,
     prefijo,
+    // 044 (H-044-1-3): tampoco uno interrumpido (worker muerto en su último intento).
+    alInterrumpir: borrarImportacionDescartada(storage),
     ...(deps.antiguedadSeg === undefined
       ? {}
       : { antiguedadSeg: deps.antiguedadSeg }),

@@ -21,7 +21,7 @@ import {
   type RelojVirtual,
 } from "./pruebas/ayudas-http.js";
 import { conCelda } from "./pruebas/ayudas-txt.js";
-import { celda, fecha, monto, tipoCambio } from "./txt/valores.js";
+import { celda, fecha, monto, tipoCambio } from "@contapp/sire-archivo";
 
 const TOKEN: TokenSire = { token: CANARIOS.token, expiraEn: new Date("2026-11-27T16:00:00.000Z") };
 const TXT_C = "20700000002-20261101-1030-propuesta.txt";
