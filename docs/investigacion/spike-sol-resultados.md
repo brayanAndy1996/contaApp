@@ -9,7 +9,8 @@ Solo formas y tiempos: **nunca** RUC, nombres, asuntos, fechas de mensajes, mont
 - **Spike:** puede abrir **un** mensaje ya leído. Se commitea en `tools/sol-spike/`, con la salida ignorada por git.
 - **P-5:** «Abrir» marca como leído, con auditoría (023 P-1). Sin cambios.
 - **045 · `obtenerDeclaraciones621` con `SOL_PORTAL=playwright`:** lanza `ErrorPortal` («no disponible») y la prorrata usa la carga manual de 026.
-- **P-4:** se decide en la 045, con un worker `sol` separado de la cola SIRE y XML.
+- **P-4 = (a) (2026-12-05):** el mismo `apps/worker` desplegado dos veces: uno liviano (`WORKER_COLAS=sire,xml,…`) y otro con Chromium (`WORKER_COLAS=sol`). El código de Playwright va en un paquete aparte (p. ej. `packages/sunat-sol`). Sin repositorio separado ni RPA de terceros (Rocketbot fue solo una comparación).
+- **Tecnología:** Playwright. Si el spike muestra llamadas JSON internas, la 046 evalúa un modo híbrido (login con navegador y lectura por HTTP con la misma sesión).
 - **P-9:** alguien del estudio pregunta a la mesa de ayuda de SUNAT por una API del buzón. No bloquea.
 
 ## Resultados (llenar tras correr `node spike.mjs`)
