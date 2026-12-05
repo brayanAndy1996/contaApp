@@ -1,6 +1,6 @@
 # Spec 043 · Formatos oficiales de importación RCE/RVIE
 
-Estado: **aprobada** (2026-12-05, por el usuario, con CA-12). Preguntas de la investigación resueltas por el usuario: todas con la recomendación (al final).
+Estado: **aprobada** (2026-12-05, por el usuario, con CA-12). Preguntas de la investigación resueltas por el usuario: todas con la recomendación (al final). Correcciones C-1 a C-4 de T1 aplicadas con su visto bueno (2026-12-05).
 Nivel de riesgo: **A**. Por 04 §2.1: (1) sí: el archivo reemplaza la propuesta del contribuyente ante SUNAT (032); un campo corrido es una declaración equivocada; (4) sí: formato de posiciones fijas con reglas condicionales (NC/ND, tipo 14, DAM, NC de periodos anteriores) y una fuente externa sin entorno de pruebas.
 Cubre: RF-104 (prerrequisito) · HU-27. Base: 012 (formatos, prevalidación), 012b (generar), 013/014 (ventas, compras), 041/044 (propuesta e importación). Desbloquea 032 (P-1).
 Investigación: `docs/investigacion/formatos-importacion-sire.md` (§ citados abajo).
@@ -29,14 +29,14 @@ Que el archivo que genera 012b tenga la estructura oficial del reemplazo de la p
 - **R-2 · Parámetros por confirmar** (F-1): codificación, fin de línea, palote final y forma del negativo viven en un solo lugar del formato. Valores iniciales: `latin1`, `\r\n`, sin palote final, `-12.34`. El PVSIRE los confirma o corrige.
 - **R-3 · Archivo sin operaciones**: con 0 filas generables, el formato oficial genera un TXT vacío con `I=0` y la pantalla de 012b lo advierte; el provisional mantiene `SIN_FILAS`.
 - **R-4 · Condicionales** (errores de prevalidación, nunca un valor inventado):
-  - Tipo 14 sin fecha de vencimiento o pago.
-  - NC/ND (07, 08, 87, 88, 97, 98) sin documento modificado completo.
+  - Sin fecha de vencimiento o pago: tipo 14 en los dos libros; en el RCE también los tipos 46 y 50–54 (C-2).
+  - NC/ND (07, 08, 87, 88) sin documento modificado completo. Los tipos 97 y 98 no se admiten en el reemplazo del RCE (C-4).
   - DAM o DSI (RCE) sin año válido (> 1981 y ≤ año del periodo).
   - Texto con `|`, `/` o `\`.
-  - Factura de venta sin nombre del cliente.
+  - Venta sin documento y nombre del cliente cuando el formato lo exige: facturas, y boletas 03/12 de S/ 700.00 o más (C-3).
   - Monto con más de 12 enteros.
 - **R-5 · NC de periodos anteriores (RVIE)**: si el documento modificado es de un periodo anterior, la base y el IGV negativos van a los campos 16 y 18; si no, a 15 y 17.
-- **R-6 · CAR del RCE**: se usa el CAR de la propuesta. Una fila agregada a mano lo arma con la regla de la Tabla 7 del Anexo 1, que se confirma con el PVSIRE. El campo 37 (CAR original) siempre va vacío.
+- **R-6 · CAR del RCE** (C-1, decisión del usuario 2026-12-05): el campo 4 se escribe según el parámetro `car: "vacio" | "propuesta"`, junto a los de R-2. Empieza en `vacio`, como dice el Anexo 11. Con `propuesta` se usa el CAR de la propuesta y, en una fila agregada, el armado por la Tabla 7. T9 genera las dos variantes y gana la que acepte el PVSIRE. La columna `car` se guarda igual (servirá a los ajustes). El campo 37 (CAR original) siempre va vacío.
 - **R-7 · Datos**: ningún RUC, nombre ni monto real en fixtures, pruebas ni resultados; solo sintéticos con RUC de dígito verificador válido inventado.
 
 ## Criterios de aceptación

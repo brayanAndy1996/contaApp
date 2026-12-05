@@ -34,7 +34,7 @@ interface DatosOficiales {            // opcional en FilaReemplazo y FilaReempla
 }
 interface CabeceraTxt { rucDeclarante; periodo; libro; razonSocialDeclarante?: string } // obligatoria con formato oficial
 interface ComponentesNombre { ruc; periodo; conInformacion: boolean }  // O=1 y M=1 fijos en esta spec
-interface FormatoTxt { …; codigoLibro?: "080400" | "140400"; palotFinal: boolean; negativo: "pegado" | "con-espacio"; permiteVacio: boolean }
+interface FormatoTxt { …; codigoLibro?: "080400" | "140400"; palotFinal: boolean; negativo: "pegado" | "con-espacio"; car: "vacio" | "propuesta"; permiteVacio: boolean }
 ```
 - `ResultadoGenerarTxt` no cambia; `lineas = 0` es válido solo con `permiteVacio`.
 - Códigos nuevos en `CodigoError`: `FALTA_VENCIMIENTO`, `FALTA_DOC_MODIFICADO`, `DAM_ANIO`, `FALTA_NOMBRE_CLIENTE`, `MONTO_FUERA_DE_RANGO`. Los textos con `|`, `/` o `\` usan el `CARACTER_NO_PERMITIDO` que ya existe.
@@ -49,7 +49,7 @@ interface FormatoTxt { …; codigoLibro?: "080400" | "140400"; palotFinal: boole
   - La tarea de cierre (T11) cambia a `oficial: true` y quita `-candidato`.
 - **D-3 · Montos**: se escriben desde `Money.toFixed(2)`. El negativo se compone según `negativo`. El tope de 12 enteros se valida en la prevalidación, no al serializar.
 - **D-4 · NC de periodo anterior (R-5)**: la decide el dominio con `modificado.fecha < periodo`. Si falta `modificado`, R-4 ya lo rechazó.
-- **D-5 · CAR (R-6)**:
+- **D-5 · CAR (R-6)**: con `car: "vacio"` (inicial) el campo 4 va vacío. Con `car: "propuesta"`:
   - La propuesta lo trae: se toma tal cual.
   - Fila agregada: lo arma `car.ts` desde RUC del proveedor + tipo + serie + número, con la regla de la Tabla 7, que el arquitecto transcribe en T1.
   - Si el PVSIRE la rechaza, T11 la corrige antes de pasar a oficial.
@@ -201,7 +201,7 @@ Todas son opcionales (D-6) y se buscan con `normalizarEncabezado`. En compras, `
 - **C-4 · R-4 NC/ND**: los tipos 97 y 98 no existen en el reemplazo del RCE, que los rechaza en el campo 7. La lista de NC/ND del formato oficial es {07, 08, 87, 88}.
 
 ### A.6 Puntos [B] para el PVSIRE (T10)
-1. C-1: campo 4 del RCE, vacío o con CAR.
+1. C-1 (resuelta 2026-12-05: parámetro `car`, inicial `vacio`, T9 prueba las dos variantes): campo 4 del RCE, vacío o con CAR.
 2. R-2: codificación, fin de línea, palote final y negativo (`-12.34` o `- 12.34`).
 3. Tipo de cambio en PEN: vacío o `1.000` (el export de la propuesta trae `1.000`). Formato `#.###` en el RVIE.
 4. RCE 36 (IMB): `0.00` o vacío.

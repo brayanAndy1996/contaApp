@@ -5,7 +5,7 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 |---|---|---|---|---|---|---|---|
 | T1 | Transcribir posiciones, regla del CAR y encabezados | arquitecto | opus | — | — | — | [x] |
-| T2 | Pruebas de oro del dominio (rojo) | tester | sonnet | T1 | ✓ | — | [ ] |
+| T2 | Pruebas de oro del dominio (rojo) | tester | sonnet | T1 | ✓ | — | [~] |
 | T3 | Formatos oficiales en el dominio | backend | opus | T2 | ✓ | — | [ ] |
 | T4 | Pruebas de BD, propuesta e importación (rojo) | tester | sonnet | T1 ∥ | ✓ | — | [ ] |
 | T5 | Migración 0100, mapeo, persistidores, generar y DTO | backend | sonnet | T3, T4 | ✓ | — | [ ] |
@@ -63,7 +63,7 @@ Escalamientos: ninguno.
 
 ## T9 · Generador sintético para el PVSIRE
 - **Contexto**: `plan.md` (archivo `pvsire/`), casos de CA-1.
-- **Hacer**: script que escribe en una carpeta fuera del repo un ZIP por libro con todos los casos de CA-1 y una fila agregada (CAR armado). Recibe por argumento un RUC de prueba; nunca hay un RUC escrito en el código. Agregar a `resultados.md` las instrucciones para el usuario.
+- **Hacer**: script que escribe en una carpeta fuera del repo un ZIP por libro con todos los casos de CA-1 y una fila agregada; el RCE en dos variantes, `car: "vacio"` y `car: "propuesta"` (R-6). Recibe por argumento un RUC de prueba; nunca hay un RUC escrito en el código. Agregar a `resultados.md` las instrucciones para el usuario.
 - **Hecho cuando**: el script corre en local y no lo ejecuta ningún CI.
 
 ## T10 · Validar en el PVSIRE (manual)
