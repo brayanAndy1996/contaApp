@@ -37,7 +37,7 @@ interface ComponentesNombre { ruc; periodo; conInformacion: boolean }  // O=1 y 
 interface FormatoTxt { …; codigoLibro?: "080400" | "140400"; palotFinal: boolean; negativo: "pegado" | "con-espacio"; car: "vacio" | "propuesta"; permiteVacio: boolean }
 ```
 - `ResultadoGenerarTxt` no cambia; `lineas = 0` es válido solo con `permiteVacio`.
-- Códigos nuevos en `CodigoError`: `FALTA_VENCIMIENTO`, `FALTA_DOC_MODIFICADO`, `DAM_ANIO`, `FALTA_NOMBRE_CLIENTE`, `MONTO_FUERA_DE_RANGO`. Los textos con `|`, `/` o `\` usan el `CARACTER_NO_PERMITIDO` que ya existe.
+- Códigos nuevos en `CodigoError`: `FALTA_VENCIMIENTO`, `FALTA_DOC_MODIFICADO`, `DAM_ANIO`, `FALTA_NOMBRE_CLIENTE`. Sin `MONTO_FUERA_DE_RANGO`: `Money` ya limita a 12 enteros y un monto de 13 no cumple el patrón del campo (decisión del orquestador tras T2). Los textos con `|`, `/` o `\` usan el `CARACTER_NO_PERMITIDO` que ya existe.
 
 **Posiciones**: las de las tablas §4.1 y §4.2 de la investigación, sin reordenar. Cada formato exporta `POSICIONES` (número del anexo → nombre de campo) y una prueba fija que el campo n esté en la columna n.
 
