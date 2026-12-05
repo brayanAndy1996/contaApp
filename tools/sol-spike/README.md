@@ -66,6 +66,8 @@ Opciones:
 
 **Sesión 3**: solo el login, para tener más muestras del tiempo.
 
+> Córrelo **dos veces**: una de día y otra entre las 02:00 y las 03:00 de Lima (la ventana del robot será 00:00–06:00). Guarda ambos `resumen.json`.
+
 > ⚠️ **Nunca abras un mensaje no leído.** Si dudas, escribe `n`. Si SUNAT muestra un captcha o rechaza la clave, **no reintentes**.
 
 ## Qué compartir

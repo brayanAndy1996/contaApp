@@ -11,12 +11,18 @@ Solo formas y tiempos: **nunca** RUC, nombres, asuntos, fechas de mensajes, mont
 - **045 · `obtenerDeclaraciones621` con `SOL_PORTAL=playwright`:** lanza `ErrorPortal` («no disponible») y la prorrata usa la carga manual de 026.
 - **P-4 = (a) (2026-12-05):** el mismo `apps/worker` desplegado dos veces: uno liviano (`WORKER_COLAS=sire,xml,…`) y otro con Chromium (`WORKER_COLAS=sol`). El código de Playwright va en un paquete aparte (p. ej. `packages/sunat-sol`). Sin repositorio separado ni RPA de terceros (Rocketbot fue solo una comparación).
 - **Tecnología:** Playwright. Si el spike muestra llamadas JSON internas, la 046 evalúa un modo híbrido (login con navegador y lectura por HTTP con la misma sesión).
+- **046 · Programación (2026-12-05):** se reutiliza lo de 023: programador por franja, cola `sol` con topes por estudio y lock por RUC, y «Revisar buzón ahora» con prioridad interactiva. Cambios para la 046:
+  - **Ventana de madrugada** de 00:00 a 06:00 de Lima (hoy 02:00–05:00), configurable por el superadmin (inicio y duración). El desfase por cliente se reparte en toda la ventana.
+  - **Hora única** para todos los estudios: no se elige por estudio por ahora.
+  - **Enfriamiento** de 10 min por cliente para «Revisar ahora», sin cambios (023 D-6).
+- **Spike:** correrlo una vez de día y otra entre las 02:00 y las 03:00 de Lima, para medir disponibilidad y tiempos de SOL en la madrugada.
 - **P-9:** alguien del estudio pregunta a la mesa de ayuda de SUNAT por una API del buzón. No bloquea.
 
 ## Resultados (llenar tras correr `node spike.mjs`)
 | Medida | Valor | Fuente en `resumen.json` |
 |---|---|---|
 | Fecha de la corrida y navegador | | `fecha`, `navegador` |
+| Corrida de madrugada (02:00–03:00): ¿SOL disponible?, tiempos | | segundo `resumen.json` |
 | ¿Captcha o desafío? | | `sesiones[].login.captcha_*`, `detenido_por` |
 | Login automático: ¿reconoció el formulario? | | `sesiones[0].login.modo`, `.selectores` |
 | Login: mín / mediana / máx (ms) | | `tiempos.login_ms` |
@@ -35,5 +41,7 @@ Solo formas y tiempos: **nunca** RUC, nombres, asuntos, fechas de mensajes, mont
 - **Captcha** → se detienen 045 y 046 y se replantea (P-3).
 - **Listar marca** → `listarMensajes` no puede usar la bandeja tal cual; 046 replantea la captura y RF-126.
 - **Estimado mayor de 30 s** → 046 ajusta la frecuencia del plan o reparte la franja (riesgo aceptado en 023).
+- **Capacidad de la ventana** → con los tiempos medidos, la 046 fija cuántos clientes caben por worker `sol` en 00:00–06:00 y cuándo agregar réplicas.
+- **SOL no disponible de madrugada** → la 046 replantea la ventana.
 - **Formulario y selectores** → `sol/selectores.ts` de la 045.
 - **Iframe, JSON y paginación** → diseño de `listarMensajes` y del cursor en la 046.
