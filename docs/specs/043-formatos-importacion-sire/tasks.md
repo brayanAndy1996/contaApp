@@ -38,7 +38,7 @@ Escalamientos: ninguno.
 
 ## T4 · Pruebas de BD, propuesta e importación (rojo)
 - **Contexto**: `plan.md#contratos`, specs de `packages/db/src/schema/`, `packages/sire-archivo/src/txt/mapeo-*.spec.ts`, `apps/worker/src/trabajos/procesadores/generar-archivo*.spec.ts`.
-- **Hacer**: pruebas de CA-7 (columnas, `CHECK`, versión y auditoría en compras, alta de ventas, export con y sin columnas nuevas), CA-11 (RLS `ENABLE + FORCE` intacto) y del generador (razón social del cliente, `I=0`).
+- **Hacer**: pruebas de CA-12 (mismas filas con los fixtures de 041 y 044), CA-7 (columnas, `CHECK`, versión y auditoría en compras, alta de ventas, export con y sin columnas nuevas), CA-11 (RLS `ENABLE + FORCE` intacto) y del generador (razón social del cliente, `I=0`).
 - **Hecho cuando**: compilan y fallan.
 
 ## T5 · Migración 0100, mapeo, persistidores, generar y DTO
@@ -78,7 +78,7 @@ Escalamientos: ninguno.
 
 ## T12 · Verificar criterios
 - **Contexto**: `spec.md`.
-- **Hacer**: verificar CA-1 a CA-11 con evidencia en `resultados.md`.
+- **Hacer**: verificar CA-1 a CA-12 con evidencia (CA-12: diff vacío de las suites existentes y CI completo con E2E) en `resultados.md`.
 - **Hecho cuando**: todos los CA están marcados con evidencia.
 
 ## T13 · Revisión final nivel A y desbloquear 032

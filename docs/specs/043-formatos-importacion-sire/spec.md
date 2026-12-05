@@ -51,6 +51,7 @@ Que el archivo que genera 012b tenga la estructura oficial del reemplazo de la p
 - [ ] CA-9: Adversarial: texto con `|`, `/`, `\`, CR/LF, Unicode fuera de latin1, montos extremos, NC sin referencia, boleta sin documento, fechas límite, DAM con año 1981, filas mezcladas de libros. Nada genera un archivo inválido sin error.
 - [ ] CA-10: Contrato PVSIRE (manual, apagado por defecto): un script genera un ZIP sintético por libro con todos los casos de CA-1. El usuario lo valida en el PVSIRE y `resultados.md` guarda solo «válido» o el código de error. Con ambos válidos, R-1 pasa los formatos a `oficial: true` y se actualiza la 032.
 - [ ] CA-11: Aislamiento y secretos: las columnas nuevas quedan bajo el RLS existente (`ENABLE + FORCE`). No hay datos reales en el repo (R-7).
+- [ ] CA-12: Sin regresiones: con los mismos fixtures de 041 y 044, descargar e importar la propuesta da exactamente las mismas filas que hoy, más los datos nuevos cuando vienen. Las suites y los E2E existentes de 041, 044, 012b, 013, 014 y 015 pasan sin modificarlos, salvo las pruebas del provisional, que solo cambian de registro (D-1).
 - [ ] Casos reales aplicables: mixta 21.48-1.61 (DGNG en compras) y redondeo USD, con cifras sintéticas.
 
 ## Dependencias
