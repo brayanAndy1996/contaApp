@@ -13,7 +13,7 @@ Puertos: `SolAuth`, `SolPortal`, `SolEmitidos`, `ConsultaRuc` y `XmlProvider` (`
 ## 1. Resumen
 | Puerto | ¿Hay API oficial? | Recomendación | Riesgo de la spec |
 |---|---|---|---|
-| `ConsultaRuc` | No para la ficha RUC. Sí hay un **padrón reducido** público descargable, pero sin CIIU [V]. El **CIIU de los proveedores** del cliente sale de la API SIRE RCE **5.57** [V, manual] | Padrón reducido local para razón social, estado y condición. CIIU del proveedor por SIRE 5.57, CIIU del cliente manual, y un tercero solo si hiciera falta | B (ver P-1) |
+| `ConsultaRuc` | No para la ficha RUC. Sí hay un **padrón reducido** público descargable, pero sin CIIU [V]. La estadística por CIIU del SIRE (RCE **5.57**) **no devolvió datos** en ninguna prueba, ni por API ni en la web [V, probado §2.7] | Padrón reducido local para razón social, estado y condición. **CIIU manual** (cliente y proveedores), y un tercero de pago solo si el volumen lo exige (P-1) | B (ver P-1) |
 | `SolAuth` | No para «login SOL». El token del SIRE ya valida la clave, pero eso lo hace `verificar_sire` | Login en SOL con navegador, dentro de la spec base de SOL. No se crea una vía aparte por token | A (junto con la base SOL) |
 | `SolPortal.listarMensajes` / `obtenerMensaje` | No encontrada [B]. El buzón solo está en el portal | Playwright con usuario secundario de perfil mínimo | A |
 | `SolPortal.obtenerDeclaraciones621` | No para la declaración presentada. **Sí: el reporte de casillas comparado del SIRE** (RVIE 5.23, `tipoReporte=2`) trae los montos de la DDJJ por casilla y su número de orden [V, probado §2.7]. El **coeficiente usado (173) no sale** del SIRE si se calculó en el PDT [V, probado] | **Prorrata desde el SIRE**: 12 reportes comparados por cliente, sin navegador. Prorrata usada: manual (026 R-8). El PDT por navegador queda solo si hace falta la 173 automática | A |
@@ -21,7 +21,7 @@ Puertos: `SolAuth`, `SolPortal`, `SolEmitidos`, `ConsultaRuc` y `XmlProvider` (`
 | `XmlProvider` | No hay API que devuelva el XML de un comprobante recibido. Los servicios de consulta dan validez o CDR [V] | Mantener `mock` más «Subir XML». Si se automatiza: Playwright por comprobante en SOL [I]. IMAP como opción futura | A |
 
 **Conclusión principal.** Fuera del SIRE, SUNAT no publica API para el buzón, la declaración presentada, la ficha RUC ni la descarga de XML. La suposición de la spec 023 (Playwright sobre SOL) se mantiene para el **buzón**. Los manuales SIRE Compras v28 y Ventas v30 (§2.6) muestran que **la API SIRE ya autenticada (041) cubre parte de lo demás**, y conviene usarla antes que el navegador:
-- el **padrón reducido** para el RUC, más **RCE 5.57** para el CIIU de cada proveedor;
+- el **padrón reducido** para el RUC. El CIIU por **RCE 5.57** se probó y no devuelve datos (§2.7);
 - **RVIE 5.19/5.20** (y RCE 5.37) para los emitidos o excluidos;
 - **RVIE 5.23 / RCE 5.41** (casillas) y **RCE 5.14** (FV0621, coeficiente de prorrata) para la prorrata.
 
@@ -67,7 +67,7 @@ Todo eso hay que probarlo con Postman antes de la spec.
    | I-4 casillas `tipoReporte=1` preliminar (E1, E2, E3; periodo declarado) | 422 / 1070 | El preliminar ya no existe una vez generado el registro: solo sirve antes de declarar |
    | **I-4 casillas `tipoReporte=2` comparada** (E2 y E3; periodo declarado) | **200, TXT** con dos bloques | **El hallazgo principal** (ver abajo) |
    | I-5 RCE 5.14 FV0621 con **GET** (E1; E3 en dos periodos) | 422, `cod` **1013** (mismo texto que 1070) | **Acepta GET** (no 405), así que P-12 queda resuelta sin `PUT`. Pero en E3 no devuelve el coeficiente que sí está en su PDT. Ver abajo |
-   | I-6 RCE 5.57 CIIU con `numRucProveedor` (E2, dos proveedores y dos periodos) | **204 sin cuerpo** | Pendiente: probar sin filtro y con `numRucproveedor` (la URL del manual lo escribe con «p» minúscula y su ejemplo va sin filtro) |
+   | I-6 RCE 5.54/5.56/5.57 estadísticas (E2; `codTipoReporte` 1, 3 y 4; con y sin filtro de proveedor, `numRucProveedor` y `numRucproveedor`; varios periodos) | **204 sin cuerpo** en todas | La web del SIRE («RCE › Información Estadística») muestra lo mismo: «No se ha encontrado registros» y monto total 0 en periodos de 2025 y 2026, incluido el vigente, aunque la empresa sí tiene compras registradas. La pantalla no tiene ningún botón para generar el reporte. **El 204 equivale a «sin registros»** y la estadística no sirve como fuente del CIIU |
 
    **Formato del reporte comparado (I-4, tipo 2):** TXT separado por `|`, con un bloque **Ventas** y uno **Compras**.
    - **Encabezado de cada bloque:** `Casilla | RVIE contribuyente (o Preliminar RCE) | Inconsistencias | Propuesta SUNAT | DDJJ N° {número de orden} | Diferencia Propuesta vs DDJJ`, seguido de una línea de guiones.
@@ -310,7 +310,7 @@ Todas las pruebas de contrato siguen el patrón de `sire.contrato.spec.ts`:
 
 ## 5. Orden sugerido de las specs
 1. **Postman del SIRE** (herramienta, no spec): las lecturas de §2.6 ya están en la carpeta «Investigación» de `tools/sire-postman/sire.postman_collection.json` (I-1 a I-6; instrucciones en su README). Son 5.19 y 5.20 (emitidos), 5.23/5.41 con `tipoReporte` 1 y 2 y 5.14 solo GET (prorrata), y 5.57 con un proveedor conocido (CIIU). El usuario las corre una tarde y anota solo formas. Esto **decide los caminos** de los pasos 2, 5 y 6.
-2. **RUC real (padrón + CIIU por SIRE 5.57)**: el menor riesgo, y desbloquea 007a y 027 en producción. Nivel B (P-1b).
+2. **RUC real (padrón reducido + CIIU manual)**: el menor riesgo, y desbloquea 007a y 027 en producción. Nivel B (P-1b). 5.57 se descartó (§2.7).
 3. **SOL base + SolAuth real**, precedida de un *spike* de un día (captcha, tiempos, marca de leído). Nivel A. Si el *spike* encuentra un captcha que no se puede resolver de forma legítima, se detienen 4 a 7 y se replantean (P-3).
 4. **Buzón SOL real** (023): el mayor valor para el contador (coactivas). Nivel A.
 5. **Emitidos real**: sobre el SIRE si el punto 2 resultó, o sobre la base SOL si no. Nivel B.
@@ -320,7 +320,7 @@ Todas las pruebas de contrato siguen el patrón de `sire.contrato.spec.ts`:
 Con esto, `verificarGuardaProduccion` deja de exigir `PERMITIR_ADAPTADORES_MOCK=1` cuando estén listos `RUC_CLIENT` (1), `SOL_PORTAL` (3 a 6) y `XML_PROVIDER` (7). Mientras falte XML, producción puede arrancar con `XML_PROVIDER=mock` y el permiso explícito, o se agrega un modo `XML_PROVIDER=ninguno` que solo permita subir XML (P-8).
 
 ## 6. Preguntas para decidir
-- **P-1 · CIIU:** (a) pagar un proveedor tercero detrás de `ProveedorCiiu`; (b) CIIU del proveedor por SIRE 5.57 y CIIU del cliente ingresado por el contador; (c) scraping propio de e-consultaruc (no recomendado: Cloudflare). [Recomendación: (b), si la prueba con Postman confirma 5.57; (a) solo si 5.57 no sirve.]
+- **P-1 · CIIU:** (a) pagar un proveedor tercero detrás de `ProveedorCiiu`; (b) CIIU del proveedor por SIRE 5.57 y CIIU del cliente ingresado por el contador; (c) scraping propio de e-consultaruc (no recomendado: Cloudflare). **5.57 se probó y no devuelve datos (§2.7), así que (b) queda en: CIIU del cliente y de los proveedores ingresado por el contador.** [Recomendación: manual al inicio, con el puerto `ProveedorCiiu` listo para enchufar (a) si el volumen de proveedores lo hace inviable.]
   - **P-1b · Nivel de la spec RUC:** ¿B o A? [B: no hay datos de estudios, y la API key solo existe si se elige (a).]
 - **P-2 · Acceso a SOL:** ¿clave del titular o usuario secundario por cliente? ¿Mandato escrito del cliente como requisito para activar SOL? [Usuario secundario con perfil mínimo y mandato: reduce el impacto si se filtra y aclara la responsabilidad (RS 109-2000 art. 6).] Recomiendo una consulta legal antes de producción.
 - **P-3 · Captcha:** si SOL presenta captcha o desafío anti-bot, ¿se acepta un servicio de resolución de captchas? [No: es eludir un control de SUNAT. Se replantea con SUNAT o se vuelve a la carga manual.]
@@ -339,7 +339,8 @@ Con esto, `verificarGuardaProduccion` deja de exigir `PERMITIR_ADAPTADORES_MOCK=
 - Si listar el buzón marca algo como leído. El HTML y la paginación del buzón.
 - ~~El formato de las casillas declaradas~~: resuelto con el reporte comparado (§2.7). Quedan dos dudas: qué trae para un mes con rectificatoria y para uno sin declaración.
 - Cuánto puede tardar un ticket de exportación del SIRE: los de 5.37 se quedaron horas en `01`.
-- El formato con datos de 5.19/5.20 (no incluidos) y 5.37 (excluidos), y el CIIU de 5.57 (dio 204).
+- El formato con datos de 5.19/5.20 (no incluidos) y 5.37 (excluidos).
+- Por qué la estadística del SIRE (5.54/5.56/5.57) sale vacía para una empresa con compras registradas: ¿solo funciona para algunos contribuyentes, o depende de cómo se generó el registro?
 - Si 5.19 del SIRE incluye boletas de resúmenes diarios y periodos pasados.
 - Si la «Consulta de comprobantes» de SOL permite al receptor descargar el XML y si lista o solo busca uno por uno.
 - Los términos de uso de la pantalla de login de SOL.
