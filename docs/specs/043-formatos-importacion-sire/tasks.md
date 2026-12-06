@@ -11,8 +11,8 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | T5 | Migración 0100, mapeo, persistidores, generar y DTO | backend | sonnet | T3, T4 | ✓ | — | [x] |
 | T6 | Formularios y aviso de archivo vacío | frontend | sonnet | contrato de T5 ∥ | — | — | [x] |
 | T7 | Ronda adversarial (2.ª solo con hallazgos media/alta) | adversario | opus | T5 | — | ✓ | [x] |
-| T8 | Corregir hallazgos | backend | opus | T7 | — | — | [~] |
-| T8b | Diálogo «Editar datos para SUNAT» en ventas | frontend | sonnet | contrato de T8 ∥ | — | — | [~] |
+| T8 | Corregir hallazgos | backend | opus | T7 | — | — | [x] |
+| T8b | Diálogo «Editar datos para SUNAT» en ventas | frontend | sonnet | contrato de T8 ∥ | — | — | [x] |
 | T9 | Generador sintético para el PVSIRE | backend | sonnet | T8 | — | — | [ ] |
 | T10 | Validar en el PVSIRE (manual) | usuario | — | T9 | — | — | [ ] |
 | T11 | Ajustar según el PVSIRE y pasar a oficial | backend | opus | T10 | — | — | [ ] |
