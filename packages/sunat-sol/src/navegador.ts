@@ -2,6 +2,7 @@
 // siempre, reciclado tras `reciclarCada` trabajos y relanzamiento si el navegador murió.
 import { chromium, type Browser, type BrowserContext, type BrowserContextOptions } from "playwright";
 import { ErrorConfiguracionSol, ErrorTransitorioSol } from "./errores.js";
+import { instalarBarreraNavegador } from "./guardas.js";
 
 export interface OpcionesPool {
   /** Contextos simultáneos como máximo (= concurrencia de la cola `sol`). */
@@ -19,12 +20,37 @@ export const OPCIONES_CONTEXTO: BrowserContextOptions = {
   locale: "es-PE",
 };
 
+/** Prefijo de los namespaces de `debug` que usa Playwright (`pw:api`, `pw:protocol`…). */
+const PREFIJO_DEBUG_PLAYWRIGHT = "pw:";
+
+/**
+ * ¿Algún patrón de `DEBUG` puede encender un namespace `pw:*`? Sigue la semántica de la librería `debug` (lista separada
+ * por comas o espacios, `*` = cualquier cosa) pero conservadora (H6): las exclusiones `-…` no cuentan (ante duda, se
+ * rechaza) y no distingue mayúsculas. Un patrón enciende `pw:*` si su parte literal antes del primer `*` es compatible
+ * con el prefijo `pw:` (`*`, `p*`, `pw*`, `pw:*`, `*,-pw:browser`…) o, sin comodín, si empieza por `pw:`.
+ */
+export function debugEnciendePlaywright(debug: string): boolean {
+  return debug
+    .split(/[\s,]+/)
+    .map((p) => p.trim().toLowerCase())
+    .filter((p) => p !== "" && !p.startsWith("-"))
+    .some((p) => {
+      const comodin = p.indexOf("*");
+      if (comodin === -1) return p.startsWith(PREFIJO_DEBUG_PLAYWRIGHT);
+      const literal = p.slice(0, comodin);
+      return PREFIJO_DEBUG_PLAYWRIGHT.startsWith(literal) || literal.startsWith(PREFIJO_DEBUG_PLAYWRIGHT);
+    });
+}
+
 /** Falla si `DEBUG` activa los registros de Playwright (pueden incluir selectores y valores tecleados). */
 export function exigirSinDebugPlaywright(): void {
   const debug = process.env.DEBUG ?? "";
   const pwdebug = process.env.PWDEBUG ?? "";
-  if (debug.includes("pw:") || pwdebug !== "") throw new ErrorConfiguracionSol("debug_playwright");
+  if (debugEnciendePlaywright(debug) || pwdebug !== "") throw new ErrorConfiguracionSol("debug_playwright");
 }
+
+/** Navegadores retirados (muertos o reciclados) que un mismo trabajo tolera antes de rendirse (H10). */
+const MAX_RELANZAMIENTOS = 2;
 
 interface Navegador {
   browser: Browser;
@@ -117,6 +143,7 @@ export class PoolNavegador {
   }
 
   private async asignar(): Promise<Navegador> {
+    let retirados = 0;
     for (;;) {
       if (this.cerrado) throw new ErrorTransitorioSol("navegador");
       const p = this.actual ?? (this.actual = this.lanzarNavegador());
@@ -138,11 +165,20 @@ export class PoolNavegador {
       this.actual = null;
       this.navActual = null;
       await this.retirar(nav);
+      // Un Chromium que muere al arrancar no puede relanzarse sin fin (H10): el trabajo falla y lo reintenta 008.
+      if (++retirados >= MAX_RELANZAMIENTOS) throw new ErrorTransitorioSol("navegador");
     }
   }
 
   private async lanzarNavegador(): Promise<Navegador> {
     const browser = await this.lanzar();
+    try {
+      await instalarBarreraNavegador(browser);
+    } catch {
+      // Sin la segunda barrera el navegador no se usa (falla cerrado).
+      await browser.close().catch(() => undefined);
+      throw new ErrorTransitorioSol("navegador");
+    }
     const nav: Navegador = { browser, asignados: 0, activos: 0, retirado: false };
     this.todos.add(nav);
     return nav;

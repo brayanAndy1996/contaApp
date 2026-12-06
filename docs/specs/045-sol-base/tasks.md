@@ -14,7 +14,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/045-sol-base` desde `main`. Requiere P-1 a P
 | T6 | Worker: adaptadores, `WORKER_COLAS`, cierre del pool | backend | sonnet | T4, T5 | ✓ | — | [x] |
 | T7 | `sol.contrato.spec.ts` + modo `contrato` + `.env.example` + 03-arquitectura | tester | sonnet | T5 ∥ T6 | — | — | [x] |
 | T8 | Ronda adversarial (caja negra → blanca): secretos, guardas, pantallas hostiles, recursos | adversario | opus | T6 | — | ✓ | [x] |
-| T9 | Corregir hallazgos (2.ª ronda solo con media/alta) | backend | opus | T8 | — | — | [ ] |
+| T9 | Corregir hallazgos (2.ª ronda solo con media/alta) | backend | opus | T8 | — | — | [x] |
 | T10 | Verificar CA-1 a CA-9 con evidencia (`sunat-sol`, `sunat`, `worker`) | tester | sonnet | T9 | — | — | [ ] |
 | T11 | Prueba de contrato contra SOL (la corre el **usuario**) y ajuste de selectores | tester | sonnet | T7, T9 | — | — | [ ] |
 | T12 | Revisión final contra la spec | arquitecto | opus | T10, T11 | — | — | [ ] |
@@ -51,6 +51,9 @@ Paralelismo: T3 ∥ T4; T7 ∥ T6. Escalamientos: T6 a `opus` si falla 2 veces; 
 
 ## T7 · Prueba de contrato y documentación — hecha
 - **Nota (hecha)**: `src/sol.contrato.spec.ts` (un `it`, un solo login con `abrirSesionSol`; `describe.skipIf` sin `SOL_CONTRATO=1`; RUC, usuario y clave solo de `SOL_CONTRATO_{RUC,USUARIO,CLAVE}`; canal opcional `SOL_CONTRATO_CANAL=msedge|chrome|chromium` vía `lanzar` del pool; imprime solo líneas `[contrato-sol]`: pantallas, tiempos, clase y `detalle`; nunca abre el buzón). `vitest.config.mts` ya no carga `.env` en modo `contrato` (la clave solo va en variables de la sesión). `test:contrato` ya existía; `test`, `test:int` y CI no la incluyen (CI no llama `test:contrato`). README del paquete, `.env.example` y `docs/03-arquitectura.md` (§2 mapa, §3, §6.1) actualizados. Comprobado contra el SOL falso con `SOL_CONTRATO_URL_INICIO` (solo 127.0.0.1; ok, clave rechazada y captcha, sin canarios en la salida); contra SOL real queda para T11.
+
+## T9 · Corrección de hallazgos — hecha
+- **Nota (hecha)**: H1–H12 corregidos (detalle en `adversarial.md`, columna «Corrección»). Segunda barrera: `Fetch` de CDP en la sesión del navegador (redirecciones, SharedWorker, hosts) + script de arranque contra speculation rules; rutas decodificadas; `DEBUG` por comodín; clic lento → `timeout`; login → login → `pantalla_desconocida`; menú estable y «Salir» tapado; topes de relanzamientos (2) e intermedias (6); botón por texto visible exacto. Sin tocar pruebas. `sunat-sol` 185/185 (2 corridas), `sunat` 1023/1023, `worker` 809/809; build, typecheck y lint OK. Para la 2.ª ronda (media/alta): H1–H10.
 
 ## T11 · Contrato (usuario)
 - **Contexto**: `src/sol.contrato.spec.ts`, README de T7.

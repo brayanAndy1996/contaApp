@@ -6,7 +6,16 @@ import { ErrorConfiguracionSol, ErrorPortalSol, ErrorTransitorioSol } from "./er
 import { fueAbortadaPorGuarda, instalarGuardas, urlPermitida } from "./guardas.js";
 import type { PoolNavegador } from "./navegador.js";
 import { detectarPantalla, esIntermedia, resolverIntermedia, type NombrePantalla } from "./pantallas.js";
-import { HOST_PRUEBAS, LOGIN, MENU, MS_SONDEO, PROTOCOLOS_PRUEBAS, URL_INICIO_SUNAT } from "./selectores.js";
+import {
+  HOST_PRUEBAS,
+  LOGIN,
+  MAX_INTERMEDIAS_POR_SESION,
+  MENU,
+  MS_MENU_ESTABLE,
+  MS_SONDEO,
+  PROTOCOLOS_PRUEBAS,
+  URL_INICIO_SUNAT,
+} from "./selectores.js";
 
 export interface OpcionesSol {
   /** Tope de cada paso (navegación, transición de pantalla o clic). */
@@ -50,6 +59,19 @@ export function validarOpciones(op: OpcionesSol): { url: string; permitirPruebas
   return resolverUrlInicio(op.urlInicio);
 }
 
+/** Para `PlaywrightSolAuth`: cierra la sesión y dice si «Salir» quedó tapado por una intermedia (null = no). */
+const cierresComprobados = new WeakMap<SesionSol, () => Promise<NombrePantalla | null>>();
+
+/**
+ * Cierra la sesión como `cerrar()`, pero si «Salir» no se pudo pulsar porque una intermedia quedó encima, no lo oculta
+ * (H9): `ErrorPortalSol("pantalla_desconocida")`. Cualquier otra falla de «Salir» se sigue tragando.
+ */
+export async function cerrarComprobandoSalida(sesion: SesionSol): Promise<void> {
+  const cerrar = cierresComprobados.get(sesion);
+  if (cerrar === undefined) return sesion.cerrar();
+  if ((await cerrar()) !== null) throw new ErrorPortalSol("pantalla_desconocida");
+}
+
 export async function abrirSesionSol(pool: PoolNavegador, cred: CredencialSol, op: OpcionesSol): Promise<SesionSol> {
   const { url, permitirPruebas } = validarOpciones(op);
   return new Promise<SesionSol>((resolver, rechazar) => {
@@ -58,22 +80,26 @@ export async function abrirSesionSol(pool: PoolNavegador, cred: CredencialSol, o
     const suelta = new Promise<void>((r) => (soltar = r));
     const trabajo: Promise<void> = pool.conContexto(async (ctx) => {
       const { page, pantallasVistas } = await entrar(ctx, cred, op, url, permitirPruebas);
-      let cerrando: Promise<void> | null = null;
+      let cerrando: Promise<NombrePantalla | null> | null = null;
+      const cerrarInterno = (): Promise<NombrePantalla | null> =>
+        (cerrando ??= (async () => {
+          let tapada: NombrePantalla | null = null;
+          try {
+            const salio = await salir(page, op.msPorPaso).catch(() => false);
+            if (!salio) tapada = await intermediaVisible(page);
+          } finally {
+            // «Salir» es de buena educación: el contexto se cierra igual.
+            soltar();
+            await trabajo.catch(() => undefined);
+          }
+          return tapada;
+        })());
       const sesion: SesionSol = {
         pantallasVistas,
         page,
-        cerrar: () =>
-          (cerrando ??= (async () => {
-            try {
-              await salir(page, op.msPorPaso);
-            } catch {
-              // «Salir» es de buena educación: el contexto se cierra igual.
-            } finally {
-              soltar();
-              await trabajo.catch(() => undefined);
-            }
-          })()),
+        cerrar: () => cerrarInterno().then(() => undefined),
       };
+      cierresComprobados.set(sesion, cerrarInterno);
       entregada = true;
       resolver(sesion);
       await suelta;
@@ -97,6 +123,8 @@ interface Observador {
   enCurso: Map<Request, number>;
   /** Documento principal actual (sube con cada navegación principal). */
   documento: number;
+  /** Navegaciones (de cualquier frame) que empezaron: dice si un clic ya disparó la siguiente pantalla (H7). */
+  navegaciones: number;
 }
 
 /**
@@ -109,7 +137,7 @@ function pedidosVivos(o: Observador): number {
 }
 
 function observar(page: Page): Observador {
-  const o: Observador = { estado: null, pendiente: null, falloRed: false, enCurso: new Map(), documento: 0 };
+  const o: Observador = { estado: null, pendiente: null, falloRed: false, enCurso: new Map(), documento: 0, navegaciones: 0 };
   const principal = (r: Request): boolean => {
     try {
       return r.isNavigationRequest() && r.frame() === page.mainFrame();
@@ -119,6 +147,11 @@ function observar(page: Page): Observador {
   };
   page.on("request", (r) => {
     o.enCurso.set(r, o.documento);
+    try {
+      if (r.isNavigationRequest()) o.navegaciones++;
+    } catch {
+      // sin frame: no cuenta
+    }
     if (!principal(r)) return;
     o.pendiente = r;
     o.falloRed = false;
@@ -200,15 +233,19 @@ async function entrar(
     }
   };
 
-  /** Espera una pantalla reconocida distinta de `excluir` (la que se acaba de resolver). Falla cerrado. */
-  const esperarPantalla = async (excluir: NombrePantalla | null): Promise<NombrePantalla> => {
+  /**
+   * Espera una pantalla reconocida distinta de `excluir` (la que se acaba de resolver) mientras siga el mismo documento
+   * principal `docExcluido`; en un documento nuevo, la misma pantalla vuelve a contar (p. ej. el login tras el POST, H8).
+   * Falla cerrado.
+   */
+  const esperarPantalla = async (excluir: NombrePantalla | null, docExcluido: number): Promise<NombrePantalla> => {
     const p = paso();
     const fin = Date.now() + p.ms;
     let ultima: NombrePantalla | null = null;
     for (;;) {
       if (page.isClosed() || ctx.browser()?.isConnected() === false) throw new ErrorTransitorioSol("navegador");
       const actual = await detectarPantalla(page);
-      if (actual !== null && actual !== excluir) return actual;
+      if (actual !== null && (actual !== excluir || obs.documento !== docExcluido)) return actual;
       ultima = actual;
       if (actual === null && obs.pendiente === null) {
         if (obs.falloRed) throw new ErrorTransitorioSol("red");
@@ -223,6 +260,37 @@ async function entrar(
     }
     if (obs.pendiente !== null) throw new ErrorTransitorioSol("timeout");
     throw new ErrorPortalSol("pantalla_desconocida");
+  };
+
+  /**
+   * Un clic que lleva a otra pantalla (H7). Si vence mientras espera la navegación que el mismo clic ya disparó (SUNAT
+   * lento), es `timeout` (transitorio), no `selector`: `selector` queda para un botón que no está o no se puede pulsar.
+   */
+  const pulsar = async (fn: (ms: number) => Promise<void>): Promise<void> => {
+    const antes = obs.navegaciones;
+    const p = paso();
+    try {
+      await fn(p.ms);
+    } catch (e) {
+      const error = traducir(e, page, "accion", p.porPresupuesto || restante() <= 0);
+      const navego = obs.navegaciones !== antes || obs.pendiente !== null;
+      if (error instanceof ErrorPortalSol && error.detalle === "selector" && navego) throw new ErrorTransitorioSol("timeout");
+      throw error;
+    }
+  };
+
+  /**
+   * El menú solo cuenta si sigue siendo el menú, sin intermedias encima, durante `MS_MENU_ESTABLE` (H9): un aviso que
+   * llega con un XHR tardío del menú se ve aquí y se resuelve antes de entregar la sesión.
+   */
+  const menuEstable = async (): Promise<boolean> => {
+    const fin = Date.now() + Math.min(MS_MENU_ESTABLE, Math.max(0, restante()));
+    for (;;) {
+      if (page.isClosed() || ctx.browser()?.isConnected() === false) throw new ErrorTransitorioSol("navegador");
+      if ((await detectarPantalla(page)) !== "menu") return false;
+      if (Date.now() >= fin) return true;
+      await dormir(Math.min(MS_SONDEO, Math.max(0, fin - Date.now())));
+    }
   };
 
   /**
@@ -242,14 +310,19 @@ async function entrar(
 
   const vistas: NombrePantalla[] = [];
   let loginEnviado = false;
+  let intermedias = 0;
   let excluir: NombrePantalla | null = null;
+  let docExcluido = obs.documento;
   for (;;) {
-    const pantalla = await esperarPantalla(excluir);
+    const pantalla = await esperarPantalla(excluir, docExcluido);
+    const docPantalla = obs.documento;
     if (vistas[vistas.length - 1] !== pantalla) vistas.push(pantalla);
     switch (pantalla) {
       case "menu":
         await esperarRedQuieta();
-        return { page, pantallasVistas: vistas };
+        if (await menuEstable()) return { page, pantallasVistas: vistas };
+        excluir = null; // algo se puso encima: se vuelve a mirar
+        continue;
       case "captcha":
         throw new ErrorPortalSol("captcha");
       case "mfa_codigo":
@@ -258,14 +331,16 @@ async function entrar(
         if (loginEnviado) throw new ErrorCredencial();
         throw new ErrorPortalSol("pantalla_desconocida");
       case "login":
-        if (loginEnviado) throw new ErrorTransitorioSol("timeout"); // no se repite el POST
+        // Volvió al formulario sin error visible (H8): nunca otro POST (podría bloquear la clave) y nunca transitorio
+        // (008 lo reintentaría con otro POST). Tampoco es prueba de clave rechazada.
+        if (loginEnviado) throw new ErrorPortalSol("pantalla_desconocida");
         await intentar("accion", async (ms) => {
           await page.locator(LOGIN.ruc).fill(cred.ruc, { timeout: ms });
           await page.locator(LOGIN.usuario).fill(cred.usuarioSol, { timeout: ms });
           await page.locator(LOGIN.clave).fill(cred.claveSol, { timeout: ms });
         });
         loginEnviado = true; // desde aquí, nunca otro clic en «Aceptar»
-        await intentar("accion", (ms) => page.locator(LOGIN.aceptar).click({ timeout: ms }));
+        await pulsar((ms) => page.locator(LOGIN.aceptar).click({ timeout: ms }));
         break;
       case "retorno_oauth":
         // Pantalla de paso: se espera a que avance sola.
@@ -274,20 +349,33 @@ async function entrar(
         throw new ErrorPortalSol("pantalla_desconocida");
       default:
         if (!esIntermedia(pantalla)) throw new ErrorPortalSol("pantalla_desconocida");
-        await intentar("accion", (ms) => resolverIntermedia(page, pantalla, ms));
+        // H12: intermedias que se reabren entre sí no se pulsan sin fin.
+        if (++intermedias > MAX_INTERMEDIAS_POR_SESION) throw new ErrorPortalSol("pantalla_desconocida");
+        await pulsar((ms) => resolverIntermedia(page, pantalla, ms));
         await esperarRedQuieta();
     }
     excluir = pantalla;
+    docExcluido = docPantalla;
   }
 }
 
 // ── Salir ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** «Salir» del menú: un clic en el enlace y espera a que el pedido de salida tenga respuesta (o falle). */
-async function salir(page: Page, ms: number): Promise<void> {
-  if (page.isClosed()) return;
+/** Intermedia que se ve ahora (o null). Nunca lanza. */
+async function intermediaVisible(page: Page): Promise<NombrePantalla | null> {
+  if (page.isClosed()) return null;
+  const p = await detectarPantalla(page);
+  return p !== null && esIntermedia(p) ? p : null;
+}
+
+/**
+ * «Salir» del menú: un clic en el enlace y espera a que el pedido de salida tenga respuesta (o falle). `false` si no hubo
+ * enlace que pulsar; lanza si el clic falló.
+ */
+async function salir(page: Page, ms: number): Promise<boolean> {
+  if (page.isClosed()) return false;
   const enlace = page.getByRole("link", { name: MENU.salir, exact: true });
-  if ((await enlace.count()) !== 1) return;
+  if ((await enlace.count()) !== 1) return false;
   const principal = (r: Request): boolean => {
     try {
       return r.isNavigationRequest() && r.frame() === page.mainFrame();
@@ -304,4 +392,5 @@ async function salir(page: Page, ms: number): Promise<void> {
     req.response().catch(() => null),
     new Promise<void>((r) => (reloj = setTimeout(r, ms))),
   ]).finally(() => clearTimeout(reloj));
+  return true;
 }

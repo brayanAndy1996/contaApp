@@ -1,6 +1,6 @@
 // 045 · Detector de la pantalla actual y catálogo de intermedias con su único botón permitido (P-1, P-2).
 // La detección es una sola lectura del DOM (una «foto»): URL + selector propio de cada pantalla. Si nada coincide, `null`.
-import type { Page } from "playwright";
+import type { FrameLocator, Locator, Page } from "playwright";
 import {
   AVISO_NO_LEIDOS,
   CAPTCHA,
@@ -75,13 +75,18 @@ function detectarEnPagina(d: DatosDeteccion): NombrePantalla | null {
     if (st.display === "none" || st.visibility === "hidden") return false;
     return el.getClientRects().length > 0;
   };
+  const limpio = (t: string | null | undefined): string => (t ?? "").replace(/\s+/g, " ").trim();
+  /** Texto que se ve (el `value` en los `<input>`). */
+  const textoVisible = (el: Element): string => limpio(el instanceof HTMLInputElement ? el.value : el.textContent);
+  /** Nombre accesible simplificado: `aria-label` manda sobre el texto. */
   const nombre = (el: Element): string => {
-    const texto = el instanceof HTMLInputElement ? el.value : (el.getAttribute("aria-label") ?? el.textContent ?? "");
-    return texto.replace(/\s+/g, " ").trim();
+    const etiqueta = el.getAttribute("aria-label");
+    return etiqueta !== null ? limpio(etiqueta) : textoVisible(el);
   };
+  // H11: el botón cuenta solo si el nombre accesible y el texto visible son exactamente el permitido.
   const hayBoton = (raiz: ParentNode, texto: string): boolean =>
     Array.from(raiz.querySelectorAll(d.controles.botones)).some(
-      (b) => nombre(b) === texto && visible(b),
+      (b) => nombre(b) === texto && textoVisible(b) === texto && visible(b),
     );
   const url = location.href;
 
@@ -133,12 +138,23 @@ export async function detectarPantalla(page: Page): Promise<NombrePantalla | nul
   }
 }
 
+const escaparRegex = (t: string): string => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Botón por rol y nombre accesible exacto **y** texto visible exacto (H11): un `aria-label` no puede disfrazar otro botón.
+ */
+export function botonExacto(raiz: Page | FrameLocator, texto: string): Locator {
+  return raiz
+    .getByRole("button", { name: texto, exact: true })
+    .filter({ hasText: new RegExp(`^\\s*${texto.trim().split(/\s+/).map(escaparRegex).join("\\s+")}\\s*$`) });
+}
+
 /**
  * Pulsa el único botón permitido de la intermedia (por rol y texto exacto). Nunca «Continuar con código seguro», «Ir al
  * Buzón Electrónico» ni el envío del formulario de datos de contacto.
  */
 export async function resolverIntermedia(page: Page, pantalla: PantallaIntermedia, ms: number): Promise<void> {
-  const boton = (texto: string) => page.getByRole("button", { name: texto, exact: true });
+  const boton = (texto: string, raiz: Page | FrameLocator = page): Locator => botonExacto(raiz, texto);
   switch (pantalla) {
     case "metodo_autenticacion":
       await boton(METODO_AUTENTICACION.botonPermitido).click({ timeout: ms });
@@ -150,10 +166,7 @@ export async function resolverIntermedia(page: Page, pantalla: PantallaIntermedi
       // El modal «Informativo» tapa el iframe hasta pulsar «Finalizar».
       const finalizar = boton(DATOS_CONTACTO.botonFinalizar);
       if (await finalizar.isVisible()) await finalizar.click({ timeout: ms });
-      await page
-        .frameLocator(DATOS_CONTACTO.iframe)
-        .getByRole("button", { name: DATOS_CONTACTO.botonContinuar, exact: true })
-        .click({ timeout: ms });
+      await boton(DATOS_CONTACTO.botonContinuar, page.frameLocator(DATOS_CONTACTO.iframe)).click({ timeout: ms });
       return;
     }
   }

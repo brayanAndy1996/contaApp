@@ -25,6 +25,15 @@ export const PATRON_REGISTRO_DATOS_CONTACTO = /registroInscripcion/i;
 /** Métodos que no envían nada. */
 export const METODOS_LECTURA: readonly string[] = ["GET", "HEAD"];
 
+/** Rondas máximas de decodificación `%XX` de una ruta antes de darla por mal codificada (H3). */
+export const MAX_DECODIFICACIONES_RUTA = 5;
+
+/** Speculation rules (prefetch/prerender): el `type` del `<script>` y la cabecera HTTP que las declaran (H5). */
+export const TIPO_SCRIPT_ESPECULACION = "speculationrules";
+export const CABECERA_ESPECULACION = "speculation-rules";
+/** `type` inerte con que se neutraliza un `<script type="speculationrules">`. */
+export const TIPO_SCRIPT_INERTE = "text/plain";
+
 /** URL de cada familia de pantallas. */
 export const URL_PANTALLA = {
   /** Formulario de login (y su error): `api-seguridad…/v1/clientessol/<id>/oauth2/loginMenuSol`. */
@@ -104,3 +113,9 @@ export const CONTROLES = {
 
 /** Cada cuánto se mira la pantalla actual mientras se espera una transición. */
 export const MS_SONDEO = 50;
+
+/** El menú solo se da por alcanzado si se sigue viendo, sin intermedias encima, durante esta ventana (H9). */
+export const MS_MENU_ESTABLE = 400;
+
+/** Tope de intermedias resueltas (clics permitidos) por sesión: la cadena conocida son 3 (H12). */
+export const MAX_INTERMEDIAS_POR_SESION = 6;

@@ -1,7 +1,7 @@
 // 045 · `SolAuth` real: abre sesión SOL, llega al menú, hace «Salir» y cierra. Resuelve sin valor.
 import type { CredencialSol, SolAuth } from "@contapp/sunat";
 import { exigirSinDebugPlaywright, type PoolNavegador } from "./navegador.js";
-import { abrirSesionSol, validarOpciones, type OpcionesSol } from "./sesion.js";
+import { abrirSesionSol, cerrarComprobandoSalida, validarOpciones, type OpcionesSol } from "./sesion.js";
 
 /** Presupuestos por omisión (P-6): 15 s por paso y 60 s por verificación. */
 export const MS_POR_PASO_SOL = 15_000;
@@ -25,6 +25,7 @@ export class PlaywrightSolAuth implements SolAuth {
 
   async verificar(credencial: CredencialSol): Promise<void> {
     const sesion = await abrirSesionSol(this.pool, credencial, this.op);
-    await sesion.cerrar();
+    // Si «Salir» quedó tapado por una intermedia, no se da por verificada en silencio (H9).
+    await cerrarComprobandoSalida(sesion);
   }
 }
