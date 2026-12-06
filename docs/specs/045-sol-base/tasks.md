@@ -15,7 +15,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/045-sol-base` desde `main`. Requiere P-1 a P
 | T7 | `sol.contrato.spec.ts` + modo `contrato` + `.env.example` + 03-arquitectura | tester | sonnet | T5 ∥ T6 | — | — | [x] |
 | T8 | Ronda adversarial (caja negra → blanca): secretos, guardas, pantallas hostiles, recursos | adversario | opus | T6 | — | ✓ | [x] |
 | T9 | Corregir hallazgos (2.ª ronda solo con media/alta) | backend | opus | T8 | — | — | [x] |
-| T10 | Verificar CA-1 a CA-9 con evidencia (`sunat-sol`, `sunat`, `worker`) | tester | sonnet | T9 | — | — | [ ] |
+| T10 | Verificar CA-1 a CA-9 con evidencia (`sunat-sol`, `sunat`, `worker`) | tester | sonnet | T9 | — | — | [x] |
 | T11 | Prueba de contrato contra SOL (la corre el **usuario**) y ajuste de selectores | tester | sonnet | T7, T9 | — | — | [ ] |
 | T12 | Revisión final contra la spec | arquitecto | opus | T10, T11 | — | — | [ ] |
 | T13 | Cierre: `cierre.md`, `ESTADO.md`, commit | devops | haiku | T12 | — | — | [ ] |
