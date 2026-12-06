@@ -43,6 +43,7 @@ Los tres comparten código de `packages/*`. La lógica de negocio pura (reglas, 
 │ packages/domain    Lógica pura (sin IO)                       │
 │ packages/sunat     Adaptadores externos (puertos + adaptadores)│
 │ packages/sire-archivo  Lector del archivo del SIRE (TXT/ZIP)  │
+│ packages/sunat-sol Navegador (Playwright) para SOL, solo worker │
 │ packages/crypto    Cifrado de credenciales                    │
 │ packages/db        Esquema, migraciones, RLS, transacciones    │
 │ packages/queue     Colas, payloads, despachador justo          │
@@ -60,8 +61,9 @@ Regla de dependencias. Se valida con lint en `eslint.config.mjs`: `no-restricted
 | `db`, `crypto`, `storage`, `queue` | `shared` |
 | `sire-archivo` | `shared`, `domain` (para `Money`). Lo importan `sunat`, `apps/backend` y `apps/worker`; nunca `domain` ni `apps/frontend` (spec 044) |
 | `sunat` | `shared`, `domain` (para formatos y montos), `sire-archivo` (lector del archivo del SIRE) |
-| `apps/backend` | `packages/*` excepto `sunat` (el backend no habla con SUNAT); de `crypto` solo cifra (ADR-06). Ninguna otra app |
-| `apps/worker` | todos los `packages/*`. Ninguna otra app |
+| `sunat-sol` | `sunat` (puertos y errores), `playwright`. Único paquete con Playwright; solo lo importa `apps/worker` (spec 045) |
+| `apps/backend` | `packages/*` excepto `sunat` y `sunat-sol` (el backend no habla con SUNAT); de `crypto` solo cifra (ADR-06). Ninguna otra app |
+| `apps/worker` | todos los `packages/*`, incluido `sunat-sol`. Ninguna otra app |
 | `apps/frontend` | solo `shared` |
 
 Ninguna app importa código de otra app (ni por nombre `@contapp/<app>` ni por ruta relativa). Lo que deban compartir va a un `packages/*`; backend y worker se comunican solo por colas, BD y Redis.
@@ -72,8 +74,8 @@ Ninguna app importa código de otra app (ni por nombre `@contapp/<app>` ni por r
 |---|---|---|---|
 | `SireAuth` (variable `SIRE_CLIENT`) | `MockSireAuth` | `HttpSireAuth` (OAuth de SUNAT; spec 041) | worker |
 | `SireApiClient` (variable `SIRE_CLIENT`) | `MockSireApiClient` (propuestas desde fixtures) | `HttpSireApiClient` (spec 041) | worker |
-| `SolAuth` (variable `SOL_PORTAL`; verificar la clave SOL, R1) | `MockSolAuth` | Playwright en SOL, validación de login (spec propia) | worker |
-| `SolPortal` | «R2, pendiente» (sin mock en 009) | «R2, pendiente» (`PlaywrightSolPortal`: buzones, declaraciones PDT 621) | worker |
+| `SolAuth` (variable `SOL_PORTAL`; verificar la clave SOL, R1) | `MockSolAuth` | `PlaywrightSolAuth` (`packages/sunat-sol`: login, pantallas intermedias y salida en SOL; spec 045) | worker |
+| `SolPortal` | «R2, pendiente» (sin mock en 009) | «R2, pendiente» (`PlaywrightSolPortal`: buzones, declaraciones PDT 621; 046). Con `SOL_PORTAL=playwright` lanza `ErrorPortal` `no_disponible` | worker |
 | `ConsultaRuc` (variable `RUC_CLIENT`) | `MockConsultaRuc` | consulta RUC real (razón social, estado, condición; spec propia) | worker |
 | `XmlProvider` (variable `XML_PROVIDER`) | **`MockXmlProvider`** (fixtures o UBL sintético, errores y latencia configurables) | `RealXmlProvider` (fuente/API que entregará el equipo) | worker |
 | `KeyProvider` | `LocalKeyProvider` (par de llaves en archivos fuera del repo) | `AwsKmsKeyProvider` / `VaultKeyProvider` | backend (solo cifrar), worker (descifrar) |
@@ -84,6 +86,7 @@ Selección por variables de entorno: `SIRE_CLIENT=mock|http`, `SOL_PORTAL=mock|p
 Con todo en `mock` el sistema funciona de punta a punta **sin conectarse a SUNAT**, lo que permite desarrollar y demostrar sin claves reales.
 
 Prueba de contrato del SIRE (041, CA-15); no es un adaptador: `pnpm --filter @contapp/sunat test:contrato` corre `*.contrato.spec.ts` solo con `SIRE_CONTRATO=1`; `test` y `test:int` la excluyen.
+Prueba de contrato de SOL (045, CA-10): `pnpm --filter @contapp/sunat-sol test:contrato` corre `sol.contrato.spec.ts` solo con `SOL_CONTRATO=1` y con las credenciales en variables de la sesión (nunca en archivos); `test`, `test:int` y CI la excluyen. Ver `packages/sunat-sol/README.md`.
 
 ## 4. Multitenancy
 
@@ -142,6 +145,8 @@ guarda {ciphertext, nonce, dek_envuelta,           usa y descarta
 ## 6. Colas y trabajos
 
 ### 6.1 Colas (BullMQ)
+`WORKER_COLAS` (spec 045): lista de nombres de cola separados por coma que consume cada proceso worker; ausente = todas; un nombre desconocido falla el arranque. Permite desplegar el mismo código como dos procesos (p. ej. `WORKER_COLAS=sire,xml,archivos,programados,notificaciones` y otro solo con `sol`). El navegador solo se abre si el proceso consume `sol` y `SOL_PORTAL=playwright`.
+
 | Cola | Trabajos | Concurrencia por defecto |
 |---|---|---|
 | `sire` | `sire.propuesta.descargar`, `sire.reemplazo.enviar`, `sire.ticket.consultar`, `sire.periodos.listar` | 4 |

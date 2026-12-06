@@ -12,7 +12,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/045-sol-base` desde `main`. Requiere P-1 a P
 | T4 | Pruebas del worker: `SOL_PORTAL=playwright`, `no_disponible`, `WORKER_COLAS` (rojo) | tester | sonnet | T1 ∥ T3 | ✓ | — | [x] |
 | T5 | `selectores`, `guardas`, `pantallas`, `sesion`, `errores`, `navegador`, `PlaywrightSolAuth`, `no-disponible` | backend | opus | T3 | ✓ | — | [x] |
 | T6 | Worker: adaptadores, `WORKER_COLAS`, cierre del pool | backend | sonnet | T4, T5 | ✓ | — | [x] |
-| T7 | `sol.contrato.spec.ts` + modo `contrato` + `.env.example` + 03-arquitectura | tester | sonnet | T5 ∥ T6 | — | — | [ ] |
+| T7 | `sol.contrato.spec.ts` + modo `contrato` + `.env.example` + 03-arquitectura | tester | sonnet | T5 ∥ T6 | — | — | [x] |
 | T8 | Ronda adversarial (caja negra → blanca): secretos, guardas, pantallas hostiles, recursos | adversario | opus | T6 | — | ✓ | [ ] |
 | T9 | Corregir hallazgos (2.ª ronda solo con media/alta) | backend | opus | T8 | — | — | [ ] |
 | T10 | Verificar CA-1 a CA-9 con evidencia (`sunat-sol`, `sunat`, `worker`) | tester | sonnet | T9 | — | — | [ ] |
@@ -48,6 +48,9 @@ Paralelismo: T3 ∥ T4; T7 ∥ T6. Escalamientos: T6 a `opus` si falla 2 veces; 
 - **Contexto**: `apps/worker/src/adaptadores/adaptadores.module.ts`, `apps/worker/src/trabajos/iniciar.ts`, T4.
 - **Hecho cuando**: T4 en verde; las suites de 007b, 023, 024 y 035 siguen verdes.
 - **Nota (hecha)**: T4 45/45 en verde; worker 804/805, typecheck y lint OK. Pendiente del tester: `adaptadores-023.spec.ts` («SOL_PORTAL=playwright falla al arrancar») quedó obsoleta por 045 (ahora `playwright` es válido); usar otro valor, p. ej. `chromium`. Pool: `maxContextos` = 2 (seed de `sol`; se crea antes de leer `config_sistema`, no sigue ajustes en caliente), `reciclarCada` = 50.
+
+## T7 · Prueba de contrato y documentación — hecha
+- **Nota (hecha)**: `src/sol.contrato.spec.ts` (un `it`, un solo login con `abrirSesionSol`; `describe.skipIf` sin `SOL_CONTRATO=1`; RUC, usuario y clave solo de `SOL_CONTRATO_{RUC,USUARIO,CLAVE}`; canal opcional `SOL_CONTRATO_CANAL=msedge|chrome|chromium` vía `lanzar` del pool; imprime solo líneas `[contrato-sol]`: pantallas, tiempos, clase y `detalle`; nunca abre el buzón). `vitest.config.mts` ya no carga `.env` en modo `contrato` (la clave solo va en variables de la sesión). `test:contrato` ya existía; `test`, `test:int` y CI no la incluyen (CI no llama `test:contrato`). README del paquete, `.env.example` y `docs/03-arquitectura.md` (§2 mapa, §3, §6.1) actualizados. Comprobado contra el SOL falso con `SOL_CONTRATO_URL_INICIO` (solo 127.0.0.1; ok, clave rechazada y captcha, sin canarios en la salida); contra SOL real queda para T11.
 
 ## T11 · Contrato (usuario)
 - **Contexto**: `src/sol.contrato.spec.ts`, README de T7.
