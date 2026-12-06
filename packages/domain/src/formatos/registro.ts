@@ -88,8 +88,8 @@ Object.freeze(RegistroFormatos);
 Object.freeze(RegistroFormatos.prototype);
 
 /**
- * Los formatos oficiales RCE (Anexo 11) y RVIE (Anexo 3), vigentes desde 202301 (043 D-1). Candidatos
- * (`oficial: false`) hasta que el PVSIRE los valide (R-1, D-2).
+ * Los formatos oficiales RCE (Anexo 11) y RVIE (Anexo 3), vigentes desde 202301 (043 D-1). `oficial: true`
+ * desde que el PVSIRE los validó el 2026-12-06 (T10, R-1).
  */
 export const REGISTRO_FORMATOS: RegistroFormatos = RegistroFormatos.desde([FORMATO_OFICIAL_RCE, FORMATO_OFICIAL_RVIE]);
 

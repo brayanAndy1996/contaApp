@@ -125,6 +125,8 @@ describe("T13b · ronda adversarial 2b", () => {
       "cruzarEmitidos",
       // 043 (T3, plan D-1): los formatos provisionales, fuera del registro por defecto y exportados para pruebas.
       "REGISTRO_PROVISIONAL",
+      // 043 (T9, plan A.3): el CAR armado por la Tabla 7, que usa el generador sintético del PVSIRE (packages/sunat).
+      "armarCar", "emisorCar",
     ].sort();
     expect(Object.keys(Publico).sort()).toEqual(esperados);
 

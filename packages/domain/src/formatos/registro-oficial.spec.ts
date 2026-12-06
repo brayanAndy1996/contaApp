@@ -1,10 +1,10 @@
-// Spec 043 (T2, rojo): registro con los formatos oficiales candidatos (CA-8, D-1, D-2, R-1). Contrato:
-//  - `REGISTRO_FORMATOS` tiene solo los oficiales (RCE y RVIE), `vigenteDesde = "202301"`, `oficial: false` y una
-//    versión que termina en `-candidato` (RCE: `anexo11-rs040-2022-candidato`) hasta que T11 cierre R-1.
+// Spec 043: registro con los formatos oficiales (CA-8, D-1, D-2, R-1). Contrato (T11, tras el PVSIRE de T10):
+//  - `REGISTRO_FORMATOS` tiene solo los oficiales (RCE y RVIE), `vigenteDesde = "202301"`, `oficial: true` y la
+//    versión sin `-candidato` (RCE: `anexo11-rs040-2022`; RVIE: `anexo3-rs112-2021`).
 //  - `seleccionarFormato` devuelve el oficial desde 202301; un periodo anterior → FormatoNoVigenteError.
 //  - Los provisionales pasan a `REGISTRO_PROVISIONAL` (se conservan para pruebas y versiones viejas).
-//  - `generarTxt` sin `permitirProvisional` lanza FormatoProvisionalError con el candidato; con la opción, genera
-//    con nombre oficial y `provisional: true`.
+//  - `generarTxt` sin `permitirProvisional` genera con el oficial (`provisional: false`); con el provisional
+//    (`oficial: false`) sigue lanzando FormatoProvisionalError (D-2, R-9).
 import { describe, expect, it } from "vitest";
 import {
   FormatoNoVigenteError,
@@ -23,24 +23,25 @@ const filaVenta = () =>
     tipo: "01", serie: "F001", numero: "10", contraparte: CLIENTE_UNO, datosOficiales: { nombreContraparte: "CLIENTE UNO SAC" },
   });
 
-describe("CA-8 · seleccionarFormato devuelve el oficial candidato", () => {
-  it("compras: RCE oficial (080400), candidato, vigente desde 202301", () => {
+describe("CA-8 · seleccionarFormato devuelve el oficial", () => {
+  it("compras: RCE oficial (080400), `oficial: true`, vigente desde 202301", () => {
     const f = seleccionarFormato("compras", "202610");
     expect(f.libro).toBe("compras");
     expect(f.codigoLibro).toBe("080400");
     expect(f.vigenteDesde).toBe("202301");
-    expect(f.oficial).toBe(false);
-    expect(f.version).toBe("anexo11-rs040-2022-candidato");
+    expect(f.oficial).toBe(true);
+    expect(f.version).toBe("anexo11-rs040-2022");
     expect(f.id).not.toBe("RCE-REEMPLAZO");
   });
 
-  it("ventas: RVIE oficial (140400), candidato, vigente desde 202301", () => {
+  it("ventas: RVIE oficial (140400), `oficial: true`, vigente desde 202301", () => {
     const f = seleccionarFormato("ventas", "202610");
     expect(f.libro).toBe("ventas");
     expect(f.codigoLibro).toBe("140400");
     expect(f.vigenteDesde).toBe("202301");
-    expect(f.oficial).toBe(false);
-    expect(f.version).toMatch(/-candidato$/);
+    expect(f.oficial).toBe(true);
+    expect(f.version).toBe("anexo3-rs112-2021");
+    expect(f.version).not.toMatch(/candidato/);
     expect(f.id).not.toBe("RVIE-REEMPLAZO");
   });
 
@@ -96,28 +97,43 @@ describe("D-1 · REGISTRO_PROVISIONAL conserva los provisionales", () => {
   });
 });
 
-describe("D-2 · el candidato no sale sin permitirProvisional", () => {
-  it("compras: sin opciones, con `{}` o con `permitirProvisional: false` lanza FormatoProvisionalError", () => {
-    expect(seleccionarFormato("compras", "202610").oficial).toBe(false);
-    expect(() => generarTxt([filaCompra()], CAB_RCE)).toThrow(FormatoProvisionalError);
-    expect(() => generarTxt([filaCompra()], CAB_RCE, {})).toThrow(FormatoProvisionalError);
-    expect(() => generarTxt([filaCompra()], CAB_RCE, { permitirProvisional: false })).toThrow(FormatoProvisionalError);
+describe("R-1 · el oficial genera sin permitirProvisional; el provisional sigue cerrado (D-2, R-9)", () => {
+  it("compras: sin opciones, con `{}` o con `permitirProvisional: false` genera con el oficial y provisional: false", () => {
+    expect(seleccionarFormato("compras", "202610").oficial).toBe(true);
+    for (const r of [
+      generarTxt([filaCompra()], CAB_RCE),
+      generarTxt([filaCompra()], CAB_RCE, {}),
+      generarTxt([filaCompra()], CAB_RCE, { permitirProvisional: false }),
+    ]) {
+      expect(r.provisional).toBe(false);
+      expect(r.nombreTxt).toBe("LE2070000000220261000080400021112.TXT");
+      expect(r.formato).toEqual({ id: "RCE-ANEXO11", version: "anexo11-rs040-2022" });
+    }
   });
 
-  it("ventas: sin permitirProvisional lanza FormatoProvisionalError", () => {
-    expect(seleccionarFormato("ventas", "202610").oficial).toBe(false);
-    expect(() => generarTxt([filaVenta()], CAB_RVIE)).toThrow(FormatoProvisionalError);
-    expect(() => generarTxt([filaVenta()], CAB_RVIE, { permitirProvisional: false })).toThrow(FormatoProvisionalError);
+  it("ventas: sin permitirProvisional genera con el oficial y provisional: false", () => {
+    expect(seleccionarFormato("ventas", "202610").oficial).toBe(true);
+    for (const r of [generarTxt([filaVenta()], CAB_RVIE), generarTxt([filaVenta()], CAB_RVIE, { permitirProvisional: false })]) {
+      expect(r.provisional).toBe(false);
+      expect(r.nombreTxt).toBe("LE2070000000220261000140400021112.TXT");
+      expect(r.formato).toEqual({ id: "RVIE-ANEXO3", version: "anexo3-rs112-2021" });
+    }
   });
 
-  it("con permitirProvisional genera con el registro por defecto: nombre oficial y provisional: true", () => {
+  it("con permitirProvisional: true el oficial genera igual (la opción no lo marca provisional)", () => {
     const rce = generarTxt([filaCompra()], CAB_RCE, { permitirProvisional: true });
-    expect(rce.provisional).toBe(true);
-    expect(rce.nombreTxt).toBe("LE2070000000220261000080400021112.TXT");
-    expect(rce.formato.version).toBe("anexo11-rs040-2022-candidato");
-    const rvie = generarTxt([filaVenta()], CAB_RVIE, { permitirProvisional: true });
-    expect(rvie.provisional).toBe(true);
-    expect(rvie.nombreTxt).toBe("LE2070000000220261000140400021112.TXT");
+    expect(rce.provisional).toBe(false);
+    expect(rce.formato.version).toBe("anexo11-rs040-2022");
+    expect(rce.bytes).toEqual(generarTxt([filaCompra()], CAB_RCE).bytes);
+  });
+
+  it("el provisional (`oficial: false`) sigue sin generar sin permitirProvisional: compras y ventas", () => {
+    expect(seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL).oficial).toBe(false);
+    expect(seleccionarFormato("ventas", "202610", REGISTRO_PROVISIONAL).oficial).toBe(false);
+    for (const op of [{ registro: REGISTRO_PROVISIONAL }, { registro: REGISTRO_PROVISIONAL, permitirProvisional: false }]) {
+      expect(() => generarTxt([filaCompra()], CAB_RCE, op)).toThrow(FormatoProvisionalError);
+      expect(() => generarTxt([filaVenta()], CAB_RVIE, op)).toThrow(FormatoProvisionalError);
+    }
   });
 
   it("un periodo anterior a 202301 lanza FormatoNoVigenteError antes que cualquier otra cosa", () => {

@@ -1,4 +1,4 @@
-// Spec 043 · T7 adversarial (ronda 1, dominio). Ataques de CA-9 y de la huella sobre los formatos oficiales candidatos.
+// Spec 043 · T7 adversarial (ronda 1, dominio). Ataques de CA-9 y de la huella sobre los formatos oficiales (candidatos hasta T11).
 // Una prueba que FALLA es un hallazgo (H-043-n); las que pasan caracterizan un límite y quedan como regresión.
 // Solo datos sintéticos (R-7): RUC inventados con dígito verificador válido de tests/ayudas/oficial.ts.
 import { validarRuc } from "@contapp/shared";
@@ -25,7 +25,8 @@ import {
   venta,
 } from "../../tests/ayudas/oficial";
 import { FORMATO_OFICIAL_RCE, POSICIONES as POS_RCE } from "./oficial-rce";
-import { POSICIONES as POS_RVIE } from "./oficial-rve";
+import { FORMATO_OFICIAL_RVIE, POSICIONES as POS_RVIE } from "./oficial-rve";
+import { REGISTRO_PROVISIONAL } from "./registro";
 
 const OPC_RCE = { permitirProvisional: true, registro: registroRce() } as const;
 const OPC_RVIE = { permitirProvisional: true, registro: registroRvie() } as const;
@@ -230,7 +231,7 @@ describe("montos en el borde", () => {
 });
 
 // ------------------------------------------------------------------------------------------------- nombre, libro y D-2
-describe("nombre, libro cruzado y candidato (D-2)", () => {
+describe("nombre, libro cruzado y formato no oficial (D-2)", () => {
   it("cabecera con RUC o periodo hostil → nunca genera un nombre", () => {
     for (const cab of [
       { ...CAB_RCE, rucDeclarante: "2070000000/" },
@@ -251,12 +252,22 @@ describe("nombre, libro cruzado y candidato (D-2)", () => {
     expect(() => generarTxt([c, v] as unknown as FilaReemplazo[], CAB_RCE, OPC_RCE)).toThrow();
   });
 
-  it("el candidato (`oficial: false`) no genera sin `permitirProvisional`, ni por defecto ni con `false`", () => {
-    expect(FORMATO_OFICIAL_RCE.oficial).toBe(false);
+  // T11: el RCE y el RVIE ya son oficiales (PVSIRE válido). La garantía de D-2/R-9 se mantiene para todo formato
+  // `oficial: false`: el provisional de REGISTRO_PROVISIONAL y un oficial que se registrara con `oficial: false`.
+  it("un formato `oficial: false` no genera sin `permitirProvisional`, ni por omisión ni con `false`", () => {
+    expect(FORMATO_OFICIAL_RCE.oficial).toBe(true);
     const f = compra({ biDg: "100.00", igvDg: "18.00" });
-    expect(() => generarTxt([f], CAB_RCE)).toThrow(FormatoProvisionalError);
-    expect(() => generarTxt([f], CAB_RCE, { permitirProvisional: false })).toThrow(FormatoProvisionalError);
-    expect(() => generarTxt([], CAB_RCE)).toThrow(FormatoProvisionalError);
+    for (const registro of [REGISTRO_PROVISIONAL, registroRce({ oficial: false })]) {
+      expect(() => generarTxt([f], CAB_RCE, { registro })).toThrow(FormatoProvisionalError);
+      expect(() => generarTxt([f], CAB_RCE, { registro, permitirProvisional: false })).toThrow(FormatoProvisionalError);
+      expect(() => generarTxt([], CAB_RCE, { registro })).toThrow(FormatoProvisionalError);
+    }
+    for (const registro of [REGISTRO_PROVISIONAL, registroRvie({ oficial: false })]) {
+      const v = venta({ baseGravada: "100.00", igv: "18.00" });
+      expect(() => generarTxt([v], CAB_RVIE, { registro })).toThrow(FormatoProvisionalError);
+      expect(() => generarTxt([v], CAB_RVIE, { registro, permitirProvisional: false })).toThrow(FormatoProvisionalError);
+      expect(() => generarTxt([], CAB_RVIE, { registro })).toThrow(FormatoProvisionalError);
+    }
   });
 });
 
@@ -287,7 +298,7 @@ describe("H-043 · huella (P-2) frente a los datos nuevos y la razón social", (
   });
 
   it("ventas: cambiar solo el nombre del cliente cambia el TXT: la huella también debe cambiar", () => {
-    const FV = { id: "RVIE-ANEXO3", version: "anexo3-rs112-2021-candidato", oficial: false };
+    const FV = { id: FORMATO_OFICIAL_RVIE.id, version: FORMATO_OFICIAL_RVIE.version, oficial: FORMATO_OFICIAL_RVIE.oficial };
     const a = venta({ baseGravada: "100.00", igv: "18.00" }, { tipo: "01", serie: "F001", contraparte: CLIENTE_UNO, datosOficiales: { nombreContraparte: "CLIENTE UNO SAC" } });
     const b = venta({ baseGravada: "100.00", igv: "18.00" }, { tipo: "01", serie: "F001", contraparte: CLIENTE_UNO, datosOficiales: { nombreContraparte: "OTRO NOMBRE SAC" } });
     expect(mismosBytes(genRvie([a]).bytes, genRvie([b]).bytes)).toBe(false);

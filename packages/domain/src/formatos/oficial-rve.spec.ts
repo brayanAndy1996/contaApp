@@ -24,7 +24,7 @@ import {
 import { FORMATO_OFICIAL_RVIE, POSICIONES } from "./oficial-rve";
 
 const gen = (filas: readonly FilaReemplazoVenta[], over: Record<string, unknown> = {}) =>
-  generarTxt(filas, CAB_RVIE, { permitirProvisional: true, registro: registroRvie(over) });
+  generarTxt(filas, CAB_RVIE, { registro: registroRvie(over) });
 const unaLinea = (fila: FilaReemplazoVenta, over: Record<string, unknown> = {}): string => {
   const lineas = lineasCrlf(gen([fila], over).bytes);
   expect(lineas).toHaveLength(1);
@@ -86,12 +86,13 @@ describe("FORMATO_OFICIAL_RVIE · definición y posiciones (CA-1)", () => {
     expect(new Set(FORMATO_OFICIAL_RVIE.campos.map((c) => c.nombre)).size).toBe(33);
   });
 
-  it("es el RVIE (libro 140400) y nace como candidato desde 202301 con los parámetros iniciales de R-2", () => {
+  it("es el RVIE (libro 140400), oficial desde 202301 tras el PVSIRE (T11), con los parámetros de R-2", () => {
     expect(FORMATO_OFICIAL_RVIE).toMatchObject({
       libro: "ventas",
       codigoLibro: "140400",
+      version: "anexo3-rs112-2021",
       vigenteDesde: "202301",
-      oficial: false,
+      oficial: true,
       codificacion: "latin1",
       separador: "|",
       finDeLinea: "\r\n",
@@ -101,7 +102,7 @@ describe("FORMATO_OFICIAL_RVIE · definición y posiciones (CA-1)", () => {
       permiteVacio: true,
       incluyeExcluidas: false,
     });
-    expect(FORMATO_OFICIAL_RVIE.version).toMatch(/-candidato$/);
+    expect(FORMATO_OFICIAL_RVIE.version).not.toMatch(/candidato/);
   });
 });
 

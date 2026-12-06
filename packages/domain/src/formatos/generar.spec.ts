@@ -115,14 +115,13 @@ describe("CA-7 · bloqueo por construcción (D4)", () => {
 });
 
 describe("CA-9 · formato provisional y versiones (D5)", () => {
-  it("sin permitirProvisional lanza FormatoProvisionalError, también con opciones vacías", () => {
-    expect(() => generarTxt(filasValidas(2), CABECERA)).toThrow(FormatoProvisionalError);
+  it("sin permitirProvisional lanza FormatoProvisionalError con el provisional (043 T11: el registro por defecto ya es oficial)", () => {
     expect(() => generarTxt(filasValidas(2), CABECERA, { registro: REGISTRO_PROVISIONAL })).toThrow(FormatoProvisionalError);
     expect(() => generarTxt(filasValidas(2), CABECERA, { permitirProvisional: false, registro: REGISTRO_PROVISIONAL })).toThrow(FormatoProvisionalError);
   });
 
   it("FormatoProvisionalError es un FormatosError con código estable y no devuelve bytes", () => {
-    const e = capturar(() => generarTxt(filasValidas(1), CABECERA));
+    const e = capturar(() => generarTxt(filasValidas(1), CABECERA, { registro: REGISTRO_PROVISIONAL }));
     expect(e).toBeInstanceOf(FormatosError);
     expect((e as FormatosError).codigo).toMatch(/^[A-Z_]+$/);
     expect("bytes" in (e as object)).toBe(false);

@@ -1,5 +1,5 @@
 // Formato oficial RVIE (043): Anexo 3 de la RS 112-2021, reemplazo de la propuesta, 33 campos (plan, Apéndice A.2).
-// Nace como candidato (`oficial: false`, D-2) hasta validar con el PVSIRE (R-1). El CAR (campo 4) va siempre vacío.
+// Oficial (R-1): validado con el PVSIRE el 2026-12-06 (T10). El CAR (campo 4) va siempre vacío.
 import type { Entero } from "../texto/entero";
 import { LARGO_MONTO_OFICIAL, PATRON_MONTO_PEGADO } from "./montos-oficial";
 import { nombreOficialRvie } from "./nombres";
@@ -54,9 +54,10 @@ export const FORMATO_OFICIAL_RVIE: FormatoTxt = {
   id: "RVIE-ANEXO3",
   libro: "ventas",
   codigoLibro: "140400",
-  version: "anexo3-rs112-2021-candidato",
+  version: "anexo3-rs112-2021",
   vigenteDesde: "202301",
-  oficial: false,
+  // Validado con el PVSIRE el 2026-12-06 (T10).
+  oficial: true,
   codificacion: "latin1",
   separador: "|",
   finDeLinea: "\r\n",

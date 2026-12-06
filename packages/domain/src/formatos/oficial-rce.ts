@@ -1,5 +1,5 @@
 // Formato oficial RCE (043): Anexo 11 de la RS 040-2022, reemplazo de la propuesta, 37 campos (plan, Apéndice A.1).
-// Nace como candidato (`oficial: false`, D-2) hasta validar con el PVSIRE (R-1). Los parámetros de R-2 y R-6
+// Oficial (R-1): validado con el PVSIRE el 2026-12-06 (T10), en las dos variantes del CAR; queda `vacio`. Los parámetros de R-2 y R-6
 // viven aquí y en un solo lugar: codificación, fin de línea, palote final, negativo y CAR.
 import type { Entero } from "../texto/entero";
 import { LARGO_MONTO_OFICIAL, PATRON_MONTO_PEGADO } from "./montos-oficial";
@@ -62,9 +62,10 @@ export const FORMATO_OFICIAL_RCE: FormatoTxt = {
   id: "RCE-ANEXO11",
   libro: "compras",
   codigoLibro: "080400",
-  version: "anexo11-rs040-2022-candidato",
+  version: "anexo11-rs040-2022",
   vigenteDesde: "202301",
-  oficial: false,
+  // Validado con el PVSIRE el 2026-12-06 (T10).
+  oficial: true,
   codificacion: "latin1",
   separador: "|",
   finDeLinea: "\r\n",

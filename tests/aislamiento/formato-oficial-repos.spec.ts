@@ -151,7 +151,8 @@ describe("compras · insertarCompras guarda los datos nuevos en la versión 1 (C
       .catch((e: { code?: string; codigo?: string }) => e);
     expect(r).toBeInstanceOf(Error);
     expect(String((r as { code?: string; codigo?: string }).code ?? (r as { codigo?: string }).codigo)).toBe("23514");
-    expect((await admin.query("select count(*)::int as n from compra where doc_numero = $1", [doc])).rows[0].n).toBe(0);
+    // Acotado al cliente: `docNuevo()` es determinista y puede coincidir con un RUC sintético de fixtures de otras suites (BD compartida).
+    expect((await admin.query("select count(*)::int as n from compra where cliente_id = $1 and doc_numero = $2", [cx.id, doc])).rows[0].n).toBe(0);
   });
 });
 

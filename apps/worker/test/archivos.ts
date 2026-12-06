@@ -587,6 +587,7 @@ export interface VersionBd {
   periodo: string;
   version: number;
   formato_id: string;
+  formato_version: string;
   provisional: boolean;
   nombre_txt: string;
   nombre_zip: string;
@@ -615,7 +616,7 @@ export async function versionesDe(
   o: { libro?: Libro; periodo?: string } = {},
 ): Promise<VersionBd[]> {
   const r = await admin.pool.query(
-    `select id, libro, periodo, version::int as version, formato_id, provisional, nombre_txt, nombre_zip,
+    `select id, libro, periodo, version::int as version, formato_id, formato_version, provisional, nombre_txt, nombre_zip,
             encode(sha256_txt, 'hex') as sha_txt, encode(sha256_zip, 'hex') as sha_zip, bytes_zip::int as bytes_zip,
             lineas::int as lineas, huella, modificadas::int as modificadas, excluidas::int as excluidas,
             agregadas::int as agregadas, impacto_igv_dg::text as impacto_dg, impacto_igv_dgng::text as impacto_dgng,

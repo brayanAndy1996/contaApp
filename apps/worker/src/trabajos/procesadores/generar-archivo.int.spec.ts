@@ -1055,8 +1055,8 @@ describe("por la cola `archivos`", () => {
       }),
       { origen: "agregada" },
     );
-    // Spec 043 (CA-12 a): el worker de la cola (`iniciar.ts`) genera con el registro de producción (el oficial candidato; no hay
-    // inyección en la cola), así que la huella del trabajo es la de ese registro. Lo demás del contrato no cambia.
+    // Spec 043 (CA-12 a): el worker de la cola (`iniciar.ts`) genera con el registro de producción (el oficial, `oficial: true` desde
+    // T11; no hay inyección en la cola), así que la huella del trabajo es la de ese registro. Lo demás del contrato no cambia.
     const p = { ...(await parametros(m, "compras")), huella: await huellaDe(admin, m, "compras", PERIODO, REGISTRO_FORMATOS) };
     const { logger, llamadas } = loggerEspia();
     const w = await arrancar007b({ prefijo, storage: almacen, logger: logger as never } as Parameters<typeof arrancar007b>[0]);
@@ -1067,7 +1067,7 @@ describe("por la cola `archivos`", () => {
       expect(fila.estado).toBe("completado");
       const [v] = await versionesDe(admin, m.c.id);
       expect(v).toBeDefined();
-      expect(fila.resultado).toEqual({ archivoId: v!.id, version: 1, nueva: true, lineas: 6, provisional: true });
+      expect(fila.resultado).toEqual({ archivoId: v!.id, version: 1, nueva: true, lineas: 6, provisional: false });
       expect(JSON.stringify(fila.resultado).length).toBeLessThan(4096);
       expect(almacen.rutas()).toEqual([v!.ruta]);
       const afuera = [await e.volcarJobs(), volcado(llamadas), await volcarTablasArchivos(admin, [m.T])].join("\n");

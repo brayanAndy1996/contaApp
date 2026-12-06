@@ -97,7 +97,7 @@ export interface DepsGenerarArchivo {
   logger?: LoggerTrabajos;
   /**
    * Registro de formatos (spec 043, D-1): por defecto `REGISTRO_FORMATOS` (los oficiales RCE y RVIE). Solo lo pasan las pruebas del
-   * formato provisional (`REGISTRO_PROVISIONAL`); producción no lo pasa y el oficial no candidato es el único que rige.
+   * formato provisional (`REGISTRO_PROVISIONAL`); producción no lo pasa y rige el oficial (`oficial: true` desde T11).
    */
   registro?: RegistroFormatos;
 }

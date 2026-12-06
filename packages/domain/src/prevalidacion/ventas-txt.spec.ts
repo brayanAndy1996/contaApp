@@ -106,7 +106,7 @@ describe("generarTxt de ventas · excluidas y errores (D12)", () => {
 
   it("sin permitirProvisional no se genera ventas (el formato es no oficial)", () => {
     expect(gen([ok]).lineas).toBe(1);
-    expect(() => generarTxt([ok], CABECERA_VENTAS)).toThrow(FormatoProvisionalError);
+    expect(() => generarTxt([ok], CABECERA_VENTAS, { registro: REGISTRO_PROVISIONAL })).toThrow(FormatoProvisionalError);
     expect(() => generarTxt([ok], CABECERA_VENTAS, { permitirProvisional: false, registro: REGISTRO_PROVISIONAL })).toThrow(FormatoProvisionalError);
   });
 });

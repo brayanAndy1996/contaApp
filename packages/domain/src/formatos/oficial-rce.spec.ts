@@ -3,7 +3,7 @@
 //  - `FORMATO_OFICIAL_RCE` y `POSICIONES` (número del anexo → nombre de campo) salen de `./oficial-rce`.
 //  - El campo n del anexo está en la columna n. Sin palote final una línea trae 37 campos y 36 `|`.
 //  - Parámetros iniciales (R-2/R-6): latin1, `\r\n`, sin palote final, negativo `pegado`, `car: "vacio"`.
-//  - `generarTxt` recibe el formato por registro; el candidato (`oficial: false`) pide `permitirProvisional`.
+//  - `generarTxt` recibe el formato por registro; el oficial (`oficial: true`, T11) genera sin `permitirProvisional`.
 //  - Datos nuevos de la fila en `datosOficiales` (DatosOficiales del plan): `fechaVencimiento`, `damAnio`,
 //    `modificado` y `car`. La cabecera lleva `razonSocialDeclarante` (campo 2).
 import { describe, expect, it } from "vitest";
@@ -26,7 +26,7 @@ import {
 import { FORMATO_OFICIAL_RCE, POSICIONES } from "./oficial-rce";
 
 const gen = (filas: readonly FilaReemplazo[], over: Record<string, unknown> = {}) =>
-  generarTxt(filas, CAB_RCE, { permitirProvisional: true, registro: registroRce(over) });
+  generarTxt(filas, CAB_RCE, { registro: registroRce(over) });
 const unaLinea = (fila: FilaReemplazo, over: Record<string, unknown> = {}): string => {
   const lineas = lineasCrlf(gen([fila], over).bytes);
   expect(lineas).toHaveLength(1);
@@ -94,13 +94,13 @@ describe("FORMATO_OFICIAL_RCE · definición y posiciones (CA-1)", () => {
     expect(new Set(nombres).size).toBe(37);
   });
 
-  it("es el RCE (libro 080400) y nace como candidato desde 202301 con los parámetros iniciales de R-2 y R-6", () => {
+  it("es el RCE (libro 080400), oficial desde 202301 tras el PVSIRE (T11), con los parámetros de R-2 y R-6", () => {
     expect(FORMATO_OFICIAL_RCE).toMatchObject({
       libro: "compras",
       codigoLibro: "080400",
-      version: "anexo11-rs040-2022-candidato",
+      version: "anexo11-rs040-2022",
       vigenteDesde: "202301",
-      oficial: false,
+      oficial: true,
       codificacion: "latin1",
       separador: "|",
       finDeLinea: "\r\n",
@@ -522,7 +522,6 @@ describe("R-2 · los parámetros del formato cambian el archivo", () => {
 
   it("un periodo de otro mes usa la cabecera: el campo 3 es el periodo y la emisión no puede ser posterior", () => {
     const r = generarTxt([compra({ biDg: "100.00", igvDg: "18.00" }, { fecha: "2026-09-30" })], { ...CAB_RCE, periodo: "202609" }, {
-      permitirProvisional: true,
       registro: registroRce(),
     });
     expect(lineasCrlf(r.bytes)[0]?.split("|").slice(0, 5)).toEqual([...CAMPOS_1_A_3.slice(0, 2), "202609", "", "30/09/2026"]);

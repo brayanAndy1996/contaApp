@@ -4,11 +4,11 @@
 // CONTRATO que fija (T5, `previo.ts` y, donde arme una cabecera, `ventas/exclusion.service.ts`):
 //  - La cabecera del previo lleva `razonSocialDeclarante` = razón social del cliente (como el worker); sin ella el formato oficial no
 //    prevalida y NINGÚN periodo sería apto. La huella del previo sale del mismo armado que el del worker (si no, `resumen_cambiado`).
-//  - Fuera de producción el previo usa el oficial «candidato» (D-2): `formato.oficial = false` y una versión que termina en `-candidato`;
-//    con `NODE_ENV=production` sigue siendo `generable = false` con motivo `formato_no_oficial` (R-1).
+//  - El previo usa el oficial (D-1), `oficial: true` desde que el PVSIRE lo validó (T11, R-1): `formato.oficial = true` y la versión
+//    sin `-candidato` (`anexo11-rs040-2022`); con `NODE_ENV=production` también es `generable`. La garantía de D-2/R-9 para un formato
+//    `oficial: false` (el provisional) la fijan `previo.int.spec.ts` y `generar.int.spec.ts` con `REGISTRO_PROVISIONAL`.
 //  - Un periodo sin operaciones ya no es el error `SIN_FILAS`: es `apto` y `generable`, sin errores, con `SIN_FILAS` como AVISO (sin
 //    `filaId`) para que 012b muestre «Sin operaciones: se enviará un archivo vacío» (R-3, D-7).
-// Rojo: hoy el previo usa el formato provisional (versión sin `-candidato`) y un periodo sin filas es error `SIN_FILAS`.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { abrirBancoCompras, PERIODO, type Actor, type BancoCompras, type Estudio, type OpcionesCompra } from "../../../test/soporte-compras.js";
 import { abrirArchivos, cumple, rutaArchivos, type Libro, type SoporteArchivos } from "../../../test/soporte-archivos.js";
@@ -41,28 +41,27 @@ const CORRECCIONES: Record<string, NonNullable<OpcionesCompra["versiones"]>> = {
 const nuevoCliente = (): Promise<Cliente> => v.cliente(E, { responsable: contador.id });
 const previo = (c: Cliente, libro: Libro) => v.llamar(contador, "GET", `${rutaArchivos(c.id, PERIODO, libro)}/previo`);
 
-describe("CA-1 · el previo con el formato oficial candidato (D-2)", () => {
-  it("compras corregidas: apto y generable; el formato es el oficial candidato (no oficial, versión `-candidato`)", async () => {
+describe("CA-1 · el previo con el formato oficial (D-1, R-1)", () => {
+  it("compras corregidas: apto y generable; el formato es el oficial (`oficial: true`, versión sin `-candidato`)", async () => {
     const c = await nuevoCliente();
     await v.sembrarFixture(E.tenantId, c.id, { usuarioId: E.titular.id, versiones: CORRECCIONES });
     const r = await previo(c, "compras");
     expect(r.status, r.text).toBe(200);
     expect(cumple("previoArchivoSchema", r.body), r.text).toBe(true);
     expect(r.body).toMatchObject({ apto: true, generable: true, motivo: null, errores: [] });
-    expect(r.body.formato.oficial).toBe(false);
-    expect(r.body.formato.version).toMatch(/-candidato$/);
+    expect(r.body.formato).toEqual({ id: "RCE-ANEXO11", version: "anexo11-rs040-2022", oficial: true });
     expect(r.body.formato.id).not.toMatch(/PROVISIONAL/i);
   });
 
-  it("con NODE_ENV=production el oficial candidato no se puede generar: generable = false con motivo formato_no_oficial (R-1)", async () => {
+  it("con NODE_ENV=production el oficial se puede generar: generable = true y sin motivo (T11, R-1)", async () => {
     const c = await nuevoCliente();
     await v.sembrarFixture(E.tenantId, c.id, { usuarioId: E.titular.id, versiones: CORRECCIONES });
     vi.stubEnv("NODE_ENV", "production");
     try {
       const r = await previo(c, "compras");
       expect(r.status, r.text).toBe(200);
-      expect(r.body).toMatchObject({ apto: true, generable: false, motivo: "formato_no_oficial" });
-      expect(r.body.formato.version).toMatch(/-candidato$/);
+      expect(r.body).toMatchObject({ apto: true, generable: true, motivo: null });
+      expect(r.body.formato).toEqual({ id: "RCE-ANEXO11", version: "anexo11-rs040-2022", oficial: true });
     } finally {
       vi.unstubAllEnvs();
     }

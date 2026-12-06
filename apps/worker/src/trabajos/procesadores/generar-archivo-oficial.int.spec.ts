@@ -6,14 +6,13 @@
 // CONTRATO que fija (T5, `generar-archivo.ts`):
 //  - `cabecera.razonSocialDeclarante` = `cliente.razon_social` del cliente del trabajo (leída en la misma transacción), también para el
 //    previo: la huella la calcula quien previsualiza con la misma cabecera. Sin esa razón social el formato oficial no prevalida.
-//  - Con `NODE_ENV` distinto de production (`permiteProvisional`) y periodo >= 202301 se genera con el oficial «candidato» (D-1, D-2):
-//    versión `provisional = true`, nombre `LE{RUC}{AAAAMM}00{080400|140400}02{O}{I}{M}2.TXT` (O=1, M=1, I=1 si hay líneas, 0 si no)
+//  - Periodo >= 202301 se genera con el oficial (D-1; `oficial: true` desde T11, R-1), también con `NODE_ENV=production`:
+//    versión `provisional = false`, nombre `LE{RUC}{AAAAMM}00{080400|140400}02{O}{I}{M}2.TXT` (O=1, M=1, I=1 si hay líneas, 0 si no)
 //    y ZIP `….zip`; TXT en latin1, `\r\n`, sin palote final: 37 campos (36 `|`) en compras y 33 (32 `|`) en ventas.
 //  - Los datos nuevos salen en su posición: de `compra_version`/`venta` a los campos del anexo (fechas DD/MM/AAAA, montos con 2 decimales,
 //    negativo pegado `-12.34`). El CAR (campo 4 del RCE) sale VACÍO mientras el parámetro `car` sea `vacio` (R-6), aunque esté guardado.
 //  - Un periodo sin filas con el formato oficial (`permiteVacio`) genera: TXT de 0 bytes, `lineas = 0`, `I=0` en el nombre y el periodo
 //    queda `generado`; no es `SIN_FILAS` (D-7).
-// Rojo: hoy se genera con el formato provisional (`CONTAPP-PROVISIONAL-…`).
 import { leerFilasReemplazo, leerFilasReemplazoVentas, type ContappDb } from "@contapp/db";
 import { compraLeidaAFila, prepararArchivo, ventaAFila } from "@contapp/domain";
 import type { Redis } from "ioredis";
@@ -93,19 +92,19 @@ async function huellaOficial(m: MundoVentas, libro: Libro): Promise<string> {
   const preparado = await dbWorker.withTenant({ tenantId: m.T }, async (tx) => {
     if (libro === "compras") {
       const f = await leerFilasReemplazo(tx, m.c.id, PERIODO, compraLeidaAFila);
-      return prepararArchivo({ libro: "compras", cabecera, original: f.original.map((x) => x.fila), vigente: f.vigente.map((x) => x.fila), permitirProvisional: true } as never);
+      return prepararArchivo({ libro: "compras", cabecera, original: f.original.map((x) => x.fila), vigente: f.vigente.map((x) => x.fila), permitirProvisional: false } as never);
     }
     const aFila = (v: any) => ventaAFila({ ...v, excluida: v.exclusion !== null });
     const f = await leerFilasReemplazoVentas(tx, m.c.id, PERIODO, aFila);
-    return prepararArchivo({ libro: "ventas", cabecera, original: f.original, vigente: f.vigente, saltos: [], permitirProvisional: true } as never);
+    return prepararArchivo({ libro: "ventas", cabecera, original: f.original, vigente: f.vigente, saltos: [], permitirProvisional: false } as never);
   });
   return sha256Hex((preparado as { canon: string }).canon);
 }
 
-async function generar(m: MundoVentas, libro: Libro, almacen = new AlmacenEspia()) {
+async function generar(m: MundoVentas, libro: Libro, almacen = new AlmacenEspia(), nodeEnv = "test") {
   const p: ParametrosGenerar = { periodo: PERIODO, libro, estadoVisto: "abierto", huella: await huellaOficial(m, libro) };
   const id = await encolarGenerar(admin, backend, redis, prefijo, m, p);
-  const resultado = (await generarArchivo({ db: dbWorker, storage: almacen, nodeEnv: "test" })(ctxDe(m, id, p))) as any;
+  const resultado = (await generarArchivo({ db: dbWorker, storage: almacen, nodeEnv })(ctxDe(m, id, p))) as any;
   const [v, ...otras] = await versionesDe(admin, m.c.id, { libro });
   expect(otras).toEqual([]);
   const { nombre, contenido } = leerZipUnico(await almacen.leer(v!.ruta));
@@ -238,12 +237,12 @@ describe("RCE oficial: razón social del cliente y datos nuevos (CA-1, CA-7)", (
 
     const r = await generar(m, "compras");
 
-    // Nombre oficial y ZIP; la versión es la del candidato (D-2).
+    // Nombre oficial y ZIP; la versión es la del oficial (T11, R-1).
     expect(r.version.nombre_txt).toBe(nombreOficial(m, "080400", 1));
     expect(r.nombreEnZip).toBe(r.version.nombre_txt);
     expect(r.version.nombre_zip).toMatch(/\.zip$/);
-    expect(r.version).toMatchObject({ provisional: true, lineas: 3 });
-    expect(r.resultado).toMatchObject({ nueva: true, lineas: 3, provisional: true });
+    expect(r.version).toMatchObject({ provisional: false, lineas: 3, formato_id: "RCE-ANEXO11", formato_version: "anexo11-rs040-2022" });
+    expect(r.resultado).toMatchObject({ nueva: true, lineas: 3, provisional: false });
     expect(r.version.formato_id).not.toMatch(/^CONTAPP-PROVISIONAL/);
 
     const lineas = lineasDe(r.contenido);
@@ -310,7 +309,7 @@ describe("RVIE oficial: razón social del cliente y datos nuevos (CA-1, CA-7, R-
     const r = await generar(m, "ventas");
 
     expect(r.version.nombre_txt).toBe(nombreOficial(m, "140400", 1));
-    expect(r.version).toMatchObject({ provisional: true, lineas: 4 });
+    expect(r.version).toMatchObject({ provisional: false, lineas: 4, formato_id: "RVIE-ANEXO3", formato_version: "anexo3-rs112-2021" });
     const lineas = lineasDe(r.contenido);
     expect(lineas).toHaveLength(4);
     for (const l of lineas) {
@@ -347,10 +346,21 @@ describe("periodo sin operaciones con el formato oficial: TXT vacío con I=0 (CA
     expect(r.version.nombre_txt).toBe(nombreOficial(m, codigo, 0));
     expect(r.nombreEnZip).toBe(r.version.nombre_txt);
     expect(r.contenido.length).toBe(0);
-    expect(r.version).toMatchObject({ lineas: 0, provisional: true });
+    expect(r.version).toMatchObject({ lineas: 0, provisional: false });
     expect(r.resultado).toMatchObject({ nueva: true, lineas: 0 });
     expect(r.version.sha_txt).toBe(sha256Hex(Buffer.alloc(0)));
     expect(await estadoDe(admin, libro, m.c.id)).toMatchObject({ estado: "generado", marcado_por: m.u });
+  });
+
+  it.each([
+    ["compras", "080400"],
+    ["ventas", "140400"],
+  ] as const)("%s: con NODE_ENV=production el oficial genera (T11, R-1): provisional = false", async (libro, codigo) => {
+    const m = await mundo();
+    const r = await generar(m, libro, new AlmacenEspia(), "production");
+    expect(r.version.nombre_txt).toBe(nombreOficial(m, codigo, 0));
+    expect(r.version).toMatchObject({ lineas: 0, provisional: false });
+    expect(r.resultado).toMatchObject({ nueva: true, provisional: false });
   });
 
   it("el reintento del mismo trabajo devuelve la misma versión vacía y no crea otra (idempotencia)", async () => {

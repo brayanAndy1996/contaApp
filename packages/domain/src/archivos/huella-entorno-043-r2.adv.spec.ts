@@ -34,7 +34,7 @@ describe("R-9 · permiteProvisional falla cerrado ante NODE_ENV mal escrito", ()
     ["capitalizado", "Production"],
     ["abreviado", "prod"],
     ["solo espacios", "   "],
-  ])("%s → false (producción mal escrita no habilita el candidato)", (_n, v) => {
+  ])("%s → false (producción mal escrita no habilita un formato `oficial: false`)", (_n, v) => {
     expect(permiteProvisional(v)).toBe(false);
   });
 

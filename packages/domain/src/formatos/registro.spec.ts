@@ -222,9 +222,10 @@ describe("seleccionarFormato · dos versiones (D5, CA-9)", () => {
 });
 
 describe("seleccionarFormato · registro por defecto", () => {
-  it("sin registro usa REGISTRO_FORMATOS, que hoy solo tiene el RCE provisional", () => {
+  it("sin registro usa REGISTRO_FORMATOS, que tiene los oficiales (043 T11)", () => {
     expect(seleccionarFormato("compras", "202610")).toBe(seleccionarFormato("compras", "202610", REGISTRO_FORMATOS));
-    expect(seleccionarFormato("compras", "202610").oficial).toBe(false);
+    expect(seleccionarFormato("compras", "202610").oficial).toBe(true);
+    expect(seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL).oficial).toBe(false);
   });
 
   it("el provisional rige desde 202601: 202512 lanza y 202601 elige", () => {

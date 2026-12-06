@@ -1,5 +1,5 @@
 // Generador sintético para el PVSIRE (spec 043, T9; CA-10, R-6, R-7). Escribe, fuera del repo, un ZIP por libro con
-// los casos de CA-1 y una fila agregada de compras (CAR por la Tabla 7), con los formatos candidatos de 043. Solo es
+// los casos de CA-1 y una fila agregada de compras (CAR por la Tabla 7), con los formatos oficiales de 043. Solo es
 // para uso local del contador de pruebas (T10): ningún CI ni el `test` del paquete lo ejecutan, salvo su prueba
 // unitaria contra una carpeta temporal. Nada se envía a SUNAT. No hay ningún RUC escrito en este archivo: el del
 // declarante llega por argumento y los de proveedores y clientes se calculan (dígito verificador módulo 11).
@@ -331,7 +331,7 @@ export function generarSintetico(opciones: OpcionesSintetico): ZipSintetico[] {
     periodo,
     libro,
   });
-  // Los formatos candidatos de 043 (`oficial: false`): se piden con `permitirProvisional` y con el registro propio.
+  // Los formatos oficiales de 043 (`oficial: true` desde T11): el RCE con un registro propio por variante del CAR (R-6).
   const rce: FormatoTxt = seleccionarFormato("compras", periodo);
   const registroRce = (car: "vacio" | "propuesta"): RegistroFormatos => RegistroFormatos.desde([{ ...rce, car }]);
   const filasCompra = casosCompras(periodo, ruc).map((c) => c.fila);
@@ -352,11 +352,11 @@ export function generarSintetico(opciones: OpcionesSintetico): ZipSintetico[] {
   };
 
   const compras = (car: "vacio" | "propuesta") =>
-    generarTxt(filasCompra, cabecera("compras"), { permitirProvisional: true, registro: registroRce(car) });
+    generarTxt(filasCompra, cabecera("compras"), { registro: registroRce(car) });
   return [
     escribir("compras", "rce-car-vacio", compras("vacio")),
     escribir("compras", "rce-car-propuesta", compras("propuesta")),
-    escribir("ventas", "rvie", generarTxt(filasVenta, cabecera("ventas"), { permitirProvisional: true })),
+    escribir("ventas", "rvie", generarTxt(filasVenta, cabecera("ventas"))),
   ];
 }
 

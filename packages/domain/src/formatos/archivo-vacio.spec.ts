@@ -13,8 +13,8 @@ const RCE_CON = "LE2070000000220261000080400021112.TXT";
 const RVIE_SIN = "LE2070000000220261000140400021012.TXT";
 const RVIE_CON = "LE2070000000220261000140400021112.TXT";
 
-const OPC_RCE = { permitirProvisional: true, registro: registroRce() } as const;
-const OPC_RVIE = { permitirProvisional: true, registro: registroRvie() } as const;
+const OPC_RCE = { registro: registroRce() } as const;
+const OPC_RVIE = { registro: registroRvie() } as const;
 
 describe("CA-6 · RCE sin filas", () => {
   it("genera un TXT de 0 bytes, 0 líneas y nombre con I = 0", () => {
@@ -57,9 +57,9 @@ describe("CA-6 · RCE sin filas", () => {
     expect(r.errores).toEqual([]);
   });
 
-  it("el resultado sigue marcando el formato candidato como provisional", () => {
+  it("el oficial (T11) sale provisional: false también sin filas", () => {
     const r = generarTxt([], CAB_RCE, OPC_RCE);
-    expect(r.provisional).toBe(true);
+    expect(r.provisional).toBe(false);
   });
 });
 
@@ -100,8 +100,8 @@ describe("CA-6 · fuera del formato oficial el vacío sigue siendo SIN_FILAS", (
   };
 
   it("`permiteVacio: false` en el oficial", () => {
-    expect(codigos(() => generarTxt([], CAB_RCE, { permitirProvisional: true, registro: registroRce({ permiteVacio: false }) }))).toEqual(["SIN_FILAS"]);
-    expect(codigos(() => generarTxt([], CAB_RVIE, { permitirProvisional: true, registro: registroRvie({ permiteVacio: false }) }))).toEqual(["SIN_FILAS"]);
+    expect(codigos(() => generarTxt([], CAB_RCE, { registro: registroRce({ permiteVacio: false }) }))).toEqual(["SIN_FILAS"]);
+    expect(codigos(() => generarTxt([], CAB_RVIE, { registro: registroRvie({ permiteVacio: false }) }))).toEqual(["SIN_FILAS"]);
   });
 
   it("el provisional RCE y el RVIE (REGISTRO_PROVISIONAL) mantienen SIN_FILAS", () => {
