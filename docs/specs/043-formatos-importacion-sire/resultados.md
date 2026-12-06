@@ -162,3 +162,62 @@ Con los dos libros en `válido` (el RCE en la variante que gane), T11 pasa los f
 - Pruebas ajustadas: domain (`registro-oficial`, `oficial-rce`, `oficial-rve`, `archivo-vacio`, `registro`, `generar`, `prevalidacion/ventas-txt`), worker (`generar-archivo-oficial.int` +2 casos en producción, `generar-archivo.int`, `test/archivos.ts`), backend (`previo-oficial.int`). Adversariales: `oficial-043.adv` («no oficial no genera» con el provisional y con un oficial registrado `oficial: false`, más estricta), `huella-entorno-043-r2.adv` (solo texto), `ronda2b.adv` (superficie pública con `armarCar`/`emisorCar` de T9; ya fallaba). Aislamiento: `formato-oficial-repos.spec.ts` acotado al cliente de la prueba (colisión con datos de otras suites).
 - Suites en verde: domain 4519, sunat 1034, shared 4753, sire-archivo 462, worker int 87 + unit 37, backend int archivos 184 + compras/ventas 1516 + unit 331, aislamiento afectado 186. `tsc` y lint limpios.
 - Nota: solo datos de desarrollo y pruebas tienen `formato_version` con `-candidato`; producción nunca generó con el candidato.
+
+## T12
+- 2026-12-06, rama `spec/043-formatos-importacion-sire` (e174849), Postgres 16 local y Redis, `.env.example`. Compilados shared, storage, correo, db, crypto, domain, sire-archivo, sunat y queue antes de worker y backend. Sin cambios en producción ni en pruebas.
+
+### Suites completas
+| Paquete | Resultado |
+|---|---|
+| domain | ✓ 4519 (3 todo), 196 archivos |
+| shared | ✓ 4753, 87 archivos |
+| sire-archivo | ✓ 462, 19 archivos |
+| sunat | ✓ 1034, 46 archivos |
+| db | ✓ 2688, 126 archivos |
+| frontend | ✓ 2203, 220 archivos |
+| worker unitarias | ✓ 778, 74 archivos |
+| worker integración | ✓ 799, 89 archivos |
+| backend unitarias | ✓ 1714 de 1715. Falla `previo-gastos.spec.ts:227` solo porque `.env.example` fija `XML_SIMULADO_EN_REGLAS=1`; sin esa variable pasa (14/14). Ajeno a 043 |
+| backend integración (completa) | ✗ 5359 de 5360. Falla `apps/backend/src/aislamiento/hu40-api.int.spec.ts:3756` («toda ruta registrada tiene un caso»): falta el caso de `POST /clientes/:clienteId/periodos/:periodo/ventas/:ventaId/datos-sunat` (ruta de T8). Es de 043 |
+| `tests/aislamiento` | 4817 de 4819. Fallan las 2 conocidas y ajenas: `credencial-r1a.adv` (PG17) y `planes.spec` |
+| cobertura local (domain, sire-archivo, sunat) | domain ✗ (ver CI); sire-archivo ✓; sunat ✓ |
+
+### CA → pruebas → resultado
+| CA | Pruebas (archivo, conteo) | Resultado |
+|---|---|---|
+| CA-1 | domain `formatos/oficial-rce.spec` (67), `oficial-rve.spec` (59), `oficial-t8.spec` (4) | ✓ |
+| CA-2 | domain `formatos/nombre-oficial.spec` (50), `registro-oficial.spec` (23) | ✓ |
+| CA-3 | domain `formatos/montos-oficial.spec` (31) | ✓ (ver CI: cobertura de ramas) |
+| CA-4 | domain `oficial-rce.spec` y `oficial-rve.spec` (separadores y columnas de SUNAT) | ✓ |
+| CA-5 | domain `formatos/prevalidacion-oficial.spec` (85) | ✓ |
+| CA-6 | domain `formatos/archivo-vacio.spec` (12), `archivos/sin-filas.spec` (3); worker `generar-archivo-oficial.int.spec` (8) | ✓ |
+| CA-7 | sire-archivo `txt/mapeo-oficial.spec` (18), `mapeo-oficial-t8.spec` (3), `fila-compras-oficial.spec` (27); worker `persistidores/formato-oficial.spec` (18), `procesadores/formato-oficial.int.spec` (9); backend `compras/formato-oficial.int` (27), `compras/agregar-formato-oficial.int` (28), `ventas/formato-oficial.int` (20), `ventas/datos-sunat.int` (6), `archivos/previo-oficial.int` (5); frontend 7 archivos `*datos-sunat*` | ✓ |
+| CA-8 | domain `registro-oficial.spec` (23), `registro.spec`; worker `generar-archivo-oficial.int` (versiones viejas con su formato) | ✓ |
+| CA-9 | domain `oficial-043.adv` (55), `oficial-043-r2.adv` (10), `huella-entorno-043-r2.adv` (16); shared `datos-oficiales-043.adv` (15); sire-archivo `mapeo-oficial-043.adv` (5); worker `formato-oficial-043.adv.int` (2); backend `datos-sunat-043-r2.adv.int` (9); aislamiento `datos-sunat-043-r2.adv` (31) | ✓ |
+| CA-10 | sunat `pvsire/generar-sintetico.spec` (11); resultados T10 (PVSIRE `válido` en los 3 ZIP) y T11 (`oficial: true`) | ✓ (ver CI: la prueba usa `process.cwd()`) |
+| CA-11 | aislamiento `formato-oficial-tablas` (37), `formato-oficial-repos` (11), `compras-tablas` (62), `venta` (29), `escalada.adv` (15); R-7: los RUC añadidos son sintéticos (`207000000xx`, más `20100070970`, ya usado en `main`) | ✓ |
+| CA-12 | las suites de arriba y el CI (E2E) | ✗ (6 E2E rojos y el caso de ruta de `hu40-api`; abajo) |
+| CA-13 | worker `completar-datos-043.int` (7), `completar-datos-043-r2.adv.int` (2), `formato-oficial.int` (9); backend `ventas/datos-sunat.int` (6), `datos-sunat-043-r2.adv.int` (9); aislamiento `datos-sunat-043-r2.adv` (31) | ✓ |
+| CA-14 | domain `archivos/entorno.spec` (R-9, `undefined` y `""`); worker `generar-archivo.int` (caso «043 CA-14», `formato_no_oficial` y sin rastro) | ✓ |
+| Casos reales | mixta 21.48-1.61 y redondeo USD en `oficial-rce.spec`, `oficial-rve.spec`, `montos-oficial.spec` | ✓ |
+
+### CA-12 · pruebas existentes modificadas
+`git diff --diff-filter=M origin/main...HEAD` sobre `*.spec.ts`: 55 archivos. En `apps/frontend` y `tests/e2e` ninguna prueba existente se tocó (los E2E no cambiaron). Los archivos `formato-oficial*` del worker, backend y aislamiento son nuevos en la rama, no existen en `origin/main`.
+- **(a) registro provisional, 41 archivos**: solo cambian de registro (`REGISTRO_PROVISIONAL`, `registro:` explícito, mock `test/dominio-provisional.ts`). Backend: `archivos/{generar,previo}.int`, `compras/integracion-012.int`, `ventas/exclusion.int`. Worker: `notificador.int`, `compras-catalogo-033.int`, `contexto-gastos.int`, `generar-archivo-{r1,r2}.int`, `generar-archivo-r2.adv.int` (huella con el registro del worker de la cola). Domain: `archivos/{adaptadores,bordes-t7,ronda1-012b.adv}`, `compras/fila-reemplazo`, `formatos/{campos,generar,nombres,provisional-rve,provisional,registro,serializar}`, 15 de `prevalidacion/*` (incluida `ronda2b.adv`) y `tests/casos-reales/prevalidacion`. Sunat: `fixture-012`, `ronda1a.adv`, `ronda1b.adv`. Con el mismo cambio también se agregan pruebas nuevas, sin tocar las existentes (`adaptadores.spec`, `bordes.spec`).
+- **(b) datos nuevos, 8 archivos**: db `schema/{compras,ventas}.spec` (lista de columnas); aislamiento `compras-tablas`, `venta`; sire-archivo `mapeo-compras`, `mapeo-ventas`; sunat `registro-presentado.http`, `ronda2.adv` (relleno de `CAR SUNAT` → `Detracción`). Solo se agregan datos; ningún valor ya comprobado cambia.
+- **«otra», 6 archivos, todos ya registrados**: `domain/archivos/entorno.spec` (R-9); `domain/archivos/huella.spec` y `preparar.spec` (h1 → h2; `preparar` además es (a)); `domain/src/ronda2b.adv.spec` (superficie pública: +`REGISTRO_PROVISIONAL`, `armarCar`, `emisorCar`); `aislamiento/escalada.adv` (inventario +2 funciones de 0101); worker `generar-archivo.int` (la cola genera con el oficial: huella del registro y `provisional: true` → `false`; más el caso nuevo de CA-14). El `formato-oficial.int` del worker (R-8) y `formato-oficial-repos` son de la rama y no cuentan.
+- **Sin hallazgo de «otra» sin registrar.** Observación: en `generar.spec` y `ventas-txt.spec` se quitó la aserción con opciones por omisión (`generarTxt(filas, CABECERA)` lanzaba `FormatoProvisionalError`) y se la reemplazó por la del provisional con registro explícito; con el oficial por omisión, ya no se prueba que las opciones vacías lancen ese error (lo cubre D-2 en `oficial-043.adv`).
+
+### CI (run 47690749950, `workflow_dispatch`, sobre e174849): terminó en **failure**
+| Job | Resultado |
+|---|---|
+| Instalar, lint, typecheck y build | ✗ lint, typecheck, build y unitarias en verde; falla «Cobertura de @contapp/domain (90 % por archivo)»: `src/formatos/montos-oficial.ts` ramas 83.33 % y `src/prevalidacion/fecha.ts` ramas 87.5 % (línea 25, `esBisiesto`). Reproducido en local. Por eso se omitieron las coberturas de storage, sire-archivo y sunat (en local pasan) |
+| Cobertura de packages/* (PG17) | ✓ |
+| Cobertura del worker (PG17) | ✗ `packages/sunat/src/pvsire/generar-sintetico.spec.ts:93` («no hay ningún RUC…») lee `process.cwd()/src/pvsire/…` y con la config única corre en `apps/worker` (ENOENT). De 043 (T9) |
+| Cobertura del backend (PG17) | ✗ `apps/backend/src/aislamiento/hu40-api.int.spec.ts:3756`: ruta `…/ventas/:ventaId/datos-sunat` sin caso. De 043 (T8) |
+| Aislamiento entre estudios (PG17) | ✗ la misma `hu40-api.int.spec.ts:3756` (esta prueba corre también aquí) |
+| Pruebas de cierre de 008 | ✓ |
+| E2E de R1 (Playwright) | ✗ 6 de 121 (115 pasan). De 043: los E2E no se tocaron y el registro de producción ya es el oficial (T11). `flujos/ventas.e2e.ts:159` (`unzip … *.txt`: el TXT oficial es `.TXT`), `ventas.e2e.ts:245` (el error de la venta USD aparece 2 veces, se esperaba 1), `archivo.e2e.ts:59` (espera «Provisional: no subir a SUNAT» y los errores del previo del provisional) y `aislamiento.e2e.ts:135`, `:168`, `:189` (`POST …/ventas/:id/excluir` responde 409 al excluir las filas con error del previo; `soporte.e2e.ts:147-187` son fallos esperados, no cuentan) |
+
+### Conclusión
+CA-1 a CA-11, CA-13, CA-14 y los casos reales: cumplidos. **CA-12: no cumplido** hasta que se corrijan los 6 E2E y el caso de ruta de `hu40-api` (ambos exigen tocar pruebas existentes, lo que CA-12 solo permite en (a) y (b): requiere decisión). Además del CA-12, el CI no pasará hasta corregir la cobertura de `montos-oficial.ts` y `fecha.ts` y la prueba de `generar-sintetico` (cwd).

@@ -46,21 +46,21 @@ Que el archivo que genera 012b tenga la estructura oficial del reemplazo de la p
 - **R-7 · Datos**: ningún RUC, nombre ni monto real en fixtures, pruebas ni resultados; solo sintéticos con RUC de dígito verificador válido inventado.
 
 ## Criterios de aceptación
-- [ ] CA-1: Pruebas de oro: una fila sintética por caso (factura, boleta, NC del periodo, NC de periodo anterior, ND, tipo 14, DAM, USD, ISC, ICBPER y DGNG en compras) produce la línea esperada campo por campo, en la posición del anexo.
-- [ ] CA-2: Nombre: `nombre()` devuelve `LE…0008040002{1}{1|0}{1}2.TXT` (RCE) y `…140400…` (RVIE). `validarNombreArchivo` acepta los oficiales y los provisionales, y rechaza RUC o periodo inválidos, libro cruzado y oportunidad ≠ `02`.
-- [ ] CA-3: Montos: 0.00 cuando no hay dato, 2 decimales, sin miles, negativo según R-2, tope de 12 enteros (R-4). Tipo de cambio con 3 decimales solo en USD.
-- [ ] CA-4: Ninguna línea contiene CLU ni campos de SUNAT (34–40 RVIE, 38–41 RCE). El número de separadores por línea es fijo: 32 en RVIE y 36 en RCE, más uno si R-2 fija palote final.
-- [ ] CA-5: R-4: cada condicional falta → `apto: false` con el código y el campo; nunca se genera.
-- [ ] CA-6: R-3: periodo sin filas → TXT de 0 bytes y nombre con `I=0`.
-- [ ] CA-7: Datos nuevos: la descarga (041) y la importación (044) guardan CAR, vencimiento, DAM, documento modificado y nombre del cliente cuando vienen. En compras, la edición los cambia con versión y auditoría como cualquier campo. En ventas los pide el alta manual. Las filas existentes quedan con `NULL` y prevalidan con error solo si el caso lo exige (R-4).
-- [ ] CA-8: Registro: `seleccionarFormato` devuelve el oficial para todo periodo desde su `vigenteDesde`. Las versiones viejas de `archivo_generado` conservan su formato y la marca `provisional`.
-- [ ] CA-9: Adversarial: texto con `|`, `/`, `\`, CR/LF, Unicode fuera de latin1, montos extremos, NC sin referencia, boleta sin documento, fechas límite, DAM con año 1981, filas mezcladas de libros. Nada genera un archivo inválido sin error.
-- [ ] CA-10: Contrato PVSIRE (manual, apagado por defecto): un script genera un ZIP sintético por libro con todos los casos de CA-1. El usuario lo valida en el PVSIRE y `resultados.md` guarda solo «válido» o el código de error. Con ambos válidos, R-1 pasa los formatos a `oficial: true` y se actualiza la 032.
-- [ ] CA-11: Aislamiento y secretos: las columnas nuevas quedan bajo el RLS existente (`ENABLE + FORCE`). No hay datos reales en el repo (R-7).
+- [x] CA-1: Pruebas de oro: una fila sintética por caso (factura, boleta, NC del periodo, NC de periodo anterior, ND, tipo 14, DAM, USD, ISC, ICBPER y DGNG en compras) produce la línea esperada campo por campo, en la posición del anexo.
+- [x] CA-2: Nombre: `nombre()` devuelve `LE…0008040002{1}{1|0}{1}2.TXT` (RCE) y `…140400…` (RVIE). `validarNombreArchivo` acepta los oficiales y los provisionales, y rechaza RUC o periodo inválidos, libro cruzado y oportunidad ≠ `02`.
+- [x] CA-3: Montos: 0.00 cuando no hay dato, 2 decimales, sin miles, negativo según R-2, tope de 12 enteros (R-4). Tipo de cambio con 3 decimales solo en USD.
+- [x] CA-4: Ninguna línea contiene CLU ni campos de SUNAT (34–40 RVIE, 38–41 RCE). El número de separadores por línea es fijo: 32 en RVIE y 36 en RCE, más uno si R-2 fija palote final.
+- [x] CA-5: R-4: cada condicional falta → `apto: false` con el código y el campo; nunca se genera.
+- [x] CA-6: R-3: periodo sin filas → TXT de 0 bytes y nombre con `I=0`.
+- [x] CA-7: Datos nuevos: la descarga (041) y la importación (044) guardan CAR, vencimiento, DAM, documento modificado y nombre del cliente cuando vienen. En compras, la edición los cambia con versión y auditoría como cualquier campo. En ventas los pide el alta manual. Las filas existentes quedan con `NULL` y prevalidan con error solo si el caso lo exige (R-4).
+- [x] CA-8: Registro: `seleccionarFormato` devuelve el oficial para todo periodo desde su `vigenteDesde`. Las versiones viejas de `archivo_generado` conservan su formato y la marca `provisional`.
+- [x] CA-9: Adversarial: texto con `|`, `/`, `\`, CR/LF, Unicode fuera de latin1, montos extremos, NC sin referencia, boleta sin documento, fechas límite, DAM con año 1981, filas mezcladas de libros. Nada genera un archivo inválido sin error.
+- [x] CA-10: Contrato PVSIRE (manual, apagado por defecto): un script genera un ZIP sintético por libro con todos los casos de CA-1. El usuario lo valida en el PVSIRE y `resultados.md` guarda solo «válido» o el código de error. Con ambos válidos, R-1 pasa los formatos a `oficial: true` y se actualiza la 032.
+- [x] CA-11: Aislamiento y secretos: las columnas nuevas quedan bajo el RLS existente (`ENABLE + FORCE`). No hay datos reales en el repo (R-7).
 - [ ] CA-12: Sin regresiones: con los mismos fixtures de 041 y 044, descargar e importar la propuesta da exactamente las mismas filas que hoy, más los datos nuevos cuando vienen. Las suites y los E2E existentes de 041, 044, 012b, 013, 014 y 015 pasan sin cambios, salvo: (a) las pruebas del provisional, que solo cambian de registro (D-1); (b) las que afirman que los datos nuevos no existen (lista de columnas, campos «ignorados», tipos de la fila), donde solo se agregan los datos nuevos sin cambiar ningún valor ya comprobado (ajuste aprobado por el usuario 2026-12-05).
-- [ ] CA-13: R-8: re-descargar un periodo previo a 0100 completa nombre del cliente, vencimiento y documento modificado en las filas existentes sin tocar montos ni datos ya cargados; editar los datos de una venta deja auditoría y desbloquea el archivo.
-- [ ] CA-14: R-9: con `NODE_ENV` ausente, generar con el candidato falla como en producción.
-- [ ] Casos reales aplicables: mixta 21.48-1.61 (DGNG en compras) y redondeo USD, con cifras sintéticas.
+- [x] CA-13: R-8: re-descargar un periodo previo a 0100 completa nombre del cliente, vencimiento y documento modificado en las filas existentes sin tocar montos ni datos ya cargados; editar los datos de una venta deja auditoría y desbloquea el archivo.
+- [x] CA-14: R-9: con `NODE_ENV` ausente, generar con el candidato falla como en producción.
+- [x] Casos reales aplicables: mixta 21.48-1.61 (DGNG en compras) y redondeo USD, con cifras sintéticas.
 
 ## Dependencias
 - Specs: 012, 012b, 013, 014, 041, 044 (hechas).
