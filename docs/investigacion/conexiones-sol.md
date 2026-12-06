@@ -63,11 +63,21 @@ Todo eso hay que probarlo con Postman antes de la spec.
    |---|---|---|
    | I-1 RVIE 5.19 no incluidos (E1 y E2, periodo vigente y anterior) | 422, `cod` **1070** «No se ha encontrado información…» | El servicio responde y el token sirve. **«Sin datos» llega como 422, no como 200 vacío**: el adaptador debe leerlo como lista vacía. Falta ver un caso con datos (es raro) |
    | I-2 RVIE 5.20 resumen de no incluidos (E1 y E2) | 422 / 1070 | Igual que I-1 |
-   | I-3 RCE 5.37 excluidos (E1 y E2) | 200 `{numTicket}`. El estado se queda en `01` «Cargado» por horas. `codProceso` **97** «Exportar comprobantes excluidos» | Mismo ciclo de ticket que las descargas de 041 (`consultaestadotickets`): se reutiliza. **El ticket puede tardar horas**: el adaptador necesita espera larga y reintentos programados, no una espera en línea |
+   | I-3 RCE 5.37 excluidos (E1 y E2, sin excluidos) | 200 `{numTicket}`. El estado se queda en `01` «Cargado» **por días** (más de 4). `codProceso` **97** «Exportar comprobantes excluidos» | **Así se ve «sin datos» en 5.37**: el ticket nunca termina. El adaptador necesita un plazo máximo y, al vencer, tratarlo como «sin excluidos (no confirmado)» |
+   | I-3 RCE 5.37 excluidos (**E4**: el contador dejó 1 factura excluida a propósito en el periodo vigente) | Ticket en **06 «Terminado» en segundos**, `archivoReporte` con `…-excluidos.zip` y `codTipoAchivoReporte` `00`. Se descarga con el mismo `archivoreporte` de 041 | ✅ Funciona. **La factura excluida no aparece en la propuesta** del mismo periodo (5.34): excluido significa «fuera de la propuesta». Formato en el detalle de abajo |
    | I-4 casillas `tipoReporte=1` preliminar (E1, E2, E3; periodo declarado) | 422 / 1070 | El preliminar ya no existe una vez generado el registro: solo sirve antes de declarar |
    | **I-4 casillas `tipoReporte=2` comparada** (E2 y E3; periodo declarado) | **200, TXT** con dos bloques | **El hallazgo principal** (ver abajo) |
    | I-5 RCE 5.14 FV0621 con **GET** (E1; E3 en dos periodos) | 422, `cod` **1013** (mismo texto que 1070) | **Acepta GET** (no 405), así que P-12 queda resuelta sin `PUT`. Pero en E3 no devuelve el coeficiente que sí está en su PDT. Ver abajo |
    | I-6 RCE 5.54/5.56/5.57 estadísticas (E2; `codTipoReporte` 1, 3 y 4; con y sin filtro de proveedor, `numRucProveedor` y `numRucproveedor`; varios periodos) | **204 sin cuerpo** en todas | La web del SIRE («RCE › Información Estadística») muestra lo mismo: «No se ha encontrado registros» y monto total 0 en periodos de 2025 y 2026, incluido el vigente, aunque la empresa sí tiene compras registradas. La pantalla no tiene ningún botón para generar el reporte. **El 204 equivale a «sin registros»** y la estadística no sirve como fuente del CIIU |
+
+   **Formato del archivo de excluidos (5.37) frente a la propuesta (5.34)**, con un caso real:
+   - Los dos traen el mismo encabezado de 80 columnas del RCE (campos 1 a 41 y CLU1 a CLU39). Cambian algunos nombres (`ID Proyecto Operadores` frente a `…/Partícipes`, dobles espacios); el lector de 041 ya normaliza los espacios.
+   - **Excluidos:**
+     - El encabezado termina en `|`, pero **la fila trae solo 41 celdas** (corta en «Incal», sin los CLU).
+     - Montos **sin decimales fijos** (`0`, un decimal o ninguno) y tipo de cambio vacío en PEN.
+     - **El lector de TXT de 041 (`leerTxt`) rechazaría este archivo** con `fila_invalida`, por el número de celdas. Si se usa 5.37, hay que aceptar filas cortas que terminen después de «Incal».
+   - **Propuesta:** 80 celdas en cada fila, sin `|` final, montos con 2 decimales y tipo de cambio `1.000` en PEN. Hay comprobantes con fecha de emisión de meses anteriores y documentos tipo 07, 30 y 42, con «Incal» = 1 en los tipo 42.
+   - Los dos en UTF-8 y con fin de línea LF.
 
    **Formato del reporte comparado (I-4, tipo 2):** TXT separado por `|`, con un bloque **Ventas** y uno **Compras**.
    - **Encabezado de cada bloque:** `Casilla | RVIE contribuyente (o Preliminar RCE) | Inconsistencias | Propuesta SUNAT | DDJJ N° {número de orden} | Diferencia Propuesta vs DDJJ`, seguido de una línea de guiones.
@@ -338,8 +348,8 @@ Con esto, `verificarGuardaProduccion` deja de exigir `PERMITIR_ADAPTADORES_MOCK=
 - Si el login de SOL (`e-menu`, `api-seguridad`) tiene captcha o Cloudflare, y cuánto tarda.
 - Si listar el buzón marca algo como leído. El HTML y la paginación del buzón.
 - ~~El formato de las casillas declaradas~~: resuelto con el reporte comparado (§2.7). Quedan dos dudas: qué trae para un mes con rectificatoria y para uno sin declaración.
-- Cuánto puede tardar un ticket de exportación del SIRE: los de 5.37 se quedaron horas en `01`.
-- El formato con datos de 5.19/5.20 (no incluidos) y 5.37 (excluidos).
+- ~~Cuánto tarda un ticket de 5.37~~: con excluidos termina en segundos; sin excluidos se queda en `01` indefinidamente (§2.7).
+- El formato con datos de 5.19/5.20 (no incluidos). El de 5.37 ya se vio (§2.7).
 - Por qué la estadística del SIRE (5.54/5.56/5.57) sale vacía para una empresa con compras registradas: ¿solo funciona para algunos contribuyentes, o depende de cómo se generó el registro?
 - Si 5.19 del SIRE incluye boletas de resúmenes diarios y periodos pasados.
 - Si la «Consulta de comprobantes» de SOL permite al receptor descargar el XML y si lista o solo busca uno por uno.
