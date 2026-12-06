@@ -39,8 +39,10 @@ Que el archivo que genera 012b tenga la estructura oficial del reemplazo de la p
 - **R-6 · CAR del RCE** (C-1, decisión del usuario 2026-12-05): el campo 4 se escribe según el parámetro `car: "vacio" | "propuesta"`, junto a los de R-2. Empieza en `vacio`, como dice el Anexo 11. Con `propuesta` se usa el CAR de la propuesta y, en una fila agregada, el armado por la Tabla 7. T9 genera las dos variantes y gana la que acepte el PVSIRE. La columna `car` se guarda igual (servirá a los ajustes). El campo 37 (CAR original) siempre va vacío.
 - **R-8 · Completar datos de filas viejas** (H-043-1, H-043-3; decisión del usuario 2026-12-06):
   - Al volver a descargar o importar la propuesta, en las filas «iguales» se completan los datos nuevos que estén en `NULL`, sin pisar los que ya tienen valor. Los montos y la comparación D-16/D-18 no cambian.
+  - Si un comprobante aparece varias veces en la propuesta, cada dato se completa con el primer valor no vacío. Si las apariciones traen valores distintos para un dato, ese dato no se completa (queda vacío y lo pide la prevalidación) (H-043-R2-3, H-043-R2-4; decisión del usuario 2026-12-06).
+  - Límite aceptado: un dato que el contador borró con «Editar datos para SUNAT» vuelve en la siguiente re-descarga si SUNAT lo trae, sin auditoría (decisión del usuario 2026-12-06).
   - En ventas se pueden editar solo los «Datos para SUNAT» (nombre del cliente, vencimiento, documento modificado), con auditoría. Los montos de ventas siguen sin editarse.
-- **R-9 · Producción cerrada** (decisión del usuario 2026-12-06): sin `NODE_ENV` definido no se genera con un formato `oficial: false` (corrige `permiteProvisional(undefined)` de 012b).
+- **R-9 · Producción cerrada** (decisión del usuario 2026-12-06): solo con `NODE_ENV` exactamente `development` o `test` se genera con un formato `oficial: false`; ausente, vacío o cualquier otro valor falla cerrado (H-043-R2-2) (corrige `permiteProvisional(undefined)` de 012b).
 - **R-7 · Datos**: ningún RUC, nombre ni monto real en fixtures, pruebas ni resultados; solo sintéticos con RUC de dígito verificador válido inventado.
 
 ## Criterios de aceptación
