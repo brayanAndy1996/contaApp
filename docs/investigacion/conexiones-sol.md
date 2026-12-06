@@ -344,6 +344,7 @@ Con esto, `verificarGuardaProduccion` deja de exigir `PERMITIR_ADAPTADORES_MOCK=
 
 ## 6. Preguntas para decidir
 - **P-1 · CIIU:** (a) pagar un proveedor tercero detrás de `ProveedorCiiu`; (b) CIIU del proveedor por SIRE 5.57 y CIIU del cliente ingresado por el contador; (c) scraping propio de e-consultaruc (no recomendado: Cloudflare). **5.57 se probó y no devuelve datos (§2.7), así que (b) queda en: CIIU del cliente y de los proveedores ingresado por el contador.** [Recomendación: manual al inicio, con el puerto `ProveedorCiiu` listo para enchufar (a) si el volumen de proveedores lo hace inviable.]
+  - **Decisión del usuario (2026-12-06): CIIU manual al inicio** (cliente y proveedores), con el puerto `ProveedorCiiu` preparado para un tercero si el volumen lo exige. La spec de RUC queda en padrón reducido + CIIU manual, nivel B.
   - **P-1b · Nivel de la spec RUC:** ¿B o A? [B: no hay datos de estudios, y la API key solo existe si se elige (a).]
 - **P-2 · Acceso a SOL:** ¿clave del titular o usuario secundario por cliente? ¿Mandato escrito del cliente como requisito para activar SOL? [Usuario secundario con perfil mínimo y mandato: reduce el impacto si se filtra y aclara la responsabilidad (RS 109-2000 art. 6).] Recomiendo una consulta legal antes de producción.
 - **P-3 · Captcha:** si SOL presenta captcha o desafío anti-bot, ¿se acepta un servicio de resolución de captchas? [No: es eludir un control de SUNAT. Se replantea con SUNAT o se vuelve a la carga manual.]
@@ -354,6 +355,7 @@ Con esto, `verificarGuardaProduccion` deja de exigir `PERMITIR_ADAPTADORES_MOCK=
 - **P-8 · Producción sin XML real:** ¿`XML_PROVIDER=ninguno` (solo subir) o mock con permiso? [`ninguno`: el mock fabrica XML sintéticos y en producción no debe haber datos inventados.]
 - **P-9 · Confirmación con SUNAT:** ¿alguien del estudio puede preguntar a la mesa de ayuda (o a CCPL/gremio) si existe API para buzón o declaraciones en el plan de SUNAT 2027? [Sí: si existiera, ahorraría las specs 3 a 6.]
 - **P-11 · Prorrata desde el SIRE:** las casillas comparadas coinciden con la DDJJ **original**, pero no con una sustitutoria, y no traen la 173. ¿Se acepta como origen **«SIRE»** de 026 (coeficiente provisional, con aviso de revisar los meses rectificados), con lo vigente manual hasta 6b? [Sí. **No** como «declarado»: mostraría una declaración que ya no está vigente.]
+  - **Decisión del usuario (2026-12-06): sí.** El reporte comparado entra como origen «SIRE»: coeficiente provisional y aviso de rectificatorias. Lo vigente (rectificatorias y 173) es manual hasta 6b «PDT 621 por navegador».
 - **P-12 · 5.14 con `PUT`:** ~~si SUNAT solo acepta `PUT`…~~ **Resuelta:** acepta GET (§2.7). No se usa `PUT`. 5.14 queda fuera de la prorrata mientras no aparezca un caso con datos.
 - **P-10 · RUC de prueba:** ¿con qué RUC y usuario secundario se corren los contratos de SOL? [El propio del usuario, como en 041 P-7.]
 
