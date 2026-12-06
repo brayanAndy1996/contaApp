@@ -221,3 +221,13 @@ Con los dos libros en `válido` (el RCE en la variante que gane), T11 pasa los f
 
 ### Conclusión
 CA-1 a CA-11, CA-13, CA-14 y los casos reales: cumplidos. **CA-12: no cumplido** hasta que se corrijan los 6 E2E y el caso de ruta de `hu40-api` (ambos exigen tocar pruebas existentes, lo que CA-12 solo permite en (a) y (b): requiere decisión). Además del CA-12, el CI no pasará hasta corregir la cobertura de `montos-oficial.ts` y `fecha.ts` y la prueba de `generar-sintetico` (cwd).
+
+## T12b · Corrección de hallazgos de T12
+
+- **409 al excluir y error «duplicado» en ventas (misma causa)**: el fixture `fixtures/sire/20700000002-ventas-202610.json` no traía nombre del cliente en las facturas ni documento modificado en la NC; con R-4 cada fila sumaba errores y el E2E de aislamiento excluía dos veces la misma fila (`ya_excluida`). No era defecto de código. Se completó el fixture con datos sintéticos (como llega la propuesta real). Nueva prueba `apps/backend/src/modules/ventas/exclusion-oficial.int.spec.ts` (fila con errores de R-4 se excluye; segundo intento `ya_excluida`; boleta sin errores `no_excluible`).
+- `packages/sunat/src/mock/sire-api-client.ventas.spec.ts:44`: `datosOficiales` agregado a `OPCIONALES` (CA-12 b).
+- E2E cambiados bajo CA-12 (c): `tests/e2e/flujos/ventas.e2e.ts:160` (`*.txt` → `*.TXT`); `tests/e2e/flujos/archivo.e2e.ts:80-82` (aviso «Provisional» → `toHaveCount(0)`); `tests/e2e/flujos/archivo.e2e.ts:141` (`F001|2056` → `F001||2056`, campo 9 del RCE) — pendiente de visto bueno del usuario.
+- `hu40-api.int.spec.ts`: caso de `POST …/ventas/:ventaId/datos-sunat` (404 y sin escritura en B).
+- Cobertura del dominio: `montos-oficial-t12b.spec.ts`, `fecha-043.spec.ts` (sin bajar umbrales). `cli.spec.ts` nuevo para `packages/sunat/src/pvsire/cli.ts`.
+- `generar-sintetico.spec.ts` usa `__dirname`. RUC del frontend 043 → `20700000011` (sintético).
+- **CI** run 47703094714 (commit 8db05cb, `workflow_dispatch`): 7/7 jobs en verde. El primer intento de «Cobertura del backend» falló en `catalogo-033.int.spec.ts` (`xml_ajeno`, prueba de 033 no tocada por la 043); pasó en local 3/3, en la run anterior 47699748324 y al relanzar solo ese job: intermitente, fuera de la 043.
