@@ -7,8 +7,8 @@ Nivel A. Flujo 04 §1.3. Rama `spec/045-sol-base` desde `main`. Requiere P-1 a P
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 |---|---|---|---|---|---|---|---|
 | T1 | Andamio de `packages/sunat-sol` (package.json, tsconfig, vitest, Playwright exacto) + Chromium en CI | devops | haiku | — | — | — | [x] |
-| T2 | SOL falso en `test/sol-falso/` con las formas del spike y contadores | tester | sonnet | T1 | ✓ | — | [ ] |
-| T3 | Pruebas de sesión, pantallas, guardas, errores, secretos y pool (rojo) | tester | sonnet | T2 | ✓ | — | [ ] |
+| T2 | SOL falso en `test/sol-falso/` con las formas del spike y contadores | tester | sonnet | T1 | ✓ | — | [x] |
+| T3 | Pruebas de sesión, pantallas, guardas, errores, secretos y pool (rojo) | tester | sonnet | T2 | ✓ | — | [x] |
 | T4 | Pruebas del worker: `SOL_PORTAL=playwright`, `no_disponible`, `WORKER_COLAS` (rojo) | tester | sonnet | T1 ∥ T3 | ✓ | — | [x] |
 | T5 | `selectores`, `guardas`, `pantallas`, `sesion`, `errores`, `navegador`, `PlaywrightSolAuth`, `no-disponible` | backend | opus | T3 | ✓ | — | [ ] |
 | T6 | Worker: adaptadores, `WORKER_COLAS`, cierre del pool | backend | sonnet | T4, T5 | ✓ | — | [ ] |
@@ -26,11 +26,13 @@ Paralelismo: T3 ∥ T4; T7 ∥ T6. Escalamientos: T6 a `opus` si falla 2 veces; 
 - **Contexto**: `tools/sol-spike/prueba-flujo.mjs` (servidor de ejemplo), `docs/investigacion/spike-sol-resultados.md` (análisis de la corrida 1), `plan.md#contratos`.
 - **Hacer**: servidor `http` en `127.0.0.1` con rutas equivalentes (`/cl-ti-itmenu/MenuInternet.htm`, `/v1/clientessol/x/oauth2/{authen,loginMenuSol,j_security_check}`, `AutenticaMenuInternet.htm`), escenarios por parámetro (ok, clave mala, cada intermedia y combinaciones, captcha, MFA obligatorio, desconocida, retorno OAuth colgado, lento) y contadores por ruta (POST de login, envío de `registroInscripcion`, `obtenerDetalleNotiMen`, hosts externos). Sin datos reales.
 - **Hecho cuando**: lo usan T3 y T4; arranca y para en < 1 s.
+- **Nota (hecha)**: `crearSolFalso({ escenario, retrasoMs })` → `{ origen, url, urlPara, fijarEscenario, contadores, reiniciar, cerrar }`; 15 escenarios + combinaciones de intermedias; contrato de formas en `test/sol-falso/FORMAS.md` ([I] = sin verificar en SOL real). Autoprueba verde: `src/sol-falso.spec.ts` (24 pruebas, ~7 s). `tsconfig.json` ahora incluye `test/` (el build sigue solo con `src/`).
 
 ## T3 · Pruebas del paquete (rojo)
 - **Contexto**: `spec.md` CA-2 a CA-8, `plan.md`, T2.
 - **Hacer**: un archivo por área (`sesion`, `pantallas`, `guardas`, `errores`, `secretos`, `navegador`); canarios de secretos como en 041 CA-12.
 - **Hecho cuando**: todas fallan por falta de implementación, no por error de la prueba.
+- **Nota (hecha)**: 101 pruebas en 7 archivos (`errores` 13, `navegador` 14, `sesion` 18, `pantallas` 18, `guardas` 6, `secretos` 23, `sol-auth` 9; el área de `sol-auth` cubre `PlaywrightSolAuth`). Rojo: los 7 archivos fallan con «Cannot find module» (`./errores.js`, `./sesion.js`, `./navegador.js`, `./sol-auth.playwright.js`); no se creó ninguna implementación. Ayudas en `test/ayudas.ts`.
 
 ## T4 · Pruebas del worker (rojo) — hecha
 - **Archivos** (45 pruebas, 29 en rojo por falta de implementación y 16 verdes que fijan el comportamiento actual): `apps/worker/src/adaptadores/adaptadores-045.spec.ts` (18), `apps/worker/src/trabajos/iniciar-045.spec.ts` (25), `apps/worker/src/trabajos/trabajos.module-045.spec.ts` (2).

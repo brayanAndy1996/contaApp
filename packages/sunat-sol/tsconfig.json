@@ -5,8 +5,8 @@
     "moduleResolution": "node16",
     "declaration": true,
     "outDir": "dist",
-    "rootDir": "src",
+    "rootDir": ".",
     "types": ["node"]
   },
-  "include": ["src"]
+  "include": ["src", "test"]
 }
