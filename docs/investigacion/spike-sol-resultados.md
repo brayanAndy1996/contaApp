@@ -35,7 +35,8 @@ Solo formas y tiempos: **nunca** RUC, nombres, asuntos, fechas de mensajes, mont
 | **¿Listar marca como leído?** | | `marca_al_listar.conclusion`, `no_leidos_vistos` |
 | Detalle: ¿pestaña nueva?, iframes, adjuntos | | `detalle` |
 | Abrir un leído: ¿cambió algo? | | `tras_detalle.conclusion` |
-| Observaciones del usuario (sin datos) | | — |
+| Observaciones del usuario (sin datos) | Corrida 1 (2026-12-06): tras el login aparece «Valida tus datos de contacto» con un modal «Informativo» («Finalizar») y el botón «Continuar sin confirmar»; hay que cerrarlos a mano antes de llegar al buzón. En la sesión 3 el login se quedó en el retorno OAuth de api-seguridad («Bienvenidos a SUNAT») sin pasar al menú | — |
+| Corrida 1 · totales de la terminal | Sin captcha. Login (mediana) 5,7 s. Bandeja 29,3 s, inflada por la navegación manual. 72 filas y paginación. Listar: REVISAR. Tras abrir un leído: REVISAR. Pendiente analizar `resumen.json` | consola |
 
 ## Qué decide cada resultado
 - **Captcha** → se detienen 045 y 046 y se replantea (P-3).
@@ -44,4 +45,5 @@ Solo formas y tiempos: **nunca** RUC, nombres, asuntos, fechas de mensajes, mont
 - **Capacidad de la ventana** → con los tiempos medidos, la 046 fija cuántos clientes caben por worker `sol` en 00:00–06:00 y cuándo agregar réplicas.
 - **SOL no disponible de madrugada** → la 046 replantea la ventana.
 - **Formulario y selectores** → `sol/selectores.ts` de la 045.
+- **Pantallas intermedias** («Valida tus datos de contacto», retorno OAuth sin menú) → la 045 define una lista de pantallas conocidas que el robot cierra solo con botones que no cambian nada («Finalizar» del modal informativo, «Continuar sin confirmar»). Una pantalla desconocida da `ErrorPortal` `pantalla_desconocida`, sin reintento inmediato.
 - **Iframe, JSON y paginación** → diseño de `listarMensajes` y del cursor en la 046.
