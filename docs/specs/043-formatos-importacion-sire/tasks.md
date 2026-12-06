@@ -9,8 +9,8 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | T3 | Formatos oficiales en el dominio | backend | opus | T2 | ✓ | — | [x] |
 | T4 | Pruebas de BD, propuesta e importación (rojo) | tester | sonnet | T1 ∥ | ✓ | — | [x] |
 | T5 | Migración 0100, mapeo, persistidores, generar y DTO | backend | sonnet | T3, T4 | ✓ | — | [x] |
-| T6 | Formularios y aviso de archivo vacío | frontend | sonnet | contrato de T5 ∥ | — | — | [~] |
-| T7 | Ronda adversarial (2.ª solo con hallazgos media/alta) | adversario | opus | T5 | — | ✓ | [~] |
+| T6 | Formularios y aviso de archivo vacío | frontend | sonnet | contrato de T5 ∥ | — | — | [x] |
+| T7 | Ronda adversarial (2.ª solo con hallazgos media/alta) | adversario | opus | T5 | — | ✓ | [x] |
 | T8 | Corregir hallazgos | backend | opus | T7 | — | — | [ ] |
 | T9 | Generador sintético para el PVSIRE | backend | sonnet | T8 | — | — | [ ] |
 | T10 | Validar en el PVSIRE (manual) | usuario | — | T9 | — | — | [ ] |

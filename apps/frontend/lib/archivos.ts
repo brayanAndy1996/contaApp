@@ -111,7 +111,30 @@ export const MENSAJES_ARCHIVO = {
     CUADRE: "Los montos no cuadran con el total",
     USD_SIN_TC: "Falta el tipo de cambio de un comprobante en USD",
     SALTO_CORRELATIVIDAD: "Salto en la correlatividad de los comprobantes",
+    // Spec 043 (R-3, R-4): aviso de archivo vacío y errores de los datos que pide el formato oficial.
+    SIN_FILAS: "Sin operaciones",
+    FALTA_VENCIMIENTO: "Falta la fecha de vencimiento o de pago",
+    FALTA_DOC_MODIFICADO: "Falta el documento que modifica la nota",
+    DAM_ANIO: "Año de la DAM o DSI no válido",
+    FALTA_NOMBRE_CLIENTE: "Falta el nombre del cliente",
   } as Readonly<Record<string, string>>,
+  /** Spec 043 (R-3): texto de respaldo del aviso `SIN_FILAS` si el servidor no manda explicación. */
+  sinOperaciones: "Sin operaciones: se enviará un archivo vacío",
+  /** Spec 043 (R-4): qué pide cada error nuevo del formato oficial. */
+  ayudaDatosOficiales: {
+    FALTA_VENCIMIENTO:
+      "Falta la fecha de vencimiento o de pago: la piden los comprobantes tipo 14 y, en compras, también los tipos 46 y 50 a 54.",
+    FALTA_DOC_MODIFICADO:
+      "Falta el documento que modifica una nota de crédito o débito (07, 08, 87, 88): fecha, tipo, serie y número; en compras, también el código de aduana cuando lo modificado es una DAM o DSI (50 o 52).",
+    DAM_ANIO:
+      "El año de la DAM o DSI (tipos 50 a 54) debe ser mayor que 1981 y no posterior al año del periodo.",
+    FALTA_NOMBRE_CLIENTE:
+      "Falta el nombre del cliente: es obligatorio en facturas y en boletas de S/ 700.00 o más.",
+  } as Readonly<Record<string, string>>,
+  filasViejasAviso:
+    "Las filas descargadas antes de que el archivo pidiera estos datos pueden necesitar completarlos. Vuelve a descargar la propuesta del periodo para traerlos.",
+  filasViejasEditar:
+    "En compras también puedes completarlos con «Editar datos para SUNAT» en el menú de la fila.",
   errores: {
     prevalidacion_fallida: "Hay errores por corregir antes de generar el archivo.",
     formato_no_oficial: "El formato del archivo aún no es el oficial de SUNAT.",

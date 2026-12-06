@@ -61,3 +61,8 @@
   - **H-043-9 · baja [B]** · `sire-archivo/src/datos-oficiales.ts:98,101`, `txt/mapeo-compras.ts:116`: relleno en columnas que no aplican al tipo («Año»=«0», «00/00/0000») tumba toda la descarga.
 - Sin defecto: caracteres hostiles en textos, conteo de separadores y columnas con datos extremos, DAM, fechas límite, C-2/C-4, CAR corto en modo `propuesta`, umbral USD, cabecera y libros cruzados, D-2 (candidato no genera), DTO (tipos, `{}`, `null`, claves extra, `__proto__`), RLS, concurrencia (409), R-HIS y deshacer/rehacer.
 - Observación previa a 043 (012b): `permiteProvisional(undefined)` devuelve `true`; sin `NODE_ENV` en producción se generaría con el candidato.
+
+## T6
+- Frontend: sección «Datos para SUNAT» (`components/datos-sunat/seccion-datos-sunat.tsx`, `lib/datos-sunat.ts`) en el alta de compras y de ventas; edición de compras como diálogo «Editar datos para SUNAT» desde el menú de la fila (la edición en celdas solo cubre montos); CAR de solo lectura. Previo: aviso `SIN_FILAS` y explicación de los errores nuevos con aviso de filas viejas.
+- 35 pruebas nuevas en 5 archivos; suite del frontend 2172/2172 (217 archivos); `tsc` y lint limpios. E2E de 012b y 014 sin correr aquí (Playwright): pendiente de T12.
+- Desvíos: sin React Hook Form ni TanStack Query (no están en el frontend; se siguió `useState` + zod de shared). El nombre del cliente en ventas se marca obligatorio pero no bloquea el alta (bloquear rompería `ventas/page.spec`, `agregar-venta.prellenado.spec` y probablemente `cruce-sol.e2e.ts`); el previo lo exige con `FALTA_NOMBRE_CLIENTE`.

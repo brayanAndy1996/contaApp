@@ -35,6 +35,8 @@ import {
 } from "./accion-compras";
 import { useErrorAnunciado } from "./aviso-unico";
 import { AceptarSugerencias } from "./aceptar-sugerencia";
+import { MENSAJES_DATOS_SUNAT } from "../../lib/datos-sunat";
+import { EditarDatosSunat } from "./editar-datos-sunat";
 import { ExcluirCompra } from "./excluir-compra";
 
 // Menú de acciones de una fila de compras (spec 015, D-7, D-10, D-11; HU-15, HU-17). Se enchufa en la grilla por
@@ -43,7 +45,7 @@ import { ExcluirCompra } from "./excluir-compra";
 // con el motivo. Cada acción espera la respuesta del servidor y recarga la fila y el resumen: el navegador no calcula
 // ni mueve montos.
 
-type Panel = "aceptar" | "excluir" | "descartar" | null;
+type Panel = "aceptar" | "excluir" | "descartar" | "datos" | null;
 
 // La celda de la grilla recorta su contenido (`overflow-hidden`) y su fila usa `transform`, que además es el bloque
 // contenedor de todo lo `fixed`: el menú y las ventanas salen por un portal a `document.body` (T10), si no se verían
@@ -283,6 +285,7 @@ export function AccionesFilaCompras({
               )}
               {fila.hallazgos.length > 0 &&
                 item(M.aceptarSugerencias, () => abrirPanel("aceptar"))}
+              {item(MENSAJES_DATOS_SUNAT.editarDatos, () => abrirPanel("datos"))}
               {item(M.excluir, () => abrirPanel("excluir"))}
             </>
           )}
@@ -325,6 +328,17 @@ export function AccionesFilaCompras({
               // Spec 025 (CA-10): R-STD sugiere DNG por perfil; «Recordar» lo vuelve regla del proveedor.
               if (h.regla === "R-STD") setRecordar((previo) => ({ n: (previo?.n ?? 0) + 1, destino: "DNG" }));
             }}
+            alTerminar={cerrarPanel}
+            alCancelar={cerrarPanel}
+          />
+        </Ventana>
+      )}
+      {panel === "datos" && (
+        <Ventana>
+          <EditarDatosSunat
+            contexto={contexto}
+            fila={fila}
+            alAvisar={alAvisar}
             alTerminar={cerrarPanel}
             alCancelar={cerrarPanel}
           />
