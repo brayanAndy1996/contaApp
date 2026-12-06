@@ -1,12 +1,13 @@
 // 045 · Sesión SOL: login → pantallas intermedias → menú, como máquina de estados que falla cerrado; `cerrar()` hace
 // «Salir» y cierra el contexto. Sin reintentos: el POST de login sale una sola vez (los reintentos son de 008).
 import { ErrorCredencial, ErrorSunat, type CredencialSol } from "@contapp/sunat";
-import { errors, type BrowserContext, type Page, type Request } from "playwright";
+import { errors, type BrowserContext, type Frame, type Page, type Request } from "playwright";
 import { ErrorConfiguracionSol, ErrorPortalSol, ErrorTransitorioSol } from "./errores.js";
 import { fueAbortadaPorGuarda, instalarGuardas, urlPermitida } from "./guardas.js";
-import type { PoolNavegador } from "./navegador.js";
+import { conTopeNavegador, MS_OPERACION_NAVEGADOR, type PoolNavegador } from "./navegador.js";
 import { detectarPantalla, esIntermedia, resolverIntermedia, type NombrePantalla } from "./pantallas.js";
 import {
+  DATOS_CONTACTO,
   HOST_PRUEBAS,
   LOGIN,
   MAX_INTERMEDIAS_POR_SESION,
@@ -79,14 +80,24 @@ export async function abrirSesionSol(pool: PoolNavegador, cred: CredencialSol, o
     let soltar: () => void = () => undefined;
     const suelta = new Promise<void>((r) => (soltar = r));
     const trabajo: Promise<void> = pool.conContexto(async (ctx) => {
-      const { page, pantallasVistas } = await entrar(ctx, cred, op, url, permitirPruebas);
+      // Vigía (R2-3): los pasos de `entrar` tienen tope, pero una llamada de CDP a un navegador congelado (crear la
+      // página, instalar guardas, mirar la pantalla) no; si `entrar` pasa de `msTotal` + margen, se mata el navegador.
+      const { page, pantallasVistas } = await conTopeNavegador(entrar(ctx, cred, op, url, permitirPruebas), {
+        browser: ctx.browser(),
+        ms: op.msTotal + MS_OPERACION_NAVEGADOR,
+        error: () => new ErrorTransitorioSol("timeout"),
+        vigilarDesconexion: false,
+      });
       let cerrando: Promise<NombrePantalla | null> | null = null;
       const cerrarInterno = (): Promise<NombrePantalla | null> =>
         (cerrando ??= (async () => {
           let tapada: NombrePantalla | null = null;
           try {
-            const salio = await salir(page, op.msPorPaso).catch(() => false);
-            if (!salio) tapada = await intermediaVisible(page);
+            // Con tope (R2-3): «Salir» tiene topes por paso, pero contar el enlace o mirar la pantalla no.
+            tapada = await conTopeNavegador(
+              (async () => ((await salir(page, op.msPorPaso).catch(() => false)) ? null : intermediaVisible(page)))(),
+              { browser: ctx.browser(), ms: 2 * op.msPorPaso + MS_OPERACION_NAVEGADOR, vigilarDesconexion: false },
+            ).catch(() => null);
           } finally {
             // «Salir» es de buena educación: el contexto se cierra igual.
             soltar();
@@ -123,8 +134,12 @@ interface Observador {
   enCurso: Map<Request, number>;
   /** Documento principal actual (sube con cada navegación principal). */
   documento: number;
-  /** Navegaciones (de cualquier frame) que empezaron: dice si un clic ya disparó la siguiente pantalla (H7). */
-  navegaciones: number;
+  /**
+   * Navegaciones que empezaron, por frame: dice si un clic ya disparó la siguiente pantalla (H7). Solo cuentan las del
+   * frame principal y las del frame del botón (R2-5): un iframe ajeno que se recarga no convierte un botón tapado en
+   * transitorio.
+   */
+  navegaciones: Map<Frame, number>;
 }
 
 /**
@@ -137,7 +152,7 @@ function pedidosVivos(o: Observador): number {
 }
 
 function observar(page: Page): Observador {
-  const o: Observador = { estado: null, pendiente: null, falloRed: false, enCurso: new Map(), documento: 0, navegaciones: 0 };
+  const o: Observador = { estado: null, pendiente: null, falloRed: false, enCurso: new Map(), documento: 0, navegaciones: new Map() };
   const principal = (r: Request): boolean => {
     try {
       return r.isNavigationRequest() && r.frame() === page.mainFrame();
@@ -148,7 +163,10 @@ function observar(page: Page): Observador {
   page.on("request", (r) => {
     o.enCurso.set(r, o.documento);
     try {
-      if (r.isNavigationRequest()) o.navegaciones++;
+      if (r.isNavigationRequest()) {
+        const f = r.frame();
+        o.navegaciones.set(f, (o.navegaciones.get(f) ?? 0) + 1);
+      }
     } catch {
       // sin frame: no cuenta
     }
@@ -175,9 +193,6 @@ function observar(page: Page): Observador {
   });
   return o;
 }
-
-/** Tope de la espera a que terminen los pedidos disparados por un clic. */
-const MS_RED_QUIETA = 2000;
 
 const dormir = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -266,14 +281,16 @@ async function entrar(
    * Un clic que lleva a otra pantalla (H7). Si vence mientras espera la navegación que el mismo clic ya disparó (SUNAT
    * lento), es `timeout` (transitorio), no `selector`: `selector` queda para un botón que no está o no se puede pulsar.
    */
-  const pulsar = async (fn: (ms: number) => Promise<void>): Promise<void> => {
-    const antes = obs.navegaciones;
+  const pulsar = async (fn: (ms: number) => Promise<void>, frameBoton: Frame | null = null): Promise<void> => {
+    const frames = frameBoton === null ? [page.mainFrame()] : [page.mainFrame(), frameBoton];
+    const contar = (): number => frames.reduce((n, f) => n + (obs.navegaciones.get(f) ?? 0), 0);
+    const antes = contar();
     const p = paso();
     try {
       await fn(p.ms);
     } catch (e) {
       const error = traducir(e, page, "accion", p.porPresupuesto || restante() <= 0);
-      const navego = obs.navegaciones !== antes || obs.pendiente !== null;
+      const navego = contar() !== antes || obs.pendiente !== null;
       if (error instanceof ErrorPortalSol && error.detalle === "selector" && navego) throw new ErrorTransitorioSol("timeout");
       throw error;
     }
@@ -295,14 +312,31 @@ async function entrar(
 
   /**
    * Tras pulsar un botón, deja que terminen los pedidos que disparó (p. ej. el que registra «Ver más tarde») antes de
-   * mirar la pantalla siguiente o entregar la sesión. Con tope: nunca falla por esto.
+   * mirar la pantalla siguiente o entregar la sesión. Con tope de `msPorPaso` (antes 2 s fijos: un XHR más lento del
+   * menú traía el aviso después de entregar la sesión). Nunca falla por esto.
    */
   const esperarRedQuieta = async (): Promise<void> => {
-    const fin = Date.now() + Math.min(MS_RED_QUIETA, Math.max(0, restante()));
+    const fin = Date.now() + Math.min(op.msPorPaso, Math.max(0, restante()));
     let quietos = 0;
     while (Date.now() < fin && quietos < 3) {
       quietos = pedidosVivos(obs) === 0 ? quietos + 1 : 0;
       await dormir(MS_SONDEO);
+    }
+  };
+
+  /**
+   * Tras volver al login sin error visible, espera a que se pinte el error (R2-4) hasta `msPorPaso` (o lo que quede del
+   * presupuesto). `true` si aparece.
+   */
+  const esperarErrorLogin = async (): Promise<boolean> => {
+    const fin = Date.now() + Math.min(op.msPorPaso, Math.max(0, restante()));
+    for (;;) {
+      if (page.isClosed() || ctx.browser()?.isConnected() === false) throw new ErrorTransitorioSol("navegador");
+      const actual = await detectarPantalla(page);
+      if (actual === "error_login") return true;
+      if (actual !== null && actual !== "login") return false;
+      if (Date.now() >= fin) return false;
+      await dormir(Math.min(MS_SONDEO, Math.max(0, fin - Date.now())));
     }
   };
 
@@ -331,9 +365,12 @@ async function entrar(
         if (loginEnviado) throw new ErrorCredencial();
         throw new ErrorPortalSol("pantalla_desconocida");
       case "login":
-        // Volvió al formulario sin error visible (H8): nunca otro POST (podría bloquear la clave) y nunca transitorio
-        // (008 lo reintentaría con otro POST). Tampoco es prueba de clave rechazada.
-        if (loginEnviado) throw new ErrorPortalSol("pantalla_desconocida");
+        // Volvió al formulario (H8): nunca otro POST (podría bloquear la clave) y nunca transitorio (008 lo reintentaría
+        // con otro POST). Si el error lo pinta un script o un XHR, llega tarde (R2-4): se espera hasta `msPorPaso`.
+        if (loginEnviado) {
+          if (await esperarErrorLogin()) throw new ErrorCredencial();
+          throw new ErrorPortalSol("pantalla_desconocida");
+        }
         await intentar("accion", async (ms) => {
           await page.locator(LOGIN.ruc).fill(cred.ruc, { timeout: ms });
           await page.locator(LOGIN.usuario).fill(cred.usuarioSol, { timeout: ms });
@@ -351,11 +388,22 @@ async function entrar(
         if (!esIntermedia(pantalla)) throw new ErrorPortalSol("pantalla_desconocida");
         // H12: intermedias que se reabren entre sí no se pulsan sin fin.
         if (++intermedias > MAX_INTERMEDIAS_POR_SESION) throw new ErrorPortalSol("pantalla_desconocida");
-        await pulsar((ms) => resolverIntermedia(page, pantalla, ms));
+        await pulsar((ms) => resolverIntermedia(page, pantalla, ms), await frameDelBoton(page, pantalla));
         await esperarRedQuieta();
     }
     excluir = pantalla;
     docExcluido = docPantalla;
+  }
+}
+
+/** Frame del botón de la intermedia si no es el principal (el de «Continuar sin confirmar» es un iframe). Nunca lanza. */
+async function frameDelBoton(page: Page, pantalla: NombrePantalla): Promise<Frame | null> {
+  if (pantalla !== "datos_contacto") return null;
+  try {
+    const el = await page.$(DATOS_CONTACTO.iframe);
+    return (await el?.contentFrame()) ?? null;
+  } catch {
+    return null;
   }
 }
 

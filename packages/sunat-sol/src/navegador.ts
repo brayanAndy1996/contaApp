@@ -42,11 +42,101 @@ export function debugEnciendePlaywright(debug: string): boolean {
     });
 }
 
-/** Falla si `DEBUG` activa los registros de Playwright (pueden incluir selectores y valores tecleados). */
+/** Variables que Playwright lee como `PWDEBUG` (su `getFromENV` también mira las que exportan npm/pnpm). */
+const VARIABLES_PWDEBUG = ["PWDEBUG", "npm_config_pwdebug", "npm_package_config_pwdebug"] as const;
+
+/** Falla si `DEBUG` activa los registros de Playwright o algún `PWDEBUG` su modo depuración (pueden exponer valores). */
 export function exigirSinDebugPlaywright(): void {
   const debug = process.env.DEBUG ?? "";
-  const pwdebug = process.env.PWDEBUG ?? "";
-  if (debugEnciendePlaywright(debug) || pwdebug !== "") throw new ErrorConfiguracionSol("debug_playwright");
+  const pwdebug = VARIABLES_PWDEBUG.some((v) => (process.env[v] ?? "") !== "");
+  if (debugEnciendePlaywright(debug) || pwdebug) throw new ErrorConfiguracionSol("debug_playwright");
+}
+
+/** Tope de cada operación de CDP del pool y de la sesión (barrera, contexto, cierres) (R2-2, R2-3). */
+export const MS_OPERACION_NAVEGADOR = 5000;
+/** Tope del lanzamiento del navegador. */
+export const MS_LANZAR_NAVEGADOR = 30_000;
+
+/** PID del proceso principal de cada navegador lanzado por el pool (`Browser` de Playwright 1.63 no expone `process()`). */
+const pids = new WeakMap<Browser, number>();
+
+/** Anota el PID del proceso principal (CDP `SystemInfo.getProcessInfo`, mientras responde). Sin PID, solo se desconecta. */
+async function anotarPid(browser: Browser): Promise<void> {
+  const cdp = await browser.newBrowserCDPSession();
+  try {
+    const { processInfo } = await cdp.send("SystemInfo.getProcessInfo");
+    const principal = processInfo.find((p) => p.type === "browser");
+    if (principal !== undefined && Number.isInteger(principal.id) && principal.id > 0) pids.set(browser, principal.id);
+  } finally {
+    await cdp.detach().catch(() => undefined);
+  }
+}
+
+/**
+ * Mata el navegador sin esperar a CDP: `SIGKILL` al proceso principal si se conoce su PID y sigue conectado (funciona
+ * aunque esté congelado; conectado = el proceso existe, así no se mata un PID reutilizado) y suelta la conexión. Las
+ * llamadas de CDP pendientes se rechazan al caer la conexión. Nunca lanza.
+ */
+export function matarNavegador(browser: Browser | null): void {
+  if (browser === null) return;
+  const pid = pids.get(browser);
+  if (pid !== undefined && browser.isConnected()) {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      // ya no existe
+    }
+  }
+  void browser.close().catch(() => undefined);
+}
+
+export interface Tope {
+  /** Navegador que se mata si vence el tope y cuya desconexión adelanta el rechazo (salvo `vigilarDesconexion: false`). */
+  browser: Browser | null;
+  /** Por omisión `MS_OPERACION_NAVEGADOR`. */
+  ms?: number;
+  /** Por omisión `ErrorTransitorioSol("navegador")`. */
+  error?: () => Error;
+  /** `false` para operaciones que desconectan a propósito (`browser.close()`). */
+  vigilarDesconexion?: boolean;
+}
+
+/**
+ * `p` con tope (R2-2, R2-3): si vence, mata el navegador y rechaza con el error del tope; si el navegador se desconecta
+ * antes, rechaza en ese momento (una llamada de CDP en curso puede no resolverse nunca). Lo que `p` resuelva o rechace
+ * después se descarta.
+ */
+export function conTopeNavegador<T>(p: Promise<T>, t: Tope): Promise<T> {
+  const { browser } = t;
+  const error = t.error ?? (() => new ErrorTransitorioSol("navegador"));
+  const vigilar = browser !== null && t.vigilarDesconexion !== false;
+  p.catch(() => undefined);
+  return new Promise<T>((resolver, rechazar) => {
+    let reloj: NodeJS.Timeout | undefined;
+    const terminar = (fn: () => void): void => {
+      if (reloj === undefined) return;
+      clearTimeout(reloj);
+      reloj = undefined;
+      if (vigilar) browser?.off("disconnected", alDesconectar);
+      fn();
+    };
+    const alDesconectar = (): void => terminar(() => rechazar(error()));
+    reloj = setTimeout(() => {
+      terminar(() => {
+        const e = error();
+        matarNavegador(browser);
+        rechazar(e);
+      });
+    }, t.ms ?? MS_OPERACION_NAVEGADOR);
+    if (vigilar && browser !== null) {
+      if (!browser.isConnected()) return alDesconectar();
+      browser.on("disconnected", alDesconectar);
+    }
+    p.then(
+      (v) => terminar(() => resolver(v)),
+      (e: unknown) => terminar(() => rechazar(e)),
+    );
+  });
 }
 
 /** Navegadores retirados (muertos o reciclados) que un mismo trabajo tolera antes de rendirse (H10). */
@@ -93,14 +183,15 @@ export class PoolNavegador {
       try {
         let ctx: BrowserContext;
         try {
-          ctx = await nav.browser.newContext(OPCIONES_CONTEXTO);
+          ctx = await conTopeNavegador(nav.browser.newContext(OPCIONES_CONTEXTO), { browser: nav.browser });
         } catch {
           throw new ErrorTransitorioSol("navegador");
         }
         try {
           return await fn(ctx);
         } finally {
-          await ctx.close().catch(() => undefined);
+          // Un contexto que no cierra a tiempo (navegador congelado) mata el navegador, que se retira al soltarlo.
+          await conTopeNavegador(ctx.close(), { browser: nav.browser }).catch(() => undefined);
         }
       } finally {
         await this.soltar(nav);
@@ -118,12 +209,13 @@ export class PoolNavegador {
     this.actual = null;
     this.navActual = null;
     if (pendiente) {
-      const nav = await pendiente.catch(() => null);
+      // `lanzarNavegador` ya tiene topes; este es solo un respaldo para que `cerrar()` termine siempre.
+      const nav = await conTopeNavegador(pendiente, { browser: null, ms: MS_LANZAR_NAVEGADOR + 2 * MS_OPERACION_NAVEGADOR }).catch(() => null);
       if (nav) this.todos.add(nav);
     }
     const navs = [...this.todos];
     this.todos.clear();
-    await Promise.all(navs.map((n) => n.browser.close().catch(() => undefined)));
+    await Promise.all(navs.map((n) => this.cerrarBrowser(n.browser)));
   }
 
   private adquirirCupo(): Promise<void> {
@@ -171,12 +263,22 @@ export class PoolNavegador {
   }
 
   private async lanzarNavegador(): Promise<Navegador> {
-    const browser = await this.lanzar();
+    const lanzado = this.lanzar();
+    let browser: Browser;
     try {
-      await instalarBarreraNavegador(browser);
+      browser = await conTopeNavegador(lanzado, { browser: null, ms: MS_LANZAR_NAVEGADOR });
+    } catch {
+      // Si llega tarde, se mata: nadie lo va a usar.
+      lanzado.then(matarNavegador, () => undefined);
+      throw new ErrorTransitorioSol("navegador");
+    }
+    try {
+      // Con tope y atento a la desconexión: `Fetch.enable` no se resuelve si el navegador muere en ese momento (R2-2).
+      await conTopeNavegador(instalarBarreraNavegador(browser), { browser });
+      await conTopeNavegador(anotarPid(browser), { browser });
     } catch {
       // Sin la segunda barrera el navegador no se usa (falla cerrado).
-      await browser.close().catch(() => undefined);
+      await this.cerrarBrowser(browser);
       throw new ErrorTransitorioSol("navegador");
     }
     const nav: Navegador = { browser, asignados: 0, activos: 0, retirado: false };
@@ -204,6 +306,15 @@ export class PoolNavegador {
 
   private async cerrarNavegador(nav: Navegador): Promise<void> {
     this.todos.delete(nav);
-    await nav.browser.close().catch(() => undefined);
+    await this.cerrarBrowser(nav.browser);
+  }
+
+  /** `browser.close()` con tope: si no cierra a tiempo, se mata el proceso. Nunca lanza. */
+  private async cerrarBrowser(browser: Browser): Promise<void> {
+    if (!browser.isConnected()) {
+      matarNavegador(browser);
+      return;
+    }
+    await conTopeNavegador(browser.close(), { browser, vigilarDesconexion: false }).catch(() => undefined);
   }
 }

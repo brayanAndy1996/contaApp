@@ -70,14 +70,31 @@ function decodificarHastaEstable(texto: string): string | null {
 }
 
 /**
+ * Parámetros de la consulta como los lee un servidor Java (R2-6): cada `nombre=valor` por separado (`&` o `;`), con `+`
+ * como espacio y `%XX` decodificado hasta estable. `null` si alguno está mal codificado: se aborta (falla cerrado), porque
+ * el servidor saltaría solo ese y procesaría los demás.
+ */
+export function parametrosConsulta(u: URL): string[] | null {
+  const consulta = u.search.replace(/^\?/, "");
+  if (consulta === "") return [];
+  const r: string[] = [];
+  for (const par of consulta.split(/[&;]/)) {
+    const decodificado = decodificarHastaEstable(par.replace(/\+/g, " "));
+    if (decodificado === null) return null;
+    r.push(decodificado.toLowerCase());
+  }
+  return r;
+}
+
+/**
  * Ruta como la ve un servidor Java (H3): `%XX` decodificado hasta estable, sin parámetros de ruta (`;jsessionid=…`) y en
- * minúsculas, seguida de la consulta (decodificada si se puede; los patrones se miran en ambas). `null` = ruta mal
- * codificada: se aborta.
+ * minúsculas, seguida de la consulta decodificada. `null` = ruta o consulta mal codificada: se aborta (R2-6).
  */
 export function normalizarRuta(u: URL): string | null {
   const ruta = decodificarHastaEstable(u.pathname);
   if (ruta === null) return null;
-  const consulta = decodificarHastaEstable(u.search) ?? u.search;
+  const consulta = decodificarHastaEstable(u.search);
+  if (consulta === null) return null;
   return `${ruta.replace(/;[^/]*/g, "")}${consulta}`.toLowerCase();
 }
 
@@ -86,18 +103,23 @@ export function decidirPedido(p: PedidoGuarda, op: OpcionesGuardas): "continuar"
   if (RECURSOS_BLOQUEADOS.includes(p.tipoRecurso.toLowerCase())) return "abortar";
   if (!urlPermitida(p.url, op.permitirPruebas)) return "abortar";
   let ruta: string | null;
+  let parametros: string[] | null;
   try {
     const u = new URL(p.url);
     ruta = normalizarRuta(u);
-    if (ruta === null) return "abortar";
+    parametros = parametrosConsulta(u);
+    if (ruta === null || parametros === null) return "abortar";
     // También la forma cruda: un patrón que solo aparezca sin decodificar sigue contando.
     if (PATRON_LECTURAS.test(`${u.pathname}${u.search}`)) return "abortar";
   } catch {
     return "abortar";
   }
-  if (PATRON_LECTURAS.test(ruta)) return "abortar";
-  if (PATRON_REGISTRO_DATOS_CONTACTO.test(ruta)) return "abortar";
-  if (PATRON_ENVIO_DATOS_CONTACTO.test(ruta) && !METODOS_LECTURA.includes(p.metodo.toUpperCase())) return "abortar";
+  if (PATRON_LECTURAS.test(ruta) || parametros.some((x) => PATRON_LECTURAS.test(x))) return "abortar";
+  if (PATRON_REGISTRO_DATOS_CONTACTO.test(ruta) || parametros.some((x) => PATRON_REGISTRO_DATOS_CONTACTO.test(x))) {
+    return "abortar";
+  }
+  const envio = PATRON_ENVIO_DATOS_CONTACTO.test(ruta) || parametros.some((x) => PATRON_ENVIO_DATOS_CONTACTO.test(x));
+  if (envio && !METODOS_LECTURA.includes(p.metodo.toUpperCase())) return "abortar";
   return "continuar";
 }
 
@@ -160,22 +182,66 @@ export async function instalarBarreraNavegador(browser: Browser): Promise<void> 
 
 /**
  * Corre en cada documento antes que sus scripts (debe ser autocontenida). Ningún interceptor de red ve los prefetch de
- * las speculation rules, así que se impide que se declaren: todo `<script>` cuyo `type` sea `speculationrules` pasa a un
- * tipo inerte, por cualquier vía (propiedad, atributo, `Attr`, fragmento, `document.write` o el parser).
+ * las speculation rules (T9 ronda 2: tampoco `Network.setBlockedURLs`, `Page.setPrerenderingAllowed`, CSP ni
+ * `--disable-features`/`--disable-blink-features` en Chromium 1243), así que se impide que se declaren:
+ *  - todo `<script>` cuyo `type` sea `speculationrules` pasa a un tipo inerte, por cualquier vía conocida (propiedad,
+ *    atributo, `Attr`, `setAttributeNode`, fragmento o `document.write`, aun en trozos);
+ *  - respaldo genérico (R2-1): un `MutationObserver` saca del documento todo `<script>` de especulación que aparezca,
+ *    venga de donde venga (otro realm, `cloneNode`, el parser). Blink registra las reglas al insertar el script pero
+ *    actualiza los candidatos en una microtarea posterior al aviso del observador, así que al quitarlo antes no sale
+ *    ningún prefetch.
+ * Las comprobaciones de tipo no usan `instanceof` (falla entre realms): leen los getters nativos capturados al inicio.
  */
 function neutralizarEspeculacion(d: { tipo: string; inerte: string }): void {
   try {
-    const prohibido = (v: unknown): boolean => String(v).trim().toLowerCase() === d.tipo;
+    const prohibido = (v: unknown): boolean => String(v).replace(/\s+/g, "").toLowerCase() === d.tipo;
     const esType = (n: unknown): boolean => String(n).toLowerCase().split(":").pop() === "type";
-    const Ep = Element.prototype;
-    const setAttr = Ep.setAttribute;
-    const neutralizar = (raiz: Node): void => {
-      const scripts: Element[] = [];
-      if (raiz instanceof HTMLScriptElement) scripts.push(raiz);
-      if (raiz instanceof Element || raiz instanceof Document || raiz instanceof DocumentFragment) {
-        scripts.push(...Array.from(raiz.querySelectorAll("script")));
+    const getter = (proto: object, prop: string): ((this: unknown) => unknown) | undefined =>
+      Object.getOwnPropertyDescriptor(proto, prop)?.get as ((this: unknown) => unknown) | undefined;
+    const leer = (g: ((this: unknown) => unknown) | undefined, o: unknown): unknown => {
+      try {
+        return g === undefined ? undefined : g.call(o);
+      } catch {
+        return undefined;
       }
-      for (const s of scripts) if (prohibido(s.getAttribute("type") ?? "")) setAttr.call(s, "type", d.inerte);
+    };
+    const Ep = Element.prototype;
+    const gNombreLocal = getter(Ep, "localName");
+    const gNombreAttr = getter(Attr.prototype, "name");
+    const gTipoNodo = getter(Node.prototype, "nodeType");
+    const gConectado = getter(Node.prototype, "isConnected");
+    const setAttr = Ep.setAttribute;
+    const getAttr = Ep.getAttribute;
+    const quitar = Ep.remove;
+    const qsaElemento = Ep.querySelectorAll;
+    const qsaDocumento = Document.prototype.querySelectorAll;
+    const qsaFragmento = DocumentFragment.prototype.querySelectorAll;
+    /** `<script>` de cualquier realm (sin `instanceof`). */
+    const esScript = (el: unknown): boolean => leer(gNombreLocal, el) === "script";
+    /** Nombre de un `Attr` de cualquier realm, o null si no es un `Attr`. */
+    const nombreAttr = (a: unknown): string | null => {
+      const n = leer(gNombreAttr, a);
+      return typeof n === "string" ? n : null;
+    };
+    const anular = (s: Element): void => {
+      try {
+        if (!prohibido(getAttr.call(s, "type") ?? "")) return;
+        setAttr.call(s, "type", d.inerte);
+        if (leer(gConectado, s) === true) quitar.call(s);
+      } catch {
+        // sigue con el resto
+      }
+    };
+    const neutralizar = (raiz: unknown): void => {
+      const tipo = leer(gTipoNodo, raiz);
+      if (esScript(raiz)) anular(raiz as Element);
+      const qsa = tipo === 1 ? qsaElemento : tipo === 9 ? qsaDocumento : tipo === 11 ? qsaFragmento : undefined;
+      if (qsa === undefined) return;
+      try {
+        for (const s of Array.from(qsa.call(raiz as Element, "script"))) anular(s);
+      } catch {
+        // nodo de otro tipo
+      }
     };
     const envolverSetter = <T extends object>(proto: T, prop: string, filtro: (el: unknown, v: unknown) => unknown): void => {
       const desc = Object.getOwnPropertyDescriptor(proto, prop);
@@ -189,17 +255,32 @@ function neutralizarEspeculacion(d: { tipo: string; inerte: string }): void {
       });
     };
     envolverSetter(HTMLScriptElement.prototype, "type", (_el, v) => (prohibido(v) ? d.inerte : v));
-    const deAttr = (el: unknown, v: unknown): unknown => (el instanceof Attr && esType(el.name) && prohibido(v) ? d.inerte : v);
+    const deAttr = (el: unknown, v: unknown): unknown => {
+      const n = nombreAttr(el);
+      return n !== null && esType(n) && prohibido(v) ? d.inerte : v;
+    };
     envolverSetter(Attr.prototype, "value", deAttr);
     envolverSetter(Node.prototype, "nodeValue", deAttr);
     envolverSetter(Node.prototype, "textContent", deAttr);
+    const filtrarValor = (el: unknown, n: unknown, v: unknown): unknown => (esScript(el) && esType(n) && prohibido(v) ? d.inerte : v);
     Ep.setAttribute = function (this: Element, n: string, v: string): void {
-      setAttr.call(this, n, this instanceof HTMLScriptElement && esType(n) && prohibido(v) ? d.inerte : v);
+      setAttr.call(this, n, filtrarValor(this, n, v) as string);
     };
     const setAttrNS = Ep.setAttributeNS;
     Ep.setAttributeNS = function (this: Element, ns: string | null, n: string, v: string): void {
-      setAttrNS.call(this, ns, n, this instanceof HTMLScriptElement && esType(n) && prohibido(v) ? d.inerte : v);
+      setAttrNS.call(this, ns, n, filtrarValor(this, n, v) as string);
     };
+    // R2-1: un `Attr` de otro elemento (o clonado) trae su valor sin pasar por ningún setter.
+    const gValorAttr = getter(Attr.prototype, "value");
+    const sValorAttr = Object.getOwnPropertyDescriptor(Attr.prototype, "value")?.set;
+    for (const metodo of ["setAttributeNode", "setAttributeNodeNS"] as const) {
+      const original = Ep[metodo];
+      Ep[metodo] = function (this: Element, a: Attr): Attr | null {
+        const n = nombreAttr(a);
+        if (n !== null && esScript(this) && esType(n) && prohibido(leer(gValorAttr, a))) sValorAttr?.call(a, d.inerte);
+        return original.call(this, a);
+      };
+    }
     const soporta = HTMLScriptElement.supports.bind(HTMLScriptElement);
     HTMLScriptElement.supports = (t: string): boolean => !prohibido(t) && soporta(t);
     const fragmento = Range.prototype.createContextualFragment;
@@ -213,15 +294,24 @@ function neutralizarEspeculacion(d: { tipo: string; inerte: string }): void {
       t.innerHTML = html;
       return [html, t.value].some((x) => x.toLowerCase().replace(/\s+/g, "").includes(d.tipo));
     };
+    // R2-1: `document.write` en trozos. Se mira lo escrito desde el último `open` (con tope), no cada llamada sola.
+    const MAX_ESCRITO = 65_536;
+    const escritos = new WeakMap<Document, string>();
+    const abrir = Document.prototype.open;
+    Document.prototype.open = function (this: Document, ...a: unknown[]): Document {
+      escritos.delete(this);
+      return (abrir as (...x: unknown[]) => Document).apply(this, a);
+    } as typeof Document.prototype.open;
     for (const metodo of ["write", "writeln"] as const) {
       const original = Document.prototype[metodo];
       Document.prototype[metodo] = function (this: Document, ...partes: string[]): void {
-        if (declara(partes.join(""))) return;
+        const acumulado = `${escritos.get(this) ?? ""}${partes.join("")}`.slice(-MAX_ESCRITO);
+        escritos.set(this, acumulado);
+        if (declara(acumulado)) return;
         original.apply(this, partes);
       };
     }
-    // Respaldo para el HTML que trae el servidor: el parser hace un punto de control de microtareas antes de preparar
-    // cada `<script>`, y ahí el observador ya lo neutralizó.
+    // Respaldo genérico: cualquier `<script>` de especulación que llegue al documento (o se re-tipe) sale de él.
     new MutationObserver((registros) => {
       for (const r of registros) {
         if (r.type === "attributes") neutralizar(r.target);
