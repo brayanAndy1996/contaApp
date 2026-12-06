@@ -13,7 +13,7 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | T7 | Ronda adversarial (2.ª solo con hallazgos media/alta) | adversario | opus | T5 | — | ✓ | [x] |
 | T8 | Corregir hallazgos | backend | opus | T7 | — | — | [x] |
 | T8b | Diálogo «Editar datos para SUNAT» en ventas | frontend | sonnet | contrato de T8 ∥ | — | — | [x] |
-| T8c | Corregir hallazgos de la ronda 2 | backend | opus | T7 r2 | — | — | [~] |
+| T8c | Corregir hallazgos de la ronda 2 | backend | opus | T7 r2 | — | — | [x] |
 | T9 | Generador sintético para el PVSIRE | backend | sonnet | T8 | — | — | [ ] |
 | T10 | Validar en el PVSIRE (manual) | usuario | — | T9 | — | — | [ ] |
 | T11 | Ajustar según el PVSIRE y pasar a oficial | backend | opus | T10 | — | — | [ ] |

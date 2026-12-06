@@ -84,7 +84,7 @@
 - El diálogo y el alta de ventas validan con `ventaDatosSunatSchema`/`ventaAgregarSchema` de shared (sin esquema local); nombre recortado, solo espacios o `|`, `/`, `\` → error junto al campo y no se envía. Prueba nueva del 403 `periodo_revisado`. Frontend 2203/2203, `tsc` y lint limpios.
 
 ## T7 · ronda 2
-- 63 pruebas (11 en rojo): `packages/domain/src/archivos/huella-entorno-043-r2.adv.spec.ts`, `tests/aislamiento/datos-sunat-043-r2.adv.spec.ts`, `apps/backend/src/modules/ventas/datos-sunat-043-r2.adv.int.spec.ts`, `apps/worker/src/trabajos/procesadores/completar-datos-043-r2.adv.int.spec.ts`.
+- 58 pruebas (16 + 31 + 9 + 2; el informe decía 63) (11 en rojo): `packages/domain/src/archivos/huella-entorno-043-r2.adv.spec.ts`, `tests/aislamiento/datos-sunat-043-r2.adv.spec.ts`, `apps/backend/src/modules/ventas/datos-sunat-043-r2.adv.int.spec.ts`, `apps/worker/src/trabajos/procesadores/completar-datos-043-r2.adv.int.spec.ts`.
 - Hallazgos:
   - **H-043-R2-1 · media** · `apps/backend/src/modules/ventas/ventas.service.ts:353-358` + `packages/db/src/datos-oficiales.ts:127-130`: editar solo el nombre de una venta con modificado parcial reescribe el modificado con `""` (`?? null` no convierte «» en NULL): 500 si falta la fecha (`""::date`), o tipo/serie/número pasan de NULL a «» y la re-descarga ya no los completa. Corrección: usar la regla `aNulo` («» → NULL).
   - **H-043-R2-2 · baja** · `packages/domain/src/archivos/entorno.ts:6`: `NODE_ENV` mal escrito (« production », «PRODUCTION», «prod», espacios) permite el candidato. Corrección: lista permitida exacta `development`/`test`.
@@ -92,3 +92,8 @@
   - **H-043-R2-4 · baja (decisión de producto)** · mismo `igualesDe`: apariciones con nombres distintos → se guarda el primero en silencio.
 - Sin defecto: trigger `venta_inmutable` (otras columnas, UPDATE vacío, worker solo NULL → valor, RLS, superusuario, columna futura, `DISABLE TRIGGER`, `session_replication_role`, purgador); `completar_datos_compras` (SECURITY DEFINER con `search_path` fijo, EXECUTE solo worker, otro estudio, versión vigente, descartadas, sin pisar, sin mezclar modificado); ruta de ventas (claves extra, `__proto__`, reenvío idempotente); carrera edición/generación serializada por advisory + `resumen_cambiado` (revisada en código); huella `h2` sin colisiones.
 - Observaciones: `completar_datos_compras` con clave repetida elegiría de forma no determinista (hoy el worker deduplica antes); un dato borrado a propósito con `null` vuelve en la siguiente re-descarga (conforme a R-8 tal como está escrita).
+
+## T8c
+- Commit 92528e9. H-043-R2-1: `editarDatosSunat` arma columnas con `columnasDeVenta` («» → NULL); compras no tenía el patrón. H-043-R2-2: `permiteProvisional` solo con `development`/`test` exactos. H-043-R2-3/4: `igualesDe` agrupa por clave y `fusionarDatosOficiales` toma el primer valor no vacío; valores distintos → no se completa; modificado como bloque; una fila por clave hacia `completar_datos_compras`.
+- Ronda 2 en verde (58). domain 4518, db 2688, backend int ventas+compras 1516, worker int 760, aislamiento 4817 (fallan las 2 conocidas). `tsc` y lint limpios.
+- Prueba existente cambiada: `packages/domain/src/archivos/entorno.spec.ts` (012b) esperaba `true` con `staging` y `local`; R-9 lo invierte. Un despliegue con otro `NODE_ENV` ya no genera con formatos `oficial: false`.
