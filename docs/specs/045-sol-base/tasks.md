@@ -9,7 +9,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/045-sol-base` desde `main`. Requiere P-1 a P
 | T1 | Andamio de `packages/sunat-sol` (package.json, tsconfig, vitest, Playwright exacto) + Chromium en CI | devops | haiku | — | — | — | [x] |
 | T2 | SOL falso en `test/sol-falso/` con las formas del spike y contadores | tester | sonnet | T1 | ✓ | — | [ ] |
 | T3 | Pruebas de sesión, pantallas, guardas, errores, secretos y pool (rojo) | tester | sonnet | T2 | ✓ | — | [ ] |
-| T4 | Pruebas del worker: `SOL_PORTAL=playwright`, `no_disponible`, `WORKER_COLAS` (rojo) | tester | sonnet | T1 ∥ T3 | ✓ | — | [ ] |
+| T4 | Pruebas del worker: `SOL_PORTAL=playwright`, `no_disponible`, `WORKER_COLAS` (rojo) | tester | sonnet | T1 ∥ T3 | ✓ | — | [x] |
 | T5 | `selectores`, `guardas`, `pantallas`, `sesion`, `errores`, `navegador`, `PlaywrightSolAuth`, `no-disponible` | backend | opus | T3 | ✓ | — | [ ] |
 | T6 | Worker: adaptadores, `WORKER_COLAS`, cierre del pool | backend | sonnet | T4, T5 | ✓ | — | [ ] |
 | T7 | `sol.contrato.spec.ts` + modo `contrato` + `.env.example` + 03-arquitectura | tester | sonnet | T5 ∥ T6 | — | — | [ ] |
@@ -31,6 +31,10 @@ Paralelismo: T3 ∥ T4; T7 ∥ T6. Escalamientos: T6 a `opus` si falla 2 veces; 
 - **Contexto**: `spec.md` CA-2 a CA-8, `plan.md`, T2.
 - **Hacer**: un archivo por área (`sesion`, `pantallas`, `guardas`, `errores`, `secretos`, `navegador`); canarios de secretos como en 041 CA-12.
 - **Hecho cuando**: todas fallan por falta de implementación, no por error de la prueba.
+
+## T4 · Pruebas del worker (rojo) — hecha
+- **Archivos** (45 pruebas, 29 en rojo por falta de implementación y 16 verdes que fijan el comportamiento actual): `apps/worker/src/adaptadores/adaptadores-045.spec.ts` (18), `apps/worker/src/trabajos/iniciar-045.spec.ts` (25), `apps/worker/src/trabajos/trabajos.module-045.spec.ts` (2).
+- **Contratos que fijan para T6**: `Adaptadores.pool?` (el `PoolNavegador`, solo con `playwright`) → `TrabajosService` lo pasa como `DepsTrabajos.pool?: { cerrar() }` → `iniciarTrabajos.detener` lo cierra tras los trabajos en curso y con tope; `SolEmitidos` se elige en `iniciar.ts` (`deps.solEmitidos ?? según SOL_PORTAL`). `WORKER_COLAS` se lee de `process.env` en `iniciar.ts`: estricto (recorta espacios, minúsculas exactas, duplicados colapsados; vacío, en blanco o elemento vacío = error; nombre fuera de `config_sistema` = error) con `ConfiguracionAdaptadoresError` (`variable: "WORKER_COLAS"`, sin imprimir el valor) antes de crear workers.
 
 ## T5 · Implementación
 - **Contexto**: `plan.md` completo, `packages/sunat/src/{puertos,errores}.ts`, `tools/sol-spike/{config,lib}.mjs` (referencia, no se copia).
