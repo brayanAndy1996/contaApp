@@ -156,3 +156,9 @@ Con los dos libros en `válido` (el RCE en la variante que gane), T11 pasa los f
   - **8:** `.TXT` en mayúsculas.
   - **6** (boleta USD sin cliente) y **9** (valores reales del export): siguen sin confirmar. El 9 se confirma con la prueba de contrato de 041.
 - Límite: el PVSIRE valida la estructura sin conexión. Las validaciones que SUNAT hace al recibir el archivo (cruce con la propuesta y el CAR, estado de los comprobantes) se prueban recién en el piloto de 032 (P-4).
+
+## T11
+- Commit 6e2c79e. `FORMATO_OFICIAL_RCE` y `FORMATO_OFICIAL_RVIE` con `oficial: true`, versiones `anexo11-rs040-2022` y `anexo3-rs112-2021`, `car: "vacio"` y R-2 sin cambios. El generador sintético ya no pasa `permitirProvisional`. `generar-archivo.ts` y `previo.ts` siguen pasando `permiteProvisional(NODE_ENV)` (filtro general que protege al provisional).
+- Pruebas ajustadas: domain (`registro-oficial`, `oficial-rce`, `oficial-rve`, `archivo-vacio`, `registro`, `generar`, `prevalidacion/ventas-txt`), worker (`generar-archivo-oficial.int` +2 casos en producción, `generar-archivo.int`, `test/archivos.ts`), backend (`previo-oficial.int`). Adversariales: `oficial-043.adv` («no oficial no genera» con el provisional y con un oficial registrado `oficial: false`, más estricta), `huella-entorno-043-r2.adv` (solo texto), `ronda2b.adv` (superficie pública con `armarCar`/`emisorCar` de T9; ya fallaba). Aislamiento: `formato-oficial-repos.spec.ts` acotado al cliente de la prueba (colisión con datos de otras suites).
+- Suites en verde: domain 4519, sunat 1034, shared 4753, sire-archivo 462, worker int 87 + unit 37, backend int archivos 184 + compras/ventas 1516 + unit 331, aislamiento afectado 186. `tsc` y lint limpios.
+- Nota: solo datos de desarrollo y pruebas tienen `formato_version` con `-candidato`; producción nunca generó con el candidato.
