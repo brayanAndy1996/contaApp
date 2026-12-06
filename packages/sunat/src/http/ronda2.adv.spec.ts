@@ -305,6 +305,7 @@ describe("adv2 · varias partes y memoria", () => {
   });
 
   // CA-10 (decisión del usuario): tope de 64 MiB descomprimidos POR PARTE y 256 MiB ACUMULADOS en el periodo.
+  // Spec 043 (CA-12 b): `CAR SUNAT` ya se mapea (datosOficiales); el relleno va en `Detracción`, que sigue sin mapearse.
   // Relleno ASCII en una columna que no se mapea: en cada bloque de 16 KiB, 1 KiB hex aleatorio y el resto «A»
   // (razón ≈ 30:1, lejos de 200:1; cada ZIP de 60 MiB queda en ~2 MiB). Se arma una vez y se comparte entre partes.
   const relleno = (bytes: number): string => {
@@ -313,7 +314,7 @@ describe("adv2 · varias partes y memoria", () => {
     return b.toString("latin1");
   };
   const parteCon = (fila: number, r: string) =>
-    zipSync({ [TXT_C]: [conCelda(soloFilas(COMPRAS(), [fila]), 1, "CAR SUNAT", r), { level: 1 }] });
+    zipSync({ [TXT_C]: [conCelda(soloFilas(COMPRAS(), [fila]), 1, "Detracción", r), { level: 1 }] });
   const servirPartes = (partes: Uint8Array[]) => {
     const nombres = partes.map((_, i) => `p${i + 1}.zip`);
     guionarExportar();

@@ -72,6 +72,9 @@ function prepararFila(cruda: unknown): FilaPreparada<CompraNueva> {
       moneda: f.moneda,
       tipoCambio: tc,
       montos,
+      // Spec 043: CAR, vencimiento, DAM y documento modificado (ya validados) van solo a `datos`: `campos` (la comparación con lo
+      // guardado, D-18) no los mira, así que descargar de nuevo la misma propuesta no genera «distintas».
+      ...(f.datosOficiales === undefined ? {} : { datosOficiales: f.datosOficiales }),
     },
   };
 }

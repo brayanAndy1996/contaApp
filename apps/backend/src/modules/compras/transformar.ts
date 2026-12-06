@@ -5,6 +5,7 @@
 import type {
   CompraConXml,
   CompraLeida,
+  DatosOficialesDb,
   EvaluarCompra,
   HallazgoGuardadoCompra,
   MarcasProveedores,
@@ -24,7 +25,7 @@ import {
   type CodigoReglaMotor,
   type ContextoGastos,
 } from "@contapp/domain";
-import type { DatoSugerencia, DestinoCompra } from "@contapp/shared";
+import type { DatoSugerencia, DatosOficialesCompraEdicion, DestinoCompra } from "@contapp/shared";
 import { aEvaluable } from "./evaluable.js";
 
 /** La fila vigente en el dominio (`Money` en su moneda). */
@@ -33,6 +34,33 @@ export const montosDeDominio = (c: Pick<CompraLeida, "moneda" | "montos">): Mont
 
 /** Las 10 columnas y el total como cadenas, la forma de `packages/db`. */
 export const montosACadenas = (m: MontosComprobante): MontosCompra => ({ ...m.toJSON().columnas, total: m.total.toString() });
+
+/**
+ * Spec 043: una versión es una foto completa, así que toda acción arrastra los datos para SUNAT (CAR, vencimiento, DAM y documento
+ * modificado) de la versión vigente: una versión nueva nunca los pierde. Sin datos, la propiedad no existe (CA-12).
+ */
+const arrastrar = (actual: Pick<CompraLeida, "datosOficiales">): { datosOficiales?: DatosOficialesDb } =>
+  actual.datosOficiales === undefined ? {} : { datosOficiales: actual.datosOficiales };
+
+/**
+ * Mezcla por dato (edición): lo que viene cambia, lo que no viene queda y `null` borra ese dato; `modificado` se reemplaza entero (o
+ * `null` lo borra). El resultado vacío es «sin datos» (`undefined`), nunca `{}`.
+ */
+export function mezclarDatosOficiales(
+  actuales: DatosOficialesDb | undefined,
+  edicion: DatosOficialesCompraEdicion | undefined,
+): DatosOficialesDb | undefined {
+  if (edicion === undefined) return actuales;
+  const r: DatosOficialesDb = { ...actuales };
+  for (const k of ["car", "fechaVencimiento", "damAnio"] as const) {
+    const v = edicion[k];
+    if (v === null) delete r[k];
+    else if (v !== undefined) r[k] = v;
+  }
+  if (edicion.modificado === null) delete r.modificado;
+  else if (edicion.modificado !== undefined) r.modificado = { ...edicion.modificado };
+  return Object.keys(r).length === 0 ? undefined : r;
+}
 
 /** Un error de dinero del dominio (monto o destino que no vale) es una solicitud inválida, no un 500. */
 function conDinero(f: () => ResultadoTransformarCompra): ResultadoTransformarCompra {
@@ -48,24 +76,32 @@ export const transformarClasificar: TransformarCompra = (actual, parametros) =>
   conDinero(() => {
     const { destino } = parametros as { destino: DestinoCompra };
     const { montos } = cambiarDestino(montosDeDominio(actual), destino);
-    return { montos: montosACadenas(montos), excluida: actual.excluida, motivo: actual.motivo, clasificada: true };
+    return { montos: montosACadenas(montos), excluida: actual.excluida, motivo: actual.motivo, clasificada: true, ...arrastrar(actual) };
   });
 
 export const transformarEditar: TransformarCompra = (actual, parametros) =>
   conDinero(() => {
-    const { cambios } = parametros as { cambios: CambiosMontos };
+    // Spec 043: `cambios` son las columnas de monto; `datosOficiales` (mezcla por dato) va aparte y no pasa por el dominio de montos.
+    const { cambios, datosOficiales } = parametros as { cambios: CambiosMontos; datosOficiales?: DatosOficialesCompraEdicion };
     const { montos } = aplicarEdicion(montosDeDominio(actual), cambios);
-    return { montos: montosACadenas(montos), excluida: actual.excluida, motivo: actual.motivo, clasificada: actual.clasificada };
+    const datos = mezclarDatosOficiales(actual.datosOficiales, datosOficiales);
+    return {
+      montos: montosACadenas(montos),
+      excluida: actual.excluida,
+      motivo: actual.motivo,
+      clasificada: actual.clasificada,
+      ...(datos === undefined ? {} : { datosOficiales: datos }),
+    };
   });
 
 export const transformarExcluir: TransformarCompra = (actual, parametros) => {
   const { motivo } = parametros as { motivo?: string };
-  return { montos: actual.montos, excluida: true, motivo: motivo ?? null, clasificada: actual.clasificada };
+  return { montos: actual.montos, excluida: true, motivo: motivo ?? null, clasificada: actual.clasificada, ...arrastrar(actual) };
 };
 
 export const transformarRestaurar: TransformarCompra = (actual) =>
   actual.excluida
-    ? { montos: actual.montos, excluida: false, motivo: null, clasificada: actual.clasificada }
+    ? { montos: actual.montos, excluida: false, motivo: null, clasificada: actual.clasificada, ...arrastrar(actual) }
     : { rechazo: "no_excluida" };
 
 export interface ContextoSugerencia {
@@ -183,6 +219,7 @@ export function transformarSugerencia(ctx: ContextoSugerencia): TransformarCompr
       excluida: r.excluir ? true : actual.excluida,
       motivo: r.excluir ? null : actual.motivo,
       clasificada: actual.clasificada || r.clasifica,
+      ...arrastrar(actual),
     };
   };
 }

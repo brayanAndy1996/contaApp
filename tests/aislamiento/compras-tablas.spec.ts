@@ -188,6 +188,15 @@ describe("0032 y 0033 · columnas y tipos (D-1)", () => {
       "operacion_id",
       "usuario_id",
       "creada_en",
+      // Spec 043 (0100): datos del formato oficial.
+      "car",
+      "fecha_vencimiento",
+      "dam_anio",
+      "mod_fecha",
+      "mod_tipo",
+      "mod_serie",
+      "mod_numero",
+      "mod_dam",
     ],
     compra_operacion: [
       "id",

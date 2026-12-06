@@ -65,6 +65,18 @@ function registroDe(v: Map<string, unknown>): RegistroFormatos | undefined {
   return v.get("registro") as RegistroFormatos | undefined;
 }
 
+const SIN_OPERACIONES = "Sin operaciones: se enviará un archivo vacío";
+
+/**
+ * 043 (R-3, D-7): con un formato que permite el archivo vacío, un periodo sin filas generables (sin filas, o todas excluidas) no es un
+ * error: genera un TXT de 0 bytes y el previo lo advierte con este aviso, sin fila. Con el provisional lo sigue rechazando `prevalidar`.
+ */
+function avisoSinFilas(permiteVacio: boolean, estados: readonly { readonly estado: string }[]): AvisoArchivo[] {
+  return permiteVacio && estados.every((f) => f.estado === "excluida")
+    ? [Object.freeze({ codigo: "SIN_FILAS", filaId: null, explicacion: SIN_OPERACIONES })]
+    : [];
+}
+
 function prepararCompras(
   cabecera: CabeceraTxt,
   v: Map<string, unknown>,
@@ -76,7 +88,10 @@ function prepararCompras(
   const formato = seleccionarFormato(cabecera.libro, cabecera.periodo, registroDe(v));
   const { resultado } = prevalidarCopia(vigente, cabecera, formato, reglas === undefined ? null : (reglas as ContextoReglas));
   const resumen = resumirCopias(original, vigente);
-  const avisos = resultado.avisos.map((a): AvisoArchivo => Object.freeze({ codigo: a.codigo, filaId: a.filaId, explicacion: a.explicacion }));
+  const avisos = [
+    ...resultado.avisos.map((a): AvisoArchivo => Object.freeze({ codigo: a.codigo, filaId: a.filaId, explicacion: a.explicacion })),
+    ...avisoSinFilas(formato.permiteVacio, vigente),
+  ];
   return { resultado, resumen, avisos, canon: canonDeCopias(cabecera, resultado.formato, original, vigente) };
 }
 
@@ -90,7 +105,7 @@ function prepararVentas(
   const formato = seleccionarFormato(cabecera.libro, cabecera.periodo, registroDe(v));
   const { resultado } = prevalidarCopia(vigente, cabecera, formato, null);
   const resumen = resumirCopiasVentas(original, vigente);
-  const avisos = avisosDeSaltos(vigente, saltos);
+  const avisos = [...avisosDeSaltos(vigente, saltos), ...avisoSinFilas(formato.permiteVacio, vigente)];
   return { resultado, resumen, avisos, canon: canonDeCopias(cabecera, resultado.formato, original, vigente) };
 }
 

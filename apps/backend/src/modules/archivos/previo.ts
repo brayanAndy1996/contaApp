@@ -314,7 +314,14 @@ export async function calcularPrevio(
   const estado = await respuestaEstado(tx, periodoEstado);
   antes?.({ archivado: cliente.archivado, estado });
 
-  const cabecera: CabeceraTxt = { rucDeclarante: cliente.ruc, periodo: e.periodo, libro: e.libro };
+  // Spec 043: la razón social del cliente es la del declarante (campo 2 de los formatos oficiales); la misma cabecera que arma el
+  // worker, así la huella coincide y el formato oficial prevalida.
+  const cabecera: CabeceraTxt = {
+    rucDeclarante: cliente.ruc,
+    periodo: e.periodo,
+    libro: e.libro,
+    ...(cliente.razonSocial === "" ? {} : { razonSocialDeclarante: cliente.razonSocial }),
+  };
   const permitir = permiteProvisional(e.nodeEnv);
   let filas: Filas;
   try {

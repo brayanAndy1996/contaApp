@@ -55,6 +55,7 @@ import {
   type ContextoReglas,
   type FilaReemplazo,
   type FilaReemplazoVenta,
+  type RegistroFormatos,
   type ResumenCambios,
   type ResumenCambiosVentas,
 } from "@contapp/domain";
@@ -94,6 +95,11 @@ export interface DepsGenerarArchivo {
   ahora?: () => Date;
   /** Donde se registra (solo un código, nunca datos ni rutas) el borrado fallido de un ZIP huérfano. */
   logger?: LoggerTrabajos;
+  /**
+   * Registro de formatos (spec 043, D-1): por defecto `REGISTRO_FORMATOS` (los oficiales RCE y RVIE). Solo lo pasan las pruebas del
+   * formato provisional (`REGISTRO_PROVISIONAL`); producción no lo pasa y el oficial no candidato es el único que rige.
+   */
+  registro?: RegistroFormatos;
 }
 
 /** Forma del `resultado` del trabajo (D6): solo estos cinco campos. */
@@ -105,8 +111,9 @@ export interface ResultadoGenerarArchivo {
   provisional: boolean;
 }
 
-// El cliente sigue activo (no archivado) en el estudio de la transacción; RLS deja fuera a los de otro estudio.
-const SQL_CLIENTE_ACTIVO = "select archivado_at is null as activo from cliente where id = $1::uuid";
+// El cliente sigue activo (no archivado) en el estudio de la transacción; RLS deja fuera a los de otro estudio. Spec 043: también su razón
+// social, que es el campo 2 de las líneas de los formatos oficiales (la del declarante, no la de la contraparte).
+const SQL_CLIENTE_ACTIVO = "select archivado_at is null as activo, razon_social from cliente where id = $1::uuid";
 
 // La versión que creó este trabajo (`trabajo_id` es único por estudio; se filtra además por cliente, periodo y libro).
 const SQL_VERSION_DEL_TRABAJO = `select id from archivo_generado
@@ -171,6 +178,7 @@ async function prepararCompras(
   t: TrabajoEnCurso,
   cabecera: CabeceraTxt,
   permitirProvisional: boolean,
+  registro: RegistroFormatos | undefined,
 ): Promise<Preparado> {
   const filas = await leerFilasReemplazo(tx, t.clienteId, cabecera.periodo, compraLeidaAFila);
   const vigente = filas.vigente.map((f) => f.fila);
@@ -194,7 +202,15 @@ async function prepararCompras(
     gastos,
   };
   const preparado = prepararSinDesborde(
-    { libro: "compras", cabecera, original: filas.original.map((f) => f.fila), vigente, reglas, permitirProvisional },
+    {
+      libro: "compras",
+      cabecera,
+      original: filas.original.map((f) => f.fila),
+      vigente,
+      reglas,
+      permitirProvisional,
+      ...(registro === undefined ? {} : { registro }),
+    },
     fueraDeRango,
   );
   const avisosFilas = filas.vigente.filter((f) => f.fila.estado !== "excluida").flatMap((f) => f.avisos);
@@ -206,6 +222,7 @@ async function prepararVentas(
   t: TrabajoEnCurso,
   cabecera: CabeceraTxt,
   permitirProvisional: boolean,
+  registro: RegistroFormatos | undefined,
 ): Promise<Preparado> {
   const filas = await leerFilasReemplazoVentas(tx, t.clienteId, cabecera.periodo, (v) =>
     ventaAFila({ ...v, excluida: v.exclusion !== null }),
@@ -218,7 +235,15 @@ async function prepararVentas(
     comentario: j.comentario,
   }));
   const preparado = prepararSinDesborde(
-    { libro: "ventas", cabecera, original: filas.original, vigente: filas.vigente, saltos, permitirProvisional },
+    {
+      libro: "ventas",
+      cabecera,
+      original: filas.original,
+      vigente: filas.vigente,
+      saltos,
+      permitirProvisional,
+      ...(registro === undefined ? {} : { registro }),
+    },
     fueraDeRango,
   );
   return { preparado, vigente: filas.vigente, avisosFilas: [] };
@@ -301,7 +326,6 @@ export function generarArchivo(d: DepsGenerarArchivo): Procesador {
     const usuario = t.creadoPor;
     const nodeEnv = "nodeEnv" in d ? d.nodeEnv : process.env.NODE_ENV;
     const permitirProvisional = permiteProvisional(nodeEnv);
-    const cabecera: CabeceraTxt = { rucDeclarante: t.ruc, periodo, libro };
 
     let guardada: { id: string; ruta: string } | null = null;
     try {
@@ -312,8 +336,17 @@ export function generarArchivo(d: DepsGenerarArchivo): Procesador {
         if (entregada !== null) return resultadoDe(entregada, false);
 
         // (1) Cliente activo.
-        const cliente = await tx.query<{ activo: boolean }>(SQL_CLIENTE_ACTIVO, [t.clienteId]);
+        const cliente = await tx.query<{ activo: boolean; razon_social: string | null }>(SQL_CLIENTE_ACTIVO, [t.clienteId]);
         if (cliente.rows[0]?.activo !== true) throw new ErrorArchivo("cliente_archivado");
+        // Spec 043: la razón social del cliente es la del declarante (campo 2 del RCE y del RVIE); la misma cabecera que arma el previo del
+        // backend, así la huella coincide. Sin ella el formato oficial no prevalida (campo obligatorio).
+        const razonSocial = cliente.rows[0]?.razon_social;
+        const cabecera: CabeceraTxt = {
+          rucDeclarante: t.ruc,
+          periodo,
+          libro,
+          ...(typeof razonSocial === "string" && razonSocial !== "" ? { razonSocialDeclarante: razonSocial } : {}),
+        };
 
         // (2) Advisory del periodo y libro: serializa con descargas, escrituras de ventas y otros `archivo.generar`.
         await bloquearPeriodoLibro(tx, t.clienteId, periodo, libro);
@@ -340,8 +373,8 @@ export function generarArchivo(d: DepsGenerarArchivo): Procesador {
         // (4) Filas y el mismo armado del previo que el backend.
         const { preparado, vigente, avisosFilas } =
           libro === "compras"
-            ? await prepararCompras(tx, t, cabecera, permitirProvisional)
-            : await prepararVentas(tx, t, cabecera, permitirProvisional);
+            ? await prepararCompras(tx, t, cabecera, permitirProvisional, d.registro)
+            : await prepararVentas(tx, t, cabecera, permitirProvisional, d.registro);
 
         // (5) Formato (D2), huella (P-2; antes que la prevalidación, como el 409 antes del 422) y aptitud.
         if (!preparado.resultado.formato.oficial && !permitirProvisional) throw new ErrorArchivo("formato_no_oficial");
@@ -350,10 +383,11 @@ export function generarArchivo(d: DepsGenerarArchivo): Procesador {
         if (!preparado.generable) throw new ErrorArchivo(preparado.motivo ?? "prevalidacion_fallida");
 
         // (6) TXT. Si sale idéntico a la última versión (mismo formato), no hay versión nueva (P-5).
+        const opcionesTxt = { permitirProvisional, ...(d.registro === undefined ? {} : { registro: d.registro }) };
         const txt =
           libro === "compras"
-            ? generarTxt(vigente as readonly FilaReemplazo[], cabecera, { permitirProvisional })
-            : generarTxt(vigente as readonly FilaReemplazoVenta[], cabecera, { permitirProvisional });
+            ? generarTxt(vigente as readonly FilaReemplazo[], cabecera, opcionesTxt)
+            : generarTxt(vigente as readonly FilaReemplazoVenta[], cabecera, opcionesTxt);
         const sha256Txt = sha256Hex(txt.bytes);
         const ultima = await ultimaVersion(tx, t.clienteId, periodo, libro);
         if (

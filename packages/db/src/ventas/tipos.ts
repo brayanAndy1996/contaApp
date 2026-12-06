@@ -1,5 +1,6 @@
 // Tipos de los repositorios de ventas (spec 013). Los montos y el tipo de cambio son CADENAS decimales ("118.00", "3.456"),
 // nunca `number` (CLAUDE.md: Money/decimal.js y NUMERIC(14,2)); la fecha, "AAAA-MM-DD"; las marcas de tiempo, Date.
+import type { DatosOficialesDb } from "../datos-oficiales";
 
 export type MonedaVenta = "PEN" | "USD";
 export type OrigenVenta = "sire" | "manual";
@@ -23,6 +24,11 @@ export interface VentaNueva {
   icbper: string;
   otros: string;
   total: string;
+  /**
+   * Spec 043: datos para SUNAT de la venta (vencimiento, documento modificado sin `dam`, nombre del cliente). Ausente si no hay
+   * ninguno (nunca `{}`); en una lectura, la propiedad no existe si todas las columnas son NULL (CA-12).
+   */
+  datosOficiales?: DatosOficialesDb;
 }
 
 export type VentaFila = VentaNueva & {

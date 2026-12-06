@@ -163,6 +163,22 @@ describe("ventaAFila · mapeo", () => {
     expect(f.contraparte).toEqual({ tipo: "6", numero: "20700000011" });
   });
 
+  // Spec 043 (T5): el consumidor final guardado por 013 (`TIPO_DOC_AUSENTE` «0» con documento «-») va sin tipo; un «0» con documento
+  // real es el tipo «sin RUC» del catálogo 06 y se conserva.
+  it("043: tipo «0» con documento «-» (consumidor final de 013) va sin tipo; «0» con un documento real lo conserva", () => {
+    expect(ventaAFila(ventaLeida({ tipoDocContraparte: "0", docContraparte: "-" })).contraparte).toEqual({ numero: "-" });
+    expect(ventaAFila(ventaLeida({ tipoDocContraparte: "0", docContraparte: "ABC123" })).contraparte).toEqual({ tipo: "0", numero: "ABC123" });
+  });
+
+  it("043: los datos del formato oficial pasan tal cual a la fila, en compras y en ventas; sin ellos no hay propiedad", () => {
+    const datos = { fechaVencimiento: "2026-11-05", modificado: { fecha: "2026-10-01", tipo: "01", serie: "F001", numero: "9" } };
+    expect(ventaAFila({ ...ventaLeida(), datosOficiales: datos }).datosOficiales).toEqual(datos);
+    expect(ventaAFila(ventaLeida())).not.toHaveProperty("datosOficiales");
+    const compra = { car: "ABC123", damAnio: "2026" };
+    expect(compraLeidaAFila({ ...compraLeida(), datosOficiales: compra }).fila.datosOficiales).toEqual(compra);
+    expect(compraLeidaAFila(compraLeida()).fila).not.toHaveProperty("datosOficiales");
+  });
+
   it("una venta USD conserva el tipo de cambio y sus montos en USD; en PEN va null", () => {
     const usd = ventaAFila(ventaLeida({ moneda: "USD", tipoCambio: "3.300" }));
     expect(usd.tipoCambio).toBe("3.300");

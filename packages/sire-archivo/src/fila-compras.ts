@@ -3,6 +3,8 @@
 // la usan el persistidor de compras del worker (descarga e importación) y la vista previa de «Importar propuesta» del backend, así
 // una fila que el trabajo rechazaría sale como error en la vista previa. Puro: ni IO ni el contenido de la fila en un error.
 import { claveComprobante, Money, TipoCambio } from "@contapp/domain";
+import { validarDatosOficiales } from "./datos-oficiales.js";
+import type { DatosOficialesSire } from "./filas.js";
 
 /** Tipo de documento del proveedor cuando no se informa: RUC. */
 const TIPO_DOC_PROVEEDOR_AUSENTE = "6";
@@ -59,6 +61,11 @@ export interface FilaCompraSireValida {
   /** Tal como llegó (ya validado con `TipoCambio`); `null` en PEN o sin valor. La escala de la tabla la pone quien guarda. */
   tipoCambio: string | null;
   montos: Record<ColumnaMontoSire, string>;
+  /**
+   * Spec 043: CAR, vencimiento, DAM y documento modificado, validados y normalizados (CAR y serie del modificado en mayúsculas, el año
+   * de la DAM como texto). La propiedad no existe si la fila no trae ninguno (CA-12).
+   */
+  datosOficiales?: DatosOficialesSire;
 }
 
 /** Señal interna de fila ilegible: nunca sale de este módulo. */
@@ -148,7 +155,24 @@ function validar(cruda: unknown): FilaCompraSireValida {
   // excluyen; esta comprobación deja la garantía junto a la clave.
   if (clave.split("|").length !== 5) return ilegible();
 
-  return { clave, tipo, serie, numero, docTipo, docNumero, razonSocial: razonSocial(cruda), fecha, moneda, tipoCambio: tc, montos };
+  // Un dato para SUNAT ilegible vuelve ilegible la fila: la BD (CHECK de 0100) nunca ve un valor que tumbaría toda la descarga.
+  const datos = validarDatosOficiales("compras", leer(cruda, "datosOficiales"));
+  if (datos === null) return ilegible();
+
+  return {
+    clave,
+    tipo,
+    serie,
+    numero,
+    docTipo,
+    docNumero,
+    razonSocial: razonSocial(cruda),
+    fecha,
+    moneda,
+    tipoCambio: tc,
+    montos,
+    ...(datos === undefined ? {} : { datosOficiales: datos }),
+  };
 }
 
 /** La fila validada y normalizada, o `null` si es ilegible (sin decir qué campo ni repetir su valor). */

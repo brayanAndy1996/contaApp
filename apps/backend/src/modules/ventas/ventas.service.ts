@@ -300,6 +300,8 @@ export class VentasService {
           icbper: f.icbper,
           otros: f.otros,
           total: f.total,
+          // Spec 043: vencimiento, documento modificado y nombre del cliente (ya validados por `ventaAgregarSchema`).
+          ...(valor.data.datosOficiales === undefined ? {} : { datosOficiales: valor.data.datosOficiales }),
         });
       } catch (e) {
         if (e instanceof VentasRepoError && e.codigo === UNICA_VIOLADA) throw new VentasError("duplicado");

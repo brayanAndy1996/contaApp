@@ -18,8 +18,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 import type { ContappDb } from "@contapp/db";
-import { compraLeidaAFila, prepararArchivo, ventaAFila } from "@contapp/domain";
-import type { CompraLeidaPlana, VentaLeidaPlana } from "@contapp/domain";
+import { compraLeidaAFila, prepararArchivo, REGISTRO_FORMATOS, REGISTRO_PROVISIONAL, ventaAFila } from "@contapp/domain";
+import type { RegistroFormatos } from "@contapp/domain";
+import type { CompraLeidaPlana, DatosOficiales, VentaLeidaPlana } from "@contapp/domain";
 import type { Redis } from "ioredis";
 import type { ContextoProcesador } from "../src/trabajos/ejecutor.js";
 import { PERIODO, filaCompra, nuevaVersion, sembrarCompra } from "./compras.js";
@@ -28,7 +29,7 @@ import { limpiarVentas } from "./ventas.js";
 import { encolarYPublicar } from "./trabajos.js";
 import { sha256Hex } from "./xml.js";
 
-export { PERIODO, sha256Hex };
+export { PERIODO, sha256Hex, REGISTRO_FORMATOS, REGISTRO_PROVISIONAL };
 export { AlmacenEspia } from "./xml.js";
 
 export type Libro = "compras" | "ventas";
@@ -229,9 +230,13 @@ const COLUMNAS_MONTO_COMPRA = `v.bi_dg::text as bi_dg, v.igv_dg::text as igv_dg,
   v.igv_dgng::text as igv_dgng, v.bi_dng::text as bi_dng, v.igv_dng::text as igv_dng, v.no_gravado::text as no_gravado,
   v.isc::text as isc, v.icbper::text as icbper, v.otros_tributos::text as otros_tributos, v.total::text as total`;
 
+// Spec 043: los 8 datos del formato oficial de la versión (CAR, vencimiento, DAM y documento modificado), como los lee `packages/db`.
+const COLUMNAS_DATOS_COMPRA = `v.car, v.fecha_vencimiento::text as fecha_vencimiento, v.dam_anio::text as dam_anio,
+  v.mod_fecha::text as mod_fecha, rtrim(v.mod_tipo) as mod_tipo, v.mod_serie, v.mod_numero, rtrim(v.mod_dam) as mod_dam`;
+
 const SELECT_COMPRA = `select c.id, c.origen, c.tipo_doc, c.serie, c.numero, c.doc_tipo, c.doc_numero, c.razon_social,
             c.fecha::text as fecha, c.moneda, c.tipo_cambio::text as tipo_cambio, v.n::int as version, v.excluida,
-            ${COLUMNAS_MONTO_COMPRA}`;
+            ${COLUMNAS_MONTO_COMPRA}, ${COLUMNAS_DATOS_COMPRA}`;
 const SQL_COMPRAS: Record<"original" | "vigente", string> = {
   original: `${SELECT_COMPRA}
        from compra c join compra_version v on v.compra_id = c.id and v.n = 1
@@ -242,6 +247,33 @@ const SQL_COMPRAS: Record<"original" | "vigente", string> = {
       where c.cliente_id = $1 and c.periodo = $2 and c.descartada_en is null
       order by c.clave, c.id`,
 };
+
+type FilaSql = Record<string, string | number | boolean | null>;
+
+/** `{ datosOficiales }` si alguna columna de los datos del formato oficial trae valor; `{}` si todas son NULL (como lee `packages/db`). */
+function datosDeFila(f: FilaSql, conCompras: boolean): { datosOficiales?: DatosOficiales } {
+  const t = (k: string): string | undefined => (f[k] === null || f[k] === undefined ? undefined : String(f[k]));
+  const hayMod = ["mod_fecha", "mod_tipo", "mod_serie", "mod_numero", ...(conCompras ? ["mod_dam"] : [])].some((k) => t(k) !== undefined);
+  const dam = conCompras ? t("mod_dam") : undefined;
+  const d: DatosOficiales = {
+    ...(conCompras && t("car") !== undefined ? { car: t("car")! } : {}),
+    ...(t("fecha_vencimiento") === undefined ? {} : { fechaVencimiento: t("fecha_vencimiento")! }),
+    ...(conCompras && t("dam_anio") !== undefined ? { damAnio: t("dam_anio")! } : {}),
+    ...(hayMod
+      ? {
+          modificado: {
+            fecha: t("mod_fecha") ?? "",
+            tipo: t("mod_tipo") ?? "",
+            serie: t("mod_serie") ?? "",
+            numero: t("mod_numero") ?? "",
+            ...(dam === undefined ? {} : { dam }),
+          },
+        }
+      : {}),
+    ...(!conCompras && t("nombre_contraparte") !== undefined ? { nombreContraparte: t("nombre_contraparte")! } : {}),
+  };
+  return Object.keys(d).length === 0 ? {} : { datosOficiales: d };
+}
 
 export async function comprasPlanas(
   admin: ContappDb,
@@ -277,13 +309,16 @@ export async function comprasPlanas(
       otrosTributos: f.otros_tributos as string,
       total: f.total as string,
     },
+    ...datosDeFila(f, true),
   }));
 }
 
 const SELECT_VENTA = `select v.id, v.origen, v.tipo, v.serie, v.numero, v.fecha::text as fecha, v.tipo_doc_contraparte,
             v.doc_contraparte, v.moneda, v.tipo_cambio::text as tipo_cambio, v.base_gravada::text as base_gravada,
             v.igv::text as igv, v.exonerada::text as exonerada, v.inafecta::text as inafecta, v.isc::text as isc,
-            v.icbper::text as icbper, v.otros::text as otros, v.total::text as total`;
+            v.icbper::text as icbper, v.otros::text as otros, v.total::text as total,
+            v.fecha_vencimiento::text as fecha_vencimiento, v.mod_fecha::text as mod_fecha, rtrim(v.mod_tipo) as mod_tipo, v.mod_serie,
+            v.mod_numero, v.nombre_contraparte`;
 const SQL_VENTAS: Record<"original" | "vigente", string> = {
   original: `${SELECT_VENTA}, false as excluida
        from venta v
@@ -322,6 +357,7 @@ export async function ventasPlanas(
     otros: f.otros as string,
     total: f.total as string,
     excluida: f.excluida as boolean,
+    ...datosDeFila(f, false),
   }));
 }
 
@@ -331,8 +367,21 @@ export async function previoDe(
   m: Pick<MundoVentas, "c">,
   libro: Libro,
   periodo = PERIODO,
+  // Spec 043 (D-1, CA-12 a): estas pruebas son las de 012b con el formato provisional, así que solo cambian de registro: el previo se
+  // arma con REGISTRO_PROVISIONAL y el procesador recibe el mismo (`generarArchivo({ registro })`). Las del oficial usan el suyo.
+  registro: RegistroFormatos = REGISTRO_PROVISIONAL,
 ) {
-  const cabecera = { rucDeclarante: m.c.ruc, periodo, libro } as const;
+  // Spec 043: la cabecera lleva la razón social del cliente, como la del worker y la del previo del backend (misma huella).
+  const razon = (await admin.pool.query("select razon_social from cliente where id = $1", [m.c.id])).rows[0]?.razon_social as
+    | string
+    | null
+    | undefined;
+  const cabecera = {
+    rucDeclarante: m.c.ruc,
+    periodo,
+    libro,
+    ...(typeof razon === "string" && razon !== "" ? { razonSocialDeclarante: razon } : {}),
+  } as const;
   const preparado =
     libro === "compras"
       ? prepararArchivo({
@@ -341,6 +390,7 @@ export async function previoDe(
           original: (await comprasPlanas(admin, m.c.id, periodo, false)).map((c) => compraLeidaAFila(c).fila),
           vigente: (await comprasPlanas(admin, m.c.id, periodo, true)).map((c) => compraLeidaAFila(c).fila),
           permitirProvisional: true,
+          registro,
         })
       : prepararArchivo({
           libro: "ventas",
@@ -348,6 +398,7 @@ export async function previoDe(
           original: (await ventasPlanas(admin, m.c.id, periodo, false)).map(ventaAFila),
           vigente: (await ventasPlanas(admin, m.c.id, periodo, true)).map(ventaAFila),
           permitirProvisional: true,
+          registro,
         });
   return { ...preparado, huella: sha256Hex(preparado.canon) };
 }
@@ -358,8 +409,9 @@ export async function huellaDe(
   m: Pick<MundoVentas, "c">,
   libro: Libro,
   periodo = PERIODO,
+  registro: RegistroFormatos = REGISTRO_PROVISIONAL,
 ): Promise<string> {
-  return (await previoDe(admin, m, libro, periodo)).huella;
+  return (await previoDe(admin, m, libro, periodo, registro)).huella;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

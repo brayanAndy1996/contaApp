@@ -98,6 +98,8 @@ interface FilaEvaluada {
   fila?: FilaVentaValida;
   /** D22: avisos que no bloquean, en orden fijo; vacío en una fila con error (no se evalúa). */
   advertencias: MotivoAdvertenciaVenta[];
+  /** Spec 043: datos para SUNAT que trae la fila del archivo real (ya validados por el mapeo); solo en una fila válida. */
+  datosOficiales?: FilaVentaSire["datosOficiales"];
 }
 
 /** D22: `descuadre` si el total no cuadra y `tipo_cambio_requerido` si es USD sin tipo de cambio (orden fijo). */
@@ -109,7 +111,7 @@ function advertenciasDe(fila: FilaVentaValida, cuadra: boolean): MotivoAdvertenc
 }
 
 /** Evalúa una fila del archivo: una celda peligrosa la descarta sin más; si no, la juzga `validarFilaVenta` (dominio). */
-function evaluar(f: FilaTabla<string>): FilaEvaluada {
+function evaluar(f: FilaTabla<string>, datosOficiales?: FilaVentaSire["datosOficiales"]): FilaEvaluada {
   if (f.formulas.length > 0 || Object.values(f.valores).some(esPeligrosa)) {
     return { n: f.n, motivos: ["celda_peligrosa"], advertencias: [] };
   }
@@ -122,7 +124,13 @@ function evaluar(f: FilaTabla<string>): FilaEvaluada {
   if (cruda["serie"] !== undefined) cruda["serie"] = cruda["serie"].toUpperCase();
   const r = validarFilaVenta(cruda);
   return r.ok
-    ? { n: f.n, motivos: [], fila: r.fila, advertencias: advertenciasDe(r.fila, r.cuadra) }
+    ? {
+        n: f.n,
+        motivos: [],
+        fila: r.fila,
+        advertencias: advertenciasDe(r.fila, r.cuadra),
+        ...(datosOficiales === undefined ? {} : { datosOficiales }),
+      }
     : { n: f.n, motivos: motivosDe(r.errores), advertencias: [] };
 }
 
@@ -188,7 +196,7 @@ function leerArchivoReal(cuerpo: Uint8Array, esperado: { ruc: string; periodo: s
     // Lo mismo que la importación de compras (R-1, R-3): ZIP con tope descomprimido de 16 MiB, otra codificación rechazada y tope de
     // filas y celdas sobre los bytes, todo en `txtParaImportar` de `sire-archivo`.
     const txt = txtParaImportar(cuerpo, LIMITES_VENTAS.maxFilas);
-    return mapearVentas(leerTxt(txt), esperado).map((f, i) => evaluar(aFilaTabla(f, i + 2)));
+    return mapearVentas(leerTxt(txt), esperado).map((f, i) => evaluar(aFilaTabla(f, i + 2), f.datosOficiales));
   } catch (e) {
     if (e instanceof ErrorArchivoDemasiadoGrande) throw new VentasError("propuesta_demasiado_grande");
     if (e instanceof ErrorDatosSire || e instanceof ErrorPortalSire) throw errorDeSire(e);
@@ -201,7 +209,7 @@ function leerArchivoProvisional(cuerpo: unknown): FilaEvaluada[] {
   if (!(cuerpo instanceof Uint8Array)) throw new VentasError("archivo_invalido");
   try {
     const filas = esZip(cuerpo) ? leerXlsxTabla(cuerpo, PERFIL_VENTAS) : leerCsvTabla(cuerpo, PERFIL_VENTAS);
-    return filas.map(evaluar);
+    return filas.map((f) => evaluar(f));
   } catch (e) {
     if (e instanceof ErrorArchivo) throw errorDeArchivo(e);
     throw e;
@@ -302,7 +310,12 @@ export class ImportarPropuestaService {
     const filas = evaluadas.map((e) => {
       const f = e.fila as FilaVentaValida;
       return {
-        ...prepararFilaVenta(f, claveNormalizada(f.tipo, f.serie, f.numero)),
+        // Spec 043: el nombre del cliente, el vencimiento y el documento modificado del archivo real van solo a `datos`; la
+        // comparación con lo guardado (D16) y el hash del contenido no los miran.
+        ...prepararFilaVenta(
+          e.datosOficiales === undefined ? f : { ...f, datosOficiales: e.datosOficiales },
+          claveNormalizada(f.tipo, f.serie, f.numero),
+        ),
         tipo: f.tipo,
         serie: f.serie,
         numero: f.numero,

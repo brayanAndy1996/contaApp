@@ -11,6 +11,7 @@ import {
   numeric,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
@@ -128,6 +129,18 @@ export const compraVersion = pgTable(
     operacionId: uuid("operacion_id"),
     usuarioId: uuid("usuario_id"),
     creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+    // Spec 043 (0100_formato_oficial): datos del formato oficial de importación RCE (Anexo 11). Todos opcionales (NULL: la versión
+    // no los trae) y parte de la «foto» de la versión: cambian con una versión nueva, como los montos.
+    car: varchar("car", { length: 27 }),
+    fechaVencimiento: date("fecha_vencimiento", { mode: "string" }),
+    // Año de la DAM o DSI (> 1981); se lee y se escribe como texto en todas las capas.
+    damAnio: smallint("dam_anio"),
+    // Documento que modifica una NC o ND.
+    modFecha: date("mod_fecha", { mode: "string" }),
+    modTipo: char("mod_tipo", { length: 2 }),
+    modSerie: varchar("mod_serie", { length: 20 }),
+    modNumero: varchar("mod_numero", { length: 20 }),
+    modDam: char("mod_dam", { length: 3 }),
   },
   (t) => [
     unique("compra_version_compra_n_unique").on(t.tenantId, t.compraId, t.n),
@@ -153,6 +166,8 @@ export const compraVersion = pgTable(
       .on(t.tenantId, t.operacionId)
       .where(sql`${t.operacionId} is not null`),
     check("compra_version_n_positivo", sql`${t.n} >= 1`),
+    check("compra_version_car_formato", sql`${t.car} IS NULL OR ${t.car} ~ '^[0-9A-Z]{1,27}$'`),
+    check("compra_version_dam_anio_valido", sql`${t.damAnio} IS NULL OR ${t.damAnio} > 1981`),
   ],
 );
 

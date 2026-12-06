@@ -4,6 +4,7 @@ import type { Moneda } from "../dinero/index";
 import type { CabeceraTxt } from "../formatos/tipos";
 import type { RegistroFormatos } from "../formatos/registro";
 import type {
+  DatosOficiales,
   FilaReemplazo,
   FilaReemplazoVenta,
   ResultadoPrevalidacion,
@@ -13,7 +14,7 @@ import type {
 import type { ContextoReglas } from "../reglas/index";
 import type { Entero } from "../texto/entero";
 
-export type CodigoAvisoArchivo = "R-ISC" | "R-NEW" | "R-GP" | "SALTO_CORRELATIVIDAD" | "RAZON_SOCIAL_RECORTADA";
+export type CodigoAvisoArchivo = "R-ISC" | "R-NEW" | "R-GP" | "SALTO_CORRELATIVIDAD" | "RAZON_SOCIAL_RECORTADA" | "SIN_FILAS";
 
 /** Aviso del previo: nunca bloquea y no entra en la huella. `filaId` es `null` en un salto de correlatividad. */
 export interface AvisoArchivo {
@@ -82,6 +83,8 @@ export interface CompraLeidaPlana {
   readonly version: Entero;
   readonly excluida: boolean;
   readonly montos: Readonly<Record<string, string>>;
+  /** Datos del formato oficial de la versión (043); ausente si la compra no trae ninguno. */
+  readonly datosOficiales?: DatosOficiales;
 }
 
 /** Lo que `packages/db` entrega de cada venta, con `excluida` = tiene una exclusión vigente. */
@@ -107,4 +110,6 @@ export interface VentaLeidaPlana {
   readonly otros: string;
   readonly total: string;
   readonly excluida: boolean;
+  /** Datos del formato oficial de la venta (043); ausente si no trae ninguno. */
+  readonly datosOficiales?: DatosOficiales;
 }

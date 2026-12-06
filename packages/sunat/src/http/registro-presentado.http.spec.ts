@@ -668,7 +668,8 @@ describe("HttpSireApiClient · registro presentado (CA-11, CA-13, P-3)", () => {
       const parteGrande = (fila: number, nombre: string): ParteFalsa => {
         const [cab, ...filas] = lineasDe(REGISTRO);
         const celdas = filas[fila]!.split("|");
-        celdas[3] = grande; // «CAR SUNAT»: no se mapea
+        // Spec 043 (CA-12 b): `CAR SUNAT` ya se mapea (datosOficiales); el relleno va en «Detracción», que no se mapea.
+        celdas[cab.split("|").indexOf("Detracción")] = grande;
         const contenido = new Uint8Array(Buffer.from(`${cab}\n${celdas.join("|")}\n`, "utf8"));
         return { nombre, zip: zipRegistroReal("parte", contenido) };
       };

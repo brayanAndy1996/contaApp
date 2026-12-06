@@ -21,7 +21,8 @@ import { mapearVentas } from "./mapeo-ventas.js";
 //    (mismas reglas que compras) -> `ErrorDatosSire("fila_invalida")`; se valida TODO antes de devolver filas.
 //  - P-2: exportación, descuentos, IVAP, rango final, `Valor FOB Embarcado` y `Valor OP Gratuitas` (también requeridas en el encabezado) con valor
 //    distinto de vacío/cero -> `ErrorDatosSire("columna_no_soportada")`; con formato de monto inválido -> `fila_invalida`.
-//    CAR, vencimiento, documento modificado y `CLU` se ignoran.
+//    CAR y `CLU` se ignoran. Spec 043 (CA-12 b): el vencimiento, el documento modificado y el nombre del cliente YA NO se ignoran: se
+//    leen (opcionales) en `datosOficiales`; su contrato está en `mapeo-oficial.spec.ts` y aquí solo se les agrega a las filas esperadas.
 const ESPERADO = { ruc: "20700000002", periodo: "202610" } as const;
 const BASE = fixture("ventas-propuesta-202610.txt");
 
@@ -47,7 +48,7 @@ function fila(p: Partial<FilaVentaSire> & Pick<FilaVentaSire, "serie" | "numero"
     ...p,
   };
 }
-const ESPERADAS: FilaVentaSire[] = [
+const ESPERADAS_SIN_DATOS: FilaVentaSire[] = [
   fila({ serie: "F001", numero: "10", tipoDocContraparte: "6", docContraparte: "20700000096", fechaEmision: "2026-10-02", baseGravada: "500.00", igv: "90.00", total: "590.00" }),
   fila({ serie: "F001", numero: "11", tipoDocContraparte: "6", docContraparte: "20700000045", fechaEmision: "2026-10-03", baseGravada: "1837.50", igv: "330.75", total: "2168.25" }),
   fila({ tipo: "03", serie: "B001", numero: "290", docContraparte: "-", fechaEmision: "2026-10-04", baseGravada: "100.00", igv: "18.00", total: "118.00" }),
@@ -57,6 +58,22 @@ const ESPERADAS: FilaVentaSire[] = [
   fila({ serie: "F001", numero: "12", tipoDocContraparte: "6", docContraparte: "20700000100", fechaEmision: "2026-10-12", exonerada: "150.00", total: "150.00" }),
   fila({ serie: "F001", numero: "13", tipoDocContraparte: "6", docContraparte: "20700000045", fechaEmision: "2026-10-13", inafecta: "80.00", total: "80.00" }),
 ];
+
+// Spec 043 (CA-12 b): los datos nuevos que trae el fixture (nombre del cliente de la columna 13 y documento modificado de la nota de
+// crédito; las boletas a consumidor final no traen nombre). Ningún valor ya comprobado cambia: solo se agrega `datosOficiales`.
+const DATOS_NUEVOS: (NonNullable<FilaVentaSire["datosOficiales"]> | undefined)[] = [
+  { nombreContraparte: "PRUEBA PROVEEDOR GENERICO S.A.C." },
+  { nombreContraparte: "PRUEBA PROVEEDOR MIXTO S.A.C." },
+  undefined,
+  undefined,
+  { nombreContraparte: "PRUEBA PROVEEDOR GENERICO S.A.C.", modificado: { fecha: "2026-10-05", tipo: "01", serie: "F001", numero: "10" } },
+  { nombreContraparte: "PRUEBA PROVEEDOR USD S.A.C." },
+  { nombreContraparte: "PRUEBA CONTRIBUYENTE HUANUCO S.A.C." },
+  { nombreContraparte: "PRUEBA PROVEEDOR MIXTO S.A.C." },
+];
+const conDatos = (filas: FilaVentaSire[], datos: typeof DATOS_NUEVOS): FilaVentaSire[] =>
+  filas.map((f, i) => (datos[i] === undefined ? f : { ...f, datosOficiales: datos[i]! }));
+const ESPERADAS: FilaVentaSire[] = conDatos(ESPERADAS_SIN_DATOS, DATOS_NUEVOS);
 
 describe("mapearVentas · fixture base con BOM (CA-4)", () => {
   it("las 8 filas esperadas, en orden: facturas, boletas, NC, USD, exonerada e inafecta", () => {
@@ -116,7 +133,14 @@ describe("mapearVentas · fixture base con BOM (CA-4)", () => {
 
   it("montos como cadenas: ningún `number`", () => {
     for (const f of mapear(BASE)) {
-      for (const [k, v] of Object.entries(f)) expect(typeof v, k).toBe("string");
+      for (const [k, v] of Object.entries(f)) {
+        // Spec 043: `datosOficiales` es un objeto de textos.
+        if (k === "datosOficiales") {
+          for (const [kd, vd] of Object.entries(v as object)) expect(["string", "object"], kd).toContain(typeof vd);
+          continue;
+        }
+        expect(typeof v, k).toBe("string");
+      }
     }
   });
 
@@ -183,7 +207,10 @@ describe("mapearVentas · encabezado por nombre (CA-5)", () => {
   });
 
   it("`Razon Social` (sin tilde) y `Apellidos Nombres/ Razón Social` no son requeridas: sin ellas el resultado es el mismo", () => {
-    expect(mapear(sinColumna(sinColumna(BASE, "Razon Social"), "Apellidos Nombres/ Razón Social"))).toEqual(ESPERADAS);
+    // Spec 043: `Apellidos Nombres/ Razón Social` es ahora el nombre del cliente (opcional): sin ella las filas no traen nombre, pero sí
+    // el documento modificado de la NC; todo lo demás es igual.
+    const sinNombre = conDatos(ESPERADAS_SIN_DATOS, [undefined, undefined, undefined, undefined, DATOS_NUEVOS[4] === undefined ? undefined : { modificado: DATOS_NUEVOS[4].modificado! }]);
+    expect(mapear(sinColumna(sinColumna(BASE, "Razon Social"), "Apellidos Nombres/ Razón Social"))).toEqual(sinNombre);
   });
 });
 
@@ -292,11 +319,14 @@ describe("mapearVentas · columnas sin equivalente (CA-7, P-2)", () => {
     expect(mapear(b)).toEqual(ESPERADAS);
   });
 
-  it("las columnas ignoradas (CAR, vencimiento, documento modificado, CLU) no cambian el resultado", () => {
+  it("las columnas ignoradas (CAR, CLU) no cambian el resultado; el vencimiento y el documento modificado se leen (spec 043)", () => {
     let b = conCelda(BASE, 1, "CAR SUNAT", "CARPRUEBA-OTRO");
     b = conCelda(b, 2, "Fecha Vcto/Pago", "30/10/2026");
     b = conCelda(b, 5, "Serie CP Modificado", "F009");
     b = conCelda(b, 3, "CLU", "X");
-    expect(mapear(b)).toEqual(ESPERADAS);
+    const datos = [...DATOS_NUEVOS];
+    datos[1] = { ...datos[1]!, fechaVencimiento: "2026-10-30" };
+    datos[4] = { ...datos[4]!, modificado: { ...datos[4]!.modificado!, serie: "F009" } };
+    expect(mapear(b)).toEqual(conDatos(ESPERADAS_SIN_DATOS, datos));
   });
 });

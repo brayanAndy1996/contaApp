@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MONEDAS } from "../clientes/esquemas.js";
+import { datosOficialesVentaSchema, type DatosOficialesVenta } from "../datos-oficiales.js";
 import type { ExclusionVenta } from "./exclusion.js";
 
 // Esquemas y DTOs de ventas (spec 013). Reglas duras: los montos viajan SIEMPRE como cadenas decimales
@@ -93,6 +94,8 @@ export const ventaAgregarSchema = z
     icbper: montoSchema,
     otros: montoSchema,
     total: montoSchema,
+    /** Spec 043: vencimiento, documento modificado y nombre del cliente (todos opcionales; sin `car`, `damAnio` ni `modificado.dam`). */
+    datosOficiales: datosOficialesVentaSchema.optional(),
   })
   .refine((v) => v.tipoCambio === undefined || v.moneda === "USD", {
     path: ["tipoCambio"],
@@ -197,6 +200,8 @@ export interface VentaDto extends MontosVentaDto {
   cuadra: boolean;
   /** D12: la exclusión vigente (la venta no entra al TXT) o null. */
   exclusion: ExclusionVenta | null;
+  /** Spec 043: datos para SUNAT de la venta; la propiedad no existe si no tiene ninguno. */
+  datosOficiales?: DatosOficialesVenta;
 }
 
 export type AvisoLecturaVentas = "todas_limitada";

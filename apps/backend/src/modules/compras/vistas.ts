@@ -55,6 +55,8 @@ export function aFilaVista(
     proveedorNuevo,
     segunHistorial: segunHistorial === null ? null : { reglaId: segunHistorial.reglaId },
     hallazgos: hallazgos.map(aHallazgoVista),
+    // Spec 043: datos para SUNAT de la versión vigente; la propiedad no existe si la compra no tiene ninguno (CA-12).
+    ...(c.datosOficiales === undefined ? {} : { datosOficiales: c.datosOficiales }),
   };
 }
 
