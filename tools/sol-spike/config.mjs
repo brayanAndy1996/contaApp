@@ -4,6 +4,12 @@
 /** Entrada del Menú SOL. [I] Redirige al login de api-seguridad. */
 export const URL_INICIO = "https://e-menu.sunat.gob.pe/cl-ti-itmenu/MenuInternet.htm";
 
+/** El login solo cuenta como «ok» al llegar al Menú SOL (e-menu). En la prueba local, la ruta /cl-ti-itmenu/. */
+export const PATRON_URL_MENU = /e-menu\.sunat\.gob\.pe|\/cl-ti-itmenu\//i;
+
+/** Retorno de OAuth que se quedó en api-seguridad («Bienvenidos a SUNAT») sin pasar al menú (spike, corrida 3). */
+export const PATRON_URL_RETORNO_OAUTH = /api-seguridad\.sunat\.gob\.pe\/?\?.*\bcode=/i;
+
 /** Si la URL actual coincide, seguimos en la pantalla de login. [I] */
 export const PATRON_URL_LOGIN = /oauth2|loginMenuSol|login/i;
 

@@ -14,7 +14,7 @@ import readline from "node:readline";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import {
-  URL_INICIO, PATRON_URL_LOGIN, SELECTORES_LOGIN, PATRONES_CAPTCHA, ESPERAS, TIPOS_RED, MAX_NODOS,
+  URL_INICIO, PATRON_URL_LOGIN, PATRON_URL_MENU, PATRON_URL_RETORNO_OAUTH, SELECTORES_LOGIN, PATRONES_CAPTCHA, ESPERAS, TIPOS_RED, MAX_NODOS,
 } from "./config.mjs";
 import {
   analizarPagina, listaPrincipal, gruposFirma, compararListas, crearRegistroRed, rutaSegura, enmascarar,
@@ -136,12 +136,12 @@ async function hayCaptcha(page) {
 async function esperarResultadoLogin(page) {
   const limite = Date.now() + ESPERAS.resultadoLogin;
   while (Date.now() < limite) {
-    if (!PATRON_URL_LOGIN.test(page.url())) return "ok";
+    if (PATRON_URL_MENU.test(page.url()) && !PATRON_URL_LOGIN.test(page.url())) return "ok";
     if (await errorVisible(page)) return "rechazado";
     if (await hayCaptcha(page)) return "captcha";
     await dormir(500);
   }
-  return "sin_confirmar";
+  return PATRON_URL_RETORNO_OAUTH.test(page.url()) ? "retorno_oauth_sin_menu" : "sin_confirmar";
 }
 
 async function login(page, cred) {
@@ -185,7 +185,8 @@ async function login(page, cred) {
   if (manual) {
     await pausa("Ingresa TÚ en el navegador con el usuario secundario. Cuando veas el Menú SOL, pulsa Enter.\n" +
       "Si SUNAT rechaza la clave o aparece un captcha, NO reintentes: escribe x y Enter.");
-    r.resultado = PATRON_URL_LOGIN.test(page.url()) ? "sin_confirmar" : "ok";
+    r.resultado = PATRON_URL_MENU.test(page.url()) && !PATRON_URL_LOGIN.test(page.url()) ? "ok"
+      : PATRON_URL_RETORNO_OAUTH.test(page.url()) ? "retorno_oauth_sin_menu" : "sin_confirmar";
   }
   if (r.resultado !== "ok") return r;
 
