@@ -30,6 +30,32 @@ export interface DatosOficialesDb {
 /** Texto vacío o ausente = sin dato (NULL). */
 const aNulo = (v: string | undefined | null): string | null => (v === undefined || v === null || v === "" ? null : v);
 
+/**
+ * R-8 (H-043-R2-3, H-043-R2-4): los datos de un comprobante que aparece varias veces en la misma propuesta. Cada dato toma el primer valor
+ * no vacío entre las apariciones; si dos apariciones traen valores no vacíos distintos, ese dato queda fuera (no se completa: lo pide la
+ * prevalidación). El documento modificado se compara como un bloque entero (nunca mezcla dos documentos). Sin datos, `undefined`.
+ */
+export function fusionarDatosOficiales(apariciones: readonly (DatosOficialesDb | undefined)[]): DatosOficialesDb | undefined {
+  const r: DatosOficialesDb = {};
+  for (const k of ["car", "fechaVencimiento", "damAnio", "nombreContraparte"] as const) {
+    const valores = new Set(apariciones.map((d) => aNulo(d?.[k])).filter((v): v is string => v !== null));
+    const [unico] = valores;
+    if (valores.size === 1 && unico !== undefined) r[k] = unico;
+  }
+  const bloques = new Map<string, DocumentoModificadoDb>();
+  for (const d of apariciones) {
+    const m = d?.modificado;
+    if (m === undefined) continue;
+    const partes = [m.fecha, m.tipo, m.serie, m.numero, m.dam].map(aNulo);
+    if (partes.every((p) => p === null)) continue;
+    const clave = JSON.stringify(partes);
+    if (!bloques.has(clave)) bloques.set(clave, m);
+  }
+  const [bloque] = bloques.values();
+  if (bloques.size === 1 && bloque !== undefined) r.modificado = { ...bloque };
+  return Object.keys(r).length === 0 ? undefined : r;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------
 // Compras: `compra_version`
 

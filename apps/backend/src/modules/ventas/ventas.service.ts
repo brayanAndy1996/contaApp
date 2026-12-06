@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  columnasDeVenta,
   crearVentaManual,
   editarDatosVenta,
   justificar,
@@ -348,15 +349,9 @@ export class VentasService {
         if (JSON.stringify(antes[clave] ?? null) !== JSON.stringify(despues[clave] ?? null)) campos.push(clave);
       }
       if (campos.length === 0) return actual;
-      const d = despues as DatosOficialesVenta;
-      const columnas = {
-        fecha_vencimiento: d.fechaVencimiento ?? null,
-        mod_fecha: d.modificado?.fecha ?? null,
-        mod_tipo: d.modificado?.tipo ?? null,
-        mod_serie: d.modificado?.serie ?? null,
-        mod_numero: d.modificado?.numero ?? null,
-        nombre_contraparte: d.nombreContraparte ?? null,
-      };
+      // H-043-R2-1: la regla «» → NULL de la inserción (`columnasDeVenta`). Un modificado parcial leído de la BD trae «» en lo que era
+      // NULL: reescribirlo tal cual rompería la fecha (`""::date`) o dejaría de ser completable en la re-descarga.
+      const columnas = columnasDeVenta(despues as DatosOficialesVenta);
       if (!(await editarDatosVenta(tx, ventaId, columnas, campos))) throw new AccesoError("no_encontrado");
       const editada = await leerFilaVenta(tx, clienteId, periodo, ventaId);
       if (editada === null) throw new AccesoError("no_encontrado");

@@ -16,6 +16,7 @@ import {
   type PropuestaFila,
 } from "./repositorio";
 import type { TxConsulta } from "./errores";
+import { fusionarDatosOficiales, type DatosOficialesDb } from "../datos-oficiales";
 
 /** Una fila recibida, validada y con sus campos normalizados. `datos` es lo que `insertar` sabe guardar. */
 export interface FilaComplementable<D = unknown> {
@@ -65,8 +66,8 @@ export interface EntradaComplemento<F extends FilaComplementable, T extends TxCo
   /** Inserta las filas nuevas con su propuesta. Nunca actualiza. */
   insertar(tx: T, propuestaId: string, nuevas: readonly F[]): Promise<void>;
   /**
-   * Opcional (043, R-8): recibe las filas «iguales» (primera aparición de cada clave que ya estaba guardada y no difiere) para completar
-   * sus datos para SUNAT en NULL. Nunca toca montos ni lo que compara el plan.
+   * Opcional (043, R-8): recibe las filas «iguales» (una por clave ya guardada que no difiere, con los datos para SUNAT de sus
+   * apariciones fusionados, H-043-R2-3/4) para completar sus datos para SUNAT en NULL. Nunca toca montos ni lo que compara el plan.
    */
   completar?(tx: T, iguales: readonly F[]): Promise<void>;
 }
@@ -87,19 +88,37 @@ function partesDeClave(clave: string): [string, string, string] {
 }
 
 /**
- * Las filas «iguales» del plan: la primera aparición de cada clave que no es nueva ni tiene ninguna diferencia (una clave con alguna
- * diferencia, también entre dos apariciones en lo recibido, queda fuera).
+ * Las filas «iguales» del plan: una por clave que no es nueva ni tiene ninguna diferencia (una clave con alguna diferencia, también entre
+ * dos apariciones en lo recibido, queda fuera). Siempre una sola fila por clave: `completar_datos_compras` no debe recibir claves repetidas.
+ * Con la clave repetida (R-8, H-043-R2-3/4), la fila es la primera aparición con `datos.datosOficiales` fusionados de todas: cada dato toma
+ * el primer valor no vacío y, si dos apariciones traen valores distintos, ese dato no se completa (`fusionarDatosOficiales`).
  */
 function igualesDe<F extends FilaComplementable>(filas: readonly F[], plan: PlanComplementable): F[] {
   const fuera = new Set<string>([...plan.nuevas, ...plan.distintas.map((d) => d.clave)]);
-  const vistas = new Set<string>();
-  const iguales: F[] = [];
+  const grupos = new Map<string, F[]>();
   for (const f of filas) {
-    if (vistas.has(f.clave)) continue;
-    vistas.add(f.clave);
-    if (!fuera.has(f.clave)) iguales.push(f);
+    if (fuera.has(f.clave)) continue;
+    const g = grupos.get(f.clave);
+    if (g === undefined) grupos.set(f.clave, [f]);
+    else g.push(f);
   }
-  return iguales;
+  return [...grupos.values()].map(([primera, ...resto]) => (resto.length === 0 ? primera! : fusionar(primera!, resto)));
+}
+
+/** `datos` de una fila del persistidor, si es un objeto (con `datosOficiales` opcional). */
+type ConDatosOficiales = { datosOficiales?: DatosOficialesDb } & Record<string, unknown>;
+const datosObjeto = (f: FilaComplementable): ConDatosOficiales | null =>
+  typeof f.datos === "object" && f.datos !== null ? (f.datos as ConDatosOficiales) : null;
+
+/** La primera aparición con los datos para SUNAT fusionados de todas (los demás datos y los montos, los de la primera). */
+function fusionar<F extends FilaComplementable>(primera: F, resto: readonly F[]): F {
+  const datos = datosObjeto(primera);
+  if (datos === null) return primera;
+  const fusion = fusionarDatosOficiales([primera, ...resto].map((f) => datosObjeto(f)?.datosOficiales));
+  const nuevos: ConDatosOficiales = { ...datos };
+  if (fusion === undefined) delete nuevos.datosOficiales;
+  else nuevos.datosOficiales = fusion;
+  return { ...primera, datos: nuevos };
 }
 
 export async function aplicarComplemento<F extends FilaComplementable, T extends TxConsulta>(

@@ -335,6 +335,7 @@ export type {
 export { COLUMNAS_MONTO as COLUMNAS_MONTO_COMPRA } from "./compras/tipos";
 // Spec 043: datos para SUNAT (CAR, vencimiento, DAM, documento modificado, nombre del cliente) de una versión de compra o de una venta.
 export type { DatosOficialesDb, DocumentoModificadoDb } from "./datos-oficiales";
+export { columnasDeVenta } from "./datos-oficiales";
 export type {
   ColumnaMontoCompra,
   CompraLeida,
