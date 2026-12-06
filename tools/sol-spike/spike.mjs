@@ -14,11 +14,12 @@ import readline from "node:readline";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import {
-  URL_INICIO, PATRON_URL_LOGIN, PATRON_URL_MENU, PATRON_URL_RETORNO_OAUTH, SELECTORES_LOGIN, PATRONES_CAPTCHA, ESPERAS, TIPOS_RED, MAX_NODOS,
+  URL_INICIO, PATRON_URL_LOGIN, PATRON_URL_MENU, PATRON_URL_RETORNO_OAUTH, PATRON_FRAME_BUZON, PATRON_JSON_FORMA,
+  PATRON_LISTADO, PATRON_BLOQUEO_LECTURA, SELECTORES_LOGIN, PATRONES_CAPTCHA, ESPERAS, TIPOS_RED, MAX_NODOS,
 } from "./config.mjs";
 import {
   analizarPagina, listaPrincipal, gruposFirma, compararListas, crearRegistroRed, rutaSegura, enmascarar,
-  verificarSalida,
+  verificarSalida, compararFormas,
 } from "./lib.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -188,6 +189,7 @@ async function login(page, cred) {
     r.resultado = PATRON_URL_MENU.test(page.url()) && !PATRON_URL_LOGIN.test(page.url()) ? "ok"
       : PATRON_URL_RETORNO_OAUTH.test(page.url()) ? "retorno_oauth_sin_menu" : "sin_confirmar";
   }
+  r.mfa_en_url = /[?&]mfaActivo/i.test(page.url());
   if (r.resultado !== "ok") return r;
 
   const t2 = Date.now();
@@ -210,6 +212,14 @@ const resumenRed = (tramo) => ({
   respuestas_json: tramo.eventos.filter((e) => /json/i.test(e.ctype ?? "")).length,
   eventos: tramo.eventos,
 });
+/** Forma JSON del primer listado (`listNotiMenPag`) de un tramo de red. */
+const formaListado = (tramo) => tramo.eventos.find((e) => PATRON_LISTADO.test(e.ruta) && e.forma)?.forma ?? null;
+/** Pedidos de detalle o contenido que hizo el visor en un tramo, y cuántos bloqueó el spike. */
+const lecturas = (tramo) => {
+  const ev = tramo.eventos.filter((e) => PATRON_BLOQUEO_LECTURA.test(e.ruta));
+  return { pedidos: ev.length, bloqueados: ev.filter((e) => /BLOCKED/i.test(e.fallo ?? "")).length };
+};
+const lista = (a) => listaPrincipal(a, PATRON_FRAME_BUZON);
 const mediana = (xs) => {
   const s = [...xs].sort((a, b) => a - b);
   return s.length ? s[Math.floor((s.length - 1) / 2)] : null;
@@ -240,7 +250,7 @@ Spike SOL · solo lectura
   const browser = await chromium.launch({ headless: Boolean(PRUEBA), ...(CANAL ? { channel: CANAL } : {}) });
   const resultado = {
     spike: "sol-buzon",
-    version_script: 1,
+    version_script: 2,
     fecha: new Date().toISOString().slice(0, 10),
     navegador: { playwright: pw, canal: CANAL ?? "chromium", version: browser.version(), headless: Boolean(PRUEBA), prueba_local: Boolean(PRUEBA) },
     opciones: { repeticiones: REPETICIONES, login_manual: LOGIN_MANUAL, detalle: hayLeido },
@@ -256,6 +266,7 @@ Spike SOL · solo lectura
   const formas = {};
   let lista1 = null;
   let noLeidos1 = null;
+  let formaJson1 = null;
 
   try {
     for (let i = 1; i <= REPETICIONES; i++) {
@@ -266,8 +277,17 @@ Spike SOL · solo lectura
       const ctx = await browser.newContext({ locale: "es-PE", timezoneId: "America/Lima" });
       const nuevas = [];
       ctx.on("page", (p) => nuevas.push(p));
+      // Bloqueo de lectura: el visor pide solo el detalle del primer mensaje; mientras se lista, se aborta.
+      const bloqueo = { activo: true, n: 0 };
+      await ctx.route(PATRON_BLOQUEO_LECTURA, (route) => {
+        if (bloqueo.activo) {
+          bloqueo.n++;
+          return route.abort("blockedbyclient");
+        }
+        return route.continue();
+      });
       const page = await ctx.newPage();
-      const red = crearRegistroRed(page, TIPOS_RED);
+      const red = crearRegistroRed(page, TIPOS_RED, PATRON_JSON_FORMA);
       console.log(`\n== Sesión ${i}: login ==`);
       const l = await login(page, cred);
       const sesion = { n: i, login: l, red_login: resumenRed(await red.cortar()) };
@@ -285,8 +305,16 @@ Spike SOL · solo lectura
         const tramo = await red.cortar();
         const a = await analizarPagina(page, OPC_ANALISIS);
         formas.bandeja_sesion_1 = a.frames;
-        lista1 = listaPrincipal(a);
-        resultado.bandeja = { red: resumenRed(tramo), captcha: a.captcha, lista: resumenLista(lista1), frames: resumenFrames(a) };
+        lista1 = lista(a);
+        formaJson1 = formaListado(tramo);
+        resultado.bandeja = {
+          red: resumenRed(tramo),
+          captcha: a.captcha,
+          forma_listado: formaJson1,
+          lecturas_al_listar: lecturas(tramo),
+          lista: resumenLista(lista1),
+          frames: resumenFrames(a),
+        };
         noLeidos1 = await preguntarNumero("¿Cuántos mensajes NO leídos ves en esta página? (número, o Enter si no se distingue): ");
         const urlP1 = page.url();
         const r = await pausa("2) Si hay otra página, pasa a la 2 con «Siguiente» (o «2»), espera que cargue y pulsa Enter.\n" +
@@ -295,11 +323,12 @@ Spike SOL · solo lectura
           const tramoP = await red.cortar();
           const p2 = await analizarPagina(page, OPC_ANALISIS);
           formas.bandeja_pagina_2 = p2.frames;
-          const lp2 = listaPrincipal(p2);
+          const lp2 = lista(p2);
           const ids1 = new Set((lista1?.filas ?? []).map((f) => f.id));
           resultado.paginacion = {
             hay_mas_de_una: true,
             red: resumenRed(tramoP),
+            lecturas_al_paginar: lecturas(tramoP),
             cambia_url_de_la_pagina: rutaSegura(urlP1) !== rutaSegura(page.url()),
             lista_pagina_2: resumenLista(lp2),
             misma_forma_que_pagina_1: lp2?.item === lista1?.item,
@@ -315,22 +344,30 @@ Spike SOL · solo lectura
         const tramo = await red.cortar();
         const a = await analizarPagina(page, OPC_ANALISIS);
         formas.bandeja_sesion_2 = a.frames;
-        const lista2 = listaPrincipal(a);
+        const lista2 = lista(a);
         const noLeidos2 = await preguntarNumero("¿Cuántos mensajes NO leídos ves ahora? (número, o Enter si no se distingue): ");
         const cmp = compararListas(lista1, lista2);
+        const formaJson2 = formaListado(tramo);
+        const cambiosJson = compararFormas(formaJson1, formaJson2);
         const mismosNoLeidos = noLeidos1 === null || noLeidos2 === null || noLeidos1 === noLeidos2;
         resultado.marca_al_listar = {
           red_bandeja_sesion_2: resumenRed(tramo),
-          ...cmp,
+          lecturas_al_listar: lecturas(tramo),
+          json_cambios: cambiosJson,
+          dom: cmp,
           no_leidos_vistos: { sesion_1: noLeidos1, sesion_2: noLeidos2 },
-          conclusion: cmp.comparadas === 0 ? "sin_datos (no se pudo emparejar filas)"
-            : cmp.cambiadas === 0 && mismosNoLeidos ? "listar_no_marca"
-            : "REVISAR: algo cambió entre los dos listados",
+          // Manda el JSON del listado (fuente de datos del visor); el DOM es secundario.
+          conclusion: cambiosJson === null
+            ? (cmp.comparadas === 0 ? "sin_datos" : cmp.cambiadas === 0 && mismosNoLeidos ? "listar_no_marca (solo DOM)" : "REVISAR (solo DOM)")
+            : cambiosJson.length === 0 && mismosNoLeidos ? "listar_no_marca"
+            : "REVISAR: cambió el listado JSON o los no leídos",
         };
 
         if (hayLeido) {
+          bloqueo.activo = false; // solo durante este paso se permite pedir un detalle
           const r = await pausa("3) Haz clic SOLO en un mensaje que YA figure como LEÍDO. Cuando veas su detalle, pulsa Enter.\n" +
             "   Si dudas de que esté leído, escribe n y Enter (no se abre nada).");
+          bloqueo.activo = true;
           if (r.toLowerCase() !== "n") {
             const tramoD = await red.cortar();
             const otras = nuevas.filter((p) => p !== page && !p.isClosed());
@@ -339,22 +376,27 @@ Spike SOL · solo lectura
             formas.detalle = d.frames;
             resultado.detalle = {
               red: resumenRed(tramoD),
+              lecturas: lecturas(tramoD),
               abre_pestana_nueva: otras.length > 0,
               url: rutaSegura(objetivo.url()),
               frames: resumenFrames(d),
             };
             const yaLeido = (await preguntar("¿Ese mensaje ya estaba leído antes de abrirlo? (s/n): ")).toLowerCase() === "s";
             await pausa("4) Vuelve a la bandeja (página 1) sin abrir otro mensaje y pulsa Enter.");
-            await red.cortar();
+            const tramo3 = await red.cortar();
             const a3 = await analizarPagina(page, OPC_ANALISIS);
-            const lista3 = listaPrincipal(a3);
+            const lista3 = lista(a3);
             const noLeidos3 = await preguntarNumero("¿Cuántos mensajes NO leídos ves ahora? (número, o Enter): ");
             const cmp3 = compararListas(lista2, lista3);
+            const formaJson3 = formaListado(tramo3);
             resultado.tras_detalle = {
               mensaje_ya_leido_segun_usuario: yaLeido,
-              ...cmp3,
+              lecturas_al_volver: lecturas(tramo3),
+              json_cambios: compararFormas(formaJson2, formaJson3),
+              dom: cmp3,
               no_leidos_vistos: { antes: noLeidos2, despues: noLeidos3 },
-              conclusion: cmp3.cambiadas === 0 ? "abrir_un_leido_no_cambio_nada" : "REVISAR: cambió la bandeja tras abrir",
+              conclusion: (compararFormas(formaJson2, formaJson3) ?? []).length === 0 && noLeidos2 === noLeidos3
+                ? "abrir_un_leido_no_cambio_nada" : "REVISAR: cambió la bandeja tras abrir",
             };
           }
         }
@@ -362,6 +404,7 @@ Spike SOL · solo lectura
 
       await pausa("Cierra la sesión con «Salir» en SOL (si lo encuentras) y pulsa Enter.");
       sesion.red_salida = resumenRed(await red.cortar());
+      sesion.lecturas_bloqueadas = bloqueo.n;
       await ctx.close();
     }
   } finally {

@@ -38,6 +38,21 @@ Solo formas y tiempos: **nunca** RUC, nombres, asuntos, fechas de mensajes, mont
 | Observaciones del usuario (sin datos) | Corrida 1 (2026-12-06): tras el login aparece «Valida tus datos de contacto» con un modal «Informativo» («Finalizar») y el botón «Continuar sin confirmar»; hay que cerrarlos a mano antes de llegar al buzón. En la sesión 3 el login se quedó en el retorno OAuth de api-seguridad («Bienvenidos a SUNAT») sin pasar al menú | — |
 | Corrida 1 · totales de la terminal | Sin captcha. Login (mediana) 5,7 s. Bandeja 29,3 s, inflada por la navegación manual. 72 filas y paginación. Listar: REVISAR. Tras abrir un leído: REVISAR. Pendiente analizar `resumen.json` | consola |
 
+## Análisis de la corrida 1 (2026-12-06, empresa propia, Edge 158, 3 logins)
+- **Sin captcha ni Cloudflare.** Los selectores del login (`#txtRuc`, `#txtUsuario`, `#txtContrasena`, `#btnAceptar`) funcionaron tal cual.
+- **Login:** `e-menu` › `api-seguridad …/oauth2/authen` › `loginMenuSol` › POST `j_security_check` › `e-menu …/AutenticaMenuInternet.htm` › menú. Mediana de 5,7 s (3,9 a 6,8 s). El envío hasta el menú tarda unos 0,5 s.
+- **Sesión 3:** tras `j_security_check` volvió a `api-seguridad.sunat.gob.pe/?state&code&lang&mfaActivo` y no pasó al menú. El parámetro `mfaActivo` sugiere un flujo de doble factor o un control tras logins seguidos [I]. Riesgo para producción: si SUNAT exige doble factor, el robot no puede entrar. La 045 lo trata como `ErrorPortal` `mfa`, sin reintento inmediato.
+- **Pantalla intermedia:** «Valida tus datos de contacto» es un iframe `#ifrVCE` (`ww1 …/campanhaDatos`) con un formulario de registro. El robot no debe enviarlo, solo cerrarlo.
+- **El buzón es una aplicación JSON** dentro de `iframe#iframeApplication`: `ww1.sunat.gob.pe/ol-ti-itvisornoti/visor/master?hc&token`. Llamadas:
+  - `GET visor/listNotiMenPag?tipoMsj&codCarpeta&codEtiqueta&page&des_asunto&codMensaje&tipoOrden`: el listado paginado (unos 11 KB de JSON por página, de 0,3 a 2,5 s).
+  - `GET visor/obtenerDetalleNotiMen?codigoMensaje&tipoMsj`: el detalle (JSON).
+  - `GET visor/ajax/listarCarpetas`, `POST visor/consultarAlertas`, `POST visor/bajarArchivo` (adjuntos) y `cl-ti-iagenerador/gendocS…` (contenido HTML en `iframe#contenedorMensaje`).
+- **⚠️ Hallazgo crítico: el visor abre solo el primer mensaje.** Después de cada `listNotiMenPag` llama a `obtenerDetalleNotiMen` y carga su contenido sin que nadie haga clic, al abrir el buzón y al pasar de página. Si el mensaje más reciente está sin leer, **abrir el buzón podría marcarlo como leído**. No se pudo comprobar porque había 0 no leídos. La versión 2 del spike bloquea esos pedidos y mide con el JSON.
+- **Paginación:** la misma URL y otra llamada a `listNotiMenPag` con `page`. Controles `li.prev`, `li.next` y `#btnsgte`.
+- **Tiempos reales:** abrir el buzón desde el menú toma unos **2,8 s** de red (sesión 2). Estimado por cliente: login 5,7 s + buzón 2,8 s ≈ **8,5 s**, por debajo de los 30 s. Los 29 s y 46 s del resumen incluían la navegación manual.
+- **Los «REVISAR» de la corrida 1 eran ruido:** el spike comparó el menú de la izquierda (72 opciones, cuyas clases cambian al cargar), no la bandeja. Con 0 no leídos, nada podía marcarse. Corregido en la versión 2, que mira solo el frame del visor.
+- **«Salir»** hace un POST a `MenuInternet.htm` y vuelve al login.
+
 ## Qué decide cada resultado
 - **Captcha** → se detienen 045 y 046 y se replantea (P-3).
 - **Listar marca** → `listarMensajes` no puede usar la bandeja tal cual; 046 replantea la captura y RF-126.
@@ -45,5 +60,6 @@ Solo formas y tiempos: **nunca** RUC, nombres, asuntos, fechas de mensajes, mont
 - **Capacidad de la ventana** → con los tiempos medidos, la 046 fija cuántos clientes caben por worker `sol` en 00:00–06:00 y cuándo agregar réplicas.
 - **SOL no disponible de madrugada** → la 046 replantea la ventana.
 - **Formulario y selectores** → `sol/selectores.ts` de la 045.
+- **Visor JSON + detalle automático** → la 046 evalúa leer el listado con `listNotiMenPag` usando la sesión del navegador (modo híbrido), sin cargar el visor. Así nunca se dispara el detalle automático, y `obtenerDetalleNotiMen` queda solo para «Abrir» (023 P-1). Si se usa el visor, la regla es bloquear siempre `obtenerDetalleNotiMen`, `gendoc` y `bajarArchivo` al listar.
 - **Pantallas intermedias** («Valida tus datos de contacto», retorno OAuth sin menú) → la 045 define una lista de pantallas conocidas que el robot cierra solo con botones que no cambian nada («Finalizar» del modal informativo, «Continuar sin confirmar»). Una pantalla desconocida da `ErrorPortal` `pantalla_desconocida`, sin reintento inmediato.
 - **Iframe, JSON y paginación** → diseño de `listarMensajes` y del cursor en la 046.

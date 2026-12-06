@@ -29,20 +29,38 @@ const paginas = {
         else location.href = '/cl-ti-itmenu/menu.htm';
       };
     </script></body></html>`,
-  "/cl-ti-itmenu/menu.htm": `<html><body><div class="menu">Menú</div><iframe id="iframeApplication" src="/buzon.htm"></iframe></body></html>`,
-  "/buzon.htm": `<html><body><table id="lista"><tbody></tbody></table>
+  // Menú con 10 opciones (más filas que la bandeja: el spike debe elegir la bandeja del iframe del visor).
+  "/cl-ti-itmenu/menu.htm": `<html><body><ul class="ulMenu">${"<li class='liOpcion'>Opción</li>".repeat(10)}</ul>
+    <iframe id="iframeApplication" src="/ol-ti-itvisornoti/visor/master"></iframe></body></html>`,
+  // Visor: lista por JSON y, como el real, pide SOLO el detalle del primer mensaje (el spike debe bloquearlo).
+  "/ol-ti-itvisornoti/visor/master": `<html><body><table id="lista"><tbody></tbody></table>
     <script>
-      fetch('/api/mensajes?ruc=${RUC}').then(r => r.json()).then(() => {
+      // Se recarga cada 150 ms para que cada tramo medido por el spike tenga su listado (aquí nadie hace clic).
+      const cargar = () => fetch('/ol-ti-itvisornoti/visor/listNotiMenPag?page=1&ruc=${RUC}').then(r => r.json()).then(() => {
         document.querySelector('tbody').innerHTML = ${JSON.stringify([1, 2, 3, 4, 5].map((i) => fila(i, i > 2)).join(""))};
-      });
+        return fetch('/ol-ti-itvisornoti/visor/obtenerDetalleNotiMen?codigoMensaje=1234567');
+      }).catch(() => {});
+      cargar();
+      setInterval(cargar, 150);
     </script></body></html>`,
 };
 
+let detallesServidos = 0;
 const servidor = http.createServer((req, res) => {
   const ruta = req.url.split("?")[0];
   if (ruta === "/cl-ti-itmenu/MenuInternet.htm") {
     res.writeHead(302, { location: "/v1/clientessol/abc/oauth2/loginMenuSol?state=xyz" });
     return res.end();
+  }
+  if (ruta === "/ol-ti-itvisornoti/visor/listNotiMenPag") {
+    res.writeHead(200, { "content-type": "application/json" });
+    const rows = [1, 2, 3, 4, 5].map((i) => ({ codMensaje: `123456${i}`, leido: i > 2 ? "1" : "0", asunto: `Asunto ${RUC}` }));
+    return res.end(JSON.stringify({ rows, total: 5 }));
+  }
+  if (ruta === "/ol-ti-itvisornoti/visor/obtenerDetalleNotiMen") {
+    detallesServidos++;
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify({ cuerpo: "Texto del mensaje" }));
   }
   if (ruta.startsWith("/api/")) {
     res.writeHead(200, { "content-type": "application/json" });
@@ -76,7 +94,7 @@ async function correr(respuestas, extra = []) {
     await Promise.all(archivos.map(async (a) => [a, await readFile(join(AQUI, "salida", dir, a), "utf8")])),
   );
   for (const [a, t] of Object.entries(textos)) {
-    for (const p of [RUC, USUARIO, CLAVE, "Asunto", "Clave incorrecta", "xyz"]) assert.ok(!t.includes(p), `${a} contiene «${p}»`);
+    for (const p of [RUC, USUARIO, CLAVE, "Asunto", "Clave incorrecta", "xyz", "1234561", "Texto del mensaje"]) assert.ok(!t.includes(p), `${a} contiene «${p}»`);
   }
   assert.ok(!salida.includes(CLAVE), "la clave no se muestra en la terminal");
   if (!textos["resumen.json"]) throw new Error(`sin resumen.json: ${archivos}\n${salida.slice(-3000)}`);
@@ -95,8 +113,15 @@ try {
   assert.equal(r.bandeja.lista.filas, 5);
   assert.deepEqual(r.bandeja.lista.grupos_por_forma.map((g) => g.filas), [3, 2]);
   assert.equal(r.paginacion.hay_mas_de_una, false);
+  // El detalle automático del visor se bloqueó: nunca llegó al servidor.
+  assert.ok(r.bandeja.lecturas_al_listar.pedidos >= 1);
+  assert.equal(r.bandeja.lecturas_al_listar.bloqueados, r.bandeja.lecturas_al_listar.pedidos);
+  assert.equal(detallesServidos, 0);
+  assert.deepEqual(r.bandeja.forma_listado["$.rows[].leido"].valores, { 0: 2, 1: 3 });
+  assert.equal(r.bandeja.forma_listado["$.rows[].codMensaje"].valores, undefined);
+  assert.deepEqual(r.marca_al_listar.json_cambios, []);
   assert.equal(r.marca_al_listar.conclusion, "listar_no_marca");
-  assert.equal(r.marca_al_listar.comparadas, 5);
+  assert.equal(r.marca_al_listar.dom.comparadas, 5);
   assert.ok(r.sesiones[0].red_login.eventos.some((e) => e.metodo === "POST" && e.ruta.endsWith("/api/login")));
   assert.ok(typeof r.tiempos.login_ms.mediana === "number");
   assert.equal(r.navegador.prueba_local, true);

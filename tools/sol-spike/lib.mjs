@@ -242,9 +242,12 @@ export async function analizarPagina(page, { maxNodos, patronesCaptcha }) {
 }
 
 /** La lista con más filas entre todos los frames: la candidata a bandeja. */
-export function listaPrincipal(analisis) {
+export function listaPrincipal(analisis, patronFrame = null) {
+  // Si hay un frame del buzón, solo se mira ese (en la corrida 1 la lista más larga era el menú).
+  const delBuzon = patronFrame ? analisis.frames.filter((f) => patronFrame.test(f.url)) : [];
+  const frames = delBuzon.length ? delBuzon : analisis.frames;
   let mejor = null;
-  for (const f of analisis.frames) for (const l of f.listas ?? []) {
+  for (const f of frames) for (const l of f.listas ?? []) {
     if (!mejor || l.filas.length > mejor.filas.length) mejor = { frame: f.url, ...l };
   }
   return mejor;
@@ -283,7 +286,7 @@ export function compararListas(antes, despues) {
 }
 
 /** Registro de red: método, tipo, ruta segura, estado, duración y tipo de contenido. Nunca cuerpos ni cabeceras. */
-export function crearRegistroRed(page, tipos) {
+export function crearRegistroRed(page, tipos, patronForma = null) {
   // Se anota al SALIR la petición (un POST de login seguido de una navegación no siempre emite «requestfinished»)
   // y se completa con la respuesta, el final o el fallo.
   const eventos = [];
@@ -314,6 +317,9 @@ export function crearRegistroRed(page, tipos) {
     if (!e) return;
     e.estado = res.status();
     e.ctype = (res.headers()["content-type"] || "").split(";")[0] || null;
+    if (patronForma && patronForma.test(res.url()) && /json/i.test(e.ctype ?? "")) {
+      seguir(res.json().then((j) => (e.forma = formaJson(j))));
+    }
   });
   page.on("requestfinished", (req) => {
     const e = porPeticion.get(req);
@@ -354,4 +360,49 @@ export function verificarSalida(json, prohibidos) {
   };
   visitar(json);
   return [...problemas];
+}
+
+/**
+ * Forma de una respuesta JSON: por cada ruta de campo, sus tipos y (solo para códigos cortos: booleanos, textos de hasta
+ * 2 caracteres y enteros de -99 a 99) cuántas veces aparece cada valor. Así se ve, por ejemplo, cuántos mensajes tienen
+ * un indicador de leído en «0» o «1», sin guardar asuntos, fechas, códigos de mensaje ni ningún otro valor.
+ */
+export function formaJson(valor) {
+  const campos = {};
+  const visitar = (x, ruta, prof) => {
+    if (prof > 8) return;
+    const tipo = x === null ? "null" : Array.isArray(x) ? "array" : typeof x;
+    const c = (campos[ruta] ??= { tipos: {}, valores: {} });
+    c.tipos[tipo] = (c.tipos[tipo] ?? 0) + 1;
+    if (tipo === "array") {
+      c.largo_max = Math.max(c.largo_max ?? 0, x.length);
+      x.slice(0, 500).forEach((y) => visitar(y, ruta + "[]", prof + 1));
+      return;
+    }
+    if (tipo === "object") {
+      for (const [k, y] of Object.entries(x)) visitar(y, ruta + "." + enmascarar(k, 40), prof + 1);
+      return;
+    }
+    const corto = tipo === "boolean" || (tipo === "string" && x.length <= 2) ||
+      (tipo === "number" && Number.isInteger(x) && Math.abs(x) < 100);
+    if (corto) c.valores[String(x)] = (c.valores[String(x)] ?? 0) + 1;
+  };
+  visitar(valor, "$", 0);
+  for (const c of Object.values(campos)) {
+    // Muchos valores distintos = no es un indicador (podría ser un día, una hora…): no se guardan.
+    if (Object.keys(c.valores).length === 0 || Object.keys(c.valores).length > 12) delete c.valores;
+  }
+  return campos;
+}
+
+/** Compara los conteos de códigos cortos de dos formas JSON (p. ej. el listado de la sesión 1 contra el de la 2). */
+export function compararFormas(a, b) {
+  const cambios = [];
+  if (!a || !b) return null;
+  for (const ruta of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const va = JSON.stringify(a[ruta]?.valores ?? null);
+    const vb = JSON.stringify(b[ruta]?.valores ?? null);
+    if (va !== vb) cambios.push({ campo: ruta, antes: a[ruta]?.valores ?? null, despues: b[ruta]?.valores ?? null });
+  }
+  return cambios;
 }

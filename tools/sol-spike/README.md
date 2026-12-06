@@ -16,6 +16,8 @@ No es código de producción ni parte del monorepo (no está en `pnpm-workspace.
 - Entre login y login espera 30 s. Por defecto hace 3 logins.
 - **No guarda** RUC, usuario ni clave: viven solo en memoria. La clave no se muestra al escribirla.
 - La salida **no lleva texto** (ni asuntos, ni fechas, ni nombres), ni valores de campos, ni parámetros de URL, ni números de más de 4 dígitos. Las filas se identifican con un hash con sal aleatoria que no se guarda. **Sin capturas de pantalla.**
+- **Bloquea la lectura mientras lista (versión 2).** El visor del buzón pide por su cuenta el detalle del primer mensaje (`obtenerDetalleNotiMen`), sin que nadie haga clic. El spike aborta ese pedido, el contenido (`gendoc`) y la descarga de adjuntos en todo momento, salvo durante el paso «abrir un mensaje ya leído».
+- Del JSON del listado guarda solo la **forma**: nombres de campos, tipos y cuántas veces aparece cada código corto (por ejemplo, un indicador «0»/«1»). Así se compara el estado de leído entre sesiones sin guardar asuntos, fechas ni códigos de mensaje.
 - Antes de escribir cada archivo lo revisa. Si encuentra 5+ dígitos seguidos o tus datos, lo nombra `NO-COMPARTIR-…`.
 
 ## Antes de correrlo
@@ -68,6 +70,12 @@ Opciones:
 **Sesión 3**: solo el login, para tener más muestras del tiempo.
 
 > Córrelo **dos veces**: una de día y otra entre las 02:00 y las 03:00 de Lima (la ventana del robot será 00:00–06:00). Guarda ambos `resumen.json`.
+
+**Prueba con mensajes no leídos** (la que decide si listar marca): con autorización escrita del titular si la empresa no es tuya, anota fuera del repo cuántos no leídos hay y córrelo sin abrir nada:
+```powershell
+node spike.mjs --canal msedge --repeticiones 2 --sin-detalle
+```
+Al terminar, revisa en la web que siga el mismo número de no leídos.
 
 > ⚠️ **Nunca abras un mensaje no leído.** Si dudas, escribe `n`. Si SUNAT muestra un captcha o rechaza la clave, **no reintentes**.
 

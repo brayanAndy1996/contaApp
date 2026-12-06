@@ -45,3 +45,20 @@ export const TIPOS_RED = new Set(["document", "xhr", "fetch"]);
 
 /** Máximo de nodos por frame en el esqueleto. */
 export const MAX_NODOS = 8000;
+
+// ---------- Visor de notificaciones (hallado en la corrida 1, 2026-12-06) ----------
+
+/** Frame del buzón: la bandeja vive aquí, no en el menú de la izquierda. */
+export const PATRON_FRAME_BUZON = /ol-ti-itvisornoti/i;
+
+/** Respuestas JSON del visor de las que se guarda solo la FORMA (claves, tipos y conteo de códigos cortos). */
+export const PATRON_JSON_FORMA = /ol-ti-itvisornoti\/visor\/(listNotiMenPag|listarCarpetas|consultarAlertas|obtenerDetalleNotiMen)/i;
+
+/** Listado de mensajes del visor (una llamada por página). */
+export const PATRON_LISTADO = /ol-ti-itvisornoti\/visor\/listNotiMenPag/i;
+
+/**
+ * Peticiones que pueden marcar un mensaje como leído: el detalle y su contenido. El visor pide el detalle del primer
+ * mensaje SOLO, sin clic. Mientras el spike lista, se bloquean; solo se permiten en el paso de abrir un mensaje leído.
+ */
+export const PATRON_BLOQUEO_LECTURA = /ol-ti-itvisornoti\/visor\/obtenerDetalleNotiMen|cl-ti-iagenerador\/gendoc|ol-ti-itvisornoti\/visor\/bajarArchivo/i;
