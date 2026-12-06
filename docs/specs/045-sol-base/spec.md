@@ -1,6 +1,6 @@
 # Spec 045 · SOL base + SolAuth real
 
-Estado: **borrador** (2026-12-06). Plan: `plan.md` · tareas: `tasks.md`. Insumos: `docs/investigacion/spike-sol-resultados.md` (corrida real del 2026-12-06) y `conexiones-sol.md` §3.2.
+Estado: **aprobada** (2026-12-06; P-1 a P-6 con la recomendación). Plan: `plan.md` · tareas: `tasks.md`. Insumos: `docs/investigacion/spike-sol-resultados.md` (corrida real del 2026-12-06) y `conexiones-sol.md` §3.2.
 Nivel de riesgo: **A**. Por 04 §2.1: (2) sí: el worker usa la clave SOL de cada cliente en un navegador, y una fuga en un log, una traza o un error la expone; (3) sí: una pantalla intermedia mal manejada o un clic de más (por ejemplo, enviar el formulario de datos de contacto) no se nota desde la app; (4) sí: login con OAuth, pantallas que cambian, doble factor opcional, sesiones concurrentes y navegadores que mueren.
 Cubre: RF-035 · HU-09, HU-10 · RNF-042, RNF-044. Base de 046 (buzón, RF-120 a RF-126).
 
@@ -47,6 +47,8 @@ Que «Verificar credenciales» compruebe la clave SOL **de verdad**, entrando a 
 - Externas: la clave SOL del usuario para la prueba de contrato, corrida en su máquina.
 
 ## Preguntas abiertas (recomendación entre corchetes)
+
+**Decisión del usuario (2026-12-06): se aprueban P-1 a P-6 con la recomendación indicada.**
 - **P-1 · Botones de las pantallas intermedias**: ¿el robot pulsa solo «Continuar sin código», «Finalizar», «Continuar sin confirmar» y «Ver más tarde»? [Sí. Son opciones que SUNAT ofrece y no cambian nada; nunca valida datos ni abre el buzón desde el aviso.]
 - **P-2 · Pantalla desconocida**: (a) `ErrorPortal` sin reintento y alerta; (b) `ErrorTransitorio` con reintentos. [(a): una pantalla nueva suele ser un cambio de SUNAT, y reintentar no lo arregla.]
 - **P-3 · `SolPortal` con `playwright` en 045**: (a) `ErrorPortal` `no_disponible` hasta 046; (b) seguir con el mock. [(a): en producción no debe haber mensajes inventados. Producción no activa `playwright` hasta pasar la puerta de 046.]
