@@ -9,6 +9,7 @@ import {
   mensajeDeErrorVentas,
 } from "../../lib/ventas";
 import {
+  MENSAJES_DATOS_SUNAT as D,
   armarAlta,
   exigeNombreCliente,
   valoresDesde,
@@ -156,6 +157,7 @@ export function AgregarVenta({
   );
   const [datosSunat, setDatosSunat] = useState<ValoresDatosSunat>(() => valoresDesde(prellenado?.datosOficiales));
   const [error, setError] = useState<string | null>(null);
+  const [errorNombre, setErrorNombre] = useState<string | undefined>(undefined);
   const [ocupado, setOcupado] = useState(false);
   const primero = useRef<HTMLInputElement>(null);
 
@@ -165,8 +167,10 @@ export function AgregarVenta({
 
   const poner = (campo: Campo) => (valor: string) =>
     setValores((previos) => ({ ...previos, [campo]: valor }));
-  const ponerDato = (campo: CampoDatos, valor: string) =>
+  const ponerDato = (campo: CampoDatos, valor: string) => {
     setDatosSunat((previos) => ({ ...previos, [campo]: valor }));
+    if (campo === "nombreContraparte") setErrorNombre(undefined);
+  };
   const nombreObligatorio = exigeNombreCliente(valores.tipo, valores.moneda, valores.total);
 
   async function enviar(evento: FormEvent<HTMLFormElement>): Promise<void> {
@@ -175,9 +179,13 @@ export function AgregarVenta({
     // Spec 043: «Datos para SUNAT» solo con los campos que pide el tipo; el nombre del cliente se marca obligatorio en facturas y boletas de S/ 700.00 o más; no bloquea el alta (el previo del archivo lo exige, CA-5).
     const oficiales = armarAlta("ventas", valores.tipo, datosSunat);
     if (!oficiales.ok) {
-      setError(oficiales.mensaje);
+      // Misma regla del nombre que la edición (esquema de shared): el error va junto al campo.
+      const soloNombre = oficiales.campos?.length === 1 && oficiales.campos[0] === "nombreContraparte";
+      setErrorNombre(oficiales.campos?.includes("nombreContraparte") ? D.nombreClienteInvalido : undefined);
+      setError(soloNombre ? null : oficiales.mensaje);
       return;
     }
+    setErrorNombre(undefined);
     const analisis = ventaAgregarSchema.safeParse({
       ...cuerpoDe(valores),
       ...(oficiales.datos !== undefined ? { datosOficiales: oficiales.datos } : {}),
@@ -276,6 +284,7 @@ export function AgregarVenta({
         valores={datosSunat}
         alCambiar={ponerDato}
         nombreObligatorio={nombreObligatorio}
+        errorNombre={errorNombre}
       />
       {error && <Alert tono="error">{error}</Alert>}
       <div className="flex flex-wrap gap-2">

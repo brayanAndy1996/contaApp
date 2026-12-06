@@ -53,6 +53,20 @@ describe("AgregarVenta · Datos para SUNAT (043)", () => {
     expect(f.de(RUTA_AGREGAR)[0]!.body).toMatchObject({ datosOficiales: { nombreContraparte: "CLIENTE DE PRUEBA S.A.C." } });
   });
 
+  it.each([["con «|»", "A|B"], ["con «/»", "A/B"], ["solo con espacios", "   "]])(
+    "nombre %s: el error sale junto al campo y no se envía (misma regla que la edición)",
+    async (_caso, nombre) => {
+      const { f, alAgregar, usuario } = montar(BASE);
+      const campo = within(form()).getByLabelText(new RegExp(D.campos.nombreContraparte));
+      await usuario.type(campo, nombre);
+      await usuario.click(within(form()).getByRole("button", { name: M.agregar }));
+      expect((await screen.findByRole("alert")).textContent).toBe(D.nombreClienteInvalido);
+      expect(campo.getAttribute("aria-invalid")).toBe("true");
+      expect(f.de(RUTA_AGREGAR)).toHaveLength(0);
+      expect(alAgregar).not.toHaveBeenCalled();
+    },
+  );
+
   it("factura sin nombre: lo marca como falta pero no bloquea el alta (el previo del archivo lo exige)", async () => {
     const { f, alAgregar, usuario } = montar(BASE);
     expect(within(form()).getByText(D.nombreClienteFaltante)).toBeTruthy();

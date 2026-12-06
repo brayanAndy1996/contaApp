@@ -2,9 +2,11 @@ import {
   datosOficialesCompraEdicionSchema,
   datosOficialesCompraSchema,
   datosOficialesVentaSchema,
+  ventaDatosSunatSchema,
   type DatosOficialesCompra,
   type DatosOficialesCompraEdicion,
   type DatosOficialesVenta,
+  type DatosOficialesVentaEdicion,
 } from "@contapp/shared";
 import { esMayorOIgual } from "./montos-compras";
 
@@ -58,6 +60,8 @@ export const MENSAJES_DATOS_SUNAT = {
   sinCar: "Sin CAR",
   nombreClienteObligatorio: "Obligatorio en facturas y en boletas de S/ 700.00 o más.",
   nombreClienteFaltante: "Falta el nombre del cliente: este comprobante lo exige y, sin él, el previo del archivo lo marcará.",
+  nombreClienteInvalido:
+    "El nombre del cliente no es válido: no puede quedar solo en espacios ni llevar «|», «/» o «\\», y se limita a letras, números y signos comunes (hasta 200 caracteres).",
   modificadoIncompleto: "Completa fecha, tipo, serie y número del documento modificado, o déjalos todos vacíos.",
   datosInvalidos: "Revisa los datos para SUNAT:",
   // Edición de una compra
@@ -143,6 +147,15 @@ const ETIQUETA_RUTA: Record<string, string> = {
   dam: MENSAJES_DATOS_SUNAT.campos.modDam,
 };
 
+/** Campos del formulario que señalan los errores del esquema (por el último tramo de la ruta); solo los que el formulario conoce. */
+function camposDeIssues(issues: readonly { path: readonly PropertyKey[] }[]): CampoDatos[] {
+  const campos = new Set<CampoDatos>();
+  for (const i of issues) {
+    if (i.path[i.path.length - 1] === "nombreContraparte") campos.add("nombreContraparte");
+  }
+  return [...campos];
+}
+
 function mensajeDeIssues(issues: readonly { path: readonly PropertyKey[] }[]): string {
   const etiquetas = new Set<string>();
   for (const i of issues) {
@@ -152,7 +165,8 @@ function mensajeDeIssues(issues: readonly { path: readonly PropertyKey[] }[]): s
   return `${MENSAJES_DATOS_SUNAT.datosInvalidos} ${[...etiquetas].join(", ")}.`;
 }
 
-export type ResultadoDatos<T> = { ok: true; datos: T } | { ok: false; mensaje: string };
+/** `campos`: campos del formulario con error propio (hoy solo el nombre del cliente), para mostrarlo junto al campo. */
+export type ResultadoDatos<T> = { ok: true; datos: T } | { ok: false; mensaje: string; campos?: readonly CampoDatos[] };
 
 interface Modificado {
   fecha: string;
@@ -186,7 +200,8 @@ function visibleComoTexto(libro: LibroDatos, tipo: string, v: ValoresDatosSunat)
   return {
     fechaVencimiento: c.vencimiento ? v.fechaVencimiento.trim() : "",
     damAnio: c.damAnio ? v.damAnio.trim() : "",
-    nombreContraparte: c.nombreCliente ? v.nombreContraparte.trim() : "",
+    // Sin recortar: el esquema de shared lo recorta y rechaza el que queda vacío (solo espacios no es un nombre, H-043-7).
+    nombreContraparte: c.nombreCliente ? v.nombreContraparte : "",
     modificado: c.modificado ? leerModificado(libro, v) : null,
   };
 }
@@ -210,7 +225,9 @@ export function armarAlta(
   };
   if (Object.keys(crudo).length === 0) return { ok: true, datos: undefined };
   const analisis = (libro === "compras" ? datosOficialesCompraSchema : datosOficialesVentaSchema).safeParse(crudo);
-  if (!analisis.success) return { ok: false, mensaje: mensajeDeIssues(analisis.error.issues) };
+  if (!analisis.success) {
+    return { ok: false, mensaje: mensajeDeIssues(analisis.error.issues), campos: camposDeIssues(analisis.error.issues) };
+  }
   return { ok: true, datos: analisis.data };
 }
 
@@ -265,17 +282,10 @@ export function armarEdicion(
 }
 
 /**
- * Edición de los datos para SUNAT de una venta (spec 043, T8b; R-8): misma mezcla por dato que la de compras. `null` borra, lo que no
- * cambió no viaja y nunca se envía `{}`. Sin código de aduana.
- * TODO(043): `packages/shared` aún no exporta un esquema de edición de ventas (lo trae T8). Mientras tanto se valida cada dato escrito
- * con `datosOficialesVentaSchema` (el de alta, opcional por dato) y el `null` de borrar se arma aquí. Unificar con el de shared cuando exista.
+ * Edición de los datos para SUNAT de una venta (spec 043, T8b y T8; R-8): misma mezcla por dato que la de compras. `null` borra, lo que
+ * no cambió no viaja y nunca se envía `{}`. Sin código de aduana. El cuerpo se valida con `ventaDatosSunatSchema` de shared (el mismo del
+ * servidor): recorta el nombre y exige latin1 imprimible sin `|`, `/` ni `\`; un nombre solo con espacios es error, no un borrado.
  */
-export interface DatosOficialesVentaEdicion {
-  fechaVencimiento?: string | null;
-  modificado?: Omit<Modificado, "dam"> | null;
-  nombreContraparte?: string | null;
-}
-
 export function armarEdicionVenta(
   tipo: string,
   original: DatosOficialesVenta | undefined,
@@ -285,27 +295,26 @@ export function armarEdicionVenta(
   if (t.modificado === "incompleto") return { ok: false, mensaje: MENSAJES_DATOS_SUNAT.modificadoIncompleto };
   const c = camposVisibles("ventas", tipo);
   const antes = valoresDesde(original);
-  const cambios: DatosOficialesVentaEdicion = {};
-  // Lo que se escribe (no null) se valida con el esquema de alta de shared.
-  const escritos: Record<string, unknown> = {};
+  const cambios: Record<string, unknown> = {};
 
   if (c.vencimiento && t.fechaVencimiento !== antes.fechaVencimiento) {
     cambios.fechaVencimiento = t.fechaVencimiento === "" ? null : t.fechaVencimiento;
-    if (t.fechaVencimiento !== "") escritos.fechaVencimiento = t.fechaVencimiento;
   }
-  if (c.nombreCliente && t.nombreContraparte !== antes.nombreContraparte) {
-    cambios.nombreContraparte = t.nombreContraparte === "" ? null : t.nombreContraparte;
-    if (t.nombreContraparte !== "") escritos.nombreContraparte = t.nombreContraparte;
+  if (c.nombreCliente) {
+    const nombre = t.nombreContraparte;
+    // Vacío de verdad borra; con espacios solamente viaja tal cual para que el esquema lo rechace.
+    if (nombre === "" ? antes.nombreContraparte !== "" : nombre.trim() === "" || nombre.trim() !== antes.nombreContraparte) {
+      cambios.nombreContraparte = nombre === "" ? null : nombre;
+    }
   }
   if (c.modificado) {
     const previo = original?.modificado ?? null;
-    if (!iguales(t.modificado, previo)) {
-      cambios.modificado = t.modificado === null ? null : sinDam(t.modificado);
-      if (t.modificado !== null) escritos.modificado = cambios.modificado;
-    }
+    if (!iguales(t.modificado, previo)) cambios.modificado = t.modificado === null ? null : sinDam(t.modificado);
   }
   if (Object.keys(cambios).length === 0) return { ok: true, datos: null };
-  const analisis = datosOficialesVentaSchema.safeParse(escritos);
-  if (!analisis.success) return { ok: false, mensaje: mensajeDeIssues(analisis.error.issues) };
-  return { ok: true, datos: cambios };
+  const analisis = ventaDatosSunatSchema.safeParse({ datosOficiales: cambios });
+  if (!analisis.success) {
+    return { ok: false, mensaje: mensajeDeIssues(analisis.error.issues), campos: camposDeIssues(analisis.error.issues) };
+  }
+  return { ok: true, datos: analisis.data.datosOficiales };
 }

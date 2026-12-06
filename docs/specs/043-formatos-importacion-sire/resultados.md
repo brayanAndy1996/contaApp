@@ -79,3 +79,6 @@
 - Pruebas existentes cambiadas: `formato-oficial.int.spec.ts` del worker (R-8 invierte la segunda descarga), `h1` → `h2` en `huella.spec.ts` y `preparar.spec.ts`, inventario de `escalada.adv.spec.ts` (+2 funciones).
 - Suites: domain 4502, shared 4753, sire-archivo 462, db 2688, worker unit 778, worker int afectada 321, backend int 1691 (+642), backend unit 1715, aislamiento 4782 (fallan las 2 conocidas: PG17 y `planes.spec`).
 - Riesgos para ronda 2: UPDATE abierto en `venta` (trigger con `to_jsonb`, purgador, carrera edición/generación); función SECURITY DEFINER nueva (filtro por estudio con RLS FORCE, filas descartadas/excluidas); claves repetidas al completar; previos abiertos antes del despliegue darán `resumen_cambiado` una vez; frontend aún con esquema local (TODO(043)).
+
+## T8b (continuación)
+- El diálogo y el alta de ventas validan con `ventaDatosSunatSchema`/`ventaAgregarSchema` de shared (sin esquema local); nombre recortado, solo espacios o `|`, `/`, `\` → error junto al campo y no se envía. Prueba nueva del 403 `periodo_revisado`. Frontend 2203/2203, `tsc` y lint limpios.

@@ -1,6 +1,7 @@
 import {
   estadoPeriodoRespuestaSchema,
   exclusionVentaSchema,
+  type DatosOficialesVentaEdicion,
   type EstadoPeriodoRespuesta,
   type ExcluirVentaInput,
   type ReabrirPeriodo,
@@ -19,7 +20,6 @@ import {
   type MotivoAdvertenciaVenta,
 } from "@contapp/shared";
 import { MENSAJES } from "./acceso";
-import type { DatosOficialesVentaEdicion } from "./datos-sunat";
 import { api, type RespuestaApi } from "./api";
 import { MENSAJES_ARCHIVO_SIRE, mensajeDeArchivoSire } from "./importar-sire";
 

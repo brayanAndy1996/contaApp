@@ -165,8 +165,19 @@ describe("armarEdicionVenta (043, T8b)", () => {
     expect(armarEdicionVenta("07", original, VALORES_DATOS_VACIOS)).toEqual({ ok: true, datos: { modificado: null } });
   });
 
-  it("rechaza un nombre inválido con el esquema de shared", () => {
-    const r = armarEdicionVenta("01", undefined, { ...VALORES_DATOS_VACIOS, nombreContraparte: "A|B" });
-    expect(r.ok).toBe(false);
+  it.each(["A|B", "A/B", "A\\B", "   "])("rechaza el nombre %j con el esquema de shared y señala el campo", (nombre) => {
+    const r = armarEdicionVenta("01", undefined, { ...VALORES_DATOS_VACIOS, nombreContraparte: nombre });
+    expect(r).toMatchObject({ ok: false, campos: ["nombreContraparte"] });
+  });
+
+  it("recorta el nombre; vacío borra el que existía", () => {
+    expect(armarEdicionVenta("01", undefined, { ...VALORES_DATOS_VACIOS, nombreContraparte: "  ACME  " })).toEqual({
+      ok: true,
+      datos: { nombreContraparte: "ACME" },
+    });
+    expect(armarEdicionVenta("01", { nombreContraparte: "ACME" }, VALORES_DATOS_VACIOS)).toEqual({
+      ok: true,
+      datos: { nombreContraparte: null },
+    });
   });
 });

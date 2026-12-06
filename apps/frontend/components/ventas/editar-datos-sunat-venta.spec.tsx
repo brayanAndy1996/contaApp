@@ -103,11 +103,44 @@ describe("EditarDatosSunatVenta · errores", () => {
     expect(f.de(RUTA)).toHaveLength(0);
   });
 
-  it("nombre con «|» no se envía: lo valida el esquema de shared", async () => {
+  it.each([
+    ["con «|»", "CLIENTE|X"],
+    ["con «/»", "CLIENTE/X"],
+    ["con «\\»", "CLIENTE\\X"],
+    ["solo con espacios", "   "],
+  ])("nombre %s no se envía: el error sale junto al campo (esquema de shared)", async (_caso, nombre) => {
     const { f, usuario } = montar(ventaConDatos({ tipo: "01" }), { status: 200, cuerpo: ventaConDatos() });
-    await usuario.type(screen.getByLabelText(new RegExp(D.campos.nombreContraparte)), "CLIENTE|X");
+    const campo = screen.getByLabelText(new RegExp(D.campos.nombreContraparte));
+    await usuario.type(campo, nombre);
     await usuario.click(screen.getByRole("button", { name: D.guardar }));
-    expect((await screen.findByRole("alert")).textContent).toContain(D.campos.nombreContraparte);
+    expect((await screen.findByRole("alert")).textContent).toBe(D.nombreClienteInvalido);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(campo.getAttribute("aria-invalid")).toBe("true");
+    expect(f.de(RUTA)).toHaveLength(0);
+    // Al corregirlo, el error se va.
+    await usuario.clear(campo);
+    await usuario.type(campo, "CLIENTE SAC");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(campo.getAttribute("aria-invalid")).toBe("false");
+  });
+
+  it("el nombre se recorta igual que en el servidor", async () => {
+    const venta = ventaConDatos({ tipo: "01" });
+    const { f, alTerminar, usuario } = montar(venta, { status: 200, cuerpo: venta });
+    await usuario.type(screen.getByLabelText(new RegExp(D.campos.nombreContraparte)), "  CLIENTE SAC  ");
+    await usuario.click(screen.getByRole("button", { name: D.guardar }));
+    await vi.waitFor(() => expect(alTerminar).toHaveBeenCalled());
+    expect(f.de(RUTA)[0]!.body).toEqual({ datosOficiales: { nombreContraparte: "CLIENTE SAC" } });
+  });
+
+  it("un nombre igual al guardado (con espacios de más) no cuenta como cambio", async () => {
+    const { f, usuario } = montar(ventaConDatos({ tipo: "01", datosOficiales: { nombreContraparte: "CLIENTE SAC" } }), {
+      status: 200,
+      cuerpo: ventaConDatos(),
+    });
+    await usuario.type(screen.getByLabelText(new RegExp(D.campos.nombreContraparte)), "  ");
+    await usuario.click(screen.getByRole("button", { name: D.guardar }));
+    expect((await screen.findByRole("alert")).textContent).toBe(D.sinCambios);
     expect(f.de(RUTA)).toHaveLength(0);
   });
 
@@ -122,6 +155,7 @@ describe("EditarDatosSunatVenta · errores", () => {
   it.each([
     [400, {}, "Revisa los datos: la solicitud no es válida.", false],
     [403, {}, MENSAJES.sinPermiso, true],
+    [403, { codigo: "periodo_revisado" }, "El periodo está revisado: solo quien puede aprobar y generar lo modifica.", true],
     [404, {}, MENSAJES.noEncontrado, true],
     [409, { codigo: "periodo_generado" }, "El periodo ya está generado: reábrelo para modificarlo.", true],
   ])("el servidor responde %i: muestra el mensaje, no cierra y %s avisa a la pantalla", async (status, cuerpo, texto, avisa) => {

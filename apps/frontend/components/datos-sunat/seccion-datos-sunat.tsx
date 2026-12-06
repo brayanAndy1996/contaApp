@@ -24,6 +24,7 @@ export function SeccionDatosSunat({
   car,
   mostrarCar = false,
   nombreObligatorio = false,
+  errorNombre,
   deshabilitado = false,
 }: {
   libro: LibroDatos;
@@ -37,6 +38,8 @@ export function SeccionDatosSunat({
   mostrarCar?: boolean;
   /** Ventas: el formato exige el nombre del cliente en este comprobante (se marca como obligatorio). */
   nombreObligatorio?: boolean;
+  /** Ventas: el nombre escrito no pasó el esquema de shared; se muestra junto al campo. */
+  errorNombre?: string;
   deshabilitado?: boolean;
 }) {
   const id = useId();
@@ -125,7 +128,8 @@ export function SeccionDatosSunat({
               value={valores.nombreContraparte}
               disabled={deshabilitado}
               aria-required={nombreObligatorio}
-              aria-describedby={`${id}-nombre`}
+              aria-invalid={errorNombre !== undefined}
+              aria-describedby={errorNombre !== undefined ? `${id}-nombre-error ${id}-nombre` : `${id}-nombre`}
               onChange={(e) => alCambiar("nombreContraparte", e.target.value)}
               className="w-full font-normal max-lg:h-11 sm:w-96"
             />
@@ -136,6 +140,11 @@ export function SeccionDatosSunat({
           >
             {nombreObligatorio && valores.nombreContraparte.trim() === "" ? M.nombreClienteFaltante : M.nombreClienteObligatorio}
           </span>
+          {errorNombre !== undefined && (
+            <span id={`${id}-nombre-error`} role="alert" className="text-xs font-semibold text-error">
+              {errorNombre}
+            </span>
+          )}
         </div>
       )}
     </fieldset>

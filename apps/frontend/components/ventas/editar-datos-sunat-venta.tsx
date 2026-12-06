@@ -41,6 +41,7 @@ export function EditarDatosSunatVenta({
 }) {
   const [valores, setValores] = useState<ValoresDatosSunat>(() => valoresDesde(venta.datosOficiales));
   const [error, setError] = useState<string | null>(null);
+  const [errorNombre, setErrorNombre] = useState<string | undefined>(undefined);
   const [ocupado, setOcupado] = useState(false);
   const raiz = useRef<HTMLFormElement>(null);
   const clave = `${venta.serie}-${venta.numero}`;
@@ -54,6 +55,7 @@ export function EditarDatosSunatVenta({
   const poner = (campo: CampoDatos, valor: string) => {
     setValores((previos) => ({ ...previos, [campo]: valor }));
     setError(null);
+    setErrorNombre(undefined);
   };
 
   async function enviar(evento: FormEvent<HTMLFormElement>): Promise<void> {
@@ -61,7 +63,10 @@ export function EditarDatosSunatVenta({
     if (ocupado) return;
     const armado = armarEdicionVenta(venta.tipo, venta.datosOficiales, valores);
     if (!armado.ok) {
-      setError(armado.mensaje);
+      // El nombre del cliente inválido se explica junto al campo; si solo falla eso, no hace falta la alerta general.
+      const soloNombre = armado.campos?.length === 1 && armado.campos[0] === "nombreContraparte";
+      setErrorNombre(armado.campos?.includes("nombreContraparte") ? D.nombreClienteInvalido : undefined);
+      setError(soloNombre ? null : armado.mensaje);
       return;
     }
     if (armado.datos === null) {
@@ -69,6 +74,7 @@ export function EditarDatosSunatVenta({
       return;
     }
     setError(null);
+    setErrorNombre(undefined);
     setOcupado(true);
     try {
       const r = await editarDatosSunatVenta(clienteId, periodo, venta.id, armado.datos);
@@ -105,6 +111,7 @@ export function EditarDatosSunatVenta({
         valores={valores}
         alCambiar={poner}
         nombreObligatorio={exigeNombreCliente(venta.tipo, venta.moneda, venta.total)}
+        errorNombre={errorNombre}
         deshabilitado={ocupado}
       />
       <p className="m-0 text-xs text-tinta-suave">{D.borrarAyudaVenta}</p>
