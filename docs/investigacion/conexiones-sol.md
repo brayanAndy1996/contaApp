@@ -16,7 +16,7 @@ Puertos: `SolAuth`, `SolPortal`, `SolEmitidos`, `ConsultaRuc` y `XmlProvider` (`
 | `ConsultaRuc` | No para la ficha RUC. Sí hay un **padrón reducido** público descargable, pero sin CIIU [V]. La estadística por CIIU del SIRE (RCE **5.57**) **no devolvió datos** en ninguna prueba, ni por API ni en la web [V, probado §2.7] | Padrón reducido local para razón social, estado y condición. **CIIU manual** (cliente y proveedores), y un tercero de pago solo si el volumen lo exige (P-1) | B (ver P-1) |
 | `SolAuth` | No para «login SOL». El token del SIRE ya valida la clave, pero eso lo hace `verificar_sire` | Login en SOL con navegador, dentro de la spec base de SOL. No se crea una vía aparte por token | A (junto con la base SOL) |
 | `SolPortal.listarMensajes` / `obtenerMensaje` | No encontrada [B]. El buzón solo está en el portal | Playwright con usuario secundario de perfil mínimo | A |
-| `SolPortal.obtenerDeclaraciones621` | No para la declaración presentada. **Sí: el reporte de casillas comparado del SIRE** (RVIE 5.23, `tipoReporte=2`) trae los montos de la DDJJ por casilla y su número de orden [V, probado §2.7]. El **coeficiente usado (173) no sale** del SIRE si se calculó en el PDT [V, probado] | **Prorrata desde el SIRE**: 12 reportes comparados por cliente, sin navegador. Prorrata usada: manual (026 R-8). El PDT por navegador queda solo si hace falta la 173 automática | A |
+| `SolPortal.obtenerDeclaraciones621` | No para la declaración presentada. **Sí: el reporte de casillas comparado del SIRE** (RVIE 5.23, `tipoReporte=2`) trae las bases de la DDJJ **original** por casilla y su número de orden [V, probado §2.7]. El **coeficiente usado (173) no sale** del SIRE si se calculó en el PDT [V, probado] | **Prorrata desde el SIRE** como origen «SIRE» (12 reportes por cliente, sin navegador). **Con rectificatorias trae la original** [V, probado]: lo vigente y la 173 quedan manuales, o por navegador (PDT) más adelante | A |
 | `SolEmitidos` | Parcial: API SIRE RVIE **5.19 «descargar no incluidos»** y 5.20 resúmenes [V]. Responden; «sin datos» = 422/1070 [V, probado]. No hubo un caso con datos | 5.19/5.20 como complemento de la propuesta RVIE (041). Su formato con datos queda para la prueba de contrato. Si no cubre el caso de la boleta 291, Playwright en «Consulta de comprobantes» | B |
 | `XmlProvider` | No hay API que devuelva el XML de un comprobante recibido. Los servicios de consulta dan validez o CDR [V] | Mantener `mock` más «Subir XML». Si se automatiza: Playwright por comprobante en SOL [I]. IMAP como opción futura | A |
 
@@ -95,10 +95,17 @@ Todo eso hay que probarlo con Postman antes de la spec.
 
    En E2, la 105 y la 113 coinciden con sus registros (el 173 = 0 es coherente: solo vende exonerado).
 
+   Esto coincide con lo que confirmó el contador que hizo las pruebas: **la prorrata no se registra en el SIRE, se registra directamente en el PDT 621**. FV0621 vacío y 173 = 0 son lo esperado, no una falla.
+
+   **Rectificatoria (E3, un periodo con original y sustitutoria presentadas el mismo día; la sustitutoria cambia la casilla 100):**
+   - El reporte comparado muestra **«DDJJ N°» de la original** y la casilla 100 con **el monto de la original**. **No muestra la declaración vigente.**
+   - Puede que muestre la DDJJ asociada al registro del SIRE o la primera presentada [I]. En cualquier caso, **el reporte no sirve para saber qué está vigente**.
+   - La columna DDJJ trae **solo bases**. Los tributos (101, 108, 131, 178, 140) vienen en 0.00 aunque la constancia los declare. Para la prorrata no importa, porque solo usa bases.
+
    **Qué significa para 026:**
-   - El reporte comparado trae, por cada mes declarado, los montos de la DDJJ que pide la ventana de 12 meses: gravadas (100), exportaciones (106 y 127, **separadas**, lo que resuelve R-2b), no gravadas (105) y sin efecto en ratio (109), además del número de orden de la DDJJ.
-   - Con 12 llamadas por cliente se arma la ventana **sin navegador**.
-   - La **prorrata usada** (173) no sale del SIRE: queda en el ingreso manual que 026 ya tiene (R-8), o en el PDT por navegador más adelante.
+   - El reporte comparado trae, por mes, las bases que pide la ventana de 12 meses: gravadas (100), exportaciones (106 y 127, **separadas**, lo que resuelve R-2b), no gravadas (105) y sin efecto en ratio (109). Con 12 llamadas por cliente se arma la ventana **sin navegador**.
+   - **Pero no es «declarado vigente»**: con rectificatorias o sustitutorias trae la original. No puede ocupar el origen «declarado» de 026 (R-5). Es un origen **«SIRE»** más fiable que el registro de ventas solo, y deja el coeficiente como **provisional**, con la advertencia de revisar los meses rectificados.
+   - Lo **vigente** (bases rectificadas y prorrata usada 173) solo sale del **PDT 621**: manual (026 R-5 y R-8) o por navegador (opción B).
 
 ## 3. Por puerto
 
@@ -198,23 +205,27 @@ Por la letra de §2.1 saldría A si se cuenta la API key en (2). Lo decide el us
 | **C. SIRE RVIE 5.23 / RCE 5.41 «reporte de casillas»** + **RCE 5.14 FV0621** | API oficial, ya autenticada (041), sin navegador [V, manual]. Las casillas 100, 101, 105, 106 y 109 cubren los montos de ventas que pide `Declaracion621` (base e IGV gravados, no gravadas, exportaciones). 5.14 da `factprorrata`, que equivale a `prorrataUsada` [V, manual] | Son las casillas **que arma el SIRE**. El `tipoReporte=2` «comparada» quizá las cruza con lo declarado, pero el manual no lo explica [I]. No da número de orden, fecha de presentación ni rectificatorias. El IGV de adquisiciones DG/DGNG no figura en el anexo de casillas de ventas: habría que sacarlo del registro de compras (041) [I]. 5.14 figura como `PUT` (§2.6) |
 | D. Ingreso manual (026 `prorrata_mes_manual`) | Ya existe | Trabajo del contador |
 
-**Resultado de la prueba (§2.7):** C funciona para los **montos**, pero no para la **prorrata usada**.
+**Resultado de la prueba (§2.7):** C da las **bases**, pero **no la declaración vigente ni la prorrata usada**.
 - `tipoReporte=2` trae la columna «DDJJ N° {número de orden}» con lo declarado por casilla, y coincidió con la constancia del PDT (105, 113, 120).
+- **Con una sustitutoria trae la original**: número de orden y casilla 100 de la original.
+- Solo trae bases; los tributos vienen en 0.00.
 - `tipoReporte=1` solo sirve antes de declarar.
-- La 173 vino en 0.00 aunque el PDT declaraba un coeficiente, y 5.14 (GET) devolvió 1013.
+- La 173 vino en 0.00 aunque el PDT declaraba un coeficiente, y 5.14 (GET) devolvió 1013. La prorrata se registra en el PDT, no en el SIRE.
 
 **Recomendación:**
-- La «spec PDT 621 real» pasa a ser **«prorrata desde el SIRE»** (nivel A, sin navegador):
+- **Primero, «prorrata desde el SIRE»** (nivel A, sin navegador):
   - 12 reportes comparados por cliente;
-  - montos tomados de la columna DDJJ;
-  - número de orden tomado del encabezado, lo que permite ver si cambió por una rectificatoria;
-  - exportaciones tomadas de 106 y 127.
-- La prorrata usada sigue siendo **manual** (026 R-8). Si más adelante hace falta automatizarla, se usa B solo para la 173, después del buzón.
+  - bases de la columna DDJJ;
+  - exportaciones de 106 y 127;
+  - origen **«SIRE»**, con el coeficiente **provisional** y el aviso «si rectificaste algún mes, ingrésalo a mano».
+  - Mejora 026 desde ya: hoy los meses sin PDT salen del registro de ventas y sin exportaciones separadas.
+- **Después, B (PDT 621 por navegador)**, tras la base SOL y el buzón. Es la única vía automática para lo **vigente**: rectificatorias y prorrata usada (173). Mientras no exista, eso es manual (026 R-5 y R-8).
 
 Dudas para la spec:
-- ¿El número de orden del encabezado es el de la DDJJ vigente cuando hay rectificatoria?
+- ~~¿El número de orden del encabezado es el de la DDJJ vigente?~~ **No**: con una sustitutoria muestra la original (§2.7).
 - ¿Qué trae el reporte para un mes **sin** declaración?
 - ¿Por qué Compras dice `DDJJ N° 0`?
+- ¿El reporte muestra la DDJJ asociada al registro del SIRE, o siempre la primera presentada? Se puede probar con una rectificatoria presentada días después.
 
 Mientras tanto, la prorrata sigue con D.
 
@@ -324,7 +335,9 @@ Todas las pruebas de contrato siguen el patrón de `sire.contrato.spec.ts`:
 3. **SOL base + SolAuth real**, precedida de un *spike* de un día (captcha, tiempos, marca de leído). Nivel A. Si el *spike* encuentra un captcha que no se puede resolver de forma legítima, se detienen 4 a 7 y se replantean (P-3).
 4. **Buzón SOL real** (023): el mayor valor para el contador (coactivas). Nivel A.
 5. **Emitidos real**: sobre el SIRE si el punto 2 resultó, o sobre la base SOL si no. Nivel B.
-6. **Prorrata real** (026): **desde el SIRE** (reporte de casillas comparado, §2.7). La prueba lo confirmó para los montos, así que **puede adelantarse antes del paso 3**, porque no necesita navegador. La prorrata usada queda manual. Nivel A.
+6. **Prorrata real** (026), en dos partes:
+   - **6a «desde el SIRE»**: el reporte de casillas comparado como origen «SIRE», con el coeficiente provisional. No necesita navegador, así que **puede adelantarse antes del paso 3**. Nivel A.
+   - **6b «PDT 621 por navegador»**, después del buzón: da lo vigente (rectificatorias y 173). Hasta entonces, lo vigente es manual.
 7. **XML real**, solo si el equipo no entrega otra fuente. Nivel A.
 
 Con esto, `verificarGuardaProduccion` deja de exigir `PERMITIR_ADAPTADORES_MOCK=1` cuando estén listos `RUC_CLIENT` (1), `SOL_PORTAL` (3 a 6) y `XML_PROVIDER` (7). Mientras falte XML, producción puede arrancar con `XML_PROVIDER=mock` y el permiso explícito, o se agrega un modo `XML_PROVIDER=ninguno` que solo permita subir XML (P-8).
@@ -340,7 +353,7 @@ Con esto, `verificarGuardaProduccion` deja de exigir `PERMITIR_ADAPTADORES_MOCK=
 - **P-7 · XML:** ¿quién entrega la fuente real (CLAUDE.md)? ¿Esperamos al equipo, o se investiga B en el *spike* de SOL? [Medirlo en el *spike* sin comprometer spec.]
 - **P-8 · Producción sin XML real:** ¿`XML_PROVIDER=ninguno` (solo subir) o mock con permiso? [`ninguno`: el mock fabrica XML sintéticos y en producción no debe haber datos inventados.]
 - **P-9 · Confirmación con SUNAT:** ¿alguien del estudio puede preguntar a la mesa de ayuda (o a CCPL/gremio) si existe API para buzón o declaraciones en el plan de SUNAT 2027? [Sí: si existiera, ahorraría las specs 3 a 6.]
-- **P-11 · Prorrata desde el SIRE:** las casillas comparadas coinciden con lo declarado y traen el número de orden; la 173 no. ¿Se acepta el reporte comparado como fuente de los montos «declarados» de 026, y la prorrata usada manual? [Sí. El origen sigue siendo «declarado» porque la columna es la DDJJ, y la pantalla indica que el dato vino del SIRE.]
+- **P-11 · Prorrata desde el SIRE:** las casillas comparadas coinciden con la DDJJ **original**, pero no con una sustitutoria, y no traen la 173. ¿Se acepta como origen **«SIRE»** de 026 (coeficiente provisional, con aviso de revisar los meses rectificados), con lo vigente manual hasta 6b? [Sí. **No** como «declarado»: mostraría una declaración que ya no está vigente.]
 - **P-12 · 5.14 con `PUT`:** ~~si SUNAT solo acepta `PUT`…~~ **Resuelta:** acepta GET (§2.7). No se usa `PUT`. 5.14 queda fuera de la prorrata mientras no aparezca un caso con datos.
 - **P-10 · RUC de prueba:** ¿con qué RUC y usuario secundario se corren los contratos de SOL? [El propio del usuario, como en 041 P-7.]
 
