@@ -119,8 +119,9 @@ export function paginaIframeDatos(): string {
 <button type="button" id="btnContinuarSinConfirmar">Continuar sin confirmar</button>
 <script>
 document.getElementById('btnContinuarSinConfirmar').onclick = function () {
-  ${clic("continuar_sin_confirmar")};
-  parent.postMessage({ tipo: 'cerrar_vce' }, '*');
+  // El padre quita el iframe solo cuando el aviso ya llegó: un fetch que sale de un iframe recién quitado se pierde.
+  var cerrar = function () { parent.postMessage({ tipo: 'cerrar_vce' }, '*'); };
+  fetch('/__clic?b=continuar_sin_confirmar', { method: 'POST' }).then(cerrar, cerrar);
 };
 </script></body></html>`;
 }
@@ -147,6 +148,8 @@ export function paginaMenu(d: DatosMenu): string {
 (function () {
   var cola = ${JSON.stringify(cola)};
   var raiz = document.getElementById('overlays');
+  // El DOM cambia (o se navega) solo cuando el aviso ya llegó al servidor: así el contador nunca va detrás de lo visible.
+  function avisar(b, luego) { fetch('/__clic?b=' + b, { method: 'POST' }).then(luego, luego); }
   function siguiente() {
     var n = cola.shift();
     if (!n) return;
@@ -157,11 +160,10 @@ export function paginaMenu(d: DatosMenu): string {
         '<button type="button" id="btnIrBuzon">Ir al Buzón Electrónico</button>' +
         '<button type="button" id="btnVerMasTarde">Ver más tarde</button></div></div>');
       document.getElementById('btnIrBuzon').onclick = function () {
-        ${clic("ir_buzon")}; location.href = '/ol-ti-itvisornoti/visor/master';
+        avisar('ir_buzon', function () { location.href = '/ol-ti-itvisornoti/visor/master'; });
       };
       document.getElementById('btnVerMasTarde').onclick = function () {
-        ${clic("ver_mas_tarde")};
-        document.getElementById('capaAviso').remove(); siguiente();
+        avisar('ver_mas_tarde', function () { document.getElementById('capaAviso').remove(); siguiente(); });
       };
     } else {
       raiz.insertAdjacentHTML('beforeend',
@@ -170,8 +172,7 @@ export function paginaMenu(d: DatosMenu): string {
         '<h2>Informativo</h2><p>Revisa tus datos de contacto (texto sintético)</p>' +
         '<button type="button" id="btnFinalizar">Finalizar</button></div></div>');
       document.getElementById('btnFinalizar').onclick = function () {
-        ${clic("finalizar")};
-        document.getElementById('capaInformativo').remove();
+        avisar('finalizar', function () { document.getElementById('capaInformativo').remove(); });
       };
       var alCerrar = function (ev) {
         if (!ev.data || ev.data.tipo !== 'cerrar_vce') return;
