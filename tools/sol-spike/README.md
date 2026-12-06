@@ -20,6 +20,7 @@ No es código de producción ni parte del monorepo (no está en `pnpm-workspace.
 
 ## Antes de correrlo
 1. **Usuario secundario de perfil mínimo** (decisión P-2), en SOL › Administración de usuarios secundarios, solo con acceso al **Buzón Electrónico**. El script no corre si respondes que no lo es.
+   Pasos oficiales ([orientación SUNAT](https://orientacion.sunat.gob.pe/07-creacion-de-usuario-secundarios-de-la-clave-sol)): SOL con la clave del titular › «Acceso Directo» › «Administración Usuarios» › «Crear Usuario» › documento y usuario/clave › «Asignar Perfiles» › marca **solo** el perfil u opción del buzón y desmarca el resto › «Siguiente» › «Grabar». Si no aparece una opción de buzón asignable, anótalo: es un resultado del spike.
 2. Ten **al menos un mensaje ya leído** en el buzón si quieres medir el detalle (paso 3). Si no hay, responde `n` y el script no abre nada.
 3. Anota cuántos mensajes **no leídos** ves en la web antes de empezar (te lo preguntará).
 4. Node 22 o superior en tu máquina.
