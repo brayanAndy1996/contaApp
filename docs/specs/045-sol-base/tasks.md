@@ -11,7 +11,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/045-sol-base` desde `main`. Requiere P-1 a P
 | T3 | Pruebas de sesión, pantallas, guardas, errores, secretos y pool (rojo) | tester | sonnet | T2 | ✓ | — | [x] |
 | T4 | Pruebas del worker: `SOL_PORTAL=playwright`, `no_disponible`, `WORKER_COLAS` (rojo) | tester | sonnet | T1 ∥ T3 | ✓ | — | [x] |
 | T5 | `selectores`, `guardas`, `pantallas`, `sesion`, `errores`, `navegador`, `PlaywrightSolAuth`, `no-disponible` | backend | opus | T3 | ✓ | — | [x] |
-| T6 | Worker: adaptadores, `WORKER_COLAS`, cierre del pool | backend | sonnet | T4, T5 | ✓ | — | [ ] |
+| T6 | Worker: adaptadores, `WORKER_COLAS`, cierre del pool | backend | sonnet | T4, T5 | ✓ | — | [x] |
 | T7 | `sol.contrato.spec.ts` + modo `contrato` + `.env.example` + 03-arquitectura | tester | sonnet | T5 ∥ T6 | — | — | [ ] |
 | T8 | Ronda adversarial (caja negra → blanca): secretos, guardas, pantallas hostiles, recursos | adversario | opus | T6 | — | ✓ | [ ] |
 | T9 | Corregir hallazgos (2.ª ronda solo con media/alta) | backend | opus | T8 | — | — | [ ] |
@@ -47,6 +47,7 @@ Paralelismo: T3 ∥ T4; T7 ∥ T6. Escalamientos: T6 a `opus` si falla 2 veces; 
 ## T6 · Worker
 - **Contexto**: `apps/worker/src/adaptadores/adaptadores.module.ts`, `apps/worker/src/trabajos/iniciar.ts`, T4.
 - **Hecho cuando**: T4 en verde; las suites de 007b, 023, 024 y 035 siguen verdes.
+- **Nota (hecha)**: T4 45/45 en verde; worker 804/805, typecheck y lint OK. Pendiente del tester: `adaptadores-023.spec.ts` («SOL_PORTAL=playwright falla al arrancar») quedó obsoleta por 045 (ahora `playwright` es válido); usar otro valor, p. ej. `chromium`. Pool: `maxContextos` = 2 (seed de `sol`; se crea antes de leer `config_sistema`, no sigue ajustes en caliente), `reciclarCada` = 50.
 
 ## T11 · Contrato (usuario)
 - **Contexto**: `src/sol.contrato.spec.ts`, README de T7.
