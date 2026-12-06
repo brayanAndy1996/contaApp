@@ -17,7 +17,7 @@ const BASE: VentaAgregarInput = {
   fechaEmision: "2026-10-12",
   moneda: "PEN",
   tipoDocContraparte: "6",
-  docContraparte: "20100070970",
+  docContraparte: "20700000011",
   baseGravada: "100.00",
   igv: "18.00",
   exonerada: "0.00",

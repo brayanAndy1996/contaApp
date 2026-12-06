@@ -32,7 +32,7 @@ async function montarYLlenar(tipo: string) {
   await escribir(usuario, M.campos.tipo, tipo);
   await escribir(usuario, M.campos.serie, "e001");
   await escribir(usuario, M.campos.numero, "55");
-  await escribir(usuario, M.campos.documento, "20100070970");
+  await escribir(usuario, M.campos.documento, "20700000011");
   await escribir(usuario, M.campos.razonSocial, "PROVEEDOR DE PRUEBA S.A.C.");
   await usuario.type(screen.getByLabelText(M.campos.fecha), "2026-10-20");
   await escribir(usuario, M.casilleros.noGravado, "100");

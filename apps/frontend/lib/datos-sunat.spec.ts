@@ -107,7 +107,7 @@ describe("armarAlta", () => {
 
 describe("armarEdicion (mezcla por dato)", () => {
   const original = {
-    car: "20100070970202610000001",
+    car: "20700000011202610000001",
     fechaVencimiento: "2026-10-20",
     damAnio: "2025",
   };

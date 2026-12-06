@@ -90,7 +90,8 @@ describe("generarSintetico (CA-10, R-6, R-7)", () => {
 
   it("no hay ningún RUC (11 dígitos) escrito en el código del script", () => {
     for (const archivo of ["generar-sintetico.ts", "cli.ts"]) {
-      expect(readFileSync(join(process.cwd(), "src", "pvsire", archivo), "utf8")).not.toMatch(/(?<![0-9_])[0-9]{11}(?![0-9_])/);
+      // Junto a esta prueba, no desde el `cwd`: con la config única del worker corre en `apps/worker` (T12b).
+      expect(readFileSync(join(__dirname, archivo), "utf8")).not.toMatch(/(?<![0-9_])[0-9]{11}(?![0-9_])/);
     }
   });
 
