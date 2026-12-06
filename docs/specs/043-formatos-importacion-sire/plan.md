@@ -41,6 +41,10 @@ interface FormatoTxt { …; codigoLibro?: "080400" | "140400"; palotFinal: boole
 
 **Posiciones**: las de las tablas §4.1 y §4.2 de la investigación, sin reordenar. Cada formato exporta `POSICIONES` (número del anexo → nombre de campo) y una prueba fija que el campo n esté en la columna n.
 
+## Contratos de T8 (R-8)
+- `POST /clientes/:cid/periodos/:p/ventas/:ventaId/datos-sunat` con `{ datosOficiales }` (mismo esquema que el alta de ventas, pero mezcla por dato: `null` borra, `{}` → 400). Mismo permiso y alcance que el alta manual de ventas. Responde `VentaDto`. Auditoría con los nombres de los datos cambiados, nunca sus valores. 409 si el periodo de ventas no está en un estado editable (los mismos estados que el alta).
+- Persistidores de compras y ventas: en filas «iguales», `UPDATE` solo de columnas nuevas en `NULL` (en compras, sobre la versión vigente sin crear versión nueva).
+
 ## Decisiones
 - **D-1 · Registro**: `REGISTRO_FORMATOS` pasa a tener solo los oficiales, con `vigenteDesde = "202301"`. Los provisionales se mueven a `REGISTRO_PROVISIONAL`, exportado para pruebas.
   - Las versiones viejas de `archivo_generado` no se regeneran: guardan sus bytes, su `formato_id` y su `provisional`.

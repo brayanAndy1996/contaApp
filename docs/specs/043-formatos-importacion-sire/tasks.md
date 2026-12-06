@@ -11,7 +11,8 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | T5 | Migración 0100, mapeo, persistidores, generar y DTO | backend | sonnet | T3, T4 | ✓ | — | [x] |
 | T6 | Formularios y aviso de archivo vacío | frontend | sonnet | contrato de T5 ∥ | — | — | [x] |
 | T7 | Ronda adversarial (2.ª solo con hallazgos media/alta) | adversario | opus | T5 | — | ✓ | [x] |
-| T8 | Corregir hallazgos | backend | opus | T7 | — | — | [ ] |
+| T8 | Corregir hallazgos | backend | opus | T7 | — | — | [~] |
+| T8b | Diálogo «Editar datos para SUNAT» en ventas | frontend | sonnet | contrato de T8 ∥ | — | — | [~] |
 | T9 | Generador sintético para el PVSIRE | backend | sonnet | T8 | — | — | [ ] |
 | T10 | Validar en el PVSIRE (manual) | usuario | — | T9 | — | — | [ ] |
 | T11 | Ajustar según el PVSIRE y pasar a oficial | backend | opus | T10 | — | — | [ ] |
@@ -60,6 +61,11 @@ Escalamientos: ninguno.
 - **Contexto**: hallazgos de T7.
 - **Hacer**: corregir hasta dejar en verde las pruebas adversariales; los límites se proponen al usuario.
 - **Hecho cuando**: sin hallazgos media/alta abiertos.
+
+## T8b · Diálogo de datos en ventas
+- **Contexto**: `plan.md#contratos-de-t8-r-8`, `resultados.md#T6`, componentes de T6.
+- **Hacer**: ítem «Editar datos para SUNAT» en el menú de la fila de ventas, con el diálogo de compras adaptado (nombre del cliente, vencimiento, documento modificado; mezcla por dato).
+- **Hecho cuando**: pruebas de componente en verde y suite del frontend en verde.
 
 ## T9 · Generador sintético para el PVSIRE
 - **Contexto**: `plan.md` (archivo `pvsire/`), casos de CA-1.
