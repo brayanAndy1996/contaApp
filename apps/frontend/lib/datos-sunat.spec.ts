@@ -3,6 +3,7 @@ import {
   VALORES_DATOS_VACIOS,
   armarAlta,
   armarEdicion,
+  armarEdicionVenta,
   camposVisibles,
   exigeNombreCliente,
   pideCodigoDam,
@@ -143,5 +144,29 @@ describe("armarEdicion (mezcla por dato)", () => {
 
   it("los campos que el tipo no pide no se tocan aunque la compra los tenga", () => {
     expect(armarEdicion("01", original, VALORES_DATOS_VACIOS)).toEqual({ ok: true, datos: null });
+  });
+});
+
+describe("armarEdicionVenta (043, T8b)", () => {
+  it("lo que no cambió no viaja y lo vaciado va como null; sin cambios devuelve null (nunca {})", () => {
+    const original = { fechaVencimiento: "2026-11-05", nombreContraparte: "CLIENTE DE PRUEBA" };
+    expect(armarEdicionVenta("14", original, valoresDesde(original))).toEqual({ ok: true, datos: null });
+    const sinVencimiento = { ...valoresDesde(original), fechaVencimiento: "" };
+    expect(armarEdicionVenta("14", original, sinVencimiento)).toEqual({ ok: true, datos: { fechaVencimiento: null } });
+  });
+
+  it("el documento modificado se reemplaza entero o se borra con null; los campos que el tipo no pide no viajan", () => {
+    const v = { ...VALORES_DATOS_VACIOS, modFecha: "2026-09-01", modTipo: "01", modSerie: "F001", modNumero: "9", fechaVencimiento: "2026-11-05" };
+    expect(armarEdicionVenta("07", undefined, v)).toEqual({
+      ok: true,
+      datos: { modificado: { fecha: "2026-09-01", tipo: "01", serie: "F001", numero: "9" } },
+    });
+    const original = { modificado: { fecha: "2026-09-01", tipo: "01", serie: "F001", numero: "9" } };
+    expect(armarEdicionVenta("07", original, VALORES_DATOS_VACIOS)).toEqual({ ok: true, datos: { modificado: null } });
+  });
+
+  it("rechaza un nombre inválido con el esquema de shared", () => {
+    const r = armarEdicionVenta("01", undefined, { ...VALORES_DATOS_VACIOS, nombreContraparte: "A|B" });
+    expect(r.ok).toBe(false);
   });
 });

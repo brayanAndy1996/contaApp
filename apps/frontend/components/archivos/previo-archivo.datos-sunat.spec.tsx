@@ -56,7 +56,7 @@ describe("<PrevioArchivo /> · formato oficial (043)", () => {
     expect(within(errores).getByText(M.filasViejasEditar)).toBeTruthy();
   });
 
-  it("error: sin errores nuevos no aparece el aviso de filas viejas; en ventas no ofrece editar", () => {
+  it("error: sin errores nuevos no aparece el aviso de filas viejas; en ventas también ofrece editar", () => {
     const sinNuevos = previoConErrorDe();
     const { unmount } = render(<PrevioArchivo previo={sinNuevos} />);
     expect(screen.queryByText(M.filasViejasAviso)).toBeNull();
@@ -64,6 +64,6 @@ describe("<PrevioArchivo /> · formato oficial (043)", () => {
 
     render(<PrevioArchivo previo={previoConErrorDe({ errores: [error("FALTA_NOMBRE_CLIENTE", "nombreContraparte")] })} libro="ventas" />);
     expect(screen.getByText(M.filasViejasAviso)).toBeTruthy();
-    expect(screen.queryByText(M.filasViejasEditar)).toBeNull();
+    expect(screen.getByText(M.filasViejasEditar)).toBeTruthy();
   });
 });

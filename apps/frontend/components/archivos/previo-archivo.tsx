@@ -77,7 +77,7 @@ export function PrevioArchivo({
               ))}
             </ul>
             <p className="m-0 font-semibold">{M.filasViejasAviso}</p>
-            {libro === "compras" && <p className="m-0">{M.filasViejasEditar}</p>}
+            <p className="m-0">{M.filasViejasEditar}</p>
           </Alert>
         )}
         {libro === "ventas" && previo.errores.length > 0 && (

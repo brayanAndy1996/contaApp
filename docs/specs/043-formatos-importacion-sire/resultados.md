@@ -66,3 +66,8 @@
 - Frontend: sección «Datos para SUNAT» (`components/datos-sunat/seccion-datos-sunat.tsx`, `lib/datos-sunat.ts`) en el alta de compras y de ventas; edición de compras como diálogo «Editar datos para SUNAT» desde el menú de la fila (la edición en celdas solo cubre montos); CAR de solo lectura. Previo: aviso `SIN_FILAS` y explicación de los errores nuevos con aviso de filas viejas.
 - 35 pruebas nuevas en 5 archivos; suite del frontend 2172/2172 (217 archivos); `tsc` y lint limpios. E2E de 012b y 014 sin correr aquí (Playwright): pendiente de T12.
 - Desvíos: sin React Hook Form ni TanStack Query (no están en el frontend; se siguió `useState` + zod de shared). El nombre del cliente en ventas se marca obligatorio pero no bloquea el alta (bloquear rompería `ventas/page.spec`, `agregar-venta.prellenado.spec` y probablemente `cruce-sol.e2e.ts`); el previo lo exige con `FALTA_NOMBRE_CLIENTE`.
+
+## T8b
+- Botón en línea «Datos SUNAT» por fila de ventas (la grilla no tiene menú por fila) y diálogo `components/ventas/editar-datos-sunat-venta.tsx`: nombre del cliente, vencimiento (14) y documento modificado (07, 08, 87, 88, sin DAM); mezcla por dato, `null` borra, nunca `{}`; reemplaza la fila con el `VentaDto` y recarga el previo. Permiso `sire.clasificar` y estado editable, como el alta manual.
+- 18 pruebas nuevas, 1 existente ajustada (aviso de filas viejas ahora menciona ventas); frontend 2190/2190, `tsc` y lint limpios.
+- Por confirmar con T8: esquema de edición de ventas local (TODO(043)) hasta que `packages/shared` lo exporte; códigos 403/409 existentes de ventas; ventas excluidas no se bloquean en la UI.

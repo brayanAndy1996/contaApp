@@ -62,11 +62,14 @@ export const MENSAJES_DATOS_SUNAT = {
   datosInvalidos: "Revisa los datos para SUNAT:",
   // Edición de una compra
   editarDatos: "Editar datos para SUNAT",
+  /** Texto del botón en la fila de ventas; el nombre accesible es «Editar datos para SUNAT {comprobante}». */
+  editarDatosCorto: "Datos SUNAT",
   tituloEdicion: (comprobante: string) => `Datos para SUNAT de ${comprobante}`,
   guardar: "Guardar",
   cancelar: "Cancelar",
   sinCambios: "No hay cambios que guardar.",
   borrarAyuda: "Vaciar un dato lo borra de la compra.",
+  borrarAyudaVenta: "Vaciar un dato lo borra de la venta.",
   guardados: "Datos para SUNAT guardados.",
 } as const;
 
@@ -259,4 +262,50 @@ export function armarEdicion(
   const analisis = datosOficialesCompraEdicionSchema.safeParse(cambios);
   if (!analisis.success) return { ok: false, mensaje: mensajeDeIssues(analisis.error.issues) };
   return { ok: true, datos: analisis.data };
+}
+
+/**
+ * Edición de los datos para SUNAT de una venta (spec 043, T8b; R-8): misma mezcla por dato que la de compras. `null` borra, lo que no
+ * cambió no viaja y nunca se envía `{}`. Sin código de aduana.
+ * TODO(043): `packages/shared` aún no exporta un esquema de edición de ventas (lo trae T8). Mientras tanto se valida cada dato escrito
+ * con `datosOficialesVentaSchema` (el de alta, opcional por dato) y el `null` de borrar se arma aquí. Unificar con el de shared cuando exista.
+ */
+export interface DatosOficialesVentaEdicion {
+  fechaVencimiento?: string | null;
+  modificado?: Omit<Modificado, "dam"> | null;
+  nombreContraparte?: string | null;
+}
+
+export function armarEdicionVenta(
+  tipo: string,
+  original: DatosOficialesVenta | undefined,
+  v: ValoresDatosSunat,
+): ResultadoDatos<DatosOficialesVentaEdicion | null> {
+  const t = visibleComoTexto("ventas", tipo, v);
+  if (t.modificado === "incompleto") return { ok: false, mensaje: MENSAJES_DATOS_SUNAT.modificadoIncompleto };
+  const c = camposVisibles("ventas", tipo);
+  const antes = valoresDesde(original);
+  const cambios: DatosOficialesVentaEdicion = {};
+  // Lo que se escribe (no null) se valida con el esquema de alta de shared.
+  const escritos: Record<string, unknown> = {};
+
+  if (c.vencimiento && t.fechaVencimiento !== antes.fechaVencimiento) {
+    cambios.fechaVencimiento = t.fechaVencimiento === "" ? null : t.fechaVencimiento;
+    if (t.fechaVencimiento !== "") escritos.fechaVencimiento = t.fechaVencimiento;
+  }
+  if (c.nombreCliente && t.nombreContraparte !== antes.nombreContraparte) {
+    cambios.nombreContraparte = t.nombreContraparte === "" ? null : t.nombreContraparte;
+    if (t.nombreContraparte !== "") escritos.nombreContraparte = t.nombreContraparte;
+  }
+  if (c.modificado) {
+    const previo = original?.modificado ?? null;
+    if (!iguales(t.modificado, previo)) {
+      cambios.modificado = t.modificado === null ? null : sinDam(t.modificado);
+      if (t.modificado !== null) escritos.modificado = cambios.modificado;
+    }
+  }
+  if (Object.keys(cambios).length === 0) return { ok: true, datos: null };
+  const analisis = datosOficialesVentaSchema.safeParse(escritos);
+  if (!analisis.success) return { ok: false, mensaje: mensajeDeIssues(analisis.error.issues) };
+  return { ok: true, datos: cambios };
 }

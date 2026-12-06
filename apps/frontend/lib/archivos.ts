@@ -134,7 +134,7 @@ export const MENSAJES_ARCHIVO = {
   filasViejasAviso:
     "Las filas descargadas antes de que el archivo pidiera estos datos pueden necesitar completarlos. Vuelve a descargar la propuesta del periodo para traerlos.",
   filasViejasEditar:
-    "En compras también puedes completarlos con «Editar datos para SUNAT» en el menú de la fila.",
+    "También puedes completarlos con «Editar datos para SUNAT» en la fila, en compras y en ventas.",
   errores: {
     prevalidacion_fallida: "Hay errores por corregir antes de generar el archivo.",
     formato_no_oficial: "El formato del archivo aún no es el oficial de SUNAT.",
