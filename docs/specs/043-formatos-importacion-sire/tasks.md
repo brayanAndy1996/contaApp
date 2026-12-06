@@ -8,7 +8,7 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | T2 | Pruebas de oro del dominio (rojo) | tester | sonnet | T1 | ✓ | — | [x] |
 | T3 | Formatos oficiales en el dominio | backend | opus | T2 | ✓ | — | [x] |
 | T4 | Pruebas de BD, propuesta e importación (rojo) | tester | sonnet | T1 ∥ | ✓ | — | [x] |
-| T5 | Migración 0100, mapeo, persistidores, generar y DTO | backend | sonnet | T3, T4 | ✓ | — | [~] |
+| T5 | Migración 0100, mapeo, persistidores, generar y DTO | backend | sonnet | T3, T4 | ✓ | — | [x] |
 | T6 | Formularios y aviso de archivo vacío | frontend | sonnet | contrato de T5 ∥ | — | — | [ ] |
 | T7 | Ronda adversarial (2.ª solo con hallazgos media/alta) | adversario | opus | T5 | — | ✓ | [ ] |
 | T8 | Corregir hallazgos | backend | opus | T7 | — | — | [ ] |
