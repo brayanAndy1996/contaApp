@@ -1,0 +1,47 @@
+# Tareas 045 · SOL base + SolAuth real
+
+Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario` · `devops` | modelo `opus` · `sonnet` · `haiku` | `TDD` pruebas primero | `ADV` ronda adversarial | `∥` puede ir en paralelo | estado `[ ]` pendiente · `[~]` en curso · `[x]` hecha
+
+Nivel A. Flujo 04 §1.3. Rama `spec/045-sol-base` desde `main`. Requiere P-1 a P-6 resueltas.
+
+| # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
+|---|---|---|---|---|---|---|---|
+| T1 | Andamio de `packages/sunat-sol` (package.json, tsconfig, vitest, Playwright exacto) + Chromium en CI | devops | haiku | — | — | — | [ ] |
+| T2 | SOL falso en `test/sol-falso/` con las formas del spike y contadores | tester | sonnet | T1 | ✓ | — | [ ] |
+| T3 | Pruebas de sesión, pantallas, guardas, errores, secretos y pool (rojo) | tester | sonnet | T2 | ✓ | — | [ ] |
+| T4 | Pruebas del worker: `SOL_PORTAL=playwright`, `no_disponible`, `WORKER_COLAS` (rojo) | tester | sonnet | T1 ∥ T3 | ✓ | — | [ ] |
+| T5 | `selectores`, `guardas`, `pantallas`, `sesion`, `errores`, `navegador`, `PlaywrightSolAuth`, `no-disponible` | backend | opus | T3 | ✓ | — | [ ] |
+| T6 | Worker: adaptadores, `WORKER_COLAS`, cierre del pool | backend | sonnet | T4, T5 | ✓ | — | [ ] |
+| T7 | `sol.contrato.spec.ts` + modo `contrato` + `.env.example` + 03-arquitectura | tester | sonnet | T5 ∥ T6 | — | — | [ ] |
+| T8 | Ronda adversarial (caja negra → blanca): secretos, guardas, pantallas hostiles, recursos | adversario | opus | T6 | — | ✓ | [ ] |
+| T9 | Corregir hallazgos (2.ª ronda solo con media/alta) | backend | opus | T8 | — | — | [ ] |
+| T10 | Verificar CA-1 a CA-9 con evidencia (`sunat-sol`, `sunat`, `worker`) | tester | sonnet | T9 | — | — | [ ] |
+| T11 | Prueba de contrato contra SOL (la corre el **usuario**) y ajuste de selectores | tester | sonnet | T7, T9 | — | — | [ ] |
+| T12 | Revisión final contra la spec | arquitecto | opus | T10, T11 | — | — | [ ] |
+| T13 | Cierre: `cierre.md`, `ESTADO.md`, commit | devops | haiku | T12 | — | — | [ ] |
+
+Paralelismo: T3 ∥ T4; T7 ∥ T6. Escalamientos: T6 a `opus` si falla 2 veces; T1 y T13 a `sonnet` si `haiku` falla una vez.
+
+## T2 · SOL falso
+- **Contexto**: `tools/sol-spike/prueba-flujo.mjs` (servidor de ejemplo), `docs/investigacion/spike-sol-resultados.md` (análisis de la corrida 1), `plan.md#contratos`.
+- **Hacer**: servidor `http` en `127.0.0.1` con rutas equivalentes (`/cl-ti-itmenu/MenuInternet.htm`, `/v1/clientessol/x/oauth2/{authen,loginMenuSol,j_security_check}`, `AutenticaMenuInternet.htm`), escenarios por parámetro (ok, clave mala, cada intermedia y combinaciones, captcha, MFA obligatorio, desconocida, retorno OAuth colgado, lento) y contadores por ruta (POST de login, envío de `registroInscripcion`, `obtenerDetalleNotiMen`, hosts externos). Sin datos reales.
+- **Hecho cuando**: lo usan T3 y T4; arranca y para en < 1 s.
+
+## T3 · Pruebas del paquete (rojo)
+- **Contexto**: `spec.md` CA-2 a CA-8, `plan.md`, T2.
+- **Hacer**: un archivo por área (`sesion`, `pantallas`, `guardas`, `errores`, `secretos`, `navegador`); canarios de secretos como en 041 CA-12.
+- **Hecho cuando**: todas fallan por falta de implementación, no por error de la prueba.
+
+## T5 · Implementación
+- **Contexto**: `plan.md` completo, `packages/sunat/src/{puertos,errores}.ts`, `tools/sol-spike/{config,lib}.mjs` (referencia, no se copia).
+- **Hacer**: lo del plan; sin reintentos internos; selectores y textos solo en `selectores.ts`.
+- **Hecho cuando**: T3 en verde; typecheck y lint del paquete OK.
+
+## T6 · Worker
+- **Contexto**: `apps/worker/src/adaptadores/adaptadores.module.ts`, `apps/worker/src/trabajos/iniciar.ts`, T4.
+- **Hecho cuando**: T4 en verde; las suites de 007b, 023, 024 y 035 siguen verdes.
+
+## T11 · Contrato (usuario)
+- **Contexto**: `src/sol.contrato.spec.ts`, README de T7.
+- **Hacer**: el usuario lo corre en su máquina con su RUC; pega la salida (solo formas) en `resultados.md`; se ajustan los selectores de las pantallas vistas solo en capturas.
+- **Hecho cuando**: CA-10 favorable.

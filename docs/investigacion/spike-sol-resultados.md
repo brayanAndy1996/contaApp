@@ -18,6 +18,14 @@ Solo formas y tiempos: **nunca** RUC, nombres, asuntos, fechas de mensajes, mont
 - **Spike:** correrlo una vez de día y otra entre las 02:00 y las 03:00 de Lima, para medir disponibilidad y tiempos de SOL en la madrugada.
 - **P-9:** alguien del estudio pregunta a la mesa de ayuda de SUNAT por una API del buzón. No bloquea.
 
+- **2026-12-06 · Plan tras la corrida 1** (aprobado por el usuario):
+  - Se redacta ya la 045 (login, pantallas intermedias, doble factor opcional); no depende de los no leídos.
+  - **046 en modo híbrido:** login con navegador y listado por `listNotiMenPag` con esa sesión, sin cargar el visor. El contenido (`obtenerDetalleNotiMen`) solo se pide al pulsar «Abrir» (023 P-1).
+  - **ID del mensaje:** el código interno de SUNAT (`codMensaje`/`codigoMensaje`), no el número de resolución. El número de documento se extrae del asunto como campo aparte para buscar y filtrar (046).
+  - **Leído:** el estado interno es «Atendido» (024). «Leído en SUNAT» sale del JSON si trae un indicador; si no, queda como desconocido.
+  - **Puerta de producción:** `SOL_PORTAL=playwright` no se activa en producción hasta pasar un contrato con un no leído real: listar dos veces sin que baje el contador de la carpeta. Se espera la próxima notificación nueva de un cliente, con autorización escrita del titular.
+  - **Los 9 no leídos que desaparecieron:** el usuario no había actualizado a la v2. La v1 solo podía marcar, como mucho, el primer mensaje de cada página vista, así que no explica que 9 pasaran a 0; lo más probable es que alguien los leyó.
+
 ## Resultados (llenar tras correr `node spike.mjs`)
 | Medida | Valor | Fuente en `resumen.json` |
 |---|---|---|
