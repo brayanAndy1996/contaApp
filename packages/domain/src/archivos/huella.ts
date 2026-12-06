@@ -1,16 +1,17 @@
-// Texto canónico de la huella (spec 012b, P-2, D4, D12; plan, Contratos: Dominio). Versión «h1»: la
-// cabecera, el formato y cada fila de las dos listas, en orden de id, con su estado y todos los campos que
-// van al TXT o al resumen; montos con su escala fija (Money.toString). Cada parte va como arreglo JSON, así
+// Texto canónico de la huella (spec 012b, P-2, D4, D12; plan, Contratos: Dominio). Versión «h2» (043, H-043-2): la
+// cabecera (con la razón social del declarante), el formato y cada fila de las dos listas, en orden de id, con su
+// estado y todos los campos que van al TXT o al resumen, incluidos los datos oficiales ya normalizados (cada dato
+// ausente como «»); montos con su escala fija (Money.toString). Cada parte va como arreglo JSON, así
 // que dos entradas distintas no colisionan por concatenación. No entran los avisos (el `xml` de una compra),
 // el estado del periodo ni el motivo de una exclusión. La huella es `sha256Hex(canon)`, fuera del dominio.
 import { COLUMNAS_COMPRA } from "../comprobante/index";
 import type { CabeceraTxt } from "../formatos/tipos";
 import { compararTexto, esVentaCopia, invalida, leerCabecera, leerFilasDe, leerObjeto } from "../prevalidacion/entrada";
-import type { FilaCopia, FilaTxt, FilaVentaCopia } from "../prevalidacion/entrada";
+import type { DatosOficialesCopia, FilaCopia, FilaTxt, FilaVentaCopia } from "../prevalidacion/entrada";
 import { COLUMNAS_VENTA } from "../ventas/columnas";
 import type { EntradaCanonHuella } from "./tipos";
 
-const VERSION = "h1";
+const VERSION = "h2";
 const CLAVES_ENTRADA = ["cabecera", "formato", "original", "vigente"];
 const CLAVES_FORMATO = ["id", "version", "oficial"];
 
@@ -18,6 +19,12 @@ export interface FormatoHuella {
   readonly id: string;
   readonly version: string;
   readonly oficial: boolean;
+}
+
+/** Datos oficiales normalizados (043): todos, en orden fijo; los que no aplican al libro o al tipo van igual. */
+function datos(d: DatosOficialesCopia): readonly unknown[] {
+  const m = d.modificado;
+  return [d.car, d.fechaVencimiento, d.damAnio, [m.fecha, m.tipo, m.serie, m.numero, m.dam], d.nombreContraparte];
 }
 
 function filaCompra(f: FilaCopia): readonly unknown[] {
@@ -36,6 +43,7 @@ function filaCompra(f: FilaCopia): readonly unknown[] {
     [...COLUMNAS_COMPRA.map((col) => m.obtener(col).toString()), m.total.toString()],
     f.tipoCambio,
     o === null ? null : [o.montos.moneda, ...COLUMNAS_COMPRA.map((col) => o.montos.obtener(col).toString()), o.montos.total.toString(), o.tipoCambio],
+    datos(f.datosOficiales),
   ];
 }
 
@@ -53,6 +61,7 @@ function filaVenta(f: FilaVentaCopia): readonly unknown[] {
     f.moneda,
     COLUMNAS_VENTA.map((col) => f.montos[col].toString()),
     f.tipoCambio,
+    datos(f.datosOficiales),
   ];
 }
 
@@ -70,7 +79,7 @@ export function canonDeCopias(
   vigente: readonly FilaTxt[],
 ): string {
   const cuerpo = JSON.stringify([
-    [cabecera.rucDeclarante, cabecera.periodo, cabecera.libro],
+    [cabecera.rucDeclarante, cabecera.periodo, cabecera.libro, cabecera.razonSocialDeclarante ?? null],
     [formato.id, formato.version, formato.oficial],
     filas(original),
     filas(vigente),
@@ -88,7 +97,7 @@ function leerFormato(o: unknown): FormatoHuella {
 }
 
 /**
- * Texto canónico «h1» de la huella. Determinista y sin depender del orden de entrada. Libro y filas
+ * Texto canónico «h2» de la huella. Determinista y sin depender del orden de entrada. Libro y filas
  * deben coincidir (las del otro libro → EntradaPrevalidacionInvalidaError). No muta la entrada.
  */
 export function canonHuella(e: EntradaCanonHuella): string {

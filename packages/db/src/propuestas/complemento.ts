@@ -64,6 +64,11 @@ export interface EntradaComplemento<F extends FilaComplementable, T extends TxCo
   ): PlanComplementable;
   /** Inserta las filas nuevas con su propuesta. Nunca actualiza. */
   insertar(tx: T, propuestaId: string, nuevas: readonly F[]): Promise<void>;
+  /**
+   * Opcional (043, R-8): recibe las filas «iguales» (primera aparición de cada clave que ya estaba guardada y no difiere) para completar
+   * sus datos para SUNAT en NULL. Nunca toca montos ni lo que compara el plan.
+   */
+  completar?(tx: T, iguales: readonly F[]): Promise<void>;
 }
 
 /**
@@ -79,6 +84,22 @@ export interface ResultadoComplemento {
 function partesDeClave(clave: string): [string, string, string] {
   const [tipo = "", serie = "", numero = ""] = clave.split("|");
   return [tipo, serie, numero];
+}
+
+/**
+ * Las filas «iguales» del plan: la primera aparición de cada clave que no es nueva ni tiene ninguna diferencia (una clave con alguna
+ * diferencia, también entre dos apariciones en lo recibido, queda fuera).
+ */
+function igualesDe<F extends FilaComplementable>(filas: readonly F[], plan: PlanComplementable): F[] {
+  const fuera = new Set<string>([...plan.nuevas, ...plan.distintas.map((d) => d.clave)]);
+  const vistas = new Set<string>();
+  const iguales: F[] = [];
+  for (const f of filas) {
+    if (vistas.has(f.clave)) continue;
+    vistas.add(f.clave);
+    if (!fuera.has(f.clave)) iguales.push(f);
+  }
+  return iguales;
 }
 
 export async function aplicarComplemento<F extends FilaComplementable, T extends TxConsulta>(
@@ -124,6 +145,10 @@ export async function aplicarComplemento<F extends FilaComplementable, T extends
   });
   await insertarDiferencias(tx, propuesta.id, diferencias);
   await e.insertar(tx, propuesta.id, nuevas);
+  if (e.completar !== undefined) {
+    const iguales = igualesDe(e.filas, plan);
+    if (iguales.length > 0) await e.completar(tx, iguales);
+  }
   return { propuesta, plan };
 }
 

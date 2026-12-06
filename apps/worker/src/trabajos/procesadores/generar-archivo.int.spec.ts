@@ -619,6 +619,18 @@ describe("CA-4: NODE_ENV=production con solo formatos provisionales", () => {
     expect(ok.error).toBeUndefined();
     expect(ok.resultado).toMatchObject({ version: 1, nueva: true, provisional: true });
   });
+
+  it("043 CA-14 (R-9): sin NODE_ENV (ausente) falla como en producción: formato_no_oficial y sin rastro", async () => {
+    const m = await mundo();
+    const almacen = new AlmacenEspia();
+    await sembrarComprasBase(admin, m);
+    await fijarEstado(admin, "compras", m, "revisado");
+    const p = await parametros(m, "compras", "revisado");
+    const antes = await estadoDe(admin, "compras", m.c.id);
+    const r = await intentar(m, almacen, p, { nodeEnv: undefined } as OpcionesIntento);
+    esRechazo(r, "formato_no_oficial");
+    await sinRastro(m, "compras", almacen, antes);
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------------------

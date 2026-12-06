@@ -8,6 +8,7 @@
 import {
   insertarCompras,
   leerEstadoPeriodo,
+  completarDatosCompras,
   leerExistentesCompras,
   leerProveedoresConocidos,
   leerReglasMotor,
@@ -92,6 +93,14 @@ export const persistidorCompras: PersistidorLibro<CompraNueva> = {
     });
     if (estado.estado === "generado") throw new ErrorDatos();
     return leerExistentesCompras(tx, ctx.clienteId, ctx.periodo);
+  },
+
+  async completar(tx, ctx, iguales) {
+    await completarDatosCompras(
+      tx,
+      ctx,
+      iguales.map((f) => ({ clave: f.clave, ...(f.datos.datosOficiales === undefined ? {} : { datosOficiales: f.datos.datosOficiales }) })),
+    );
   },
 
   async insertar(tx, ctx, propuestaId, nuevas) {

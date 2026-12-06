@@ -1,8 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
   crearVentaManual,
+  editarDatosVenta,
   justificar,
   leerEstadoPeriodoVentas,
+  leerFilaVenta,
   leerFilasVentas,
   listarDiferencias,
   listarJustificados,
@@ -26,7 +28,9 @@ import {
   filtrosVentasSchema,
   saltoJustificarSchema,
   ventaAgregarSchema,
+  ventaDatosSunatSchema,
   type CorrelatividadVentasDto,
+  type DatosOficialesVenta,
   type DiferenciaVentasDto,
   type PaginaVentasDto,
   type PropuestaVentasDto,
@@ -309,6 +313,56 @@ export class VentasService {
       }
     });
     return aVentaDto(creada);
+  }
+
+  /**
+   * Spec 043 (R-8): edita SOLO los «Datos para SUNAT» de una venta (del SIRE o manual) de ESTE cliente y periodo, con una mezcla por
+   * dato (`null` borra; `modificado` se reemplaza entero). Mismo permiso, alcance y estados que el alta (409 `periodo_generado`, 403
+   * `periodo_revisado`). Los montos no se tocan. Audita los nombres de los datos que cambiaron, nunca sus valores; sin cambios, nada.
+   */
+  async editarDatosSunat(
+    sesion: SesionResuelta,
+    alcance: Alcance,
+    permisos: ReadonlySet<string>,
+    clienteId: string,
+    periodoCrudo: string,
+    ventaCruda: string,
+    cuerpo: unknown,
+  ): Promise<VentaDto> {
+    const periodo = periodoDe(periodoCrudo);
+    const valor = ventaDatosSunatSchema.safeParse(cuerpo);
+    if (!valor.success) throw new AccesoError("solicitud_invalida");
+    const cambios = valor.data.datosOficiales;
+    const fila = await this.db.withTenant(contextoDe(sesion), async (tx) => {
+      await exigirEscrituraVentas(tx, alcance, permisos, clienteId, periodo);
+      const ventaId = idDe(ventaCruda); // un id mal formado es un 404, después del estado (como `quitar`)
+      const actual = await leerFilaVenta(tx, clienteId, periodo, ventaId);
+      if (actual === null) throw new AccesoError("no_encontrado");
+      const antes: DatosOficialesVenta = (actual.datosOficiales ?? {}) as DatosOficialesVenta;
+      const despues: Record<string, unknown> = { ...antes };
+      const campos: string[] = [];
+      for (const [clave, nuevo] of Object.entries(cambios) as [keyof DatosOficialesVenta, unknown][]) {
+        if (nuevo === undefined) continue;
+        if (nuevo === null) delete despues[clave];
+        else despues[clave] = nuevo;
+        if (JSON.stringify(antes[clave] ?? null) !== JSON.stringify(despues[clave] ?? null)) campos.push(clave);
+      }
+      if (campos.length === 0) return actual;
+      const d = despues as DatosOficialesVenta;
+      const columnas = {
+        fecha_vencimiento: d.fechaVencimiento ?? null,
+        mod_fecha: d.modificado?.fecha ?? null,
+        mod_tipo: d.modificado?.tipo ?? null,
+        mod_serie: d.modificado?.serie ?? null,
+        mod_numero: d.modificado?.numero ?? null,
+        nombre_contraparte: d.nombreContraparte ?? null,
+      };
+      if (!(await editarDatosVenta(tx, ventaId, columnas, campos))) throw new AccesoError("no_encontrado");
+      const editada = await leerFilaVenta(tx, clienteId, periodo, ventaId);
+      if (editada === null) throw new AccesoError("no_encontrado");
+      return editada;
+    });
+    return aVentaDto(fila);
   }
 
   /** D4: solo se quita lo agregado a mano de ESTE cliente y periodo; una fila del SIRE es inmutable (409). */

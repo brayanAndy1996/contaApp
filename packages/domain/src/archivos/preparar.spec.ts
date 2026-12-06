@@ -151,7 +151,7 @@ describe("prepararArchivo · compras · tras aplicar las sugerencias (CA-2) y la
     const v = vigente();
     const p = compras(o, v);
     expect(p.canon).toBe(canonHuella({ cabecera: CABECERA, formato: p.resultado.formato, original: o, vigente: v }));
-    expect(p.canon).toMatch(/^h1/);
+    expect(p.canon).toMatch(/^h2/);
   });
 
   it("el canon no cambia con los avisos: con y sin `reglas` es el mismo", () => {
@@ -187,7 +187,7 @@ describe("prepararArchivo · D2: formato provisional en producción", () => {
     expect(p.resultado.errores).toEqual([]);
     expect(p).toMatchObject({ generable: false, motivo: "formato_no_oficial" });
     expect(p.avisos.map((a) => a.codigo)).toEqual(["R-ISC"]);
-    expect(p.canon).toMatch(/^h1/);
+    expect(p.canon).toMatch(/^h2/);
   });
 
   it("lo mismo en ventas", () => {

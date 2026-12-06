@@ -5,6 +5,7 @@ import { Money, redondearSunat } from "../dinero/index";
 import {
   BOLETAS,
   esDam,
+  esNcDePeriodoAnterior,
   esNota,
   exigeClienteSiempre,
   llevaVencimiento,
@@ -21,7 +22,9 @@ import {
   DAM_ANIO_INVALIDO,
   FALTA_NOMBRE_CLIENTE,
   FALTA_VENCIMIENTO,
+  descuentoPositivo,
   faltaDocModificado,
+  fechaInvalidaEn,
   fechaPosteriorEn,
   obligatorio,
 } from "./explicaciones";
@@ -47,8 +50,12 @@ function vencimiento(f: FilaTxt, cabecera: CabeceraTxt, agregar: Agregar): void 
     agregar("FALTA_VENCIMIENTO", "fechaVencimiento", FALTA_VENCIMIENTO);
     return;
   }
+  if (!esFechaValida(fecha)) {
+    agregar("FECHA_INVALIDA", "fechaVencimiento", fechaInvalidaEn("fechaVencimiento"));
+    return;
+  }
   const limite = tipo === "14" ? periodoSiguiente(cabecera.periodo) : cabecera.periodo;
-  if (esFechaValida(fecha) && mesDe(fecha) > limite) {
+  if (mesDe(fecha) > limite) {
     agregar("FECHA_POSTERIOR_AL_PERIODO", "fechaVencimiento", fechaPosteriorEn("fechaVencimiento", limite));
   }
 }
@@ -68,7 +75,8 @@ function documentoModificado(f: FilaTxt, cabecera: CabeceraTxt, agregar: Agregar
   if (cabecera.libro === "compras" && modificadoEsDam(m.tipo) && m.dam === "") {
     agregar("FALTA_DOC_MODIFICADO", "modDam", faltaDocModificado("modDam"));
   }
-  if (esFechaValida(m.fecha) && mesDe(m.fecha) > cabecera.periodo) {
+  if (m.fecha !== "" && !esFechaValida(m.fecha)) agregar("FECHA_INVALIDA", "modFecha", fechaInvalidaEn("modFecha"));
+  else if (m.fecha !== "" && mesDe(m.fecha) > cabecera.periodo) {
     agregar("FECHA_POSTERIOR_AL_PERIODO", "modFecha", fechaPosteriorEn("modFecha", cabecera.periodo));
   }
 }
@@ -110,7 +118,19 @@ function cliente(f: FilaVentaCopia, agregar: Agregar): void {
   if (f.contraparte.numero === "" || f.contraparte.numero === CONSUMIDOR_FINAL) {
     agregar("CAMPO_OBLIGATORIO", "docContraparte", obligatorio("docContraparte"));
   }
-  if (f.datosOficiales.nombreContraparte === "") agregar("FALTA_NOMBRE_CLIENTE", "nombreContraparte", FALTA_NOMBRE_CLIENTE);
+  // Solo espacios no es un nombre (H-043-7).
+  if (f.datosOficiales.nombreContraparte.trim() === "") agregar("FALTA_NOMBRE_CLIENTE", "nombreContraparte", FALTA_NOMBRE_CLIENTE);
+}
+
+/**
+ * R-5 (H-043-8): una NC de periodo anterior lleva la base y el IGV a los descuentos (campos 16 y 18), que son negativos. Con un monto
+ * positivo no se escribe un descuento positivo ni se le cambia el signo: es un error que el contador corrige.
+ */
+function descuentoNc(f: FilaVentaCopia, cabecera: CabeceraTxt, agregar: Agregar): void {
+  if (!esNcDePeriodoAnterior(f.comprobante.tipo, f.datosOficiales.modificado.fecha, cabecera.periodo)) return;
+  const positivo = (m: Money): boolean => !m.esCero() && !m.esNegativo();
+  if (positivo(f.montos.baseGravada)) agregar("PATRON", "descuentoBase", descuentoPositivo("descuentoBase"));
+  if (positivo(f.montos.igv)) agregar("PATRON", "descuentoIgv", descuentoPositivo("descuentoIgv"));
 }
 
 /** Errores de las condicionales del formato oficial para una fila generable; [] con un formato sin `codigoLibro`. */
@@ -123,6 +143,9 @@ export function erroresOficiales(f: FilaTxt, formato: FormatoTxt, cabecera: Cabe
   vencimiento(f, cabecera, agregar);
   documentoModificado(f, cabecera, agregar);
   anioDam(f, cabecera, agregar);
-  if (esVentaCopia(f)) cliente(f, agregar);
+  if (esVentaCopia(f)) {
+    cliente(f, agregar);
+    descuentoNc(f, cabecera, agregar);
+  }
   return errores;
 }

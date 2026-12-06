@@ -12,6 +12,7 @@ import {
   columnas,
   columnasOpcionales,
   fecha,
+  fechaOpcional as fechaOpc,
   filaInvalida,
   moneda,
   monto,
@@ -106,7 +107,7 @@ export function mapearVentas(txt: TxtLeido, esperado: EsperadoTxt): FilaVentaSir
     const tc = celda(f, i.tipoCambio);
     if (m === "USD" && tc !== "") fila.tipoCambio = tipoCambio(tc);
     for (const j of iSinEquivalente) sinEquivalente(celda(f, j));
-    const fechaOpc = (v: string): string => (v === "" ? "" : fecha(v));
+    // H-043-9: un dato que no aplica al tipo y es ilegible (relleno) se trata como vacío; si aplica, la fila es ilegible.
     const datos = validarDatosOficiales("ventas", {
       fechaVencimiento: fechaOpc(celdaOpcional(f, o.vencimiento)),
       modificado: {
@@ -116,7 +117,7 @@ export function mapearVentas(txt: TxtLeido, esperado: EsperadoTxt): FilaVentaSir
         numero: celdaOpcional(f, o.modNumero),
       },
       nombreContraparte: celdaOpcional(f, o.nombre),
-    });
+    }, fila.tipo);
     if (datos === null) throw filaInvalida();
     if (datos !== undefined) fila.datosOficiales = datos;
     return fila;

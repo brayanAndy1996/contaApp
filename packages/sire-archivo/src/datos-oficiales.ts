@@ -30,6 +30,25 @@ const CLAVES_MODIFICADO: Record<LibroDatosOficiales, readonly string[]> = {
   ventas: ["fecha", "tipo", "serie", "numero"],
 };
 
+/**
+ * H-043-9: tipos de comprobante a los que aplica cada dato (los mismos de `formatos/condiciones.ts` del dominio, más 97 y 98 en el
+ * documento modificado, que el export puede traer). En un tipo al que el dato NO aplica, una celda de relleno ilegible («0»,
+ * «00/00/0000») se trata como vacía: el formato oficial no la escribe y no debe tumbar la descarga. Un valor legible se guarda igual.
+ */
+const DAM = ["50", "51", "52", "53", "54"];
+const APLICA: Record<LibroDatosOficiales, Record<"fechaVencimiento" | "damAnio" | "modificado", ReadonlySet<string>>> = {
+  compras: {
+    fechaVencimiento: new Set(["14", "46", ...DAM]),
+    damAnio: new Set(DAM),
+    modificado: new Set(["07", "08", "87", "88", "97", "98"]),
+  },
+  ventas: {
+    fechaVencimiento: new Set(["14"]),
+    damAnio: new Set(),
+    modificado: new Set(["07", "08", "87", "88"]),
+  },
+};
+
 class Ilegible extends Error {}
 const ilegible = (): never => {
   throw new Ilegible();
@@ -63,28 +82,43 @@ function fechaReal(v: string): string {
 
 const linea = (v: string, max: number): string => (TEXTO_LINEA.test(v) && Array.from(v).length <= max ? v : ilegible());
 
-function modificado(libro: LibroDatosOficiales, v: unknown): NonNullable<DatosOficialesSire["modificado"]> | undefined {
+/**
+ * Lee un dato con `leerlo`. Si el dato no aplica al tipo (`aplica` falso), un valor ilegible es relleno: `undefined` (sin dato) en vez
+ * de volver ilegible la fila (H-043-9).
+ */
+function tolerante<T>(aplica: boolean, leerlo: () => T): T | undefined {
+  if (aplica) return leerlo();
+  try {
+    return leerlo();
+  } catch (e) {
+    if (e instanceof Ilegible) return undefined;
+    throw e;
+  }
+}
+
+function modificado(libro: LibroDatosOficiales, v: unknown, aplica: boolean): NonNullable<DatosOficialesSire["modificado"]> | undefined {
   if (v === undefined) return undefined;
   if (!esObjeto(v)) return ilegible();
   const permitidas = CLAVES_MODIFICADO[libro];
   if (Object.keys(v).some((k) => !permitidas.includes(k))) return ilegible();
-  const fecha = textoOpcional(v, "fecha");
-  const tipo = textoOpcional(v, "tipo");
-  const serie = textoOpcional(v, "serie");
-  const numero = textoOpcional(v, "numero");
-  const dam = textoOpcional(v, "dam");
+  const dato = (nombre: string, normalizar: (x: string) => string): string | undefined =>
+    tolerante(aplica, () => {
+      const x = textoOpcional(v, nombre);
+      return x === undefined ? undefined : normalizar(x);
+    });
+  const fecha = dato("fecha", fechaReal);
+  const tipo = dato("tipo", (x) => linea(x, 2));
+  const serie = dato("serie", (x) => enMayusculas(linea(x, 20)));
+  const numero = dato("numero", (x) => linea(x, 20));
+  const dam = dato("dam", (x) => linea(x, 3));
   if ([fecha, tipo, serie, numero, dam].every((x) => x === undefined)) return undefined;
-  return {
-    // Un dato que falta queda en «» (el documento modificado incompleto lo rechaza la prevalidación con FALTA_DOC_MODIFICADO).
-    fecha: fecha === undefined ? "" : fechaReal(fecha),
-    tipo: tipo === undefined ? "" : linea(tipo, 2),
-    serie: serie === undefined ? "" : enMayusculas(linea(serie, 20)),
-    numero: numero === undefined ? "" : linea(numero, 20),
-    ...(dam === undefined ? {} : { dam: linea(dam, 3) }),
-  };
+  // Un dato que falta queda en «» (el documento modificado incompleto lo rechaza la prevalidación con FALTA_DOC_MODIFICADO).
+  return { fecha: fecha ?? "", tipo: tipo ?? "", serie: serie ?? "", numero: numero ?? "", ...(dam === undefined ? {} : { dam }) };
 }
 
-function validar(libro: LibroDatosOficiales, crudo: unknown): DatosOficialesSire | undefined {
+function validar(libro: LibroDatosOficiales, crudo: unknown, tipo: string | undefined): DatosOficialesSire | undefined {
+  // Sin tipo, todo dato aplica (estricto, como antes de H-043-9).
+  const aplica = (dato: keyof (typeof APLICA)["compras"]): boolean => tipo === undefined || APLICA[libro][dato].has(tipo);
   if (crudo === undefined) return undefined;
   if (!esObjeto(crudo)) return ilegible();
   // Una clave que el libro no tiene (p. ej. `car` en ventas) no es un dato: se rechaza la fila.
@@ -94,32 +128,43 @@ function validar(libro: LibroDatosOficiales, crudo: unknown): DatosOficialesSire
   const car = textoOpcional(crudo, "car");
   if (car !== undefined) datos.car = CAR.test(car) ? enMayusculas(car) : ilegible();
 
-  const vencimiento = textoOpcional(crudo, "fechaVencimiento");
-  if (vencimiento !== undefined) datos.fechaVencimiento = fechaReal(vencimiento);
+  const vencimiento = tolerante(aplica("fechaVencimiento"), () => {
+    const v = textoOpcional(crudo, "fechaVencimiento");
+    return v === undefined ? undefined : fechaReal(v);
+  });
+  if (vencimiento !== undefined) datos.fechaVencimiento = vencimiento;
 
-  const anio = textoOpcional(crudo, "damAnio");
-  if (anio !== undefined) datos.damAnio = ANIO.test(anio) && Number(anio) > ANIO_MINIMO_DAM ? anio : ilegible();
+  const anio = tolerante(aplica("damAnio"), () => {
+    const v = textoOpcional(crudo, "damAnio");
+    if (v === undefined) return undefined;
+    return ANIO.test(v) && Number(v) > ANIO_MINIMO_DAM ? v : ilegible();
+  });
+  if (anio !== undefined) datos.damAnio = anio;
 
-  const mod = modificado(libro, leer(crudo, "modificado"));
+  const mod = modificado(libro, leer(crudo, "modificado"), aplica("modificado"));
   if (mod !== undefined) datos.modificado = mod;
 
-  const nombre = textoOpcional(crudo, "nombreContraparte");
-  if (nombre !== undefined) {
+  const crudoNombre = textoOpcional(crudo, "nombreContraparte");
+  if (crudoNombre !== undefined) {
     // Como la razón social de compras (DU-24): el NUL no se limpia (fila ilegible) y más de 200 se recorta, no tumba la descarga.
-    if (nombre.includes("\u0000")) return ilegible();
+    if (crudoNombre.includes("\u0000")) return ilegible();
+    // H-043-3/H-043-7: recortado; solo espacios no es un nombre. Un carácter que el RVIE no admite (`/`, `’`…) se guarda igual: la
+    // prevalidación lo marca y se corrige con la edición de los datos para SUNAT de la venta (R-8).
+    const nombre = crudoNombre.trim();
     const puntos = Array.from(nombre);
-    datos.nombreContraparte = puntos.length > NOMBRE_MAX ? puntos.slice(0, NOMBRE_MAX).join("") : nombre;
+    if (puntos.length > 0) datos.nombreContraparte = puntos.length > NOMBRE_MAX ? puntos.slice(0, NOMBRE_MAX).join("").trimEnd() : nombre;
   }
   return Object.keys(datos).length === 0 ? undefined : datos;
 }
 
 /**
  * Los datos para SUNAT de una fila ya validados y normalizados; `undefined` si no trae ninguno (ausente, `{}` o todo vacío: la fila
- * no gana la propiedad); `null` si alguno es ilegible (la fila es ilegible, sin decir cuál ni repetir su valor).
+ * no gana la propiedad); `null` si alguno es ilegible (la fila es ilegible, sin decir cuál ni repetir su valor). Con `tipo` (el tipo de
+ * comprobante de la fila), un dato ilegible que no aplica a ese tipo se trata como vacío (H-043-9).
  */
-export function validarDatosOficiales(libro: LibroDatosOficiales, crudo: unknown): DatosOficialesSire | undefined | null {
+export function validarDatosOficiales(libro: LibroDatosOficiales, crudo: unknown, tipo?: string): DatosOficialesSire | undefined | null {
   try {
-    return validar(libro, crudo);
+    return validar(libro, crudo, tipo);
   } catch (e) {
     if (e instanceof Ilegible) return null;
     throw e;

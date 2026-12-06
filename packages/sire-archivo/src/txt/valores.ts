@@ -94,6 +94,19 @@ export function tipoCambio(valor: string): string {
 }
 
 /** `dd/mm/aaaa` con calendario real → `aaaa-mm-dd`. */
+/**
+ * Fecha opcional de los datos para SUNAT (043): «» sin dato; AAAA-MM-DD si es una fecha DD/MM/AAAA real; si no, la celda tal cual, que
+ * `validarDatosOficiales` rechaza (fila ilegible) o, si el dato no aplica al tipo de la fila, trata como vacía (H-043-9).
+ */
+export function fechaOpcional(valor: string): string {
+  if (valor === "") return "";
+  try {
+    return fecha(valor);
+  } catch {
+    return valor;
+  }
+}
+
 export function fecha(valor: string): string {
   const m = GRAMATICA_FECHA.exec(valor);
   if (m === null) throw filaInvalida();

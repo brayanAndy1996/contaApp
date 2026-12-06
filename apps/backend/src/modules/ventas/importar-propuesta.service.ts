@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
   aplicarComplemento,
+  completarDatosVentas,
   leerClienteDto,
   existenteComplementable,
   hashContenido,
@@ -344,6 +345,14 @@ export class ImportarPropuestaService {
             { clienteId, periodo, propuestaId },
             nuevas.map((n) => n.datos),
           ),
+        // Spec 043 (R-8): las filas «iguales» ganan los datos para SUNAT que tenían en NULL (sin pisar ni tocar montos).
+        completar: async (x, iguales) => {
+          await completarDatosVentas(
+            x,
+            { clienteId, periodo },
+            iguales.map((n) => ({ clave: n.clave, ...(n.datos.datosOficiales === undefined ? {} : { datosOficiales: n.datos.datosOficiales }) })),
+          );
+        },
       });
       return aplicado.propuesta;
     });

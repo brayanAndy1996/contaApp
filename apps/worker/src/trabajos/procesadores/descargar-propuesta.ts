@@ -131,6 +131,10 @@ export async function persistirPropuesta(
         const r = await persistidor.insertar(x, ctx, propuestaId, nuevas);
         if (r !== undefined) segunHistorial = r.segunHistorial;
       },
+      // 043 (R-8): las filas «iguales» ganan los datos para SUNAT que tenían en NULL.
+      ...(persistidor.completar === undefined
+        ? {}
+        : { completar: (x: typeof tx, iguales: typeof preparadas) => persistidor.completar!(x, ctx, iguales) }),
     });
     const { propuesta: creada, plan } = aplicado;
     const claves = [...new Set(plan.distintas.map((x) => x.clave))];

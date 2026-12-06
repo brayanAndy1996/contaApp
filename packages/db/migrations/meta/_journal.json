@@ -708,6 +708,13 @@
       "when": 1796512430405,
       "tag": "0100_formato_oficial",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796519940849,
+      "tag": "0101_datos_sunat_completar",
+      "breakpoints": true
     }
   ]
 }

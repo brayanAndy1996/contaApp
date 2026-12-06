@@ -96,6 +96,9 @@ export const ACCIONES_AUDITORIA_BD = [
   // Spec 044 (0098): «Importar propuesta» de compras con el archivo real del SIRE, por `compras_importacion_auditar` (actor usuario;
   // datos = {periodo, trabajoId}: sin montos, sin RUC de proveedores ni contenido del archivo).
   "compras.propuesta_importada",
+  // Spec 043 (0101, R-8): edición de los «Datos para SUNAT» de una venta, por `venta_datos_sunat_auditar` (actor usuario; datos =
+  // {periodo, campos}: los NOMBRES de los datos cambiados, nunca sus valores).
+  "venta.datos_sunat_editados",
 ] as const;
 
 const lista = (valores: readonly string[]) => sql.raw(valores.map((v) => `'${v}'`).join(", "));

@@ -247,7 +247,7 @@ describe("la comparación con lo guardado no mira los datos nuevos (D-16, D-18; 
     await cancelarEnCola(m);
     const r: any = await descargarPropuesta({ db: dbWorker, sireApi: sireApi as never })(ctx(m, id, { periodo: PERIODO, libro: "ventas" }, "sire.propuesta.descargar"));
     expect(r).toMatchObject({ recibidas: 8, nuevas: 0, iguales: 8, distintas: 0 });
-    // Y lo guardado no se actualiza (nunca se actualiza): el vencimiento sigue NULL.
-    expect((await datosVentas(m))["01|F001|10"]!.fecha_vencimiento).toBeNull();
+    // T8 (R-8, decisión del usuario 2026-12-06): la fila «igual» completa el dato que estaba en NULL; los montos no cambian.
+    expect((await datosVentas(m))["01|F001|10"]!.fecha_vencimiento).toBe("2026-11-15");
   });
 });

@@ -75,3 +75,11 @@ export const FALTA_NOMBRE_CLIENTE =
 /** Fecha de un dato oficial posterior al último día del periodo `limite` (AAAAMM). */
 export const fechaPosteriorEn = (campo: string, limite: string): string =>
   `El campo ${campo} es posterior al último día del periodo ${limite}`;
+
+/** Fecha de un dato oficial que no es AAAA-MM-DD de calendario (H-043-4). */
+export const fechaInvalidaEn = (campo: string): string =>
+  `El campo ${campo} no es una fecha válida con la forma AAAA-MM-DD`;
+
+/** NC de periodo anterior (R-5) con base o IGV positivo: el descuento del RVIE (campos 16 y 18) es negativo (H-043-8). */
+export const descuentoPositivo = (campo: string): string =>
+  `El campo ${campo} debe ser negativo: una nota de crédito de un periodo anterior descuenta la base y el IGV`;

@@ -47,8 +47,8 @@ function fechaTxt(fecha: string): string {
 }
 
 /**
- * Fecha opcional de los datos oficiales: «» sin dato; DD/MM/AAAA si es válida; si no, tal como llegó, para que
- * el patrón del campo la rechace (nunca se inventa una fecha).
+ * Fecha opcional de los datos oficiales: «» sin dato; DD/MM/AAAA si es válida; si no, tal como llegó. Una fecha que
+ * no es AAAA-MM-DD de calendario ya es FECHA_INVALIDA en la prevalidación (H-043-4), así que nunca se escribe.
  */
 function fechaOpcional(fecha: string): string {
   if (fecha === "") return "";
@@ -182,8 +182,14 @@ const VALORES_COMPRAS: ReadonlyMap<string, Valor> = new Map<string, Valor>([
  * fuera de alcance (exportación e IVAP) en 0.00.
  */
 const VALORES_VENTAS: ReadonlyMap<string, Valor> = new Map<string, Valor>([
-  ["tipoDocContraparte", (f) => venta(f).contraparte.tipo ?? ""],
-  // En el anexo el consumidor final («-») va sin documento.
+  // En el anexo el consumidor final («-») va sin documento y sin tipo, aunque la fila traiga un tipo (H-043-6).
+  [
+    "tipoDocContraparte",
+    (f, c) => {
+      const { tipo, numero } = venta(f).contraparte;
+      return c.sunat && numero === CONSUMIDOR_FINAL ? "" : (tipo ?? "");
+    },
+  ],
   [
     "docContraparte",
     (f, c) => {

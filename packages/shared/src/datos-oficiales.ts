@@ -13,8 +13,15 @@ export const CAR_COMPRA = /^[0-9A-Z]{1,27}$/;
 const ANIO_DAM = /^[0-9]{4}$/;
 export const ANIO_DAM_MINIMO = 1982;
 const FECHA = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
-/** Texto de una línea sin `|` ni caracteres de control (el NUL no cabe en `text` y el `|` rompería la línea del TXT). */
-const SIN_CONTROLES = /^[^|\u0000-\u001f\u007f]+$/;
+/**
+ * Nombre del cliente (043, H-043-3): el mismo alfabeto que `validarCampo` exige a un texto del formato oficial (latin1 imprimible:
+ * U+0020-U+007E y U+00A1-U+00FF, sin `|`, `/` ni `\\`). Fuera quedan controles C0 y C1, NBSP, marcas combinantes, `’` y emojis.
+ */
+export const TEXTO_OFICIAL = /^[\u0020-\u002e\u0030-\u005b\u005d-\u007b\u007d\u007e\u00a1-\u00ff]+$/;
+/** Hasta 200 caracteres (la columna `venta.nombre_contraparte`). */
+export const NOMBRE_CONTRAPARTE_MAX = 200;
+/** Recortado; solo espacios no es un nombre (H-043-7). */
+const nombreContraparteSchema = z.string().trim().min(1).max(NOMBRE_CONTRAPARTE_MAX).regex(TEXTO_OFICIAL);
 
 /** AAAA-MM-DD existente en el calendario (sin depender de la zona horaria). */
 export function esFechaCalendario(valor: string): boolean {
@@ -70,6 +77,23 @@ export type DatosOficialesCompraEdicion = z.infer<typeof datosOficialesCompraEdi
 export const datosOficialesVentaSchema = z.strictObject({
   fechaVencimiento: fechaSchema.optional(),
   modificado: documentoModificadoVentaSchema.optional(),
-  nombreContraparte: z.string().min(1).max(200).regex(SIN_CONTROLES).optional(),
+  nombreContraparte: nombreContraparteSchema.optional(),
 });
 export type DatosOficialesVenta = z.infer<typeof datosOficialesVentaSchema>;
+
+/**
+ * Edición de los «Datos para SUNAT» de una venta (043, R-8): una MEZCLA por dato, como la de compras. Lo que viene se cambia, lo que no
+ * viene queda como estaba y `null` borra ese dato; `modificado` se reemplaza entero (o `null` lo borra). Vacío ({}) no es un cambio.
+ */
+export const datosOficialesVentaEdicionSchema = z
+  .strictObject({
+    fechaVencimiento: fechaSchema.nullable().optional(),
+    modificado: documentoModificadoVentaSchema.nullable().optional(),
+    nombreContraparte: nombreContraparteSchema.nullable().optional(),
+  })
+  .refine(algunDato, { message: "datosOficiales debe traer al menos un dato" });
+export type DatosOficialesVentaEdicion = z.infer<typeof datosOficialesVentaEdicionSchema>;
+
+/** Cuerpo de `POST …/ventas/:ventaId/datos-sunat` (043, R-8). */
+export const ventaDatosSunatSchema = z.strictObject({ datosOficiales: datosOficialesVentaEdicionSchema });
+export type VentaDatosSunatInput = z.infer<typeof ventaDatosSunatSchema>;

@@ -7,6 +7,7 @@
 // Spec 012b: con el periodo de ventas `generado`, la descarga termina en `ErrorDatos` sin crear nada.
 import {
   existenteComplementable,
+  completarDatosVentas,
   insertarVentas,
   leerEstadoPeriodoVentas,
   leerExistentes,
@@ -68,6 +69,13 @@ export const persistidorVentas: PersistidorLibro<VentaNueva> = {
     if (estado.estado === "generado") throw new ErrorDatos();
     const existentes = await leerExistentes(tx, ctx.clienteId, ctx.periodo);
     return existentes.map(existenteComplementable);
+  },
+  async completar(tx, ctx, iguales) {
+    await completarDatosVentas(
+      tx,
+      ctx,
+      iguales.map((f) => ({ clave: f.clave, ...(f.datos.datosOficiales === undefined ? {} : { datosOficiales: f.datos.datosOficiales }) })),
+    );
   },
   async insertar(tx, ctx, propuestaId, nuevas) {
     await insertarVentas(

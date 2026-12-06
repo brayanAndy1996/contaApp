@@ -12,6 +12,7 @@ import {
   columnas,
   columnasOpcionales,
   fecha,
+  fechaOpcional as fechaOpc,
   filaInvalida,
   moneda,
   monto,
@@ -103,7 +104,7 @@ export function mapearCompras(txt: TxtLeido, esperado: EsperadoTxt): FilaPropues
     if (tipoDoc !== "") fila.tipoDocContraparte = tipoDoc;
     if (m === "USD") fila.tipoCambio = tipoCambio(celda(f, i.tipoCambio));
     for (const j of iSinEquivalente) sinEquivalente(celda(f, j));
-    const datos = datosOficiales(f, o);
+    const datos = datosOficiales(f, o, fila.tipo);
     if (datos !== undefined) fila.datosOficiales = datos;
     return fila;
   });
@@ -113,8 +114,11 @@ export function mapearCompras(txt: TxtLeido, esperado: EsperadoTxt): FilaPropues
  * Los datos para SUNAT de una fila: solo lo que la celda trae (una celda vacía no es un dato). Las fechas `DD/MM/AAAA` pasan a
  * AAAA-MM-DD y el año de la DAM queda como texto. Un valor ilegible vuelve ilegible la fila (`fila_invalida`), como cualquier celda.
  */
-function datosOficiales(f: readonly string[], o: Record<keyof typeof OPCIONALES, number | undefined>): FilaPropuestaSire["datosOficiales"] {
-  const fechaOpc = (v: string): string => (v === "" ? "" : fecha(v));
+function datosOficiales(
+  f: readonly string[],
+  o: Record<keyof typeof OPCIONALES, number | undefined>,
+  tipo: string,
+): FilaPropuestaSire["datosOficiales"] {
   const crudo = {
     car: celdaOpcional(f, o.car),
     fechaVencimiento: fechaOpc(celdaOpcional(f, o.vencimiento)),
@@ -127,7 +131,8 @@ function datosOficiales(f: readonly string[], o: Record<keyof typeof OPCIONALES,
       dam: celdaOpcional(f, o.modDam),
     },
   };
-  const datos = validarDatosOficiales("compras", crudo);
+  // H-043-9: un dato que no aplica al tipo y es ilegible (relleno) se trata como vacío; si aplica, la fila es ilegible.
+  const datos = validarDatosOficiales("compras", crudo, tipo);
   if (datos === null) throw filaInvalida();
   return datos;
 }

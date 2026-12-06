@@ -59,6 +59,7 @@ export function explicarCampo(codigo: CodigoCampo, campo: CampoTxt, valor: strin
 }
 
 const tcValido = (tc: string | null): boolean => tc !== null && tipoCambioDe(tc) !== null;
+const fechaMala = (fecha: string): boolean => fecha !== "" && !esFechaValida(fecha);
 
 /**
  * Campos que salen de la cabecera y van igual en cada línea: se validan una sola vez, con `filaId: null`
@@ -74,6 +75,9 @@ const CAMPOS_CABECERA: ReadonlySet<string> = new Set(["periodo", "rucDeclarante"
 function valorDe(f: FilaTxt, nombre: string, contexto: ContextoValor): string | null {
   if (CAMPOS_CABECERA.has(nombre)) return null;
   if (nombre === "fechaEmision" && !esFechaValida(f.fechaEmision)) return null;
+  // 043 (H-043-4): una fecha de los datos oficiales que no es AAAA-MM-DD ya tiene su FECHA_INVALIDA (oficial.ts).
+  if (nombre === "fechaVencimiento" && fechaMala(f.datosOficiales.fechaVencimiento)) return null;
+  if (nombre === "modFecha" && fechaMala(f.datosOficiales.modificado.fecha)) return null;
   if (nombre === "tipoCambio" && monedaDe(f) === "USD" && !tcValido(f.tipoCambio)) return null;
   return valorDeCampo(nombre, contexto.cabecera.libro)(f, contexto);
 }
@@ -90,8 +94,12 @@ function errorDeCampo(filaId: string | null, campo: CampoTxt, valor: string, for
  * como RUC, y la obligatoriedad de `tipoCambio` rige solo en USD (D23): en PEN el TC se escribe
  * «» (Ratificación 4) y un TC no nulo ya es TC_INVALIDO (Ratificación 8).
  */
-function definicionPara(f: FilaTxt, campo: CampoTxt): CampoTxt {
+function definicionPara(f: FilaTxt, campo: CampoTxt, formato: FormatoTxt): CampoTxt {
   if (campo.nombre === "numeroDocProveedor" && !esVentaCopia(f) && f.proveedor.tipo === TIPO_DOC_RUC) {
+    return { ...campo, tipo: "ruc" };
+  }
+  // 043 (H-043-5): en el RVIE oficial el documento del cliente tipo 6 también es un RUC con dígito verificador.
+  if (campo.nombre === "docContraparte" && formato.codigoLibro !== undefined && esVentaCopia(f) && f.contraparte.tipo === TIPO_DOC_RUC) {
     return { ...campo, tipo: "ruc" };
   }
   if (campo.nombre === "tipoCambio" && campo.obligatorio && monedaDe(f) !== "USD") return { ...campo, obligatorio: false };
@@ -108,7 +116,7 @@ function camposDe(f: FilaTxt, formato: FormatoTxt, cabecera: CabeceraTxt): Error
   for (const campo of formato.campos) {
     const valor = valorDe(f, campo.nombre, contexto);
     if (valor === null) continue;
-    const definicion = definicionPara(f, campo);
+    const definicion = definicionPara(f, campo, formato);
     const e = errorDeCampo(f.id, definicion, valor, formato);
     if (e !== null) errores.push(e);
   }
