@@ -10,7 +10,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/045-sol-base` desde `main`. Requiere P-1 a P
 | T2 | SOL falso en `test/sol-falso/` con las formas del spike y contadores | tester | sonnet | T1 | ✓ | — | [x] |
 | T3 | Pruebas de sesión, pantallas, guardas, errores, secretos y pool (rojo) | tester | sonnet | T2 | ✓ | — | [x] |
 | T4 | Pruebas del worker: `SOL_PORTAL=playwright`, `no_disponible`, `WORKER_COLAS` (rojo) | tester | sonnet | T1 ∥ T3 | ✓ | — | [x] |
-| T5 | `selectores`, `guardas`, `pantallas`, `sesion`, `errores`, `navegador`, `PlaywrightSolAuth`, `no-disponible` | backend | opus | T3 | ✓ | — | [ ] |
+| T5 | `selectores`, `guardas`, `pantallas`, `sesion`, `errores`, `navegador`, `PlaywrightSolAuth`, `no-disponible` | backend | opus | T3 | ✓ | — | [x] |
 | T6 | Worker: adaptadores, `WORKER_COLAS`, cierre del pool | backend | sonnet | T4, T5 | ✓ | — | [ ] |
 | T7 | `sol.contrato.spec.ts` + modo `contrato` + `.env.example` + 03-arquitectura | tester | sonnet | T5 ∥ T6 | — | — | [ ] |
 | T8 | Ronda adversarial (caja negra → blanca): secretos, guardas, pantallas hostiles, recursos | adversario | opus | T6 | — | ✓ | [ ] |
@@ -42,6 +42,7 @@ Paralelismo: T3 ∥ T4; T7 ∥ T6. Escalamientos: T6 a `opus` si falla 2 veces; 
 - **Contexto**: `plan.md` completo, `packages/sunat/src/{puertos,errores}.ts`, `tools/sol-spike/{config,lib}.mjs` (referencia, no se copia).
 - **Hacer**: lo del plan; sin reintentos internos; selectores y textos solo en `selectores.ts`.
 - **Hecho cuando**: T3 en verde; typecheck y lint del paquete OK.
+- **Nota (hecha)**: 125/125 en verde (101 de T3 + 24 del SOL falso), build, typecheck y lint OK; `sunat` sigue verde. Inestable a veces bajo carga (≈1 de cada 3 corridas completas): `clicContinuarSinConfirmar` del SOL falso llega en 0 porque el `fetch` `keepalive` sale de un iframe que la página quita en el mismo instante y, con `context.route` activo, Chromium/Playwright lo pierde (sin la guarda no pasa). Pendiente del tester: contar ese clic sin depender del iframe ya quitado. Exportes extra: `ErrorConfiguracionSol`, `SolPortalNoDisponible`, `SolEmitidosNoDisponible`, `MS_POR_PASO_SOL`, `MS_TOTAL_SOL`.
 
 ## T6 · Worker
 - **Contexto**: `apps/worker/src/adaptadores/adaptadores.module.ts`, `apps/worker/src/trabajos/iniciar.ts`, T4.
