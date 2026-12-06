@@ -6,7 +6,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/045-sol-base` desde `main`. Requiere P-1 a P
 
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 |---|---|---|---|---|---|---|---|
-| T1 | Andamio de `packages/sunat-sol` (package.json, tsconfig, vitest, Playwright exacto) + Chromium en CI | devops | haiku | — | — | — | [ ] |
+| T1 | Andamio de `packages/sunat-sol` (package.json, tsconfig, vitest, Playwright exacto) + Chromium en CI | devops | haiku | — | — | — | [x] |
 | T2 | SOL falso en `test/sol-falso/` con las formas del spike y contadores | tester | sonnet | T1 | ✓ | — | [ ] |
 | T3 | Pruebas de sesión, pantallas, guardas, errores, secretos y pool (rojo) | tester | sonnet | T2 | ✓ | — | [ ] |
 | T4 | Pruebas del worker: `SOL_PORTAL=playwright`, `no_disponible`, `WORKER_COLAS` (rojo) | tester | sonnet | T1 ∥ T3 | ✓ | — | [ ] |
