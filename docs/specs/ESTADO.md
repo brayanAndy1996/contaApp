@@ -52,7 +52,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 040-avisos-dependencias | C | hecha | — | Decisión del usuario 2026-11-17. `pnpm audit --prod` de 6 avisos a 0. CI verde con E2E. Detalle: `040-*/cierre.md` |
 | 041-sire-real-lectura | A | hecha | — | Mergeada en `main` (029a43b, PR #9). SIRE real de solo lectura (`SIRE_CLIENT=http`); sin migraciones; prueba de contrato corrida por el usuario en 2 RUC. Detalle: `041-*/cierre.md` |
 | 042-acelerar-desarrollo | D | hecha | — | Merge b3255e5 (PR #2). CI completo 2 h 46 min → 27–31 min; nivel 1 en spec/* 6–7 min; cobertura única por app; ESTADO liviano. Detalle: `042-acelerar-desarrollo/cierre.md` |
-| 043-formatos-importacion-sire | A | en curso | T10 (usuario: PVSIRE) | Desbloquea 032 (P-1). RVIE Anexo 3 / RCE Anexo 11, nombre oficial, campos nuevos (migración 0100). Pasa a oficial solo tras validar en el PVSIRE (T10). Aprobada 2026-12-05. |
+| 043-formatos-importacion-sire | A | en curso | T11 | Desbloquea 032 (P-1). RVIE Anexo 3 / RCE Anexo 11, nombre oficial, campos nuevos (migración 0100). Pasa a oficial solo tras validar en el PVSIRE (T10). Aprobada 2026-12-05. |
 | 044-importar-archivo-sire | A | hecha | — | Mergeada en `main` (6586a1e, PR #15). Paquete `sire-archivo`; importar TXT/ZIP real en ventas y compras. Migraciones 0098–0099 (siguiente libre: 0100). Detalle: `044-*/cierre.md` |
 
 ## Hallazgos adversariales abiertos

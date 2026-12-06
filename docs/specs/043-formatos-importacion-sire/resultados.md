@@ -140,3 +140,19 @@ Usa un RUC de prueba y nada de datos reales. Nada de esto envía información a 
 | 9 | Valores reales de las columnas nuevas del export | No pasa por el PVSIRE: se confirma con una propuesta real en la prueba de contrato de 041 |
 
 Con los dos libros en `válido` (el RCE en la variante que gane), T11 pasa los formatos a `oficial: true` y quita `-candidato` (R-1).
+
+## T10
+- 2026-12-06, el usuario validó en el PVSIRE los tres ZIP de T9 (RUC de prueba y periodo de prueba; no se registran aquí). Nada se envió a SUNAT.
+  - `rce-car-vacio`: **válido**.
+  - `rce-car-propuesta`: **válido**.
+  - `rvie`: **válido**.
+- Puntos [B] de A.6:
+  - **1 · C-1:** las dos variantes son válidas. Queda `car: "vacio"`, como dice la norma.
+  - **2 · R-2:** NC con negativo pegado (`-100.00`) válidas. Se confirman sin palote final, el separador y el formato de las líneas tal como se generan. La codificación y el fin de línea son los del generador, `latin1` y CRLF, y el PVSIRE los aceptó.
+  - **3:** el tipo de cambio va vacío en PEN y como `3.300` en USD.
+  - **4:** el campo 36 del RCE va en `0.00`.
+  - **5:** se aceptan las series `0001`, `118`, `FC01`, `F001`, `F009` y `B001`.
+  - **7:** «menor o igual» al periodo (la DAM con fecha de pago dentro del periodo fue válida).
+  - **8:** `.TXT` en mayúsculas.
+  - **6** (boleta USD sin cliente) y **9** (valores reales del export): siguen sin confirmar. El 9 se confirma con la prueba de contrato de 041.
+- Límite: el PVSIRE valida la estructura sin conexión. Las validaciones que SUNAT hace al recibir el archivo (cruce con la propuesta y el CAR, estado de los comprobantes) se prueban recién en el piloto de 032 (P-4).

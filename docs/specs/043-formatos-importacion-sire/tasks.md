@@ -15,8 +15,8 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | T8b | Diálogo «Editar datos para SUNAT» en ventas | frontend | sonnet | contrato de T8 ∥ | — | — | [x] |
 | T8c | Corregir hallazgos de la ronda 2 | backend | opus | T7 r2 | — | — | [x] |
 | T9 | Generador sintético para el PVSIRE | backend | sonnet | T8 | — | — | [x] |
-| T10 | Validar en el PVSIRE (manual) | usuario | — | T9 | — | — | [~] |
-| T11 | Ajustar según el PVSIRE y pasar a oficial | backend | opus | T10 | — | — | [ ] |
+| T10 | Validar en el PVSIRE (manual) | usuario | — | T9 | — | — | [x] |
+| T11 | Ajustar según el PVSIRE y pasar a oficial | backend | opus | T10 | — | — | [~] |
 | T12 | Verificar criterios | tester | sonnet | T11, T6 | — | — | [ ] |
 | T13 | Revisión final nivel A y desbloquear 032 | arquitecto | opus | T12 | — | — | [ ] |
 | T14 | Cerrar: commit + estado | devops | haiku | T13 | — | — | [ ] |
