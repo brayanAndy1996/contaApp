@@ -97,3 +97,46 @@
 - Commit 92528e9. H-043-R2-1: `editarDatosSunat` arma columnas con `columnasDeVenta` («» → NULL); compras no tenía el patrón. H-043-R2-2: `permiteProvisional` solo con `development`/`test` exactos. H-043-R2-3/4: `igualesDe` agrupa por clave y `fusionarDatosOficiales` toma el primer valor no vacío; valores distintos → no se completa; modificado como bloque; una fila por clave hacia `completar_datos_compras`.
 - Ronda 2 en verde (58). domain 4518, db 2688, backend int ventas+compras 1516, worker int 760, aislamiento 4817 (fallan las 2 conocidas). `tsc` y lint limpios.
 - Prueba existente cambiada: `packages/domain/src/archivos/entorno.spec.ts` (012b) esperaba `true` con `staging` y `local`; R-9 lo invierte. Un despliegue con otro `NODE_ENV` ya no genera con formatos `oficial: false`.
+
+## T9
+- Generador: `packages/sunat/src/pvsire/generar-sintetico.ts` (y `cli.ts`), en `packages/sunat` y no en `packages/domain` porque el ZIP lo arma `empaquetar` de sunat y domain no puede depender de sunat. Script `pvsire:sintetico` de ese paquete. Prueba unitaria: `generar-sintetico.spec.ts` (carpeta temporal, 3 ZIP con nombre oficial, RUC inválido, salida dentro del repo). Ningún CI lo ejecuta.
+- Sin RUC en el código: el del declarante llega por `--ruc`; los de proveedores y clientes se calculan (dígito verificador válido, distintos del declarante). Todo es sintético; nada se envía a SUNAT.
+- Casos del RCE (13 líneas, en los dos ZIP): factura 01; DGNG; mixta (BI 8.97 + no gravado 12.51); ISC; ICBPER; USD con TC 3.300; NC del periodo; NC de periodo anterior; NC que modifica una DAM (campo 31); ND; tipo 14 con vencimiento; DAM 50 (aduana en la serie, año en el campo 9, fecha de pago); y una fila agregada a mano (F009-9001) sin CAR de la propuesta, para el CAR armado por la Tabla 7. En `car: "propuesta"` las demás filas llevan el CAR de la Tabla 7 simulando el de la propuesta.
+- Casos del RVIE (9 líneas): factura con RUC y nombre; boleta al consumidor final; boleta de 700.00 con DNI y nombre; NC del periodo; NC de periodo anterior; ND de periodo anterior; tipo 14 con vencimiento; USD con TC 3.300; ISC, ICBPER, exonerada, inafecta y otros.
+- No incluidos: boleta en el RCE (los casos de T2 no la traen y una boleta como compra mezcla otra regla); DAM y DGNG en el RVIE (solo existen en compras); la boleta en USD sin cliente para el punto [B] 6 (el dominio la rechaza con R-4, así que no se puede generar sin saltarse la prevalidación).
+
+### Instrucciones para el usuario (T10)
+Usa un RUC de prueba y nada de datos reales. Nada de esto envía información a SUNAT.
+
+1. **Genera los ZIP.** Desde la raíz del repo, con `pnpm install` ya hecho:
+   ```
+   pnpm --filter @contapp/sunat pvsire:sintetico --ruc <RUC de prueba> --periodo AAAAMM
+   ```
+   El periodo es el que usarás en el PVSIRE (AAAAMM, desde 202301). La primera vez compila los paquetes y tarda un poco. Los ZIP quedan en `~/contapp-pvsire/`; con `--salida <carpeta>` eliges otra, pero nunca dentro del repo (el script se niega). Imprime la ruta de cada ZIP y su SHA-256.
+2. **Revisa lo que dejó.** Tres ZIP con el nombre oficial de cada libro:
+   - `~/contapp-pvsire/rce-car-vacio/LE{RUC}{AAAAMM}00080400021{I}12.zip` (compras, campo 4 vacío).
+   - `~/contapp-pvsire/rce-car-propuesta/LE{RUC}{AAAAMM}00080400021{I}12.zip` (compras, campo 4 con el CAR). Tiene el mismo nombre que el anterior: por eso van en carpetas distintas. Cárgalos uno por vez.
+   - `~/contapp-pvsire/rvie/LE{RUC}{AAAAMM}00140400021{I}12.zip` (ventas).
+3. **Cárgalos en el PVSIRE**, con el RUC de prueba y el periodo del paso 1, solo para validar (no confirmes ni envíes nada a SUNAT):
+   - Los dos ZIP de `rce-car-vacio` y `rce-car-propuesta`: opción de reemplazo de la propuesta del Registro de Compras (RCE).
+   - El ZIP de `rvie`: opción de reemplazo de la propuesta del Registro de Ventas e Ingresos (RVIE).
+   El nombre exacto del menú puede variar según la versión del PVSIRE.
+4. **Copia de vuelta, por cada ZIP, solo una de estas dos cosas** (sin RUC, nombres, montos ni líneas del archivo):
+   - `válido`; o
+   - el código de error y el campo (y el número de línea si lo muestra). Ejemplo: `rce-car-propuesta: error 1234, campo 4`.
+   Si te muestra varios errores, copia todos los códigos con su campo. Si un ZIP falla, igual prueba los otros dos.
+5. **Qué confirma cada resultado** (puntos [B] de A.6 del plan):
+
+| [B] | Qué es | Dónde se confirma |
+|---|---|---|
+| 1 · C-1 | Campo 4 del RCE: vacío o con CAR (Tabla 7) | Comparar `rce-car-vacio` con `rce-car-propuesta`. La fila F009-9001 prueba el CAR armado. Gana el que sea válido; si son válidos los dos, queda `vacio` (lo que dice la norma) |
+| 2 · R-2 | Latin1, CRLF, sin palote final y negativo pegado (`-12.34`) | Los tres ZIP: las NC traen montos negativos. Un error en un monto o en el fin de línea apunta aquí |
+| 3 | Tipo de cambio en PEN vacío (en lugar de `1.000`) | Cualquier fila en PEN de los tres ZIP; el formato `3.300` de las filas en USD |
+| 4 | RCE campo 36 (IMB) en `0.00` | Los dos RCE |
+| 5 | Patrones de serie y número | Serie `0001` del tipo 14, serie `118` de la DAM, `FC01` de la NC y `F001`/`F009`/`B001` en los tres ZIP |
+| 6 | Umbral de 700.00 de la boleta en USD (RVIE 11 a 13) | No lo cubre este generador (ver «No incluidos»); queda para T11 si hace falta |
+| 7 | RCE campo 6 de la DAM: «menor» o «menor o igual» al periodo | La DAM trae fecha de pago dentro del periodo: `válido` confirma «menor o igual»; un error en el campo 6 de esa fila indica «menor» |
+| 8 | Extensión `.TXT` en mayúsculas dentro del ZIP | Los tres ZIP (el nombre del ZIP es `.zip`; el TXT interno, `.TXT`) |
+| 9 | Valores reales de las columnas nuevas del export | No pasa por el PVSIRE: se confirma con una propuesta real en la prueba de contrato de 041 |
+
+Con los dos libros en `válido` (el RCE en la variante que gane), T11 pasa los formatos a `oficial: true` y quita `-candidato` (R-1).

@@ -23,3 +23,4 @@ export { validarCampo } from "./campos";
 export { validarNombreArchivo } from "./nombres";
 export { generarTxt } from "./serializar";
 export type { OpcionesGenerarTxt, ResultadoGenerarTxt } from "./serializar";
+export { armarCar, emisorCar } from "./car";
