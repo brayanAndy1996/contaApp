@@ -51,6 +51,11 @@ Solo formas y tiempos: **nunca** RUC, nombres, asuntos, fechas de mensajes, mont
 - **Paginación:** la misma URL y otra llamada a `listNotiMenPag` con `page`. Controles `li.prev`, `li.next` y `#btnsgte`.
 - **Tiempos reales:** abrir el buzón desde el menú toma unos **2,8 s** de red (sesión 2). Estimado por cliente: login 5,7 s + buzón 2,8 s ≈ **8,5 s**, por debajo de los 30 s. Los 29 s y 46 s del resumen incluían la navegación manual.
 - **Los «REVISAR» de la corrida 1 eran ruido:** el spike comparó el menú de la izquierda (72 opciones, cuyas clases cambian al cargar), no la bandeja. Con 0 no leídos, nada podía marcarse. Corregido en la versión 2, que mira solo el frame del visor.
+- **Pantallas nuevas tras el login (observadas por el usuario, 2026-12-06):**
+  - **«Método de Autenticación»**: «Continuar con código seguro» o «Continuar sin código» («Acceso directo sin verificación adicional»). Explica el `mfaActivo` de la sesión 3. Hoy el doble factor es opcional; el robot elige «Continuar sin código». Si SUNAT lo vuelve obligatorio, el robot no puede entrar: `ErrorPortal` `mfa_obligatorio`, alerta y sin reintento.
+  - **«Importante»**: «Tiene notificaciones pendientes de lectura en su Buzón electrónico» con «Ir al Buzón Electrónico» y «Ver más tarde». El robot elige «Ver más tarde». Además es una **señal de que hay no leídos**, útil para el contrato.
+  - El contador de la carpeta («Buzón Notificaciones (N)») indica los no leídos; probablemente viene de `listarCarpetas`.
+- **Sin no leídos para probar:** el 2026-12-06 ninguna empresa disponible tenía no leídos. No se pudo medir si listar marca.
 - **«Salir»** hace un POST a `MenuInternet.htm` y vuelve al login.
 
 ## Qué decide cada resultado
