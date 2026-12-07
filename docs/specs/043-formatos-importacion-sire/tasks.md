@@ -19,7 +19,7 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | T11 | Ajustar según el PVSIRE y pasar a oficial | backend | opus | T10 | — | — | [x] |
 | T12 | Verificar criterios | tester | sonnet | T11, T6 | — | — | [x] |
 | T12b | Corregir hallazgos de T12 y volver a correr el CI | backend | opus | T12 | — | — | [x] |
-| T13 | Revisión final nivel A y desbloquear 032 | arquitecto | opus | T12 | — | — | [~] |
+| T13 | Revisión final nivel A y desbloquear 032 | arquitecto | opus | T12 | — | — | [x] |
 | T14 | Cerrar: commit + estado | devops | haiku | T13 | — | — | [ ] |
 
 Escalamientos: ninguno.
