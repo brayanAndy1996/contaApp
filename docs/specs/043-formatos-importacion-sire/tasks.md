@@ -20,7 +20,7 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | T12 | Verificar criterios | tester | sonnet | T11, T6 | — | — | [x] |
 | T12b | Corregir hallazgos de T12 y volver a correr el CI | backend | opus | T12 | — | — | [x] |
 | T13 | Revisión final nivel A y desbloquear 032 | arquitecto | opus | T12 | — | — | [x] |
-| T14 | Cerrar: commit + estado | devops | haiku | T13 | — | — | [ ] |
+| T14 | Cerrar: commit + estado | devops | haiku | T13 | — | — | [x] |
 
 Escalamientos: ninguno.
 
@@ -96,5 +96,5 @@ Escalamientos: ninguno.
 
 ## T14 · Cerrar
 - **Contexto**: `_plantilla/cierre.md`, `ESTADO.md`.
-- **Hacer**: `cierre.md`, fila de ESTADO (siguiente migración libre: 0101), commit y PR solo si el usuario lo pide.
+- **Hacer**: `cierre.md`, fila de ESTADO (siguiente migración libre: 0102), commit y PR solo si el usuario lo pide.
 - **Hecho cuando**: ESTADO dice `hecha` con el detalle en `cierre.md`.

@@ -13,7 +13,7 @@
 | modificar | `packages/sire-archivo/src/filas.ts`, `txt/mapeo-compras.ts`, `txt/mapeo-ventas.ts` | Leer las columnas nuevas de la propuesta por nombre (opcionales) |
 | modificar | persistidores de compras y ventas del worker y `generar-archivo.ts` | Guardar los datos nuevos; pasar razón social, `I` y los datos nuevos al generador |
 | modificar | alta y edición de compras y alta de ventas (backend y frontend) | DTO zod en `packages/shared`, formularios con los campos nuevos |
-| crear | `packages/domain/src/formatos/pvsire/generar-sintetico.ts` + script `pnpm --filter @contapp/domain pvsire:sintetico` | ZIP sintético por libro para CA-10; no corre en CI |
+| crear | `packages/sunat/src/pvsire/generar-sintetico.ts` + script `pnpm --filter @contapp/sunat pvsire:sintetico` | ZIP sintético por libro para CA-10; no corre en CI |
 
 ## Contratos
 

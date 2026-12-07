@@ -58,10 +58,10 @@ describe("CA-2 · nombre() de los formatos oficiales", () => {
   });
 
   it("el periodo y el RUC van tal cual, y el libro nunca se cruza", () => {
-    const rce = FORMATO_OFICIAL_RCE.nombre({ ruc: "10123456789", periodo: "202301", conInformacion: true });
-    const rvie = FORMATO_OFICIAL_RVIE.nombre({ ruc: "10123456789", periodo: "202301", conInformacion: true });
-    expect(rce.nombreTxt).toBe("LE10123456789202301" + "0008040002" + "1112.TXT");
-    expect(rvie.nombreTxt).toBe("LE10123456789202301" + "0014040002" + "1112.TXT");
+    const rce = FORMATO_OFICIAL_RCE.nombre({ ruc: "10700000007", periodo: "202301", conInformacion: true });
+    const rvie = FORMATO_OFICIAL_RVIE.nombre({ ruc: "10700000007", periodo: "202301", conInformacion: true });
+    expect(rce.nombreTxt).toBe("LE10700000007202301" + "0008040002" + "1112.TXT");
+    expect(rvie.nombreTxt).toBe("LE10700000007202301" + "0014040002" + "1112.TXT");
     expect(rce.nombreTxt).not.toContain("140400");
     expect(rvie.nombreTxt).not.toContain("080400");
   });
@@ -103,7 +103,7 @@ describe("CA-2 · validarNombreArchivo acepta los oficiales y los provisionales"
   it("acepta lo que produce nombre() de cada formato oficial", () => {
     for (const f of [FORMATO_OFICIAL_RCE, FORMATO_OFICIAL_RVIE]) {
       for (const conInformacion of [true, false]) {
-        const n = f.nombre({ ruc: "10123456789", periodo: "209912", conInformacion });
+        const n = f.nombre({ ruc: "10700000007", periodo: "209912", conInformacion });
         expect(validarNombreArchivo(n.nombreTxt)).toBe(true);
         expect(validarNombreArchivo(n.nombreZip)).toBe(true);
       }

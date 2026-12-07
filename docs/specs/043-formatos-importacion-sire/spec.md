@@ -1,6 +1,6 @@
 # Spec 043 · Formatos oficiales de importación RCE/RVIE
 
-Estado: **aprobada** (2026-12-05, por el usuario, con CA-12). Preguntas de la investigación resueltas por el usuario: todas con la recomendación (al final). Correcciones C-1 a C-4 de T1 aplicadas con su visto bueno (2026-12-05).
+Estado: **hecha** (2026-12-07; sin merge ni PR; aprobada el 2026-12-05 por el usuario, con CA-12). Detalle: `cierre.md`. Preguntas de la investigación resueltas por el usuario: todas con la recomendación (al final). Correcciones C-1 a C-4 de T1 aplicadas con su visto bueno (2026-12-05).
 Nivel de riesgo: **A**. Por 04 §2.1: (1) sí: el archivo reemplaza la propuesta del contribuyente ante SUNAT (032); un campo corrido es una declaración equivocada; (4) sí: formato de posiciones fijas con reglas condicionales (NC/ND, tipo 14, DAM, NC de periodos anteriores) y una fuente externa sin entorno de pruebas.
 Cubre: RF-104 (prerrequisito) · HU-27. Base: 012 (formatos, prevalidación), 012b (generar), 013/014 (ventas, compras), 041/044 (propuesta e importación). Desbloquea 032 (P-1).
 Investigación: `docs/investigacion/formatos-importacion-sire.md` (§ citados abajo).
