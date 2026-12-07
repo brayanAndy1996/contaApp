@@ -17,9 +17,9 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | T9 | Generador sintético para el PVSIRE | backend | sonnet | T8 | — | — | [x] |
 | T10 | Validar en el PVSIRE (manual) | usuario | — | T9 | — | — | [x] |
 | T11 | Ajustar según el PVSIRE y pasar a oficial | backend | opus | T10 | — | — | [x] |
-| T12 | Verificar criterios | tester | sonnet | T11, T6 | — | — | [~] |
+| T12 | Verificar criterios | tester | sonnet | T11, T6 | — | — | [x] |
 | T12b | Corregir hallazgos de T12 y volver a correr el CI | backend | opus | T12 | — | — | [x] |
-| T13 | Revisión final nivel A y desbloquear 032 | arquitecto | opus | T12 | — | — | [ ] |
+| T13 | Revisión final nivel A y desbloquear 032 | arquitecto | opus | T12 | — | — | [~] |
 | T14 | Cerrar: commit + estado | devops | haiku | T13 | — | — | [ ] |
 
 Escalamientos: ninguno.
