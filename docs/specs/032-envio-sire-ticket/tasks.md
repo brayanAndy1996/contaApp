@@ -25,7 +25,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T15 | Corregir hallazgos de la ronda 1 | backend | opus | T14 | — | — | [x] |
 | T16 | Ronda adversarial 2: TUS (Location hostil, cortes, respuestas raras), reporte de errores (ZIP, texto hostil), estados desconocidos, concurrencia del seguimiento | adversario | opus | T15 | — | ✓ | [x] |
 | T17 | Pruebas de las correcciones de la ronda 2 (rojo) | tester | sonnet | T16 | ✓ | — | [x] |
-| T18 | Corregir hallazgos de la ronda 2 | backend | opus | T17 | — | — | [~] |
+| T18 | Corregir hallazgos de la ronda 2 | backend | opus | T17 | — | — | [x] |
 | T19 | E2E con mock (CA-14) | tester | sonnet | T10–T12 ∥ T13–T18 | — | — | [x] |
 | T20 | Prueba manual con el sistema levantado y `SIRE_ESCRITURA=mock` | tester | sonnet | T18, T19 | — | — | [ ] |
 | T21 | Verificar CA-1 a CA-14 con evidencia y suites afectadas | tester | sonnet | T20 | — | — | [ ] |

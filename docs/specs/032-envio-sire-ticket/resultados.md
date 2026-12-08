@@ -55,3 +55,25 @@ Invariante atacada (R-2, R-7, D-21, D-24): un envío no final tiene un trabajo v
 Verdes: `Location` hostil o ausente (otro host, `//host`, `host@otro`, credenciales, `http`, sufijo, otro puerto, `javascript:`, vacía, duplicada): ningún `PATCH` sale del origen (ADV2-S1); cortes en el `POST`, en el `PATCH` y al leer su respuesta → `incierto`, un solo `POST` (ADV2-S3); dos consultas del mismo envío a la vez dejan una sola en cola (D-22) y una consulta tras el final no llama a SUNAT (ADV2-W5); ZIP hostil del reporte (bomba, `../`, nombre con control, cortado, vacío, 300 líneas de 4500 caracteres) no lanza y respeta 200/500 (ADV2-W8); canario del token ausente en resultado, error y logs de ADV2-W3.
 
 Pendiente de T13 revisado: el último intento de un transitorio antes de `subiendo` ya lo cierra D-24 (`tests/aislamiento/envios-032.int.spec.ts` «0105 · D-24», `ejecutando → error sunat_no_responde`); no se repite. `confirmar` ∥ `generar` con `archivo.generar` en cola: H-032-2-9.
+
+## T18 · Correcciones de la ronda 2 (backend, 2026-12-08)
+
+Decisiones D-26 a D-29 del orquestador (registradas en `plan.md`). Migración `0106_envio_sire_sin_trabajo` (+ diario y snapshot); 0102–0105 sin tocar.
+
+| Hallazgo | Corrección | Prueba |
+|---|---|---|
+| H-032-2-1 | D-26: 0106 recrea `envio_sire_trabajo_terminado()` y su trigger suma `sire.ticket.consultar`: un trabajo de 032 que termina `cancelado`/`error` con el envío `en_proceso`/`estado_desconocido` y sin otra consulta viva del mismo envío lo deja `sin_respuesta` («Consultar de nuevo»), auditado `envio.incierto {operacion, estado: sin_respuesta, motivo}`, sin aviso (no final). | ADV2-W1 (×6); `envios-032.int.spec.ts` «0106 · D-26» (7 finales de la consulta, cancelación por el backend, otra consulta viva, estados que no toca, completado/reintento/ajenos, reversión, archivar tras `sin_respuesta`) |
+| H-032-2-2 | D-27: `consultar-ticket` trata `ErrorPortalSire`/`ErrorDatosSire` de `consultarTicket` como código desconocido → `estado_desconocido` con alerta (`respuesta_ilegible`). El adaptador no cambia. | ADV2-W3 (×5) |
+| H-032-2-3 | D-26 (b): escritura que termina `cancelado`/`error` con el envío `subiendo` → `incierto` (cubre el `error {interrumpido}` del reconciliador). `aIncierto` ya no se traga el fallo de BD: se propaga (3 sitios de `escritura-envio.ts`). | ADV2-W2; «0106 · D-26» (reconciliador ×3 operaciones, sin `sin_coincidencia_en`) |
+| H-032-2-4 | `encolarConsulta` lanza `ErrorFinalInterno` (nuevo en `ejecutor.ts`: `error {error_interno}` sin reintento); D-26 (c) lleva el envío a `sin_respuesta`, también desde una escritura. | ADV2-W4; «0106 · D-26» (escritura en error con `en_proceso` sin consulta viva / con consulta viva) |
+| H-032-2-5 | D-28: `buscarTicketPorArchivo` exige `totalRegistros` en cada página, el mismo total y exactamente los registros esperados; si no, `ErrorPortalSire`. | ADV2-S4, ADV2-S5, ADV2-S6 |
+| H-032-2-6 | D-29: `Upload-Offset` presente e ilegible o distinto del largo → `ErrorEnvioIncierto` (`tus.ts`). | ADV2-S2 |
+| H-032-2-7 | D-29: `cod` > 20 descarta la fila (no se recorta: podría parecer otro código); `linea` < 1 → `null`; `erroresDeRechazo` con el mismo tope. | ADV2-W6 |
+| H-032-2-8 | D-29: `sanearMensaje` usa `quitarControlesSunat` (exportado de `sunat/errores.ts`, el saneado del 422) y `recortarTextoSunat`. | ADV2-W7 |
+| H-032-2-9 | D-29: `clasificarError` trata `CA409 envio_sire: envio_en_curso` como `datos` (final, `datos_invalidos`); `generar-archivo` lo traduce a `ErrorArchivo("envio_en_curso")`. | ADV2-W9 |
+
+T15 ajustada: el caso «R-3: con el envío en `subiendo`/`en_proceso`/`incierto` no se toca» de «0105 · D-24» queda solo para `incierto` (D-26 cambia los otros dos). `escalada.adv.spec.ts`: solo un comentario (0106 recrea la misma función; el registro ya existía).
+
+Corridas: ronda 2 15/15 (18 casos) y ronda 1 12/12; `tests/aislamiento` (envios-032, escalada, catálogo, notificaciones) 560; `packages/db` 2718, `packages/sunat` 1277, `packages/queue` 1102 + int 123; `apps/worker` 801 + int 1010; `apps/backend` int (envios, archivos, clientes, trabajos, hu40) 1547 y unitarias 1714/1715; `apps/frontend` (envíos) 1068. Typecheck y lint de `sunat`, `db` y `worker` limpios.
+
+Desvíos: (1) la auditoría de `sin_respuesta` por D-26 usa `envio.incierto` con `estado` (no hay acción nueva en el catálogo). (2) Sin `Upload-Offset` se acepta la subida (solo «distinto» o ilegible es incierto). (3) H-032-2-9 no suma motivo nuevo de `job_registro`: queda `datos_invalidos` con detalle `envio_en_curso`. (4) Falla previa ajena a 032: `apps/backend/src/modules/archivos/previo-gastos.spec.ts` «el XML simulado NO entra a las reglas por omisión» falla igual sin estos cambios.
