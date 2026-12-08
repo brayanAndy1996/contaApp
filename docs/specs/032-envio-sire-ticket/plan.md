@@ -110,7 +110,7 @@ Resuelven las dudas de T4–T7 antes de T10–T12. Criterio: como máximo una ve
 - `apps/backend/src/modules/acceso/escritura-sire-032.int.spec.ts` nuevo (D-11) y `packages/shared/src/envios/vistas-032.spec.ts` (`escrituraSireVistaSchema`).
 - `apps/frontend/pruebas/envios.ts` (`MENSAJES_ENVIO.reenviar = "Reenviar a SUNAT"`), `components/envios/boton-enviar.spec.tsx` (modo `reenvio`) y `lib/envios.spec.ts` nuevo (`envioActivo`, lectura de la bandera) (D-11, D-13).
 
-**Requiere usuario** (no bloquean T10–T12: las pruebas actuales ya dan la recomendación; se confirman antes de T21):
+**Decididas por el usuario 2026-12-08: U-1 a U-5 con la recomendación entre corchetes.** U-3 y U-5 cambian BD y pruebas (T8b, T9b).
 - **U-1 · ¿Reenviar tras `sin_errores`?** [No: el periodo queda `enviado` y `preparar` de reemplazo responde `periodo_no_generado`; para enviar otra vez se reabre (P-10) y se regenera.]
 - **U-2 · ¿Repetir tras `requiere_no_domiciliados`?** [Sí, solo «Registrar preliminar», con nueva doble confirmación, tras completar los no domiciliados en el portal; D-17 ya lo permite.]
 - **U-3 · Reabrir desde `enviado`** (P-10 lo admite; falta la forma): [`reabrirPeriodoSchema` suma `confirmarEnviado: true`, sin él 409 `requiere_confirmacion_enviado` con el aviso «SUNAT ya tiene esa versión»; auditado. Hasta decidirlo, T11 deja reabrir desde `enviado` en 409 como hoy.]
