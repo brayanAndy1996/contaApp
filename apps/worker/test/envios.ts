@@ -320,6 +320,8 @@ export interface OpcionesMundo {
   estado?: EstadoEnvio;
   /** Bandera por estudio (P-6); encendida por defecto. */
   habilitada?: boolean;
+  /** RUC del cliente (sintético, válido); por omisión `RUC_ENVIO`. Para los centinelas del mock (T20b, F-3). */
+  ruc?: string;
   /** Ticket sembrado en el envío (p. ej. de un `en_proceso`). */
   numTicket?: string | null;
   /** Antigüedad del envío (`creado_en`), para el tope de 24 h de R-6. */
@@ -352,7 +354,7 @@ export async function mundoEnvio(
   const libro = o.libro ?? "compras";
   const periodo = o.periodo ?? PERIODO;
   const operacion = o.operacion ?? "reemplazar";
-  const m = await mundoVentas(e, backend, { ruc: RUC_ENVIO });
+  const m = await mundoVentas(e, backend, { ruc: o.ruc ?? RUC_ENVIO });
   await fijarEstado(admin, libro, m, "generado", periodo);
   await fijarBandera(admin, m.T, o.habilitada ?? true);
   const version =

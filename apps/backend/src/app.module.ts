@@ -11,7 +11,9 @@ import { ClientesModule } from "./modules/clientes/clientes.module.js";
 import { ComprasModule } from "./modules/compras/compras.module.js";
 import { CorreoModule } from "./modules/correo/correo.module.js";
 import { CredencialesModule } from "./modules/credenciales/credenciales.module.js";
+import { EscrituraGlobalModule } from "./modules/envios/escritura-global.js";
 import { EnviosModule } from "./modules/envios/envios.module.js";
+import type { ModoEscrituraSire } from "./config/entorno.js";
 import { EstudioModule } from "./modules/estudio/estudio.module.js";
 import { GastosModule } from "./modules/gastos/gastos.module.js";
 import { ImportacionModule } from "./modules/importacion/importacion.module.js";
@@ -30,12 +32,14 @@ import { VentasModule } from "./modules/ventas/ventas.module.js";
 export interface DependenciasApp extends DependenciasNucleo {
   redis: OpcionesRedisTrabajos;
   storage: StorageProvider;
+  /** Spec 032 (D-30): `SIRE_ESCRITURA` del entorno del backend. */
+  escrituraSire: ModoEscrituraSire;
 }
 
 /** Raíz de la app: `crearApp` aporta las dependencias (BD, hasher, cola de correo, comunes, origen, Redis). */
 @Module({})
 export class AppModule {
-  static registrar({ redis, storage, ...dependencias }: DependenciasApp): DynamicModule {
+  static registrar({ redis, storage, escrituraSire, ...dependencias }: DependenciasApp): DynamicModule {
     return {
       module: AppModule,
       imports: [
@@ -52,6 +56,7 @@ export class AppModule {
         // Antes que Ventas y Compras: sus `GET :ventaId` / `GET :compraId` capturarían `archivos` (spec 012b).
         ArchivosModule,
         // Spec 032: `…/{compras|ventas}/envios`; antes que Ventas y Compras por el mismo motivo (`GET :ventaId` / `GET :compraId`).
+        EscrituraGlobalModule.registrar(escrituraSire),
         EnviosModule,
         VentasModule,
         ComprasModule,

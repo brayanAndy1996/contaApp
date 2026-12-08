@@ -12,6 +12,9 @@ export default defineConfig(({ mode }) => {
     }
     // 029 (D1): `TOTP_CLAVE` es obligatoria para arrancar; sin una en el entorno, las pruebas usan una efímera.
     process.env.TOTP_CLAVE ??= `1:${randomBytes(32).toString("base64")}`;
+    // 032 (D-30): el backend también lee `SIRE_ESCRITURA` (`off` por defecto, como `.env.example`). Las pruebas de integración la traen en
+    // `mock` (como CI y la E2E) para ejercitar los envíos; las que prueban `off` armen su app con `process.env.SIRE_ESCRITURA = "off"`.
+    process.env.SIRE_ESCRITURA = "mock";
   }
   return {
     test: {

@@ -12,6 +12,8 @@ export { CANARIOS };
 export const PERIODO = "202610";
 /** RUC sintético con dígito verificador válido. */
 export const RUC = "20700000002";
+/** Termina en 6: centinela del mock de la creación TUS (422 de SUNAT con lista de errores → `ErrorEnvioRechazado`, CA-7). */
+export const RUC_TERMINA_6 = "20700000096";
 /** Terminan en 7 / 8 / 9: centinelas del mock (transitorio / datos / credencial), como 009. */
 export const RUC_TERMINA_7 = "20700000037";
 export const RUC_TERMINA_8 = "20700000088";

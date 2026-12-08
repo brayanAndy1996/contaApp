@@ -33,6 +33,7 @@ import { exigirCliente, idDe, periodoDe } from "../compras/apoyo.js";
 import { autoresDe } from "../compras/autor.js";
 import { STORAGE } from "../storage/storage.module.js";
 import { Encolador } from "../trabajos/encolador.js";
+import { ESCRITURA_SIRE_GLOBAL } from "./escritura-global.js";
 import { EnviosError, traducirEnvios } from "./errores.js";
 import { aEnvioVista, aResumenEnvio } from "./vistas.js";
 
@@ -67,7 +68,13 @@ export class EnviosService {
     @Inject(DB) private readonly db: Pick<ContappDb, "withTenant">,
     @Inject(Encolador) private readonly encolador: Encolador,
     @Inject(STORAGE) private readonly storage: StorageProvider,
+    @Inject(ESCRITURA_SIRE_GLOBAL) private readonly escrituraGlobal: boolean,
   ) {}
+
+  /** D-30 (R-4, CA-3): con `SIRE_ESCRITURA=off` en el entorno del backend no se prepara ni se confirma, aunque el estudio la tenga encendida. */
+  private exigirEscrituraGlobal(): void {
+    if (!this.escrituraGlobal) throw new EnviosError("escritura_apagada");
+  }
 
   /** 403 sin `sire.enviar`; va DESPUÉS de `ClienteScopeGuard` (quien no ve al cliente recibe el 404, 012b D9). */
   private exigirPermiso(permisos: ReadonlySet<string>): void {
@@ -98,6 +105,7 @@ export class EnviosService {
     try {
       return await this.db.withTenant(contextoDe(sesion), async (tx) => {
         await exigirCliente(tx, clienteId, alcance, false);
+        this.exigirEscrituraGlobal();
         const id = await prepararEnvio(tx, { clienteId, periodo, libro, operacion: v.data.operacion, archivoId: versionId });
         const confirmacion = await leerConfirmacionEnvio(tx, id);
         const version = await leerVersion(tx, versionId, { clienteId, periodo, libro });
@@ -142,6 +150,7 @@ export class EnviosService {
     try {
       const r = await this.encolador.encolarCon(ctx, entrada, async (tx) => {
         await exigirCliente(tx, clienteId, alcance, false);
+        this.exigirEscrituraGlobal();
         const conf = await leerConfirmacionEnvio(tx, v.data.confirmacionId.toLowerCase());
         if (conf === null || conf.clienteId !== clienteId || conf.periodo !== periodo || conf.libro !== libro) {
           throw new AccesoError("no_encontrado");

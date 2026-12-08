@@ -17,7 +17,12 @@ export interface Entorno {
   };
   /** Spec 029 (D1): clave de cifrado del secreto TOTP; `anterior` solo descifra (rotación). */
   totp: { actual: ClaveTotp; anterior?: ClaveTotp };
+  /** Spec 032 (D-30): interruptor global de la escritura ante SUNAT (`SIRE_ESCRITURA`); el backend solo lee la configuración. */
+  escrituraSire: ModoEscrituraSire;
 }
+
+/** Valores de `SIRE_ESCRITURA`, los mismos que lee el worker. */
+export type ModoEscrituraSire = "off" | "mock" | "http";
 
 /** Piso de Argon2id (D1, OWASP): por debajo no se arranca. */
 export const PISO_ARGON2 = {
@@ -128,6 +133,13 @@ function totp(env: EnvCrudo, produccion: boolean): Entorno["totp"] {
   return { actual, anterior };
 }
 
+/** `SIRE_ESCRITURA`: ausente u `off` -> off. Valores exactos como en el worker; otro valor no arranca y se nombra la variable, no el valor. */
+function escrituraSire(env: EnvCrudo): ModoEscrituraSire {
+  const valor = env.SIRE_ESCRITURA ?? "off";
+  if (valor === "off" || valor === "mock" || valor === "http") return valor;
+  throw new EntornoInvalidoError("SIRE_ESCRITURA");
+}
+
 export function leerEntorno(env: EnvCrudo): Entorno {
   const produccion = esProduccion(env.NODE_ENV);
   return {
@@ -141,5 +153,6 @@ export function leerEntorno(env: EnvCrudo): Entorno {
     },
     correo: correo(env, produccion),
     totp: totp(env, produccion),
+    escrituraSire: escrituraSire(env),
   };
 }

@@ -319,6 +319,16 @@ describe("CA-7 y R-8: respuesta de SUNAT", () => {
     expect(await auditoriaDe(admin, a.w.m.T, "envio.finalizado")).toHaveLength(1);
   });
 
+  it("T20b/F-3: el centinela 6 del mock (RUC terminado en 6) rechaza como un 422 con su lista y el envío termina `rechazado`", async () => {
+    const a = await montar({ ruc: "20700000096" });
+    const r = await correr(a);
+    expect(r.error).toBeUndefined();
+    expect(r.resultado).toMatchObject({ envioId: a.w.envioId, estado: "rechazado" });
+    expect((await envioDe(admin, a.w.envioId)).estado).toBe("rechazado");
+    expect((await erroresDe(admin, a.w.envioId)).map((e) => e.cod)).toEqual(["1024", "1044"]);
+    expect(a.cola.encolados).toHaveLength(0);
+  });
+
   it("credencial rechazada por SUNAT en la subida (401/403): ErrorCredencial se propaga con una sola llamada y el envío queda `incierto` (D-18)", async () => {
     const a = await montar();
     a.puerto.interno.fallar("401", { veces: 1 });

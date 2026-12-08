@@ -177,6 +177,7 @@ export async function crearApp(o: OpcionesApp = {}): Promise<INestApplication> {
       },
       storage: o.storage ?? crearStorage(env, new Logger("Storage")),
       totp: entorno.totp,
+      escrituraSire: entorno.escrituraSire,
     }),
     // El analizador de cuerpo se registra a mano: solo JSON y con límite propio.
     { bodyParser: false },

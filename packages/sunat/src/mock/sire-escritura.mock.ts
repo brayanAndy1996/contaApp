@@ -1,5 +1,5 @@
 import { zipSync } from "fflate";
-import { ErrorCredencial, ErrorDatos, ErrorEnvioIncierto, ErrorPortalSire, ErrorTransitorio, ErrorTransitorioSire } from "../errores.js";
+import { ErrorCredencial, ErrorDatos, ErrorEnvioIncierto, ErrorEnvioRechazado, ErrorPortalSire, ErrorTransitorio, ErrorTransitorioSire } from "../errores.js";
 import type {
   ArchivoReporteSire,
   BusquedaTicketSire,
@@ -17,7 +17,9 @@ import type {
  * red y sin dormir. No conserva el token ni los bytes del ZIP (solo su cantidad).
  *
  * Orden de validación: entrada → `ErrorDatos`; token vacío → `ErrorCredencial`; `fallar()`; centinela por el último dígito
- * del RUC (7 `ErrorTransitorio`, 8 `ErrorDatos`, 9 `ErrorCredencial`). `fallar("incierto")` lanza `ErrorEnvioIncierto` sin
+ * del RUC (7 `ErrorTransitorio`, 8 `ErrorDatos`, 9 `ErrorCredencial`; y 6, solo en `reemplazarPropuesta` = la creación TUS: un 422 de
+ * SUNAT con lista de errores, `ErrorEnvioRechazado` con 1024 «previamente enviado» y 1044 «nombre»: el worker lo cierra
+ * `rechazado`, CA-7). `fallar("incierto")` lanza `ErrorEnvioIncierto` sin
  * recibir el archivo; `fallar("incierto_recibido")` lo lanza pero el envío SÍ queda recibido. Los dos solo afectan a
  * `reemplazarPropuesta`.
  */
@@ -117,6 +119,7 @@ export class MockSireEscritura implements SireEscritura {
       if (incierto === null) {
         this.fallaComun();
         centinela(s.ruc);
+        rechazoPorRuc(s.ruc);
       }
       const numTicket = this.nuevoTicket();
       this.recibidos.push({
@@ -294,6 +297,15 @@ function nombrePlano(nombre: unknown): nombre is string {
 function nombreCoherente(s: SolicitudReemplazo): boolean {
   const base = `LE${s.ruc}${s.periodo}00${LIBRO_EN_NOMBRE[s.libro]}021`;
   return s.nombreArchivo === `${base}012.zip` || s.nombreArchivo === `${base}112.zip`;
+}
+
+/** Centinela 6 (solo la creación TUS): el 422 de SUNAT con su lista de errores (CA-7); el archivo no se recibe. */
+function rechazoPorRuc(ruc: string): void {
+  if (ruc[ruc.length - 1] !== "6") return;
+  throw new ErrorEnvioRechazado([
+    { cod: "1024", mensaje: "El archivo fue previamente enviado" },
+    { cod: "1044", mensaje: "El nombre del archivo no corresponde al periodo" },
+  ]);
 }
 
 /** Centinelas como 009: RUC terminado en 7 / 8 / 9. */
