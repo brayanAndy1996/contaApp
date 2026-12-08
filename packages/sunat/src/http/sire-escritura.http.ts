@@ -1,0 +1,337 @@
+/**
+ * `HttpSireEscritura` (spec 032): el puerto `SireEscritura` contra la API del SIRE. Reemplazo de la propuesta por TUS
+ * (`tus.ts`), aceptar y registrar el preliminar por `POST`, y la consulta de tickets y del reporte de errores por `GET` con
+ * `transporte` (041). No reintenta nada por su cuenta (R-3), no conserva el token y nunca habla con el host de seguridad.
+ * Sin logger: errores con mensaje fijo y `detalle` literal (CA-11).
+ */
+import { z } from "zod";
+import { ErrorCredencial, ErrorDatos, ErrorDatosSire, ErrorEnvioIncierto, ErrorEnvioRechazado, ErrorPortalSire } from "../errores.js";
+import type {
+  ArchivoReporteSire,
+  EstadoTicketSire,
+  LibroSire,
+  SireEscritura,
+  SolicitudOperacionSire,
+  SolicitudReemplazo,
+  TicketSire,
+  TokenSire,
+} from "../puertos.js";
+import {
+  COD_LIBRO,
+  COD_NO_DOMICILIADOS,
+  COD_PROCESO_UPLOAD,
+  GRAMATICA_NOMBRE_PLANO,
+  GRAMATICA_PERIODO,
+  GRAMATICA_RUC,
+  GRAMATICA_TICKET,
+  LIBRO_EN_NOMBRE,
+  MAX_BYTES_JSON,
+  MAX_BYTES_ZIP,
+  RUTA_ARCHIVO,
+  RUTA_TICKET,
+  RUTA_UPLOAD_PROPUESTA,
+  TIMEOUT_API_MS,
+  TIMEOUT_DESCARGA_MS,
+  TIMEOUT_SUBIDA_MS,
+  armarUrl,
+  rutaAceptarPropuesta,
+  rutaRegistrarPreliminar,
+} from "./endpoints.js";
+import { origenes, parsearJson, type OpcionesHttpSire } from "./sire-auth.http.js";
+import { pedir } from "./transporte.js";
+import { enviarEscritura, errorDeEscritura, esExito, leerConTope, subirTus } from "./tus.js";
+
+export interface OpcionesHttpSireEscritura extends OpcionesHttpSire {
+  /** Timeout de cada petición de la subida TUS (por defecto 120 s). */
+  timeoutSubidaMs?: number;
+}
+
+/** Tope de páginas de `consultaestadotickets` al buscar un envío por nombre (20 registros por página). */
+const MAX_PAGINAS_BUSQUEDA = 10;
+const POR_PAGINA = 20;
+/** Tope de reportes que se aceptan de un ticket con errores. */
+const MAX_REPORTES = 20;
+const GRAMATICA_COD_TIPO = /^[A-Za-z0-9]{1,10}$/;
+
+const codTipo = z.string().nullable().optional();
+const esquemaArchivo = z.object({
+  nomArchivoReporte: z.unknown(),
+  // El portal escribe `codTipoAchivoReporte` (sin «r»); algunas versiones, `codTipoArchivoReporte`.
+  codTipoAchivoReporte: codTipo,
+  codTipoArchivoReporte: codTipo,
+});
+const esquemaRegistro = z.object({
+  numTicket: z.string(),
+  codEstadoProceso: z.string(),
+  codProceso: z.string().optional(),
+  archivoReporte: z.array(z.unknown()).nullable().optional(),
+});
+const esquemaCuerpo = z.object({
+  registros: z.array(z.unknown()),
+  paginacion: z.object({ totalRegistros: z.number().int().nonnegative().optional() }).partial().optional(),
+});
+const conNumTicket = z.object({ numTicket: z.string() });
+const conNombreImportacion = z.object({ numTicket: z.string(), nomArchivoImportacion: z.string() });
+const EN_PROCESO = new Set(["01", "02", "05"]);
+const SIN_ERRORES = new Set(["04", "06"]);
+
+type Registro = z.infer<typeof esquemaRegistro>;
+
+export class HttpSireEscritura implements SireEscritura {
+  private readonly fetch: typeof fetch | undefined;
+  private readonly origen: string;
+  private readonly timeoutSubidaMs: number;
+
+  constructor(o: OpcionesHttpSireEscritura = {}) {
+    this.fetch = o.fetch;
+    this.origen = origenes(o).sire;
+    this.timeoutSubidaMs = o.timeoutSubidaMs ?? TIMEOUT_SUBIDA_MS;
+  }
+
+  async reemplazarPropuesta(token: TokenSire, s: SolicitudReemplazo): Promise<TicketSire> {
+    validarOperacion(s);
+    if (!(s.zip instanceof Uint8Array) || s.zip.byteLength === 0) throw new ErrorDatos();
+    if (typeof s.nombreArchivo !== "string" || !nombreOficialCoherente(s)) throw new ErrorDatos();
+    const r = await subirTus({
+      urlCreacion: `${this.origen}${RUTA_UPLOAD_PROPUESTA}`,
+      token: tokenDe(token),
+      metadatos: [
+        ["filename", s.nombreArchivo],
+        ["filetype", "application/zip"],
+        ["numRuc", s.ruc],
+        ["perTributario", s.periodo],
+        ["codOrigenEnvio", "2"],
+        ["codProceso", COD_PROCESO_UPLOAD[s.libro]],
+        ["codTipoCorrelativo", "01"],
+        ["nomArchivoImportacion", s.nombreArchivo],
+        ["codLibro", COD_LIBRO[s.libro]],
+      ],
+      cuerpo: s.zip,
+      timeoutMs: this.timeoutSubidaMs,
+      ...(this.fetch === undefined ? {} : { fetch: this.fetch }),
+    });
+    // P-4: el ticket sale del cuerpo JSON `{numTicket}` o, si no, de la cabecera `numTicket`. El ZIP ya salió: sin ticket
+    // legible no hay nada que seguir → incierto.
+    const numTicket = ticketDeCuerpo(r.cuerpo) ?? ticketValido(r.cabeceras["numticket"]);
+    if (numTicket === null) throw new ErrorEnvioIncierto();
+    return { numTicket };
+  }
+
+  async aceptarPropuesta(token: TokenSire, s: SolicitudOperacionSire): Promise<TicketSire> {
+    validarOperacion(s);
+    return this.operacion(token, rutaAceptarPropuesta(s.libro, s.periodo));
+  }
+
+  async registrarPreliminar(token: TokenSire, s: SolicitudOperacionSire): Promise<TicketSire | { requiereNoDomiciliados: true }> {
+    validarOperacion(s);
+    try {
+      return await this.operacion(token, rutaRegistrarPreliminar(s.libro, s.periodo));
+    } catch (e) {
+      if (e instanceof ErrorEnvioRechazado && e.errores.some((x) => COD_NO_DOMICILIADOS.includes(x.cod))) {
+        return { requiereNoDomiciliados: true };
+      }
+      throw e;
+    }
+  }
+
+  async consultarTicket(token: TokenSire, s: { periodo: string; numTicket: string }): Promise<EstadoTicketSire> {
+    validarPeriodo(s.periodo);
+    if (typeof s.numTicket !== "string" || !GRAMATICA_TICKET.test(s.numTicket)) throw new ErrorDatos();
+    return estadoDe(await this.registroDelTicket(token, s.periodo, s.numTicket));
+  }
+
+  async buscarTicketPorArchivo(token: TokenSire, s: { periodo: string; nomArchivoImportacion: string }): Promise<TicketSire | null> {
+    validarPeriodo(s.periodo);
+    if (!nombrePlano(s.nomArchivoImportacion)) throw new ErrorDatos();
+    for (let pagina = 1; pagina <= MAX_PAGINAS_BUSQUEDA; pagina++) {
+      const cuerpo = await this.consultar(token, {
+        perIni: s.periodo,
+        perFin: s.periodo,
+        page: String(pagina),
+        perPage: String(POR_PAGINA),
+      });
+      const c = esquemaCuerpo.safeParse(cuerpo);
+      if (!c.success) throw new ErrorPortalSire("respuesta_inesperada");
+      for (const reg of c.data.registros) {
+        const r = conNombreImportacion.safeParse(reg);
+        if (r.success && r.data.nomArchivoImportacion === s.nomArchivoImportacion) {
+          if (!GRAMATICA_TICKET.test(r.data.numTicket)) throw new ErrorPortalSire("respuesta_inesperada");
+          return { numTicket: r.data.numTicket };
+        }
+      }
+      const total = c.data.paginacion?.totalRegistros;
+      if (total === undefined || pagina * POR_PAGINA >= total || c.data.registros.length === 0) return null;
+    }
+    // Sin revisar todo no se puede afirmar que no llegó (un `null` permitiría reenviar).
+    throw new ErrorPortalSire("respuesta_inesperada");
+  }
+
+  async descargarReporte(
+    token: TokenSire,
+    s: { periodo: string; numTicket: string; reporte: ArchivoReporteSire },
+  ): Promise<Uint8Array> {
+    const nombre = s.reporte?.nombre;
+    if (!nombrePlano(nombre)) throw new ErrorPortalSire("nombre_archivo");
+    validarPeriodo(s.periodo);
+    if (typeof s.numTicket !== "string" || !GRAMATICA_TICKET.test(s.numTicket)) throw new ErrorDatos();
+    const cod = s.reporte.codTipo;
+    if (cod !== null && (typeof cod !== "string" || !GRAMATICA_COD_TIPO.test(cod))) throw new ErrorDatos();
+
+    // El reporte debe ser uno de los del ticket (no se descarga un nombre arbitrario); de ahí sale también `codProceso`.
+    const reg = await this.registroDelTicket(token, s.periodo, s.numTicket);
+    if (!reportesDe(reg).some((x) => x.nombre === nombre)) throw new ErrorDatosSire("respuesta_ajena");
+    const parametros: Record<string, string> = {
+      nomArchivoReporte: nombre,
+      // El portal espera el texto «null» cuando el ticket no trae tipo (041).
+      codTipoArchivoReporte: cod ?? "null",
+      perTributario: s.periodo,
+    };
+    if (reg.codProceso !== undefined && /^\d{1,6}$/.test(reg.codProceso)) parametros["codProceso"] = reg.codProceso;
+    parametros["numTicket"] = s.numTicket;
+    const r = await pedir({
+      url: armarUrl(this.origen, RUTA_ARCHIVO, parametros),
+      metodo: "GET",
+      cabeceras: { authorization: `Bearer ${tokenDe(token)}` },
+      contexto: "descarga",
+      timeoutMs: TIMEOUT_DESCARGA_MS,
+      maxBytes: MAX_BYTES_ZIP,
+      ...(this.fetch === undefined ? {} : { fetch: this.fetch }),
+    });
+    return r.cuerpo;
+  }
+
+  // ── Apoyo ───────────────────────────────────────────────────────────────────────────────────────────────
+
+  /** `POST` de aceptar o registrar el preliminar: UNA petición, sin reintento; el ticket sale del cuerpo. */
+  private async operacion(token: TokenSire, ruta: string): Promise<TicketSire> {
+    const t = tokenDe(token);
+    const r = await enviarEscritura(
+      this.fetch ?? globalThis.fetch,
+      `${this.origen}${ruta}`,
+      { method: "POST", headers: { authorization: `Bearer ${t}`, accept: "application/json" } },
+      TIMEOUT_API_MS,
+    );
+    if (!esExito(r.status)) throw await errorDeEscritura(r, t, "operacion");
+    const cuerpo = await leerConTope(r, MAX_BYTES_JSON);
+    const numTicket = cuerpo === null ? null : ticketDeCuerpo(cuerpo);
+    if (numTicket === null) throw new ErrorEnvioIncierto();
+    return { numTicket };
+  }
+
+  private async consultar(token: TokenSire, parametros: Record<string, string>): Promise<unknown> {
+    const r = await pedir({
+      url: armarUrl(this.origen, RUTA_TICKET, parametros),
+      metodo: "GET",
+      cabeceras: { authorization: `Bearer ${tokenDe(token)}`, accept: "application/json" },
+      contexto: "api",
+      timeoutMs: TIMEOUT_API_MS,
+      maxBytes: MAX_BYTES_JSON,
+      ...(this.fetch === undefined ? {} : { fetch: this.fetch }),
+    });
+    return parsearJson(r.cuerpo);
+  }
+
+  /** Registro del ticket por `numTicket` EXACTO (nunca `registros[0]`). */
+  private async registroDelTicket(token: TokenSire, periodo: string, numTicket: string): Promise<Registro> {
+    const cuerpo = await this.consultar(token, { perIni: periodo, perFin: periodo, page: "1", perPage: String(POR_PAGINA), numTicket });
+    const c = esquemaCuerpo.safeParse(cuerpo);
+    if (!c.success) throw new ErrorPortalSire("respuesta_inesperada");
+    let algunoIlegible = false;
+    for (const reg of c.data.registros) {
+      const n = conNumTicket.safeParse(reg);
+      if (!n.success) {
+        algunoIlegible = true;
+        continue;
+      }
+      if (n.data.numTicket === numTicket) {
+        const r = esquemaRegistro.safeParse(reg);
+        if (!r.success) throw new ErrorPortalSire("respuesta_inesperada");
+        return r.data;
+      }
+    }
+    // Un registro sin `numTicket` legible podría ser el nuestro: la respuesta no se entiende.
+    if (algunoIlegible) throw new ErrorPortalSire("respuesta_inesperada");
+    throw new ErrorDatosSire("respuesta_ajena");
+  }
+}
+
+// ── Funciones puras ─────────────────────────────────────────────────────────────────────────────────────────
+
+function estadoDe(reg: Registro): EstadoTicketSire {
+  const cod = reg.codEstadoProceso;
+  if (EN_PROCESO.has(cod)) return { estado: "en_proceso", codigo: cod as "01" | "02" | "05" };
+  if (SIN_ERRORES.has(cod)) return { estado: "sin_errores" };
+  if (cod === "03") return { estado: "con_errores", reportes: reportesDe(reg) };
+  return { estado: "desconocido" };
+}
+
+/**
+ * Reportes del ticket con nombre plano (los hostiles se descartan: nunca se piden ni se guardan) y tipo legible (si no,
+ * `null`), hasta `MAX_REPORTES`, sin repetidos.
+ */
+function reportesDe(reg: Registro): ArchivoReporteSire[] {
+  const r: ArchivoReporteSire[] = [];
+  const vistos = new Set<string>();
+  for (const a of reg.archivoReporte ?? []) {
+    if (r.length >= MAX_REPORTES) break;
+    const p = esquemaArchivo.safeParse(a);
+    if (!p.success) continue;
+    const nombre = p.data.nomArchivoReporte;
+    if (!nombrePlano(nombre) || vistos.has(nombre)) continue;
+    vistos.add(nombre);
+    const tipo = p.data.codTipoAchivoReporte ?? p.data.codTipoArchivoReporte ?? null;
+    r.push({ nombre, codTipo: tipo !== null && GRAMATICA_COD_TIPO.test(tipo) ? tipo : null });
+  }
+  return r;
+}
+
+function nombrePlano(nombre: unknown): nombre is string {
+  return typeof nombre === "string" && GRAMATICA_NOMBRE_PLANO.test(nombre) && !nombre.includes("..");
+}
+
+function validarPeriodo(periodo: unknown): void {
+  if (typeof periodo !== "string" || !GRAMATICA_PERIODO.test(periodo)) throw new ErrorDatos();
+}
+
+function validarOperacion(s: SolicitudOperacionSire): void {
+  if (
+    typeof s !== "object" ||
+    s === null ||
+    typeof s.ruc !== "string" ||
+    !GRAMATICA_RUC.test(s.ruc) ||
+    (s.libro !== "compras" && s.libro !== "ventas")
+  ) {
+    throw new ErrorDatos();
+  }
+  validarPeriodo(s.periodo);
+}
+
+/** `LE{ruc}{periodo}00{080400|140400}021{0|1}12.zip` (043) del mismo RUC, periodo y libro. */
+function nombreOficialCoherente(s: { ruc: string; periodo: string; libro: LibroSire; nombreArchivo: string }): boolean {
+  const base = `LE${s.ruc}${s.periodo}00${LIBRO_EN_NOMBRE[s.libro]}021`;
+  return s.nombreArchivo === `${base}012.zip` || s.nombreArchivo === `${base}112.zip`;
+}
+
+/** El token va en `Authorization`: vacío o con caracteres no visibles → `ErrorCredencial` sin petición. */
+function tokenDe(token: TokenSire): string {
+  const t = token?.token;
+  if (typeof t !== "string" || !/^[\x21-\x7E]+$/.test(t)) throw new ErrorCredencial();
+  return t;
+}
+
+function ticketValido(valor: unknown): string | null {
+  return typeof valor === "string" && GRAMATICA_TICKET.test(valor) ? valor : null;
+}
+
+/** `numTicket` de un cuerpo JSON, o `null` si no lo hay o no es legible. */
+function ticketDeCuerpo(bytes: Uint8Array): string | null {
+  if (bytes.byteLength === 0) return null;
+  let cuerpo: unknown;
+  try {
+    cuerpo = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    return null;
+  }
+  if (typeof cuerpo !== "object" || cuerpo === null) return null;
+  return ticketValido((cuerpo as { numTicket?: unknown }).numTicket);
+}

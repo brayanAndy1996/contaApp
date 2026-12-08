@@ -275,3 +275,65 @@ export interface SolEmitidos {
     opciones: { periodo: string },
   ): Promise<ComprobanteEmitidoSol[]>;
 }
+
+// ── Spec 032 · escritura al SIRE ────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Reemplazo de la propuesta con el archivo generado. `nombreArchivo` es el `nombreZip` de `archivo_generado`, oficial de
+ * la 043: `LE{RUC}{AAAAMM}00{080400|140400}021{I}12.zip` (TXT interno `….TXT`); 032 no lo vuelve a armar.
+ */
+export interface SolicitudReemplazo {
+  ruc: string;
+  /** AAAAMM */
+  periodo: string;
+  libro: LibroSire;
+  nombreArchivo: string;
+  zip: Uint8Array;
+}
+
+/** Aceptar la propuesta o registrar el preliminar de un libro y periodo. */
+export interface SolicitudOperacionSire {
+  ruc: string;
+  /** AAAAMM */
+  periodo: string;
+  libro: LibroSire;
+}
+
+export interface TicketSire {
+  numTicket: string;
+}
+
+/** Archivo de reporte que SUNAT adjunta a un ticket con errores (P-8). */
+export interface ArchivoReporteSire {
+  nombre: string;
+  codTipo: string | null;
+}
+
+/** Estado de un ticket de escritura (R-6): 01/02/05 en proceso, 03 con errores, 04/06 sin errores; otro, desconocido. */
+export type EstadoTicketSire =
+  | { estado: "en_proceso"; codigo: "01" | "02" | "05" }
+  | { estado: "con_errores"; reportes: ArchivoReporteSire[] }
+  | { estado: "sin_errores" }
+  | { estado: "desconocido" };
+
+/**
+ * Puerto de ESCRITURA al SIRE (spec 032), separado de `SireApiClient` para que la lectura nunca escriba. Solo el worker lo
+ * usa. No reintenta nada por su cuenta (R-3) ni conserva el token. Errores: `ErrorDatos` (entrada inválida, sin petición),
+ * `TokenRechazadoError` (401), `ErrorCredencial` (403), `ErrorEnvioRechazado` (422 con la lista saneada),
+ * `ErrorEnvioIncierto` (la petición salió y no se sabe si llegó: el ejecutor NO lo reintenta) y, en las lecturas,
+ * `ErrorTransitorio`/`ErrorPortal`.
+ */
+export interface SireEscritura {
+  /** Subida TUS del ZIP. `ErrorEnvioIncierto` si se cortó tras salir la primera petición. */
+  reemplazarPropuesta(token: TokenSire, s: SolicitudReemplazo): Promise<TicketSire>;
+  aceptarPropuesta(token: TokenSire, s: SolicitudOperacionSire): Promise<TicketSire>;
+  /** `{ requiereNoDomiciliados: true }` si SUNAT pide completar no domiciliados antes (CA-9). */
+  registrarPreliminar(token: TokenSire, s: SolicitudOperacionSire): Promise<TicketSire | { requiereNoDomiciliados: true }>;
+  consultarTicket(token: TokenSire, s: { periodo: string; numTicket: string }): Promise<EstadoTicketSire>;
+  /** «Verificar» un envío incierto: el ticket del periodo cuyo `nomArchivoImportacion` es IGUAL, o `null`. */
+  buscarTicketPorArchivo(token: TokenSire, s: { periodo: string; nomArchivoImportacion: string }): Promise<TicketSire | null>;
+  descargarReporte(
+    token: TokenSire,
+    s: { periodo: string; numTicket: string; reporte: ArchivoReporteSire },
+  ): Promise<Uint8Array>;
+}
