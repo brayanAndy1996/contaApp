@@ -1,6 +1,6 @@
 # Plan 032 · Enviar a SUNAT y seguir el ticket
 
-Supone P-1 a P-10 con la recomendación de la spec, P-5 y P-11 según la decisión del usuario del 2026-12-08 (D-1 a D-7 y «Contratos fijados por la oleada 1», al final) y P-12 con su recomendación hasta que el usuario la decida. Migraciones desde la **siguiente libre al implementar** (hoy 0102: la 043 usó 0100 y 0101; confirmar con `ls packages/db/migrations` y el diario).
+Supone P-1 a P-10 con la recomendación de la spec, P-5 y P-11 según la decisión del usuario del 2026-12-08 (D-1 a D-7 y «Contratos fijados por la oleada 1», al final) y P-12 con la recomendación (decisión del usuario 2026-12-08). Migraciones desde la **siguiente libre al implementar** (hoy 0102: la 043 usó 0100 y 0101; confirmar con `ls packages/db/migrations` y el diario).
 
 ## Archivos
 | Acción | Ruta | Para qué |
