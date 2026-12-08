@@ -20,9 +20,9 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T10 | Worker: procesadores y `SIRE_ESCRITURA` | backend | opus | T4, T7, T8, T9, T9b ∥ T11, T12 | ✓ | — | [x] |
 | T11 | Backend: módulo `envios`, R-7 en archivos/compras/ventas, bandera en `plataforma` | backend | sonnet | T5, T8, T9, T9b ∥ T10, T12 | ✓ | — | [x] |
 | T12 | Frontend: envío dentro de la pantalla del archivo | frontend | sonnet | T6, T9, T9b ∥ T10, T11 | ✓ | — | [x] |
-| T13 | Ronda adversarial 1: doble envío, confirmación reusada o ajena, aislamiento, permisos, interruptor a mitad, secretos | adversario | opus | T10, T11 | — | ✓ | [~] |
-| T14 | Pruebas de las correcciones de la ronda 1 (rojo) | tester | sonnet | T13 | ✓ | — | [ ] |
-| T15 | Corregir hallazgos de la ronda 1 | backend | opus | T14 | — | — | [ ] |
+| T13 | Ronda adversarial 1: doble envío, confirmación reusada o ajena, aislamiento, permisos, interruptor a mitad, secretos | adversario | opus | T10, T11 | — | ✓ | [x] |
+| T14 | Pruebas de las correcciones de la ronda 1 (rojo) | tester | sonnet | T13 | ✓ | — | [x] |
+| T15 | Corregir hallazgos de la ronda 1 | backend | opus | T14 | — | — | [~] |
 | T16 | Ronda adversarial 2: TUS (Location hostil, cortes, respuestas raras), reporte de errores (ZIP, texto hostil), estados desconocidos, concurrencia del seguimiento | adversario | opus | T15 | — | ✓ | [ ] |
 | T17 | Pruebas de las correcciones de la ronda 2 (rojo) | tester | sonnet | T16 | ✓ | — | [ ] |
 | T18 | Corregir hallazgos de la ronda 2 | backend | opus | T17 | — | — | [ ] |
@@ -125,6 +125,7 @@ Reglas comunes:
 - **Hecho cuando**: hallazgos `H-032-n-m` en el resultado. Commits `test(032): ronda adversarial n`.
 
 ## T14–T15 · T17–T18 · Correcciones
+- T14 (ronda 1): cubierta por las pruebas ADV-1 a ADV-6 de `envios-r1.adv.int.spec.ts`, que ya fijan la regla general (el usuario siempre tiene salida) sin imponer la forma de corregir.
 - Pruebas del tester (rojo) y corrección hasta verde, como en 026.
 
 ## T19 · E2E (tester · sonnet)
