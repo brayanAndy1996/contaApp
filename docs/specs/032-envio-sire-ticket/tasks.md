@@ -16,10 +16,10 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T8 | Migración, esquema drizzle y `packages/db/src/envios/` | backend | opus | T2 ∥ T7, T9 | ✓ | — | [x] |
 | T9 | `shared`, permiso, auditoría y catálogo de la cola | backend | sonnet | T3 ∥ T7, T8 | ✓ | — | [x] |
 | T9b | Ajustar pruebas rojas según D-8 a D-21 y U-1 a U-5 (lista en `plan.md`, «Pruebas rojas que cambian») | tester | sonnet | T4–T9 | ✓ | — | [x] |
-| T8b | BD U-5 + sunat D-8 (T7b) + shared (`escrituraSireVistaSchema`, `confirmarEnviado`, `estadoVisto: enviado`) | backend | opus | T9b ∥ T10–T12 | ✓ | — | [~] |
-| T10 | Worker: procesadores y `SIRE_ESCRITURA` | backend | opus | T4, T7, T8, T9, T9b ∥ T11, T12 | ✓ | — | [ ] |
-| T11 | Backend: módulo `envios`, R-7 en archivos/compras/ventas, bandera en `plataforma` | backend | sonnet | T5, T8, T9, T9b ∥ T10, T12 | ✓ | — | [ ] |
-| T12 | Frontend: envío dentro de la pantalla del archivo | frontend | sonnet | T6, T9, T9b ∥ T10, T11 | ✓ | — | [ ] |
+| T8b | BD U-5 + sunat D-8 (T7b) + shared (`escrituraSireVistaSchema`, `confirmarEnviado`, `estadoVisto: enviado`) | backend | opus | T9b ∥ T10–T12 | ✓ | — | [x] |
+| T10 | Worker: procesadores y `SIRE_ESCRITURA` | backend | opus | T4, T7, T8, T9, T9b ∥ T11, T12 | ✓ | — | [~] |
+| T11 | Backend: módulo `envios`, R-7 en archivos/compras/ventas, bandera en `plataforma` | backend | sonnet | T5, T8, T9, T9b ∥ T10, T12 | ✓ | — | [~] |
+| T12 | Frontend: envío dentro de la pantalla del archivo | frontend | sonnet | T6, T9, T9b ∥ T10, T11 | ✓ | — | [~] |
 | T13 | Ronda adversarial 1: doble envío, confirmación reusada o ajena, aislamiento, permisos, interruptor a mitad, secretos | adversario | opus | T10, T11 | — | ✓ | [ ] |
 | T14 | Pruebas de las correcciones de la ronda 1 (rojo) | tester | sonnet | T13 | ✓ | — | [ ] |
 | T15 | Corregir hallazgos de la ronda 1 | backend | opus | T14 | — | — | [ ] |
