@@ -15,9 +15,10 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T7 | `SireEscritura`, mock, `tus.ts`, `sire-escritura.http.ts` | backend | opus | T1 ∥ T8, T9 | ✓ | — | [x] |
 | T8 | Migración, esquema drizzle y `packages/db/src/envios/` | backend | opus | T2 ∥ T7, T9 | ✓ | — | [~] |
 | T9 | `shared`, permiso, auditoría y catálogo de la cola | backend | sonnet | T3 ∥ T7, T8 | ✓ | — | [x] |
-| T10 | Worker: procesadores y `SIRE_ESCRITURA` | backend | opus | T4, T7, T8, T9 ∥ T11, T12 | ✓ | — | [ ] |
-| T11 | Backend: módulo `envios`, R-7 en archivos/compras/ventas, bandera en `plataforma` | backend | sonnet | T5, T8, T9 ∥ T10, T12 | ✓ | — | [ ] |
-| T12 | Frontend: envío dentro de la pantalla del archivo | frontend | sonnet | T6, T9 ∥ T10, T11 | ✓ | — | [ ] |
+| T9b | Ajustar pruebas rojas según D-8 a D-21 (lista en `plan.md`, «Pruebas rojas que cambian») | tester | sonnet | T4–T9 | ✓ | — | [ ] |
+| T10 | Worker: procesadores y `SIRE_ESCRITURA` | backend | opus | T4, T7, T8, T9, T9b ∥ T11, T12 | ✓ | — | [ ] |
+| T11 | Backend: módulo `envios`, R-7 en archivos/compras/ventas, bandera en `plataforma` | backend | sonnet | T5, T8, T9, T9b ∥ T10, T12 | ✓ | — | [ ] |
+| T12 | Frontend: envío dentro de la pantalla del archivo | frontend | sonnet | T6, T9, T9b ∥ T10, T11 | ✓ | — | [ ] |
 | T13 | Ronda adversarial 1: doble envío, confirmación reusada o ajena, aislamiento, permisos, interruptor a mitad, secretos | adversario | opus | T10, T11 | — | ✓ | [ ] |
 | T14 | Pruebas de las correcciones de la ronda 1 (rojo) | tester | sonnet | T13 | ✓ | — | [ ] |
 | T15 | Corregir hallazgos de la ronda 1 | backend | opus | T14 | — | — | [ ] |
@@ -31,7 +32,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T23 | Revisión final contra la spec | arquitecto | opus | T22 | — | — | [ ] |
 | T24 | Cierre: `tasks.md`, `spec.md`, commit (el orquestador actualiza `ESTADO.md`) | devops | haiku | T23 | — | — | [ ] |
 
-Paralelismo: oleada 1 = T1 ∥ T2 ∥ T3; oleada 2 = T4 ∥ T5 ∥ T6 y T7 ∥ T8 ∥ T9; oleada 3 = T10 ∥ T11 ∥ T12. Rondas y correcciones en serie; T19 ∥ rondas. Si una ronda no deja fallos, sus dos tareas siguientes se marcan `[x]` «sin hallazgos».
+Paralelismo: oleada 1 = T1 ∥ T2 ∥ T3; oleada 2 = T4 ∥ T5 ∥ T6 y T7 ∥ T8 ∥ T9; T9b después de la oleada 2; oleada 3 = T10 ∥ T11 ∥ T12. Rondas y correcciones en serie; T19 ∥ rondas. Si una ronda no deja fallos, sus dos tareas siguientes se marcan `[x]` «sin hallazgos».
 
 Escalamientos: T7, T8 y T10 nacen en `opus` (escritura ante SUNAT, RLS y funciones acotadas, como-máximo-una-vez). T9, T11 o T12 pasan a `opus` si fallan 2 veces. T24 pasa a `sonnet` si `haiku` falla una vez.
 
@@ -78,34 +79,13 @@ Reglas comunes:
 - **T8 · suites existentes que se pondrán rojas y debe actualizar** (plan D-2, D-5, D-6): `tests/aislamiento/escalada.adv.spec.ts` (registrar las 4 funciones `SECURITY DEFINER` nuevas y, si lo son, las de los triggers R-7); `tests/aislamiento/cliente-purga-soporte.ts` (`CLASIFICACION` con las 3 tablas `purga`, `ORDEN_PURGA` antes de `archivo_generado`, `SOLO_INSERCION` con `envio_sire_error`) y sus pruebas; `cliente_purgar` y los grants de `contapp_purgador` (`SELECT, DELETE` en las 3); el CHECK de estado de `compra_periodo`/`venta_periodo` con `enviado` y lo que `db` reexporta de `EstadoPeriodoCompras` (el `ESTADOS_PERIODO_COMPRAS` de `shared` lo amplía T9); `tests/aislamiento/roles-*.spec.ts` que cuentan «23 permisos» asignables (pasan a 24 con `sire.enviar` en el catálogo de roles propios de BD); `auditoria_accion_valida` con las 9 acciones (D-1). Si una de esas suites pide cambiar un contrato, `requiere arquitecto`.
 - **T9 · nota**: reconstruir `packages/shared/dist` (`pnpm --filter @contapp/shared build`) antes de correr las pruebas de `queue`, que importan `shared` compilado.
 
-## Notas de T7 para T10
-- `ErrorEnvioIncierto` también sale de 401 en el `PATCH`, de cualquier estado inesperado de una escritura y de aceptar/preliminar ante 5xx, corte o sin ticket (P-12): T10 lo trata como `incierto`.
-- `buscarTicketPorArchivo` devuelve la primera coincidencia, pero el nombre oficial se repite entre envíos del mismo periodo y libro: T10 debe descartar los tickets ya conocidos en `envio_sire` (si el puerto no lo permite, cambiar el contrato para recibir los tickets a excluir o devolver todas las coincidencias; decisión del arquitecto antes de T10).
-- Rutas de aceptar/preliminar y código `1136` son supuestos de T22.
+## Dudas de T4–T7 (resueltas)
+- Resueltas en [`plan.md` · Decisiones tras la oleada 2](plan.md#decisiones-tras-la-oleada-2-2026-12-08) (D-8 a D-21). Las pruebas rojas que cambian las ajusta T9b antes de T10–T12; U-1 a U-5 esperan al usuario y no bloquean T10–T12.
 
-## Dudas de T6 para T11/T12 (arquitecto antes de T11)
-- De dónde lee la UI `escrituraHabilitada` (bandera por estudio): ¿`GET /acceso/yo`, sesión u otro endpoint?
-- «Reenviar»: `BotonEnviar` no tiene modo controlado ni etiqueta «Reenviar».
-- Historial del periodo (`GET …/envios`) y elección del envío activo: sin componente; lo hace la página.
-- Los eventos SSE de trabajos no traen `envioId`: la pantalla relee por tipo y cliente.
-
-## Dudas de T5 para T10/T11 (arquitecto antes de T10)
-- Clave del reporte D-5 `{tenant}/envios/{envioId}/reporte.zip`: `validarRuta` de `packages/storage` la rechaza y la purga 037 no la cubre (¿área `envios/{tenant}/{cliente}/…`?).
-- Versión provisional → `formato_no_oficial`; `version_provisional` queda sin uso.
-- Reenviar la misma versión tras `sin_errores`/`requiere_no_domiciliados` (R-2): sin código.
-- `reabrirPeriodoSchema` no admite reabrir desde `enviado` (P-10).
-- Endpoint para que la UI sepa si la escritura está encendida (igual que la duda 1 de T6). Ruta inventada por T5: `PUT /plataforma/estudios/:tenantId/escritura-sire`.
-- `generar` con envío en curso da `envio_en_curso` antes que `estado_invalido`.
-- Precondiciones supuestas: aceptar con periodo `generado`; preliminar con `enviado` + envío `sin_errores`.
-- Falta probar un rol propio con `sire.enviar`.
-
-## Dudas de T4 para T10 (arquitecto antes de T10)
-- Estado de un `subiendo` cuando el puerto lanza `ErrorCredencial` o `ErrorDatos` (no 422 ni corte): D-3 solo permite `rechazado` (con lista) o `incierto` (`it.todo` en la prueba).
-- Origen de las 24 h y contador de consultas de R-6 (se usó `creado_en`).
-- El puerto no lista tickets del periodo: «Verificar» de aceptar/preliminar (P-12) nunca identifica el ticket; ampliar el puerto toca T1/T7.
-- `rechazado` y `cancelado`: ¿el trabajo termina completado (fijado) o con error?
-- Con `SIRE_ESCRITURA=off`, `consultar-ticket` termina sin cambios y el envío queda no final hasta encender.
-- Pendiente en T10: notificación al creador (CA-10), `decidirTrasError` sin reintentar `ErrorEnvioIncierto`, registro de los 4 procesadores en `iniciar.ts`, `.env.example` con `SIRE_ESCRITURA=off`.
+## T9b · Ajuste de pruebas tras la oleada 2 (tester · sonnet)
+- **Contexto**: `plan.md` D-8 a D-21 y «Pruebas rojas que cambian»; solo los archivos de esa lista y lo que importan.
+- **Hacer**: los cambios y casos nuevos de esa lista; nada de producción. No toca `packages/db` (T8).
+- **Hecho cuando**: los casos nuevos fallan por lo que falta (puerto, `rutaReporteEnvio`, endpoint, prop `reenvio`); los ya verdes de `sunat` y `storage` siguen verdes salvo las listas cerradas de prefijos. Commit `test(032): pruebas tras las decisiones de la oleada 2`.
 
 ## T13 / T16 · Rondas adversariales (adversario · opus)
 - **Contexto**: T13 caja negra (spec, plan, interfaz pública); T16 caja blanca (más la implementación). Catálogo 04 §2.3: Aislamiento, Permisos, Cola, Formatos ZIP, Cifrado (secretos).
