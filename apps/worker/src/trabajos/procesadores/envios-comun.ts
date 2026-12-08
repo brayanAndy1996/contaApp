@@ -17,9 +17,9 @@ import {
 } from "@contapp/db";
 import { extraerTxtDeZip } from "@contapp/sire-archivo";
 import type { StorageProvider } from "@contapp/storage";
-import { ErrorDatos, type SireEscritura, type TokenSire } from "@contapp/sunat";
+import { ErrorDatos, quitarControlesSunat, recortarTextoSunat, type SireEscritura, type TokenSire } from "@contapp/sunat";
 import type { z } from "zod";
-import type { TrabajoEnCurso } from "../ejecutor.js";
+import { ErrorFinalInterno, type TrabajoEnCurso } from "../ejecutor.js";
 import { registrar, type LoggerTrabajos, type Notificador } from "../registro.js";
 
 export const TIPO_CONSULTAR_TICKET = "sire.ticket.consultar";
@@ -144,8 +144,10 @@ export async function estadoActual(d: DepsEnvio, t: TrabajoEnCurso, envioId: str
 }
 
 /**
- * Encola la próxima consulta. Su fallo no deshace lo ya confirmado (el envío conserva `proxima_consulta`): solo se registra
- * con un código y el trabajo termina normal (una escritura nunca se repite por esto, R-3).
+ * Encola la próxima consulta. Su fallo no deshace lo ya confirmado, pero no se traga (D-26, H-032-2-4): se registra con un código
+ * y el trabajo termina en `error {error_interno}` sin reintento (`ErrorFinalInterno`; una escritura nunca se repite por esto, R-3).
+ * El trigger de 0106 deja entonces el envío `en_proceso`/`estado_desconocido` sin consulta viva en `sin_respuesta` («Consultar de
+ * nuevo»).
  */
 export async function encolarConsulta(
   d: DepsEnvio,
@@ -164,6 +166,7 @@ export async function encolarConsulta(
     });
   } catch {
     log(d, "warn", t, { evento: "envio_consulta_no_encolada", codigo: "encolado_fallido" });
+    throw new ErrorFinalInterno();
   }
 }
 
@@ -184,14 +187,18 @@ const MAX_ERRORES = 200;
 const MAX_MENSAJE = 500;
 /** Tope de lo que se descomprime del reporte (los límites de `zip-seguro`, más estrictos). */
 const TOPE_REPORTE = 4 * 1024 * 1024;
-const COD = /^[0-9A-Za-z]{1,32}$/;
+/** `cod` como lo acepta `errorSunatEnvioSchema` de `shared` (1 a 20, D-29): uno más largo descarta la fila (no se recorta: un código
+ * recortado podría parecer otro código de SUNAT; el reporte completo sigue descargable). */
+const COD = /^[0-9A-Za-z]{1,20}$/;
 const LINEA = /^[0-9]{1,9}$/;
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
 
-/** Texto saneado de SUNAT: sin caracteres de control, espacios colapsados y como máximo 500 caracteres; vacío → `null`. */
+/**
+ * Texto saneado de SUNAT con el mismo saneado de un rechazo 422 (controles C0/C1, separadores de línea y marcas de dirección o de
+ * ancho cero → espacio; D-29, H-032-2-8), espacios colapsados y como máximo 500 caracteres; vacío → `null`.
+ */
 export function sanearMensaje(m: unknown): string | null {
   if (typeof m !== "string") return null;
-  const limpio = m.replace(CONTROL, " ").replace(/\s+/g, " ").trim().slice(0, MAX_MENSAJE).trim();
+  const limpio = recortarTextoSunat(quitarControlesSunat(m).replace(/\s+/g, " ").trim(), MAX_MENSAJE).trim();
   return limpio === "" ? null : limpio;
 }
 
@@ -208,7 +215,7 @@ export function erroresDeRechazo(errores: readonly { cod: string; mensaje: strin
 
 /**
  * Lee el reporte de errores de un ticket con errores (formato por confirmar en el piloto, P-8): un TXT dentro del ZIP con líneas
- * `linea|codigo|mensaje`. Lo que no se pueda leer se omite (el archivo completo queda descargable); nunca lanza.
+ * `linea|codigo|mensaje`. Cada fila cumple `errorSunatEnvioSchema` (D-29). Lo que no se pueda leer se omite (el archivo completo queda descargable); nunca lanza.
  */
 export function leerReporteErrores(zip: Uint8Array): ErrorSunatEnvio[] {
   let txt: string;
@@ -226,7 +233,9 @@ export function leerReporteErrores(zip: Uint8Array): ErrorSunatEnvio[] {
     const cod = campos[1]!.trim();
     const mensaje = sanearMensaje(campos.slice(2).join("|"));
     if (!LINEA.test(linea) || !COD.test(cod) || mensaje === null) continue;
-    r.push({ cod, mensaje, linea: Number(linea) });
+    // `errorSunatEnvioSchema` exige línea ≥ 1: la 0 (o «000») queda sin línea (D-29, H-032-2-7).
+    const n = Number(linea);
+    r.push({ cod, mensaje, linea: n >= 1 ? n : null });
   }
   return r;
 }

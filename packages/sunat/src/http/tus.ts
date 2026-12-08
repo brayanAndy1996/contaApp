@@ -112,6 +112,13 @@ export async function subirTus(s: SolicitudSubidaTus): Promise<RespuestaSubidaTu
   );
   if (!esExito(r.status)) throw await errorDeEscritura(r, s.token, "parche");
   const cabeceras = cabecerasDe(r);
+  // D-29 (H-032-2-6): un 2xx cuyo `Upload-Offset` no es el largo del ZIP es una subida parcial (TUS 1.0): no se sigue su ticket.
+  // Sin la cabecera se acepta (el servidor de SUNAT por confirmar en el piloto); ilegible o distinta → incierto.
+  const offset = cabeceras["upload-offset"];
+  if (offset !== undefined && enteroTus(offset.trim()) !== s.cuerpo.byteLength) {
+    await descartar(r);
+    throw new ErrorEnvioIncierto();
+  }
   const cuerpo = await leerConTope(r, MAX_BYTES_JSON);
   if (cuerpo === null) throw new ErrorEnvioIncierto();
   return { urlSubida, estado: r.status, cabeceras, cuerpo };

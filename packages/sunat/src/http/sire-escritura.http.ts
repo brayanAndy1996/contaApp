@@ -146,7 +146,11 @@ export class HttpSireEscritura implements SireEscritura {
     if (!nombrePlano(s.nomArchivoImportacion)) throw new ErrorDatos();
     const excluidos = ticketsExcluidos(s.excluirTickets);
     // D-8: el nombre oficial se repite entre envíos del mismo periodo y libro; se revisan TODAS las páginas aunque ya haya una.
+    // D-28 (H-032-2-5): un `null` («sin coincidencia», habilita «Reenviar») solo con la revisión completa: cada página trae
+    // `paginacion.totalRegistros`, el mismo total en todas, y exactamente los registros que le tocan (20, o el resto en la última).
+    // Sin total, total cambiante, página corta, vacía o de más antes del total → `ErrorPortalSire` (no se afirma nada).
     const coincidencias = new Set<string>();
+    let totalAnunciado: number | null = null;
     for (let pagina = 1; pagina <= MAX_PAGINAS_BUSQUEDA; pagina++) {
       const cuerpo = await this.consultar(token, {
         perIni: s.periodo,
@@ -164,7 +168,11 @@ export class HttpSireEscritura implements SireEscritura {
         }
       }
       const total = c.data.paginacion?.totalRegistros;
-      if (total === undefined || pagina * POR_PAGINA >= total || c.data.registros.length === 0) return unicaCoincidencia(coincidencias);
+      if (total === undefined || (totalAnunciado !== null && total !== totalAnunciado)) throw new ErrorPortalSire("respuesta_inesperada");
+      totalAnunciado = total;
+      const esperados = Math.max(0, Math.min(POR_PAGINA, total - (pagina - 1) * POR_PAGINA));
+      if (c.data.registros.length !== esperados) throw new ErrorPortalSire("respuesta_inesperada");
+      if (pagina * POR_PAGINA >= total) return unicaCoincidencia(coincidencias);
     }
     // Sin revisar todo no se puede afirmar que no llegó (un `null` permitiría reenviar).
     throw new ErrorPortalSire("respuesta_inesperada");

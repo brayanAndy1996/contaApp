@@ -99,6 +99,17 @@ const CONFIG_MINIMA: Pick<
   "reintentos" | "backoffBaseMs" | "esperaRucMs"
 > = { reintentos: 0, backoffBaseMs: 5_000, esperaRucMs: 0 };
 
+/**
+ * El procesador pide terminar en `error {error_interno}` sin reintento (032, D-26: p. ej. no se pudo encolar la siguiente consulta
+ * del ticket; un trigger de la BD deja el envío con una salida para el usuario). Mensaje fijo.
+ */
+export class ErrorFinalInterno extends Error {
+  constructor() {
+    super("El trabajo no pudo completarse");
+    this.name = "ErrorFinalInterno";
+  }
+}
+
 /** Lo que devolvió el procesador: su resultado o solo la clase del error (el error se descarta, CA-16). */
 type Salida =
   | { hacia: "completado"; resultado: unknown }
@@ -390,6 +401,7 @@ export class Ejecutor {
       // `incierto` y se resuelve con «Verificar»). Es transitorio para `clasificarError`, pero aquí es final.
       if (e instanceof ErrorEnvioIncierto)
         return { hacia: "error", motivo: "sunat_no_responde" };
+      if (e instanceof ErrorFinalInterno) return { hacia: "error", motivo: "error_interno" };
       // Solo la clase del error cuenta; el error (y su mensaje, causa o propiedades) se descarta aquí (CA-16).
       return { hacia: "fallo", clase: clasificarError(e).clase };
     }

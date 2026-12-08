@@ -133,7 +133,8 @@ const FUNCIONES_032: { firma: string; ejecuta: string | null }[] = [
   // T10b (plan D-22, migracion 0104): el worker encola la siguiente consulta del ticket sin INSERT en job_registro.
   { firma: "envio_sire_encolar_consulta(uuid,timestamp with time zone)", ejecuta: "contapp_worker" },
   // T15 (plan D-24, migracion 0105): triggers que cierran el envio `pendiente` cuando su trabajo de escritura termina sin subir y que
-  // impiden archivar el cliente con un envio en curso; como los de R-7, ningun rol de la app los ejecuta.
+  // impiden archivar el cliente con un envio en curso; como los de R-7, ningun rol de la app los ejecuta. T18 (plan D-26, migracion
+  // 0106) recrea `envio_sire_trabajo_terminado()` con la misma firma (suma la consulta del ticket, `subiendo` e `en_proceso`).
   { firma: "envio_sire_trabajo_terminado()", ejecuta: null },
   { firma: "envio_sire_cliente_archivar()", ejecuta: null },
 ];

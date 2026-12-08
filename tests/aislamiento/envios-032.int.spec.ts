@@ -2206,16 +2206,15 @@ describe("0105 · D-24: el envio `pendiente` se cierra cuando su trabajo de escr
     expect((await finalizadosDe(envioId)).map((a) => a.datos)).toEqual([{ estado: "cancelado", motivo: "cliente_archivado" }]);
   });
 
-  it.each(["subiendo", "en_proceso", "incierto"] as const)(
-    "R-3: con el envio ya en `%s`, el `error` del trabajo no lo toca (ni auditoria ni aviso)",
-    async (estado) => {
-      const { envioId, jobId } = await envioConTrabajo({ estado, trabajo: "ejecutando" });
-      expect(veredicto(await terminarTrabajo(jobId, "ejecutando", "error", "sunat_no_responde"))).toBe("ok");
-      expect((await ec.filaEnvio(envioId))?.estado).toBe(estado);
-      expect(await finalizadosDe(envioId)).toEqual([]);
-      expect(await avisosDe(envioId)).toEqual([]);
-    },
-  );
+  // T18 (D-26, 0106): `subiendo` pasa a `incierto` y `en_proceso` sin consulta viva a `sin_respuesta` (antes, 0105 no los tocaba).
+  it("R-3: con el envio ya en `incierto`, el `error` del trabajo no lo toca (ni auditoria ni aviso)", async () => {
+    const { envioId, jobId } = await envioConTrabajo({ estado: "incierto", trabajo: "ejecutando" });
+    expect(veredicto(await terminarTrabajo(jobId, "ejecutando", "error", "sunat_no_responde"))).toBe("ok");
+    expect((await ec.filaEnvio(envioId))?.estado).toBe("incierto");
+    expect(await finalizadosDe(envioId)).toEqual([]);
+    expect(await inciertosDe(envioId)).toEqual([]);
+    expect(await avisosDe(envioId)).toEqual([]);
+  });
 
   it("solo el estado final cuenta: completado, en_cola -> ejecutando y el reintento (ejecutando -> en_cola) no tocan el envio", async () => {
     const a = await envioConTrabajo();
@@ -2266,6 +2265,152 @@ describe("0105 · D-24: el envio `pendiente` se cierra cuando su trabajo de escr
     expect(veredicto(await terminarTrabajo(jobId, "en_cola", "cancelado", "cancelado_usuario", { db: backend, user: ux }))).toBe("ok");
     expect((await ec.filaEnvio(envioId))?.estado).toBe("cancelado");
     expect(await envioDe(l)).not.toBe(envioId);
+  });
+});
+
+// =================================================================================================
+// T18 (plan D-26, migracion 0106; H-032-2-1, H-032-2-3, H-032-2-4): ningun envio no final sobrevive sin trabajo. El trigger de 0105 se
+// recrea: (b) una escritura que termina `cancelado`/`error` con su envio `subiendo` lo deja `incierto` (R-3: «Verificar», nunca se
+// reintenta); (c) cualquiera de los 4 tipos que termina asi con el envio `en_proceso`/`estado_desconocido` y sin otra consulta viva del
+// mismo envio lo deja `sin_respuesta` («Consultar de nuevo»). Ambos auditados como `envio.incierto {operacion, estado, motivo}`, sin
+// aviso (no son finales).
+async function inciertosDe(envioId: string): Promise<{ actor_tipo: string; datos: Record<string, unknown> }[]> {
+  return (
+    await admin.query(
+      `select actor_tipo, datos from auditoria where tenant_id = $1 and entidad_id = $2 and accion = 'envio.incierto' order by ocurrida_en, id`,
+      [X, envioId],
+    )
+  ).rows;
+}
+
+/** Envio `estado` (con ticket si corresponde) y una consulta del ticket en `trabajo`, sin creador (D-22). */
+async function envioConConsulta(
+  estado: EstadoEnvio,
+  trabajo: "en_cola" | "ejecutando" = "en_cola",
+): Promise<{ c: { id: string; ruc: string }; envioId: string; jobId: string }> {
+  const c = await ec.cliente(X);
+  const envioId = await ec.envio(X, c, ux2, { operacion: "aceptar", estado, numTicket: ticketDe(estado) });
+  const jobId = await ec.job(X, c, { tipo: "sire.ticket.consultar", estado: trabajo, parametros: { envioId }, prioridad: "programado" });
+  return { c, envioId, jobId };
+}
+
+describe("0106 · D-26: ningun envio no final sobrevive sin trabajo", () => {
+  it.each([
+    ["en_proceso", "en_cola", "cancelado", "credencial_invalida", "credencial_invalida"],
+    ["en_proceso", "en_cola", "cancelado", "acceso_retirado", "sin_permiso"],
+    ["en_proceso", "ejecutando", "error", "portal_cambio", "portal_cambio"],
+    ["en_proceso", "ejecutando", "error", "sunat_no_responde", "sunat_no_responde"],
+    ["en_proceso", "ejecutando", "error", "interrumpido", "interrumpido"],
+    ["en_proceso", "ejecutando", "error", "error_interno", "error_interno"],
+    ["estado_desconocido", "ejecutando", "error", "credencial_invalida", "credencial_invalida"],
+  ] as const)(
+    "consulta del ticket de un `%s` (%s -> %s %s): el envio pasa a `sin_respuesta`, auditado (motivo %s), sin aviso",
+    async (estado, desde, hacia, motivo, esperado) => {
+      const { c, envioId, jobId } = await envioConConsulta(estado, desde);
+      expect(veredicto(await terminarTrabajo(jobId, desde, hacia, motivo))).toBe("ok");
+      const e = await ec.filaEnvio(envioId);
+      expect(e?.estado).toBe("sin_respuesta");
+      expect(e?.proxima_consulta).toBeNull();
+      const aud = await inciertosDe(envioId);
+      expect(aud).toEqual([{ actor_tipo: "sistema", datos: { operacion: "aceptar", estado: "sin_respuesta", motivo: esperado } }]);
+      expect(JSON.stringify(aud)).not.toContain(c.ruc);
+      expect(await finalizadosDe(envioId)).toEqual([]);
+      expect(await avisosDe(envioId)).toEqual([]);
+    },
+  );
+
+  it("el Dueno cancela la consulta en cola por el backend: `sin_respuesta` (motivo trabajo_cancelado), actor usuario", async () => {
+    const { envioId, jobId } = await envioConConsulta("en_proceso");
+    expect(veredicto(await terminarTrabajo(jobId, "en_cola", "cancelado", "cancelado_usuario", { db: backend, user: ux }))).toBe("ok");
+    expect((await ec.filaEnvio(envioId))?.estado).toBe("sin_respuesta");
+    expect((await inciertosDe(envioId)).map((a) => [a.actor_tipo, a.datos["motivo"]])).toEqual([["usuario", "trabajo_cancelado"]]);
+  });
+
+  it("con otra consulta viva del mismo envio no cambia; cuando termina la ultima, `sin_respuesta`", async () => {
+    const { c, envioId, jobId } = await envioConConsulta("en_proceso", "ejecutando");
+    const otra = await ec.job(X, c, { tipo: "sire.ticket.consultar", parametros: { envioId }, prioridad: "programado" });
+    expect(veredicto(await terminarTrabajo(jobId, "ejecutando", "error", "portal_cambio"))).toBe("ok");
+    expect((await ec.filaEnvio(envioId))?.estado).toBe("en_proceso");
+    expect(await inciertosDe(envioId)).toEqual([]);
+    expect(veredicto(await terminarTrabajo(otra, "en_cola", "cancelado", "credencial_invalida"))).toBe("ok");
+    expect((await ec.filaEnvio(envioId))?.estado).toBe("sin_respuesta");
+  });
+
+  it.each(["pendiente", "subiendo", "incierto", "sin_respuesta", "sin_errores", "con_errores", "cancelado"] as const)(
+    "la consulta que termina con el envio `%s` no lo toca (la escritura o el usuario tienen la salida)",
+    async (estado) => {
+      const { envioId, jobId } = await envioConConsulta(estado, "ejecutando");
+      expect(veredicto(await terminarTrabajo(jobId, "ejecutando", "error", "sunat_no_responde"))).toBe("ok");
+      expect((await ec.filaEnvio(envioId))?.estado).toBe(estado);
+      expect(await inciertosDe(envioId)).toEqual([]);
+    },
+  );
+
+  it("completado, el reintento (ejecutando -> en_cola) y la consulta de otro cliente, otro estudio o con envioId invalido no tocan nada", async () => {
+    const a = await envioConConsulta("en_proceso", "ejecutando");
+    expect(veredicto(await terminarTrabajo(a.jobId, "ejecutando", "en_cola", "sunat_no_responde"))).toBe("ok");
+    expect(veredicto(await terminarTrabajo(a.jobId, "en_cola", "ejecutando", null))).toBe("ok");
+    expect(veredicto(await terminarTrabajo(a.jobId, "ejecutando", "completado", null))).toBe("ok");
+    expect((await ec.filaEnvio(a.envioId))?.estado).toBe("en_proceso");
+    const b = await envioConConsulta("en_proceso");
+    const otroCliente = await ec.cliente(X);
+    const cy = await ec.cliente(Y);
+    const ajeno = await ec.envio(Y, cy, uy, { operacion: "aceptar", estado: "en_proceso", numTicket: ticketDe("en_proceso") });
+    const jobs = [
+      await ec.job(X, otroCliente, { tipo: "sire.ticket.consultar", parametros: { envioId: b.envioId } }),
+      await ec.job(X, b.c, { tipo: "sire.ticket.consultar", parametros: { envioId: ajeno } }),
+      await ec.job(X, b.c, { tipo: "sire.ticket.consultar", parametros: { envioId: "no-es-uuid" } }),
+      await ec.job(X, b.c, { tipo: "sire.propuesta.descargar", parametros: { envioId: b.envioId } }),
+    ];
+    for (const j of jobs) expect(veredicto(await terminarTrabajo(j, "en_cola", "cancelado", "cancelado_usuario"))).toBe("ok");
+    expect((await ec.filaEnvio(b.envioId))?.estado).toBe("en_proceso"); // su propia consulta sigue en cola
+    expect((await ec.filaEnvio(ajeno))?.estado).toBe("en_proceso");
+  });
+
+  it("en la misma transaccion: si la cancelacion de la consulta se revierte, el envio sigue `en_proceso` sin auditoria", async () => {
+    const { envioId, jobId } = await envioConConsulta("en_proceso");
+    await expect(
+      backend.withTenant({ tenantId: X, userId: ux }, async (tx) => {
+        await tx.query("update job_registro set estado = 'cancelado', motivo = 'cancelado_usuario' where id = $1", [jobId]);
+        throw new Error("revertir");
+      }),
+    ).rejects.toThrow("revertir");
+    expect((await ec.filaEnvio(envioId))?.estado).toBe("en_proceso");
+    expect(await inciertosDe(envioId)).toEqual([]);
+  });
+
+  it.each(["reemplazar", "aceptar", "preliminar"] as const)(
+    "%s: el reconciliador da la escritura por `error interrumpido` con el envio `subiendo` -> `incierto` (R-3), auditado, sin aviso",
+    async (operacion) => {
+      const { envioId, jobId } = await envioConTrabajo({ operacion, estado: "subiendo", trabajo: "ejecutando" });
+      expect(veredicto(await terminarTrabajo(jobId, "ejecutando", "error", "interrumpido"))).toBe("ok");
+      const e = await ec.filaEnvio(envioId);
+      expect(e?.estado).toBe("incierto");
+      expect(e?.sin_coincidencia_en ?? null).toBeNull(); // no habilita «Reenviar» sin verificar (D-4)
+      expect((await inciertosDe(envioId)).map((a) => a.datos)).toEqual([{ operacion, estado: "incierto", motivo: "interrumpido" }]);
+      expect(await finalizadosDe(envioId)).toEqual([]);
+      expect(await avisosDe(envioId)).toEqual([]);
+    },
+  );
+
+  it("una escritura que termina en error con el envio `en_proceso` sin consulta viva (no pudo encolarla) -> `sin_respuesta`; con consulta viva no cambia", async () => {
+    const a = await envioConTrabajo({ estado: "en_proceso", trabajo: "ejecutando" });
+    expect(veredicto(await terminarTrabajo(a.jobId, "ejecutando", "error", "error_interno"))).toBe("ok");
+    expect((await ec.filaEnvio(a.envioId))?.estado).toBe("sin_respuesta");
+    expect((await inciertosDe(a.envioId)).map((x) => x.datos)).toEqual([{ operacion: "aceptar", estado: "sin_respuesta", motivo: "error_interno" }]);
+    const b = await envioConTrabajo({ estado: "en_proceso", trabajo: "ejecutando" });
+    await ec.job(X, b.c, { tipo: "sire.ticket.consultar", parametros: { envioId: b.envioId }, prioridad: "programado" });
+    expect(veredicto(await terminarTrabajo(b.jobId, "ejecutando", "error", "error_interno"))).toBe("ok");
+    expect((await ec.filaEnvio(b.envioId))?.estado).toBe("en_proceso");
+  });
+
+  it("tras `sin_respuesta` el usuario puede «Consultar de nuevo» y archivar el cliente ya no esta bloqueado", async () => {
+    const { c, envioId, jobId } = await envioConConsulta("en_proceso");
+    expect(veredicto(await terminarTrabajo(jobId, "en_cola", "cancelado", "credencial_invalida"))).toBe("ok");
+    expect((await ec.filaEnvio(envioId))?.estado).toBe("sin_respuesta");
+    expect(
+      veredicto(await correr(backend, { tenantId: X, userId: ux }, "update cliente set archivado_at = now() where id = $1", [c.id])),
+    ).toBe("ok");
   });
 });
 

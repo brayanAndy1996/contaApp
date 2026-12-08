@@ -11,7 +11,12 @@
 //  - `incierto` de `aceptar`/`preliminar` (P-12, D-9): no hay nombre con que emparejar → sin coincidencia, sin llamar a SUNAT.
 //  - `SIRE_ESCRITURA=off` (D-21): no llama a SUNAT; `en_proceso` con menos de 24 h se vuelve a encolar, con 24 h o más pasa a
 //    `sin_respuesta`; los demás estados no cambian. La bandera del estudio no detiene el seguimiento (no escribe).
-//  - Un fallo del puerto (transitorio, credencial) se propaga sin cambiar el envío (008 reintenta: el tipo es idempotente).
+//  - D-27: una respuesta del seguimiento que no se entiende (`codEstadoProceso` ausente, nulo, numérico; HTML; el ticket ya no
+//    aparece: `ErrorPortalSire`/`ErrorDatosSire` de `consultarTicket`) → `estado_desconocido` con alerta (R-6), nunca un error final
+//    con el envío `en_proceso`.
+//  - Un fallo del puerto (transitorio, credencial) se propaga sin cambiar el envío (008 reintenta: el tipo es idempotente). Si la
+//    consulta termina `error`/`cancelado` sin otra viva, el trigger de 0106 deja el envío en `sin_respuesta` (D-26). No poder encolar
+//    la siguiente consulta termina el trabajo en error (`ErrorFinalInterno`, D-26).
 import {
   ESTADOS_ENVIO_SIRE_FINALES_BD,
   listarEnvios,
@@ -21,7 +26,7 @@ import {
 } from "@contapp/db";
 import { SIRE_TICKET_CONSULTAR } from "@contapp/queue";
 import { rutaReporteEnvio } from "@contapp/storage";
-import { ErrorDatos, ErrorPortalSire, type EstadoTicketSire } from "@contapp/sunat";
+import { ErrorDatos, ErrorDatosSire, ErrorPortalSire, type EstadoTicketSire } from "@contapp/sunat";
 import type { ContextoProcesador, Procesador, TrabajoEnCurso } from "../ejecutor.js";
 import {
   ahoraDe,
@@ -158,7 +163,7 @@ async function seguir(d: DepsEnvio, ctx: ContextoProcesador, envio: EnvioSireFil
   const puerto = d.sireEscritura!;
   const leido = await ctx.conToken(async (token) => {
     const tok = tokenDe(token);
-    const estado: EstadoTicketSire = await puerto.consultarTicket(tok, { periodo: envio.periodo, numTicket });
+    const estado = await estadoDelTicket(() => puerto.consultarTicket(tok, { periodo: envio.periodo, numTicket }));
     if (estado.estado !== "con_errores") return { estado, reporte: null as Uint8Array | null, errores: [] };
     // P-8: el reporte se descarga (límites de zip-seguro) y se guarda; se muestran hasta 200 errores legibles.
     let reporte: Uint8Array | null = null;
@@ -190,9 +195,28 @@ async function seguir(d: DepsEnvio, ctx: ContextoProcesador, envio: EnvioSireFil
       return { envioId: id, estado };
     }
     default: {
-      log(d, "warn", t, { evento: "envio_estado_desconocido", codigo: "estado_desconocido" });
+      log(d, "warn", t, {
+        evento: "envio_estado_desconocido",
+        codigo: "ilegible" in leido.estado ? "respuesta_ilegible" : "estado_desconocido",
+      });
       const estado: EstadoEnvioSire = await transicionar(d, t, { envioId: id, hacia: "estado_desconocido" });
       return { envioId: id, estado };
     }
+  }
+}
+
+/**
+ * D-27 (R-6): lo que SUNAT responde al seguir el ticket y no se entiende (`ErrorPortalSire`: forma inesperada, HTML, código ausente,
+ * nulo o numérico; `ErrorDatosSire`: el ticket ya no aparece) cuenta como código desconocido. Los transitorios, la credencial y los
+ * errores de entrada (`ErrorDatos` propio) se propagan como siempre.
+ */
+async function estadoDelTicket(
+  consultar: () => Promise<EstadoTicketSire>,
+): Promise<EstadoTicketSire | { estado: "desconocido"; ilegible: true }> {
+  try {
+    return await consultar();
+  } catch (e) {
+    if (e instanceof ErrorPortalSire || e instanceof ErrorDatosSire) return { estado: "desconocido", ilegible: true };
+    throw e;
   }
 }

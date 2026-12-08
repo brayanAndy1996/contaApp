@@ -37,9 +37,20 @@ export interface Clasificacion {
   motivo: MotivoSunat;
 }
 
+/**
+ * `CA409 envio_sire: envio_en_curso` de la BD (R-7, trigger D-2 de 032 al insertar una versión mientras hay un envío no final): es un
+ * conflicto de datos permanente, no un corte de SUNAT (032, D-29 / H-032-2-9).
+ */
+export function esEnvioEnCurso(e: unknown): boolean {
+  if (typeof e !== "object" || e === null) return false;
+  const x = e as { code?: unknown; message?: unknown };
+  return x.code === "CA409" && typeof x.message === "string" && x.message.startsWith("envio_sire: envio_en_curso");
+}
+
 /** Clasifica cualquier valor lanzado. Nunca lanza; lo no clasificado cuenta como transitorio. */
 export function clasificarError(e: unknown): Clasificacion {
   if (e instanceof ErrorSunat) return { clase: e.clase, motivo: e.codigo };
+  if (esEnvioEnCurso(e)) return { clase: "datos", motivo: "datos_invalidos" };
   return { clase: "transitorio", motivo: "sunat_no_responde" };
 }
 
@@ -97,6 +108,19 @@ export const MAX_COD_RECHAZO = 20;
 const CONTROLES = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/g;
 const OCULTO = "[oculto]";
 
+/**
+ * Quita del texto de SUNAT los controles C0/C1, separadores de línea y marcas de dirección/ancho cero (cada uno → un espacio). Es el
+ * saneado de un rechazo 422; el worker lo reutiliza para el reporte de errores de un ticket (032, D-29).
+ */
+export function quitarControlesSunat(texto: string): string {
+  return texto.replace(CONTROLES, " ");
+}
+
+/** Recorta a `max` unidades UTF-16 sin dejar medio par sustituto. */
+export function recortarTextoSunat(texto: string, max: number): string {
+  return recortar(texto, max);
+}
+
 function recortar(texto: string, max: number): string {
   if (texto.length <= max) return texto;
   let r = texto.slice(0, max);
@@ -110,7 +134,7 @@ function sanear(valor: unknown, max: number, ocultar: readonly string[]): string
   if (typeof valor === "string") texto = valor;
   else if (typeof valor === "number" && Number.isFinite(valor)) texto = String(valor);
   else return null;
-  texto = texto.replace(CONTROLES, " ");
+  texto = quitarControlesSunat(texto);
   for (const s of ocultar) if (s !== "") texto = texto.split(s).join(OCULTO);
   return recortar(texto.trim(), max);
 }

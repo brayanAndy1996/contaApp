@@ -80,7 +80,8 @@ export function procesadorEscritura(d: DepsEnvio, op: OperacionEscritura): Proce
     const { envio } = leido;
     if (leido.fin === "estado") {
       if (envio.estado !== "subiendo") return { envioId, estado: envio.estado, motivo: "sin_cambios" };
-      await aIncierto(d, t, envioId).catch(() => undefined);
+      // D-26: un fallo de BD aquí se propaga (008 reintenta o termina en error; el trigger de 0106 lo deja `incierto`).
+      await aIncierto(d, t, envioId);
       throw new ErrorEnvioIncierto();
     }
     if (leido.fin !== null) return cancelar(d, t, envioId, leido.fin);
@@ -140,8 +141,9 @@ export function procesadorEscritura(d: DepsEnvio, op: OperacionEscritura): Proce
           () => false,
         ));
       if (!recuperado) {
-        // El ticket existe pero no se pudo guardar: se trata como incierto («Verificar» lo empareja por nombre).
-        await aIncierto(d, t, envioId).catch(() => undefined);
+        // El ticket existe pero no se pudo guardar: se trata como incierto («Verificar» lo empareja por nombre). Si tampoco se
+        // puede guardar el `incierto`, el fallo se propaga (D-26: el trigger de 0106 lo deja `incierto` cuando el trabajo termina).
+        await aIncierto(d, t, envioId);
         throw new ErrorEnvioIncierto();
       }
     }
@@ -202,7 +204,13 @@ async function trasFallo(d: DepsEnvio, t: TrabajoEnCurso, envioId: string, e: un
       // sin poder guardar el rechazo no se afirma nada: incierto
     }
   }
-  await aIncierto(d, t, envioId).catch(() => log(d, "warn", t, { evento: "envio_incierto_no_guardado", codigo: "bd" }));
+  try {
+    await aIncierto(d, t, envioId);
+  } catch (bd) {
+    // D-26: no se descarta en silencio; el trabajo termina con este fallo y el trigger de 0106 deja el envío `incierto`.
+    log(d, "warn", t, { evento: "envio_incierto_no_guardado", codigo: "bd" });
+    throw bd;
+  }
   log(d, "warn", t, { evento: "envio_incierto", codigo: "corte_tras_subir" });
   if (e instanceof ErrorCredencial && !(e instanceof ErrorEnvioRechazado)) throw e;
   if (e instanceof ErrorDatos && !(e instanceof ErrorEnvioRechazado)) throw e;

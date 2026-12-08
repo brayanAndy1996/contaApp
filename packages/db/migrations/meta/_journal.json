@@ -743,6 +743,13 @@
       "when": 1796762926693,
       "tag": "0105_envio_sire_trabajo_terminado",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796765028123,
+      "tag": "0106_envio_sire_sin_trabajo",
+      "breakpoints": true
     }
   ]
 }
