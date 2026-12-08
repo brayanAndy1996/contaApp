@@ -53,7 +53,17 @@ export interface SesionSol {
   page: Page;
   /** «Salir» (si se puede) y cierre del contexto. Idempotente; no lanza. */
   cerrar(): Promise<void>;
+  /**
+   * Tras `cerrar()`: `confirmada` si después de «Salir» se vio el formulario de login; `sin_confirmar` si se pulsó pero no
+   * se vio; `sin_boton` si no había «Salir» que pulsar; `null` antes de cerrar (T11).
+   */
+  readonly salida: EstadoSalida | null;
 }
+
+export type EstadoSalida = "confirmada" | "sin_confirmar" | "sin_boton";
+
+/** Estado de la salida por página (lo escribe `salir`). */
+const salidas = new WeakMap<Page, EstadoSalida>();
 
 /**
  * Valida `urlInicio`: la entrada real de SUNAT, o una URL de `127.0.0.1` (pruebas). Devuelve la URL y si la guarda debe
@@ -131,6 +141,9 @@ export async function abrirSesionSol(pool: PoolNavegador, cred: CredencialSol, o
         pantallasVistas,
         page,
         cerrar: () => cerrarInterno().then(() => undefined),
+        get salida() {
+          return cerrando === null ? null : (salidas.get(page) ?? "sin_boton");
+        },
       };
       cierresComprobados.set(sesion, cerrarInterno);
       entregada = true;
@@ -559,5 +572,15 @@ async function salir(page: Page, ms: number): Promise<boolean> {
     req.response().catch(() => null),
     new Promise<void>((r) => (reloj = setTimeout(r, ms))),
   ]).finally(() => clearTimeout(reloj));
+  // ¿Llegó de verdad al login? (T11: en SOL real el clic puede recargar el menú antes de salir.)
+  salidas.set(page, "sin_confirmar");
+  const fin = Date.now() + ms;
+  while (Date.now() < fin && !page.isClosed()) {
+    if ((await detectarPantalla(page)) === "login") {
+      salidas.set(page, "confirmada");
+      break;
+    }
+    await dormir(MS_SONDEO);
+  }
   return true;
 }

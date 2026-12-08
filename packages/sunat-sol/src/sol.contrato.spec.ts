@@ -216,7 +216,7 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
 
       const t1 = performance.now();
       await sesion.cerrar();
-      emitir(`salir y cerrar contexto: ${ms(t1)}`);
+      emitir(`salir y cerrar contexto: ${ms(t1)} salida=${sesion.salida ?? "-"}`);
       emitir("resultado: OK (login, intermedias, menú y salida)");
 
       expect(vistas[vistas.length - 1], "la última pantalla vista es el menú").toBe("menu");

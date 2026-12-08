@@ -8,7 +8,7 @@ export {
   type MotivoConfiguracionSol,
 } from "./errores.js";
 export { PoolNavegador, type OpcionesPool } from "./navegador.js";
-export { abrirSesionSol, type OpcionesSol, type SesionSol } from "./sesion.js";
+export { abrirSesionSol, type EstadoSalida, type OpcionesSol, type SesionSol } from "./sesion.js";
 export type {
   EventoDiagnosticoSol,
   FaseDiagnosticoSol,

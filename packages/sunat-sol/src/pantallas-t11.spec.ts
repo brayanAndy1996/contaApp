@@ -51,5 +51,6 @@ describe("«Valida tus datos de contacto» como en SOL real (T11)", () => {
     await s.cerrar();
     // «Salir» es un botón con icono (y hay un enlace oculto igual): se pulsa el visible.
     expect(sol.contadores.postSalida).toBe(1);
+    expect(s.salida).toBe("confirmada");
   });
 });
