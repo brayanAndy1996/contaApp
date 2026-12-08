@@ -112,10 +112,23 @@ for (const b of document.querySelectorAll('button')) b.onclick = function () { $
  * Iframe de datos de contacto. Con `cambiado` (escenario `boton_cambiado`), «Continuar sin confirmar» no está: en su lugar
  * hay clicables con texto libre que repite los datos del login (hostil a propósito, para el inventario del diagnóstico).
  */
-export function paginaIframeDatos(cambiado?: { eco: string }): string {
+export function paginaIframeDatos(cambiado?: { eco: string }, dosPasos = false): string {
+  // `dosPasos` (escenario `datos_dos_pasos`, como SOL real en T11): el primer «Continuar sin confirmar» muestra un segundo
+  // paso con otro botón igual; solo el segundo cierra.
   const continuar =
     cambiado === undefined
-      ? `<button type="button" id="btnContinuarSinConfirmar">Continuar sin confirmar</button>`
+      ? dosPasos
+        ? `<div id="paso1"><button type="button" id="btnPaso1">Continuar sin confirmar</button></div>
+<div id="paso2" style="display:none"><button type="button" id="btnContinuarSinConfirmar">Continuar sin confirmar</button></div>
+<script>
+document.getElementById('btnPaso1').onclick = function () {
+  fetch('/__clic?b=continuar_sin_confirmar', { method: 'POST' }).then(function () {
+    document.getElementById('paso1').style.display = 'none';
+    document.getElementById('paso2').style.display = '';
+  });
+};
+</script>`
+        : `<button type="button" id="btnContinuarSinConfirmar">Continuar sin confirmar</button>`
       : `<button type="button" id="btnNuevo">Clave 12345 secreto</button>
 <button type="button" aria-label="${esc(cambiado.eco)}">X</button>
 <input type="button" value="${esc(cambiado.eco)}">
@@ -192,7 +205,8 @@ export function paginaMenu(d: DatosMenu): string {
       var alCerrar = function (ev) {
         if (!ev.data || ev.data.tipo !== 'cerrar_vce') return;
         window.removeEventListener('message', alCerrar);
-        document.getElementById('capaVCE').remove(); siguiente();
+        // Como SOL real (T11): el iframe se oculta pero queda en el DOM.
+        document.getElementById('capaVCE').style.display = 'none'; siguiente();
       };
       window.addEventListener('message', alCerrar);
     }

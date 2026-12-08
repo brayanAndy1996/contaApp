@@ -60,8 +60,8 @@ describe("pantallas intermedias conocidas, solas (CA-3)", () => {
     const s = await abrir("datos_contacto");
     expect(s.pantallasVistas).toEqual(["login", "datos_contacto", "menu"]);
     expect(sol.contadores).toMatchObject({ clicFinalizar: 1, clicContinuarSinConfirmar: 1, registroInscripcion: 0 });
-    // al terminar, el iframe y el modal ya no están: el menú queda libre
-    expect(await s.page.locator("#ifrVCE").count()).toBe(0);
+    // al terminar, el iframe ya no se ve (SOL real lo oculta y lo deja en el DOM, T11) y el modal no está: el menú queda libre
+    expect(await s.page.locator("#ifrVCE").isVisible()).toBe(false);
     expect(await s.page.getByRole("dialog").count()).toBe(0);
     await s.cerrar();
     sinTocarLoProhibido();

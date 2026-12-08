@@ -2,6 +2,7 @@
 // La detección es una sola lectura del DOM (una «foto»): URL + selector propio de cada pantalla. Si nada coincide, `null`.
 import type { FrameLocator, Locator, Page } from "playwright";
 import {
+  MS_SONDEO,
   AVISO_NO_LEIDOS,
   CAPTCHA,
   CONTROLES,
@@ -114,7 +115,8 @@ function detectarEnPagina(d: DatosDeteccion): NombrePantalla | null {
   }
 
   if (re(d.url.menu).test(url)) {
-    if (document.querySelector(d.datos.iframe) !== null) return "datos_contacto";
+    // SOL real oculta el iframe al terminar pero lo deja en el DOM (T11): solo cuenta si se ve.
+    if (visible(document.querySelector(d.datos.iframe))) return "datos_contacto";
     const dialogos = Array.from(document.querySelectorAll(d.menu.dialogo)).filter(visible);
     if (dialogos.some((dl) => hayBoton(dl, d.aviso.boton))) return "aviso_no_leidos";
     if (dialogos.length === 0 && document.querySelector(d.menu.opciones) !== null) return "menu";
@@ -163,11 +165,48 @@ export async function resolverIntermedia(page: Page, pantalla: PantallaIntermedi
       await boton(AVISO_NO_LEIDOS.botonPermitido).click({ timeout: ms });
       return;
     case "datos_contacto": {
-      // El modal «Informativo» tapa el iframe hasta pulsar «Finalizar».
-      const finalizar = boton(DATOS_CONTACTO.botonFinalizar);
-      if (await finalizar.isVisible()) await finalizar.click({ timeout: ms });
-      await boton(DATOS_CONTACTO.botonContinuar, page.frameLocator(DATOS_CONTACTO.iframe)).click({ timeout: ms });
-      return;
+      // T11: en SOL real «Valida tus datos» puede tener varios pasos dentro del iframe (dos «Continuar sin confirmar» y el
+      // modal «Informativo» con «Finalizar», arriba o dentro) y al terminar el iframe se oculta sin salir del DOM. Se pulsa
+      // solo un botón permitido por paso, se espera a que desaparezca, y se termina cuando el iframe ya no se ve.
+      const marco = page.locator(DATOS_CONTACTO.iframe);
+      const dentro = page.frameLocator(DATOS_CONTACTO.iframe);
+      const candidatos = (): Locator[] => [
+        boton(DATOS_CONTACTO.botonFinalizar),
+        boton(DATOS_CONTACTO.botonFinalizar, dentro),
+        boton(DATOS_CONTACTO.botonContinuar, dentro),
+      ];
+      const fin = Date.now() + ms;
+      for (let pasos = 0; ; ) {
+        if (!(await marco.isVisible().catch(() => false))) {
+          if (pasos > 0) return;
+        } else {
+          let pulsado: Locator | null = null;
+          for (const c of candidatos()) {
+            const unico = c.first();
+            if ((await c.count().catch(() => 0)) > 0 && (await unico.isVisible().catch(() => false))) {
+              pulsado = unico;
+              break;
+            }
+          }
+          if (pulsado !== null) {
+            if (++pasos > DATOS_CONTACTO.maxPasos) throw new Error("datos_contacto: demasiados pasos");
+            // Se espera a que ESTE elemento se oculte (el siguiente paso puede tener un botón con el mismo texto).
+            const elemento = await pulsado.elementHandle({ timeout: Math.max(1, fin - Date.now()) });
+            await pulsado.click({ timeout: Math.max(1, fin - Date.now()) });
+            await elemento
+              ?.waitForElementState("hidden", { timeout: Math.max(1, fin - Date.now()) })
+              .catch(() => undefined);
+            await elemento?.dispose().catch(() => undefined);
+            continue;
+          }
+        }
+        if (Date.now() >= fin) {
+          // Sin botón permitido a la vista: lo reporta como el clic que no se pudo hacer.
+          await boton(DATOS_CONTACTO.botonContinuar, dentro).click({ timeout: 1 });
+          return;
+        }
+        await page.waitForTimeout(MS_SONDEO);
+      }
     }
   }
 }

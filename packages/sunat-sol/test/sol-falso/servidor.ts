@@ -280,7 +280,7 @@ export async function crearSolFalso(op: OpcionesSolFalso = {}): Promise<SolFalso
     // ── Datos de contacto (iframe `#ifrVCE`)
     if (ruta === "/ww1/campanhaDatos" && metodo === "GET") {
       if (e.base === "boton_cambiado") return html(paginaIframeDatos({ eco: `${ses?.ruc ?? ""} ${ses?.usuario ?? ""} ${ses?.clave ?? ""}` }));
-      return html(paginaIframeDatos());
+      return html(paginaIframeDatos(undefined, e.base === "datos_dos_pasos"));
     }
     if (metodo === "POST" && (ruta.startsWith("/ww1/campanhaDatos") || ruta.endsWith("registroInscripcion.htm"))) {
       await leerCuerpo(req);

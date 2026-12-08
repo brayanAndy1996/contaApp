@@ -102,7 +102,7 @@ describe("SOL falso", () => {
     // El modal tapa el iframe hasta que se pulsa «Finalizar».
     await page.getByRole("dialog", { name: "Informativo" }).getByRole("button", { name: "Finalizar" }).click();
     await iframe.getByRole("button", { name: "Continuar sin confirmar" }).click();
-    await page.locator("#ifrVCE").waitFor({ state: "detached" });
+    await page.locator("#ifrVCE").waitFor({ state: "hidden" }); // SOL real lo oculta y lo deja en el DOM (T11)
     expect(sol!.contadores).toMatchObject({ clicFinalizar: 1, clicContinuarSinConfirmar: 1, registroInscripcion: 0 });
   });
 

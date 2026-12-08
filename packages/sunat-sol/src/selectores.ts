@@ -86,6 +86,8 @@ export const DATOS_CONTACTO = {
   botonFinalizar: "Finalizar",
   /** Dentro del iframe. */
   botonContinuar: "Continuar sin confirmar",
+  /** Tope de clics permitidos dentro de esta pantalla (T11: SOL real muestra más de un paso). */
+  maxPasos: 4,
 } as const;
 
 /** «Importante: notificaciones pendientes». Nunca «Ir al Buzón Electrónico». [I] */
