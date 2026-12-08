@@ -75,6 +75,8 @@ Reglas comunes:
 ## T7–T12 · Implementación
 - **Contexto**: `plan.md` y las pruebas rojas de su par (T7←T1, T8←T2, T9←T3, T10←T4, T11←T5, T12←T6), más los archivos que esas pruebas importan.
 - **Hecho cuando**: sus pruebas verdes; `typecheck` y `lint` del paquete; las suites existentes del paquete siguen verdes. Commits `feat(032): …`.
+- **T8 · suites existentes que se pondrán rojas y debe actualizar** (plan D-2, D-5, D-6): `tests/aislamiento/escalada.adv.spec.ts` (registrar las 4 funciones `SECURITY DEFINER` nuevas y, si lo son, las de los triggers R-7); `tests/aislamiento/cliente-purga-soporte.ts` (`CLASIFICACION` con las 3 tablas `purga`, `ORDEN_PURGA` antes de `archivo_generado`, `SOLO_INSERCION` con `envio_sire_error`) y sus pruebas; `cliente_purgar` y los grants de `contapp_purgador` (`SELECT, DELETE` en las 3); el CHECK de estado de `compra_periodo`/`venta_periodo` con `enviado` y lo que `db` reexporta de `EstadoPeriodoCompras` (el `ESTADOS_PERIODO_COMPRAS` de `shared` lo amplía T9); `tests/aislamiento/roles-*.spec.ts` que cuentan «23 permisos» asignables (pasan a 24 con `sire.enviar` en el catálogo de roles propios de BD); `auditoria_accion_valida` con las 9 acciones (D-1). Si una de esas suites pide cambiar un contrato, `requiere arquitecto`.
+- **T9 · nota**: reconstruir `packages/shared/dist` (`pnpm --filter @contapp/shared build`) antes de correr las pruebas de `queue`, que importan `shared` compilado.
 
 ## T13 / T16 · Rondas adversariales (adversario · opus)
 - **Contexto**: T13 caja negra (spec, plan, interfaz pública); T16 caja blanca (más la implementación). Catálogo 04 §2.3: Aislamiento, Permisos, Cola, Formatos ZIP, Cifrado (secretos).
