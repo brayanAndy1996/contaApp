@@ -132,6 +132,10 @@ const FUNCIONES_032: { firma: string; ejecuta: string | null }[] = [
   { firma: "envio_sire_archivo_nuevo()", ejecuta: null },
   // T10b (plan D-22, migracion 0104): el worker encola la siguiente consulta del ticket sin INSERT en job_registro.
   { firma: "envio_sire_encolar_consulta(uuid,timestamp with time zone)", ejecuta: "contapp_worker" },
+  // T15 (plan D-24, migracion 0105): triggers que cierran el envio `pendiente` cuando su trabajo de escritura termina sin subir y que
+  // impiden archivar el cliente con un envio en curso; como los de R-7, ningun rol de la app los ejecuta.
+  { firma: "envio_sire_trabajo_terminado()", ejecuta: null },
+  { firma: "envio_sire_cliente_archivar()", ejecuta: null },
 ];
 // Spec 027 (T3): firma (regprocedure) y unico rol de la app con EXECUTE de cada funcion de `public` de las migraciones 0070 y 0072 (plan 027,
 // Contratos: BD). Las cuatro de plataforma (esquema `auth`, dueño contapp_auth, EXECUTE solo contapp_backend) entran por FUNCIONES_AUTH.

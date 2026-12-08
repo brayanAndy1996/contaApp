@@ -2084,3 +2084,259 @@ describe("0104 · D-23 (CA-10): aviso al creador al llegar a un estado final", (
     expect(await avisosDe(id2)).toEqual([]);
   });
 });
+
+// =================================================================================================
+// T15 (plan D-24, migracion 0105; H-032-1-1 a H-032-1-3): un envio `pendiente` nunca sobrevive a su trabajo de escritura. Cuando el
+// trabajo `sire.reemplazo.enviar` | `sire.propuesta.aceptar` | `sire.preliminar.registrar` llega a `cancelado` o `error` (lo cancele el
+// usuario por el backend, el despachador de 008 o lo termine el ejecutor), un trigger de la BD pasa el envio a `cancelado` en la misma
+// transaccion, audita `envio.finalizado {estado: cancelado, motivo}` y avisa al creador (D-23), salvo que lo cancelara el propio creador.
+// Un envio en `subiendo` o mas alla no se toca (R-3). Archivar el cliente con un envio que un trabajo lleva adelante es CA409.
+const TIPO_DE_OPERACION = {
+  reemplazar: "sire.reemplazo.enviar",
+  aceptar: "sire.propuesta.aceptar",
+  preliminar: "sire.preliminar.registrar",
+} as const;
+
+async function finalizadosDe(envioId: string): Promise<{ actor_tipo: string; usuario_id: string | null; datos: Record<string, unknown> }[]> {
+  return (
+    await admin.query(
+      `select actor_tipo, usuario_id, datos from auditoria where tenant_id = $1 and entidad_id = $2 and accion = 'envio.finalizado'
+        order by ocurrida_en, id`,
+      [X, envioId],
+    )
+  ).rows;
+}
+
+/** Envio `estado` de `operacion` con su trabajo de escritura (`en_cola` salvo que se pida otro), creado por `creador`. */
+async function envioConTrabajo(
+  o: { operacion?: "reemplazar" | "aceptar" | "preliminar"; estado?: EstadoEnvio; trabajo?: string; creador?: string; periodo?: string } = {},
+): Promise<{ c: { id: string; ruc: string }; envioId: string; jobId: string }> {
+  const operacion = o.operacion ?? "aceptar";
+  const creador = o.creador ?? ux2;
+  // Un reemplazo exige su archivo (CHECK envio_sire_operacion_reemplazar_completa).
+  const l = operacion === "reemplazar" ? await listoX("compras", o.periodo ?? "202610") : null;
+  const c = l?.c ?? (await ec.cliente(X));
+  const envioId = await ec.envio(X, c, creador, {
+    operacion,
+    ...(l === null ? {} : { archivoId: l.archivo.id }),
+    estado: o.estado ?? "pendiente",
+    numTicket: ticketDe(o.estado ?? "pendiente"),
+    periodo: o.periodo ?? "202610",
+  });
+  const jobId = await ec.job(X, c, {
+    tipo: TIPO_DE_OPERACION[operacion],
+    estado: o.trabajo ?? "en_cola",
+    parametros: { envioId },
+    creadoPor: creador,
+  });
+  return { c, envioId, jobId };
+}
+
+const terminarTrabajo = (
+  jobId: string,
+  desde: string,
+  hacia: string,
+  motivo: string | null,
+  o: { db?: ContappDb; user?: string } = {},
+): Promise<Resultado> =>
+  correr(
+    o.db ?? worker,
+    { tenantId: X, ...(o.user === undefined ? {} : { userId: o.user }) },
+    `update job_registro set estado = $3, motivo = $4, terminado_en = now(), actualizado_en = now()
+      where id = $1 and estado = $2 returning id`,
+    [jobId, desde, hacia, motivo],
+  );
+
+describe("0105 · D-24: el envio `pendiente` se cierra cuando su trabajo de escritura termina sin subir", () => {
+  it.each(["reemplazar", "aceptar", "preliminar"] as const)(
+    "%s: el Dueno cancela el trabajo en cola (backend) -> envio `cancelado`, envio.finalizado {motivo: trabajo_cancelado} y aviso al creador",
+    async (operacion) => {
+      const { c, envioId, jobId } = await envioConTrabajo({ operacion });
+      const r = await terminarTrabajo(jobId, "en_cola", "cancelado", "cancelado_usuario", { db: backend, user: ux });
+      expect(veredicto(r)).toBe("ok");
+      const e = await ec.filaEnvio(envioId);
+      expect(e?.estado).toBe("cancelado");
+      expect(e?.proxima_consulta).toBeNull();
+      const aud = await finalizadosDe(envioId);
+      expect(aud).toHaveLength(1);
+      expect(aud[0]).toMatchObject({ actor_tipo: "usuario", usuario_id: ux, datos: { estado: "cancelado", motivo: "trabajo_cancelado" } });
+      expect(JSON.stringify(aud[0]!.datos)).not.toContain(c.ruc);
+      const avisos = await avisosDe(envioId);
+      expect(avisos).toHaveLength(1);
+      expect(avisos[0]).toMatchObject({ usuario_id: ux2, tipo: "envio_finalizado", trabajo_id: null, cliente_id: c.id });
+      expect(avisos[0]!.params).toEqual({ operacion, libro: "compras", periodo: "202610", estado: "cancelado" });
+    },
+  );
+
+  it("el creador cancela su propio trabajo: envio cancelado y auditado, sin aviso para si mismo", async () => {
+    const { envioId, jobId } = await envioConTrabajo({ creador: ux2 });
+    expect(veredicto(await terminarTrabajo(jobId, "en_cola", "cancelado", "cancelado_usuario", { db: backend, user: ux2 }))).toBe("ok");
+    expect((await ec.filaEnvio(envioId))?.estado).toBe("cancelado");
+    expect(await finalizadosDe(envioId)).toHaveLength(1);
+    expect(await avisosDe(envioId)).toEqual([]);
+  });
+
+  it.each([
+    ["en_cola", "cancelado", "acceso_retirado", "sin_permiso"],
+    ["en_cola", "cancelado", "credencial_invalida", "credencial_invalida"],
+    ["ejecutando", "error", "credencial_invalida", "credencial_invalida"],
+    ["ejecutando", "error", "sunat_no_responde", "error_previo_a_subida"],
+    ["ejecutando", "error", "error_interno", "error_previo_a_subida"],
+  ] as const)("worker %s -> %s (%s): envio `cancelado` con motivo %s, actor sistema", async (desde, hacia, motivo, esperado) => {
+    const { envioId, jobId } = await envioConTrabajo({ trabajo: desde });
+    expect(veredicto(await terminarTrabajo(jobId, desde, hacia, motivo))).toBe("ok");
+    expect((await ec.filaEnvio(envioId))?.estado).toBe("cancelado");
+    const aud = await finalizadosDe(envioId);
+    expect(aud.map((a) => a.datos)).toEqual([{ estado: "cancelado", motivo: esperado }]);
+    expect(aud[0]!.actor_tipo).toBe("sistema");
+    expect(await avisosDe(envioId)).toHaveLength(1);
+  });
+
+  it("acceso_retirado con el cliente archivado -> motivo cliente_archivado", async () => {
+    const { c, envioId, jobId } = await envioConTrabajo();
+    // El cliente se archivo por fuera (p. ej. antes de 0105): se siembra sin disparar triggers.
+    const k = await admin.connect();
+    try {
+      await k.query("SET session_replication_role = replica");
+      await k.query("update cliente set archivado_at = now() where id = $1", [c.id]);
+    } finally {
+      k.release(true);
+    }
+    expect(veredicto(await terminarTrabajo(jobId, "en_cola", "cancelado", "acceso_retirado"))).toBe("ok");
+    expect((await finalizadosDe(envioId)).map((a) => a.datos)).toEqual([{ estado: "cancelado", motivo: "cliente_archivado" }]);
+  });
+
+  it.each(["subiendo", "en_proceso", "incierto"] as const)(
+    "R-3: con el envio ya en `%s`, el `error` del trabajo no lo toca (ni auditoria ni aviso)",
+    async (estado) => {
+      const { envioId, jobId } = await envioConTrabajo({ estado, trabajo: "ejecutando" });
+      expect(veredicto(await terminarTrabajo(jobId, "ejecutando", "error", "sunat_no_responde"))).toBe("ok");
+      expect((await ec.filaEnvio(envioId))?.estado).toBe(estado);
+      expect(await finalizadosDe(envioId)).toEqual([]);
+      expect(await avisosDe(envioId)).toEqual([]);
+    },
+  );
+
+  it("solo el estado final cuenta: completado, en_cola -> ejecutando y el reintento (ejecutando -> en_cola) no tocan el envio", async () => {
+    const a = await envioConTrabajo();
+    expect(veredicto(await terminarTrabajo(a.jobId, "en_cola", "ejecutando", null))).toBe("ok");
+    expect(veredicto(await terminarTrabajo(a.jobId, "ejecutando", "en_cola", "sunat_no_responde"))).toBe("ok");
+    expect((await ec.filaEnvio(a.envioId))?.estado).toBe("pendiente");
+    const b = await envioConTrabajo({ trabajo: "ejecutando" });
+    expect(veredicto(await terminarTrabajo(b.jobId, "ejecutando", "completado", null))).toBe("ok");
+    expect((await ec.filaEnvio(b.envioId))?.estado).toBe("pendiente");
+  });
+
+  it("solo los tres tipos de escritura y su propio envio: la consulta del ticket, otra operacion, otro cliente u otro estudio no cierran nada", async () => {
+    const c = await ec.cliente(X);
+    const pend = await ec.envio(X, c, ux2, { operacion: "aceptar", estado: "pendiente" });
+    const otroCliente = await ec.cliente(X);
+    const cy = await ec.cliente(Y);
+    const ajeno = await ec.envio(Y, cy, uy, { operacion: "aceptar", estado: "pendiente" });
+    const jobs = [
+      await ec.job(X, c, { tipo: "sire.ticket.consultar", parametros: { envioId: pend }, creadoPor: ux2 }),
+      await ec.job(X, c, { tipo: "sire.reemplazo.enviar", parametros: { envioId: pend }, creadoPor: ux2 }), // operacion distinta
+      await ec.job(X, otroCliente, { tipo: "sire.propuesta.aceptar", parametros: { envioId: pend }, creadoPor: ux2 }),
+      await ec.job(X, c, { tipo: "sire.propuesta.aceptar", parametros: { envioId: ajeno }, creadoPor: ux2 }),
+      await ec.job(X, c, { tipo: "sire.propuesta.aceptar", parametros: { envioId: "no-es-uuid" }, creadoPor: ux2 }),
+    ];
+    for (const j of jobs) expect(veredicto(await terminarTrabajo(j, "en_cola", "cancelado", "cancelado_usuario"))).toBe("ok");
+    expect((await ec.filaEnvio(pend))?.estado).toBe("pendiente");
+    expect((await ec.filaEnvio(ajeno))?.estado).toBe("pendiente");
+    expect(await finalizadosDe(pend)).toEqual([]);
+  });
+
+  it("en la misma transaccion: si la cancelacion se revierte, el envio sigue `pendiente` sin auditoria ni aviso", async () => {
+    const { envioId, jobId } = await envioConTrabajo();
+    await expect(
+      backend.withTenant({ tenantId: X, userId: ux }, async (tx) => {
+        await tx.query("update job_registro set estado = 'cancelado', motivo = 'cancelado_usuario' where id = $1", [jobId]);
+        throw new Error("revertir");
+      }),
+    ).rejects.toThrow("revertir");
+    expect((await ec.filaEnvio(envioId))?.estado).toBe("pendiente");
+    expect(await finalizadosDe(envioId)).toEqual([]);
+    expect(await avisosDe(envioId)).toEqual([]);
+  });
+
+  it("tras el cierre el (cliente, periodo, libro) queda libre: otro envio puede confirmarse (R-2)", async () => {
+    const l = await listoX("compras", "202609");
+    const envioId = await envioDe(l);
+    const jobId = await ec.job(X, l.c, { tipo: "sire.reemplazo.enviar", parametros: { envioId }, creadoPor: ux });
+    expect(veredicto(await terminarTrabajo(jobId, "en_cola", "cancelado", "cancelado_usuario", { db: backend, user: ux }))).toBe("ok");
+    expect((await ec.filaEnvio(envioId))?.estado).toBe("cancelado");
+    expect(await envioDe(l)).not.toBe(envioId);
+  });
+});
+
+describe("0105 · D-24: archivar el cliente con un envio que un trabajo lleva adelante", () => {
+  const archivar = (clienteId: string) =>
+    correr(backend, { tenantId: X, userId: ux }, "update cliente set archivado_at = now(), updated_at = now() where id = $1 and archivado_at is null", [
+      clienteId,
+    ]);
+
+  it.each(["pendiente", "subiendo", "en_proceso"] as const)("con un envio `%s` -> CA409 envio_en_curso y el cliente sigue activo", async (estado) => {
+    const c = await ec.cliente(X);
+    await ec.envio(X, c, ux, { operacion: "aceptar", estado, numTicket: ticketDe(estado) });
+    expect(veredicto(await archivar(c.id))).toBe("CA409:envio_en_curso");
+    expect((await admin.query("select archivado_at from cliente where id = $1", [c.id])).rows[0].archivado_at).toBeNull();
+  });
+
+  it.each(["incierto", "sin_respuesta", "estado_desconocido", "cancelado", "sin_errores"] as const)(
+    "con un envio `%s` (espera al usuario o es final) se archiva",
+    async (estado) => {
+      const c = await ec.cliente(X);
+      await ec.envio(X, c, ux, { operacion: "aceptar", estado, numTicket: ticketDe(estado) });
+      expect(veredicto(await archivar(c.id))).toBe("ok");
+    },
+  );
+
+  it("el envio en curso de otro cliente u otro estudio no bloquea; reactivar no mira envios", async () => {
+    const c = await ec.cliente(X);
+    const otro = await ec.cliente(X);
+    await ec.envio(X, otro, ux, { operacion: "aceptar", estado: "pendiente" });
+    const cy = await ec.cliente(Y);
+    await ec.envio(Y, cy, uy, { operacion: "aceptar", estado: "pendiente" });
+    expect(veredicto(await archivar(c.id))).toBe("ok");
+    expect(
+      veredicto(await correr(backend, { tenantId: X, userId: ux }, "update cliente set archivado_at = null where id = $1", [c.id])),
+    ).toBe("ok");
+  });
+});
+
+describe("0105 · D-25: sin aviso intermedio `trabajo_terminado` por los tipos de 032", () => {
+  const avisosTrabajo = async (jobId: string) =>
+    (await admin.query("select tipo from notificacion where tenant_id = $1 and trabajo_id = $2", [X, jobId])).rows;
+
+  it.each(["sire.reemplazo.enviar", "sire.propuesta.aceptar", "sire.preliminar.registrar", "sire.ticket.consultar"])(
+    "%s interactivo termina (completado o error): no deja `trabajo_terminado`",
+    async (tipo) => {
+      const c = await ec.cliente(X);
+      for (const hacia of ["completado", "error"]) {
+        const j = await ec.job(X, c, { tipo, estado: "ejecutando", parametros: { envioId: randomUUID() }, creadoPor: ux, prioridad: "interactivo" });
+        expect(veredicto(await terminarTrabajo(j, "ejecutando", hacia, hacia === "error" ? "sunat_no_responde" : null))).toBe("ok");
+        expect(await avisosTrabajo(j)).toEqual([]);
+      }
+    },
+  );
+
+  it("los demas tipos interactivos siguen avisando (017 sin cambios)", async () => {
+    const c = await ec.cliente(X);
+    const j = await ec.job(X, c, { tipo: "sire.propuesta.descargar", estado: "ejecutando", parametros: { periodo: "202610" }, creadoPor: ux });
+    expect(veredicto(await terminarTrabajo(j, "ejecutando", "completado", null))).toBe("ok");
+    expect(await avisosTrabajo(j)).toEqual([{ tipo: "trabajo_terminado" }]);
+  });
+});
+
+describe("0105 · funciones de los triggers: SECURITY DEFINER acotadas, sin EXECUTE para la app", () => {
+  it.each(["public.envio_sire_trabajo_terminado()", "public.envio_sire_cliente_archivar()"])("%s", async (firma) => {
+    const f = await infoFuncion(admin, firma).catch(() => undefined);
+    expect(f, `falta la funcion ${firma} (0105)`).toBeDefined();
+    expect(f?.secdef).toBe(true);
+    expect(f?.dueno).toBe("contapp_migrator");
+    expect(f?.duenoSuper).toBe(false);
+    expect(f?.duenoBypass).toBe(false);
+    expect(f?.config.some((c: string) => /^search_path=pg_catalog,\s*pg_temp$/.test(c))).toBe(true);
+    expect(await conExecute(admin, firma, ROLES_EXEC)).toEqual([]);
+  });
+});

@@ -1,5 +1,6 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
 import {
+  AccesoRepoError,
   AccesoReglaError,
   archivarCliente,
   asignar,
@@ -26,6 +27,7 @@ import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
 import { releerEfectivos, tiene, type MiembroEfectivo } from "../acceso/efectivo.js";
 import { AccesoError } from "../acceso/errores.js";
+import { EnviosError } from "../envios/errores.js";
 import { CUPO_RUCS, type CupoRucs } from "../planes/cupo/cupo-rucs.js";
 import { destinatariosPendientes, NOTIFICADOR, type Notificador } from "../notificaciones/notificador.js";
 import { Encolador } from "../trabajos/encolador.js";
@@ -168,14 +170,22 @@ export class ClientesService {
     );
   }
 
-  /** Idempotente; libera cupo sin pedirlo (D4). */
+  /**
+   * Idempotente; libera cupo sin pedirlo (D4). Spec 032 (plan D-24): con un envío a SUNAT `pendiente`, `subiendo` o `en_proceso` el
+   * trigger de 0105 lo impide (CA409, el único que puede lanzar este UPDATE) → 409 `envio_en_curso`.
+   */
   async archivar(sesion: SesionResuelta, clienteId: string): Promise<ClienteDto> {
-    return noNulo(
-      await this.db.withTenant(contextoDe(sesion), async (tx) => {
-        await archivarCliente(tx, clienteId);
-        return leerClienteDto(tx, clienteId);
-      }),
-    );
+    try {
+      return noNulo(
+        await this.db.withTenant(contextoDe(sesion), async (tx) => {
+          await archivarCliente(tx, clienteId);
+          return leerClienteDto(tx, clienteId);
+        }),
+      );
+    } catch (e) {
+      if (e instanceof AccesoRepoError && e.codigo === "CA409") throw new EnviosError("envio_en_curso");
+      throw e;
+    }
   }
 
   /**

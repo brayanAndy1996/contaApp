@@ -736,6 +736,13 @@
       "when": 1796761068104,
       "tag": "0104_envio_sire_consulta_y_aviso",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796762926693,
+      "tag": "0105_envio_sire_trabajo_terminado",
+      "breakpoints": true
     }
   ]
 }

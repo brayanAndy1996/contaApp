@@ -31,6 +31,23 @@ const MOTIVOS: Record<string, string> = {
   error_interno: "ocurrió un error interno",
 };
 
+// Spec 032 (D-23, D-24): aviso al creador cuando su envío a SUNAT llega a un estado final. Solo códigos en `params`.
+const ENVIO_OPERACIONES: Record<string, string> = {
+  reemplazar: "Envío a SUNAT",
+  aceptar: "Aceptación de la propuesta en SUNAT",
+  preliminar: "Registro del preliminar en SUNAT",
+};
+
+const ENVIO_FINALES: Record<string, string> = {
+  sin_errores: "terminó sin errores",
+  con_errores: "terminó con errores; revísalos en el periodo",
+  rechazado: "SUNAT rechazó el envío",
+  cancelado: "se canceló; no se envió nada a SUNAT",
+  requiere_no_domiciliados: "SUNAT pide completar los no domiciliados en el portal",
+};
+
+const ENVIO_LIBROS: Record<string, string> = { compras: "compras", ventas: "ventas" };
+
 const RECURSOS: Record<string, string> = {
   rucs: "RUC",
   usuarios: "usuarios",
@@ -82,6 +99,14 @@ export function textoNotificacion(n: NotificacionVista): string {
         default:
           return MENSAJES_NOTIFICACIONES.genericoTexto;
       }
+    }
+    case "envio_finalizado": {
+      const operacion = ENVIO_OPERACIONES[n.params.operacion];
+      const final = ENVIO_FINALES[n.params.estado];
+      const libro = ENVIO_LIBROS[n.params.libro];
+      const periodo = /^[0-9]{6}$/.test(n.params.periodo) ? `${n.params.periodo.slice(4)}/${n.params.periodo.slice(0, 4)}` : null;
+      if (!operacion || !final || !libro || !periodo) return MENSAJES_NOTIFICACIONES.genericoTexto;
+      return `${operacion}${de} (${libro} ${periodo}): ${final}.`;
     }
     default:
       return MENSAJES_NOTIFICACIONES.genericoTexto;

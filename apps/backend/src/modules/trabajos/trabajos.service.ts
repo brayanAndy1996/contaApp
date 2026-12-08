@@ -35,6 +35,7 @@ import { AccesoError } from "../acceso/errores.js";
 import { esUuid } from "../clientes/contexto.js";
 import { TrabajosError } from "./errores.js";
 import { STORAGE } from "../storage/storage.module.js";
+import { destinatariosPendientes, NOTIFICADOR, type Notificador } from "../notificaciones/notificador.js";
 import { RedisTrabajos } from "./redis.js";
 
 /** Rol y alcance del usuario en el estudio de la sesión, leídos en cada petición (D3 de 005, sin caché). */
@@ -140,6 +141,8 @@ export class TrabajosService {
     @Inject(RedisTrabajos) private readonly redis: RedisTrabajos,
     // 044: para borrar el archivo temporal de un `sire.propuesta.importar` cancelado (opcional: los dobles de pruebas no lo pasan).
     @Optional() @Inject(STORAGE) private readonly storage?: Pick<StorageProvider, "eliminar">,
+    // 032 (D-24): cancelar un trabajo de escritura cierra su envío `pendiente` y avisa al creador (trigger de 0105): aviso en vivo.
+    @Optional() @Inject(NOTIFICADOR) private readonly notificador?: Notificador,
   ) {}
 
   /** Últimos 100 visibles, `creado_en DESC`, con la posición en la cola del estudio para los `en_cola`. */
@@ -204,8 +207,10 @@ export class TrabajosService {
         }));
       if (!gano) throw new TrabajosError("trabajo_iniciado");
       const cancelada = await leerTrabajo(tx, trabajoId);
-      return { vista: vistaDe(cancelada as TrabajoFila), fila };
+      const avisar = await destinatariosPendientes(this.notificador, tx);
+      return { vista: vistaDe(cancelada as TrabajoFila), fila, avisar };
     });
+    await this.notificador?.avisar(ctx.tenantId, resultado.avisar);
     await this.borrarImportacion(resultado.fila);
     const vista = resultado.vista;
     const redis = this.redis.publicador();
