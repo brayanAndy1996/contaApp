@@ -1123,7 +1123,7 @@ describe("0102 · periodo `enviado` (P-10) y R-7 en BD", () => {
   // U-5: el `sin_errores` de aceptar propuesta tambien deja el periodo `enviado` (P-10: «con ticket sin errores»).
   it.each(["compras", "ventas"] as const)("U-5 %s: sin_errores de `aceptar` deja el periodo del libro en `enviado` (misma transaccion)", async (libro) => {
     const l = await listoX(libro);
-    const id = await ec.envio(X, l.c, ux, { operacion: "aceptar", archivoId: l.archivo.id, estado: "en_proceso", numTicket: TICKET });
+    const id = await ec.envio(X, l.c, ux, { operacion: "aceptar", libro, archivoId: l.archivo.id, estado: "en_proceso", numTicket: TICKET });
     expect(await ec.estadoPeriodoDe(libro, X, l.c.id, l.archivo.periodo)).toBe("generado");
     expect(veredicto(await transicionar(id, "sin_errores", { cod: "04" }))).toBe("ok");
     expect((await ec.filaEnvio(id))?.estado).toBe("sin_errores");
