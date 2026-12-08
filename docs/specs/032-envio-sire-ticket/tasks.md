@@ -17,7 +17,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T9 | `shared`, permiso, auditoría y catálogo de la cola | backend | sonnet | T3 ∥ T7, T8 | ✓ | — | [x] |
 | T9b | Ajustar pruebas rojas según D-8 a D-21 y U-1 a U-5 (lista en `plan.md`, «Pruebas rojas que cambian») | tester | sonnet | T4–T9 | ✓ | — | [x] |
 | T8b | BD U-5 + sunat D-8 (T7b) + shared (`escrituraSireVistaSchema`, `confirmarEnviado`, `estadoVisto: enviado`) | backend | opus | T9b ∥ T10–T12 | ✓ | — | [x] |
-| T10 | Worker: procesadores y `SIRE_ESCRITURA` | backend | opus | T4, T7, T8, T9, T9b ∥ T11, T12 | ✓ | — | [~] |
+| T10 | Worker: procesadores y `SIRE_ESCRITURA` | backend | opus | T4, T7, T8, T9, T9b ∥ T11, T12 | ✓ | — | [x] |
 | T11 | Backend: módulo `envios`, R-7 en archivos/compras/ventas, bandera en `plataforma` | backend | sonnet | T5, T8, T9, T9b ∥ T10, T12 | ✓ | — | [x] |
 | T12 | Frontend: envío dentro de la pantalla del archivo | frontend | sonnet | T6, T9, T9b ∥ T10, T11 | ✓ | — | [x] |
 | T13 | Ronda adversarial 1: doble envío, confirmación reusada o ajena, aislamiento, permisos, interruptor a mitad, secretos | adversario | opus | T10, T11 | — | ✓ | [ ] |
@@ -111,6 +111,13 @@ Reglas comunes:
 - Specs ajenas ajustadas (solo conteo 23→24): `pruebas/roles.ts`, `usuarios/roles/formulario.spec.tsx`.
 - U-4 «ambiguo» se deduce en la UI (sin campo en la vista); una consulta ajena que termine justo tras «Verificar» podría confundirse.
 - E2E de 012b no corridos (T19).
+
+## Desvíos de T10 / T10b (revisar en T13/T23)
+- D-22 y D-23 (plan) en la migración 0104: `envio_sire_encolar_consulta` (registrada en `escalada.adv.spec.ts`) y `envio_sire_transicionar` con el aviso `envio_finalizado`. La consulta encolada por el worker va sin creador.
+- Tipo de notificación nuevo `envio_finalizado` en BD y en `shared` (`notificacionSchema`); el frontend lo muestra con el texto genérico hasta que T12 agregue el suyo.
+- El aviso en vivo también sale del `cancelado` por escritura apagada (`marcarSubiendo`).
+- Las tres escrituras las encola el backend `interactivo`: el trigger de 017 avisa `trabajo_terminado` al terminar el trabajo de escritura (antes del final del envío). D-23 no lo cambia.
+- Listas cerradas de prefijos (D-10, 4 → 5 áreas) anotadas en `packages/storage/src/purga.spec.ts` y `apps/worker/src/trabajos/procesadores/purgar-clientes{,-barrido,.ramas}.spec.ts`, `purgar-clientes.int.spec.ts`.
 
 ## T13 / T16 · Rondas adversariales (adversario · opus)
 - **Contexto**: T13 caja negra (spec, plan, interfaz pública); T16 caja blanca (más la implementación). Catálogo 04 §2.3: Aislamiento, Permisos, Cola, Formatos ZIP, Cifrado (secretos).
