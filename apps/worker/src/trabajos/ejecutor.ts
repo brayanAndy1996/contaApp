@@ -44,7 +44,7 @@ import {
   type PayloadTrabajo,
   type Reloj,
 } from "@contapp/queue";
-import { clasificarError } from "@contapp/sunat";
+import { clasificarError, ErrorEnvioIncierto } from "@contapp/sunat";
 import { randomUUID } from "node:crypto";
 import {
   camposTrabajo,
@@ -386,6 +386,10 @@ export class Ejecutor {
       });
       return { hacia: "completado", resultado };
     } catch (e) {
+      // 032 (R-3, D-20): la escritura ante SUNAT pudo salir; como máximo una vez, así que nunca se reintenta (el envío ya quedó
+      // `incierto` y se resuelve con «Verificar»). Es transitorio para `clasificarError`, pero aquí es final.
+      if (e instanceof ErrorEnvioIncierto)
+        return { hacia: "error", motivo: "sunat_no_responde" };
       // Solo la clase del error cuenta; el error (y su mensaje, causa o propiedades) se descarta aquí (CA-16).
       return { hacia: "fallo", clase: clasificarError(e).clase };
     }

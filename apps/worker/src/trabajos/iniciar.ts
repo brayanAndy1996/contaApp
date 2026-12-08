@@ -38,6 +38,7 @@ import {
   type SireAuth,
   type SolAuth,
   type SolEmitidos,
+  type SireEscritura,
   type SolPortal,
   type XmlProvider,
 } from "@contapp/sunat";
@@ -48,6 +49,11 @@ import { Ejecutor, type Procesador } from "./ejecutor.js";
 import { dbGuardada, redisGuardado } from "./guardia.js";
 import { NotificadorEventos } from "./notificador.js";
 import { abrirMensaje } from "./procesadores/abrir-mensaje.js";
+import { aceptarPropuesta } from "./procesadores/aceptar-propuesta.js";
+import { consultarTicket } from "./procesadores/consultar-ticket.js";
+import { enviarReemplazo } from "./procesadores/enviar-reemplazo.js";
+import type { DepsEnvio, EncoladoConsulta } from "./procesadores/envios-comun.js";
+import { registrarPreliminar } from "./procesadores/registrar-preliminar.js";
 import { authPurgar } from "./procesadores/auth-purgar.js";
 import { consultarRuc } from "./procesadores/consultar-ruc.js";
 import { cruzarEmitidosSol } from "./procesadores/cruzar-emitidos.js";
@@ -114,6 +120,16 @@ export interface DepsTrabajos {
   /** Puerto de `sol.ventas.cruzar` (035): comprobantes emitidos que lista SOL; por defecto el mock. */
   solEmitidos?: SolEmitidos;
   credencialesSire?: CredencialesSire;
+  /**
+   * Puerto de escritura ante SUNAT de los cuatro trabajos de 032 (`SIRE_ESCRITURA`). `undefined` (por defecto) = `off`: las
+   * escrituras terminan `cancelado` `escritura_apagada` sin llamar a SUNAT y el seguimiento no consulta (R-4, D-21).
+   */
+  sireEscritura?: SireEscritura;
+  /**
+   * Re-encolado diferido de `sire.ticket.consultar` (032, R-6). El rol del worker no tiene INSERT en `job_registro` (0018): hace
+   * falta una función acotada de BD; sin ella, el seguimiento no se encola (se registra `envio_consulta_no_encolada`).
+   */
+  encolarConsultaEnvio?: (e: EncoladoConsulta) => Promise<void>;
   /** Puerto de `xml.obtener` (016); por defecto el mock. */
   xmlProvider?: XmlProvider;
   /** Almacenamiento de los XML (016) y de los ZIP generados (012b); por defecto el de `STORAGE` (se crea al primer uso). */
@@ -158,6 +174,10 @@ const ESPERA_ABORTO_MS = 2_000;
  * medias lo resuelve el reconciliador.
  */
 const ESPERA_BUCLES_MS = 5_000;
+
+/** Sin función de encolado de la consulta (ver `DepsTrabajos.encolarConsultaEnvio`): falla cerrada con un código, sin datos. */
+const sinEncolarConsulta = (): Promise<void> =>
+  Promise.reject(Object.assign(new Error("Encolado de la consulta del ticket no disponible"), { codigo: "sin_encolado" }));
 
 /** Procesador de `prueba.eco` (solo NODE_ENV=test): no hace nada y termina bien. */
 const eco: Procesador = async () => ({ ok: true });
@@ -307,6 +327,14 @@ export async function iniciarTrabajos(
   const notificador =
     deps.notificador ?? new NotificadorEventos(redis, { prefijo, logger });
   const solPortal = deps.solPortal ?? new MockSolPortal();
+  // 032: los cuatro trabajos del envío a SUNAT (cola `sire`, credencial `sire_api`).
+  const depsEnvio: DepsEnvio = {
+    db,
+    storage,
+    sireEscritura: deps.sireEscritura,
+    encolar: deps.encolarConsultaEnvio ?? sinEncolarConsulta,
+    logger,
+  };
   const ejecutor = new Ejecutor({
     db,
     redis,
@@ -353,6 +381,10 @@ export async function iniciarTrabajos(
       }),
       // 012b: cola `archivos`; sin credenciales. `permiteProvisional` usa el NODE_ENV del proceso (D2).
       "archivo.generar": generarArchivo({ db, storage, logger }),
+      "sire.reemplazo.enviar": enviarReemplazo(depsEnvio),
+      "sire.ticket.consultar": consultarTicket(depsEnvio),
+      "sire.propuesta.aceptar": aceptarPropuesta(depsEnvio),
+      "sire.preliminar.registrar": registrarPreliminar(depsEnvio),
       ...(servicio
         ? {
             "credencial.verificar_sol": verificarSol({

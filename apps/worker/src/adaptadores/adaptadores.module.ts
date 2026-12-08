@@ -19,15 +19,18 @@ import {
 import {
   HttpSireApiClient,
   HttpSireAuth,
+  HttpSireEscritura,
   MockConsultaRuc,
   MockSireApiClient,
   MockSireAuth,
+  MockSireEscritura,
   MockSolAuth,
   MockSolPortal,
   MockXmlProvider,
   type ConsultaRuc,
   type SireApiClient,
   type SireAuth,
+  type SireEscritura,
   type SolAuth,
   type SolPortal,
   type XmlProvider,
@@ -76,6 +79,8 @@ export const XML_PROVIDER = "XML_PROVIDER";
 /** 028: puerto `Correo` (`CORREO_PROVIDER`) y origen de los enlaces de los correos (`APP_ORIGIN`). */
 export const CORREO = "CORREO";
 export const APP_ORIGIN = "APP_ORIGIN";
+/** 032: puerto `SireEscritura` (`SIRE_ESCRITURA=off|mock|http`); con `off` el valor inyectado es `undefined` (R-4). */
+export const SIRE_ESCRITURA = "SIRE_ESCRITURA";
 /** Token del conjunto ya creado (y validado) de los 6 puertos. */
 export const ADAPTADORES = "ADAPTADORES";
 
@@ -86,6 +91,8 @@ export interface Adaptadores {
   solPortal: SolPortal;
   consultaRuc: ConsultaRuc;
   xmlProvider: XmlProvider;
+  /** 032: `undefined` con `SIRE_ESCRITURA=off` (por defecto): el worker no tiene con qué escribir ante SUNAT. */
+  sireEscritura?: SireEscritura;
 }
 
 /** Lo mínimo del log que usa la guarda (el `Logger` de Nest lo cumple). */
@@ -109,6 +116,28 @@ function soloMock(env: Entorno, variable: VariableAdaptador): void {
 /** `SIRE_CLIENT=mock` (por defecto, 001 CA-8) o `http` (041: `HttpSireAuth`, host de seguridad fijo de SUNAT). */
 export function sireAuthDesdeEntorno(env: Entorno): SireAuth {
   return modoSire(env) === "http" ? new HttpSireAuth() : new MockSireAuth();
+}
+
+/**
+ * Escritura ante SUNAT (032, P-6/R-4): variable propia `SIRE_ESCRITURA`, independiente de `SIRE_CLIENT`. Ausente u `off` →
+ * `undefined` (no se construye el adaptador); `mock` → `MockSireEscritura`; `http` → `HttpSireEscritura` (URL fijas de SUNAT).
+ * Otro valor falla nombrando la variable, nunca el valor.
+ */
+export function sireEscrituraDesdeEntorno(env: Entorno): SireEscritura | undefined {
+  const valor = env.SIRE_ESCRITURA ?? "off";
+  if (valor === "off") return undefined;
+  if (valor === "mock") return new MockSireEscritura();
+  if (valor === "http") return new HttpSireEscritura();
+  throw new ConfiguracionAdaptadoresError("SIRE_ESCRITURA no soportado", "SIRE_ESCRITURA");
+}
+
+/** `SIRE_ESCRITURA=mock` nunca arranca en producción (032 CA-13), ni con `PERMITIR_ADAPTADORES_MOCK=1`. */
+function verificarEscrituraProduccion(env: Entorno): void {
+  if (env.NODE_ENV === "production" && env.SIRE_ESCRITURA === "mock")
+    throw new ConfiguracionAdaptadoresError(
+      "SIRE_ESCRITURA=mock no se admite con NODE_ENV=production",
+      "SIRE_ESCRITURA",
+    );
 }
 
 /** Solo existe el adaptador `mock` (RUC_CLIENT=mock, 007b). */
@@ -250,6 +279,7 @@ export function verificarGuardaProduccion(
   logger: LoggerAdaptadores,
 ): void {
   if (env.NODE_ENV !== "production") return;
+  verificarEscrituraProduccion(env);
   const enMock = variablesEnMock(env);
   if (enMock.length === 0) return;
   if (env.PERMITIR_ADAPTADORES_MOCK === "1") {
@@ -278,6 +308,8 @@ export function crearAdaptadores(
     consultaRuc: consultaRucDesdeEntorno(env),
     xmlProvider: xmlProviderDesdeEntorno(env),
   };
+  const sireEscritura = sireEscrituraDesdeEntorno(env);
+  if (sireEscritura !== undefined) adaptadores.sireEscritura = sireEscritura;
   verificarGuardaProduccion(env, logger);
   return adaptadores;
 }
@@ -337,6 +369,11 @@ export const REDIS_ADAPTADORES = "REDIS_ADAPTADORES";
       useFactory: (a: Adaptadores) => a.xmlProvider,
       inject: [ADAPTADORES],
     },
+    {
+      provide: SIRE_ESCRITURA,
+      useFactory: (a: Adaptadores) => a.sireEscritura,
+      inject: [ADAPTADORES],
+    },
     { provide: CORREO, useFactory: () => correoDesdeEntorno(process.env) },
     { provide: APP_ORIGIN, useFactory: () => appOriginDesdeEntorno(process.env) },
   ],
@@ -348,6 +385,7 @@ export const REDIS_ADAPTADORES = "REDIS_ADAPTADORES";
     SOL_PORTAL,
     CONSULTA_RUC,
     XML_PROVIDER,
+    SIRE_ESCRITURA,
     CORREO,
     APP_ORIGIN,
   ],

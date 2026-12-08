@@ -9,7 +9,7 @@
 //          con el corte en SQL (`now()`), sin parámetros de fecha;
 //       2) por cliente: `select cliente_eliminacion_purgar($1::uuid)` con `[clienteId]` → `{ estado, conteos }`; si hay `notificador`, en la MISMA
 //          transacción lee `destinatariosNuevos(tx)` (solo cuando `estado = 'purgada'`);
-//       3) TRAS EL COMMIT, si `estado` es `purgada` o `ya_purgada`: `storage.eliminarPrefijo` sobre los 4 prefijos `archivos|xml|buzon|importaciones/{t}/{c}/`
+//       3) TRAS EL COMMIT, si `estado` es `purgada` o `ya_purgada`: `storage.eliminarPrefijo` sobre los 5 prefijos `archivos|xml|buzon|importaciones|envios/{t}/{c}/`
 //          (sin transacción abierta) y solo si los 4 terminan bien, en un `withTenant` nuevo `select cliente_eliminacion_archivos_purgados($1::uuid)`;
 //          con `esperando`, `cancelada` o `no_vencida` no toca el storage ni marca nada;
 //       4) tras el commit del paso 2 avisa `notificador.avisar(tenantId, destinatarios)` sin esperarlo y sin que su fallo o su cuelgue cambien nada;
@@ -54,7 +54,7 @@ export interface ResultadoPurgarClientes {
   /** Filas de `auditoria` y de `auditoria_descifrado` con más de 5 años que se borraron. */
   auditoria: number;
   descifrado: number;
-  /** Barrido de 30 días (D-9, CA-13): clientes cuyos 4 prefijos se volvieron a borrar sin fallos. */
+  /** Barrido de 30 días (D-9, CA-13): clientes cuyos 5 prefijos se volvieron a borrar sin fallos. */
   barridos: number;
   /** Barrido de 30 días (D-9, CA-13): objetos que reaparecieron bajo un cliente purgado y se borraron. */
   reaparecidos: number;
@@ -92,11 +92,11 @@ export async function cargarPurgarClientes(): Promise<PurgarClientes> {
 // Doble de StoragePurga
 // ---------------------------------------------------------------------------------------------------------------
 
-export const CARPETAS = ["archivos", "xml", "buzon", "importaciones"] as const; // importaciones: spec 044
+export const CARPETAS = ["archivos", "xml", "buzon", "importaciones", "envios"] as const; // importaciones: spec 044; envios: 032 (D-10)
 const FORMA_PREFIJO =
-  /^(archivos|xml|buzon|importaciones)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/$/;
+  /^(archivos|xml|buzon|importaciones|envios)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/$/;
 
-/** Los 4 prefijos `archivos|xml|buzon|importaciones/{t}/{c}/` de un cliente (como `prefijosCliente` de @contapp/storage). */
+/** Los 5 prefijos `archivos|xml|buzon|importaciones|envios/{t}/{c}/` de un cliente (como `prefijosCliente` de @contapp/storage). */
 export const prefijosDe = (tenantId: string, clienteId: string): string[] =>
   CARPETAS.map((c) => `${c}/${tenantId}/${clienteId}/`);
 
@@ -104,7 +104,7 @@ export const prefijosDe = (tenantId: string, clienteId: string): string[] =>
 export const CANARIO_STORAGE = "CANARIO-storage-ruta-con-secreto";
 
 /**
- * Doble en memoria de `StoragePurga` con fallo programable. Como el real: solo acepta `^(archivos|xml|buzon|importaciones)/<uuid>/<uuid>/$`
+ * Doble en memoria de `StoragePurga` con fallo programable. Como el real: solo acepta `^(archivos|xml|buzon|importaciones|envios)/<uuid>/<uuid>/$`
  * (si no, lanza sin borrar), borra los objetos que cuelgan del prefijo y devuelve cuántos (0 si no hay: idempotente).
  */
 export class StoragePurgaDoble implements StoragePurgaProbada {
@@ -115,7 +115,7 @@ export class StoragePurgaDoble implements StoragePurgaProbada {
   alLlamar?: (prefijo: string) => void | Promise<void>;
   private readonly fallos = new Map<string, number>();
 
-  /** Siembra `n` objetos bajo cada uno de los 4 prefijos del cliente; devuelve sus rutas. */
+  /** Siembra `n` objetos bajo cada uno de los 5 prefijos del cliente; devuelve sus rutas. */
   sembrar(tenantId: string, clienteId: string, n = 2): string[] {
     const rutas: string[] = [];
     for (const p of prefijosDe(tenantId, clienteId))
@@ -137,7 +137,7 @@ export class StoragePurgaDoble implements StoragePurgaProbada {
     return [...this.objetos].filter((r) => r.startsWith(prefijo)).sort();
   }
 
-  /** Objetos que quedan de un cliente (los 4 prefijos). */
+  /** Objetos que quedan de un cliente (los 5 prefijos). */
   quedanDe(tenantId: string, clienteId: string): string[] {
     return prefijosDe(tenantId, clienteId).flatMap((p) => this.quedan(p));
   }

@@ -1,0 +1,201 @@
+// Apoyo común de los procesadores del envío a SUNAT (spec 032; plan D-3, D-18, D-19, D-20; R-3, R-4, R-6, R-8).
+// El estado del envío cambia SOLO por `transicionarEnvio` (la función acotada `envio_sire_transicionar`, que valida y audita, D-1).
+// Ninguna transacción queda abierta mientras corre el puerto (008 D6). Nada de lo que devuelve SUNAT (salvo los errores ya
+// saneados de un rechazo o del reporte) ni el token llega a la BD, al resultado ni a los logs: solo códigos.
+import {
+  EnviosRepoError,
+  leerEnvio,
+  transicionarEnvio,
+  type ContappDb,
+  type EnvioSireFila,
+  type ErrorSunatEnvio,
+  type EstadoEnvioSire,
+  type OperacionEnvioSire,
+  type TxEnvios,
+} from "@contapp/db";
+import { extraerTxtDeZip } from "@contapp/sire-archivo";
+import type { StorageProvider } from "@contapp/storage";
+import { ErrorDatos, type SireEscritura, type TokenSire } from "@contapp/sunat";
+import type { z } from "zod";
+import type { TrabajoEnCurso } from "../ejecutor.js";
+import { registrar, type LoggerTrabajos } from "../registro.js";
+
+export const TIPO_CONSULTAR_TICKET = "sire.ticket.consultar";
+
+/** Re-encolado diferido de `sire.ticket.consultar` (R-6): en producción lo implementa la cola. */
+export interface EncoladoConsulta {
+  tipo: typeof TIPO_CONSULTAR_TICKET;
+  tenantId: string;
+  clienteId: string;
+  parametros: { envioId: string };
+  disponibleDesde: Date;
+  creadoPor: string | null;
+}
+
+/** Dependencias de los cuatro procesadores de envío. `sireEscritura` ausente = `SIRE_ESCRITURA=off` (R-4). */
+export interface DepsEnvio {
+  db: Pick<ContappDb, "withTenant">;
+  storage: StorageProvider;
+  sireEscritura: SireEscritura | undefined;
+  encolar: (e: EncoladoConsulta) => Promise<void>;
+  ahora?: () => Date;
+  logger?: LoggerTrabajos;
+}
+
+export const SEG = 1_000;
+export const MIN = 60 * SEG;
+export const HORA = 60 * MIN;
+/** R-6: tope del seguimiento automático desde `creado_en` (D-19). */
+export const TOPE_SEGUIMIENTO_MS = 24 * HORA;
+/** Primera consulta tras recibir el ticket (R-6). */
+export const PRIMERA_CONSULTA_MS = 5 * SEG;
+
+/**
+ * Espera hasta la próxima consulta según la antigüedad del envío (R-6, D-19): consultas a los 5 s, 15 s, 30 s y 60 s y luego
+ * cada 5 min. Sin contador: los cortes son las sumas acumuladas (5, 20, 50, 110 s).
+ */
+export function esperaPorAntiguedad(edadMs: number): number {
+  if (edadMs < 5 * SEG) return 5 * SEG;
+  if (edadMs < 20 * SEG) return 15 * SEG;
+  if (edadMs < 50 * SEG) return 30 * SEG;
+  if (edadMs < 110 * SEG) return 60 * SEG;
+  return 5 * MIN;
+}
+
+export const ahoraDe = (d: DepsEnvio): Date => (d.ahora ?? (() => new Date()))();
+
+/**
+ * Contexto de BD: solo el estudio del trabajo. Sin `trabajoId`: `auditoria_registrar` exige entonces que el trabajo exista en
+ * `job_registro` (actor `trabajo`) y las pruebas del contrato (T4) corren el procesador con ids de trabajo sintéticos; la
+ * auditoría de D-1 queda con actor `sistema`.
+ */
+export const ctxBd = (t: TrabajoEnCurso): { tenantId: string } => ({ tenantId: t.tenantId });
+
+/** `TokenSire` del puerto a partir del token que entrega la caché de 008 (la caducidad la maneja la caché). */
+export const tokenDe = (token: string): TokenSire => ({ token, expiraEn: new Date(0) });
+
+/** Parámetros `{envioId}` revalidados con el catálogo; si no, `ErrorDatos` fijo (no repite lo recibido). */
+export function envioIdDe(esquema: z.ZodType<{ envioId: string }>, parametros: unknown): string {
+  const p = esquema.safeParse(parametros);
+  if (!p.success) throw new ErrorDatos();
+  return p.data.envioId;
+}
+
+/** Lee el envío del estudio del trabajo; ajeno, de otro cliente, inexistente o de otra operación → `ErrorDatos`. */
+export async function leerEnvioDelTrabajo(
+  tx: TxEnvios,
+  t: TrabajoEnCurso,
+  envioId: string,
+  operacion?: OperacionEnvioSire,
+): Promise<EnvioSireFila> {
+  const envio = await leerEnvio(tx, envioId);
+  if (envio === null || envio.clienteId !== t.clienteId) throw new ErrorDatos();
+  if (operacion !== undefined && envio.operacion !== operacion) throw new ErrorDatos();
+  return envio;
+}
+
+/** CA409 `transicion_invalida`: otro trabajo cambió el envío antes (carrera); quien llega tarde no lo toca. */
+export const esTransicionInvalida = (e: unknown): boolean =>
+  e instanceof EnviosRepoError && e.codigo === "CA409" && e.motivo === "transicion_invalida";
+
+/** Transición en su propia transacción corta. */
+export function transicionar(
+  d: DepsEnvio,
+  t: TrabajoEnCurso,
+  e: Parameters<typeof transicionarEnvio>[1],
+): Promise<EstadoEnvioSire> {
+  return d.db.withTenant(ctxBd(t), (tx) => transicionarEnvio(tx, e));
+}
+
+/** Estado actual del envío (tras perder una carrera). */
+export async function estadoActual(d: DepsEnvio, t: TrabajoEnCurso, envioId: string): Promise<EstadoEnvioSire | null> {
+  return d.db.withTenant(ctxBd(t), async (tx) => (await leerEnvio(tx, envioId))?.estado ?? null);
+}
+
+/**
+ * Encola la próxima consulta. Su fallo no deshace lo ya confirmado (el envío conserva `proxima_consulta`): solo se registra
+ * con un código y el trabajo termina normal (una escritura nunca se repite por esto, R-3).
+ */
+export async function encolarConsulta(
+  d: DepsEnvio,
+  t: TrabajoEnCurso,
+  envio: Pick<EnvioSireFila, "id" | "clienteId" | "creadoPor">,
+  disponibleDesde: Date,
+): Promise<void> {
+  try {
+    await d.encolar({
+      tipo: TIPO_CONSULTAR_TICKET,
+      tenantId: t.tenantId,
+      clienteId: envio.clienteId,
+      parametros: { envioId: envio.id },
+      disponibleDesde,
+      creadoPor: envio.creadoPor,
+    });
+  } catch {
+    log(d, "warn", t, { evento: "envio_consulta_no_encolada", codigo: "encolado_fallido" });
+  }
+}
+
+export function log(
+  d: DepsEnvio,
+  nivel: "info" | "warn",
+  t: TrabajoEnCurso,
+  campos: { evento: string; codigo?: string; estado?: string },
+): void {
+  if (d.logger === undefined) return;
+  registrar(d.logger, nivel, { ...campos, tenant_id: t.tenantId, job_id: t.id, tipo: t.tipo });
+}
+
+// ---- Reporte de errores (P-8) ---------------------------------------------------------------------------------------------------
+
+/** R-8: tope de errores y de caracteres por mensaje. */
+const MAX_ERRORES = 200;
+const MAX_MENSAJE = 500;
+/** Tope de lo que se descomprime del reporte (los límites de `zip-seguro`, más estrictos). */
+const TOPE_REPORTE = 4 * 1024 * 1024;
+const COD = /^[0-9A-Za-z]{1,32}$/;
+const LINEA = /^[0-9]{1,9}$/;
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
+
+/** Texto saneado de SUNAT: sin caracteres de control, espacios colapsados y como máximo 500 caracteres; vacío → `null`. */
+export function sanearMensaje(m: unknown): string | null {
+  if (typeof m !== "string") return null;
+  const limpio = m.replace(CONTROL, " ").replace(/\s+/g, " ").trim().slice(0, MAX_MENSAJE).trim();
+  return limpio === "" ? null : limpio;
+}
+
+/** Errores de un rechazo 422 (ya saneados por el adaptador) en la forma de la BD; mensaje vacío → texto fijo. */
+export function erroresDeRechazo(errores: readonly { cod: string; mensaje: string }[]): ErrorSunatEnvio[] {
+  const r: ErrorSunatEnvio[] = [];
+  for (const e of errores) {
+    if (r.length >= MAX_ERRORES) break;
+    if (typeof e?.cod !== "string" || !COD.test(e.cod)) continue;
+    r.push({ cod: e.cod, mensaje: sanearMensaje(e.mensaje) ?? "Sin mensaje de SUNAT", linea: null });
+  }
+  return r;
+}
+
+/**
+ * Lee el reporte de errores de un ticket con errores (formato por confirmar en el piloto, P-8): un TXT dentro del ZIP con líneas
+ * `linea|codigo|mensaje`. Lo que no se pueda leer se omite (el archivo completo queda descargable); nunca lanza.
+ */
+export function leerReporteErrores(zip: Uint8Array): ErrorSunatEnvio[] {
+  let txt: string;
+  try {
+    txt = new TextDecoder("utf-8", { fatal: false }).decode(extraerTxtDeZip(zip, TOPE_REPORTE));
+  } catch {
+    return [];
+  }
+  const r: ErrorSunatEnvio[] = [];
+  for (const cruda of txt.split(/\r?\n/)) {
+    if (r.length >= MAX_ERRORES) break;
+    const campos = cruda.split("|");
+    if (campos.length < 3) continue;
+    const linea = campos[0]!.trim();
+    const cod = campos[1]!.trim();
+    const mensaje = sanearMensaje(campos.slice(2).join("|"));
+    if (!LINEA.test(linea) || !COD.test(cod) || mensaje === null) continue;
+    r.push({ cod, mensaje, linea: Number(linea) });
+  }
+  return r;
+}
