@@ -120,6 +120,17 @@ const FUNCIONES_043: { firma: string; ejecuta: string }[] = [
   { firma: "venta_datos_sunat_auditar(uuid,text[])", ejecuta: "contapp_backend" },
   { firma: "completar_datos_compras(uuid,text,jsonb)", ejecuta: "contapp_worker" },
 ];
+// Spec 032 (T8, migracion 0102, plan D-1/D-2): las tres funciones acotadas del envio a SUNAT (preparar y confirmar del backend; la maquina
+// de estados del worker) y las dos de los triggers R-7 en BD (reabrir el periodo e insertar otra version con un envio no final), que son
+// SECURITY DEFINER para ver los envios con la RLS del estudio de la fila: ningun rol de la app las ejecuta (`ejecuta: null`). El
+// interruptor del super-admin (`auth.estudio_escritura_sire_fijar`) entra por FUNCIONES_AUTH.
+const FUNCIONES_032: { firma: string; ejecuta: string | null }[] = [
+  { firma: "envio_sire_preparar(uuid,character,text,text,uuid)", ejecuta: "contapp_backend" },
+  { firma: "envio_sire_confirmar(uuid,bytea,character)", ejecuta: "contapp_backend" },
+  { firma: "envio_sire_transicionar(uuid,text,text,text,timestamp with time zone,jsonb)", ejecuta: "contapp_worker" },
+  { firma: "envio_sire_reabrir()", ejecuta: null },
+  { firma: "envio_sire_archivo_nuevo()", ejecuta: null },
+];
 // Spec 027 (T3): firma (regprocedure) y unico rol de la app con EXECUTE de cada funcion de `public` de las migraciones 0070 y 0072 (plan 027,
 // Contratos: BD). Las cuatro de plataforma (esquema `auth`, dueño contapp_auth, EXECUTE solo contapp_backend) entran por FUNCIONES_AUTH.
 const FUNCIONES_027: { firma: string; ejecuta: string }[] = [
@@ -214,6 +225,8 @@ const FUNCIONES_017: { firma: string; dueno: string }[] = [
   ...FUNCIONES_044.map((f) => ({ firma: f.firma, dueno: MIGRATOR })),
   // Spec 043 (T8, migracion 0101): las dos de FUNCIONES_043 (EXECUTE solo el rol indicado).
   ...FUNCIONES_043.map((f) => ({ firma: f.firma, dueno: MIGRATOR })),
+  // Spec 032 (T8, migracion 0102): las cinco de FUNCIONES_032 (EXECUTE solo el rol indicado; las dos de los triggers, de nadie).
+  ...FUNCIONES_032.map((f) => ({ firma: f.firma, dueno: MIGRATOR })),
 ];
 // Spec 030 (T6, migracion 0082): las funciones del esquema `acceso` (todas SECURITY DEFINER de contapp_migrator con search_path fijo) y el rol
 // de la app que ejecuta cada una (ninguno: solo las usan otras funciones definer). permisos_membresia la ejecuta ademas contapp_worker (T17a: revalida
@@ -709,6 +722,33 @@ describe("ADV escalada desde DATABASE_URL", () => {
           config: ["search_path=pg_catalog, pg_temp"],
           publico: false,
           ejecutan: [f.ejecuta],
+        })),
+    );
+  });
+  // Spec 032 (T8, migracion 0102): las tres funciones del envio las ejecuta solo su rol y las dos de los triggers R-7 nadie (ni PUBLIC ni
+  // otro rol de la app, el dueño aparte); todas SECURITY DEFINER de contapp_migrator con search_path fijo.
+  it("las funciones del envio a SUNAT (032): dueno contapp_migrator, search_path fijo, sin EXECUTE para PUBLIC y solo su rol", async () => {
+    const r = await filasRaw(
+      pool,
+      null,
+      `select f.firma, pg_get_userbyid(p.proowner) as dueno, p.prosecdef, p.proconfig as config,
+              has_function_privilege('public', p.oid, 'EXECUTE') as publico,
+              coalesce((select array_agg(x.rolname::text order by x.rolname) from pg_roles x
+                         where x.oid <> p.proowner and x.rolname like 'contapp\\_%' and has_function_privilege(x.oid, p.oid, 'EXECUTE')), '{}'::text[]) as ejecutan
+         from unnest(array[${FUNCIONES_032.map((f) => `'${f.firma}'`).join(", ")}]::text[]) as f(firma)
+         left join pg_proc p on p.oid::regprocedure::text = f.firma
+        order by f.firma`,
+    );
+    expect([...r].sort((a, b) => (a.firma < b.firma ? -1 : 1))).toEqual(
+      [...FUNCIONES_032]
+        .sort((a, b) => (a.firma < b.firma ? -1 : 1))
+        .map((f) => ({
+          firma: f.firma,
+          dueno: "contapp_migrator",
+          prosecdef: true,
+          config: ["search_path=pg_catalog, pg_temp"],
+          publico: false,
+          ejecutan: f.ejecuta === null ? [] : [f.ejecuta],
         })),
     );
   });

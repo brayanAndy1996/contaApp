@@ -734,3 +734,40 @@ export type {
   PreferenciasLeidas,
   TipoCorreo,
 } from "./correo";
+
+// Spec 032 (T8): envío a SUNAT. Tablas (0102) y acceso para backend y worker: las escrituras solo por las funciones acotadas
+// (`envio_sire_preparar`, `_confirmar`, `_transicionar` y `auth.estudio_escritura_sire_fijar`); errores con SQLSTATE y motivo.
+export {
+  envioConfirmacion,
+  envioSire,
+  envioSireError,
+  ESTADOS_ENVIO_SIRE_BD,
+  ESTADOS_ENVIO_SIRE_FINALES_BD,
+  ESTADOS_ENVIO_SIRE_NO_FINALES_BD,
+  OPERACIONES_ENVIO_SIRE_BD,
+} from "./schema/envios";
+export {
+  confirmarEnvio,
+  envioEnCurso,
+  EnviosRepoError,
+  erroresDeEnvio,
+  escrituraSireHabilitada,
+  fijarEscrituraSire,
+  leerConfirmacionEnvio,
+  leerEnvio,
+  listarEnvios,
+  MAX_ERRORES_ENVIO_BD,
+  MOTIVOS_ENVIO_SIRE,
+  prepararEnvio,
+  transicionarEnvio,
+} from "./envios";
+export type {
+  ConfirmacionEnvioFila,
+  EnvioSireFila,
+  ErrorSunatEnvio,
+  EstadoEnvioSire,
+  LibroEnvioSire,
+  MotivoEnvioSire,
+  OperacionEnvioSire,
+  TxEnvios,
+} from "./envios";

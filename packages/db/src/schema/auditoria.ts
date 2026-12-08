@@ -99,6 +99,18 @@ export const ACCIONES_AUDITORIA_BD = [
   // Spec 043 (0101, R-8): edición de los «Datos para SUNAT» de una venta, por `venta_datos_sunat_auditar` (actor usuario; datos =
   // {periodo, campos}: los NOMBRES de los datos cambiados, nunca sus valores).
   "venta.datos_sunat_editados",
+  // Spec 032 (0102, D-1): envío a SUNAT, auditado DENTRO de las funciones acotadas (`envio_sire_preparar`, `_confirmar`,
+  // `_transicionar`) y el interruptor de escritura del super-admin (`auth.estudio_escritura_sire_fijar`). Datos sin RUC, SHA-256
+  // completo, token ni texto de SUNAT.
+  "envio.preparado",
+  "envio.confirmado",
+  "envio.ticket_recibido",
+  "envio.finalizado",
+  "envio.incierto",
+  "envio.verificado",
+  "envio.propuesta_aceptada",
+  "envio.preliminar_registrado",
+  "plataforma.escritura_cambiada",
 ] as const;
 
 const lista = (valores: readonly string[]) => sql.raw(valores.map((v) => `'${v}'`).join(", "));

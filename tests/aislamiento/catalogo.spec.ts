@@ -107,6 +107,9 @@ describe("CA-3 catalogo de RLS", () => {
         !(p.tablename === "job_registro" && p.cmd === "DELETE") &&
         // Ajuste de 028 (T17, 0075, H-028-1-3): RESTRICTIVE de INSERT para contapp_backend sin `notificacion.enviar` (detalle en trabajos.spec.ts).
         !(p.tablename === "job_registro" && p.cmd === "INSERT" && p.policyname === "job_registro_sin_correo_backend") &&
+        // Ajuste de 032 (T8, 0102, P-6): UPDATE de `tenant` para contapp_auth atado a app.tenant_id (solo la columna escritura_sire, por
+        // `auth.estudio_escritura_sire_fijar`; el detalle lo prueban auth.spec.ts y envios-032.int.spec.ts).
+        !(p.tablename === "tenant" && p.cmd === "UPDATE" && p.policyname === "auth_escritura_sire") &&
         !TABLAS_017.includes(p.tablename) &&
         !TABLAS_028.includes(p.tablename),
     );

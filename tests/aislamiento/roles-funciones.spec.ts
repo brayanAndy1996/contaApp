@@ -69,7 +69,7 @@ describe("acceso.rol_guardar · crear (CA-1, CA-2, U1)", () => {
     expect((await adm("select tenant_id from rol where id = $1", [id]))[0].tenant_id).toBe(x.id);
   });
 
-  it("el Administrador (contiene los 23 permisos y es global) puede crear un rol global con los 23; el Dueño tambien (sin plan.gestionar)", async () => {
+  it("el Administrador (contiene los 24 permisos y es global) puede crear un rol global con los 24; el Dueño tambien (sin plan.gestionar)", async () => {
     const { db, cA, cD } = await base();
     expect(codigo(await guardar(db, cA, { nombre: nombre(), alcance: "global", permisos: PERMISOS_ASIGNABLES }))).toBe("ok");
     expect(codigo(await guardar(db, cD, { nombre: nombre(), alcance: "global", permisos: PERMISOS_ASIGNABLES }))).toBe("ok");
@@ -142,7 +142,7 @@ describe("acceso.rol_guardar · crear (CA-1, CA-2, U1)", () => {
     expect(codigo(await guardar(db, cD, { nombre: nom, alcance: "asignado", permisos: [] }))).toBe(COD.check);
   });
 
-  describe("U3: combinaciones (23 reglas)", () => {
+  describe("U3: combinaciones (24 reglas)", () => {
     // Actor Dueño: contiene todo; asi solo se prueba U3.
     it.each(REGLAS_U3.map((r) => [`${r.permiso} sin ${r.requiere}`, r] as const))("%s: 22023 y no se guarda nada", async (_n, r) => {
       const { x, db, cD } = await base();
@@ -157,7 +157,7 @@ describe("acceso.rol_guardar · crear (CA-1, CA-2, U1)", () => {
       expect(await er.roles(x.id)).toBe(0);
     });
 
-    it("cada uno de los 23 permisos con sus requisitos se guarda (se revierte para no gastar el limite)", async () => {
+    it("cada uno de los 24 permisos con sus requisitos se guarda (se revierte para no gastar el limite)", async () => {
       const { db, cD } = await base();
       const vistos: Record<string, string> = {};
       for (const p of PERMISOS_ASIGNABLES) vistos[p] = codigo(await probarGuardar(db, cD, { nombre: nombre(), alcance: "asignado", permisos: cierreU3([p]) }));
@@ -582,7 +582,7 @@ describe("disparador de asignacion de un rol propio (CA-5, U2, U4, D2)", () => {
     expect(codigo(await probar(db, ctx(x.id, global_), ALTA, [x.id, u.id, rolGlobal.id]))).toBe("ok");
   });
 
-  it("el Dueño y el Administrador asignan cualquier rol propio (global y con los 23 permisos)", async () => {
+  it("el Dueño y el Administrador asignan cualquier rol propio (global y con los 24 permisos)", async () => {
     const { x, db, cD, cA } = await base();
     const todo = await er.rol(x.id, { alcance: "global", permisos: [...PERMISOS_ASIGNABLES] });
     const [u1, u2] = [await er.cuenta(), await er.cuenta()];

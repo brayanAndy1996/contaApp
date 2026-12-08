@@ -82,7 +82,7 @@ describe("acceso.permisos_membresia · espejo de CASOS_EFECTIVOS (D3, CA-4)", ()
     expect(await efectivo(x.id, m.id)).toEqual([]);
   });
 
-  it("U7: un rol propio con los 23 permisos y alcance global sigue sin ser 'dueno' ni 'admin' (rol_sistema NULL)", async () => {
+  it("U7: un rol propio con los 24 permisos y alcance global sigue sin ser 'dueno' ni 'admin' (rol_sistema NULL)", async () => {
     const x = await er.estudio();
     const rol = await er.rol(x.id, { alcance: "global", permisos: [...PERMISOS_ASIGNABLES] });
     const m = await er.miembroPropio(x.id, rol.id);

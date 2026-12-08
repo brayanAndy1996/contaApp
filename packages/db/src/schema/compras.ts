@@ -309,6 +309,7 @@ export const compraPeriodo = pgTable(
       foreignColumns: [membresia.tenantId, membresia.usuarioId],
     }),
     check("compra_periodo_periodo_formato", sql`${t.periodo} ~ '^[0-9]{4}(0[1-9]|1[0-2])$'`),
-    check("compra_periodo_estado_valido", sql`${t.estado} IN ('abierto', 'revisado', 'generado')`),
+    // Spec 032 (P-10, 0102): `enviado` lo escribe solo `envio_sire_transicionar` (sin_errores de un reemplazo).
+    check("compra_periodo_estado_valido", sql`${t.estado} IN ('abierto', 'revisado', 'generado', 'enviado')`),
   ],
 );

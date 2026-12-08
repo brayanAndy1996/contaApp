@@ -119,7 +119,8 @@ export type Transformar = (
   parametros: unknown,
 ) => Promise<ResultadoTransformar> | ResultadoTransformar;
 
-export type EstadoPeriodoCompras = "abierto" | "revisado" | "generado";
+// Spec 032 (P-10, 0102): `enviado` lo escribe solo `envio_sire_transicionar` (sin_errores de un reemplazo).
+export type EstadoPeriodoCompras = "abierto" | "revisado" | "generado" | "enviado";
 
 export interface EstadoPeriodo {
   estado: EstadoPeriodoCompras;

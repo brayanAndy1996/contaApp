@@ -715,6 +715,13 @@
       "when": 1796519940849,
       "tag": "0101_datos_sunat_completar",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796744898303,
+      "tag": "0102_envio_sire",
+      "breakpoints": true
     }
   ]
 }

@@ -142,6 +142,12 @@ export const FUNCIONES_AUTH_CATALOGO_MIGRATOR = ["plataforma_vigente"] as const;
 /** Spec 029 (U5): la funcion de auth que ejecuta solo contapp_migrator (el operador) y NO contapp_backend. Ajuste de 030: y totp_activo; de 033: y plataforma_vigente. */
 export const FUNCIONES_AUTH_SOLO_MIGRATOR = ["totp_restablecer", ...FUNCIONES_AUTH_ROLES, ...FUNCIONES_AUTH_CATALOGO_MIGRATOR] as const;
 
+/**
+ * Spec 032 (T8, migracion 0102, plan D-1): el interruptor de escritura ante SUNAT por estudio del super-admin (esquema `auth`, dueño
+ * contapp_auth, EXECUTE solo contapp_backend, como las `catalogo_*` de 033). FUNCIONES_AUTH = 52 + 1 = 53.
+ */
+export const FUNCIONES_AUTH_ENVIOS = ["estudio_escritura_sire_fijar"] as const;
+
 export const FUNCIONES_AUTH = [
   ...FUNCIONES_AUTH_VIGENTES,
   ...FUNCIONES_AUTH_PLANES,
@@ -151,6 +157,8 @@ export const FUNCIONES_AUTH = [
   ...FUNCIONES_AUTH_ROLES,
   ...FUNCIONES_AUTH_CATALOGO,
   ...FUNCIONES_AUTH_CATALOGO_MIGRATOR,
+  // Spec 032 (T8, 0102): el interruptor de escritura del super-admin.
+  ...FUNCIONES_AUTH_ENVIOS,
 ] as const;
 
 /** Spec 008: funciones de `auth` que ejecuta contapp_worker (y no contapp_backend). */

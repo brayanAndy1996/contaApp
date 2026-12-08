@@ -17,7 +17,7 @@
 //     sumo SELECT. En ninguna otra relacion nada; nunca INSERT, TRUNCATE, REFERENCES ni TRIGGER.
 //   Politicas: las propias `TO contapp_purgador` son EXACTAMENTE auditoria (SELECT, UPDATE, DELETE) y notificacion (SELECT, DELETE),
 //     todas atadas a `tenant_id = app.tenant_id`; en las demas tablas de purga le alcanza `tenant_isolation FOR ALL` (PUBLIC).
-//   Triggers de solo insercion (D-2): las 13 de SOLO_INSERCION mas `auditoria`. Funciones SECURITY INVOKER (current_user es quien
+//   Triggers de solo insercion (D-2): las de SOLO_INSERCION (13 en 037; 14 desde 032) mas `auditoria`. Funciones SECURITY INVOKER (current_user es quien
 //     borra), dueño contapp_migrator, `search_path = pg_catalog, pg_temp`. Cada tabla con trigger BEFORE ... TRUNCATE por sentencia.
 //     DELETE por fila solo si current_user = contapp_purgador y la fila es del cliente de `app.cliente_purga` (las hijas sin cliente_id,
 //     por su padre: venta_cruce_emitido por venta_cruce). Fuera de eso 42501 (o 0 filas, nunca borra). UPDATE y TRUNCATE: 42501
@@ -123,6 +123,9 @@ export const CLASIFICACION: Record<string, Clasificada> = {
   venta_exclusion: { destino: "purga", filtro: DEL_CLIENTE },
   venta_periodo: { destino: "purga", filtro: DEL_CLIENTE },
   venta_salto_justificado: { destino: "purga", filtro: DEL_CLIENTE },
+  // Spec 032 (T8, 0102, plan D-5): el envio a SUNAT y su confirmacion (con cliente_id y FK a cliente).
+  envio_sire: { destino: "purga", filtro: DEL_CLIENTE },
+  envio_confirmacion: { destino: "purga", filtro: DEL_CLIENTE },
   // Con cliente_id sin FK (D-5: se borran sus notificaciones y avisos de correo).
   notificacion: { destino: "purga", filtro: DEL_CLIENTE },
   correo_envio_aviso: { destino: "purga", filtro: DEL_CLIENTE },
@@ -136,6 +139,8 @@ export const CLASIFICACION: Record<string, Clasificada> = {
   regla_aceptacion: { destino: "purga", filtro: porPadre("regla_id", "regla_aprendida") },
   regla_aplicacion: { destino: "purga", filtro: porPadre("regla_id", "regla_aprendida") },
   venta_cruce_emitido: { destino: "purga", filtro: porPadre("cruce_id", "venta_cruce") },
+  // Spec 032 (T8, 0102, plan D-5): los errores de SUNAT de un envio, por su envio.
+  envio_sire_error: { destino: "purga", filtro: porPadre("envio_id", "envio_sire") },
   // Por la clave RUC (H-1, ronda 1): cache de CIIU del estudio por RUC (spec 027 R-14, ~30 dias); guarda el RUC del propio cliente.
   // Se borran las filas del MISMO estudio cuyo RUC es el del cliente purgado; la del mismo RUC en otro estudio queda.
   gnd_ciiu: { destino: "purga", filtro: POR_RUC },
@@ -166,7 +171,7 @@ export const TABLAS_FUERA = Object.keys(CLASIFICACION)
   .sort();
 
 /**
- * Tablas de purga de solo insercion por trigger (spec: «Trece»), en orden de borrado entre ellas (hijas antes que padres).
+ * Tablas de purga de solo insercion por trigger (spec 037: «Trece»; 032 suma `envio_sire_error`: catorce), en orden de borrado entre ellas (hijas antes que padres).
  * `update`: el trigger tambien rechaza UPDATE (las dos de importaciones solo prohiben el borrado).
  */
 export const SOLO_INSERCION: { tabla: string; update: boolean }[] = [
@@ -183,6 +188,8 @@ export const SOLO_INSERCION: { tabla: string; update: boolean }[] = [
   { tabla: "buzon_atencion", update: true },
   { tabla: "archivo_generado", update: true },
   { tabla: "correccion_confirmacion", update: true },
+  // Spec 032 (T8, 0102, plan D-5): los errores de SUNAT de un envio (catorce desde 032).
+  { tabla: "envio_sire_error", update: true },
 ];
 
 /** Orden de borrado de TODAS las tablas de purga (hijas antes que padres; `cliente` al final). */
@@ -211,6 +218,10 @@ export const ORDEN_PURGA = [
   "compra_periodo",
   "venta_periodo",
   "venta_salto_justificado",
+  // Spec 032 (T8, 0102, plan D-5): los envios antes de las versiones a las que apuntan (errores y confirmaciones antes que su envio).
+  "envio_sire_error",
+  "envio_confirmacion",
+  "envio_sire",
   "archivo_generado",
   "declaracion_mensual",
   "prorrata_obtencion",
@@ -557,6 +568,24 @@ export class EscenarioPurga extends EscenarioCatalogo {
     await this.salto(tenantId, id, {});
     await this.periodoDe("ventas", tenantId, c, PERIODO, "generado", u);
     await this.archivo(tenantId, c, u);
+
+    // Envio a SUNAT (032): un envio final con un error de SUNAT y una confirmacion vigente (sin version: operacion `aceptar`).
+    const envio = (
+      await a.query(
+        `insert into envio_sire (tenant_id, cliente_id, periodo, libro, operacion, estado, creado_por)
+         values ($1, $2, $3, 'compras', 'aceptar', 'rechazado', $4) returning id`,
+        [tenantId, id, PERIODO, u],
+      )
+    ).rows[0].id as string;
+    await a.query(
+      `insert into envio_sire_error (tenant_id, envio_id, cod, mensaje, linea) values ($1, $2, '1024', 'Error sintetico', 1)`,
+      [tenantId, envio],
+    );
+    await a.query(
+      `insert into envio_confirmacion (tenant_id, cliente_id, periodo, libro, operacion, usuario_id, expira_en)
+       values ($1, $2, $3, 'compras', 'aceptar', $4, now() + interval '5 minutes')`,
+      [tenantId, id, PERIODO, u],
+    );
 
     // Reglas: aprendida, aplicacion (version 2), aceptacion, confirmacion, importacion y candidata.
     const regla = await this.regla(tenantId, c);

@@ -109,9 +109,17 @@ describe("rol contapp_auth", () => {
     for (const t of ["usuario", "membresia", "invitacion", "tenant", "cliente", "credencial", "asignacion"]) {
       for (const p of ["DELETE", "TRUNCATE"]) expect(await tiene(t, p), `${t} ${p}`).toBe(false);
     }
-    for (const t of ["usuario", "membresia", "tenant", "cliente", "credencial", "asignacion"]) {
+    for (const t of ["usuario", "membresia", "cliente", "credencial", "asignacion"]) {
       expect(await tiene(t, "UPDATE"), `${t} UPDATE`).toBe(false);
     }
+    // Ajuste de 032 (T8, 0102, P-6): `auth.estudio_escritura_sire_fijar` (dueño contapp_auth) cambia la bandera del estudio: en `tenant`,
+    // contapp_auth tiene UPDATE SOLO de la columna `escritura_sire` (sin UPDATE de tabla ni de otra columna).
+    const upd = await consulta(
+      `select has_table_privilege('contapp_auth', 'public.tenant', 'UPDATE') as tabla,
+              array(select a.attname::text from pg_attribute a where a.attrelid = 'public.tenant'::regclass and a.attnum > 0
+                     and not a.attisdropped and has_column_privilege('contapp_auth', a.attrelid, a.attnum, 'UPDATE') order by 1) as cols`,
+    );
+    expect(upd[0]).toEqual({ tabla: false, cols: ["escritura_sire"] });
     for (const t of ["invitacion", "cliente", "credencial", "asignacion"]) {
       expect(await tiene(t, "INSERT"), `${t} INSERT`).toBe(false);
     }
