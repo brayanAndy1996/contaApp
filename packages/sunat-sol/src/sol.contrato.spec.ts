@@ -134,9 +134,13 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
       const canal = canalDelEntorno();
       const urlInicio = leer("SOL_CONTRATO_URL_INICIO"); // solo pruebas de esta misma prueba: 127.0.0.1 (lo valida abrirSesionSol)
 
-      const lanzar = (): Promise<Browser> => (canal === null ? chromium.launch() : chromium.launch({ channel: canal }));
+      // SOL_CONTRATO_VISIBLE=1: abre la ventana del navegador (como el spike). Solo diagnóstico: compara con el modo sin
+      // ventana para saber si SOL corta la conexión al modo headless. No cambia la identificación del navegador.
+      const visible = leer("SOL_CONTRATO_VISIBLE") === "1";
+      const lanzar = (): Promise<Browser> =>
+        chromium.launch({ headless: !visible, ...(canal === null ? {} : { channel: canal }) });
       pool = new PoolNavegador({ maxContextos: 1, reciclarCada: 1, lanzar });
-      emitir(`canal=${canal ?? "chromium-playwright"} msPorPaso=${MS_POR_PASO_SOL} msTotal=${MS_TOTAL_SOL}`);
+      emitir(`canal=${canal ?? "chromium-playwright"} visible=${visible} msPorPaso=${MS_POR_PASO_SOL} msTotal=${MS_TOTAL_SOL}`);
 
       let sesion: SesionSol | null = null;
       const secretos = [leer("SOL_CONTRATO_RUC"), leer("SOL_CONTRATO_USUARIO"), leer("SOL_CONTRATO_CLAVE")];

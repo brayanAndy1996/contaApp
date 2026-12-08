@@ -33,6 +33,7 @@ pnpm --filter @contapp/sunat-sol exec playwright install chromium
 #    SOL_CONTRATO_USUARIO=<usuario SOL>
 #    SOL_CONTRATO_CLAVE=<clave SOL>
 #    SOL_CONTRATO_CANAL=msedge        # opcional: msedge | chrome | chromium
+#    SOL_CONTRATO_VISIBLE=1           # opcional, diagnóstico: abre la ventana del navegador
 #    (Alternativa: las mismas variables con $env: en la sesión; tienen prioridad sobre el archivo.)
 
 # 4. Correr (una sola vez)
