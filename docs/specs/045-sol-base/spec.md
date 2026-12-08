@@ -39,7 +39,7 @@ Que «Verificar credenciales» compruebe la clave SOL **de verdad**, entrando a 
 - [ ] CA-7: Secretos: con canarios en RUC, usuario y clave, ninguno aparece en `message`, `stack`, `JSON.stringify` del error, logs del worker, `resultado` del trabajo ni eventos. Con `DEBUG` que active los logs de Playwright, el adaptador se niega a arrancar. No se generan capturas, trazas ni videos.
 - [ ] CA-8: Recursos: cada trabajo cierra su contexto (también si falla o se cancela); 20 verificaciones seguidas, con fallos intercalados, no dejan contextos ni páginas abiertos; si el navegador muere, el siguiente trabajo abre uno nuevo; nunca hay más contextos que la concurrencia de `sol`.
 - [ ] CA-9: `WORKER_COLAS=sire,xml` no abre navegador ni consume `sol`; sin `WORKER_COLAS` consume todas; un nombre desconocido falla al arrancar nombrando la variable.
-- [ ] CA-10: Prueba de contrato: excluida de `test`, `test:int` y CI; corre solo con `SOL_CONTRATO=1`; hace login, cruza las pantallas intermedias y sale; imprime pantallas vistas, tiempos y resultado, nunca valores. **Corrida del usuario con su RUC: favorable** (pendiente).
+- [x] CA-10: Prueba de contrato: excluida de `test`, `test:int` y CI; corre solo con `SOL_CONTRATO=1`; hace login, cruza las pantallas intermedias y sale; imprime pantallas vistas, tiempos y resultado, nunca valores. **Corrida del usuario con su RUC: favorable** (2026-12-08, con ventana; ver `resultados.md`).
 - [ ] Casos reales aplicables: ninguno de dinero.
 
 ## Dependencias
