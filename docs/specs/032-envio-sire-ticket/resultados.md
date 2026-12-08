@@ -18,3 +18,18 @@ Verdes (el ataque no prosperó): permiso revisado al confirmar tras bajar al Adm
 Ya cubierto por las suites de T2/T4/T5 y no repetido: confirmación reusada, vencida, ajena, de otro estudio, cliente, periodo o libro; dos `confirmar` a la vez; `confirmar` ∥ reabrir (BD y HTTP); reenvío ∥ verificación tardía (BD); RLS y aislamiento de las 3 tablas, D-22 y D-23; reporte ajeno o con ruta hostil; interruptor apagado tras encolar y justo antes de subir; canarios de token, clave SOL y `client_secret` en el worker.
 
 Para T16 (caja blanca): confirmar si el procesador cierra el envío en el último intento de un transitorio (H-032-1-3); `confirmar` ∥ `generar` con un `archivo.generar` ya en cola (el trabajo de 012b fallaría con CA409 en el worker: ver cómo lo trata).
+
+## T15 · Correcciones de la ronda 1 (backend, 2026-12-08)
+
+Decisiones D-24 y D-25 del orquestador (registradas en `plan.md`). Migración `0105_envio_sire_trabajo_terminado` (+ diario y snapshot); 0102–0104 sin tocar.
+
+| Hallazgo | Corrección | Prueba |
+|---|---|---|
+| H-032-1-1 | Trigger `envio_sire_trabajo_terminado` (AFTER UPDATE OF estado ON `job_registro`, SECURITY DEFINER de `contapp_migrator`, sin EXECUTE): un trabajo de escritura que llega a `cancelado`/`error` con su envío `pendiente` lo pasa a `cancelado` en la misma transacción, audita `envio.finalizado {estado: cancelado, motivo}` y avisa al creador (`envio_finalizado`, salvo que se cancele él mismo). `POST /trabajos/:id/cancelar` de una escritura en cola sigue permitido (motivo `trabajo_cancelado`) y el backend avisa en vivo tras el commit. | ADV-1; `tests/aislamiento/envios-032.int.spec.ts` «0105 · D-24» (cancelar por backend ×3 operaciones, el creador sin aviso, revertir, R-2 libre tras el cierre) |
+| H-032-1-2 | (a) y (c): el mismo trigger cubre el descarte del despachador (`acceso_retirado` → `sin_permiso`/`cliente_archivado`; `credencial_invalida`). (b): trigger `envio_sire_cliente_archivar` (BEFORE UPDATE OF archivado_at ON `cliente`) → CA409 `envio_en_curso` con un envío `pendiente`, `subiendo` o `en_proceso`; el backend responde 409 `envio_en_curso` (mensaje en el frontend). `incierto`, `sin_respuesta` y `estado_desconocido` no bloquean (esperan al usuario). | ADV-2, ADV-3, ADV-4; «0105 · D-24» (motivos del despachador, cliente archivado) y «archivar el cliente…» (bloquea 3 estados, deja 5, otro cliente/estudio no bloquea) |
+| H-032-1-3 | El trigger cubre el `error` del ejecutor y del reconciliador antes de `subiendo` (`credencial_invalida` o `error_previo_a_subida`); `subiendo` o más allá no se toca (R-3); el reintento (`ejecutando → en_cola`) y `completado` tampoco. | ADV-5 (×2); «0105 · D-24» (errores, R-3 con `subiendo`/`en_proceso`/`incierto`, solo estados finales, solo los 3 tipos y su propio envío) |
+| H-032-1-4 | D-25: `notificacion_trabajo_terminado` (017) recreado sin los 4 tipos de 032; las escrituras siguen `interactivo`. Texto de `envio_finalizado` en `texto-notificacion.tsx`. | ADV-6; «0105 · D-25» (4 tipos sin aviso, `sire.propuesta.descargar` sigue avisando); `apps/frontend/components/notificaciones/envio-finalizado.spec.tsx` |
+
+Registro de las dos funciones nuevas en `tests/aislamiento/escalada.adv.spec.ts` (`ejecuta: null`) y bloque «0105 · funciones» (SECURITY DEFINER, `search_path`, sin EXECUTE).
+
+Pendiente para T16 (fuera de D-24): la consulta del ticket (`sire.ticket.consultar`, sin creador) de un envío `en_proceso` también la descarta el despachador si la credencial `sire_api` pasa a `invalida`; el envío queda `en_proceso` sin trabajo y `verificar` no lo acepta. Con D-24 el archivado ya no lo produce (archivar es 409 con `en_proceso`).

@@ -22,7 +22,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T12 | Frontend: envío dentro de la pantalla del archivo | frontend | sonnet | T6, T9, T9b ∥ T10, T11 | ✓ | — | [x] |
 | T13 | Ronda adversarial 1: doble envío, confirmación reusada o ajena, aislamiento, permisos, interruptor a mitad, secretos | adversario | opus | T10, T11 | — | ✓ | [x] |
 | T14 | Pruebas de las correcciones de la ronda 1 (rojo) | tester | sonnet | T13 | ✓ | — | [x] |
-| T15 | Corregir hallazgos de la ronda 1 | backend | opus | T14 | — | — | [~] |
+| T15 | Corregir hallazgos de la ronda 1 | backend | opus | T14 | — | — | [x] |
 | T16 | Ronda adversarial 2: TUS (Location hostil, cortes, respuestas raras), reporte de errores (ZIP, texto hostil), estados desconocidos, concurrencia del seguimiento | adversario | opus | T15 | — | ✓ | [ ] |
 | T17 | Pruebas de las correcciones de la ronda 2 (rojo) | tester | sonnet | T16 | ✓ | — | [ ] |
 | T18 | Corregir hallazgos de la ronda 2 | backend | opus | T17 | — | — | [ ] |
