@@ -15,11 +15,17 @@
  * Imprime solo líneas `[contrato-sol]` con: nombres de pantallas vistas, tiempos por fase y, si falla, la clase del error y su
  * `detalle` literal. Nunca valores (RUC, usuario, clave), URLs, textos de página ni el mensaje crudo de ningún error: los
  * fallos usan mensajes fijos para que vitest tampoco los muestre.
+ *
+ * T11: además una línea `[contrato-sol] diag …` por evento del diagnóstico seguro (`OpcionesSol.diagnostico`): fase, tipo,
+ * host de SUNAT (o «externo»), ruta enmascarada, nombres de parámetros (sin valores), método, recurso, estado HTTP, token
+ * `net::ERR_*`, motivo de la guarda, clase del error y rama de la traducción. Una ruta con 5+ dígitos seguidos se imprime
+ * `*`, y una línea que contuviera el RUC, el usuario o la clave no se imprime.
  */
 import { ErrorSunat } from "@contapp/sunat";
 import { chromium, type Browser } from "playwright";
 import { afterAll, describe, expect, it } from "vitest";
 import { PoolNavegador } from "./navegador.js";
+import type { EventoDiagnosticoSol } from "./diagnostico.js";
 import { abrirSesionSol, type SesionSol } from "./sesion.js";
 import { MS_POR_PASO_SOL, MS_TOTAL_SOL } from "./sol-auth.playwright.js";
 
@@ -70,6 +76,48 @@ function describirError(e: unknown): { clase: string; detalle: string } {
 
 const ms = (desde: number): string => `${Math.round(performance.now() - desde)} ms`;
 
+/** Segunda red de seguridad sobre el enmascarado del paquete: una ruta con 5+ dígitos seguidos no se imprime. */
+function rutaImprimible(ruta: string): string {
+  return /\d{5,}/.test(ruta) ? "*" : ruta;
+}
+
+/** Línea `diag` de un evento: solo los campos del diagnóstico seguro, en orden fijo. */
+function lineaDiagnostico(ev: EventoDiagnosticoSol): string {
+  const campos: [string, string | number | undefined][] = [
+    ["ms", ev.ms],
+    ["fase", ev.fase],
+    ["tipo", ev.tipo],
+    ["frame", ev.frame],
+    ["barrera", ev.barrera],
+    ["host", ev.host],
+    ["ruta", ev.ruta === undefined ? undefined : rutaImprimible(ev.ruta)],
+    ["params", ev.parametros === undefined ? undefined : ev.parametros.join(",")],
+    ["metodo", ev.metodo],
+    ["recurso", ev.recurso],
+    ["estado", ev.estado],
+    ["red", ev.codigoRed],
+    ["motivo", ev.motivo],
+    ["clase", ev.claseError],
+    ["rama", ev.rama],
+    ["pista", ev.pista],
+    ["etapa", ev.etapa],
+  ];
+  return `diag ${campos
+    .filter(([, v]) => v !== undefined)
+    .map(([k, v]) => `${k}=${String(v)}`)
+    .join(" ")}`;
+}
+
+/** No imprime una línea que contenga alguno de los valores secretos (aunque el enmascarado ya debería impedirlo). */
+function emitirSinSecretos(linea: string, secretos: readonly string[]): void {
+  const l = linea.toLowerCase();
+  if (secretos.some((s) => s !== "" && l.includes(s.toLowerCase()))) {
+    emitir("diag (línea omitida: contenía un valor de las credenciales)");
+    return;
+  }
+  emitir(linea);
+}
+
 describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
   let pool: PoolNavegador | null = null;
 
@@ -91,12 +139,14 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
       emitir(`canal=${canal ?? "chromium-playwright"} msPorPaso=${MS_POR_PASO_SOL} msTotal=${MS_TOTAL_SOL}`);
 
       let sesion: SesionSol | null = null;
+      const secretos = [leer("SOL_CONTRATO_RUC"), leer("SOL_CONTRATO_USUARIO"), leer("SOL_CONTRATO_CLAVE")];
+      const diagnostico = (ev: EventoDiagnosticoSol): void => emitirSinSecretos(lineaDiagnostico(ev), secretos);
       const t0 = performance.now();
       try {
         sesion = await abrirSesionSol(
           pool,
           { ruc: leer("SOL_CONTRATO_RUC"), usuarioSol: leer("SOL_CONTRATO_USUARIO"), claveSol: leer("SOL_CONTRATO_CLAVE") },
-          { msPorPaso: MS_POR_PASO_SOL, msTotal: MS_TOTAL_SOL, ...(urlInicio === "" ? {} : { urlInicio }) },
+          { msPorPaso: MS_POR_PASO_SOL, msTotal: MS_TOTAL_SOL, diagnostico, ...(urlInicio === "" ? {} : { urlInicio }) },
         );
       } catch (e) {
         const { clase, detalle } = describirError(e);

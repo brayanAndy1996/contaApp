@@ -3,7 +3,19 @@
 import { ErrorCredencial, ErrorSunat, type CredencialSol } from "@contapp/sunat";
 import { errors, type BrowserContext, type Frame, type Page, type Request } from "playwright";
 import { ErrorConfiguracionSol, ErrorPortalSol, ErrorTransitorioSol } from "./errores.js";
-import { fueAbortadaPorGuarda, instalarGuardas, urlPermitida } from "./guardas.js";
+import {
+  codigoRed,
+  crearDiagnostico,
+  describirUrl,
+  metodoSeguro,
+  nombreClase,
+  pistaDe,
+  recursoSeguro,
+  type Diagnostico,
+  type EventoDiagnosticoSol,
+  type RamaTraduccion,
+} from "./diagnostico.js";
+import { fueAbortadaPorGuarda, instalarGuardas, urlPermitida, type EventoGuarda } from "./guardas.js";
 import { conTopeNavegador, MS_OPERACION_NAVEGADOR, type PoolNavegador } from "./navegador.js";
 import { detectarPantalla, esIntermedia, resolverIntermedia, type NombrePantalla } from "./pantallas.js";
 import {
@@ -25,6 +37,12 @@ export interface OpcionesSol {
   msTotal: number;
   /** Solo pruebas: entrada en 127.0.0.1. Por omisión, la de SUNAT. */
   urlInicio?: string;
+  /**
+   * Diagnóstico seguro (T11, prueba de contrato): navegaciones y respuestas del frame principal, fallos de pedidos de
+   * cualquier frame, abortos de las guardas y la rama del error entregado. Solo formas (ver `EventoDiagnosticoSol`).
+   * Un oyente que lanza se ignora.
+   */
+  diagnostico?: (ev: EventoDiagnosticoSol) => void;
 }
 
 export interface SesionSol {
@@ -75,6 +93,7 @@ export async function cerrarComprobandoSalida(sesion: SesionSol): Promise<void> 
 
 export async function abrirSesionSol(pool: PoolNavegador, cred: CredencialSol, op: OpcionesSol): Promise<SesionSol> {
   const { url, permitirPruebas } = validarOpciones(op);
+  const diag = crearDiagnostico(op.diagnostico);
   return new Promise<SesionSol>((resolver, rechazar) => {
     let entregada = false;
     let soltar: () => void = () => undefined;
@@ -82,7 +101,7 @@ export async function abrirSesionSol(pool: PoolNavegador, cred: CredencialSol, o
     const trabajo: Promise<void> = pool.conContexto(async (ctx) => {
       // Vigía (R2-3): los pasos de `entrar` tienen tope, pero una llamada de CDP a un navegador congelado (crear la
       // página, instalar guardas, mirar la pantalla) no; si `entrar` pasa de `msTotal` + margen, se mata el navegador.
-      const { page, pantallasVistas } = await conTopeNavegador(entrar(ctx, cred, op, url, permitirPruebas), {
+      const { page, pantallasVistas } = await conTopeNavegador(entrar(ctx, cred, op, url, permitirPruebas, diag), {
         browser: ctx.browser(),
         ms: op.msTotal + MS_OPERACION_NAVEGADOR,
         error: () => new ErrorTransitorioSol("timeout"),
@@ -92,6 +111,7 @@ export async function abrirSesionSol(pool: PoolNavegador, cred: CredencialSol, o
       const cerrarInterno = (): Promise<NombrePantalla | null> =>
         (cerrando ??= (async () => {
           let tapada: NombrePantalla | null = null;
+          diag.fase = "salir";
           try {
             // Con tope (R2-3): «Salir» tiene topes por paso, pero contar el enlace o mirar la pantalla no.
             tapada = await conTopeNavegador(
@@ -116,7 +136,9 @@ export async function abrirSesionSol(pool: PoolNavegador, cred: CredencialSol, o
       await suelta;
     });
     trabajo.catch((e: unknown) => {
-      if (!entregada) rechazar(e instanceof ErrorSunat ? e : new ErrorTransitorioSol("navegador"));
+      if (entregada) return;
+      if (!(e instanceof ErrorSunat)) diag.emitir({ tipo: "error_traducido", rama: "no_clasificado", claseError: nombreClase(e) });
+      rechazar(e instanceof ErrorSunat ? e : new ErrorTransitorioSol("navegador"));
     });
   });
 }
@@ -130,6 +152,8 @@ interface Observador {
   pendiente: Request | null;
   /** La última navegación principal falló por red (no por la guarda ni por otra navegación). */
   falloRed: boolean;
+  /** Token `net::ERR_*` de esa falla (solo diagnóstico). */
+  codigoFallo: string | undefined;
   /** Pedidos en curso de la página y sus frames, con el documento principal en que nacieron. */
   enCurso: Map<Request, number>;
   /** Documento principal actual (sube con cada navegación principal). */
@@ -151,11 +175,31 @@ function pedidosVivos(o: Observador): number {
   return o.enCurso.size;
 }
 
-function observar(page: Page): Observador {
-  const o: Observador = { estado: null, pendiente: null, falloRed: false, enCurso: new Map(), documento: 0, navegaciones: new Map() };
+/** Ruta segura de un pedido para el diagnóstico (sin valores). */
+function formaPedido(r: Request): Pick<EventoDiagnosticoSol, "host" | "ruta" | "parametros" | "metodo" | "recurso"> {
+  return { ...describirUrl(r.url()), metodo: metodoSeguro(r.method()), recurso: recursoSeguro(r.resourceType()) };
+}
+
+function observar(page: Page, diag: Diagnostico): Observador {
+  const o: Observador = {
+    estado: null,
+    pendiente: null,
+    falloRed: false,
+    codigoFallo: undefined,
+    enCurso: new Map(),
+    documento: 0,
+    navegaciones: new Map(),
+  };
   const principal = (r: Request): boolean => {
     try {
       return r.isNavigationRequest() && r.frame() === page.mainFrame();
+    } catch {
+      return false;
+    }
+  };
+  const delPrincipal = (r: Request): boolean => {
+    try {
+      return r.frame() === page.mainFrame();
     } catch {
       return false;
     }
@@ -173,6 +217,8 @@ function observar(page: Page): Observador {
     if (!principal(r)) return;
     o.pendiente = r;
     o.falloRed = false;
+    o.codigoFallo = undefined;
+    if (diag.activo) diag.emitir({ tipo: "navegacion", frame: "principal", ...formaPedido(r) });
   });
   page.on("requestfinished", (r) => {
     o.enCurso.delete(r);
@@ -181,33 +227,76 @@ function observar(page: Page): Observador {
   page.on("requestfailed", (r) => {
     o.enCurso.delete(r);
     if (o.pendiente === r) o.pendiente = null;
-    if (!principal(r) || fueAbortadaPorGuarda(r)) return;
+    const guarda = fueAbortadaPorGuarda(r);
     const texto = r.failure()?.errorText ?? "";
-    if (/net::ERR_/.test(texto) && !/ERR_ABORTED|ERR_BLOCKED_BY_CLIENT/.test(texto)) o.falloRed = true;
+    // Los abortos de la `route` ya se avisaron como `abortado_guarda`.
+    if (diag.activo && !guarda) {
+      diag.emitir({
+        tipo: "fallo_pedido",
+        frame: delPrincipal(r) ? "principal" : "otro",
+        ...formaPedido(r),
+        codigoRed: codigoRed(texto) ?? "-",
+      });
+    }
+    if (!principal(r) || guarda) return;
+    if (/net::ERR_/.test(texto) && !/ERR_ABORTED|ERR_BLOCKED_BY_CLIENT/.test(texto)) {
+      o.falloRed = true;
+      o.codigoFallo = codigoRed(texto);
+    }
   });
   page.on("framenavigated", (f) => {
     if (f === page.mainFrame()) o.documento++;
   });
   page.on("response", (resp) => {
-    if (principal(resp.request())) o.estado = resp.status();
+    const r = resp.request();
+    if (!principal(r)) return;
+    o.estado = resp.status();
+    if (diag.activo) diag.emitir({ tipo: "respuesta", frame: "principal", ...formaPedido(r), estado: resp.status() });
   });
   return o;
+}
+
+/** Aviso de las guardas → evento seguro (`frame` solo si la guarda del contexto lo conoce). */
+function eventoDeGuarda(ev: EventoGuarda, page: Page | null): Omit<EventoDiagnosticoSol, "fase" | "ms"> {
+  const forma = { ...describirUrl(ev.url), metodo: metodoSeguro(ev.metodo), recurso: recursoSeguro(ev.tipoRecurso) };
+  if (ev.tipo === "fallo_barrera") return { tipo: "fallo_barrera", barrera: "navegador", ...forma, etapa: ev.etapa };
+  const frame =
+    ev.frame === undefined || page === null ? {} : { frame: ev.frame === page.mainFrame() ? ("principal" as const) : ("otro" as const) };
+  return { tipo: "abortado_guarda", barrera: ev.barrera, ...frame, ...forma, motivo: ev.motivo };
 }
 
 const dormir = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /** Error de Playwright → error con `detalle` literal. Nunca conserva el original (su `message` puede traer valores). */
-function traducir(e: unknown, page: Page, tipo: "navegacion" | "accion", presupuestoAgotado: boolean): ErrorSunat {
-  if (e instanceof ErrorSunat) return e;
-  if (page.isClosed() || page.context().browser()?.isConnected() === false) return new ErrorTransitorioSol("navegador");
+function traducir(e: unknown, page: Page, tipo: "navegacion" | "accion", presupuestoAgotado: boolean, diag: Diagnostico): ErrorSunat {
   const texto = e instanceof Error ? e.message : "";
-  if (/net::ERR_BLOCKED_BY_CLIENT/.test(texto)) return new ErrorPortalSol("pantalla_desconocida");
-  if (/net::ERR_/.test(texto)) return new ErrorTransitorioSol("red");
-  if (/Target .*closed|has been closed|disconnected/i.test(texto)) return new ErrorTransitorioSol("navegador");
-  if (e instanceof errors.TimeoutError) {
-    return tipo === "navegacion" || presupuestoAgotado ? new ErrorTransitorioSol("timeout") : new ErrorPortalSol("selector");
+  const avisar = (rama: RamaTraduccion, error: ErrorSunat): ErrorSunat => {
+    if (diag.activo) {
+      const red = codigoRed(texto);
+      diag.emitir({
+        tipo: "error_traducido",
+        claseError: nombreClase(e),
+        rama,
+        ...(red === undefined ? {} : { codigoRed: red }),
+        ...(rama === "generico" ? { pista: pistaDe(texto) } : {}),
+      });
+    }
+    return error;
+  };
+  if (e instanceof ErrorSunat) return avisar("error_sunat", e);
+  if (page.isClosed() || page.context().browser()?.isConnected() === false) {
+    return avisar("navegador_cerrado", new ErrorTransitorioSol("navegador"));
   }
-  return tipo === "navegacion" ? new ErrorTransitorioSol("red") : new ErrorPortalSol("selector");
+  if (/net::ERR_BLOCKED_BY_CLIENT/.test(texto)) return avisar("bloqueado_por_cliente", new ErrorPortalSol("pantalla_desconocida"));
+  if (/net::ERR_/.test(texto)) return avisar("net_err", new ErrorTransitorioSol("red"));
+  if (/Target .*closed|has been closed|disconnected/i.test(texto)) return avisar("destino_cerrado", new ErrorTransitorioSol("navegador"));
+  if (e instanceof errors.TimeoutError) {
+    return avisar(
+      "timeout",
+      tipo === "navegacion" || presupuestoAgotado ? new ErrorTransitorioSol("timeout") : new ErrorPortalSol("selector"),
+    );
+  }
+  return avisar("generico", tipo === "navegacion" ? new ErrorTransitorioSol("red") : new ErrorPortalSol("selector"));
 }
 
 async function entrar(
@@ -216,6 +305,7 @@ async function entrar(
   op: OpcionesSol,
   url: string,
   permitirPruebas: boolean,
+  diag: Diagnostico,
 ): Promise<{ page: Page; pantallasVistas: NombrePantalla[] }> {
   const limite = Date.now() + op.msTotal;
   const restante = (): number => limite - Date.now();
@@ -226,25 +316,32 @@ async function entrar(
     return { ms: Math.min(op.msPorPaso, r), porPresupuesto: r < op.msPorPaso };
   };
 
+  let paginaDiag: Page | null = null;
+  const alEvento = diag.activo ? (ev: EventoGuarda): void => diag.emitir(eventoDeGuarda(ev, paginaDiag)) : undefined;
+  const fallar = (rama: RamaTraduccion, e: unknown, error: ErrorSunat): ErrorSunat => {
+    diag.emitir({ tipo: "error_traducido", rama, claseError: nombreClase(e) });
+    return error;
+  };
   try {
-    await instalarGuardas(ctx, { permitirPruebas });
-  } catch {
-    throw new ErrorTransitorioSol("navegador");
+    await instalarGuardas(ctx, { permitirPruebas, ...(alEvento === undefined ? {} : { alEvento }) });
+  } catch (e) {
+    throw fallar("instalar_guardas", e, new ErrorTransitorioSol("navegador"));
   }
   let page: Page;
   try {
     page = await ctx.newPage();
-  } catch {
-    throw new ErrorTransitorioSol("navegador");
+  } catch (e) {
+    throw fallar("nueva_pagina", e, new ErrorTransitorioSol("navegador"));
   }
-  const obs = observar(page);
+  paginaDiag = page;
+  const obs = observar(page, diag);
 
   const intentar = async <T>(tipo: "navegacion" | "accion", fn: (ms: number) => Promise<T>): Promise<T> => {
     const p = paso();
     try {
       return await fn(p.ms);
     } catch (e) {
-      throw traducir(e, page, tipo, p.porPresupuesto || restante() <= 0);
+      throw traducir(e, page, tipo, p.porPresupuesto || restante() <= 0, diag);
     }
   };
 
@@ -263,8 +360,14 @@ async function entrar(
       if (actual !== null && (actual !== excluir || obs.documento !== docExcluido)) return actual;
       ultima = actual;
       if (actual === null && obs.pendiente === null) {
-        if (obs.falloRed) throw new ErrorTransitorioSol("red");
-        if (obs.estado !== null && obs.estado >= 500) throw new ErrorTransitorioSol("red");
+        if (obs.falloRed) {
+          diag.emitir({ tipo: "error_traducido", rama: "documento_fallo_red", codigoRed: obs.codigoFallo ?? "-" });
+          throw new ErrorTransitorioSol("red");
+        }
+        if (obs.estado !== null && obs.estado >= 500) {
+          diag.emitir({ tipo: "error_traducido", rama: "documento_5xx", estado: obs.estado });
+          throw new ErrorTransitorioSol("red");
+        }
       }
       if (Date.now() >= fin) break;
       await dormir(Math.min(MS_SONDEO, Math.max(0, fin - Date.now())));
@@ -289,7 +392,7 @@ async function entrar(
     try {
       await fn(p.ms);
     } catch (e) {
-      const error = traducir(e, page, "accion", p.porPresupuesto || restante() <= 0);
+      const error = traducir(e, page, "accion", p.porPresupuesto || restante() <= 0, diag);
       const navego = contar() !== antes || obs.pendiente !== null;
       if (error instanceof ErrorPortalSol && error.detalle === "selector" && navego) throw new ErrorTransitorioSol("timeout");
       throw error;
@@ -350,6 +453,7 @@ async function entrar(
   for (;;) {
     const pantalla = await esperarPantalla(excluir, docExcluido);
     const docPantalla = obs.documento;
+    diag.fase = pantalla;
     if (vistas[vistas.length - 1] !== pantalla) vistas.push(pantalla);
     switch (pantalla) {
       case "menu":

@@ -4,7 +4,8 @@
 //  2. `Fetch` de CDP a nivel de navegador (T9: ve cada salto de una redirección, los SharedWorker y todo lo que `route` no ve);
 //  3. un script de arranque en cada documento que neutraliza las speculation rules (prefetch/prerender), que ningún
 //     interceptor de red ve (T9, H5).
-import type { Browser, BrowserContext, Request, Route } from "playwright";
+import type { Browser, BrowserContext, Frame, Request, Route } from "playwright";
+import type { MotivoGuarda } from "./diagnostico.js";
 import {
   CABECERA_ESPECULACION,
   DOMINIO_SUNAT,
@@ -24,7 +25,26 @@ import {
 export interface OpcionesGuardas {
   /** Permite además `127.0.0.1` (solo cuando `urlInicio` es de 127.0.0.1). */
   permitirPruebas: boolean;
+  /**
+   * Diagnóstico (T11): cada aborto de una guarda y cada falla de la barrera del navegador. Recibe la URL cruda: quien lo
+   * use debe enmascararla (`describirUrl`). La barrera es del navegador: con varios contextos, ve los pedidos de todos.
+   */
+  alEvento?: (ev: EventoGuarda) => void;
 }
+
+/** Evento interno de las guardas (con la URL cruda; nunca sale del paquete así). */
+export type EventoGuarda =
+  | {
+      tipo: "abortado";
+      barrera: "contexto" | "navegador";
+      url: string;
+      metodo: string;
+      tipoRecurso: string;
+      motivo: MotivoGuarda;
+      /** Solo la barrera del contexto: frame del pedido (null si no tiene, p. ej. un worker). */
+      frame?: Frame | null;
+    }
+  | { tipo: "fallo_barrera"; url: string; metodo: string; tipoRecurso: string; etapa: "pedido" | "respuesta" };
 
 export interface PedidoGuarda {
   url: string;
@@ -98,29 +118,37 @@ export function normalizarRuta(u: URL): string | null {
   return `${ruta.replace(/;[^/]*/g, "")}${consulta}`.toLowerCase();
 }
 
-/** Decide si un pedido sale. Falla cerrado: lo que no se puede leer se aborta. */
-export function decidirPedido(p: PedidoGuarda, op: OpcionesGuardas): "continuar" | "abortar" {
-  if (RECURSOS_BLOQUEADOS.includes(p.tipoRecurso.toLowerCase())) return "abortar";
-  if (!urlPermitida(p.url, op.permitirPruebas)) return "abortar";
+/**
+ * Motivo por el que la guarda aborta un pedido, o `null` si sale (T11: lo usa el diagnóstico). Falla cerrado: lo que no
+ * se puede leer se aborta (`mal_codificada`).
+ */
+export function motivoAborto(p: PedidoGuarda, op: OpcionesGuardas): MotivoGuarda | null {
+  if (RECURSOS_BLOQUEADOS.includes(p.tipoRecurso.toLowerCase())) return "recurso";
+  if (!urlPermitida(p.url, op.permitirPruebas)) return "host";
   let ruta: string | null;
   let parametros: string[] | null;
   try {
     const u = new URL(p.url);
     ruta = normalizarRuta(u);
     parametros = parametrosConsulta(u);
-    if (ruta === null || parametros === null) return "abortar";
+    if (ruta === null || parametros === null) return "mal_codificada";
     // También la forma cruda: un patrón que solo aparezca sin decodificar sigue contando.
-    if (PATRON_LECTURAS.test(`${u.pathname}${u.search}`)) return "abortar";
+    if (PATRON_LECTURAS.test(`${u.pathname}${u.search}`)) return "lectura";
   } catch {
-    return "abortar";
+    return "mal_codificada";
   }
-  if (PATRON_LECTURAS.test(ruta) || parametros.some((x) => PATRON_LECTURAS.test(x))) return "abortar";
+  if (PATRON_LECTURAS.test(ruta) || parametros.some((x) => PATRON_LECTURAS.test(x))) return "lectura";
   if (PATRON_REGISTRO_DATOS_CONTACTO.test(ruta) || parametros.some((x) => PATRON_REGISTRO_DATOS_CONTACTO.test(x))) {
-    return "abortar";
+    return "datos_contacto";
   }
   const envio = PATRON_ENVIO_DATOS_CONTACTO.test(ruta) || parametros.some((x) => PATRON_ENVIO_DATOS_CONTACTO.test(x));
-  if (envio && !METODOS_LECTURA.includes(p.metodo.toUpperCase())) return "abortar";
-  return "continuar";
+  if (envio && !METODOS_LECTURA.includes(p.metodo.toUpperCase())) return "datos_contacto";
+  return null;
+}
+
+/** Decide si un pedido sale. Falla cerrado: lo que no se puede leer se aborta. */
+export function decidirPedido(p: PedidoGuarda, op: OpcionesGuardas): "continuar" | "abortar" {
+  return motivoAborto(p, op) === null ? "continuar" : "abortar";
 }
 
 // ── Barrera 2: Fetch de CDP en el navegador ──────────────────────────────────────────────────────────────────────
@@ -128,6 +156,18 @@ export function decidirPedido(p: PedidoGuarda, op: OpcionesGuardas): "continuar"
 interface BarreraNavegador {
   /** Contextos vivos que permiten 127.0.0.1 (solo pruebas). La barrera lo permite si hay alguno. */
   pruebas: number;
+  /** Oyentes de diagnóstico de los contextos vivos (T11). */
+  oyentes: Set<(ev: EventoGuarda) => void>;
+}
+
+function avisar(oyentes: Iterable<(ev: EventoGuarda) => void>, ev: EventoGuarda): void {
+  for (const o of oyentes) {
+    try {
+      o(ev);
+    } catch {
+      // el diagnóstico nunca cambia la decisión
+    }
+  }
 }
 
 const barreras = new WeakMap<Browser, BarreraNavegador>();
@@ -139,12 +179,13 @@ const barreras = new WeakMap<Browser, BarreraNavegador>();
  */
 export async function instalarBarreraNavegador(browser: Browser): Promise<void> {
   const cdp = await browser.newBrowserCDPSession();
-  const barrera: BarreraNavegador = { pruebas: 0 };
+  const barrera: BarreraNavegador = { pruebas: 0, oyentes: new Set() };
   const continuar = (requestId: string): Promise<unknown> => cdp.send("Fetch.continueRequest", { requestId });
   cdp.on("Fetch.requestPaused", (ev) => {
+    const etapa = ev.responseStatusCode !== undefined || ev.responseErrorReason !== undefined ? "respuesta" : "pedido";
     void (async () => {
       try {
-        if (ev.responseStatusCode !== undefined || ev.responseErrorReason !== undefined) {
+        if (etapa === "respuesta") {
           const cabeceras = ev.responseHeaders ?? [];
           const sinEspeculacion = cabeceras.filter((c) => c.name.toLowerCase() !== CABECERA_ESPECULACION);
           if (ev.responseStatusCode !== undefined && sinEspeculacion.length !== cabeceras.length) {
@@ -158,14 +199,23 @@ export async function instalarBarreraNavegador(browser: Browser): Promise<void> 
           }
           return;
         }
-        const decision = decidirPedido(
-          { url: ev.request.url, metodo: ev.request.method, tipoRecurso: ev.resourceType },
-          { permitirPruebas: barrera.pruebas > 0 },
-        );
-        if (decision === "abortar") await cdp.send("Fetch.failRequest", { requestId: ev.requestId, errorReason: "BlockedByClient" });
-        else await continuar(ev.requestId);
+        const pedido = { url: ev.request.url, metodo: ev.request.method, tipoRecurso: ev.resourceType };
+        const motivo = motivoAborto(pedido, { permitirPruebas: barrera.pruebas > 0 });
+        if (motivo !== null) {
+          if (barrera.oyentes.size > 0) avisar(barrera.oyentes, { tipo: "abortado", barrera: "navegador", ...pedido, motivo });
+          await cdp.send("Fetch.failRequest", { requestId: ev.requestId, errorReason: "BlockedByClient" });
+        } else await continuar(ev.requestId);
       } catch {
         // El pedido ya terminó o el navegador se cerró.
+        if (barrera.oyentes.size > 0) {
+          avisar(barrera.oyentes, {
+            tipo: "fallo_barrera",
+            url: ev.request.url,
+            metodo: ev.request.method,
+            tipoRecurso: ev.resourceType,
+            etapa,
+          });
+        }
       }
     })();
   });
@@ -323,6 +373,15 @@ function neutralizarEspeculacion(d: { tipo: string; inerte: string }): void {
   }
 }
 
+/** Frame de un pedido, o null (los de un worker no tienen). */
+function frameDe(r: Request): Frame | null {
+  try {
+    return r.frame();
+  } catch {
+    return null;
+  }
+}
+
 /** Instala las guardas en el contexto antes de abrir cualquier página. Exige la barrera del navegador (falla cerrado). */
 export async function instalarGuardas(ctx: BrowserContext, op: OpcionesGuardas): Promise<void> {
   const browser = ctx.browser();
@@ -334,14 +393,23 @@ export async function instalarGuardas(ctx: BrowserContext, op: OpcionesGuardas):
       barrera.pruebas--;
     });
   }
+  const alEvento = op.alEvento;
+  if (alEvento !== undefined) {
+    barrera.oyentes.add(alEvento);
+    ctx.once("close", () => {
+      barrera.oyentes.delete(alEvento);
+    });
+  }
   await ctx.addInitScript(neutralizarEspeculacion, { tipo: TIPO_SCRIPT_ESPECULACION, inerte: TIPO_SCRIPT_INERTE });
   await ctx.route(
     () => true,
     async (route: Route) => {
       const r = route.request();
-      const decision = decidirPedido({ url: r.url(), metodo: r.method(), tipoRecurso: r.resourceType() }, op);
-      if (decision === "abortar") {
+      const pedido = { url: r.url(), metodo: r.method(), tipoRecurso: r.resourceType() };
+      const motivo = motivoAborto(pedido, op);
+      if (motivo !== null) {
         abortadas.add(r);
+        if (alEvento !== undefined) avisar([alEvento], { tipo: "abortado", barrera: "contexto", ...pedido, motivo, frame: frameDe(r) });
         await route.abort("blockedbyclient").catch(() => undefined);
       } else {
         await route.continue().catch(() => undefined);
