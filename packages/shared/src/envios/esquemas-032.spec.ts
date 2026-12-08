@@ -14,6 +14,8 @@ import * as shared from "../index.js";
 //    nombra CA-2/CA-5/CA-9: version_provisional, periodo_no_generado, sha256_distinto, periodo_escrito_distinto, confirmacion_vencida,
 //    confirmacion_ajena, confirmacion_usada, estado_no_verificable, hay_cambios_pendientes, sin_ticket_sin_errores. Todos en minúscula con
 //    guion bajo. errorEnvioSchema = {codigo} estricto. Se reutilizan solicitud_invalida y permiso_denegado (no se redefinen).
+//  - ESTADOS_ENVIO_NO_FINALES (6: pendiente, subiendo, en_proceso, incierto, sin_respuesta, estado_desconocido) y ESTADOS_ENVIO_FINALES (5:
+//    sin_errores, con_errores, rechazado, cancelado, requiere_no_domiciliados), P-11: disjuntos y su unión es ESTADOS_ENVIO.
 //  - MAX_ERRORES_ENVIO = 200 y MAX_MENSAJE_ERROR_ENVIO = 500 (R-8).
 // Los esquemas se piden por nombre: si el export no existe, la prueba falla con «no implementado», no al cargar el archivo.
 interface Esquema {
@@ -41,6 +43,8 @@ describe("exportaciones de @contapp/shared para el envío a SUNAT (032)", () => 
     "errorEnvioSchema",
     "OPERACIONES_ENVIO",
     "ESTADOS_ENVIO",
+    "ESTADOS_ENVIO_NO_FINALES",
+    "ESTADOS_ENVIO_FINALES",
     "CODIGOS_ERROR_ENVIO",
     "MAX_ERRORES_ENVIO",
     "MAX_MENSAJE_ERROR_ENVIO",
@@ -83,6 +87,25 @@ describe("ESTADOS_ENVIO y estadoEnvioSchema (plan: tabla envio_sire)", () => {
       expect(ok("estadoEnvioSchema", e)).toBe(false);
     },
   );
+});
+
+describe("ESTADOS_ENVIO_NO_FINALES y ESTADOS_ENVIO_FINALES (P-11)", () => {
+  const no = () => dado("ESTADOS_ENVIO_NO_FINALES") as string[];
+  const fin = () => dado("ESTADOS_ENVIO_FINALES") as string[];
+  it("los no finales son los 6 de P-11", () => {
+    expect([...no()].sort()).toEqual(["en_proceso", "estado_desconocido", "incierto", "pendiente", "sin_respuesta", "subiendo"]);
+    expect(new Set(no()).size).toBe(6);
+  });
+  it("los finales son los 5 de P-11", () => {
+    expect([...fin()].sort()).toEqual(["cancelado", "con_errores", "rechazado", "requiere_no_domiciliados", "sin_errores"]);
+    expect(new Set(fin()).size).toBe(5);
+  });
+  it("son disjuntos", () => {
+    expect(no().filter((e) => fin().includes(e))).toEqual([]);
+  });
+  it("su unión es exactamente ESTADOS_ENVIO", () => {
+    expect([...no(), ...fin()].sort()).toEqual([...(dado("ESTADOS_ENVIO") as string[])].sort());
+  });
 });
 
 describe("prepararEnvioSchema", () => {

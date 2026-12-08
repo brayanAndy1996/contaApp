@@ -70,6 +70,40 @@ describe("contenido de seguridad de la migracion 0102", () => {
       expect(sql, `${f}: dueno`).toMatch(new RegExp(`ALTER FUNCTION\\s+(?:public\\.)?${f}\\([^)]*\\)\\s+OWNER TO\\s+contapp_migrator`, "i"));
   });
 
+  it("D-4: envio_sire lleva sin_coincidencia_en timestamptz NULL", () => {
+    expect(sql, `falta ${TAG}.sql`).not.toBe("");
+    expect(sql).toMatch(/sin_coincidencia_en"?\s+(?:timestamptz|timestamp with time zone)(?!\s+NOT NULL)/i);
+  });
+
+  it("D-5: contapp_purgador recibe exactamente SELECT y DELETE en las tres tablas (nada de INSERT, UPDATE, TRUNCATE ni ALL)", () => {
+    expect(sql, `falta ${TAG}.sql`).not.toBe("");
+    const grants = sql.split(";").filter((x) => /\bGRANT\b/i.test(x) && /contapp_purgador/i.test(x));
+    for (const t of TABLAS) {
+      const g = grants.filter((x) => new RegExp(`\\b${t}\\b`).test(x)).join(" ");
+      expect(g, `${t}: GRANT a contapp_purgador`).not.toBe("");
+      expect(g, `${t}: SELECT`).toMatch(/\bSELECT\b/i);
+      expect(g, `${t}: DELETE`).toMatch(/\bDELETE\b/i);
+      expect(g, `${t}: nada mas`).not.toMatch(/\b(INSERT|UPDATE|TRUNCATE|ALL|REFERENCES|TRIGGER)\b/i);
+    }
+  });
+
+  it("D-1: amplia auditoria_accion_valida con las 9 acciones de 032", () => {
+    expect(sql, `falta ${TAG}.sql`).not.toBe("");
+    expect(sql).toMatch(/auditoria_accion_valida/);
+    for (const a of [
+      "envio.preparado",
+      "envio.confirmado",
+      "envio.ticket_recibido",
+      "envio.finalizado",
+      "envio.incierto",
+      "envio.verificado",
+      "envio.propuesta_aceptada",
+      "envio.preliminar_registrado",
+      "plataforma.escritura_cambiada",
+    ])
+      expect(sql, a).toContain(`'${a}'`);
+  });
+
   it("ensancha el CHECK de los periodos con `enviado` y agrega tenant.escritura_sire apagada por defecto", () => {
     expect(sql).toMatch(/enviado/);
     expect(sql).toMatch(/ADD COLUMN\s+(?:IF NOT EXISTS\s+)?"?escritura_sire"?\s+boolean\s+NOT NULL\s+DEFAULT\s+false/i);

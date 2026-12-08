@@ -31,11 +31,11 @@ describe("esquema 032: envio_sire", () => {
     const nombres = c.columns.map((x) => x.name);
     for (const n of [
       "id", "tenant_id", "cliente_id", "periodo", "libro", "operacion", "archivo_id", "sha256_zip", "nom_archivo", "estado",
-      "num_ticket", "cod_estado_sunat", "proxima_consulta", "creado_por", "creado_en", "actualizado_en",
+      "num_ticket", "cod_estado_sunat", "proxima_consulta", "sin_coincidencia_en", "creado_por", "creado_en", "actualizado_en",
     ])
       expect(nombres, n).toContain(n);
     expect(opcionales(c)).toEqual(
-      ["archivo_id", "cod_estado_sunat", "nom_archivo", "num_ticket", "proxima_consulta", "sha256_zip"].sort(),
+      ["archivo_id", "cod_estado_sunat", "nom_archivo", "num_ticket", "proxima_consulta", "sha256_zip", "sin_coincidencia_en"].sort(),
     );
   });
 
@@ -43,6 +43,7 @@ describe("esquema 032: envio_sire", () => {
     expect(col(c, "periodo").getSQLType()).toBe("char(6)");
     expect(col(c, "sha256_zip").getSQLType()).toBe("bytea");
     expect(col(c, "proxima_consulta").getSQLType()).toBe("timestamp with time zone");
+    expect(col(c, "sin_coincidencia_en").getSQLType()).toBe("timestamp with time zone"); // D-4: incierto verificado sin coincidencia
     expect(col(c, "creado_en").getSQLType()).toBe("timestamp with time zone");
     for (const n of ["id", "tenant_id", "cliente_id", "archivo_id", "creado_por"]) expect(col(c, n).getSQLType(), n).toBe("uuid");
   });
@@ -58,7 +59,7 @@ describe("esquema 032: envio_sire", () => {
     expect(fks(c).some((f) => f.hacia === "archivo_generado" && f.desde.includes("archivo_id"))).toBe(true);
   });
 
-  it("indice unico parcial (tenant_id, cliente_id, periodo, libro): un solo envio en curso (R-2)", () => {
+  it("indice unico parcial (tenant_id, cliente_id, periodo, libro): un solo envio no final de los 6 de P-11 (R-2)", () => {
     const parcial = c.indexes
       .map((i) => i.config as unknown as { unique?: boolean; where?: unknown; columns: { name: string }[] })
       .find((i) => i.unique && i.where !== undefined);

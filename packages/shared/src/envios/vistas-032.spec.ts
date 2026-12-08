@@ -12,7 +12,8 @@ import * as shared from "../index.js";
 //  - confirmarEnvioRespuestaSchema (202, también de «verificar») = {envioId: uuid, jobId: uuid}.
 //  - errorSunatEnvioSchema = {cod (1–20), mensaje (≤ 500, R-8), linea (entero ≥ 1 | null)}.
 //  - envioVistaSchema (elemento de `GET …/envios`) = {id, libro, periodo, operacion, estado, numTicket|null, codEstadoSunat|null, nombreArchivo|null,
-//    version|null, creadoPor: uuid, autor, creadoEn, actualizadoEn, proximaConsulta|null}.
+//    version|null, creadoPor: uuid, autor, creadoEn, actualizadoEn, proximaConsulta|null, sinCoincidenciaEn: ISO-8601|null (plan D-4: la
+//    verificación de un `incierto` no halló coincidencia y se puede «Reenviar»)}.
 //  - envioDetalleSchema (`GET …/envios/:envioId`) = envioVista + {errores: ≤ 200 errorSunatEnvio, erroresOmitidos: entero ≥ 0, hayReporte: boolean}.
 // Los esquemas se piden por nombre: si el export no existe, la prueba falla con «no implementado», no al cargar el archivo.
 interface Esquema {
@@ -72,6 +73,7 @@ const envio = (o: Json = {}): Json => ({
   creadoEn: AHORA,
   actualizadoEn: AHORA,
   proximaConsulta: AHORA,
+  sinCoincidenciaEn: null,
   ...o,
 });
 const errorSunat = (o: Json = {}): Json => ({ cod: "1024", mensaje: "El archivo fue previamente enviado", linea: null, ...o });
@@ -258,17 +260,25 @@ describe("envioVistaSchema (GET …/envios)", () => {
   it.each(["otro", "", null])("rechaza operacion %j", (operacion) => {
     expect(ok(S, envio({ operacion }))).toBe(false);
   });
-  it.each(["creadoEn", "actualizadoEn", "proximaConsulta"])("rechaza %s que no es ISO-8601", (clave) => {
+  it.each(["creadoEn", "actualizadoEn", "proximaConsulta", "sinCoincidenciaEn"])("rechaza %s que no es ISO-8601", (clave) => {
     for (const malo of ["ayer", "2026-12-08", "08/12/2026", 1_765_000_000, true]) expect(ok(S, envio({ [clave]: malo })), `${clave}=${String(malo)}`).toBe(false);
   });
   it.each(["id", "creadoPor"])("rechaza %s que no es uuid", (clave) => {
     expect(ok(S, envio({ [clave]: "no-es-uuid" }))).toBe(false);
   });
+  it("sinCoincidenciaEn acepta null o ISO-8601 (con zona) y lo devuelve tal cual (D-4)", () => {
+    for (const v of [null, AHORA, "2026-12-08T09:35:00-05:00"]) {
+      const e = envio({ estado: "incierto", numTicket: null, sinCoincidenciaEn: v });
+      const r = esquema(S).safeParse(e);
+      expect(r.success, String(v)).toBe(true);
+      expect(r.data).toEqual(e);
+    }
+  });
   it("acepta autor con nombre null (usuario desconocido) y rechaza autor sin id", () => {
     expect(ok(S, envio({ autor: { id: USR, nombre: null, activo: false } }))).toBe(true);
     expect(ok(S, envio({ autor: { nombre: "Ana", activo: true } }))).toBe(false);
   });
-  it.each(["id", "libro", "periodo", "operacion", "estado", "numTicket", "codEstadoSunat", "nombreArchivo", "version", "creadoPor", "autor", "creadoEn", "actualizadoEn", "proximaConsulta"])(
+  it.each(["id", "libro", "periodo", "operacion", "estado", "numTicket", "codEstadoSunat", "nombreArchivo", "version", "creadoPor", "autor", "creadoEn", "actualizadoEn", "proximaConsulta", "sinCoincidenciaEn"])(
     "exige %s (null explícito donde aplica)",
     (clave) => {
       const e = envio();

@@ -1,12 +1,14 @@
 // Spec 032 (T2, rojo): BD del envio a SUNAT contra la BD real (R-2, R-5, R-7; CA-2, CA-8, CA-12; P-6, P-10; plan «Tabla envio_sire»).
 // Cubre las tres tablas (columnas, RLS ENABLE + FORCE, grants exactos, CHECK, unico parcial de un envio en curso), la bandera por
 // estudio, `preparar` y `confirmar` (confirmacion de un solo uso), la maquina de estados (`transicionar`, R-3), el periodo `enviado`,
-// la guarda R-7 en BD, la concurrencia y el aislamiento por estudio. El contrato completo (nombres, firmas, SQLSTATE) esta en el
-// encabezado de `envios-soporte.ts`. Hasta T8 fallan por tabla o funcion ausente. Solo datos sinteticos.
+// la guarda R-7 en BD, el reenvio desde `incierto` (P-11, D-4), la auditoria dentro de las funciones (D-1), la purga del cliente (D-5), la
+// concurrencia y el aislamiento por estudio. El contrato completo (nombres, firmas, SQLSTATE) esta en el encabezado de
+// `envios-soporte.ts`. Hasta T8 fallan por tabla o funcion ausente. Solo datos sinteticos.
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { abrirAdmin, abrirApp, llamar } from "./auth-soporte";
+import { enRevertida } from "./auditoria-soporte";
 import { conExecute, infoFuncion } from "./buzon-soporte";
 import { crearDb } from "./trabajos-soporte";
 import { type ContappDb } from "./soporte";
@@ -146,6 +148,9 @@ const ERRORES_2 = [
   { cod: "1044", mensaje: "El nombre del archivo no es valido" },
 ];
 const TICKET = "20261000012345";
+/** Los estados que ya recibieron ticket de SUNAT (un `incierto` o un `subiendo` todavia no). */
+const CON_TICKET: readonly EstadoEnvio[] = ["en_proceso", "con_errores", "sin_errores", "sin_respuesta", "estado_desconocido"];
+const ticketDe = (e: EstadoEnvio): string | null => (CON_TICKET.includes(e) ? TICKET : null);
 const ENMEDIO = () => new Date(Date.now() + 5_000).toISOString();
 
 /** Inserta con el superusuario y siempre revierte: devuelve `ok` o el SQLSTATE. */
@@ -228,15 +233,17 @@ describe("0102 · columnas y tipos de las tres tablas (R-2, R-5, R-8)", () => {
     expect(Object.keys(por), "falta la tabla envio_sire (migracion 0102)").not.toHaveLength(0);
     for (const n of [
       "id", "tenant_id", "cliente_id", "periodo", "libro", "operacion", "archivo_id", "sha256_zip", "nom_archivo",
-      "estado", "num_ticket", "cod_estado_sunat", "proxima_consulta", "creado_por", "creado_en", "actualizado_en",
+      "estado", "num_ticket", "cod_estado_sunat", "proxima_consulta", "sin_coincidencia_en", "creado_por", "creado_en",
+      "actualizado_en",
     ])
       expect(por[n], `columna ${n}`).toBeDefined();
     expect(por.id.data_type).toBe("uuid");
     expect(por.periodo.data_type).toBe("character");
     expect(por.sha256_zip.data_type).toBe("bytea");
     expect(por.proxima_consulta.data_type).toBe("timestamp with time zone");
+    expect(por.sin_coincidencia_en.data_type).toBe("timestamp with time zone");
     expect(por.creado_en.data_type).toBe("timestamp with time zone");
-    for (const n of ["archivo_id", "sha256_zip", "nom_archivo", "num_ticket", "cod_estado_sunat", "proxima_consulta"])
+    for (const n of ["archivo_id", "sha256_zip", "nom_archivo", "num_ticket", "cod_estado_sunat", "proxima_consulta", "sin_coincidencia_en"])
       expect(por[n].is_nullable, n).toBe("YES");
     for (const n of ["id", "tenant_id", "cliente_id", "periodo", "libro", "operacion", "estado", "creado_por", "creado_en"])
       expect(por[n].is_nullable, n).toBe("NO");
@@ -292,16 +299,15 @@ describe("0102 · RLS ENABLE + FORCE, dueno y grants exactos (CA-12)", () => {
     expect(politicas[0].con_check).toContain("app.tenant_id");
   });
 
+  // D-5: contapp_purgador (purga del cliente de 037) tiene EXACTAMENTE SELECT y DELETE en las tres tablas (aclexplode ordena por texto).
   it.each([
-    ["envio_sire", { contapp_backend: ["SELECT"], contapp_worker: ["SELECT"] }],
-    ["envio_sire_error", { contapp_backend: ["SELECT"], contapp_worker: ["SELECT"] }],
-    ["envio_confirmacion", { contapp_backend: ["SELECT"] }],
-  ] as const)("%s: grants de tabla exactos (nadie escribe directo; ni PUBLIC, app, platform ni auth)", async (t, esperado) => {
+    ["envio_sire", { contapp_backend: ["SELECT"], contapp_worker: ["SELECT"], contapp_purgador: ["DELETE", "SELECT"] }],
+    ["envio_sire_error", { contapp_backend: ["SELECT"], contapp_worker: ["SELECT"], contapp_purgador: ["DELETE", "SELECT"] }],
+    ["envio_confirmacion", { contapp_backend: ["SELECT"], contapp_purgador: ["DELETE", "SELECT"] }],
+  ] as const)("%s: grants de tabla exactos (nadie escribe directo; ni PUBLIC, app, platform ni auth; purgador SELECT y DELETE)", async (t, esperado) => {
     const g = await grantsTabla(admin, t);
     expect(Object.keys(g), `falta la tabla ${t}`).not.toHaveLength(0);
-    // contapp_purgador (purga del cliente de 037) es decision del arquitecto: se ignora aqui.
-    const { contapp_purgador: _p, ...sinPurgador } = g;
-    expect(sinPurgador).toEqual(esperado);
+    expect(g).toEqual(esperado);
   });
 
   it.each(TABLAS_ENVIO)("%s: ni INSERT ni UPDATE por columna, ni DELETE ni TRUNCATE para el backend o el worker", async (t) => {
@@ -349,7 +355,7 @@ describe("0102 · llaves, unicas y CHECK (catalogo y datos)", () => {
     expect(k.some((f) => f.destino === "cliente")).toBe(true);
   });
 
-  it("indice unico PARCIAL (tenant_id, cliente_id, periodo, libro) sobre los envios en curso (R-2)", async () => {
+  it("indice unico PARCIAL (tenant_id, cliente_id, periodo, libro) sobre los 6 estados no finales (R-2, P-11)", async () => {
     const u = await unicasDe(admin, "envio_sire");
     expect(u.length, "falta la tabla").toBeGreaterThan(0);
     const p = u.find((x) => x.columnas.join(",") === "tenant_id,cliente_id,periodo,libro");
@@ -397,6 +403,12 @@ describe("0102 · llaves, unicas y CHECK (catalogo y datos)", () => {
         nom_archivo: "x.zip",
       })),
     ).toBe("23503");
+  });
+
+  it("P-11: EN_CURSO son los 6 no finales y FINALES los 5 finales, disjuntos, y juntos son los 11 estados", () => {
+    expect([...EN_CURSO].sort()).toEqual(["en_proceso", "estado_desconocido", "incierto", "pendiente", "sin_respuesta", "subiendo"]);
+    expect([...FINALES].sort()).toEqual(["cancelado", "con_errores", "rechazado", "requiere_no_domiciliados", "sin_errores"]);
+    expect([...EN_CURSO, ...FINALES].sort()).toEqual([...ESTADOS_ENVIO].sort());
   });
 
   it.each(EN_CURSO)("R-2: un envio %s ocupa el lugar: un segundo en curso del mismo (cliente, periodo, libro) -> 23505", async (e1) => {
@@ -580,6 +592,24 @@ describe("0102 · preparar: la confirmacion de la primera confirmacion (R-1, R-5
     expect(veredicto(await preparar(l))).toBe("CA409:envio_en_curso");
   });
 
+  it.each(EN_CURSO)("P-11: un envio %s (los 6 no finales) -> CA409 envio_en_curso, un `incierto` sin verificar incluido", async (estado) => {
+    const l = await listoX();
+    await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado, numTicket: ticketDe(estado) });
+    expect(veredicto(await preparar(l))).toBe("CA409:envio_en_curso");
+  });
+
+  it("D-4: un `incierto` ya verificado sin coincidencia no cuenta como envio_en_curso: se puede preparar el reenvio", async () => {
+    const l = await listoX();
+    await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "incierto", sinCoincidenciaEn: new Date() });
+    expect(veredicto(await preparar(l))).toBe("ok");
+  });
+
+  it("un envio `requiere_no_domiciliados` (final) no bloquea preparar uno nuevo (P-11)", async () => {
+    const l = await listoX();
+    await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "requiere_no_domiciliados" });
+    expect(veredicto(await preparar(l))).toBe("ok");
+  });
+
   it("un envio final no impide preparar uno nuevo", async () => {
     const l = await listoX();
     await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "con_errores", numTicket: TICKET });
@@ -722,6 +752,15 @@ describe("0102 · confirmar: de un solo uso, ligada a usuario, version y SHA-256
     expect((await ec.confirmacion(c2))?.usada_en).toBeNull();
   });
 
+  it.each(EN_CURSO)("P-11: un envio %s aparecio despues de preparar -> CA409 envio_en_curso y la confirmacion NO se consume", async (estado) => {
+    const l = await listoX();
+    const cid = await confirmable(l);
+    await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado, numTicket: ticketDe(estado) });
+    expect(veredicto(await confirmarOk(cid, l))).toBe("CA409:envio_en_curso");
+    expect((await ec.confirmacion(cid))?.usada_en).toBeNull();
+    expect((await admin.query("select count(*)::int as n from envio_sire where cliente_id = $1", [l.c.id])).rows[0].n).toBe(1);
+  });
+
   it("los errores no revelan RUC, SHA-256 ni ids (mensajes fijos)", async () => {
     const l = await listoX();
     const cid = await confirmable(l);
@@ -743,7 +782,7 @@ describe("0102 · confirmar: de un solo uso, ligada a usuario, version y SHA-256
 });
 
 // =================================================================================================
-describe("0102 · transicionar: la unica via de los estados (R-3, R-6, R-8)", () => {
+describe("0102 · transicionar: la unica via de los estados (R-3, R-6, R-8; D-3)", () => {
   const PERMITIDAS: [EstadoEnvio, EstadoEnvio][] = [
     ["pendiente", "subiendo"],
     ["pendiente", "cancelado"],
@@ -756,6 +795,17 @@ describe("0102 · transicionar: la unica via de los estados (R-3, R-6, R-8)", ()
     ["en_proceso", "estado_desconocido"],
     ["en_proceso", "sin_respuesta"],
     ["incierto", "en_proceso"],
+    ["incierto", "incierto"], // D-4: sin ticket = verificado sin coincidencia
+    ["estado_desconocido", "estado_desconocido"],
+    ["estado_desconocido", "en_proceso"],
+    ["estado_desconocido", "con_errores"],
+    ["estado_desconocido", "sin_errores"],
+    ["estado_desconocido", "sin_respuesta"],
+    ["sin_respuesta", "en_proceso"],
+    ["sin_respuesta", "con_errores"],
+    ["sin_respuesta", "sin_errores"],
+    ["sin_respuesta", "estado_desconocido"],
+    // subiendo -> requiere_no_domiciliados (solo `preliminar`): ver el caso aparte, que siembra la operacion.
   ];
   const PROHIBIDAS: [EstadoEnvio, EstadoEnvio][] = [
     ["pendiente", "en_proceso"],
@@ -773,15 +823,31 @@ describe("0102 · transicionar: la unica via de los estados (R-3, R-6, R-8)", ()
     ["en_proceso", "rechazado"],
     ["en_proceso", "incierto"],
     ["en_proceso", "cancelado"],
-    ...(["con_errores", "sin_errores", "rechazado", "cancelado"] as const).flatMap((f) =>
-      (["pendiente", "subiendo", "en_proceso", "cancelado", "sin_errores"] as const).map((h) => [f, h] as [EstadoEnvio, EstadoEnvio]),
+    // D-3 / P-11: un `incierto` solo sale con ticket (en_proceso) o se queda (incierto); nunca por estas vias.
+    ["incierto", "cancelado"], // lo cancela `confirmar` del reenvio, no `transicionar`
+    ["incierto", "subiendo"],
+    ["incierto", "pendiente"],
+    ["incierto", "sin_errores"],
+    ["incierto", "con_errores"],
+    ["incierto", "rechazado"],
+    // `sin_respuesta` solo sale por la consulta del ticket.
+    ["sin_respuesta", "incierto"],
+    ["sin_respuesta", "cancelado"],
+    ["sin_respuesta", "subiendo"],
+    // Los 5 finales (con `requiere_no_domiciliados`) no salen a ningun lado.
+    ...(["con_errores", "sin_errores", "rechazado", "cancelado", "requiere_no_domiciliados"] as const).flatMap((f) =>
+      (["pendiente", "subiendo", "en_proceso", "cancelado", "sin_errores", "requiere_no_domiciliados"] as const).map(
+        (h) => [f, h] as [EstadoEnvio, EstadoEnvio],
+      ),
     ),
   ];
 
   function argumentosDe(desde: EstadoEnvio, hacia: EstadoEnvio) {
     switch (hacia) {
       case "en_proceso":
-        return { cod: "01", ticket: desde === "en_proceso" ? null : TICKET, proxima: ENMEDIO() };
+        // Quien ya tiene ticket (en_proceso, sin_respuesta, estado_desconocido) lo conserva; los demas traen uno valido (el de la subida o
+        // el de la coincidencia), asi una prohibida falla por la transicion y no por el argumento.
+        return { cod: "01", ticket: ["en_proceso", "estado_desconocido", "sin_respuesta"].includes(desde) ? null : TICKET, proxima: ENMEDIO() };
       case "con_errores":
         return { cod: "03", errores: ERRORES_2 };
       case "rechazado":
@@ -795,10 +861,10 @@ describe("0102 · transicionar: la unica via de los estados (R-3, R-6, R-8)", ()
     }
   }
 
-  async function sembrar(estado: EstadoEnvio) {
+  async function sembrar(estado: EstadoEnvio, operacion: "aceptar" | "preliminar" = "aceptar") {
     const c = await ec.cliente(X);
-    const conTicket = ["en_proceso", "con_errores", "sin_errores", "estado_desconocido", "sin_respuesta"].includes(estado);
-    const id = await ec.envio(X, c, ux, { estado, numTicket: conTicket ? TICKET : null });
+    // `incierto` sin ticket: la subida se corto antes de que SUNAT contestara (plan D-3).
+    const id = await ec.envio(X, c, ux, { estado, operacion, numTicket: ticketDe(estado) });
     return { id, c };
   }
 
@@ -817,6 +883,59 @@ describe("0102 · transicionar: la unica via de los estados (R-3, R-6, R-8)", ()
     expect(veredicto(r)).toBe("CA409:transicion_invalida");
     expect(await ec.filaEnvio(id)).toEqual(antes);
     expect(await ec.errores(id)).toEqual([]);
+  });
+
+  it("D-3: subiendo -> requiere_no_domiciliados solo con la operacion `preliminar` (queda final y sin ticket)", async () => {
+    const { id } = await sembrar("subiendo", "preliminar");
+    expect(veredicto(await transicionar(id, "requiere_no_domiciliados"))).toBe("ok");
+    expect(await ec.filaEnvio(id)).toMatchObject({ estado: "requiere_no_domiciliados", num_ticket: null });
+  });
+
+  it("D-3: subiendo -> requiere_no_domiciliados con la operacion `reemplazar` o `aceptar` -> CA409 transicion_invalida y no cambia nada", async () => {
+    const l = await listoX();
+    const reemplazar = await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "subiendo" });
+    const aceptar = (await sembrar("subiendo", "aceptar")).id;
+    for (const id of [reemplazar, aceptar]) {
+      const antes = await ec.filaEnvio(id);
+      expect(veredicto(await transicionar(id, "requiere_no_domiciliados"))).toBe("CA409:transicion_invalida");
+      expect(await ec.filaEnvio(id)).toEqual(antes);
+    }
+  });
+
+  it("D-4: incierto -> incierto sin ticket fija sin_coincidencia_en = now(), conserva el estado y no inventa ticket; repetirlo sigue bien", async () => {
+    const { id } = await sembrar("incierto");
+    expect((await ec.filaEnvio(id))?.sin_coincidencia_en, "un incierto nuevo no esta verificado").toBeNull();
+    const antes = Date.now();
+    expect(veredicto(await transicionar(id, "incierto"))).toBe("ok");
+    const e = await ec.filaEnvio(id);
+    expect(e).toMatchObject({ estado: "incierto", num_ticket: null });
+    expect(e?.sin_coincidencia_en).not.toBeNull();
+    expect(Math.abs(new Date(e!.sin_coincidencia_en).getTime() - antes)).toBeLessThan(60_000);
+    expect(veredicto(await transicionar(id, "incierto"))).toBe("ok");
+    expect((await ec.filaEnvio(id))?.sin_coincidencia_en).not.toBeNull();
+  });
+
+  it("D-4: la marca de sin_coincidencia_en es solo de ese envio (otro incierto del mismo estudio sigue sin verificar)", async () => {
+    const a = await sembrar("incierto");
+    const b = await sembrar("incierto");
+    expect(veredicto(await transicionar(a.id, "incierto"))).toBe("ok");
+    expect((await ec.filaEnvio(b.id))?.sin_coincidencia_en).toBeNull();
+  });
+
+  it("D-3: incierto -> en_proceso sin ticket -> 22023 (una coincidencia trae su ticket) y el incierto no cambia", async () => {
+    const { id } = await sembrar("incierto");
+    expect(veredicto(await transicionar(id, "en_proceso", { cod: "01", proxima: ENMEDIO() }))).toBe("22023");
+    expect(await ec.filaEnvio(id)).toMatchObject({ estado: "incierto", num_ticket: null });
+  });
+
+  it("D-3: sin_respuesta y estado_desconocido conservan el ticket al salir; con_errores guarda los errores", async () => {
+    const a = await sembrar("sin_respuesta");
+    expect(veredicto(await transicionar(a.id, "con_errores", { cod: "03", errores: ERRORES_2 }))).toBe("ok");
+    expect(await ec.filaEnvio(a.id)).toMatchObject({ estado: "con_errores", num_ticket: TICKET });
+    expect(await ec.errores(a.id)).toHaveLength(2);
+    const b = await sembrar("estado_desconocido");
+    expect(veredicto(await transicionar(b.id, "en_proceso", { cod: "02", proxima: ENMEDIO() }))).toBe("ok");
+    expect(await ec.filaEnvio(b.id)).toMatchObject({ estado: "en_proceso", num_ticket: TICKET, cod_estado_sunat: "02" });
   });
 
   it("subiendo -> en_proceso guarda ticket, codigo y proxima consulta; sigue en_proceso con el ticket de antes", async () => {
@@ -968,6 +1087,32 @@ describe("0102 · periodo `enviado` (P-10) y R-7 en BD", () => {
     },
   );
 
+  it.each(EN_CURSO)("R-7 (P-11): con un envio %s (los 6 no finales), reabrir el periodo -> CA409 envio_en_curso", async (estado) => {
+    const l = await listoX();
+    await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado, numTicket: ticketDe(estado) });
+    for (const hacia of ["abierto", "revisado"]) {
+      const r = await correr(backend, { tenantId: X, userId: ux }, SQL_REABRIR("compras", hacia), [l.c.id, l.archivo.periodo, ux]);
+      expect(veredicto(r), hacia).toBe("CA409:envio_en_curso");
+    }
+    expect(await ec.estadoPeriodoDe("compras", X, l.c.id, l.archivo.periodo)).toBe("generado");
+  });
+
+  it("R-7 (D-4): un `incierto` ya verificado sin coincidencia sigue bloqueando reabrir (solo `confirmar` del reenvio lo suelta)", async () => {
+    const l = await listoX();
+    await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "incierto", sinCoincidenciaEn: new Date() });
+    const r = await correr(backend, { tenantId: X, userId: ux }, SQL_REABRIR("compras"), [l.c.id, l.archivo.periodo, ux]);
+    expect(veredicto(r)).toBe("CA409:envio_en_curso");
+    expect(await ec.estadoPeriodoDe("compras", X, l.c.id, l.archivo.periodo)).toBe("generado");
+  });
+
+  it("R-7 (P-11): un envio `requiere_no_domiciliados` (final) no bloquea reabrir", async () => {
+    const l = await listoX();
+    await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "requiere_no_domiciliados" });
+    const r = await correr(backend, { tenantId: X, userId: ux }, SQL_REABRIR("compras"), [l.c.id, l.archivo.periodo, ux]);
+    expect(veredicto(r)).toBe("ok");
+    expect(await ec.estadoPeriodoDe("compras", X, l.c.id, l.archivo.periodo)).toBe("abierto");
+  });
+
   it("R-7: sin envio en curso (ninguno, o uno final) reabrir sigue funcionando; tambien desde `enviado`", async () => {
     const sin = await listoX();
     expect(veredicto(await correr(backend, { tenantId: X, userId: ux }, SQL_REABRIR("compras"), [sin.c.id, sin.archivo.periodo, ux]))).toBe("ok");
@@ -1006,6 +1151,24 @@ describe("0102 · periodo `enviado` (P-10) y R-7 en BD", () => {
       expect(await nuevaVersion(l)).toBe("CA409:envio_en_curso");
     });
 
+    it.each(EN_CURSO)("con un envio %s (los 6 no finales) -> CA409 envio_en_curso (P-11)", async (estado) => {
+      const l = await listoX();
+      await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado, numTicket: ticketDe(estado) });
+      expect(await nuevaVersion(l)).toBe("CA409:envio_en_curso");
+    });
+
+    it("con un `incierto` verificado sin coincidencia tambien -> CA409 envio_en_curso (D-4)", async () => {
+      const l = await listoX();
+      await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "incierto", sinCoincidenciaEn: new Date() });
+      expect(await nuevaVersion(l)).toBe("CA409:envio_en_curso");
+    });
+
+    it("con un envio `requiere_no_domiciliados` (final) y el periodo `generado`, la version se inserta (P-11)", async () => {
+      const l = await listoX();
+      await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "requiere_no_domiciliados" });
+      expect(await nuevaVersion(l)).toBe("ok");
+    });
+
     it("sin envio, o con uno final y el periodo `generado`, la version se inserta como hasta hoy (control)", async () => {
       const sin = await listoX();
       expect(await nuevaVersion(sin)).toBe("ok");
@@ -1020,6 +1183,121 @@ describe("0102 · periodo `enviado` (P-10) y R-7 en BD", () => {
       await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "sin_errores", numTicket: TICKET });
       expect(await nuevaVersion(l)).toBe("23514");
     });
+  });
+});
+
+// =================================================================================================
+/** `incierto` de `l` ya verificado sin coincidencia, como lo deja `transicionar(incierto -> incierto)` (D-4). */
+async function inciertoVerificado(l: Listo): Promise<string> {
+  const id = await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "incierto" });
+  expect(veredicto(await transicionar(id, "incierto")), "verificar sin coincidencia (control)").toBe("ok");
+  return id;
+}
+
+/** Filas (id, estado) del cliente, de todas las operaciones y libros. */
+async function enviosDe(clienteId: string): Promise<{ id: string; estado: EstadoEnvio }[]> {
+  return (await admin.query("select id, estado from envio_sire where cliente_id = $1 order by creado_en, id", [clienteId])).rows;
+}
+const noFinalesDe = async (clienteId: string) => (await enviosDe(clienteId)).filter((f) => EN_CURSO.includes(f.estado));
+
+describe("0102 · reenviar desde `incierto` (P-11, D-4, R-2)", () => {
+  it("flujo completo: sin verificar bloquea; verificado sin coincidencia deja preparar; confirmar cancela el viejo y crea el nuevo `pendiente`", async () => {
+    const l = await listoX();
+    const viejo = await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "incierto" });
+    expect(veredicto(await preparar(l)), "incierto sin verificar").toBe("CA409:envio_en_curso");
+    expect(veredicto(await transicionar(viejo, "incierto"))).toBe("ok");
+    const cid = await confirmable(l);
+    const r = await confirmarOk(cid, l);
+    expect(veredicto(r)).toBe("ok");
+    const nuevo = (r as { ok: true; rows: { id: string }[] }).rows[0].id;
+    expect(nuevo).not.toBe(viejo);
+    expect((await ec.filaEnvio(viejo))?.estado).toBe("cancelado");
+    expect(await ec.filaEnvio(nuevo)).toMatchObject({
+      estado: "pendiente",
+      operacion: "reemplazar",
+      archivo_id: l.archivo.id,
+      num_ticket: null,
+      creado_por: ux,
+    });
+    expect(await noFinalesDe(l.c.id), "queda exactamente un no final: el nuevo").toEqual([{ id: nuevo, estado: "pendiente" }]);
+    const c = await ec.confirmacion(cid);
+    expect(c?.usada_en).not.toBeNull();
+    expect(c?.envio_id).toBe(nuevo);
+    expect(await ec.estadoPeriodoDe("compras", X, l.c.id, l.archivo.periodo), "cancelar no toca el periodo").toBe("generado");
+  });
+
+  it("solo cancela el `incierto` de su (cliente, periodo, libro): el verificado de otro cliente no se toca", async () => {
+    const l = await listoX();
+    const otro = await listoX("ventas");
+    const ajeno = await inciertoVerificado(otro);
+    const viejo = await inciertoVerificado(l);
+    expect(veredicto(await confirmarOk(await confirmable(l), l))).toBe("ok");
+    expect((await ec.filaEnvio(viejo))?.estado).toBe("cancelado");
+    expect((await ec.filaEnvio(ajeno))?.estado).toBe("incierto");
+  });
+
+  it("si `confirmar` falla (SHA-256, periodo escrito, vencida, interruptor) el `incierto` queda igual y la confirmacion no se consume", async () => {
+    const l = await listoX();
+    const viejo = await inciertoVerificado(l);
+    const cid = await confirmable(l);
+    const antes = await ec.filaEnvio(viejo);
+    expect(veredicto(await confirmar(cid, Buffer.alloc(32, 9), l.archivo.periodo))).toBe("CA422:sha256_distinto");
+    expect(veredicto(await confirmar(cid, l.archivo.sha256Zip, "202609"))).toBe("CA422:periodo_escrito_distinto");
+    const vencida = await ec.confirmacionVencida(X, l);
+    expect(veredicto(await confirmarOk(vencida, l))).toBe("CA409:confirmacion_vencida");
+    await ec.bandera(X, false);
+    expect(veredicto(await confirmarOk(cid, l))).toBe("CA409:escritura_apagada");
+    await ec.bandera(X, true);
+    expect(await ec.filaEnvio(viejo), "el incierto no cambia").toEqual(antes);
+    expect((await ec.confirmacion(cid))?.usada_en, "la confirmacion sigue vigente").toBeNull();
+    expect(await enviosDe(l.c.id)).toHaveLength(1);
+    expect(veredicto(await confirmarOk(cid, l)), "con los datos correctos si pasa").toBe("ok");
+    expect((await ec.filaEnvio(viejo))?.estado).toBe("cancelado");
+  });
+
+  it("coincidencia tardia: el `incierto` ya salio a en_proceso antes de confirmar -> CA409 envio_en_curso y la confirmacion no se consume (D-4)", async () => {
+    const l = await listoX();
+    const viejo = await inciertoVerificado(l);
+    const cid = await confirmable(l);
+    expect(veredicto(await transicionar(viejo, "en_proceso", { cod: "01", ticket: TICKET, proxima: ENMEDIO() }))).toBe("ok");
+    expect(veredicto(await confirmarOk(cid, l))).toBe("CA409:envio_en_curso");
+    expect((await ec.confirmacion(cid))?.usada_en).toBeNull();
+    expect(await enviosDe(l.c.id)).toEqual([{ id: viejo, estado: "en_proceso" }]);
+  });
+
+  it("carrera confirmar vs transicionar(incierto -> en_proceso): nunca dos no finales, ninguno, ni `cancelado` + `en_proceso`; el perdedor CA409", async () => {
+    for (let i = 0; i < 8; i++) {
+      const l = await listoX();
+      const viejo = await inciertoVerificado(l);
+      const cid = await confirmable(l);
+      const [c, t] = await Promise.all([
+        confirmarOk(cid, l),
+        transicionar(viejo, "en_proceso", { cod: "01", ticket: TICKET, proxima: ENMEDIO() }),
+      ]);
+      const estados = (await enviosDe(l.c.id)).map((f) => f.estado).sort();
+      expect((await noFinalesDe(l.c.id)).length, `ronda ${i}: exactamente un no final (${estados.join(",")})`).toBe(1);
+      expect(estados, `ronda ${i}: nunca cancelado + en_proceso`).not.toEqual(["cancelado", "en_proceso"]);
+      if (veredicto(c) === "ok") {
+        expect(estados, `ronda ${i}: gano confirmar`).toEqual(["cancelado", "pendiente"]);
+        expect(veredicto(t), `ronda ${i}: el perdedor`).toBe("CA409:transicion_invalida");
+      } else {
+        expect(veredicto(c), `ronda ${i}: gano la coincidencia`).toBe("CA409:envio_en_curso");
+        expect(veredicto(t)).toBe("ok");
+        expect(estados).toEqual(["en_proceso"]);
+        expect((await ec.confirmacion(cid))?.usada_en, "la confirmacion perdedora no se consume").toBeNull();
+      }
+    }
+  });
+
+  it("dos confirmar del reenvio con confirmaciones distintas a la vez: uno gana y el otro CA409 envio_en_curso; un cancelado y un pendiente", async () => {
+    for (let i = 0; i < 4; i++) {
+      const l = await listoX();
+      await inciertoVerificado(l);
+      const [c1, c2] = [await confirmable(l), await confirmable(l)];
+      const v = (await Promise.all([confirmarOk(c1, l), confirmarOk(c2, l)])).map(veredicto).sort();
+      expect(v, `ronda ${i}`).toEqual(["CA409:envio_en_curso", "ok"]);
+      expect((await enviosDe(l.c.id)).map((f) => f.estado).sort(), `ronda ${i}`).toEqual(["cancelado", "pendiente"]);
+    }
   });
 });
 
@@ -1137,6 +1415,231 @@ describe("0102 · aislamiento entre estudios (CA-12)", () => {
     expect(veredicto(await preparar(lz, { tenant: z, user: uz }))).toBe("CA409:escritura_apagada");
     const lx = await listoX();
     expect(veredicto(await preparar(lx))).toBe("ok");
+  });
+});
+
+// =================================================================================================
+describe("0102 · auditoria dentro de las funciones (D-1, CA-10)", () => {
+  interface FilaAud {
+    accion: string;
+    actor_tipo: string;
+    usuario_id: string | null;
+    cliente_id: string | null;
+    entidad: string;
+    entidad_id: string;
+    datos: Record<string, unknown>;
+  }
+  const auditoriaEnvio = async (clienteId: string): Promise<FilaAud[]> =>
+    (
+      await admin.query(
+        `select accion, actor_tipo, usuario_id, cliente_id, entidad, entidad_id, datos from auditoria
+          where tenant_id = $1 and cliente_id = $2 and accion like 'envio.%' order by ocurrida_en, id`,
+        [X, clienteId],
+      )
+    ).rows;
+  const accionesDe = (f: FilaAud[]) => f.map((x) => x.accion).sort();
+  /** `datos` sin RUC, SHA-256 completo, token ni texto de SUNAT. */
+  function sinSecretos(f: FilaAud[], l: Listo) {
+    const t = JSON.stringify(f.map((x) => x.datos));
+    expect(t).not.toContain(l.c.ruc);
+    expect(t).not.toContain(l.archivo.sha256Zip.toString("hex"));
+    expect(t).not.toContain(l.archivo.sha256Zip.toString("base64"));
+    expect(t).not.toContain(l.archivo.nombreZip);
+    for (const e of ERRORES_2) expect(t).not.toContain(e.mensaje);
+    expect(t).not.toMatch(/token|clave|secret/i);
+  }
+
+  it("preparar deja una fila envio.preparado: actor usuario, el cliente, la confirmacion como entidad; sin RUC ni SHA-256", async () => {
+    const l = await listoX();
+    const cid = await confirmable(l);
+    const f = await auditoriaEnvio(l.c.id);
+    expect(f).toHaveLength(1);
+    expect(f[0]).toMatchObject({
+      accion: "envio.preparado",
+      actor_tipo: "usuario",
+      usuario_id: ux,
+      cliente_id: l.c.id,
+      entidad: "envio_confirmacion",
+      entidad_id: cid,
+    });
+    sinSecretos(f, l);
+  });
+
+  it("un preparar que falla (interruptor apagado, envio en curso) no deja fila", async () => {
+    const l = await listoX();
+    await ec.bandera(X, false);
+    expect(veredicto(await preparar(l))).toBe("CA409:escritura_apagada");
+    await ec.bandera(X, true);
+    await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "en_proceso", numTicket: TICKET });
+    expect(veredicto(await preparar(l))).toBe("CA409:envio_en_curso");
+    expect(await auditoriaEnvio(l.c.id)).toEqual([]);
+  });
+
+  it("confirmar deja envio.confirmado (actor usuario, el envio como entidad) ademas del preparado; el doble clic no suma otra", async () => {
+    const l = await listoX();
+    const cid = await confirmable(l);
+    const r = await confirmarOk(cid, l);
+    expect(veredicto(r)).toBe("ok");
+    const envio = (r as { ok: true; rows: { id: string }[] }).rows[0].id;
+    expect(veredicto(await confirmarOk(cid, l))).toBe("CA409:confirmacion_usada");
+    const f = await auditoriaEnvio(l.c.id);
+    expect(accionesDe(f)).toEqual(["envio.confirmado", "envio.preparado"]);
+    expect(f.find((x) => x.accion === "envio.confirmado")).toMatchObject({
+      actor_tipo: "usuario",
+      usuario_id: ux,
+      cliente_id: l.c.id,
+      entidad: "envio_sire",
+      entidad_id: envio,
+    });
+    sinSecretos(f, l);
+  });
+
+  it("un confirmar que falla (SHA-256 distinto, envio en curso) no deja envio.confirmado", async () => {
+    const l = await listoX();
+    const c1 = await confirmable(l);
+    const c2 = await confirmable(l);
+    expect(veredicto(await confirmar(c1, Buffer.alloc(32, 9), l.archivo.periodo))).toBe("CA422:sha256_distinto");
+    expect(accionesDe(await auditoriaEnvio(l.c.id))).toEqual(["envio.preparado", "envio.preparado"]);
+    expect(veredicto(await confirmarOk(c1, l))).toBe("ok");
+    expect(veredicto(await confirmarOk(c2, l))).toBe("CA409:envio_en_curso");
+    expect(accionesDe(await auditoriaEnvio(l.c.id))).toEqual(["envio.confirmado", "envio.preparado", "envio.preparado"]);
+  });
+
+  it("el reenvio desde un `incierto` verificado deja envio.finalizado {estado: cancelado, motivo: reenvio} del viejo y envio.confirmado del nuevo", async () => {
+    const l = await listoX();
+    const viejo = await inciertoVerificado(l);
+    const cid = await confirmable(l);
+    const r = await confirmarOk(cid, l);
+    expect(veredicto(r)).toBe("ok");
+    const nuevo = (r as { ok: true; rows: { id: string }[] }).rows[0].id;
+    const f = await auditoriaEnvio(l.c.id);
+    expect(accionesDe(f)).toEqual(["envio.confirmado", "envio.finalizado", "envio.preparado", "envio.verificado"]);
+    expect(f.find((x) => x.accion === "envio.finalizado")).toMatchObject({
+      entidad: "envio_sire",
+      entidad_id: viejo,
+      datos: { estado: "cancelado", motivo: "reenvio" },
+    });
+    expect(f.find((x) => x.accion === "envio.confirmado")).toMatchObject({ entidad_id: nuevo });
+    sinSecretos(f, l);
+  });
+
+  // [desde, hacia, operacion, argumentos, acciones exactas]; `parcial`: solo exige estas (y ninguna `finalizado`).
+  const ARGS_TICKET = () => ({ cod: "01", ticket: TICKET, proxima: ENMEDIO() });
+  const ARGS_SEGUIR = () => ({ cod: "02", proxima: ENMEDIO() });
+  const CASOS: {
+    n: string;
+    op: "reemplazar" | "aceptar" | "preliminar";
+    desde: EstadoEnvio;
+    hacia: EstadoEnvio;
+    args: () => Parameters<typeof transicionar>[2];
+    esperado: string[];
+    parcial?: boolean;
+  }[] = [
+    { n: "pendiente -> subiendo: nada que auditar", op: "reemplazar", desde: "pendiente", hacia: "subiendo", args: () => ({}), esperado: [] },
+    { n: "en_proceso -> en_proceso: nada", op: "reemplazar", desde: "en_proceso", hacia: "en_proceso", args: ARGS_SEGUIR, esperado: [] },
+    { n: "primer ticket de un reemplazo", op: "reemplazar", desde: "subiendo", hacia: "en_proceso", args: ARGS_TICKET, esperado: ["envio.ticket_recibido"] },
+    { n: "ticket de aceptar propuesta", op: "aceptar", desde: "subiendo", hacia: "en_proceso", args: ARGS_TICKET, esperado: ["envio.propuesta_aceptada"] },
+    { n: "ticket de registrar preliminar", op: "preliminar", desde: "subiendo", hacia: "en_proceso", args: ARGS_TICKET, esperado: ["envio.preliminar_registrado"] },
+    { n: "corte tras crear la subida", op: "reemplazar", desde: "subiendo", hacia: "incierto", args: () => ({}), esperado: ["envio.incierto"] },
+    { n: "incierto -> incierto (sin coincidencia)", op: "reemplazar", desde: "incierto", hacia: "incierto", args: () => ({}), esperado: ["envio.verificado"] },
+    { n: "incierto -> en_proceso (coincidencia)", op: "reemplazar", desde: "incierto", hacia: "en_proceso", args: ARGS_TICKET, esperado: ["envio.verificado"], parcial: true },
+    { n: "sin_respuesta -> en_proceso", op: "reemplazar", desde: "sin_respuesta", hacia: "en_proceso", args: ARGS_SEGUIR, esperado: ["envio.verificado"] },
+    { n: "estado_desconocido -> en_proceso", op: "reemplazar", desde: "estado_desconocido", hacia: "en_proceso", args: ARGS_SEGUIR, esperado: ["envio.verificado"] },
+    { n: "estado_desconocido -> sin_errores", op: "reemplazar", desde: "estado_desconocido", hacia: "sin_errores", args: () => ({ cod: "04" }), esperado: ["envio.finalizado", "envio.verificado"] },
+    { n: "sin_respuesta -> con_errores", op: "reemplazar", desde: "sin_respuesta", hacia: "con_errores", args: () => ({ cod: "03", errores: ERRORES_2 }), esperado: ["envio.finalizado", "envio.verificado"] },
+    { n: "en_proceso -> sin_errores", op: "reemplazar", desde: "en_proceso", hacia: "sin_errores", args: () => ({ cod: "04" }), esperado: ["envio.finalizado"] },
+    { n: "en_proceso -> con_errores", op: "reemplazar", desde: "en_proceso", hacia: "con_errores", args: () => ({ cod: "03", errores: ERRORES_2 }), esperado: ["envio.finalizado"] },
+    { n: "subiendo -> rechazado", op: "reemplazar", desde: "subiendo", hacia: "rechazado", args: () => ({ errores: ERRORES_2 }), esperado: ["envio.finalizado"] },
+    { n: "pendiente -> cancelado", op: "reemplazar", desde: "pendiente", hacia: "cancelado", args: () => ({}), esperado: ["envio.finalizado"] },
+    { n: "subiendo -> requiere_no_domiciliados", op: "preliminar", desde: "subiendo", hacia: "requiere_no_domiciliados", args: () => ({}), esperado: ["envio.finalizado"] },
+  ];
+
+  it.each(CASOS)("transicionar ($n)", async ({ op, desde, hacia, args, esperado, parcial }) => {
+    const l = await listoX();
+    const id = await ec.envio(X, l.c, ux, {
+      operacion: op,
+      archivoId: op === "reemplazar" ? l.archivo.id : null,
+      estado: desde,
+      numTicket: ticketDe(desde),
+    });
+    expect(veredicto(await transicionar(id, hacia, args()))).toBe("ok");
+    const f = await auditoriaEnvio(l.c.id);
+    if (parcial) {
+      expect(accionesDe(f).filter((a) => a === "envio.verificado")).toEqual(esperado);
+      expect(accionesDe(f)).not.toContain("envio.finalizado");
+    } else {
+      expect(accionesDe(f)).toEqual([...esperado].sort());
+    }
+    for (const x of f) expect(x).toMatchObject({ cliente_id: l.c.id, entidad: "envio_sire", entidad_id: id });
+    const fin = f.find((x) => x.accion === "envio.finalizado");
+    if (fin) expect(fin.datos).toMatchObject({ estado: hacia });
+    sinSecretos(f, l);
+  });
+
+  it("una transicion que falla (invalida, ticket ausente, estudio ajeno) no deja fila", async () => {
+    const l = await listoX();
+    const pendiente = await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "pendiente" });
+    expect(veredicto(await transicionar(pendiente, "en_proceso", ARGS_TICKET()))).toBe("CA409:transicion_invalida");
+    expect(veredicto(await transicionar(pendiente, "subiendo", { tenant: Y }))).toBe("P0002");
+    const c2 = await listoX();
+    const subiendo = await ec.envio(X, c2.c, ux, { operacion: "reemplazar", archivoId: c2.archivo.id, estado: "subiendo" });
+    expect(veredicto(await transicionar(subiendo, "en_proceso", { cod: "01" }))).toBe("22023");
+    expect(await auditoriaEnvio(l.c.id)).toEqual([]);
+    expect(await auditoriaEnvio(c2.c.id)).toEqual([]);
+  });
+
+  it("estudio_escritura_sire_fijar deja plataforma.escritura_cambiada {habilitada} con el actor de la sesion, en ese estudio y sin secretos; la sesion invalida no deja fila", async () => {
+    const a = await ep.administrador();
+    const z = (await ec.estudio()).id;
+    const otro = (await ec.estudio()).id;
+    const filas = async (t: string): Promise<any[]> =>
+      (
+        await admin.query(
+          `select accion, actor_tipo, usuario_id, trabajo_id, cliente_id, datos from auditoria
+            where tenant_id = $1 and accion = 'plataforma.escritura_cambiada' order by ocurrida_en, id`,
+          [t],
+        )
+      ).rows;
+    const mala = await llamar(app, SQL.bandera, [randomBytes(32), z, true]);
+    expect(mala.ok ? "ok" : mala.code).toBe("42501");
+    expect(await filas(z)).toEqual([]);
+    expect((await llamar(app, SQL.bandera, [a.sesion, z, true])).ok).toBe(true);
+    expect((await llamar(app, SQL.bandera, [a.sesion, z, false])).ok).toBe(true);
+    const f = await filas(z);
+    expect(f.map((x) => x.datos.habilitada)).toEqual([true, false]);
+    for (const x of f)
+      expect(x).toMatchObject({ accion: "plataforma.escritura_cambiada", actor_tipo: "usuario", usuario_id: a.usuario.id, trabajo_id: null, cliente_id: null });
+    expect(JSON.stringify(f)).not.toMatch(/token|clave|secret/i);
+    expect(await filas(otro), "solo el estudio cambiado").toEqual([]);
+  });
+
+  it("auditoria_accion_valida admite las 9 acciones de 032 y sigue rechazando las ajenas (23514)", async () => {
+    const cliente = await ec.cliente(X);
+    const NUEVAS = [
+      "envio.preparado",
+      "envio.confirmado",
+      "envio.ticket_recibido",
+      "envio.finalizado",
+      "envio.incierto",
+      "envio.verificado",
+      "envio.propuesta_aceptada",
+      "envio.preliminar_registrado",
+      "plataforma.escritura_cambiada",
+    ];
+    expect(NUEVAS).toHaveLength(9);
+    const ins = (accion: string) =>
+      enRevertida(admin, async (c) => {
+        await c.query(
+          `insert into auditoria (tenant_id, actor_tipo, usuario_id, accion, cliente_id, entidad, entidad_id, datos)
+           values ($1, 'usuario', $2, $3, $4, 'envio_sire', $5, '{}'::jsonb)`,
+          [X, ux, accion, accion.startsWith("plataforma.") ? null : cliente.id, randomUUID()],
+        );
+      });
+    for (const a of [...NUEVAS, "cliente.creado", "regla.creada"]) expect((await ins(a)).ok, a).toBe(true);
+    for (const a of ["envio.enviado", "envio.cancelado", "envio.reenviado", "plataforma.escritura_apagada", "plataforma.escritura"]) {
+      const mala = await ins(a);
+      expect(mala.ok ? "ok" : mala.code, a).toBe("23514");
+    }
   });
 });
 
