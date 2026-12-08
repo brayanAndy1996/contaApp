@@ -10,7 +10,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T2 | Pruebas de BD: `envio_sire`, único no final, confirmación de un solo uso, bandera, estado `enviado`, RLS, grants (rojo) | tester | sonnet | — ∥ T1, T3, T4 | ✓ | — | [x] |
 | T3 | Pruebas de contratos: permiso, acciones de auditoría, esquemas `shared`, catálogo de la cola (rojo) | tester | sonnet | — ∥ T1, T2, T4 | ✓ | — | [x] |
 | T4 | Pruebas del worker: enviar (R-3 incierto), consultar diferido, aceptar, preliminar, interruptor (rojo) | tester | sonnet | T3 ∥ T5 | ✓ | — | [~] |
-| T5 | Pruebas HTTP del backend: preparar/confirmar, 409/422/403/404, doble clic, R-7, verificar (rojo) | tester | sonnet | T3 ∥ T4 | ✓ | — | [~] |
+| T5 | Pruebas HTTP del backend: preparar/confirmar, 409/422/403/404, doble clic, R-7, verificar (rojo) | tester | sonnet | T3 ∥ T4 | ✓ | — | [x] |
 | T6 | Pruebas de componentes: botón, modal de doble confirmación, estado por SSE, errores (rojo) | tester | sonnet | T3 ∥ T4, T5 | ✓ | — | [x] |
 | T7 | `SireEscritura`, mock, `tus.ts`, `sire-escritura.http.ts` | backend | opus | T1 ∥ T8, T9 | ✓ | — | [x] |
 | T8 | Migración, esquema drizzle y `packages/db/src/envios/` | backend | opus | T2 ∥ T7, T9 | ✓ | — | [~] |
@@ -88,6 +88,16 @@ Reglas comunes:
 - «Reenviar»: `BotonEnviar` no tiene modo controlado ni etiqueta «Reenviar».
 - Historial del periodo (`GET …/envios`) y elección del envío activo: sin componente; lo hace la página.
 - Los eventos SSE de trabajos no traen `envioId`: la pantalla relee por tipo y cliente.
+
+## Dudas de T5 para T10/T11 (arquitecto antes de T10)
+- Clave del reporte D-5 `{tenant}/envios/{envioId}/reporte.zip`: `validarRuta` de `packages/storage` la rechaza y la purga 037 no la cubre (¿área `envios/{tenant}/{cliente}/…`?).
+- Versión provisional → `formato_no_oficial`; `version_provisional` queda sin uso.
+- Reenviar la misma versión tras `sin_errores`/`requiere_no_domiciliados` (R-2): sin código.
+- `reabrirPeriodoSchema` no admite reabrir desde `enviado` (P-10).
+- Endpoint para que la UI sepa si la escritura está encendida (igual que la duda 1 de T6). Ruta inventada por T5: `PUT /plataforma/estudios/:tenantId/escritura-sire`.
+- `generar` con envío en curso da `envio_en_curso` antes que `estado_invalido`.
+- Precondiciones supuestas: aceptar con periodo `generado`; preliminar con `enviado` + envío `sin_errores`.
+- Falta probar un rol propio con `sire.enviar`.
 
 ## T13 / T16 · Rondas adversariales (adversario · opus)
 - **Contexto**: T13 caja negra (spec, plan, interfaz pública); T16 caja blanca (más la implementación). Catálogo 04 §2.3: Aislamiento, Permisos, Cola, Formatos ZIP, Cifrado (secretos).
