@@ -12,7 +12,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T4 | Pruebas del worker: enviar (R-3 incierto), consultar diferido, aceptar, preliminar, interruptor (rojo) | tester | sonnet | T3 ∥ T5 | ✓ | — | [~] |
 | T5 | Pruebas HTTP del backend: preparar/confirmar, 409/422/403/404, doble clic, R-7, verificar (rojo) | tester | sonnet | T3 ∥ T4 | ✓ | — | [~] |
 | T6 | Pruebas de componentes: botón, modal de doble confirmación, estado por SSE, errores (rojo) | tester | sonnet | T3 ∥ T4, T5 | ✓ | — | [~] |
-| T7 | `SireEscritura`, mock, `tus.ts`, `sire-escritura.http.ts` | backend | opus | T1 ∥ T8, T9 | ✓ | — | [~] |
+| T7 | `SireEscritura`, mock, `tus.ts`, `sire-escritura.http.ts` | backend | opus | T1 ∥ T8, T9 | ✓ | — | [x] |
 | T8 | Migración, esquema drizzle y `packages/db/src/envios/` | backend | opus | T2 ∥ T7, T9 | ✓ | — | [~] |
 | T9 | `shared`, permiso, auditoría y catálogo de la cola | backend | sonnet | T3 ∥ T7, T8 | ✓ | — | [~] |
 | T10 | Worker: procesadores y `SIRE_ESCRITURA` | backend | opus | T4, T7, T8, T9 ∥ T11, T12 | ✓ | — | [ ] |
@@ -77,6 +77,11 @@ Reglas comunes:
 - **Hecho cuando**: sus pruebas verdes; `typecheck` y `lint` del paquete; las suites existentes del paquete siguen verdes. Commits `feat(032): …`.
 - **T8 · suites existentes que se pondrán rojas y debe actualizar** (plan D-2, D-5, D-6): `tests/aislamiento/escalada.adv.spec.ts` (registrar las 4 funciones `SECURITY DEFINER` nuevas y, si lo son, las de los triggers R-7); `tests/aislamiento/cliente-purga-soporte.ts` (`CLASIFICACION` con las 3 tablas `purga`, `ORDEN_PURGA` antes de `archivo_generado`, `SOLO_INSERCION` con `envio_sire_error`) y sus pruebas; `cliente_purgar` y los grants de `contapp_purgador` (`SELECT, DELETE` en las 3); el CHECK de estado de `compra_periodo`/`venta_periodo` con `enviado` y lo que `db` reexporta de `EstadoPeriodoCompras` (el `ESTADOS_PERIODO_COMPRAS` de `shared` lo amplía T9); `tests/aislamiento/roles-*.spec.ts` que cuentan «23 permisos» asignables (pasan a 24 con `sire.enviar` en el catálogo de roles propios de BD); `auditoria_accion_valida` con las 9 acciones (D-1). Si una de esas suites pide cambiar un contrato, `requiere arquitecto`.
 - **T9 · nota**: reconstruir `packages/shared/dist` (`pnpm --filter @contapp/shared build`) antes de correr las pruebas de `queue`, que importan `shared` compilado.
+
+## Notas de T7 para T10
+- `ErrorEnvioIncierto` también sale de 401 en el `PATCH`, de cualquier estado inesperado de una escritura y de aceptar/preliminar ante 5xx, corte o sin ticket (P-12): T10 lo trata como `incierto`.
+- `buscarTicketPorArchivo` devuelve la primera coincidencia, pero el nombre oficial se repite entre envíos del mismo periodo y libro: T10 debe descartar los tickets ya conocidos en `envio_sire` (si el puerto no lo permite, cambiar el contrato para recibir los tickets a excluir o devolver todas las coincidencias; decisión del arquitecto antes de T10).
+- Rutas de aceptar/preliminar y código `1136` son supuestos de T22.
 
 ## T13 / T16 · Rondas adversariales (adversario · opus)
 - **Contexto**: T13 caja negra (spec, plan, interfaz pública); T16 caja blanca (más la implementación). Catálogo 04 §2.3: Aislamiento, Permisos, Cola, Formatos ZIP, Cifrado (secretos).
