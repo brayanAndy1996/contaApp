@@ -3,7 +3,9 @@
 // Ninguna transacción queda abierta mientras corre el puerto (008 D6). Nada de lo que devuelve SUNAT (salvo los errores ya
 // saneados de un rechazo o del reporte) ni el token llega a la BD, al resultado ni a los logs: solo códigos.
 import {
+  destinatariosNuevos,
   EnviosRepoError,
+  ESTADOS_ENVIO_SIRE_FINALES_BD,
   leerEnvio,
   transicionarEnvio,
   type ContappDb,
@@ -18,11 +20,14 @@ import type { StorageProvider } from "@contapp/storage";
 import { ErrorDatos, type SireEscritura, type TokenSire } from "@contapp/sunat";
 import type { z } from "zod";
 import type { TrabajoEnCurso } from "../ejecutor.js";
-import { registrar, type LoggerTrabajos } from "../registro.js";
+import { registrar, type LoggerTrabajos, type Notificador } from "../registro.js";
 
 export const TIPO_CONSULTAR_TICKET = "sire.ticket.consultar";
 
-/** Re-encolado diferido de `sire.ticket.consultar` (R-6): en producción lo implementa la cola. */
+/**
+ * Re-encolado diferido de `sire.ticket.consultar` (R-6): en producción, `crearEncoladoConsulta` (función acotada de 0104, D-22), que
+ * lo deja sin creador (seguimiento del sistema); `creadoPor` solo lo leen los dobles de prueba.
+ */
 export interface EncoladoConsulta {
   tipo: typeof TIPO_CONSULTAR_TICKET;
   tenantId: string;
@@ -40,6 +45,8 @@ export interface DepsEnvio {
   encolar: (e: EncoladoConsulta) => Promise<void>;
   ahora?: () => Date;
   logger?: LoggerTrabajos;
+  /** Aviso en vivo (017) de la notificación que deja `envio_sire_transicionar` al llegar a un final (D-23). */
+  notificador?: Notificador;
 }
 
 export const SEG = 1_000;
@@ -98,13 +105,37 @@ export async function leerEnvioDelTrabajo(
 export const esTransicionInvalida = (e: unknown): boolean =>
   e instanceof EnviosRepoError && e.codigo === "CA409" && e.motivo === "transicion_invalida";
 
-/** Transición en su propia transacción corta. */
-export function transicionar(
+const FINALES: readonly string[] = ESTADOS_ENVIO_SIRE_FINALES_BD;
+
+/**
+ * Transición dentro de una transacción ya abierta. Si llega a un final, `envio_sire_transicionar` deja en ella la notificación al
+ * creador (D-23, CA-10); devuelve a quién avisar en vivo después del commit (vacío sin notificador).
+ */
+export async function transicionarEnTx(
+  d: DepsEnvio,
+  tx: TxEnvios,
+  e: Parameters<typeof transicionarEnvio>[1],
+): Promise<{ estado: EstadoEnvioSire; destinatarios: string[] }> {
+  const estado = await transicionarEnvio(tx, e);
+  const destinatarios = d.notificador !== undefined && FINALES.includes(estado) ? await destinatariosNuevos(tx) : [];
+  return { estado, destinatarios };
+}
+
+/** Aviso en vivo tras el commit (017): sin contenido, solo a quién; su fallo no cambia nada. */
+export async function avisar(d: DepsEnvio, t: TrabajoEnCurso, destinatarios: string[]): Promise<void> {
+  if (d.notificador === undefined || destinatarios.length === 0) return;
+  await d.notificador.avisar(t.tenantId, destinatarios).catch(() => undefined);
+}
+
+/** Transición en su propia transacción corta (y el aviso en vivo del final, tras el commit). */
+export async function transicionar(
   d: DepsEnvio,
   t: TrabajoEnCurso,
   e: Parameters<typeof transicionarEnvio>[1],
 ): Promise<EstadoEnvioSire> {
-  return d.db.withTenant(ctxBd(t), (tx) => transicionarEnvio(tx, e));
+  const r = await d.db.withTenant(ctxBd(t), (tx) => transicionarEnTx(d, tx, e));
+  await avisar(d, t, r.destinatarios);
+  return r.estado;
 }
 
 /** Estado actual del envío (tras perder una carrera). */

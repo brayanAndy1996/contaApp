@@ -748,6 +748,7 @@ export {
 } from "./schema/envios";
 export {
   confirmarEnvio,
+  encolarConsultaTicket,
   envioEnCurso,
   EnviosRepoError,
   erroresDeEnvio,
@@ -763,6 +764,7 @@ export {
 } from "./envios";
 export type {
   ConfirmacionEnvioFila,
+  ConsultaTicketEncolada,
   EnvioSireFila,
   ErrorSunatEnvio,
   EstadoEnvioSire,

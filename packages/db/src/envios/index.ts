@@ -8,6 +8,7 @@ export {
 } from "./errores";
 export {
   confirmarEnvio,
+  encolarConsultaTicket,
   envioEnCurso,
   erroresDeEnvio,
   escrituraSireHabilitada,
@@ -19,6 +20,7 @@ export {
   prepararEnvio,
   transicionarEnvio,
   type ConfirmacionEnvioFila,
+  type ConsultaTicketEncolada,
   type EnvioSireFila,
   type ErrorSunatEnvio,
   type EstadoEnvioSire,

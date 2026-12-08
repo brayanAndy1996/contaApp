@@ -109,3 +109,37 @@ describe("contenido de seguridad de la migracion 0102", () => {
     expect(sql).toMatch(/ADD COLUMN\s+(?:IF NOT EXISTS\s+)?"?escritura_sire"?\s+boolean\s+NOT NULL\s+DEFAULT\s+false/i);
   });
 });
+
+// T10b (plan D-22, D-23): 0104 sigue a la 0103 y sus funciones son acotadas como las de 0102.
+describe("migracion 0104 (encolar la consulta del ticket y aviso al creador)", () => {
+  const TAG_0104 = "0104_envio_sire_consulta_y_aviso";
+  const sql0104 = sinComentarios(leer(TAG_0104));
+
+  it("esta en el diario a continuacion de la 0103", () => {
+    const diario = JSON.parse(readFileSync(`${carpeta}/meta/_journal.json`, "utf8")) as { entries: { idx: number; tag: string }[] };
+    const tags = diario.entries.map((x) => x.tag);
+    expect(diario.entries.find((x) => x.tag === TAG_0104)?.idx).toBe(104);
+    expect(tags.indexOf(TAG_0104)).toBe(tags.indexOf("0103_envio_sire_aceptar_enviado") + 1);
+  });
+
+  it("las dos funciones: SECURITY DEFINER de contapp_migrator, search_path fijo, sin PUBLIC y EXECUTE solo contapp_worker", () => {
+    expect(sql0104, `falta ${TAG_0104}.sql`).not.toBe("");
+    expect(sql0104).not.toMatch(/\bTO\s+PUBLIC\b/i);
+    for (const f of ["envio_sire_encolar_consulta", "envio_sire_transicionar"]) {
+      const m = new RegExp(`CREATE\\s+OR REPLACE\\s+FUNCTION\\s+public\\.${f}\\s*\\([\\s\\S]*?\\$\\$`, "i").exec(sql0104);
+      expect(m, `falta ${f}`).not.toBeNull();
+      expect(m![0]).toMatch(/SECURITY DEFINER/i);
+      expect(m![0]).toMatch(/SET\s+search_path\s*=\s*pg_catalog,\s*pg_temp/i);
+      expect(sql0104).toMatch(new RegExp(`ALTER FUNCTION\\s+public\\.${f}\\([^)]*\\)\\s+OWNER TO\\s+contapp_migrator`, "i"));
+      expect(sql0104).toMatch(new RegExp(`REVOKE ALL ON FUNCTION\\s+public\\.${f}\\([^)]*\\)\\s+FROM\\s+PUBLIC`, "i"));
+      const grants = sql0104.split(";").filter((x) => new RegExp(`GRANT[\\s\\S]*\\b${f}\\b`, "i").test(x));
+      expect(grants.map((x) => /TO\s+(\w+)/i.exec(x)?.[1])).toEqual(["contapp_worker"]);
+    }
+  });
+
+  it("la consulta va `programado` y el aviso es `envio_finalizado` (D-23)", () => {
+    expect(sql0104).toMatch(/'programado'/);
+    expect(sql0104).toMatch(/'envio_finalizado'/);
+    expect(sql0104).toMatch(/notificacion_tipo_valido/);
+  });
+});

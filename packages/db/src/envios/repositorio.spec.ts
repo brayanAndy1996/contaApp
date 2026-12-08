@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { errorPg, txFalso } from "../trabajos/soporte-prueba";
 import {
   confirmarEnvio,
+  encolarConsultaTicket,
   envioEnCurso,
   EnviosRepoError,
   erroresDeEnvio,
@@ -102,6 +103,32 @@ describe("transicionarEnvio (worker)", () => {
     const vacia = txFalso();
     const muchos = Array.from({ length: 201 }, () => ({ cod: "1", mensaje: "x", linea: null }));
     expect(await codigo(transicionarEnvio(vacia.tx, { envioId: ID, hacia: "rechazado", errores: muchos }))).toBe("22023");
+    expect(vacia.llamadas).toEqual([]);
+  });
+});
+
+describe("encolarConsultaTicket (worker, T10b D-22)", () => {
+  it("llama a la función acotada con el envío y la hora; devuelve el trabajo y si es nuevo", async () => {
+    const trabajo = randomUUID();
+    const creado = new Date();
+    const { tx, llamadas } = txFalso({ rows: [{ id: trabajo, nuevo: true, estado: "en_cola", creado_en: creado }] });
+    const desde = new Date(Date.now() + 5_000);
+    expect(await encolarConsultaTicket(tx, { envioId: ID, disponibleDesde: desde })).toEqual({
+      trabajoId: trabajo,
+      nuevo: true,
+      estado: "en_cola",
+      creadoEn: creado,
+    });
+    expect(llamadas[0]!.texto).toContain("public.envio_sire_encolar_consulta(");
+    expect(llamadas[0]!.valores).toEqual([ID, desde]);
+  });
+
+  it("envío final -> CA409 transicion_invalida; id o fecha inválidos -> 22023 sin ir a la BD", async () => {
+    const { tx } = txFalso(conflicto("transicion_invalida"));
+    expect(await codigo(encolarConsultaTicket(tx, { envioId: ID, disponibleDesde: new Date() }))).toBe("CA409:transicion_invalida");
+    const vacia = txFalso();
+    expect(await codigo(encolarConsultaTicket(vacia.tx, { envioId: "x", disponibleDesde: new Date() }))).toBe("22023");
+    expect(await codigo(encolarConsultaTicket(vacia.tx, { envioId: ID, disponibleDesde: new Date(Number.NaN) }))).toBe("22023");
     expect(vacia.llamadas).toEqual([]);
   });
 });

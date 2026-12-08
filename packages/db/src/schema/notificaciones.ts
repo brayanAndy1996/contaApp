@@ -47,7 +47,8 @@ export const notificacion = pgTable(
     check(
       "notificacion_tipo_valido",
       // Spec 037 (0095): `cliente_eliminacion` (fases solicitada, cancelada y completada, a los Dueños).
-      sql`${t.tipo} IN ('credencial_invalida', 'trabajo_terminado', 'plan_limite', 'buzon_critico', 'cliente_eliminacion')`,
+      // Spec 032 (0104, D-23): `envio_finalizado` (al creador del envío cuando llega a un estado final).
+      sql`${t.tipo} IN ('credencial_invalida', 'trabajo_terminado', 'plan_limite', 'buzon_critico', 'cliente_eliminacion', 'envio_finalizado')`,
     ),
     check(
       "notificacion_params_objeto",

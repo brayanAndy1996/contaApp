@@ -25,6 +25,7 @@ import type { z } from "zod";
 import type { ContextoProcesador, Procesador, TrabajoEnCurso } from "../ejecutor.js";
 import {
   ahoraDe,
+  avisar,
   ctxBd,
   encolarConsulta,
   envioIdDe,
@@ -36,6 +37,7 @@ import {
   PRIMERA_CONSULTA_MS,
   tokenDe,
   transicionar,
+  transicionarEnTx,
   type DepsEnvio,
 } from "./envios-comun.js";
 
@@ -162,14 +164,16 @@ async function aIncierto(d: DepsEnvio, t: TrabajoEnCurso, envioId: string): Prom
 /** Interruptor y `pendiente → subiendo` (o `cancelado`) en una sola transacción. Perder la carrera con otro trabajo = `perdida`. */
 async function marcarSubiendo(d: DepsEnvio, t: TrabajoEnCurso, envioId: string): Promise<Marca> {
   try {
-    return await d.db.withTenant(ctxBd(t), async (tx) => {
+    const r = await d.db.withTenant(ctxBd(t), async (tx) => {
       if (d.sireEscritura === undefined || !(await escrituraSireHabilitada(tx))) {
-        await transicionarEnvio(tx, { envioId, hacia: "cancelado" });
-        return { tipo: "cancelado" } as const;
+        const { destinatarios } = await transicionarEnTx(d, tx, { envioId, hacia: "cancelado" });
+        return { marca: { tipo: "cancelado" } as const, destinatarios };
       }
       await transicionarEnvio(tx, { envioId, hacia: "subiendo" });
-      return { tipo: "subiendo" } as const;
+      return { marca: { tipo: "subiendo" } as const, destinatarios: [] };
     });
+    await avisar(d, t, r.destinatarios);
+    return r.marca;
   } catch (e) {
     if (esTransicionInvalida(e)) return { tipo: "perdida" };
     throw e;

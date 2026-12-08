@@ -46,6 +46,7 @@ import { randomUUID } from "node:crypto";
 import type { Redis } from "ioredis";
 import { crearServicioCredenciales } from "../credenciales/descifrar-credencial.js";
 import { Ejecutor, type Procesador } from "./ejecutor.js";
+import { crearEncoladoConsulta } from "./encolar-consulta.js";
 import { dbGuardada, redisGuardado } from "./guardia.js";
 import { NotificadorEventos } from "./notificador.js";
 import { abrirMensaje } from "./procesadores/abrir-mensaje.js";
@@ -126,8 +127,8 @@ export interface DepsTrabajos {
    */
   sireEscritura?: SireEscritura;
   /**
-   * Re-encolado diferido de `sire.ticket.consultar` (032, R-6). El rol del worker no tiene INSERT en `job_registro` (0018): hace
-   * falta una función acotada de BD; sin ella, el seguimiento no se encola (se registra `envio_consulta_no_encolada`).
+   * Re-encolado diferido de `sire.ticket.consultar` (032, R-6). Por defecto, `crearEncoladoConsulta` con la función acotada de 0104
+   * (D-22: el rol del worker no tiene INSERT en `job_registro`, 0018) y la pista en Redis.
    */
   encolarConsultaEnvio?: (e: EncoladoConsulta) => Promise<void>;
   /** Puerto de `xml.obtener` (016); por defecto el mock. */
@@ -174,10 +175,6 @@ const ESPERA_ABORTO_MS = 2_000;
  * medias lo resuelve el reconciliador.
  */
 const ESPERA_BUCLES_MS = 5_000;
-
-/** Sin función de encolado de la consulta (ver `DepsTrabajos.encolarConsultaEnvio`): falla cerrada con un código, sin datos. */
-const sinEncolarConsulta = (): Promise<void> =>
-  Promise.reject(Object.assign(new Error("Encolado de la consulta del ticket no disponible"), { codigo: "sin_encolado" }));
 
 /** Procesador de `prueba.eco` (solo NODE_ENV=test): no hace nada y termina bien. */
 const eco: Procesador = async () => ({ ok: true });
@@ -332,8 +329,9 @@ export async function iniciarTrabajos(
     db,
     storage,
     sireEscritura: deps.sireEscritura,
-    encolar: deps.encolarConsultaEnvio ?? sinEncolarConsulta,
+    encolar: deps.encolarConsultaEnvio ?? crearEncoladoConsulta({ db, redis, prefijo }),
     logger,
+    notificador,
   };
   const ejecutor = new Ejecutor({
     db,

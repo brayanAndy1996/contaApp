@@ -1789,8 +1789,8 @@ const claveBase = (clienteId: string, envioId: string): Buffer =>
 const claveAlterna = (clienteId: string, envioId: string): Buffer =>
   createHash("sha256").update(`["${TIPO_CONSULTA}","${clienteId}",{"envioId":"${envioId}"},"seguimiento"]`, "utf8").digest();
 
-const encolarConsulta = (envioId: string | null, desde: Date | string | null, o: { db?: ContappDb; tenant?: string | null } = {}) =>
-  correr(o.db ?? worker, o.tenant === null ? ({} as { tenantId: string }) : { tenantId: o.tenant ?? X }, SQL.encolarConsulta, [
+const encolarConsulta = (envioId: string | null, desde: Date | string | null, o: { db?: ContappDb; tenant?: string } = {}) =>
+  correr(o.db ?? worker, { tenantId: o.tenant ?? X }, SQL.encolarConsulta, [
     envioId,
     desde instanceof Date ? desde.toISOString() : desde,
   ]);
@@ -1913,7 +1913,7 @@ describe("0104 · D-22: encolar la consulta del ticket desde el worker", () => {
   it.each(FINALES)("un envio final (`%s`) -> CA409 transicion_invalida y no encola nada", async (estado) => {
     const c = await ec.cliente(X);
     const id = await ec.envio(X, c, ux, {
-      operacion: estado === "requiere_no_domiciliados" ? "preliminar" : "reemplazar",
+      operacion: estado === "requiere_no_domiciliados" ? "preliminar" : "aceptar",
       estado,
       numTicket: ticketDe(estado),
     });
@@ -1939,7 +1939,8 @@ describe("0104 · D-22: encolar la consulta del ticket desde el worker", () => {
     const c = await ec.cliente(X);
     const id = await ec.envio(X, c, ux, { operacion: "aceptar", estado: "en_proceso", numTicket: TICKET });
     expect(veredicto(await encolarConsulta(id, new Date(), { db: backend }))).toBe("42501");
-    expect(veredicto(await encolarConsulta(id, new Date(), { tenant: null }))).toBe("42501");
+    const sinEstudio = await llamar(admin, SQL.encolarConsulta, [id, new Date().toISOString()], "contapp_worker");
+    expect(sinEstudio.ok ? "ok" : sinEstudio.code).toBe("42501");
     expect(await consultasDe(id)).toEqual([]);
   });
 
@@ -2004,7 +2005,7 @@ describe("0104 · D-23 (CA-10): aviso al creador al llegar a un estado final", (
   it.each(FINALES)("`%s`: una notificacion `envio_finalizado` para el creador, con codigos y sin datos sensibles", async (final) => {
     const cam = CAMINO[final]!;
     const l = await listoX("compras", "202608");
-    const id = await ec.envio(X, l.c, ux2, { operacion: cam.operacion, estado: cam.desde, numTicket: ticketDe(cam.desde) });
+    const id = await ec.envio(X, l.c, ux2, { operacion: cam.operacion, estado: cam.desde, numTicket: ticketDe(cam.desde), periodo: "202608" });
     const r = await transicionar(id, final, { errores: cam.errores ?? null });
     expect(veredicto(r)).toBe("ok");
     const avisos = await avisosDe(id);

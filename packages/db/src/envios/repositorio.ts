@@ -73,6 +73,8 @@ const SQL = {
   transicionar:
     "select public.envio_sire_transicionar($1::uuid, $2::text, $3::text, $4::text, $5::timestamptz, $6::jsonb) as estado",
   bandera: "select auth.estudio_escritura_sire_fijar($1::bytea, $2::uuid, $3::boolean) as habilitada",
+  encolarConsulta:
+    "select id, nuevo, estado, creado_en from public.envio_sire_encolar_consulta($1::uuid, $2::timestamptz)",
   leer: `select ${COLUMNAS} from envio_sire where id = $1`,
   listar: `select ${COLUMNAS} from envio_sire where cliente_id = $1 and periodo = $2::bpchar and libro = $3
     order by creado_en desc, id desc limit $4`,
@@ -195,6 +197,32 @@ export async function transicionarEnvio(
   ]);
   if (typeof f?.estado !== "string") throw new EnviosRepoError("desconocido");
   return f.estado as EstadoEnvioSire;
+}
+
+/** Trabajo `sire.ticket.consultar` que dejó (o que ya había) `encolarConsultaTicket`. */
+export interface ConsultaTicketEncolada {
+  trabajoId: string;
+  /** `false`: ya había una consulta en cola del envío (o dos en curso) y se devolvió esa. */
+  nuevo: boolean;
+  estado: string;
+  creadoEn: Date;
+}
+
+/**
+ * Worker (`withTenant` del estudio del trabajo; plan D-22): encola la siguiente consulta del ticket del envío (`programado`, con su
+ * `disponibleDesde`) con la función acotada de 0104, que fija el resto y no duplica la que ya esté en cola. CA409 transicion_invalida
+ * si el envío ya es final; P0002 envío ajeno o inexistente; 22023 entrada inválida (sin ir a la BD); 42501 sin estudio.
+ */
+export async function encolarConsultaTicket(
+  tx: TxEnvios,
+  e: { envioId: string; disponibleDesde: Date },
+): Promise<ConsultaTicketEncolada> {
+  const id = exigirUuid(e.envioId);
+  if (!(e.disponibleDesde instanceof Date) || Number.isNaN(e.disponibleDesde.getTime()))
+    throw new EnviosRepoError(ARGUMENTO_INVALIDO);
+  const [f] = await consultarEnvios(tx, SQL.encolarConsulta, [id, e.disponibleDesde]);
+  if (typeof f?.id !== "string") throw new EnviosRepoError("desconocido");
+  return { trabajoId: f.id, nuevo: f.nuevo === true, estado: String(f.estado), creadoEn: new Date(f.creado_en) };
 }
 
 /**
