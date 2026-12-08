@@ -11,7 +11,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T3 | Pruebas de contratos: permiso, acciones de auditoría, esquemas `shared`, catálogo de la cola (rojo) | tester | sonnet | — ∥ T1, T2, T4 | ✓ | — | [x] |
 | T4 | Pruebas del worker: enviar (R-3 incierto), consultar diferido, aceptar, preliminar, interruptor (rojo) | tester | sonnet | T3 ∥ T5 | ✓ | — | [~] |
 | T5 | Pruebas HTTP del backend: preparar/confirmar, 409/422/403/404, doble clic, R-7, verificar (rojo) | tester | sonnet | T3 ∥ T4 | ✓ | — | [~] |
-| T6 | Pruebas de componentes: botón, modal de doble confirmación, estado por SSE, errores (rojo) | tester | sonnet | T3 ∥ T4, T5 | ✓ | — | [~] |
+| T6 | Pruebas de componentes: botón, modal de doble confirmación, estado por SSE, errores (rojo) | tester | sonnet | T3 ∥ T4, T5 | ✓ | — | [x] |
 | T7 | `SireEscritura`, mock, `tus.ts`, `sire-escritura.http.ts` | backend | opus | T1 ∥ T8, T9 | ✓ | — | [x] |
 | T8 | Migración, esquema drizzle y `packages/db/src/envios/` | backend | opus | T2 ∥ T7, T9 | ✓ | — | [~] |
 | T9 | `shared`, permiso, auditoría y catálogo de la cola | backend | sonnet | T3 ∥ T7, T8 | ✓ | — | [x] |
@@ -82,6 +82,12 @@ Reglas comunes:
 - `ErrorEnvioIncierto` también sale de 401 en el `PATCH`, de cualquier estado inesperado de una escritura y de aceptar/preliminar ante 5xx, corte o sin ticket (P-12): T10 lo trata como `incierto`.
 - `buscarTicketPorArchivo` devuelve la primera coincidencia, pero el nombre oficial se repite entre envíos del mismo periodo y libro: T10 debe descartar los tickets ya conocidos en `envio_sire` (si el puerto no lo permite, cambiar el contrato para recibir los tickets a excluir o devolver todas las coincidencias; decisión del arquitecto antes de T10).
 - Rutas de aceptar/preliminar y código `1136` son supuestos de T22.
+
+## Dudas de T6 para T11/T12 (arquitecto antes de T11)
+- De dónde lee la UI `escrituraHabilitada` (bandera por estudio): ¿`GET /acceso/yo`, sesión u otro endpoint?
+- «Reenviar»: `BotonEnviar` no tiene modo controlado ni etiqueta «Reenviar».
+- Historial del periodo (`GET …/envios`) y elección del envío activo: sin componente; lo hace la página.
+- Los eventos SSE de trabajos no traen `envioId`: la pantalla relee por tipo y cliente.
 
 ## T13 / T16 · Rondas adversariales (adversario · opus)
 - **Contexto**: T13 caja negra (spec, plan, interfaz pública); T16 caja blanca (más la implementación). Catálogo 04 §2.3: Aislamiento, Permisos, Cola, Formatos ZIP, Cifrado (secretos).
