@@ -95,6 +95,13 @@ Reglas comunes:
 - `enviado` solo con reemplazo (cambia si el usuario confirma U-5).
 - Pendiente T11: typecheck del backend con `enviado` en `EstadoPeriodo` (`compras.service.ts:64`, `escritura.ts:49`, `importar-propuesta.service.ts:72`).
 
+## Desvíos de T11 (revisar en T13/T23)
+- `GET /acceso/escritura-sire` es `@SinEstudio` (no `@SoloEstudio`) porque D-11 y la prueba piden 404 sin estudio activo; el controlador exige él mismo `estudioRevocado` → 403 `estudio_requerido` y la membresía vigente (`miembroActual`).
+- `confirmar` revisa la credencial `sire_api` (409 `credencial_no_configurada` / `credencial_invalida`) dentro de la misma transacción que el encolado, después de `envio_sire_confirmar`: un fallo deshace la confirmación y el envío.
+- `generar` ignora un `incierto` verificado sin coincidencia en su 409 `envio_en_curso` (D-4; el periodo `generado` da `estado_invalido`), pero reabrir lo cuenta porque el trigger de BD (D-2, T2) lo cuenta: la prueba «un incierto ya verificado sin coincidencia no bloquea: reabrir es 200» de `test/soporte-envios-r7.ts` contradice P-11 y `tests/aislamiento/envios-032.int.spec.ts` («sigue bloqueando reabrir»). Decisión del orquestador (P-11, decidida por el usuario): un `incierto`, verificado o no, bloquea reabrir y generar; solo lo libera `confirmar` del reenvío. La prueba de `soporte-envios-r7.ts` se corrige y `generar` también cuenta el `incierto`.
+- `EstadoPeriodo` del dominio sigue con tres estados: `escrituraEnPeriodo` (en `ventas/apoyo.ts`) trata `enviado` como `generado` (409 `periodo_generado`) para las escrituras de compras y ventas. `packages/db` aún no lista `enviado` en `EstadoPeriodoVentas` (la tabla sí lo admite): `EstadoVentasService` lo castea al llamar a `fijarEstadoPeriodoVentas`.
+- `hu40-api.int.spec.ts`: 14 casos nuevos (`casosEnvios`: 12 rutas de envíos, `GET /acceso/escritura-sire`, `PUT /plataforma/estudios/:tenantId/escritura-sire`) por la prueba «toda ruta registrada tiene un caso».
+
 ## T13 / T16 · Rondas adversariales (adversario · opus)
 - **Contexto**: T13 caja negra (spec, plan, interfaz pública); T16 caja blanca (más la implementación). Catálogo 04 §2.3: Aislamiento, Permisos, Cola, Formatos ZIP, Cifrado (secretos).
 - **Hacer**: ≤ 15 pruebas cada una en `*.adv.spec.ts` / `*.adv.int.spec.ts` de los paquetes atacados.
