@@ -33,7 +33,8 @@ pnpm --filter @contapp/sunat-sol exec playwright install chromium
 #    SOL_CONTRATO_USUARIO=<usuario SOL>
 #    SOL_CONTRATO_CLAVE=<clave SOL>
 #    SOL_CONTRATO_CANAL=msedge        # opcional: msedge | chrome | chromium
-#    SOL_CONTRATO_VISIBLE=1           # opcional, diagnóstico: abre la ventana del navegador
+#    SOL_CONTRATO_VISIBLE=0           # opcional: sin ventana (headless), solo para comparar; SOL real lo corta (P-7).
+#                                     # Por omisión abre el navegador CON ventana, como el worker (SOL_NAVEGADOR).
 #    (Alternativa: las mismas variables con $env: en la sesión; tienen prioridad sobre el archivo.)
 
 # 4. Correr (una sola vez)
@@ -50,12 +51,14 @@ En macOS/Linux es lo mismo con `export` en lugar de `$env:`. El canal (`SOL_CONT
 Copia a `docs/specs/045-sol-base/resultados.md` **solo** las líneas que empiezan con `[contrato-sol]` y la última línea del resumen de vitest (`Tests 1 passed` o `1 failed`). Ejemplo de la forma esperada:
 
 ```
-[contrato-sol] canal=msedge msPorPaso=15000 msTotal=60000
-[contrato-sol] pantallas vistas (3): login > aviso_no_leidos > menu
-[contrato-sol] login hasta menú: 8123 ms
-[contrato-sol] salir y cerrar contexto: 420 ms
+[contrato-sol] canal=msedge visible=true msPorPaso=15000 msTotal=60000
+[contrato-sol] pantallas vistas (4): login > menu > datos_contacto > menu
+[contrato-sol] login hasta menú: 7417 ms
+[contrato-sol] salir y cerrar contexto: 1211 ms salida=confirmada
 [contrato-sol] resultado: OK (login, intermedias, menú y salida)
 ```
+
+Si falla, la prueba imprime además líneas `[contrato-sol] diag …` (diagnóstico seguro: fase, tipo de evento, host de SUNAT o «externo», ruta enmascarada, nombres de parámetros sin valores, códigos y, si una intermedia no se pudo resolver, un inventario de botones con su texto solo si es un rótulo conocido; si no, `otro(len=N)`). Una línea que contuviera tu RUC, usuario o clave se reemplaza por «línea omitida». Pégalas también.
 
 Antes de pegar, revisa que no haya tu RUC, usuario, clave, URLs ni textos de pantallas (la prueba no los imprime, pero confírmalo). Con esa salida se confirman o ajustan los selectores de `src/selectores.ts` (T11).
 
@@ -66,3 +69,9 @@ Antes de pegar, revisa que no haya tu RUC, usuario, clave, URLs ni textos de pan
 - `detalle=mfa_obligatorio`: SOL exige código de doble factor y no hay «continuar sin código». No es reintentable.
 - `detalle=pantalla_desconocida` o `selector`: SOL mostró algo nuevo o cambió. Copia la línea `pantallas vistas` y avisa; no hay que volver a correrla hasta ajustar `selectores.ts`.
 - `ErrorTransitorioSol` (`timeout`, `red`, `retorno_oauth`, `navegador`): problema de red o del portal; si se repite, avisa antes de volver a intentar.
+
+## En el worker (P-7)
+
+Con `SOL_PORTAL=playwright`, el pool abre Chromium **con ventana** por omisión (`SOL_NAVEGADOR=con_ventana`; `sin_ventana` = headless), porque SOL real corta la conexión al modo headless. En un servidor sin pantalla hace falta una pantalla virtual (Xvfb, con `DISPLAY` definido) en el proceso que consume la cola `sol`; sin ella el navegador no arranca y cada verificación termina en `ErrorTransitorioSol` `navegador`. No se cambia el user agent. Las pruebas contra el SOL falso corren sin ventana.
+
+El diagnóstico (`OpcionesSol.diagnostico`) es solo para la prueba de contrato: el worker no lo activa.

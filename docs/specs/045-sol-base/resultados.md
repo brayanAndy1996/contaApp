@@ -12,8 +12,8 @@ Solo formas y tiempos; ningún RUC, usuario, clave, URL con valores ni texto de 
 | 4 | 2026-12-08 | con ventana | `timeout` | El iframe `#ifrVCE` se oculta y queda en el DOM | Solo cuenta si se ve |
 | 5 | 2026-12-08 | con ventana | `selector` | «Continuar sin confirmar» abre dentro del iframe el modal «Informativo» con «Finalizar» | Botón libre (no tapado) por paso |
 | 6 | 2026-12-08 | con ventana | `selector` | Igual | — |
-| 8 | 2026-12-08 | con ventana | **OK** | `login > menu > datos_contacto > menu`; login hasta menú 6 860 ms; salir y cerrar 1 211 ms; **`salida=confirmada`** | — |
 | 7 | 2026-12-08 | con ventana | **OK** | `login > menu > datos_contacto > menu`; login hasta menú 7 417 ms; salir y cerrar 618 ms | Botones por texto visible: el icono de Bootstrap (`::before`) cambiaba el nombre accesible |
+| 8 | 2026-12-08 | con ventana | **OK** | `login > menu > datos_contacto > menu`; login hasta menú 6 860 ms; salir y cerrar 1 211 ms; **`salida=confirmada`** | — |
 
 ## Corrida 7 (favorable)
 ```

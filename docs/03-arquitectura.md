@@ -82,11 +82,13 @@ Ninguna app importa código de otra app (ni por nombre `@contapp/<app>` ni por r
 | `StorageProvider` | `LocalFsStorage` (`./storage`) | `S3Storage` | backend, worker |
 | `Mailer` | `SmtpMailer` → Mailpit | `SmtpMailer` / SES | worker |
 
-Selección por variables de entorno: `SIRE_CLIENT=mock|http`, `SOL_PORTAL=mock|playwright`, `RUC_CLIENT=mock|http`, `XML_PROVIDER=mock|real`, `KEY_PROVIDER=mock|local|aws|vault`, `STORAGE=mock|local|s3` (por defecto `mock`, ver spec 001).
+Selección por variables de entorno: `SIRE_CLIENT=mock|http`, `SOL_PORTAL=mock|playwright` (con `SOL_NAVEGADOR=con_ventana|sin_ventana`, 045 P-7), `RUC_CLIENT=mock|http`, `XML_PROVIDER=mock|real`, `KEY_PROVIDER=mock|local|aws|vault`, `STORAGE=mock|local|s3` (por defecto `mock`, ver spec 001).
 Con todo en `mock` el sistema funciona de punta a punta **sin conectarse a SUNAT**, lo que permite desarrollar y demostrar sin claves reales.
 
 Prueba de contrato del SIRE (041, CA-15); no es un adaptador: `pnpm --filter @contapp/sunat test:contrato` corre `*.contrato.spec.ts` solo con `SIRE_CONTRATO=1`; `test` y `test:int` la excluyen.
-Prueba de contrato de SOL (045, CA-10): `pnpm --filter @contapp/sunat-sol test:contrato` corre `sol.contrato.spec.ts` solo con `SOL_CONTRATO=1` y con las credenciales en variables de la sesión (nunca en archivos); `test`, `test:int` y CI la excluyen. Ver `packages/sunat-sol/README.md`.
+Prueba de contrato de SOL (045, CA-10): `pnpm --filter @contapp/sunat-sol test:contrato` corre `sol.contrato.spec.ts` solo con `SOL_CONTRATO=1`; las credenciales van en variables de la sesión o en `packages/sunat-sol/.env.contrato` (local, ignorado por git, solo se lee en `--mode contrato`; nunca el `.env` general); `test`, `test:int` y CI la excluyen. Ver `packages/sunat-sol/README.md`.
+
+Navegador de SOL (045, P-7): con `SOL_PORTAL=playwright` el worker `sol` abre Chromium **con ventana** por omisión (`SOL_NAVEGADOR=con_ventana|sin_ventana`; otro valor falla el arranque), porque SOL real corta la conexión al modo headless (`net::ERR_CONNECTION_RESET`). En el servidor eso exige una pantalla virtual (Xvfb, `DISPLAY` definido) en el proceso que consume `sol`; la imagen y su arranque son de la spec de despliegue. No se altera el user agent. Las pruebas contra el SOL falso corren sin ventana (`PoolNavegador` sin `conVentana`).
 
 ## 4. Multitenancy
 

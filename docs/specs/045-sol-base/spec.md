@@ -30,17 +30,17 @@ Que «Verificar credenciales» compruebe la clave SOL **de verdad**, entrando a 
 - Pantalla o alertas nuevas en el frontend: los errores reutilizan los estados de credencial de 007b y la alerta de RNF-044 existente.
 
 ## Criterios de aceptación
-- [ ] CA-1: `SOL_PORTAL` ausente o `mock` → mocks (las pruebas de 007b, 023, 024 y 035 siguen verdes); `playwright` → `PlaywrightSolAuth`, y `SolPortal`/`SolEmitidos` lanzan `ErrorPortal` `no_disponible`; otro valor → error de arranque que nombra la variable. Con `NODE_ENV=production`, `playwright` no cuenta como mock.
-- [ ] CA-2: Contra un SOL falso local que replica las formas del spike: login correcto → resuelve y hace «Salir»; clave rechazada → `ErrorCredencial` sin reintento y **un solo** POST de login; el trabajo deja la credencial `invalida` (007b).
-- [ ] CA-3: Cada pantalla intermedia conocida, sola o encadenada en cualquier orden, se resuelve con su botón permitido y nada más; el formulario de datos de contacto nunca se envía (el servidor falso lo registra).
-- [ ] CA-4: Pantalla desconocida → `ErrorPortal` `pantalla_desconocida`; captcha (iframe o clase de reCAPTCHA, hCaptcha, Turnstile, «Just a moment») → `captcha`; pantalla de código sin opción «sin código» → `mfa_obligatorio`. Ninguna se reintenta y todas cuentan para la alerta de RNF-044.
-- [ ] CA-5: Portal que no responde, timeout de un paso, presupuesto total vencido o retorno OAuth que no llega al menú → `ErrorTransitorio` (reintentos de 008).
-- [ ] CA-6: Guardas: una petición a un host fuera de `*.sunat.gob.pe`, a `obtenerDetalleNotiMen`, `gendoc` o `bajarArchivo`, o el envío del formulario de datos de contacto se aborta y nunca llega al servidor falso; tampoco imágenes ni fuentes.
-- [ ] CA-7: Secretos: con canarios en RUC, usuario y clave, ninguno aparece en `message`, `stack`, `JSON.stringify` del error, logs del worker, `resultado` del trabajo ni eventos. Con `DEBUG` que active los logs de Playwright, el adaptador se niega a arrancar. No se generan capturas, trazas ni videos.
-- [ ] CA-8: Recursos: cada trabajo cierra su contexto (también si falla o se cancela); 20 verificaciones seguidas, con fallos intercalados, no dejan contextos ni páginas abiertos; si el navegador muere, el siguiente trabajo abre uno nuevo; nunca hay más contextos que la concurrencia de `sol`.
-- [ ] CA-9: `WORKER_COLAS=sire,xml` no abre navegador ni consume `sol`; sin `WORKER_COLAS` consume todas; un nombre desconocido falla al arrancar nombrando la variable.
+- [x] CA-1: `SOL_PORTAL` ausente o `mock` → mocks (las pruebas de 007b, 023, 024 y 035 siguen verdes); `playwright` → `PlaywrightSolAuth`, y `SolPortal`/`SolEmitidos` lanzan `ErrorPortal` `no_disponible`; otro valor → error de arranque que nombra la variable. Con `NODE_ENV=production`, `playwright` no cuenta como mock.
+- [x] CA-2: Contra un SOL falso local que replica las formas del spike: login correcto → resuelve y hace «Salir»; clave rechazada → `ErrorCredencial` sin reintento y **un solo** POST de login; el trabajo deja la credencial `invalida` (007b).
+- [x] CA-3: Cada pantalla intermedia conocida, sola o encadenada en cualquier orden, se resuelve con su botón permitido y nada más; el formulario de datos de contacto nunca se envía (el servidor falso lo registra).
+- [x] CA-4: Pantalla desconocida → `ErrorPortal` `pantalla_desconocida`; captcha (iframe o clase de reCAPTCHA, hCaptcha, Turnstile, «Just a moment») → `captcha`; pantalla de código sin opción «sin código» → `mfa_obligatorio`. Ninguna se reintenta y todas cuentan para la alerta de RNF-044.
+- [x] CA-5: Portal que no responde, timeout de un paso, presupuesto total vencido o retorno OAuth que no llega al menú → `ErrorTransitorio` (reintentos de 008).
+- [x] CA-6: Guardas: una petición a un host fuera de `*.sunat.gob.pe`, a `obtenerDetalleNotiMen`, `gendoc` o `bajarArchivo`, o el envío del formulario de datos de contacto se aborta y nunca llega al servidor falso; tampoco imágenes ni fuentes.
+- [x] CA-7: Secretos: con canarios en RUC, usuario y clave, ninguno aparece en `message`, `stack`, `JSON.stringify` del error, logs del worker, `resultado` del trabajo ni eventos. Con `DEBUG` que active los logs de Playwright, el adaptador se niega a arrancar. No se generan capturas, trazas ni videos.
+- [x] CA-8: Recursos: cada trabajo cierra su contexto (también si falla o se cancela); 20 verificaciones seguidas, con fallos intercalados, no dejan contextos ni páginas abiertos; si el navegador muere, el siguiente trabajo abre uno nuevo; nunca hay más contextos que la concurrencia de `sol`.
+- [x] CA-9: `WORKER_COLAS=sire,xml` no abre navegador ni consume `sol`; sin `WORKER_COLAS` consume todas; un nombre desconocido falla al arrancar nombrando la variable.
 - [x] CA-10: Prueba de contrato: excluida de `test`, `test:int` y CI; corre solo con `SOL_CONTRATO=1`; hace login, cruza las pantallas intermedias y sale; imprime pantallas vistas, tiempos y resultado, nunca valores. **Corrida del usuario con su RUC: favorable** (2026-12-08, con ventana; ver `resultados.md`).
-- [ ] Casos reales aplicables: ninguno de dinero.
+- [x] Casos reales aplicables: ninguno de dinero.
 
 ## Dependencias
 - Specs: 007b (procesador y estados de credencial), 008 (cola `sol`, reintentos, espera por RUC), 009 (puertos), 023 (contrato de `SolPortal`). Sin migraciones.
@@ -56,3 +56,34 @@ Que «Verificar credenciales» compruebe la clave SOL **de verdad**, entrando a 
 - **P-5 · Navegador en CI**: las pruebas de `sunat-sol` usan Chromium real contra el SOL falso. ¿Se instala Chromium en el job de paquetes? [Sí, con la misma versión y caché que el job E2E.]
 - **P-6 · Presupuestos**: 15 s por paso, 60 s por verificación, reciclar el navegador cada 50 trabajos. [Aceptarlos como constantes; se revisan con métricas en 046.]
 - **P-7 · Navegador sin ventana** (surgida en T11, 2026-12-08): en la prueba de contrato, SOL real corta la conexión (`net::ERR_CONNECTION_RESET` en el primer `MenuInternet.htm`) cuando el navegador corre en modo headless; con ventana visible el login llega al menú. **Decisión del usuario: el robot corre con ventana** (en el servidor, con pantalla virtual Xvfb, que se documenta para la spec de despliegue). No se altera la identificación del navegador (user agent). Las pruebas contra el SOL falso siguen sin ventana. Riesgo: SUNAT puede endurecer su filtro; la prueba de contrato diaria (046) lo detecta. Pendiente en paralelo: revisar los términos de uso de SOL.
+
+## Revisión T12 (arquitecto, 2026-12-08)
+
+**Veredicto: aprobada con observaciones.** Ninguna observación bloquea el cierre; las de código quedan como deuda para 046.
+
+Evidencia (rama `spec/045-sol-base`, tras T11): `pnpm --filter @contapp/sunat-sol test` 18 archivos **225/225**; `pnpm --filter @contapp/worker test` 78 archivos **812/812**; `typecheck` y `lint` de ambos con salida 0. CA-1 a CA-9 con la evidencia de `verificacion.md` (T10), que sigue vigente; CA-10 favorable (`resultados.md`, corridas 7 y 8).
+
+Lo revisado de T11:
+- **Guardas (CA-6) intactas**: `decidirPedido` ahora es `motivoAborto(...) === null` con la misma lógica; los oyentes de diagnóstico se llaman dentro de `try/catch` y no cambian la decisión. Sin cambios en headless de las pruebas, user agent ni lista blanca.
+- **H11 intacto**: `botonExacto` exige texto visible exacto, elemento visible y `aria-label` ausente o igual al permitido; el detector (`hayBoton`) aplica la misma regla. La prueba adversarial del botón disfrazado sigue en verde.
+- **Diagnóstico e inventario sin fugas**: host solo si es SUNAT o 127.0.0.1; ruta y nombres de parámetros enmascarados (3+ dígitos, más de 16 caracteres u otros signos → `*`), nunca valores ni mensajes; el inventario devuelve índices de `ROTULOS_INVENTARIO` o largos y se revalida en Node con listas cerradas (etiqueta, rol, tipo, iframe); nunca el valor de un campo. El worker no activa `diagnostico`. La prueba de contrato añade una segunda red (rutas con 5+ dígitos y líneas con RUC, usuario o clave se omiten). `.env.contrato` está ignorado por git (`.env.*`) y solo se lee en `--mode contrato`.
+- **CLAUDE.md**: `apps/backend` no importa `sunat-sol` (regla de eslint y búsqueda vacía); solo `apps/worker` lo usa; `SOL_PORTAL` sigue en `mock` por omisión; `SOL_NAVEGADOR` inválido falla sin imprimir el valor; ningún `console`/logger en `src/` fuera de pruebas.
+
+### Observaciones
+| # | Severidad | Observación | Acción |
+|---|---|---|---|
+| O-1 | media | **«Salir» puede pasar su tope y matar el navegador compartido.** Desde T11, `salir` espera el pedido (≤ `msPorPaso`), la respuesta (≤ `msPorPaso`) y además sondea el login (≤ `msPorPaso`): hasta 3·`msPorPaso`, pero `cerrarInterno` lo acota a 2·`msPorPaso` + 5 s con `conTopeNavegador`, que al vencer **mata el navegador** (`sesion.ts` `salir` y `cerrarInterno`). Con SOL lento al salir, otro trabajo en vuelo en el mismo navegador (`maxContextos` = 2) falla con `ErrorTransitorioSol` `navegador` (008 lo reintenta). Además, si SOL no vuelve al login, cada verificación retiene su cupo hasta `msPorPaso` más. | Deuda 046: un solo presupuesto para todo `salir` (p. ej. 2·`msPorPaso` desde el clic) o subir el tope de `cerrarInterno` a 3·`msPorPaso` + margen, con prueba contra el SOL falso. |
+| O-2 | baja | **Sin pantalla virtual el worker no avisa al arrancar.** Con `con_ventana` (por omisión) y sin `DISPLAY`, Chromium no arranca y cada verificación termina en `ErrorTransitorioSol` `navegador` con reintentos, sin error de arranque. | Deuda 046 / spec de despliegue: comprobar `DISPLAY` al arrancar un worker que consume `sol` con `SOL_PORTAL=playwright` y `con_ventana`. |
+| O-3 | baja | **Oyente de diagnóstico ve abortos de otros contextos.** La barrera CDP es del navegador y avisa a todos los oyentes vivos (solo formas enmascaradas). Hoy solo lo usa la prueba de contrato, con un contexto. | Si 046 activa el diagnóstico en el worker: filtrar por contexto y aplicar el filtro por subcadena de credenciales que hoy solo tiene la prueba de contrato (un usuario SOL corto en una ruta o como nombre de parámetro pasaría el enmascarado). |
+| O-4 | baja | **Sin prueba de cableado de `conVentana`.** Se prueba `navegadorConVentana`, pero no que el pool lance con `headless: false` ni que `crearPoolSol` le pase la opción. | Deuda 046: prueba con `chromium.launch` espiado. |
+| O-5 | baja | **Menú «estable» con intermedia tardía.** Si el iframe de datos de contacto aparece después de la red quieta + `MS_MENU_ESTABLE` (400 ms), la sesión se entrega con el menú y «Salir» tapado da `pantalla_desconocida` (alerta RNF-044 falsa). En SOL real apareció a tiempo (`login > menu > datos_contacto > menu`). | Vigilar en la prueba de contrato diaria de 046; el buzón tendrá que tolerar intermedias tardías. |
+| O-6 | baja | `resolverIntermedia` («datos de contacto») produce el error final con `click({ timeout: 1 })` sobre «Continuar sin confirmar»: funciona (botón permitido, falla cerrado como `selector`), pero es indirecto. | Limpieza en 046: lanzar el error del paso sin intentar el clic. |
+| O-7 | baja | La cabecera de `src/sol.contrato.spec.ts` dice «nunca de un archivo que esta prueba lea» y no menciona `SOL_CONTRATO_VISIBLE` ni `.env.contrato` (comentario de código, no corregido aquí). | Corregir el comentario en 046 o en el cierre. |
+| O-8 | — | Documentación corregida en T12: `docs/03-arquitectura.md` §3 (P-7, `SOL_NAVEGADOR`, Xvfb, `.env.contrato`), README del paquete (`SOL_CONTRATO_VISIBLE=0`, salida de ejemplo, líneas `diag`, sección del worker), `plan.md` (contratos y decisión de botones cambiados en T11), nota de T7 en `tasks.md` y orden de corridas en `resultados.md`. | Hecho. |
+
+### Deuda para 046
+- O-1 (tope de «Salir»), O-2 (`DISPLAY` al arrancar), O-3 (diagnóstico en el worker), O-4 (prueba de `conVentana`), O-5 (intermedia tardía), O-6 y O-7.
+- Pantallas aún no vistas en SOL real: «Método de Autenticación» y «Ver más tarde» (selectores `[I]` de `FORMAS.md`); confirmarlas con la prueba de contrato diaria.
+- Riesgo residual de speculation rules (R2-1, `adversarial.md`): solo capa JS; revisarlo en cada subida de Playwright/Chromium.
+- P-7: SUNAT puede endurecer su filtro al navegador; la prueba de contrato diaria lo detecta. Pendiente del usuario: revisar los términos de uso de SOL.
+- `maxContextos` del pool fijo en 2 (no sigue ajustes en caliente de la concurrencia de `sol`, nota de T6) y P-6 (presupuestos) a revisar con métricas.

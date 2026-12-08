@@ -43,10 +43,11 @@ export class PlaywrightSolAuth implements SolAuth { constructor(pool: PoolNavega
 - `NombrePantalla`: `login`, `error_login`, `metodo_autenticacion`, `datos_contacto`, `aviso_no_leidos`, `retorno_oauth`, `menu`, `captcha`, `mfa_codigo`, `desconocida`.
 - `urlInicio` distinta de `https://e-menu.sunat.gob.pe/…` solo se acepta con `127.0.0.1` (como `SOL_SPIKE_PRUEBA_URL`); la lista blanca de hosts de la guarda la incluye solo en ese caso.
 - Worker: `WORKER_COLAS` = nombres separados por coma de `config_sistema`; ausente = todas.
+- **Añadido en T11** (prueba de contrato contra SOL real): `OpcionesPool.conVentana?` (P-7; el worker lo toma de `SOL_NAVEGADOR=con_ventana|sin_ventana`, por omisión con ventana); `OpcionesSol.diagnostico?: (ev: EventoDiagnosticoSol) => void` (solo formas; `diagnostico.ts`, `inventario.ts`; el worker no lo usa); `SesionSol.salida: "confirmada" | "sin_confirmar" | "sin_boton" | null`; «datos de contacto» se resuelve por pasos dentro del iframe (tope `DATOS_CONTACTO.maxPasos` = 4) y solo cuenta si el iframe se ve.
 
 ## Decisiones
 - **Detector de pantallas por máquina de estados**: tras cada navegación se identifica la pantalla por URL + un selector propio de cada una; si no coincide ninguna dentro de `msPorPaso` → `pantalla_desconocida`. Así un cambio de SUNAT falla cerrado.
-- **Botones por rol y texto exacto** (`getByRole('button', { name })`) con el nombre en `selectores.ts`; nunca `click` por posición.
+- **Botones por rol y texto exacto** (`getByRole('button', { name })`) con el nombre en `selectores.ts`; nunca `click` por posición. **Cambiado en T11**: por **texto visible** exacto (`button, [role=button]` visibles), con `aria-label` ausente o igual al texto (H11); el nombre accesible no sirve porque los iconos de Bootstrap (`::before`) lo cambian en SOL real.
 - **Bloqueo de lecturas también en 045**: ningún paso de login los necesita, y deja la guarda probada para 046.
 - **Formulario de datos de contacto**: se aborta cualquier POST a `campanhaDatos`/`registroInscripcion` aunque un botón lo dispare por error.
 - **Login sin reintento interno**: el adaptador nunca repite el POST; los reintentos son solo los de 008 y solo para `ErrorTransitorio`.
