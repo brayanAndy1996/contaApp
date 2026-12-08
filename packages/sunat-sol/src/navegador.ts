@@ -9,8 +9,13 @@ export interface OpcionesPool {
   maxContextos: number;
   /** Trabajos por navegador antes de reciclarlo. */
   reciclarCada: number;
-  /** Lanza el navegador (por omisión `chromium.launch()`). */
+  /** Lanza el navegador (por omisión `chromium.launch()`, con o sin ventana según `conVentana`). */
   lanzar?: () => Promise<Browser>;
+  /**
+   * P-7: abre el navegador con ventana (en el servidor, con pantalla virtual Xvfb). SOL real corta la conexión al modo
+   * headless. Por omisión `false` (pruebas contra el SOL falso). Se ignora si se pasa `lanzar`.
+   */
+  conVentana?: boolean;
 }
 
 /** Sin capturas, trazas ni videos; sin service workers ni descargas. */
@@ -172,7 +177,8 @@ export class PoolNavegador {
     if (!Number.isInteger(op.reciclarCada) || op.reciclarCada < 1) throw new ErrorConfiguracionSol("opciones");
     this.maxContextos = op.maxContextos;
     this.reciclarCada = op.reciclarCada;
-    this.lanzar = op.lanzar ?? (() => chromium.launch());
+    const headless = op.conVentana !== true;
+    this.lanzar = op.lanzar ?? (() => chromium.launch({ headless }));
   }
 
   /** Ejecuta `fn` con un contexto nuevo y lo cierra siempre (también si `fn` lanza). Propaga lo que lance `fn`. */

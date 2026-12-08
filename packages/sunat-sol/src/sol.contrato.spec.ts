@@ -180,9 +180,9 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
       const canal = canalDelEntorno();
       const urlInicio = leer("SOL_CONTRATO_URL_INICIO"); // solo pruebas de esta misma prueba: 127.0.0.1 (lo valida abrirSesionSol)
 
-      // SOL_CONTRATO_VISIBLE=1: abre la ventana del navegador (como el spike). Solo diagnóstico: compara con el modo sin
-      // ventana para saber si SOL corta la conexión al modo headless. No cambia la identificación del navegador.
-      const visible = leer("SOL_CONTRATO_VISIBLE") === "1";
+      // SOL_CONTRATO_VISIBLE=0: sin ventana (headless), solo para comparar; SOL real lo corta (P-7). Por omisión con
+      // ventana, como el pool del worker (SOL_NAVEGADOR). No cambia la identificación del navegador.
+      const visible = leer("SOL_CONTRATO_VISIBLE") !== "0"; // P-7: con ventana por omisión; "0" = headless
       const lanzar = (): Promise<Browser> =>
         chromium.launch({ headless: !visible, ...(canal === null ? {} : { channel: canal }) });
       pool = new PoolNavegador({ maxContextos: 1, reciclarCada: 1, lanzar });

@@ -129,12 +129,25 @@ function modoSol(env: Entorno): "mock" | "playwright" {
   return valor;
 }
 
+/**
+ * 045 P-7: `SOL_NAVEGADOR=con_ventana` (por omisión) o `sin_ventana`. SOL real corta la conexión al modo headless, así que
+ * en el servidor el worker `sol` corre con pantalla virtual (Xvfb). Otro valor es un error de arranque sin imprimir el valor.
+ */
+export function navegadorConVentana(env: Entorno): boolean {
+  const v = env.SOL_NAVEGADOR;
+  if (v === undefined || v === "" || v === "con_ventana") return true;
+  if (v === "sin_ventana") return false;
+  throw new ConfiguracionAdaptadoresError("SOL_NAVEGADOR: valor no reconocido (con_ventana | sin_ventana)", "SOL_NAVEGADOR");
+}
+
 /** Pool de navegador de 045 (perezoso: no lanza Chromium hasta el primer contexto). Un error de configuración no arrastra detalles. */
-function crearPoolSol(): PoolNavegador {
+function crearPoolSol(env: Entorno = process.env): PoolNavegador {
+  const conVentana = navegadorConVentana(env);
   try {
     return new PoolNavegador({
       maxContextos: SOL_MAX_CONTEXTOS,
       reciclarCada: SOL_RECICLAR_CADA,
+      conVentana,
     });
   } catch (e) {
     if (e instanceof ErrorConfiguracionSol)
@@ -165,7 +178,7 @@ export function consultaRucDesdeEntorno(env: Entorno): ConsultaRuc {
 export function solAuthDesdeEntorno(env: Entorno, pool?: PoolNavegador): SolAuth {
   if (modoSol(env) === "mock") return new MockSolAuth();
   try {
-    return new PlaywrightSolAuth(pool ?? crearPoolSol());
+    return new PlaywrightSolAuth(pool ?? crearPoolSol(env));
   } catch (e) {
     if (e instanceof ErrorConfiguracionSol)
       throw new ConfiguracionAdaptadoresError("SOL_PORTAL: configuración del navegador inválida", "SOL_PORTAL");
@@ -325,7 +338,7 @@ export function crearAdaptadores(
   logger: LoggerAdaptadores = new Logger("Adaptadores"),
   opciones?: OpcionesSireHttp,
 ): Adaptadores {
-  const pool = modoSol(env) === "playwright" ? crearPoolSol() : undefined;
+  const pool = modoSol(env) === "playwright" ? crearPoolSol(env) : undefined;
   const adaptadores: Adaptadores = {
     sireAuth: sireAuthDesdeEntorno(env),
     sireApiClient: sireApiClientDesdeEntorno(env, opciones),
