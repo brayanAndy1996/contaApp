@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TrabajoVista } from "@contapp/shared";
 import { reiniciarSesion } from "../../lib/sesion";
 import type { OpcionesSeguimiento } from "../../lib/trabajos";
 import {
@@ -15,6 +16,7 @@ import {
   detalleDe,
   instalarFetchEnvios,
   preparacionDe,
+  trabajoEnvio,
   versionEnviable,
 } from "../../pruebas/envios";
 import { SeccionEnvio } from "./seccion-envio";
@@ -23,11 +25,13 @@ import { SeccionEnvio } from "./seccion-envio";
 // botones se ofrecen según el envío activo, el permiso y la bandera del estudio, y el historial del periodo. El servidor
 // decide todo lo demás; el detalle y el modal tienen sus propias pruebas.
 
+const seguimiento = vi.hoisted(() => ({ opciones: null as OpcionesSeguimiento | null }));
 vi.mock("../../lib/trabajos", async (original) => {
   const real = await original<typeof import("../../lib/trabajos")>();
   return {
     ...real,
     seguirTrabajos: vi.fn(async (o: OpcionesSeguimiento) => {
+      seguimiento.opciones = o;
       await new Promise<void>((resolver) => o.senal.addEventListener("abort", () => resolver(), { once: true }));
     }),
   };
@@ -72,7 +76,10 @@ function montar(
 const nombres = () => screen.queryAllByRole("button").map((b) => b.textContent);
 
 describe("SeccionEnvio (spec 032 T12)", () => {
-  beforeEach(() => reiniciarSesion());
+  beforeEach(() => {
+    seguimiento.opciones = null;
+    reiniciarSesion();
+  });
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
@@ -152,6 +159,29 @@ describe("SeccionEnvio (spec 032 T12)", () => {
     await screen.findByText(M.estados.incierto);
     await new Promise((r) => setTimeout(r, 30));
     expect(nombres()).toEqual([M.verificar]);
+  });
+
+  it("F-1 · CA-5, D-13: «Verificar» sin coincidencia deja `incierto` con `sinCoincidenciaEn` y aparece «Reenviar a SUNAT» sin recargar", async () => {
+    const SIN_VERIFICAR = envio({ estado: "incierto", numTicket: null, sinCoincidenciaEn: null });
+    const VERIFICADO = envio({ estado: "incierto", numTicket: null, sinCoincidenciaEn: "2026-12-08T15:00:00.000Z" });
+    let verificado = false;
+    instalarFetchEnvios({
+      [LISTA]: () => ({ status: 200, cuerpo: [verificado ? VERIFICADO : SIN_VERIFICAR] }),
+      [DETALLE]: () => ({ status: 200, cuerpo: verificado ? VERIFICADO : SIN_VERIFICAR }),
+      [BANDERA]: { status: 200, cuerpo: { habilitada: true } },
+      [`POST ${BASE}/${ENVIO_ID}/verificar`]: () => {
+        verificado = true;
+        return { status: 202, cuerpo: { envioId: ENVIO_ID, jobId: JOB_ID } };
+      },
+    });
+    montar();
+    await userEvent.setup().click(await screen.findByRole("button", { name: M.verificar }));
+    await vi.waitFor(() => expect(seguimiento.opciones).not.toBeNull());
+    seguimiento.opciones?.alEvento(trabajoEnvio(20, "sire.ticket.consultar", "completado") as unknown as TrabajoVista);
+
+    expect(await screen.findByText(M.sinCoincidencia)).toBeTruthy();
+    expect(await screen.findByRole("button", { name: M.reenviar })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: M.reenviar })).toHaveLength(1);
   });
 
   it("el historial lista los envíos del periodo, el más reciente primero", async () => {

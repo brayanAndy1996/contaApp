@@ -58,7 +58,7 @@ export function EstadoEnvio({
   puedeEnviar: boolean;
   /** «Reenviar» no envía nada por sí mismo: la pantalla abre el flujo de `BotonEnviar`. */
   alReenviar?: () => void;
-  /** El estado cambió respecto de la lectura anterior (no se llama en la primera lectura). */
+  /** El estado o `sinCoincidenciaEn` cambió respecto de la lectura anterior (no se llama en la primera lectura). */
   alCambiar?: (envio: EnvioDetalleDto) => void;
   /** `false`: la pantalla ya ofrece «Reenviar a SUNAT» con su propio botón (D-13) y aquí no se repite. */
   ofrecerReenvio?: boolean;
@@ -70,7 +70,8 @@ export function EstadoEnvio({
   const secuencia = useSecuencia();
   const verificandoRef = useRef(false);
   const enCursoVerificar = useRef(false);
-  const ultimoEstado = useRef<string | null>(null);
+  // Lo que decide las acciones de la pantalla (D-13): el estado y, en `incierto`, si ya se verificó sin coincidencia.
+  const ultimaFirma = useRef<string | null>(null);
   const alCambiarRef = useRef(alCambiar);
   useEffect(() => {
     alCambiarRef.current = alCambiar;
@@ -88,8 +89,9 @@ export function EstadoEnvio({
         return null;
       }
       setCarga({ tipo: "lista", envio: r.datos });
-      if (ultimoEstado.current !== null && ultimoEstado.current !== r.datos.estado) alCambiarRef.current?.(r.datos);
-      ultimoEstado.current = r.datos.estado;
+      const firma = `${r.datos.estado}|${r.datos.sinCoincidenciaEn ?? ""}`;
+      if (ultimaFirma.current !== null && ultimaFirma.current !== firma) alCambiarRef.current?.(r.datos);
+      ultimaFirma.current = firma;
       return r.datos;
     } catch {
       if (secuencia.vigente(id)) setCarga({ tipo: "error", mensaje: MENSAJES.errorGeneral });
