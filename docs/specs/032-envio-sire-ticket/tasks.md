@@ -9,7 +9,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T1 | Pruebas del puerto `SireEscritura`, mock, TUS y adaptador http con servidor TUS falso (rojo) | tester | sonnet | 041 ∥ T2–T4 | ✓ | — | [x] |
 | T2 | Pruebas de BD: `envio_sire`, único no final, confirmación de un solo uso, bandera, estado `enviado`, RLS, grants (rojo) | tester | sonnet | — ∥ T1, T3, T4 | ✓ | — | [x] |
 | T3 | Pruebas de contratos: permiso, acciones de auditoría, esquemas `shared`, catálogo de la cola (rojo) | tester | sonnet | — ∥ T1, T2, T4 | ✓ | — | [x] |
-| T4 | Pruebas del worker: enviar (R-3 incierto), consultar diferido, aceptar, preliminar, interruptor (rojo) | tester | sonnet | T3 ∥ T5 | ✓ | — | [~] |
+| T4 | Pruebas del worker: enviar (R-3 incierto), consultar diferido, aceptar, preliminar, interruptor (rojo) | tester | sonnet | T3 ∥ T5 | ✓ | — | [x] |
 | T5 | Pruebas HTTP del backend: preparar/confirmar, 409/422/403/404, doble clic, R-7, verificar (rojo) | tester | sonnet | T3 ∥ T4 | ✓ | — | [x] |
 | T6 | Pruebas de componentes: botón, modal de doble confirmación, estado por SSE, errores (rojo) | tester | sonnet | T3 ∥ T4, T5 | ✓ | — | [x] |
 | T7 | `SireEscritura`, mock, `tus.ts`, `sire-escritura.http.ts` | backend | opus | T1 ∥ T8, T9 | ✓ | — | [x] |
@@ -98,6 +98,14 @@ Reglas comunes:
 - `generar` con envío en curso da `envio_en_curso` antes que `estado_invalido`.
 - Precondiciones supuestas: aceptar con periodo `generado`; preliminar con `enviado` + envío `sin_errores`.
 - Falta probar un rol propio con `sire.enviar`.
+
+## Dudas de T4 para T10 (arquitecto antes de T10)
+- Estado de un `subiendo` cuando el puerto lanza `ErrorCredencial` o `ErrorDatos` (no 422 ni corte): D-3 solo permite `rechazado` (con lista) o `incierto` (`it.todo` en la prueba).
+- Origen de las 24 h y contador de consultas de R-6 (se usó `creado_en`).
+- El puerto no lista tickets del periodo: «Verificar» de aceptar/preliminar (P-12) nunca identifica el ticket; ampliar el puerto toca T1/T7.
+- `rechazado` y `cancelado`: ¿el trabajo termina completado (fijado) o con error?
+- Con `SIRE_ESCRITURA=off`, `consultar-ticket` termina sin cambios y el envío queda no final hasta encender.
+- Pendiente en T10: notificación al creador (CA-10), `decidirTrasError` sin reintentar `ErrorEnvioIncierto`, registro de los 4 procesadores en `iniciar.ts`, `.env.example` con `SIRE_ESCRITURA=off`.
 
 ## T13 / T16 · Rondas adversariales (adversario · opus)
 - **Contexto**: T13 caja negra (spec, plan, interfaz pública); T16 caja blanca (más la implementación). Catálogo 04 §2.3: Aislamiento, Permisos, Cola, Formatos ZIP, Cifrado (secretos).
