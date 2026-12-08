@@ -27,21 +27,22 @@ pnpm --filter "@contapp/sunat-sol..." build
 pnpm --filter @contapp/sunat-sol exec playwright install chromium
 #    ...o el Edge que ya trae Windows (no descarga nada): usa SOL_CONTRATO_CANAL="msedge" en el paso 3.
 
-# 3. Variables SOLO en esta sesión de PowerShell (no las guardes en ningún archivo, ni .env)
-$env:SOL_CONTRATO = "1"
-$env:SOL_CONTRATO_RUC = "<tu RUC>"
-$env:SOL_CONTRATO_USUARIO = "<tu usuario SOL>"
-$env:SOL_CONTRATO_CLAVE = Read-Host "Clave SOL" -MaskInput    # PowerShell 7+; en 5.1 escríbela directamente
-$env:SOL_CONTRATO_CANAL = "msedge"                            # opcional: msedge | chrome | chromium
+# 3. Datos de acceso: crea a mano packages/sunat-sol/.env.contrato (git lo ignora; no lo compartas)
+#    SOL_CONTRATO=1
+#    SOL_CONTRATO_RUC=<RUC>
+#    SOL_CONTRATO_USUARIO=<usuario SOL>
+#    SOL_CONTRATO_CLAVE=<clave SOL>
+#    SOL_CONTRATO_CANAL=msedge        # opcional: msedge | chrome | chromium
+#    (Alternativa: las mismas variables con $env: en la sesión; tienen prioridad sobre el archivo.)
 
 # 4. Correr (una sola vez)
 pnpm --filter @contapp/sunat-sol test:contrato
 
-# 5. Limpiar la sesión
-Remove-Item Env:SOL_CONTRATO, Env:SOL_CONTRATO_RUC, Env:SOL_CONTRATO_USUARIO, Env:SOL_CONTRATO_CLAVE, Env:SOL_CONTRATO_CANAL -ErrorAction SilentlyContinue
+# 5. Al terminar, borra el archivo con la clave
+Remove-Item packages\sunat-sol\.env.contrato
 ```
 
-En macOS/Linux es lo mismo con `export` en lugar de `$env:`. El canal (`SOL_CONTRATO_CANAL`) se pasa por variable de entorno, no como argumento de la línea de comandos. Esta prueba no lee ningún `.env`.
+En macOS/Linux es lo mismo con `export` en lugar de `$env:`. El canal (`SOL_CONTRATO_CANAL`) se pasa por variable de entorno, no como argumento de la línea de comandos. Esta prueba solo lee `packages/sunat-sol/.env.contrato` (ignorado por git), nunca el `.env` general.
 
 ### Qué hacer con el resultado
 
