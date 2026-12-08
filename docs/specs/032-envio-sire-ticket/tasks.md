@@ -13,7 +13,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T5 | Pruebas HTTP del backend: preparar/confirmar, 409/422/403/404, doble clic, R-7, verificar (rojo) | tester | sonnet | T3 ∥ T4 | ✓ | — | [x] |
 | T6 | Pruebas de componentes: botón, modal de doble confirmación, estado por SSE, errores (rojo) | tester | sonnet | T3 ∥ T4, T5 | ✓ | — | [x] |
 | T7 | `SireEscritura`, mock, `tus.ts`, `sire-escritura.http.ts` | backend | opus | T1 ∥ T8, T9 | ✓ | — | [x] |
-| T8 | Migración, esquema drizzle y `packages/db/src/envios/` | backend | opus | T2 ∥ T7, T9 | ✓ | — | [~] |
+| T8 | Migración, esquema drizzle y `packages/db/src/envios/` | backend | opus | T2 ∥ T7, T9 | ✓ | — | [x] |
 | T9 | `shared`, permiso, auditoría y catálogo de la cola | backend | sonnet | T3 ∥ T7, T8 | ✓ | — | [x] |
 | T9b | Ajustar pruebas rojas según D-8 a D-21 (lista en `plan.md`, «Pruebas rojas que cambian») | tester | sonnet | T4–T9 | ✓ | — | [ ] |
 | T10 | Worker: procesadores y `SIRE_ESCRITURA` | backend | opus | T4, T7, T8, T9, T9b ∥ T11, T12 | ✓ | — | [ ] |
@@ -86,6 +86,13 @@ Reglas comunes:
 - **Contexto**: `plan.md` D-8 a D-21 y «Pruebas rojas que cambian»; solo los archivos de esa lista y lo que importan.
 - **Hacer**: los cambios y casos nuevos de esa lista; nada de producción. No toca `packages/db` (T8).
 - **Hecho cuando**: los casos nuevos fallan por lo que falta (puerto, `rutaReporteEnvio`, endpoint, prop `reenvio`); los ya verdes de `sunat` y `storage` siguen verdes salvo las listas cerradas de prefijos. Commit `test(032): pruebas tras las decisiones de la oleada 2`.
+
+## Desvíos de T8 (revisar en T13/T23)
+- `tenant`: nueva política `auth_escritura_sire` FOR UPDATE y UPDATE de columna `escritura_sire` para `contapp_auth`; `contapp_platform` pasa de UPDATE de tabla a UPDATE de sus 5 columnas. Ajustadas `auth.spec.ts`, `catalogo.spec.ts`, `ronda2.adv.spec.ts`.
+- Trigger de solo inserción de `envio_sire_error` en `interno` (SECURITY INVOKER, tope 200).
+- D-17 aplicado también en la BD; las tres operaciones ligadas a versión vigente y SHA-256.
+- `enviado` solo con reemplazo (cambia si el usuario confirma U-5).
+- Pendiente T11: typecheck del backend con `enviado` en `EstadoPeriodo` (`compras.service.ts:64`, `escritura.ts:49`, `importar-propuesta.service.ts:72`).
 
 ## T13 / T16 · Rondas adversariales (adversario · opus)
 - **Contexto**: T13 caja negra (spec, plan, interfaz pública); T16 caja blanca (más la implementación). Catálogo 04 §2.3: Aislamiento, Permisos, Cola, Formatos ZIP, Cifrado (secretos).
