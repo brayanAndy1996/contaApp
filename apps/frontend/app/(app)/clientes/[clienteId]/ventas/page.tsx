@@ -55,6 +55,7 @@ import {
 } from "../../../../../lib/acceso";
 import { obtenerCliente, type ClienteDto } from "../../../../../lib/clientes";
 import { MENSAJES_DATOS_SUNAT } from "../../../../../lib/datos-sunat";
+import { PERMISO_ENVIAR_SIRE } from "../../../../../lib/envios";
 import {
   MENSAJES_COMPRAS,
   PERMISO_APROBAR_GENERAR,
@@ -128,6 +129,8 @@ function Ventas() {
     descargar: boolean;
     clasificar: boolean;
     aprobarGenerar: boolean;
+    /** `sire.enviar` (spec 032). */
+    enviar: boolean;
   } | null>(null);
   const [cliente, setCliente] = useState<ClienteDto | null>(null);
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
@@ -199,6 +202,7 @@ function Ventas() {
           descargar: false,
           clasificar: false,
           aprobarGenerar: false,
+          enviar: false,
         });
         return;
       }
@@ -208,6 +212,7 @@ function Ventas() {
         descargar: tiene(yo, "sire.descargar"),
         clasificar: tiene(yo, "sire.clasificar"),
         aprobarGenerar: tiene(yo, PERMISO_APROBAR_GENERAR),
+        enviar: tiene(yo, PERMISO_ENVIAR_SIRE),
       });
       if (!ver) {
         setErrorGeneral(MENSAJES.sinPermiso);
@@ -222,6 +227,7 @@ function Ventas() {
           descargar: false,
           clasificar: false,
           aprobarGenerar: false,
+          enviar: false,
         });
         setErrorGeneral(MENSAJES.errorGeneral);
       }
@@ -698,6 +704,12 @@ function Ventas() {
           libro="ventas"
           puedeVer={permisos.ver}
           puedeGenerar={permisos.aprobarGenerar && !archivado}
+          puedeEnviar={permisos.enviar && !archivado}
+          alEnvioCambiado={() =>
+            void Promise.all([cargarGrilla(), cargarResumen()]).catch(() =>
+              setErrorGeneral(MENSAJES.errorGeneral),
+            )
+          }
           recarga={resumen}
           bloqueo={bloqueo}
           alUbicarFila={ubicarFila}

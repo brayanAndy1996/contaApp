@@ -20,6 +20,7 @@ import { MENSAJES } from "../../lib/acceso";
 import { useSecuencia } from "../../lib/secuencia";
 import { Alert, Button, anilloFoco, enlace } from "../ui";
 import { seguirTrabajos } from "../../lib/trabajos";
+import { SeccionEnvio } from "../envios/seccion-envio";
 import { PrevioArchivo } from "./previo-archivo";
 import { VersionesArchivo } from "./versiones-archivo";
 
@@ -28,6 +29,8 @@ import { VersionesArchivo } from "./versiones-archivo";
 // «Generar» (solo con `sire.aprobar_generar`) envía el estado y la huella del previo VISTO (P-2) y sigue el
 // trabajo; ante 409, 422 o un trabajo en error se vuelve a pedir el previo (P-10). Ver el previo y descargar
 // piden `clientes.ver` (P-4). Ocultar el botón es comodidad: el backend vuelve a validar (RNF-007).
+// Spec 032 (T12): debajo de las versiones va «Envío a SUNAT» (`SeccionEnvio`): estado del envío activo, historial y los
+// botones de enviar, reenviar, aceptar y registrar preliminar (solo con `sire.enviar` y la escritura del estudio encendida).
 
 /** Bajo este ancho (el `lg` de Tailwind) el panel cubriría la grilla: al ubicar una fila se cierra. */
 const ANCHO_ANGOSTO = "(max-width: 1023px)";
@@ -76,6 +79,8 @@ export function PanelGenerar({
   alExcluir,
   alRestaurar,
   alPrevio,
+  puedeEnviar = false,
+  alEnvioCambiado,
   bloqueo = null,
   destino,
 }: {
@@ -98,6 +103,10 @@ export function PanelGenerar({
   alRestaurar?: (excluida: ExcluidaPrevioDto) => void;
   /** Cada vez que llega un previo: la página de ventas sabe así qué filas son excluibles. */
   alPrevio?: (previo: PrevioArchivoDto) => void;
+  /** Spec 032: `sire.enviar` (y cliente no archivado). Sin él se ve el estado del envío, pero ninguna acción. */
+  puedeEnviar?: boolean;
+  /** Spec 032: un envío nació o cambió de estado; la página recarga el resumen y el estado del periodo (puede quedar `enviado`). */
+  alEnvioCambiado?: () => void;
   /** Motivo del bloqueo de las escrituras de ventas (`generado`, o `revisado` sin `sire.aprobar_generar`). */
   bloqueo?: string | null;
   /**
@@ -234,7 +243,7 @@ export function PanelGenerar({
   async function generar() {
     if (!previo || enviando) return;
     const estadoVisto = previo.estado.estado;
-    if (estadoVisto === "generado") return;
+    if (estadoVisto === "generado" || estadoVisto === "enviado") return;
     setEnviando(true);
     setAviso(null);
     setError(null);
@@ -261,12 +270,17 @@ export function PanelGenerar({
   const ubicarPanel = (nodo: ReactElement) =>
     destino ? createPortal(nodo, destino) : nodo;
 
+  // La versión vigente (la mayor) que el envío a SUNAT usa; sin versiones, `null`.
+  const mayor = versiones.reduce<VersionArchivoDto | null>((m, v) => (m === null || v.version > m.version ? v : m), null);
+  const vigente = mayor === null ? null : { id: mayor.id, provisional: mayor.provisional, sha256Zip: mayor.sha256Zip };
+
   const activo = trabajo !== null && ACTIVO.has(trabajo.estado);
   const esperando = trabajoId !== null && trabajo === null;
   const puedePulsar =
     previo !== null &&
     previo.generable &&
     previo.estado.estado !== "generado" &&
+    previo.estado.estado !== "enviado" &&
     carga !== "cargando" &&
     !enviando &&
     !activo &&
@@ -365,6 +379,21 @@ export function PanelGenerar({
                 libro={libro}
                 versiones={versiones}
                 reabiertoTrasUltima={previo.reabiertoTrasUltima}
+              />
+
+              <SeccionEnvio
+                clienteId={clienteId}
+                periodo={periodo}
+                libro={libro}
+                puedeEnviar={puedeEnviar}
+                estadoPeriodo={previo.estado.estado}
+                version={vigente}
+                sinCambios={previo.resumen.modificadas === 0 && previo.resumen.excluidas === 0 && previo.resumen.agregadas === 0}
+                recarga={recarga}
+                alCambio={() => {
+                  void cargar();
+                  alEnvioCambiado?.();
+                }}
               />
             </>
           )}

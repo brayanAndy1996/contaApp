@@ -183,6 +183,7 @@ export const MENSAJES_VENTAS = {
   // Spec 012b: estado del periodo de ventas (P-1, P-9), excluir y restaurar (P-8, D12) y errores de escritura.
   soloLectura: {
     generado: "El periodo ya está generado: reábrelo para modificar las ventas.",
+    enviado: "El periodo ya se envió a SUNAT: reábrelo para modificar las ventas.",
     revisadoSinAprobar:
       "El periodo está revisado: solo quien puede aprobar y generar modifica las ventas.",
   },
@@ -190,6 +191,7 @@ export const MENSAJES_VENTAS = {
     abierto: "Abierto",
     revisado: "Revisado",
     generado: "Generado",
+    enviado: "Enviado a SUNAT",
   },
   excluidas: (n: number) =>
     n === 1 ? "1 venta excluida del archivo." : `${n} ventas excluidas del archivo.`,
@@ -215,6 +217,9 @@ export const MENSAJES_VENTAS = {
       "El periodo está revisado: solo quien puede aprobar y generar lo modifica.",
     cliente_archivado: "El cliente está archivado y es de solo lectura.",
     estado_invalido: "El estado del periodo cambió. Se recargó la pantalla.",
+    requiere_confirmacion_enviado:
+      "SUNAT ya tiene esa versión: confirma el aviso para reabrir el periodo.",
+    envio_en_curso: "Hay un envío a SUNAT en curso de este periodo: espera a que termine.",
     no_excluible:
       "Esta venta no se puede excluir: solo las ventas del SIRE con un error que bloquea la generación.",
     ya_excluida: "La venta ya está excluida.",
@@ -587,10 +592,11 @@ export async function editarDatosSunatVenta(
  * están (P-1, P-9): `generado` bloquea a todos; `revisado` solo a quien no tiene `sire.aprobar_generar`.
  */
 export function bloqueoPorEstado(
-  estado: "abierto" | "revisado" | "generado",
+  estado: "abierto" | "revisado" | "generado" | "enviado",
   aprobarGenerar: boolean,
 ): string | null {
   if (estado === "generado") return MENSAJES_VENTAS.soloLectura.generado;
+  if (estado === "enviado") return MENSAJES_VENTAS.soloLectura.enviado;
   if (estado === "revisado" && !aprobarGenerar) {
     return MENSAJES_VENTAS.soloLectura.revisadoSinAprobar;
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Autor as AutorDto, EstadoPeriodoRespuesta } from "@contapp/shared";
+import type { Autor as AutorDto, EstadoPeriodoRespuesta, ReabrirPeriodo } from "@contapp/shared";
 import { fechaCorta } from "../../lib/acceso";
 import {
   MENSAJES_COMPRAS as M,
@@ -19,8 +19,9 @@ import { ConfirmarAccion } from "../ventas/confirmar-accion";
 // Estado del periodo (spec 015, D-13; RF-071, 014 D-9, DU-23; CA-13). Insignia `abierto` / `revisado` /
 // `generado`; «Marcar como revisado» (`sire.clasificar`) y «Reabrir» (`sire.aprobar_generar`) piden
 // confirmación. Reabrir envía `{ estadoVisto }` con el estado que la pantalla mostraba: si el periodo ya cambió,
-// el servidor responde 409 `estado_invalido` y la pantalla recarga el estado. Ocultar botones es comodidad: el
-// backend vuelve a validar (RNF-007).
+// el servidor responde 409 `estado_invalido` y la pantalla recarga el estado. Con el periodo `enviado` (spec 032,
+// U-3) la confirmación avisa «SUNAT ya tiene esa versión» y el cuerpo suma `confirmarEnviado: true` con
+// `estadoVisto: "enviado"`. Ocultar botones es comodidad: el backend vuelve a validar (RNF-007).
 
 export const TEXTOS_ESTADO = {
   titulo: "Estado del periodo",
@@ -32,6 +33,7 @@ const TONO_ESTADO: Record<EstadoPeriodoCompras, "info" | "aviso" | "ok"> = {
   abierto: "info",
   revisado: "aviso",
   generado: "ok",
+  enviado: "ok",
 };
 
 /**
@@ -46,6 +48,7 @@ export function calcularSoloLectura(o: {
   if (o.archivado) return M.soloLectura.clienteArchivado;
   if (!o.permisos.clasificar) return M.soloLectura.sinPermiso;
   if (o.estado === "generado") return M.soloLectura.generado;
+  if (o.estado === "enviado") return M.soloLectura.enviado;
   if (o.estado === "revisado" && !o.permisos.aprobarGenerar) {
     return M.soloLectura.revisadoSinAprobar;
   }
@@ -55,7 +58,7 @@ export function calcularSoloLectura(o: {
 /** Acción que espera confirmación; `reabrir` recuerda el estado que la persona vio al pulsar (DU-23). */
 type Pendiente =
   | { tipo: "revisar" }
-  | { tipo: "reabrir"; estadoVisto: "revisado" | "generado" };
+  | { tipo: "reabrir"; estadoVisto: "revisado" | "generado" | "enviado" };
 
 /** Las dos llamadas del estado del periodo: compras por defecto; ventas (012b) pasa las suyas. */
 export interface AccionesEstadoPeriodo {
@@ -66,7 +69,7 @@ export interface AccionesEstadoPeriodo {
   reabrir: (
     clienteId: string,
     periodo: string,
-    datos: { estadoVisto: "revisado" | "generado" },
+    datos: ReabrirPeriodo,
   ) => Promise<ResultadoCompras<EstadoPeriodoRespuesta>>;
 }
 
@@ -116,9 +119,11 @@ export function EstadoPeriodo({
       ? ""
       : pendiente.tipo === "revisar"
         ? M.confirmarRevisado
-        : pendiente.estadoVisto === "generado"
-          ? `${M.confirmarReabrir("generado")} ${TEXTOS_ESTADO.avisoReproceso}`
-          : M.confirmarReabrir("revisado");
+        : pendiente.estadoVisto === "enviado"
+          ? `${M.avisoReabrirEnviado} ${M.confirmarReabrir("enviado")}`
+          : pendiente.estadoVisto === "generado"
+            ? `${M.confirmarReabrir("generado")} ${TEXTOS_ESTADO.avisoReproceso}`
+            : M.confirmarReabrir("revisado");
 
   async function ejecutar() {
     const accion = pendiente;
@@ -130,9 +135,13 @@ export function EstadoPeriodo({
       const r =
         accion.tipo === "revisar"
           ? await acciones.revisar(clienteId, periodo)
-          : await acciones.reabrir(clienteId, periodo, {
-              estadoVisto: accion.estadoVisto,
-            });
+          : await acciones.reabrir(
+              clienteId,
+              periodo,
+              accion.estadoVisto === "enviado"
+                ? { estadoVisto: "enviado", confirmarEnviado: true }
+                : { estadoVisto: accion.estadoVisto },
+            );
       setPendiente(null);
       if (r.ok) {
         setAviso(

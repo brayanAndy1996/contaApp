@@ -153,6 +153,16 @@ const ACCIONES: Record<AccionAuditoria, string> = {
   "plataforma.plan_editado": "Plan editado por la plataforma",
   // Spec 044: «Importar propuesta» de compras con el archivo real del SIRE.
   "compras.propuesta_importada": "Importó la propuesta de compras",
+  // Spec 032: envío a SUNAT y seguimiento del ticket.
+  "envio.preparado": "Preparó un envío a SUNAT",
+  "envio.confirmado": "Confirmó un envío a SUNAT",
+  "envio.ticket_recibido": "SUNAT recibió el archivo y dio un ticket",
+  "envio.finalizado": "Terminó el seguimiento de un envío a SUNAT",
+  "envio.incierto": "Un envío a SUNAT quedó incierto",
+  "envio.verificado": "Verificó un envío a SUNAT",
+  "envio.propuesta_aceptada": "Aceptó la propuesta en SUNAT",
+  "envio.preliminar_registrado": "Registró el preliminar en SUNAT",
+  "plataforma.escritura_cambiada": "Cambió el envío a SUNAT de un estudio",
 };
 
 /** Spec 025 (D-5): una regla creada al activar una candidata del historial no se lee como «Recordó una regla». */

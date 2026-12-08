@@ -43,7 +43,7 @@ import Roles from "./page";
 // - Formulario (role=form, nombre "Datos del rol"): textbox "Nombre" (maxLength 40), select "Alcance"
 //   (opciones `global` y `asignado`), select "Partir de" (opción vacía + roles de sistema y propios por
 //   etiqueta/nombre) y una casilla por permiso ofrecido cuyo nombre accesible es el código del permiso
-//   (23, sin `plan.gestionar`: CA-2). Botones "Guardar" y "Cancelar".
+//   (24 desde 032, sin `plan.gestionar`: CA-2). Botones "Guardar" y "Cancelar".
 // - Partir de un rol de sistema o propio copia alcance y permisos en el formulario (editable). El cuerpo
 //   de POST /api/roles lleva siempre `{nombre, alcance, permisos}`; `baseRolId` solo si la base es un
 //   rol propio. Un rol de sistema no tiene id: nunca va como `baseRolId`.
@@ -106,13 +106,13 @@ describe("/usuarios/roles · formulario", () => {
     vi.restoreAllMocks();
   });
 
-  it("crear: ofrece 23 casillas (sin plan.gestionar), nombre de máximo 40 y alcance global/asignado", async () => {
+  it("crear: ofrece 24 casillas (sin plan.gestionar), nombre de máximo 40 y alcance global/asignado", async () => {
     montar();
     const user = userEvent.setup();
     const form = await abrirCrear(user);
     const casillas = within(form).getAllByRole("checkbox");
-    expect(casillas).toHaveLength(23);
-    expect(PERMISOS_OFRECIDOS).toHaveLength(23);
+    expect(casillas).toHaveLength(24);
+    expect(PERMISOS_OFRECIDOS).toHaveLength(24);
     for (const permiso of PERMISOS_OFRECIDOS)
       expect(casilla(permiso).checked, permiso).toBe(false);
     expect(

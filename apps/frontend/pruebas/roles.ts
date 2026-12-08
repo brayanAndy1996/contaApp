@@ -46,6 +46,7 @@ export const PERMISOS_OFRECIDOS = [
   "sire.descargar",
   "sire.clasificar",
   "sire.aprobar_generar",
+  "sire.enviar",
   "ajustes.crear",
   "ajustes.generar",
   "buzon.ver",

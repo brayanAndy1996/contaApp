@@ -115,6 +115,8 @@ export const MENSAJES_COMPRAS = {
     revisadoSinAprobar:
       "El periodo está revisado: solo quien puede aprobar y generar lo modifica.",
     generado: "El periodo ya está generado: reábrelo para modificarlo.",
+    // Spec 032 (P-10): SUNAT ya tiene esa versión; nadie modifica hasta reabrir con confirmación.
+    enviado: "El periodo ya se envió a SUNAT: reábrelo para modificarlo.",
   },
 
   // Estado del periodo (D-13, D-14).
@@ -122,13 +124,17 @@ export const MENSAJES_COMPRAS = {
     abierto: "Abierto",
     revisado: "Revisado",
     generado: "Generado",
+    enviado: "Enviado a SUNAT",
   } satisfies Record<EstadoPeriodoCompras, string>,
   marcarRevisado: "Marcar como revisado",
   confirmarRevisado:
     "¿Marcar el periodo como revisado? Solo quien puede aprobar y generar podrá modificarlo después.",
   reabrir: "Reabrir",
-  confirmarReabrir: (estado: "revisado" | "generado") =>
-    `¿Reabrir el periodo ${estado === "generado" ? "generado" : "revisado"}? Volverá a quedar abierto para modificarlo.`,
+  confirmarReabrir: (estado: "revisado" | "generado" | "enviado") =>
+    `¿Reabrir el periodo ${estado === "enviado" ? "enviado" : estado === "generado" ? "generado" : "revisado"}? Volverá a quedar abierto para modificarlo.`,
+  // Spec 032 (U-3): reabrir un periodo `enviado` exige confirmar este aviso; el cuerpo lleva `confirmarEnviado: true`.
+  avisoReabrirEnviado:
+    "SUNAT ya tiene esa versión. Reabrir el periodo no cambia lo que SUNAT recibió: para corregirlo tendrás que generar y enviar de nuevo.",
   periodoRevisado: "Periodo marcado como revisado.",
   periodoReabierto: "Periodo reabierto.",
   estadoPorAutor: (fecha: string) => `Marcado el ${fecha} por`,
@@ -407,6 +413,9 @@ export const MENSAJES_COMPRAS = {
     requiere_dato: "La sugerencia necesita un dato adicional.",
     requiere_confirmacion: "La sugerencia pide confirmación.",
     estado_invalido: "El estado del periodo cambió. Se recargó la pantalla.",
+    requiere_confirmacion_enviado:
+      "SUNAT ya tiene esa versión: confirma el aviso para reabrir el periodo.",
+    envio_en_curso: "Hay un envío a SUNAT en curso de este periodo: espera a que termine.",
     solicitud_invalida: "Revisa los datos: la solicitud no es válida.",
     resumen_fuera_de_rango:
       "No se pudo calcular el resumen: hay montos fuera de rango.",
@@ -459,6 +468,8 @@ export interface PermisosCompras {
   aprobarGenerar: boolean;
   /** `reglas.gestionar` (spec 021): sin él no se ofrece «Recordar». Solo oculta; el backend valida. */
   gestionarReglas?: boolean;
+  /** `sire.enviar` (spec 032): sin él no hay botones de envío a SUNAT. Solo oculta; el backend valida. */
+  enviar?: boolean;
 }
 
 /**
@@ -1064,6 +1075,7 @@ export function bloqueoImportacionCompras(
   aprobarGenerar: boolean,
 ): string | null {
   if (estado === "generado") return MENSAJES_COMPRAS.soloLectura.generado;
+  if (estado === "enviado") return MENSAJES_COMPRAS.soloLectura.enviado;
   if (estado === "revisado" && !aprobarGenerar) {
     return MENSAJES_COMPRAS.soloLectura.revisadoSinAprobar;
   }

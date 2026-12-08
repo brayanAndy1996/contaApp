@@ -131,6 +131,7 @@ export const MENSAJES_PRORRATA = {
     abierto: "Periodo de compras abierto",
     revisado: "Periodo de compras revisado",
     generado: "Periodo de compras generado",
+    enviado: "Periodo de compras enviado a SUNAT",
   },
   notaEstimado: "Estimado: no incluye saldo a favor anterior, percepciones ni retenciones",
   avisosIgv: { ventas_usd_sin_tipo_cambio: "Hay ventas en USD sin tipo de cambio; no se incluyeron" },
