@@ -722,6 +722,13 @@
       "when": 1796744898303,
       "tag": "0102_envio_sire",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796747732437,
+      "tag": "0103_envio_sire_aceptar_enviado",
+      "breakpoints": true
     }
   ]
 }
