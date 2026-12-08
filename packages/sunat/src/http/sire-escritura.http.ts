@@ -8,6 +8,7 @@ import { z } from "zod";
 import { ErrorCredencial, ErrorDatos, ErrorDatosSire, ErrorEnvioIncierto, ErrorEnvioRechazado, ErrorPortalSire } from "../errores.js";
 import type {
   ArchivoReporteSire,
+  BusquedaTicketSire,
   EstadoTicketSire,
   LibroSire,
   SireEscritura,
@@ -140,9 +141,12 @@ export class HttpSireEscritura implements SireEscritura {
     return estadoDe(await this.registroDelTicket(token, s.periodo, s.numTicket));
   }
 
-  async buscarTicketPorArchivo(token: TokenSire, s: { periodo: string; nomArchivoImportacion: string }): Promise<TicketSire | null> {
+  async buscarTicketPorArchivo(token: TokenSire, s: BusquedaTicketSire): Promise<TicketSire | null> {
     validarPeriodo(s.periodo);
     if (!nombrePlano(s.nomArchivoImportacion)) throw new ErrorDatos();
+    const excluidos = ticketsExcluidos(s.excluirTickets);
+    // D-8: el nombre oficial se repite entre envíos del mismo periodo y libro; se revisan TODAS las páginas aunque ya haya una.
+    const coincidencias = new Set<string>();
     for (let pagina = 1; pagina <= MAX_PAGINAS_BUSQUEDA; pagina++) {
       const cuerpo = await this.consultar(token, {
         perIni: s.periodo,
@@ -156,11 +160,11 @@ export class HttpSireEscritura implements SireEscritura {
         const r = conNombreImportacion.safeParse(reg);
         if (r.success && r.data.nomArchivoImportacion === s.nomArchivoImportacion) {
           if (!GRAMATICA_TICKET.test(r.data.numTicket)) throw new ErrorPortalSire("respuesta_inesperada");
-          return { numTicket: r.data.numTicket };
+          if (!excluidos.has(r.data.numTicket)) coincidencias.add(r.data.numTicket);
         }
       }
       const total = c.data.paginacion?.totalRegistros;
-      if (total === undefined || pagina * POR_PAGINA >= total || c.data.registros.length === 0) return null;
+      if (total === undefined || pagina * POR_PAGINA >= total || c.data.registros.length === 0) return unicaCoincidencia(coincidencias);
     }
     // Sin revisar todo no se puede afirmar que no llegó (un `null` permitiría reenviar).
     throw new ErrorPortalSire("respuesta_inesperada");
@@ -334,4 +338,18 @@ function ticketDeCuerpo(bytes: Uint8Array): string | null {
   }
   if (typeof cuerpo !== "object" || cuerpo === null) return null;
   return ticketValido((cuerpo as { numTicket?: unknown }).numTicket);
+}
+
+/** `excluirTickets` opcional (D-8): arreglo de textos; otra cosa es un error de entrada (sin petición). */
+function ticketsExcluidos(v: unknown): ReadonlySet<string> {
+  if (v === undefined) return new Set();
+  if (!Array.isArray(v) || v.some((x) => typeof x !== "string")) throw new ErrorDatos();
+  return new Set(v as string[]);
+}
+
+/** D-8: 0 → `null`; 1 → ese ticket; ≥ 2 → ambiguo (`ErrorPortalSire`, no se afirma nada). */
+function unicaCoincidencia(coincidencias: ReadonlySet<string>): TicketSire | null {
+  if (coincidencias.size > 1) throw new ErrorPortalSire("respuesta_inesperada");
+  const [numTicket] = coincidencias;
+  return numTicket === undefined ? null : { numTicket };
 }

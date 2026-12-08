@@ -316,6 +316,14 @@ export type EstadoTicketSire =
   | { estado: "sin_errores" }
   | { estado: "desconocido" };
 
+/** Búsqueda del ticket de un envío por su nombre oficial (D-8). */
+export interface BusquedaTicketSire {
+  periodo: string;
+  nomArchivoImportacion: string;
+  /** Tickets ya conocidos que no cuentan como coincidencia (opcional; sin él, ninguno se descarta). */
+  excluirTickets?: readonly string[];
+}
+
 /**
  * Puerto de ESCRITURA al SIRE (spec 032), separado de `SireApiClient` para que la lectura nunca escriba. Solo el worker lo
  * usa. No reintenta nada por su cuenta (R-3) ni conserva el token. Errores: `ErrorDatos` (entrada inválida, sin petición),
@@ -330,8 +338,12 @@ export interface SireEscritura {
   /** `{ requiereNoDomiciliados: true }` si SUNAT pide completar no domiciliados antes (CA-9). */
   registrarPreliminar(token: TokenSire, s: SolicitudOperacionSire): Promise<TicketSire | { requiereNoDomiciliados: true }>;
   consultarTicket(token: TokenSire, s: { periodo: string; numTicket: string }): Promise<EstadoTicketSire>;
-  /** «Verificar» un envío incierto: el ticket del periodo cuyo `nomArchivoImportacion` es IGUAL, o `null`. */
-  buscarTicketPorArchivo(token: TokenSire, s: { periodo: string; nomArchivoImportacion: string }): Promise<TicketSire | null>;
+  /**
+   * «Verificar» un envío incierto: revisa TODAS las páginas de tickets del periodo, descarta `excluirTickets` (los ya conocidos
+   * del mismo cliente, periodo y libro; D-8) y entre los de `nomArchivoImportacion` IGUAL: 0 → `null`, 1 → ese ticket,
+   * ≥ 2 → `ErrorPortalSire("respuesta_inesperada")` (ambiguo: no se afirma nada). `excluirTickets` no viaja a SUNAT.
+   */
+  buscarTicketPorArchivo(token: TokenSire, s: BusquedaTicketSire): Promise<TicketSire | null>;
   descargarReporte(
     token: TokenSire,
     s: { periodo: string; numTicket: string; reporte: ArchivoReporteSire },

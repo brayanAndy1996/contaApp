@@ -1,7 +1,8 @@
 import { zipSync } from "fflate";
-import { ErrorCredencial, ErrorDatos, ErrorEnvioIncierto, ErrorTransitorio, ErrorTransitorioSire } from "../errores.js";
+import { ErrorCredencial, ErrorDatos, ErrorEnvioIncierto, ErrorPortalSire, ErrorTransitorio, ErrorTransitorioSire } from "../errores.js";
 import type {
   ArchivoReporteSire,
+  BusquedaTicketSire,
   EstadoTicketSire,
   LibroSire,
   SireEscritura,
@@ -169,20 +170,26 @@ export class MockSireEscritura implements SireEscritura {
     });
   }
 
-  buscarTicketPorArchivo(token: TokenSire, s: { periodo: string; nomArchivoImportacion: string }): Promise<TicketSire | null> {
+  buscarTicketPorArchivo(token: TokenSire, s: BusquedaTicketSire): Promise<TicketSire | null> {
     return this.ejecutar(() => {
       this.contar(undefined);
       validarPeriodo(s?.periodo);
       if (!nombrePlano(s.nomArchivoImportacion)) throw new ErrorDatos();
+      const ex = s.excluirTickets;
+      if (ex !== undefined && (!Array.isArray(ex) || ex.some((x) => typeof x !== "string"))) throw new ErrorDatos();
       validarToken(token);
       this.fallaComun();
-      for (let i = this.recibidos.length - 1; i >= 0; i--) {
-        const r = this.recibidos[i]!;
+      // D-8: todos los recibidos con ese nombre y periodo, sin los excluidos: 0 → null, 1 → ese, ≥ 2 → ambiguo.
+      const excluidos = new Set(ex ?? []);
+      const coincidencias = new Set<string>();
+      for (const r of this.recibidos) {
         if (r.operacion === "reemplazar" && r.periodo === s.periodo && r.nombreArchivo === s.nomArchivoImportacion && r.numTicket !== null) {
-          return { numTicket: r.numTicket };
+          if (!excluidos.has(r.numTicket)) coincidencias.add(r.numTicket);
         }
       }
-      return null;
+      if (coincidencias.size > 1) throw new ErrorPortalSire("respuesta_inesperada");
+      const [numTicket] = coincidencias;
+      return numTicket === undefined ? null : { numTicket };
     });
   }
 
