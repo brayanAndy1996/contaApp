@@ -69,3 +69,7 @@ export const envioDetalleSchema = envioVistaSchema.extend({
   hayReporte: z.boolean(),
 });
 export type EnvioDetalleDto = z.infer<typeof envioDetalleSchema>;
+
+/** D-11: `GET /acceso/escritura-sire` (bandera de escritura del estudio activo). Estricto: no viaja nada más. */
+export const escrituraSireVistaSchema = z.object({ habilitada: z.boolean() }).strict();
+export type EscrituraSireVistaDto = z.infer<typeof escrituraSireVistaSchema>;

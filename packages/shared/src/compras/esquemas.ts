@@ -178,6 +178,11 @@ export type EstadoPeriodoRespuesta = z.infer<typeof estadoPeriodoRespuestaSchema
 /**
  * DU-23: cuerpo de `POST …/estado/reabrir`. `estadoVisto` es el estado que vio quien lo pide; el servicio reabre solo si el
  * periodo sigue en ESE estado (compare-and-set). No admite `abierto`: no hay nada que reabrir.
+ * 032 (U-3): `enviado` (SUNAT ya tiene esa versión) se reabre solo con `confirmarEnviado: true` (opcional; solo el literal
+ * `true`); sin él el backend responde 409 `requiere_confirmacion_enviado`.
  */
-export const reabrirPeriodoSchema = z.object({ estadoVisto: z.enum(["revisado", "generado"]) });
+export const reabrirPeriodoSchema = z.object({
+  estadoVisto: z.enum(["revisado", "generado", "enviado"]),
+  confirmarEnviado: z.literal(true).optional(),
+});
 export type ReabrirPeriodo = z.infer<typeof reabrirPeriodoSchema>;
