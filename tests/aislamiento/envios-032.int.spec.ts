@@ -84,7 +84,7 @@ async function listoX(libro: Libro = "compras", periodo = "202610"): Promise<Lis
 
 const preparar = (
   l: Listo,
-  o: { db?: ContappDb; tenant?: string; user?: string | undefined; archivo?: string | null } = {},
+  o: { db?: ContappDb; tenant?: string; user?: string | undefined; archivo?: string | null; operacion?: "reemplazar" | "aceptar" | "preliminar" } = {},
 ): Promise<Resultado> =>
   correr(
     o.db ?? backend,
@@ -93,11 +93,11 @@ const preparar = (
       userId?: string;
     },
     SQL.preparar,
-    [l.c.id, l.archivo.periodo, l.archivo.libro, "reemplazar", o.archivo === undefined ? l.archivo.id : o.archivo],
+    [l.c.id, l.archivo.periodo, l.archivo.libro, o.operacion ?? "reemplazar", o.archivo === undefined ? l.archivo.id : o.archivo],
   );
 
-async function confirmable(l: Listo, o: { tenant?: string; user?: string } = {}): Promise<string> {
-  const r = await preparar(l, { tenant: o.tenant ?? X, user: o.user ?? ux });
+async function confirmable(l: Listo, o: { tenant?: string; user?: string; operacion?: "reemplazar" | "aceptar" | "preliminar" } = {}): Promise<string> {
+  const r = await preparar(l, { tenant: o.tenant ?? X, user: o.user ?? ux, ...(o.operacion === undefined ? {} : { operacion: o.operacion }) });
   expect(veredicto(r), "preparar debe salir bien (control)").toBe("ok");
   return (r as { ok: true; rows: { id: string }[] }).rows[0].id;
 }
@@ -616,6 +616,78 @@ describe("0102 · preparar: la confirmacion de la primera confirmacion (R-1, R-5
     expect(veredicto(await preparar(l))).toBe("ok");
   });
 
+  // U-1 (D-17): con el periodo `enviado` solo se puede registrar el preliminar; reemplazar y aceptar piden `generado`.
+  describe("U-1 · periodo `enviado` (SUNAT ya tiene esa version)", () => {
+    it.each(["reemplazar", "aceptar"] as const)("`%s` con el periodo `enviado` -> CA409 periodo_no_generado (para enviar otra vez se reabre y se regenera)", async (operacion) => {
+      const l = await listoX();
+      await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "sin_errores", numTicket: TICKET });
+      await ec.periodoDe("compras", X, l.c, l.archivo.periodo, "enviado" as never, ux);
+      expect(veredicto(await preparar(l, { operacion }))).toBe("CA409:periodo_no_generado");
+    });
+
+    it("`preliminar` con el periodo `enviado` y el ultimo reemplazo `sin_errores` de la version vigente si se puede preparar (D-17)", async () => {
+      const l = await listoX();
+      await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "sin_errores", numTicket: TICKET });
+      await ec.periodoDe("compras", X, l.c, l.archivo.periodo, "enviado" as never, ux);
+      expect(veredicto(await preparar(l, { operacion: "preliminar" }))).toBe("ok");
+    });
+
+    it.each(["abierto", "revisado"] as const)("`preliminar` con el periodo %s -> CA409 periodo_no_generado", async (estado) => {
+      const l = await listoX();
+      await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "sin_errores", numTicket: TICKET });
+      await ec.periodoDe("compras", X, l.c, l.archivo.periodo, estado as never, estado === "abierto" ? null : ux);
+      expect(veredicto(await preparar(l, { operacion: "preliminar" }))).toBe("CA409:periodo_no_generado");
+    });
+  });
+
+  // U-2: `requiere_no_domiciliados` es final y el contador lo resuelve en el portal; luego repite SOLO «Registrar preliminar».
+  describe("U-2 · repetir «Registrar preliminar» tras `requiere_no_domiciliados`", () => {
+    it.each(["generado", "enviado"] as const)(
+      "con el periodo %s: preparar y confirmar otro preliminar crean un `pendiente` nuevo; el final anterior queda como estaba",
+      async (periodo) => {
+        const l = await listoX();
+        await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "sin_errores", numTicket: TICKET });
+        if (periodo === "enviado") await ec.periodoDe("compras", X, l.c, l.archivo.periodo, "enviado" as never, ux);
+        const previo = await ec.envio(X, l.c, ux, { operacion: "preliminar", archivoId: l.archivo.id, estado: "requiere_no_domiciliados" });
+
+        const cid = await confirmable(l, { operacion: "preliminar" });
+        const r = await confirmarOk(cid, l);
+        expect(veredicto(r)).toBe("ok");
+        const nuevo = (r as { ok: true; rows: { id: string }[] }).rows[0].id;
+        expect(await ec.filaEnvio(nuevo)).toMatchObject({ operacion: "preliminar", estado: "pendiente", cliente_id: l.c.id, periodo: l.archivo.periodo, libro: "compras" });
+        expect((await ec.filaEnvio(previo))?.estado).toBe("requiere_no_domiciliados");
+        expect(await ec.estadoPeriodoDe("compras", X, l.c.id, l.archivo.periodo)).toBe(periodo);
+      },
+    );
+
+    it("se puede repetir las veces que haga falta: cada `requiere_no_domiciliados` libera el lugar para el siguiente", async () => {
+      const l = await listoX();
+      await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "sin_errores", numTicket: TICKET });
+      for (let i = 0; i < 2; i++) {
+        const r = await confirmarOk(await confirmable(l, { operacion: "preliminar" }), l);
+        expect(veredicto(r), `intento ${i + 1}`).toBe("ok");
+        const id = (r as { ok: true; rows: { id: string }[] }).rows[0].id;
+        expect(veredicto(await transicionar(id, "subiendo"))).toBe("ok");
+        expect(veredicto(await transicionar(id, "requiere_no_domiciliados"))).toBe("ok");
+        expect((await ec.filaEnvio(id))?.estado).toBe("requiere_no_domiciliados");
+      }
+    });
+
+    it("mientras el preliminar anterior siga en curso (p. ej. `incierto` sin verificar) no se puede preparar otro: envio_en_curso", async () => {
+      const l = await listoX();
+      await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "sin_errores", numTicket: TICKET });
+      await ec.envio(X, l.c, ux, { operacion: "preliminar", archivoId: l.archivo.id, estado: "incierto" });
+      expect(veredicto(await preparar(l, { operacion: "preliminar" }))).toBe("CA409:envio_en_curso");
+    });
+
+    it("el `requiere_no_domiciliados` no cuenta como el ultimo reemplazo/aceptar de D-17: si el ultimo de esos no fue `sin_errores` -> sin_ticket_sin_errores", async () => {
+      const l = await listoX();
+      await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "con_errores", numTicket: TICKET });
+      await ec.envio(X, l.c, ux, { operacion: "preliminar", archivoId: l.archivo.id, estado: "requiere_no_domiciliados" });
+      expect(veredicto(await preparar(l, { operacion: "preliminar" }))).toBe("CA409:sin_ticket_sin_errores");
+    });
+  });
+
   it("cliente de otro estudio o inexistente -> P0002; archivado -> 55000", async () => {
     await ec.bandera(X, true);
     await ec.bandera(Y, true);
@@ -1046,6 +1118,37 @@ describe("0102 · periodo `enviado` (P-10) y R-7 en BD", () => {
     // El otro libro del mismo cliente y periodo no se toca.
     const otro: Libro = libro === "compras" ? "ventas" : "compras";
     expect(await ec.estadoPeriodoDe(otro, X, l.c.id, l.archivo.periodo)).toBeNull();
+  });
+
+  // U-5: el `sin_errores` de aceptar propuesta tambien deja el periodo `enviado` (P-10: «con ticket sin errores»).
+  it.each(["compras", "ventas"] as const)("U-5 %s: sin_errores de `aceptar` deja el periodo del libro en `enviado` (misma transaccion)", async (libro) => {
+    const l = await listoX(libro);
+    const id = await ec.envio(X, l.c, ux, { operacion: "aceptar", archivoId: l.archivo.id, estado: "en_proceso", numTicket: TICKET });
+    expect(await ec.estadoPeriodoDe(libro, X, l.c.id, l.archivo.periodo)).toBe("generado");
+    expect(veredicto(await transicionar(id, "sin_errores", { cod: "04" }))).toBe("ok");
+    expect((await ec.filaEnvio(id))?.estado).toBe("sin_errores");
+    expect(await ec.estadoPeriodoDe(libro, X, l.c.id, l.archivo.periodo)).toBe("enviado");
+    const otro: Libro = libro === "compras" ? "ventas" : "compras";
+    expect(await ec.estadoPeriodoDe(otro, X, l.c.id, l.archivo.periodo)).toBeNull();
+  });
+
+  it.each([
+    ["con_errores", "en_proceso", { cod: "03", errores: ERRORES_2 }],
+    ["rechazado", "subiendo", { errores: ERRORES_2 }],
+    ["cancelado", "pendiente", {}],
+  ] as const)("U-5: %s de `aceptar` deja el periodo en `generado`", async (hacia, desde, args) => {
+    const l = await listoX();
+    const id = await ec.envio(X, l.c, ux, { operacion: "aceptar", archivoId: l.archivo.id, estado: desde, numTicket: desde === "en_proceso" ? TICKET : null });
+    expect(veredicto(await transicionar(id, hacia, args))).toBe("ok");
+    expect(await ec.estadoPeriodoDe("compras", X, l.c.id, l.archivo.periodo)).toBe("generado");
+  });
+
+  it.each(["generado", "enviado"] as const)("U-5: sin_errores de `preliminar` no cambia el periodo (queda `%s`)", async (periodo) => {
+    const l = await listoX();
+    if (periodo === "enviado") await ec.periodoDe("compras", X, l.c, l.archivo.periodo, "enviado" as never, ux);
+    const id = await ec.envio(X, l.c, ux, { operacion: "preliminar", archivoId: l.archivo.id, estado: "en_proceso", numTicket: TICKET });
+    expect(veredicto(await transicionar(id, "sin_errores", { cod: "04" }))).toBe("ok");
+    expect(await ec.estadoPeriodoDe("compras", X, l.c.id, l.archivo.periodo)).toBe(periodo);
   });
 
   it.each([

@@ -28,7 +28,12 @@ import { EstadoEnvio } from "./estado-envio";
 //  - Al montar pide el detalle (envioDetalleSchema) y, mientras el estado NO sea final (ESTADOS_ENVIO_NO_FINALES), sigue los
 //    trabajos con `seguirTrabajos` de `lib/trabajos`; al llegar a uno final aborta el seguimiento.
 //  - `puedeEnviar` (`sire.enviar`) gobierna los botones de acción: «Verificar en SUNAT», «Consultar de nuevo», «Reenviar».
-//  - «Reenviar» no envía nada por sí mismo: llama a `alReenviar()` y la página abre el flujo de `BotonEnviar`.
+//  - «Reenviar» no envía nada por sí mismo: llama a `alReenviar()` y la página abre el flujo de `BotonEnviar`. Su etiqueta es
+//    «Reenviar a SUNAT» (D-13, T9b: igual que la de `BotonEnviar` con `reenvio`).
+//  - U-4 (T9b): una verificación AMBIGUA (D-8: varios envíos con el mismo nombre en SUNAT) deja el envío `incierto` SIN `sinCoincidenciaEn`:
+//    no habilita «Reenviar» y la pantalla dice «Hay varios envíos con este nombre en SUNAT: revísalo en el portal». La vista no trae un campo
+//    para eso, así que la pantalla lo infiere de lo que ella misma hizo: tras «Verificar» y el evento COMPLETADO del trabajo, el detalle
+//    sigue `incierto` y sin `sinCoincidenciaEn`. SUPUESTO a confirmar (si el arquitecto prefiere un campo persistido, se ajusta esto).
 
 const seguimiento = vi.hoisted(() => ({ opciones: null as OpcionesSeguimiento | null }));
 vi.mock("../../lib/trabajos", async (original) => {
@@ -297,6 +302,62 @@ describe("EstadoEnvio · estado y acciones (spec 032 T6)", () => {
       await screen.findByText(M.estados.incierto);
       expect(screen.getByText(M.verificarAntesDeReenviar)).toBeTruthy();
       expect(screen.queryByRole("button", { name: M.reenviar })).toBeNull();
+    });
+
+    it("U-4 · «Verificar» con varios envíos de ese nombre: tras el trabajo completado sigue `incierto` sin `sinCoincidenciaEn` y avisa «revísalo en el portal», sin «Reenviar»", async () => {
+      const incierto = detalleDe({ estado: "incierto", numTicket: null, sinCoincidenciaEn: null });
+      const f = instalarFetchEnvios({
+        [GET]: { status: 200, cuerpo: incierto }, // siempre igual: la verificación no halló UN solo envío
+        [VERIFICAR]: { status: 202, cuerpo: { envioId: ENVIO_ID, jobId: JOB_ID } },
+      });
+      const alReenviar = vi.fn();
+      montar({ alReenviar });
+      await screen.findByText(M.estados.incierto);
+      expect(screen.queryByText(M.variosEnvios)).toBeNull(); // antes de verificar no se afirma nada
+      await userEvent.setup().click(screen.getByRole("button", { name: M.verificar }));
+      await screen.findByText(M.verificando);
+      await vi.waitFor(() => expect(seguimiento.opciones).not.toBeNull());
+
+      emitir(trabajoEnvio(30, "sire.ticket.consultar", "ejecutando")); // todavía consultando: nada que decir
+      await vi.waitFor(() => expect(f.de(GET).length).toBeGreaterThanOrEqual(2)); // el evento hizo volver a pedir el detalle
+      expect(screen.queryByText(M.variosEnvios)).toBeNull();
+      expect(screen.getByText(M.verificando)).toBeTruthy();
+
+      emitir(trabajoEnvio(30, "sire.ticket.consultar", "completado"));
+      expect(await screen.findByText(M.variosEnvios)).toBeTruthy();
+      expect(screen.queryByText(M.verificando)).toBeNull();
+      expect(screen.queryByText(M.sinCoincidencia)).toBeNull();
+      expect(screen.queryByRole("button", { name: M.reenviar })).toBeNull();
+      expect(alReenviar).not.toHaveBeenCalled();
+      // Se puede volver a verificar (p. ej. tras revisar el portal), pero no reenviar.
+      expect((screen.getByRole("button", { name: M.verificar }) as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it("U-4 · el aviso de «varios envíos» no sale si la verificación sí halló coincidencia (en_proceso) ni si halló «sin coincidencia» (Reenviar)", async () => {
+      instalarFetchEnvios({
+        [GET]: (_l, vez) =>
+          vez === 1
+            ? { status: 200, cuerpo: detalleDe({ estado: "incierto", numTicket: null, sinCoincidenciaEn: null }) }
+            : { status: 200, cuerpo: detalleDe({ estado: "incierto", numTicket: null, sinCoincidenciaEn: "2026-12-08T15:00:00.000Z" }) },
+        [VERIFICAR]: { status: 202, cuerpo: { envioId: ENVIO_ID, jobId: JOB_ID } },
+      });
+      montar();
+      await screen.findByText(M.estados.incierto);
+      await userEvent.setup().click(screen.getByRole("button", { name: M.verificar }));
+      await screen.findByText(M.verificando);
+      await vi.waitFor(() => expect(seguimiento.opciones).not.toBeNull());
+      emitir(trabajoEnvio(31, "sire.ticket.consultar", "completado"));
+      expect(await screen.findByText(M.sinCoincidencia)).toBeTruthy();
+      expect(screen.queryByText(M.variosEnvios)).toBeNull();
+      expect(screen.getByRole("button", { name: M.reenviar })).toBeTruthy();
+    });
+
+    it("U-4 · un `incierto` recién cargado sin `sinCoincidenciaEn` (nadie verificó) sigue pidiendo verificar y no habla de varios envíos", async () => {
+      instalarFetchEnvios({ [GET]: { status: 200, cuerpo: detalleDe({ estado: "incierto", numTicket: null, sinCoincidenciaEn: null }) } });
+      montar();
+      await screen.findByText(M.estados.incierto);
+      expect(screen.getByText(M.verificarAntesDeReenviar)).toBeTruthy();
+      expect(screen.queryByText(M.variosEnvios)).toBeNull();
     });
 
     it("incierto con `sinCoincidenciaEn` (verificado sin coincidencia): ofrece «Reenviar» y lo explica (D-4)", async () => {

@@ -81,12 +81,13 @@ const crearStoragePurga = (env: Record<string, string | undefined>): Purga => {
 };
 
 describe("prefijosCliente", () => {
-  it("devuelve los 3 prefijos archivos|xml|buzon/{tenant}/{cliente}/", () => {
+  it("devuelve los prefijos archivos|xml|buzon|importaciones|envios/{tenant}/{cliente}/", () => {
     const t = randomUUID();
     const c = randomUUID();
     expect([...prefijosCliente(t, c)].sort()).toEqual([
       `archivos/${t}/${c}/`,
       `buzon/${t}/${c}/`,
+      `envios/${t}/${c}/`, // 032 (D-10)
       `importaciones/${t}/${c}/`, // 044
       `xml/${t}/${c}/`,
     ]);

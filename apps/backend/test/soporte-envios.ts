@@ -8,7 +8,8 @@
 //    (tenant, cliente, periodo, libro)». Se siembra con la conexión de migraciones (sin pasar por las funciones acotadas).
 //  - `envio_sire_error(tenant_id, envio_id, cod, mensaje, linea)`; `envio_confirmacion(...)`; `tenant.escritura_sire boolean`.
 //  - `archivo_generado` OFICIAL (`provisional = false`, `RCE-ANEXO11`/`RVIE-ANEXO3` versión «1», nombre `LE{RUC}{AAAAMM}00{libro}02{O}{I}{M}2.zip`).
-//  - El reporte de errores (P-8, plan D-5) va al storage del estudio en una clave determinista: `rutaReporteEnvio` (única fuente aquí).
+//  - El reporte de errores (P-8, plan D-10) va al storage en `envios/{tenant}/{cliente}/{envioId}.zip`, armada por `rutaReporteEnvio` de
+//    `@contapp/storage` (aquí la misma gramática, única fuente de las pruebas; T11 debe usar la de `storage`).
 // Las tablas y la columna de 032 no existen todavía (T8): toda siembra de envíos y la bandera fallan hasta entonces (rojo).
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -44,8 +45,9 @@ export const rutaEnvios = (clienteId: string, periodo: string, libro: Libro): st
 export const nombreOficial = (ruc: string, periodo: string, libro: Libro, conFilas = true): string =>
   `LE${ruc}${periodo}00${libro === "compras" ? "080400" : "140400"}02${1}${conFilas ? 1 : 0}${1}2.zip`;
 
-/** Clave del reporte de errores de un envío (plan D-5: `{tenant}/envios/{envioId}/reporte.zip`, sin columna nueva). */
-export const rutaReporteEnvio = (tenantId: string, envioId: string): string => `${tenantId}/envios/${envioId}/reporte.zip`;
+/** Clave del reporte de errores de un envío (plan D-10: `envios/{tenant}/{cliente}/{envioId}.zip`, sin columna nueva). */
+export const rutaReporteEnvio = (tenantId: string, clienteId: string, envioId: string): string =>
+  `envios/${tenantId}/${clienteId}/${envioId}.zip`;
 
 const sha = (b: Uint8Array): Buffer => createHash("sha256").update(b).digest();
 
@@ -127,8 +129,8 @@ export interface SoporteEnvios {
   /** Confirmación sembrada ya vencida, con los datos de `l`. */
   confirmacionVencida(E: Estudio, l: Listo, usuario?: string): Promise<string>;
   sembrarErrores(E: Estudio, envioId: string, n: number): Promise<void>;
-  /** Deja un reporte de errores en el storage del envío. */
-  sembrarReporte(E: Estudio, envioId: string, bytes: Uint8Array): void;
+  /** Deja un reporte de errores en el storage del envío (clave D-10: pide el cliente dueño del envío). */
+  sembrarReporte(E: Estudio, clienteId: string, envioId: string, bytes: Uint8Array): void;
   /** Trabajos del cliente de un tipo (por SQL). */
   trabajos(clienteId: string, tipo?: string): Promise<any[]>;
   /** Filas de `auditoria` del estudio con esa acción (más reciente primero). */
@@ -325,8 +327,8 @@ export function abrirEnvios(v: BancoCompras, st: StoragePrueba): SoporteEnvios {
         [E.tenantId, envioId, n],
       );
     },
-    sembrarReporte: (E, envioId, bytes) => {
-      const destino = join(st.dir, rutaReporteEnvio(E.tenantId, envioId));
+    sembrarReporte: (E, clienteId, envioId, bytes) => {
+      const destino = join(st.dir, rutaReporteEnvio(E.tenantId, clienteId, envioId));
       mkdirSync(dirname(destino), { recursive: true });
       writeFileSync(destino, bytes);
     },

@@ -37,7 +37,7 @@
 //     22023 entrada invalida    CA409 conflicto con `MESSAGE` = 'envio_sire: <motivo>'    CA422 dato confirmado distinto
 //   public.envio_sire_preparar(p_cliente uuid, p_periodo char(6), p_libro text, p_operacion text, p_archivo uuid) -> uuid   [backend]
 //     Crea la confirmacion (expira en 5 min, ligada al usuario, a la version y a su SHA-256, que sale de archivo_generado). Solo prueba
-//     p_operacion = 'reemplazar'. Orden: estudio y usuario (42501) -> cliente (P0002, 55000) -> entradas (22023) -> CA409 con motivo
+//     p_operacion = 'reemplazar' (T9b: `aceptar` y `preliminar` por D-17: periodo `generado`, salvo `preliminar` que tambien admite `enviado`; U-1/U-2). Orden: estudio y usuario (42501) -> cliente (P0002, 55000) -> entradas (22023) -> CA409 con motivo
 //     escritura_apagada | envio_en_curso | version_no_vigente | formato_no_oficial (version provisional) | periodo_no_generado.
 //     `envio_en_curso` = hay un envio NO FINAL (6 estados, P-11) del (cliente, periodo, libro), salvo un `incierto` verificado sin
 //     coincidencia (`sin_coincidencia_en` no nulo, D-4): ese no cuenta y se puede preparar el reenvio.
@@ -60,8 +60,8 @@
 //     Desde un final, o una transicion no listada (p. ej. incierto -> cancelado): CA409 'transicion_invalida'.
 //     p_hacia desconocido, p_ticket hostil (controles, mas de 64) o p_errores mal formado (no arreglo, mas de 200, elemento sin cod o con
 //     mensaje vacio o de mas de 500): 22023 y no cambia nada. p_errores = [{cod, mensaje, linea?}]; se guardan en envio_sire_error.
-//     `sin_errores` de una operacion `reemplazar` deja el periodo del libro en `enviado` en la MISMA transaccion (compra_periodo o
-//     venta_periodo). Los otros estados no lo tocan.
+//     `sin_errores` de una operacion `reemplazar` o `aceptar` (U-5) deja el periodo del libro en `enviado` en la MISMA transaccion
+//     (compra_periodo o venta_periodo). `preliminar` y los otros estados no lo tocan.
 //   auth.estudio_escritura_sire_fijar(p_token_hash bytea, p_tenant uuid, p_habilitada boolean) -> boolean (el valor nuevo)   [backend]
 //     SECURITY DEFINER de contapp_auth, como auth.estudios_listar (036): sesion viva con alta en admin_plataforma y factor <> 'pendiente'
 //     (si no, 42501); tenant inexistente P0002; argumentos nulos 22023.

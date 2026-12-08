@@ -96,10 +96,12 @@ export const MENSAJES_ENVIO = {
   } as Readonly<Record<string, string>>,
   verificar: "Verificar en SUNAT",
   consultarDeNuevo: "Consultar de nuevo",
-  reenviar: "Reenviar",
+  reenviar: "Reenviar a SUNAT", // D-13: la misma etiqueta en `EstadoEnvio` (acción) y en `BotonEnviar` con `reenvio`
   verificando: "Consultando a SUNAT. El estado se actualizará solo.",
   verificarAntesDeReenviar: "Verifica en SUNAT antes de reenviar.",
   sinCoincidencia: "SUNAT no tiene ningún envío de este archivo: puedes reenviarlo.",
+  // U-4: la verificación halló VARIOS envíos con el nombre (D-8, ambiguo): sigue `incierto`, no se puede «Reenviar».
+  variosEnvios: "Hay varios envíos con este nombre en SUNAT: revísalo en el portal.",
   // Errores de SUNAT (ErroresEnvio)
   tituloErrores: "Errores de SUNAT",
   error: (cod: string, mensaje: string) => `${cod} · ${mensaje}`,
@@ -108,6 +110,9 @@ export const MENSAJES_ENVIO = {
   descargarReporte: "Descargar reporte de errores",
   errorReporte: "No se pudo descargar el reporte de errores.",
 } as const;
+
+/** `GET /acceso/escritura-sire` (D-11), con el prefijo `/api` del frontend. */
+export const RUTA_ESCRITURA_SIRE = "/api/acceso/escritura-sire";
 
 /** `GET …/envios/:id` en la forma de `envioDetalleSchema` (vistas-032.spec.ts). */
 export function detalleDe(parcial: Record<string, unknown> = {}) {

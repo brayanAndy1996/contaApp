@@ -13,8 +13,13 @@
 //    estudio, P-6), `version_no_vigente`, `formato_no_oficial` (versión provisional), `periodo_no_generado`, `envio_en_curso` (uno de los 6
 //    estados no finales de P-11; un `incierto` ya verificado sin coincidencia NO cuenta, D-4). Los finales `con_errores`, `rechazado` y
 //    `cancelado` no bloquean un «Reenviar».
-//  - `aceptar` solo con 0 cambios en el resumen de la versión vigente (409 `hay_cambios_pendientes`); `preliminar` solo tras un envío
-//    `sin_errores` de reemplazo del mismo periodo y libro (409 `sin_ticket_sin_errores`). Mismo cuerpo y misma forma de respuesta.
+//  - `aceptar` solo con 0 cambios en el resumen de la versión vigente (409 `hay_cambios_pendientes`); `preliminar` solo si el ÚLTIMO envío
+//    final de reemplazo o aceptar del mismo periodo y libro es `sin_errores` y posterior a la versión vigente (409 `sin_ticket_sin_errores`,
+//    D-17). Mismo cuerpo y misma forma de respuesta.
+//  - T9b (D-17, U-1, U-2, P-5): `preliminar` tras un `sin_errores` de ACEPTAR con periodo `generado` es 200; con un `sin_errores` anterior a la
+//    versión vigente es 409. Con el periodo `enviado` reemplazar y aceptar son 409 `periodo_no_generado` (U-1: para enviar otra vez se reabre y se
+//    regenera) y solo `preliminar` pasa. Tras `requiere_no_domiciliados` se puede preparar otro `preliminar` (U-2). Un rol propio con `sire.enviar`
+//    (sin ser Dueño ni Administrador) puede preparar.
 // Rojo: el módulo `envios` aún no existe (T11): toda ruta responde 404 de ruta inexistente (y la siembra de `envio_sire` y de la bandera
 // `tenant.escritura_sire` falla hasta la migración de T8).
 import { randomUUID } from "node:crypto";
@@ -29,6 +34,7 @@ import {
   type Listo,
 } from "../../../test/soporte-envios.js";
 import { capturarLogs } from "../../../test/soporte.js";
+import { rolConMiembro } from "../../../test/soporte-roles.js";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 120_000 });
 
@@ -181,6 +187,19 @@ describe("P-5 / D-6 · quién puede preparar: Dueño y Administrador", () => {
     const l = await S.listo();
     await rechazo(await S.preparar(S[rol], l, cuerpo(l)), 403, "permiso_denegado");
     await sinEfectos(l);
+  });
+
+  it("un rol propio con sire.enviar (ni Dueño ni Administrador): 200; con otro permiso de archivos pero sin sire.enviar: 403", async () => {
+    const l = await S.listo();
+    const { miembro: conEnviar } = await rolConMiembro(S.v.b.c.p.b, S.dueno, ["sire.enviar"], "global");
+    const r = await S.preparar(conEnviar, l, cuerpo(l));
+    expect(r.status, r.text).toBe(200);
+    expect((await S.X.confirmaciones(l.c.id))[0]).toMatchObject({ usuario_id: conEnviar.id, operacion: "reemplazar" });
+
+    const otro = await S.listo();
+    const { miembro: sinEnviar } = await rolConMiembro(S.v.b.c.p.b, S.dueno, ["sire.aprobar_generar", "sire.descargar"], "global");
+    await rechazo(await S.preparar(sinEnviar, otro, cuerpo(otro)), 403, "permiso_denegado");
+    await sinEfectos(otro);
   });
 
   it("sin sesión: 401", async () => {
@@ -391,6 +410,66 @@ describe("CA-9 (parte HTTP) / P-7 · aceptar propuesta y registrar preliminar se
     await S.X.envio(S.E, ventas, { estado: "sin_errores", numTicket: "20260000012347", codEstadoSunat: "04" });
     await rechazo(await S.preparar(S.dueno, l, cuerpo(l, { operacion: "preliminar" })), 409, "sin_ticket_sin_errores");
     for (const x of [sin, conErrores, l]) expect(await S.X.confirmaciones(x.c.id)).toEqual([]);
+  });
+
+  // D-17: el preliminar mira el ÚLTIMO envío final de reemplazar o aceptar y que sea posterior a la versión vigente.
+  it("D-17 · preliminar tras un `sin_errores` de ACEPTAR con el periodo `generado`: 200 (cuenta el ticket de aceptar, no solo el de reemplazo)", async () => {
+    const l = await S.listo({ modificadas: 0, excluidas: 0, agregadas: 0, impactoTotal: "0.00" });
+    await S.X.envio(S.E, l, { operacion: "aceptar", estado: "sin_errores", numTicket: "20260000012350", codEstadoSunat: "04" });
+    const r = await S.preparar(S.dueno, l, cuerpo(l, { operacion: "preliminar" }));
+    expect(r.status, r.text).toBe(200);
+    expect(r.body.resumen.operacion).toBe("preliminar");
+    expect((await S.X.confirmaciones(l.c.id))[0]).toMatchObject({ operacion: "preliminar", archivo_id: l.version.id });
+  });
+
+  it("D-17 · preliminar con un `sin_errores` ANTERIOR a la versión vigente: 409 sin_ticket_sin_errores; con uno posterior a ella: 200", async () => {
+    const l = await S.listo({ estadoPeriodo: "enviado" });
+    await S.X.envio(S.E, l, { estado: "sin_errores", numTicket: "20260000012351", codEstadoSunat: "04" }); // de la versión 1
+    const v2 = await S.X.otraVersion(S.E, l);
+    expect(v2.version).toBe(2);
+    await rechazo(await S.preparar(S.dueno, l, { versionId: v2.id, operacion: "preliminar" }), 409, "sin_ticket_sin_errores");
+    expect(await S.X.confirmaciones(l.c.id)).toEqual([]);
+
+    await S.X.envio(S.E, l, { operacion: "aceptar", estado: "sin_errores", numTicket: "20260000012352", codEstadoSunat: "04", archivoId: v2.id });
+    const r = await S.preparar(S.dueno, l, { versionId: v2.id, operacion: "preliminar" });
+    expect(r.status, r.text).toBe(200);
+  });
+
+  it("D-17 · preliminar cuando el ÚLTIMO final de reemplazar/aceptar no es `sin_errores` (un `con_errores` posterior al `sin_errores`): 409 sin_ticket_sin_errores", async () => {
+    const l = await S.listo({ estadoPeriodo: "enviado" });
+    await S.X.envio(S.E, l, { estado: "sin_errores", numTicket: "20260000012353", codEstadoSunat: "04" });
+    await S.X.envio(S.E, l, { operacion: "aceptar", estado: "con_errores", numTicket: "20260000012354", codEstadoSunat: "03" });
+    await rechazo(await S.preparar(S.dueno, l, cuerpo(l, { operacion: "preliminar" })), 409, "sin_ticket_sin_errores");
+    expect(await S.X.confirmaciones(l.c.id)).toEqual([]);
+  });
+
+  // U-1: tras un `sin_errores` el periodo queda `enviado`; no se reenvía sin reabrir (P-10) y regenerar.
+  it.each(["reemplazar", "aceptar"] as const)("U-1 · %s con el periodo `enviado` tras un `sin_errores`: 409 periodo_no_generado y no se crea nada", async (operacion) => {
+    const l = await S.listo({ estadoPeriodo: "enviado", modificadas: 0, excluidas: 0, agregadas: 0, impactoTotal: "0.00" });
+    await S.X.envio(S.E, l, { estado: "sin_errores", numTicket: "20260000012355", codEstadoSunat: "04" });
+    await rechazo(await S.preparar(S.dueno, l, cuerpo(l, { operacion })), 409, "periodo_no_generado");
+    expect(await S.X.confirmaciones(l.c.id)).toEqual([]);
+    expect(await S.X.trabajos(l.c.id)).toEqual([]);
+    expect(await S.X.enviosDe(l.c.id)).toHaveLength(1); // solo el sembrado
+    expect(await S.X.estadoPeriodo(l)).toBe("enviado");
+  });
+
+  // U-2: `requiere_no_domiciliados` es un final: no bloquea y el contador repite SOLO «Registrar preliminar» tras completar el portal.
+  it.each(["generado", "enviado"] as const)("U-2 · tras `requiere_no_domiciliados` (periodo %s) se puede preparar otro preliminar: 200", async (estadoPeriodo) => {
+    const l = await S.listo({ estadoPeriodo });
+    await S.X.envio(S.E, l, { estado: "sin_errores", numTicket: "20260000012356", codEstadoSunat: "04" });
+    await S.X.envio(S.E, l, { operacion: "preliminar", estado: "requiere_no_domiciliados" });
+    const r = await S.preparar(S.dueno, l, cuerpo(l, { operacion: "preliminar" }));
+    expect(r.status, r.text).toBe(200);
+    expect(r.body.resumen.operacion).toBe("preliminar");
+    expect(await S.X.confirmaciones(l.c.id)).toHaveLength(1);
+  });
+
+  it("U-2 · un preliminar anterior todavía en curso (`incierto` sin verificar) sí bloquea: 409 envio_en_curso", async () => {
+    const l = await S.listo({ estadoPeriodo: "enviado" });
+    await S.X.envio(S.E, l, { estado: "sin_errores", numTicket: "20260000012357", codEstadoSunat: "04" });
+    await S.X.envio(S.E, l, { operacion: "preliminar", estado: "incierto" });
+    await rechazo(await S.preparar(S.dueno, l, cuerpo(l, { operacion: "preliminar" })), 409, "envio_en_curso");
   });
 
   it("aceptar y preliminar exigen sire.enviar igual que reemplazar: el contador recibe 403", async () => {

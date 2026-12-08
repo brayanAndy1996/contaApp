@@ -156,7 +156,7 @@ export class EscrituraControlada implements SireEscritura {
   }
   async buscarTicketPorArchivo(
     token: TokenSire,
-    s: { periodo: string; nomArchivoImportacion: string },
+    s: { periodo: string; nomArchivoImportacion: string; excluirTickets?: readonly string[] },
   ): Promise<TicketSire | null> {
     await this.anotar("buscar", token, s);
     return this.interno.buscarTicketPorArchivo(token, s);

@@ -234,12 +234,38 @@ describe("Fallos antes de subir y errores del puerto", () => {
     expect((await envioDe(admin, a.w.envioId)).estado).toBe("pendiente");
   });
 
-  it("credencial rechazada por SUNAT (401/403): ErrorCredencial se propaga con una sola llamada", async () => {
+  it("credencial rechazada por SUNAT (401/403): ErrorCredencial se propaga con una sola llamada y el envío queda `incierto` (D-18)", async () => {
     const a = await montar();
     a.puerto.interno.fallar("401", { veces: 1 });
     const r = await correr(a);
     expect(r.error).toBeInstanceOf(ErrorCredencial);
+    expect(r.error).not.toBeInstanceOf(ErrorEnvioIncierto);
     expect(aceptaciones(a)).toHaveLength(1);
+    const f = await envioDe(admin, a.w.envioId);
+    expect(f.estado).toBe("incierto");
+    expect(f.sin_coincidencia_en).toBeNull();
+    expect(a.cola.encolados).toHaveLength(0);
+    expect(await auditoriaDe(admin, a.w.m.T, "envio.incierto")).toHaveLength(1);
+  });
+
+  it("D-18: ErrorDatos del puerto ya en `subiendo`: el envío queda `incierto` y se propaga el ErrorDatos original", async () => {
+    const a = await montar();
+    a.puerto.interno.fallar("datos", { veces: 1 });
+    const r = await correr(a);
+    expect(r.error).toBeInstanceOf(ErrorDatos);
+    expect(r.error).not.toBeInstanceOf(ErrorEnvioIncierto);
+    expect(aceptaciones(a)).toHaveLength(1);
+    expect((await envioDe(admin, a.w.envioId)).estado).toBe("incierto");
+    expect(await auditoriaDe(admin, a.w.m.T, "envio.incierto")).toHaveLength(1);
+  });
+
+  it.each(["401", "datos"] as const)("D-18: el reintento del mismo trabajo tras %s sobre el `incierto` no vuelve a llamar a SUNAT", async (modo) => {
+    const a = await montar();
+    a.puerto.interno.fallar(modo, { veces: 1 });
+    await correr(a);
+    await correr(a);
+    expect(aceptaciones(a)).toHaveLength(1);
+    expect((await envioDe(admin, a.w.envioId)).estado).toBe("incierto");
   });
 });
 

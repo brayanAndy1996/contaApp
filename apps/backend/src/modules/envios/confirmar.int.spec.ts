@@ -337,6 +337,15 @@ describe("CA-3 / R-1 / R-7 · lo que cambió entre preparar y confirmar", () => 
     await sinConsumir(prep.confirmacionId);
   });
 
+  it("U-1 · el periodo pasó a `enviado` entre preparar y confirmar (otro envío llegó a `sin_errores`): 409 periodo_no_generado y sin consumir", async () => {
+    const l = await S.listo();
+    const prep = await S.prepararOk(S.dueno, l);
+    await S.X.fijarPeriodo(S.E, l, "enviado");
+    rechazo(await S.confirmar(S.dueno, l, S.cuerpoConfirmar(prep, l)), 409, "periodo_no_generado");
+    await sinEnvio(l);
+    await sinConsumir(prep.confirmacionId);
+  });
+
   it.each(["abierto", "revisado"] as const)("se reabrió el periodo (%s): 409 periodo_no_generado", async (estado) => {
     const l = await S.listo();
     const prep = await S.prepararOk(S.dueno, l);
@@ -489,5 +498,35 @@ describe("CA-5 / P-11 / D-4 · Reenviar desde un incierto verificado sin coincid
     expect((await S.X.filaEnvio(viejo))?.estado).toBe("en_proceso");
     expect(await S.X.enviosDe(l.c.id)).toHaveLength(1);
     await sinConsumir(prep.confirmacionId);
+  });
+});
+
+describe("U-2 / D-17 · repetir «Registrar preliminar» tras `requiere_no_domiciliados`", () => {
+  it.each(["generado", "enviado"] as const)("con el periodo %s: preparar y confirmar otro preliminar da 202, un envío `pendiente` nuevo y el trabajo sire.preliminar.registrar", async (estadoPeriodo) => {
+    const l = await S.listo({ estadoPeriodo });
+    await S.X.envio(S.E, l, { estado: "sin_errores", numTicket: "20260000012360", codEstadoSunat: "04" });
+    const previo = await S.X.envio(S.E, l, { operacion: "preliminar", estado: "requiere_no_domiciliados" });
+    const prep = await S.prepararOk(S.dueno, l, "preliminar");
+    const r = await S.confirmar(S.dueno, l, S.cuerpoConfirmar(prep, l));
+    expect(r.status, r.text).toBe(202);
+    expect(cumple("confirmarEnvioRespuestaSchema", r.body), r.text).toBe(true);
+    expect(await S.X.filaEnvio(r.body.envioId)).toMatchObject({ operacion: "preliminar", estado: "pendiente", cliente_id: l.c.id, creado_por: S.dueno.id });
+    expect((await S.X.filaEnvio(previo))?.estado).toBe("requiere_no_domiciliados"); // el final anterior no se toca
+    const trabajos = await S.X.trabajos(l.c.id, TIPO_TRABAJO.preliminar);
+    expect(trabajos).toHaveLength(1);
+    expect(trabajos[0].parametros).toEqual({ envioId: r.body.envioId });
+    expect(await S.X.estadoPeriodo(l)).toBe(estadoPeriodo);
+  });
+
+  it("se puede repetir varias veces: cada intento termina en `requiere_no_domiciliados` y el siguiente se confirma sin 409", async () => {
+    const l = await S.listo({ estadoPeriodo: "enviado" });
+    await S.X.envio(S.E, l, { estado: "sin_errores", numTicket: "20260000012361", codEstadoSunat: "04" });
+    for (let i = 0; i < 2; i++) {
+      const prep = await S.prepararOk(S.dueno, l, "preliminar");
+      const r = await S.confirmar(S.dueno, l, S.cuerpoConfirmar(prep, l));
+      expect(r.status, `intento ${i + 1}: ${r.text}`).toBe(202);
+      await S.X.sql("update envio_sire set estado = 'requiere_no_domiciliados' where id = $1", [r.body.envioId]);
+    }
+    expect(await S.X.trabajos(l.c.id, TIPO_TRABAJO.preliminar)).toHaveLength(2);
   });
 });

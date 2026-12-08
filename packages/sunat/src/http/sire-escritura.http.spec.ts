@@ -56,6 +56,7 @@ import { HttpSireEscritura } from "./sire-escritura.http.js";
 //  - `consultarTicket`: GET `consultaestadotickets` (perIni=perFin=periodo, page=1, perPage=20, numTicket) con Bearer.
 //    01/02/05 → en_proceso{codigo}; 03 → con_errores{reportes: {nombre, codTipo}[]}; 04/06 → sin_errores; otro → desconocido.
 //  - `buscarTicketPorArchivo`: misma ruta sin `numTicket`; el registro cuyo `nomArchivoImportacion` es IGUAL (exacto) → `{numTicket}`; si no, `null`.
+//    D-8: `excluirTickets?` descarta tickets ya conocidos; revisa TODAS las páginas; 0 coincidencias → `null`, 1 → `{numTicket}`, ≥ 2 → `ErrorPortalSire("respuesta_inesperada")`.
 //  - `descargarReporte`: GET `archivoreporte` (mismas reglas y topes de 041: nombre plano, ≤ 32 MiB) → los bytes del ZIP tal cual.
 //  - `aceptarPropuesta` / `registrarPreliminar`: POST con Bearer a la ruta del libro (`/rce/` compras, `/rvie/` ventas) → `{numTicket}` del
 //    cuerpo. `registrarPreliminar` con la respuesta «debe completar no domiciliados» → `{ requiereNoDomiciliados: true }` (CA-9).
@@ -484,6 +485,95 @@ describe("HttpSireEscritura · seguimiento, verificación, reporte, aceptar y pr
       const e = await capturar(c().buscarTicketPorArchivo(TOKEN, { periodo: "2026", nomArchivoImportacion: NOMBRE }));
       expect(e).toBeInstanceOf(ErrorDatos);
       expect(sire.peticiones).toHaveLength(0);
+    });
+
+    // ── D-8: el nombre oficial se repite entre envíos del mismo periodo y libro ──────────────────────────────
+    describe("excluirTickets y coincidencias repetidas (D-8)", () => {
+      type Buscar = (a: unknown, s: { periodo: string; nomArchivoImportacion: string; excluirTickets?: readonly string[] }) => Promise<unknown>;
+      const buscar = (excluirTickets?: readonly string[]) =>
+        (c().buscarTicketPorArchivo as unknown as Buscar).call(c(), TOKEN, {
+          periodo: PERIODO,
+          nomArchivoImportacion: NOMBRE,
+          ...(excluirTickets === undefined ? {} : { excluirTickets }),
+        });
+      const mismo = (t: string) => registroTicket(t, "04", [], { nomArchivoImportacion: NOMBRE });
+
+      it("descarta los tickets excluidos: queda uno solo → ese ticket", async () => {
+        guionarTicket(mismo("111"), mismo("222"));
+        expect(await buscar(["111"])).toEqual({ numTicket: "222" });
+      });
+
+      it("todos los coincidentes excluidos → null (el envío no llegó: sin coincidencia)", async () => {
+        guionarTicket(mismo("111"), mismo("222"));
+        expect(await buscar(["111", "222"])).toBeNull();
+      });
+
+      it("un excluido que no aparece en la lista no cambia nada", async () => {
+        guionarTicket(mismo("222"));
+        expect(await buscar(["999"])).toEqual({ numTicket: "222" });
+        expect(await buscar([])).toEqual({ numTicket: "222" });
+      });
+
+      it("dos o más coincidencias sin excluir → ErrorPortalSire respuesta_inesperada (ambiguo: no afirma nada)", async () => {
+        guionarTicket(mismo("111"), mismo("222"));
+        const e = await capturar(buscar());
+        expect(e).toBeInstanceOf(ErrorPortalSire);
+        expect((e as ErrorPortalSire).detalle).toBe("respuesta_inesperada");
+      });
+
+      it("dos desconocidos tras excluir un tercero conocido → ErrorPortalSire respuesta_inesperada", async () => {
+        guionarTicket(mismo("111"), mismo("222"), mismo("333"));
+        const e = await capturar(buscar(["111"]));
+        expect(e).toBeInstanceOf(ErrorPortalSire);
+        expect((e as ErrorPortalSire).detalle).toBe("respuesta_inesperada");
+      });
+
+      it("revisa TODAS las páginas aunque ya encontró una coincidencia: la segunda en otra página → ambiguo", async () => {
+        const relleno = (desde: number) => Array.from({ length: 20 }, (_, i) => registroTicket(String(desde + i), "04", [], { nomArchivoImportacion: "otro.zip" }));
+        const pagina1 = [mismo("111"), ...relleno(1000).slice(0, 19)];
+        const pagina2 = [mismo("222"), ...relleno(2000).slice(0, 4)];
+        sire.guionar("GET", RUTAS.ticket, (p) => ({
+          json: {
+            paginacion: { page: Number(p.query["page"]), perPage: 20, totalRegistros: 25 },
+            registros: p.query["page"] === "1" ? pagina1 : pagina2,
+          },
+        }));
+        const e = await capturar(buscar());
+        expect(e).toBeInstanceOf(ErrorPortalSire);
+        expect((e as ErrorPortalSire).detalle).toBe("respuesta_inesperada");
+        expect(sire.peticionesDe("GET", RUTAS.ticket).map((p) => p.query["page"])).toEqual(["1", "2"]);
+      });
+
+      it("una única coincidencia en la página 1 de 2 igual revisa la página 2 y la devuelve", async () => {
+        const relleno = (desde: number, n: number) => Array.from({ length: n }, (_, i) => registroTicket(String(desde + i), "04", [], { nomArchivoImportacion: "otro.zip" }));
+        sire.guionar("GET", RUTAS.ticket, (p) => ({
+          json: {
+            paginacion: { page: Number(p.query["page"]), perPage: 20, totalRegistros: 25 },
+            registros: p.query["page"] === "1" ? [mismo("111"), ...relleno(1000, 19)] : relleno(2000, 5),
+          },
+        }));
+        expect(await buscar()).toEqual({ numTicket: "111" });
+        expect(sire.peticionesDe("GET", RUTAS.ticket).map((p) => p.query["page"])).toEqual(["1", "2"]);
+      });
+
+      it("la segunda coincidencia en la página 2 está excluida → devuelve la de la página 1", async () => {
+        const relleno = (desde: number, n: number) => Array.from({ length: n }, (_, i) => registroTicket(String(desde + i), "04", [], { nomArchivoImportacion: "otro.zip" }));
+        sire.guionar("GET", RUTAS.ticket, (p) => ({
+          json: {
+            paginacion: { page: Number(p.query["page"]), perPage: 20, totalRegistros: 25 },
+            registros: p.query["page"] === "1" ? [mismo("111"), ...relleno(1000, 19)] : [mismo("222"), ...relleno(2000, 4)],
+          },
+        }));
+        expect(await buscar(["222"])).toEqual({ numTicket: "111" });
+      });
+
+      it("excluirTickets no se manda a SUNAT (no aparece en la consulta)", async () => {
+        guionarTicket(mismo("222"));
+        await buscar(["111"]);
+        const p = sire.peticionesDe("GET", RUTAS.ticket)[0]!;
+        expect(JSON.stringify(p.query)).not.toContain("excluir");
+        expect(p.query["numTicket"]).toBeUndefined();
+      });
     });
   });
 

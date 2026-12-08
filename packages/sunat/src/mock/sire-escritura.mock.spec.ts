@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ErrorCredencial,
   ErrorDatos,
+  ErrorPortalSire,
   ErrorSunat,
   ErrorTransitorio,
   clasificarError,
@@ -38,6 +39,8 @@ import { MockSireEscritura } from "./sire-escritura.mock.js";
 //    sin_errores. `guionarTicket(numTicket, ...estados)` / `guionarProximoTicket(...estados)` fijan la secuencia (cada consulta consume
 //    un estado y el último se repite). Un ticket desconocido o con gramática inválida → `ErrorDatos`.
 //  - `buscarTicketPorArchivo` devuelve el ticket del envío recibido con ese `nomArchivoImportacion` y ese periodo, o `null`.
+//    D-8: acepta `excluirTickets?`; considera TODOS los envíos recibidos con ese nombre y periodo, descarta los excluidos: 0 → `null`,
+//    1 → `{numTicket}`, ≥ 2 → `ErrorPortalSire("respuesta_inesperada")`.
 //  - `descargarReporte` devuelve los bytes de un ZIP (empiezan por «PK») para un ticket conocido; desconocido → `ErrorDatos`.
 //  - `marcarNoDomiciliados(ruc)`: `registrarPreliminar` de ese RUC responde `{ requiereNoDomiciliados: true }` (CA-9).
 //  - `registro()` lista lo recibido SIN token ni bytes; `llamadas`/`llamadasDe(ruc)` cuentan todo, también los fallos.
@@ -299,6 +302,61 @@ describe("MockSireEscritura · buscarTicketPorArchivo y descargarReporte", () =>
     expect(await m.buscarTicketPorArchivo(TOKEN, { periodo: "202609", nomArchivoImportacion: s.nombreArchivo })).toBeNull();
     expect(await m.buscarTicketPorArchivo(TOKEN, { periodo: PERIODO, nomArchivoImportacion: nombreZipOficial({ libro: "ventas" }) })).toBeNull();
     expect(await m.buscarTicketPorArchivo(TOKEN, { periodo: PERIODO, nomArchivoImportacion: s.nombreArchivo.toLowerCase() })).toBeNull();
+  });
+
+  describe("D-8 · mismo nombre repetido y excluirTickets", () => {
+    type Buscar = (t: unknown, s: { periodo: string; nomArchivoImportacion: string; excluirTickets?: readonly string[] }) => Promise<unknown>;
+    const buscar = (m: MockSireEscritura, nom: string, excluirTickets?: readonly string[]) =>
+      (m.buscarTicketPorArchivo as unknown as Buscar).call(m, TOKEN, {
+        periodo: PERIODO,
+        nomArchivoImportacion: nom,
+        ...(excluirTickets === undefined ? {} : { excluirTickets }),
+      });
+
+    it("dos envíos con el mismo nombre y periodo, sin excluir → ErrorPortalSire respuesta_inesperada", async () => {
+      const m = new MockSireEscritura();
+      const s = solicitudReemplazo();
+      await m.reemplazarPropuesta(TOKEN, s);
+      await m.reemplazarPropuesta(TOKEN, s);
+      const e = await capturar(buscar(m, s.nombreArchivo));
+      expect(e).toBeInstanceOf(ErrorPortalSire);
+      expect((e as ErrorPortalSire).detalle).toBe("respuesta_inesperada");
+    });
+
+    it("excluyendo el ticket anterior queda el nuevo", async () => {
+      const m = new MockSireEscritura();
+      const s = solicitudReemplazo();
+      const t1 = numTicketDe(await m.reemplazarPropuesta(TOKEN, s));
+      const t2 = numTicketDe(await m.reemplazarPropuesta(TOKEN, s));
+      expect(await buscar(m, s.nombreArchivo, [t1])).toEqual({ numTicket: t2 });
+      expect(await buscar(m, s.nombreArchivo, [t2])).toEqual({ numTicket: t1 });
+    });
+
+    it("excluyendo todos los coincidentes → null", async () => {
+      const m = new MockSireEscritura();
+      const s = solicitudReemplazo();
+      const t1 = numTicketDe(await m.reemplazarPropuesta(TOKEN, s));
+      const t2 = numTicketDe(await m.reemplazarPropuesta(TOKEN, s));
+      expect(await buscar(m, s.nombreArchivo, [t1, t2])).toBeNull();
+    });
+
+    it("un solo envío conocido (excluido) con ese nombre → null, igual que sin él", async () => {
+      const m = new MockSireEscritura();
+      const s = solicitudReemplazo();
+      const t1 = numTicketDe(await m.reemplazarPropuesta(TOKEN, s));
+      expect(await buscar(m, s.nombreArchivo, [t1])).toBeNull();
+      expect(await buscar(m, s.nombreArchivo, ["otro-ticket"])).toEqual({ numTicket: t1 });
+      expect(await buscar(m, s.nombreArchivo, [])).toEqual({ numTicket: t1 });
+    });
+
+    it("el envío incierto_recibido más uno posterior igual: ambiguo si no se excluye ninguno", async () => {
+      const m = new MockSireEscritura();
+      const s = solicitudReemplazo();
+      m.fallar("incierto_recibido", { veces: 1 });
+      expect(await capturar(m.reemplazarPropuesta(TOKEN, s))).toBeInstanceOf(Error);
+      numTicketDe(await m.reemplazarPropuesta(TOKEN, s));
+      expect(await capturar(buscar(m, s.nombreArchivo))).toBeInstanceOf(ErrorPortalSire);
+    });
   });
 
   it("entradas inválidas → ErrorDatos; token vacío → ErrorCredencial", async () => {

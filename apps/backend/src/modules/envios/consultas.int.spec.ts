@@ -5,7 +5,7 @@
 //    ruta, el más reciente primero, con EXACTAMENTE las 15 claves del DTO y sin ruta de storage, SHA-256, estudio ni archivo. Vacío = `[]`.
 //    `Cache-Control: no-store`.
 //  - `GET …/envios/:envioId`: 200 `envioDetalleSchema` = vista + { errores: ≤ 200 { cod, mensaje, linea }, erroresOmitidos, hayReporte }.
-//    `hayReporte` es verdadero solo si el reporte está en el almacenamiento del estudio (clave de D-5).
+//    `hayReporte` es verdadero solo si el reporte está en el almacenamiento del estudio (clave de D-10: `envios/{tenant}/{cliente}/{envioId}.zip`).
 //  - `GET …/envios/:envioId/reporte` (`clientes.ver`): el ZIP del reporte como ADJUNTO (`application/zip`, `nosniff`, `no-store`); sin reporte
 //    o con un id ajeno, mal formado o con intento de salirse de la ruta: 404 `no_encontrado` sin bytes.
 //  - `POST …/envios/:envioId/verificar` (`sire.enviar`): solo `incierto`, `sin_respuesta` o `estado_desconocido` (D-7) → 202
@@ -226,7 +226,7 @@ describe("GET …/envios/:envioId · detalle con errores", () => {
     const l = await S.listo();
     const id = await S.X.envio(S.E, l, { estado: "con_errores", numTicket: tickets(12), codEstadoSunat: "03" });
     expect((await S.detalle(S.dueno, l, id)).body.hayReporte).toBe(false);
-    S.X.sembrarReporte(S.E, id, Buffer.concat([ZIP_PK, Buffer.from("reporte sintetico")]));
+    S.X.sembrarReporte(S.E, l.c.id, id, Buffer.concat([ZIP_PK, Buffer.from("reporte sintetico")]));
     expect((await S.detalle(S.dueno, l, id)).body.hayReporte).toBe(true);
   });
 
@@ -237,7 +237,7 @@ describe("GET …/envios/:envioId · detalle con errores", () => {
       "insert into envio_sire_error (tenant_id, envio_id, cod, mensaje, linea) values ($1, $2, '1001', $3, 1)",
       [S.E.tenantId, id, "<script>alert(1)</script> línea inválida"],
     );
-    S.X.sembrarReporte(S.E, id, ZIP_PK);
+    S.X.sembrarReporte(S.E, l.c.id, id, ZIP_PK);
     const r = await S.detalle(S.dueno, l, id);
     expect(String(r.headers["content-type"])).toMatch(/application\/json/);
     expect(r.body.errores[0].mensaje).toBe("<script>alert(1)</script> línea inválida");
@@ -271,13 +271,13 @@ describe("GET …/envios/:envioId · detalle con errores", () => {
   });
 });
 
-describe("GET …/envios/:envioId/reporte · el reporte de errores como adjunto (P-8, D-5)", () => {
+describe("GET …/envios/:envioId/reporte · el reporte de errores como adjunto (P-8, D-10)", () => {
   const REPORTE = Buffer.concat([ZIP_PK, Buffer.from("reporte de errores sintetico")]);
 
   it("200 con los bytes guardados, application/zip, adjunto, nosniff y no-store", async () => {
     const l = await S.listo();
     const id = await S.X.envio(S.E, l, { estado: "con_errores", numTicket: tickets(20), codEstadoSunat: "03" });
-    S.X.sembrarReporte(S.E, id, REPORTE);
+    S.X.sembrarReporte(S.E, l.c.id, id, REPORTE);
     const r = await S.reporte(S.dueno, l, id);
     expect(r.status, r.texto.slice(0, 200)).toBe(200);
     expect(Buffer.compare(r.bytes, REPORTE)).toBe(0);
@@ -290,7 +290,7 @@ describe("GET …/envios/:envioId/reporte · el reporte de errores como adjunto 
   it("lo descarga quien tiene clientes.ver con el cliente asignado (lectura incluido)", async () => {
     const l = await S.listo();
     const id = await S.X.envio(S.E, l, { estado: "con_errores", numTicket: tickets(21), codEstadoSunat: "03" });
-    S.X.sembrarReporte(S.E, id, REPORTE);
+    S.X.sembrarReporte(S.E, l.c.id, id, REPORTE);
     for (const a of [S.contador, S.asistente, S.lectura]) {
       const r = await S.reporte(a, l, id);
       expect(r.status, `${a.rol}: ${r.texto.slice(0, 100)}`).toBe(200);
@@ -315,9 +315,9 @@ describe("GET …/envios/:envioId/reporte · el reporte de errores como adjunto 
       await S.X.envio(S.E, ventas, { estado: "con_errores", numTicket: tickets(24) }),
       await S.X.envio(S.F, f, { estado: "con_errores", numTicket: tickets(25) }),
     ];
-    S.X.sembrarReporte(S.E, ajenos[0]!, REPORTE);
-    S.X.sembrarReporte(S.E, ajenos[1]!, REPORTE);
-    S.X.sembrarReporte(S.F, ajenos[2]!, REPORTE);
+    S.X.sembrarReporte(S.E, otroCliente.c.id, ajenos[0]!, REPORTE);
+    S.X.sembrarReporte(S.E, ventas.c.id, ajenos[1]!, REPORTE);
+    S.X.sembrarReporte(S.F, f.c.id, ajenos[2]!, REPORTE);
     for (const id of [...ajenos, randomUUID(), "no-es-uuid", "..%2F..%2F..%2Fetc%2Fpasswd", "%2e%2e%2f%2e%2e"]) {
       const r = await S.reporte(S.dueno, l, id);
       expect(r.status, id).toBe(404);
@@ -329,7 +329,7 @@ describe("GET …/envios/:envioId/reporte · el reporte de errores como adjunto 
   it("sin el cliente asignado: 404; de otro estudio: 404; sin sesión: 401", async () => {
     const l = await S.listo();
     const id = await S.X.envio(S.E, l, { estado: "con_errores", numTicket: tickets(26) });
-    S.X.sembrarReporte(S.E, id, REPORTE);
+    S.X.sembrarReporte(S.E, l.c.id, id, REPORTE);
     expect((await S.reporte(S.asistenteAjeno, l, id)).status).toBe(404);
     expect((await S.reporte(S.F.titular, l, id)).status).toBe(404);
     expect((await S.v.sinSesion("GET", `${rutaEnvios(l.c.id, PERIODO, "compras")}/${id}/reporte`)).status).toBe(401);

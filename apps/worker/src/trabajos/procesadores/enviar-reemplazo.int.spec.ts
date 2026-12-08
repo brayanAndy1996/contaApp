@@ -41,7 +41,9 @@ import { enviarReemplazo } from "./enviar-reemplazo.js";
 //   `ErrorTransitorio` plano, un 5xx, un error crudo con texto de SUNAT: todos). Nunca se llama dos veces a SUNAT (ni en un reintento
 //   del mismo trabajo, ni en dos trabajos a la vez, ni si el envío ya estaba `subiendo`: murió el worker tras marcarlo).
 // - `ErrorEnvioRechazado` (422) -> `rechazado` con la lista en `envio_sire_error`; el trabajo termina normal (resultado `{estado}`).
-// - `ErrorCredencial` del puerto se propaga (008 marca la credencial inválida).
+// - `ErrorCredencial` del puerto se propaga (008 marca la credencial inválida). D-18: si el puerto lanza `ErrorCredencial` o
+//   `ErrorDatos` YA en `subiendo` (la petición pudo salir), el envío pasa a `incierto` (audita `envio.incierto`) y se propaga el error
+//   ORIGINAL (no `ErrorEnvioIncierto`); no se reintenta: «Verificar» y, sin coincidencia, «Reenviar» con nueva confirmación.
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 
@@ -317,17 +319,74 @@ describe("CA-7 y R-8: respuesta de SUNAT", () => {
     expect(await auditoriaDe(admin, a.w.m.T, "envio.finalizado")).toHaveLength(1);
   });
 
-  it("credencial rechazada por SUNAT en la subida (401/403): ErrorCredencial se propaga con una sola llamada", async () => {
+  it("credencial rechazada por SUNAT en la subida (401/403): ErrorCredencial se propaga con una sola llamada y el envío queda `incierto` (D-18)", async () => {
     const a = await montar();
     a.puerto.interno.fallar("401", { veces: 1 });
     const r = await correr(a);
     expect(r.error).toBeInstanceOf(ErrorCredencial);
     expect(reemplazos(a)).toHaveLength(1);
+    expect((await envioDe(admin, a.w.envioId)).estado).toBe("incierto");
   });
 
-  // Duda para el arquitecto: D-3 no dice a qué estado pasa un envío `subiendo` cuando el puerto lanza ErrorCredencial o ErrorDatos
-  // (no es un 422 con lista ni un corte): solo `rechazado` (exige lista) o `incierto` están permitidos desde `subiendo`.
-  it.todo("estado del envío `subiendo` tras ErrorCredencial/ErrorDatos del puerto (plan D-3 no lo define: requiere arquitecto)");
+  // D-18: `subiendo` ante ErrorCredencial o ErrorDatos del puerto -> `incierto` y se propaga el error original.
+  describe("D-18: ErrorCredencial / ErrorDatos del puerto ya en `subiendo`", () => {
+    it.each([
+      ["401", ErrorCredencial],
+      ["datos", ErrorDatos],
+    ] as const)("%s: el envío queda `incierto`, se audita `envio.incierto`, no se reencola y se propaga el error original", async (modo, clase) => {
+      const a = await montar();
+      a.puerto.interno.fallar(modo, { veces: 1 });
+      const r = await correr(a);
+      expect(r.error).toBeInstanceOf(clase);
+      expect(r.error).not.toBeInstanceOf(ErrorEnvioIncierto);
+      const f = await envioDe(admin, a.w.envioId);
+      expect(f.estado).toBe("incierto");
+      expect(f.num_ticket).toBeNull();
+      expect(f.sin_coincidencia_en).toBeNull(); // no se verificó: todavía no se puede «Reenviar»
+      expect(reemplazos(a)).toHaveLength(1);
+      expect(a.cola.encolados).toHaveLength(0);
+      expect(await auditoriaDe(admin, a.w.m.T, "envio.incierto")).toHaveLength(1);
+      expect(await erroresDe(admin, a.w.envioId)).toEqual([]);
+    });
+
+    it("el estado pasó por `subiendo` antes de la petición (la petición pudo salir)", async () => {
+      const a = await montar();
+      const vistos: EstadoEnvio[] = [];
+      a.puerto.antes = async () => {
+        vistos.push((await envioDe(admin, a.w.envioId)).estado);
+      };
+      a.puerto.interno.fallar("401", { veces: 1 });
+      await correr(a);
+      expect(vistos).toEqual(["subiendo"]);
+    });
+
+    it.each(["401", "datos"] as const)("%s: el reintento del mismo trabajo sobre el `incierto` no vuelve a llamar a SUNAT (como máximo una vez)", async (modo) => {
+      const a = await montar();
+      a.puerto.interno.fallar(modo, { veces: 1 });
+      await correr(a);
+      await correr(a);
+      expect(reemplazos(a)).toHaveLength(1);
+      expect((await envioDe(admin, a.w.envioId)).estado).toBe("incierto");
+    });
+
+    it("un ErrorCredencial con el token en su texto: `incierto` y ni el error propagado ni la BD ni los logs lo llevan", async () => {
+      const a = await montar();
+      a.puerto.lanzarEnReemplazo = new ErrorCredencial(new Error(`403 con Bearer ${CANARIO_TOKEN}`));
+      const r = await correr(a);
+      expect(r.error).toBeInstanceOf(ErrorCredencial);
+      expect((await envioDe(admin, a.w.envioId)).estado).toBe("incierto");
+      const visible = [volcado(r.error), await volcarEnvios(admin, [a.w.m.T]), volcado(a.logs.llamadas)].join("\n");
+      expect(visible).not.toContain(CANARIO_TOKEN);
+    });
+
+    it("el fallo del token ANTES de `subiendo` sigue siendo `pendiente` (D-18 solo alcanza a lo que pudo salir)", async () => {
+      const a = await montar();
+      const r = await correr(a, { falloToken: new ErrorCredencial() });
+      expect(r.error).toBeInstanceOf(ErrorCredencial);
+      expect((await envioDe(admin, a.w.envioId)).estado).toBe("pendiente");
+      expect(a.puerto.llamadas).toHaveLength(0);
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------------------

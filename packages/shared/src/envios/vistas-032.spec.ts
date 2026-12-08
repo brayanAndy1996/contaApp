@@ -342,3 +342,28 @@ describe("envioDetalleSchema (GET …/envios/:envioId)", () => {
     expect(sale(S, detalle({ [clave]: "canario-secreto" }), clave)).toBe(false);
   });
 });
+
+// D-11 (T9b): `GET /acceso/escritura-sire` -> `{ habilitada: boolean }`. Esquema ESTRICTO: nada más viaja (ni ids del estudio ni otras columnas).
+describe("escrituraSireVistaSchema (D-11)", () => {
+  const S = "escrituraSireVistaSchema";
+  it("está exportado por @contapp/shared", () => {
+    expect(esquema(S)).toBeDefined();
+  });
+  it.each([true, false])("acepta { habilitada: %s } y conserva el valor", (v) => {
+    const r = esquema(S).safeParse({ habilitada: v });
+    expect(r.success).toBe(true);
+    expect(r.data).toEqual({ habilitada: v });
+  });
+  it.each([["true"], ["false"], [1], [0], [null], [undefined], [{}], [[]]])("rechaza habilitada = %j", (v) => {
+    expect(ok(S, { habilitada: v })).toBe(false);
+  });
+  it("exige la clave", () => {
+    expect(ok(S, {})).toBe(false);
+  });
+  it.each(["tenantId", "escrituraSire", "id", "token", "plan"])("estricto: rechaza la clave extra %s", (clave) => {
+    expect(ok(S, { habilitada: true, [clave]: "x" })).toBe(false);
+  });
+  it.each([[null], [undefined], ["habilitada"], [true], [1], [[{ habilitada: true }]]])("rechaza un cuerpo que no es objeto (%j)", (v) => {
+    expect(ok(S, v)).toBe(false);
+  });
+});
