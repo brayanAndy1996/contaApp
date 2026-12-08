@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { auditarImportacionCompras, leerClienteDto, leerEstadoPeriodo, type Alcance, type ContappDb, type Tx } from "@contapp/db";
-import { puedeEscribir } from "@contapp/domain";
 import { ErrorArchivoDemasiadoGrande, ErrorDatosSire, ErrorPortalSire, leerArchivoCompras } from "@contapp/sire-archivo";
 import { rutaImportacion, type StorageProvider } from "@contapp/storage";
 import { AccesoError } from "../acceso/errores.js";
@@ -11,7 +10,7 @@ import { contextoDe } from "../clientes/contexto.js";
 import { STORAGE } from "../storage/storage.module.js";
 import { Encolador } from "../trabajos/encolador.js";
 import { periodoSinFuturoDe } from "../ventas/apoyo.js";
-import { exigirCliente } from "./apoyo.js";
+import { escrituraEnPeriodo, exigirCliente } from "./apoyo.js";
 import { ComprasError, type CodigoCompras } from "./errores.js";
 
 const TIPO = "sire.propuesta.importar";
@@ -69,7 +68,7 @@ async function exigirImportable(
 ): Promise<string> {
   await exigirCliente(tx, clienteId, alcance, escritura);
   const { estado } = await leerEstadoPeriodo(tx, clienteId, periodo);
-  const r = puedeEscribir(estado, [...permisos]);
+  const r = escrituraEnPeriodo(estado, [...permisos]);
   if (!r.ok) throw new ComprasError(r.codigo);
   const cliente = await leerClienteDto(tx, clienteId);
   if (cliente === null) throw new AccesoError("no_encontrado");

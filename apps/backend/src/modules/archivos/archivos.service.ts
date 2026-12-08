@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { leerVersion, listarVersiones, type Alcance, type ContappDb, type LibroArchivo, type VersionArchivo } from "@contapp/db";
+import { envioEnCurso, leerVersion, listarVersiones, type Alcance, type ContappDb, type LibroArchivo, type VersionArchivo } from "@contapp/db";
 import { validarNombreArchivo } from "@contapp/domain";
 import { generarArchivoSchema, type PrevioArchivoDto, type VersionArchivoDto } from "@contapp/shared";
 import {
@@ -17,6 +17,7 @@ import { contextoDe } from "../clientes/contexto.js";
 import { exigirCliente, idDe } from "../compras/apoyo.js";
 import { autoresDe, autorDe, type Autores } from "../compras/autor.js";
 import { exigir } from "../compras/escritura.js";
+import { EnviosError } from "../envios/errores.js";
 import { STORAGE } from "../storage/storage.module.js";
 import { Encolador } from "../trabajos/encolador.js";
 import { ArchivosError } from "./errores.js";
@@ -93,7 +94,9 @@ export class ArchivosService {
 
   /**
    * D1, D2, D5, P-2: 202 `{ trabajoId }` o el rechazo, en el orden del plan: guards (antes, en Nest) → 403 sin
-   * `sire.aprobar_generar` → 400 (cuerpo estricto y periodo) → 409 `cliente_archivado` → 409 `estado_invalido` → 422 `formato_no_oficial` → 409 `resumen_cambiado` → 422
+   * `sire.aprobar_generar` → 400 (cuerpo estricto y periodo) → 409 `cliente_archivado` → 409 `envio_en_curso` (032, R-7, D-16: un envío no
+   * final del libro; va antes de `estado_invalido` porque el periodo de un envío en curso siempre está `generado`) → 409 `estado_invalido`
+   * → 422 `formato_no_oficial` → 409 `resumen_cambiado` → 422
    * `prevalidacion_fallida`. Un rechazo no encola ni cambia el estado. El estado `generado` lo fija el worker, nunca esta ruta.
    */
   async generar(
@@ -113,8 +116,11 @@ export class ArchivosService {
     const ctx = contextoDe(sesion);
 
     await this.db.withTenant({ ...ctx, foto: true }, async (tx) => {
-      const previo = await calcularPrevio(tx, this.entrada(alcance, clienteId, periodo, libro), (c) => {
+      const previo = await calcularPrevio(tx, this.entrada(alcance, clienteId, periodo, libro), async (c) => {
         if (c.archivado) throw new AccesoError("cliente_archivado");
+        // Un `incierto` ya verificado sin coincidencia no cuenta (D-4); el trigger de BD sigue protegiendo la versión nueva (D-2).
+        const enCurso = await envioEnCurso(tx, { clienteId: clienteId.toLowerCase(), periodo, libro });
+        if (enCurso !== null && enCurso.sinCoincidenciaEn === null) throw new EnviosError("envio_en_curso");
         // También con el periodo `generado`: `estadoVisto` solo admite `abierto` o `revisado`.
         if (c.estado.estado !== estadoVisto) throw new ArchivosError("estado_invalido");
       });

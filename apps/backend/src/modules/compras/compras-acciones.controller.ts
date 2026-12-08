@@ -147,7 +147,7 @@ export class ComprasAccionesController {
     // DU-23: `estadoVisto` es el estado que vio quien reabre; falta o cualquier otro valor es 400.
     const v = reabrirPeriodoSchema.safeParse(cuerpo);
     if (!v.success) throw new AccesoError("solicitud_invalida");
-    return this.estado.reabrir(sesion, ...accesoDe(req), clienteId, periodo, v.data.estadoVisto);
+    return this.estado.reabrir(sesion, ...accesoDe(req), clienteId, periodo, v.data.estadoVisto, v.data.confirmarEnviado);
   }
 
   /** 201: la compra agregada a mano (D-7). */

@@ -1,16 +1,19 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
   AuthRepoError,
+  fijarEscrituraSire,
   PlataformaReglaError,
   type AuthRepo,
   type ContappDb,
   type PlanFila,
 } from "@contapp/db";
 import {
+  escrituraSireVistaSchema,
   planCrearSchema,
   planEditarSchema,
   suscripcionAsignarSchema,
   limiteEfectivoRucs,
+  type EscrituraSireVistaDto,
   type EstudioPlataformaDto,
   type PlanDto,
 } from "@contapp/shared";
@@ -19,6 +22,7 @@ import { idDeRuta, parsearCuerpo } from "../acceso/entrada.js";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
 import { hashToken } from "../auth/sesion/token.js";
+import { traducirEnvios } from "../envios/errores.js";
 
 export interface SuscripcionDto {
   estudioId: string;
@@ -68,7 +72,7 @@ const aDto = (f: PlanFila): PlanDto => ({
  */
 @Injectable()
 export class PlataformaService {
-  constructor(@Inject(DB) private readonly db: Pick<ContappDb, "withAuth">) {}
+  constructor(@Inject(DB) private readonly db: Pick<ContappDb, "withAuth" | "withUsuario">) {}
 
   private async ejecutar<T>(
     s: SesionResuelta,
@@ -164,5 +168,30 @@ export class PlataformaService {
         rucsExtraContratados: r.rucsExtraContratados,
       };
     });
+  }
+
+  /**
+   * 032 (P-6, D-12): enciende o apaga la escritura ante SUNAT de un estudio. Solo el super-admin: `plataforma_yo` antes de leer nada
+   * (un no-admin recibe el mismo 403 con cualquier cuerpo o id) y `auth.estudio_escritura_sire_fijar` vuelve a validar la sesión, bloquea
+   * el estudio y audita `plataforma.escritura_cambiada` (D-1). Cuerpo estricto `{ habilitada: boolean }`. Idempotente.
+   */
+  async fijarEscrituraSire(
+    s: SesionResuelta,
+    tenantId: string | undefined,
+    cuerpo: unknown,
+  ): Promise<EscrituraSireVistaDto> {
+    const hash = hashToken(s.token);
+    try {
+      if ((await this.db.withAuth((a) => a.plataformaYo(hash))) === null) throw new AccesoError("permiso_denegado");
+      const id = idDeRuta(tenantId);
+      const { habilitada } = parsearCuerpo(escrituraSireVistaSchema, cuerpo);
+      // La función de BD es de `auth.*`, pero se llama con el repositorio de envíos: necesita la transacción, no `AuthRepo`.
+      const valor = await this.db.withUsuario({ userId: s.usuarioId }, (tx) =>
+        fijarEscrituraSire(tx, { tokenHash: hash, tenantId: id, habilitada }),
+      );
+      return { habilitada: valor };
+    } catch (e) {
+      throw traducir(traducirEnvios(e));
+    }
   }
 }

@@ -11,6 +11,7 @@ import { ClientesModule } from "./modules/clientes/clientes.module.js";
 import { ComprasModule } from "./modules/compras/compras.module.js";
 import { CorreoModule } from "./modules/correo/correo.module.js";
 import { CredencialesModule } from "./modules/credenciales/credenciales.module.js";
+import { EnviosModule } from "./modules/envios/envios.module.js";
 import { EstudioModule } from "./modules/estudio/estudio.module.js";
 import { GastosModule } from "./modules/gastos/gastos.module.js";
 import { ImportacionModule } from "./modules/importacion/importacion.module.js";
@@ -50,6 +51,8 @@ export class AppModule {
         PlataformaModule,
         // Antes que Ventas y Compras: sus `GET :ventaId` / `GET :compraId` capturarían `archivos` (spec 012b).
         ArchivosModule,
+        // Spec 032: `…/{compras|ventas}/envios`; antes que Ventas y Compras por el mismo motivo (`GET :ventaId` / `GET :compraId`).
+        EnviosModule,
         VentasModule,
         ComprasModule,
         ReglasModule,
