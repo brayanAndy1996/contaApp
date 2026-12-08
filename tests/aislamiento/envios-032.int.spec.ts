@@ -4,7 +4,7 @@
 // la guarda R-7 en BD, el reenvio desde `incierto` (P-11, D-4), la auditoria dentro de las funciones (D-1), la purga del cliente (D-5), la
 // concurrencia y el aislamiento por estudio. El contrato completo (nombres, firmas, SQLSTATE) esta en el encabezado de
 // `envios-soporte.ts`. Hasta T8 fallan por tabla o funcion ausente. Solo datos sinteticos.
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { abrirAdmin, abrirApp, llamar } from "./auth-soporte";
@@ -1753,6 +1753,7 @@ describe("0102 · funciones: SECURITY DEFINER acotadas (patron de 026)", () => {
     confirmar: { dueno: "contapp_migrator", ejecuta: "contapp_backend" },
     transicionar: { dueno: "contapp_migrator", ejecuta: "contapp_worker" },
     bandera: { dueno: "contapp_auth", ejecuta: "contapp_backend" },
+    encolarConsulta: { dueno: "contapp_migrator", ejecuta: "contapp_worker" },
   };
 
   it.each(Object.entries(FIRMAS) as [keyof typeof FIRMAS, string][])(
@@ -1774,4 +1775,311 @@ describe("0102 · funciones: SECURITY DEFINER acotadas (patron de 026)", () => {
       expect(await conExecute(admin, firma, ROLES_EXEC).catch(() => ["falta la funcion"])).toEqual([ESPERADO[clave].ejecuta]);
     },
   );
+});
+
+// =================================================================================================
+// T10b (plan D-22, migracion 0104): el worker encola la siguiente consulta del ticket con una funcion acotada (no tiene INSERT en
+// job_registro, 0018). `sire.ticket.consultar {envioId}`, prioridad `programado` (D-23: sin avisos intermedios), su `disponible_desde`,
+// sin creador (seguimiento del sistema), solo para envios NO finales del estudio de la sesion. Dedupe: si ya hay una consulta en cola
+// del envio (la del backend o una anterior), la devuelve; la clave es la de 008 (`claveDedupe`) salvo que la ocupe un trabajo en curso
+// (el propio que encola), y entonces la alterna `[..., "seguimiento"]`: nunca 23505 con el trabajo que la pide.
+const TIPO_CONSULTA = "sire.ticket.consultar";
+const claveBase = (clienteId: string, envioId: string): Buffer =>
+  createHash("sha256").update(`["${TIPO_CONSULTA}","${clienteId}",{"envioId":"${envioId}"}]`, "utf8").digest();
+const claveAlterna = (clienteId: string, envioId: string): Buffer =>
+  createHash("sha256").update(`["${TIPO_CONSULTA}","${clienteId}",{"envioId":"${envioId}"},"seguimiento"]`, "utf8").digest();
+
+const encolarConsulta = (envioId: string | null, desde: Date | string | null, o: { db?: ContappDb; tenant?: string | null } = {}) =>
+  correr(o.db ?? worker, o.tenant === null ? ({} as { tenantId: string }) : { tenantId: o.tenant ?? X }, SQL.encolarConsulta, [
+    envioId,
+    desde instanceof Date ? desde.toISOString() : desde,
+  ]);
+
+async function consultasDe(envioId: string): Promise<Record<string, any>[]> {
+  return (
+    await admin.query(
+      `select id, tenant_id, cliente_id, ruc, tipo, cola, canal, prioridad, estado, parametros, clave_dedupe, creado_por, intentos,
+              max_intentos, disponible_desde
+         from job_registro where tipo = $1 and parametros ->> 'envioId' = $2 order by creado_en, id`,
+      [TIPO_CONSULTA, envioId],
+    )
+  ).rows;
+}
+
+describe("0104 · D-22: encolar la consulta del ticket desde el worker", () => {
+  it("envio `en_proceso`: un trabajo `sire.ticket.consultar` programado, en cola, con su disponible_desde, sin creador y la clave de 008", async () => {
+    const c = await ec.cliente(X);
+    const id = await ec.envio(X, c, ux2, { operacion: "aceptar", estado: "en_proceso", numTicket: TICKET });
+    const desde = new Date(Date.now() + 15_000);
+    const r = await encolarConsulta(id, desde);
+    expect(veredicto(r)).toBe("ok");
+    const fila = (r as { ok: true; rows: any[] }).rows[0];
+    expect(fila).toMatchObject({ nuevo: true, estado: "en_cola" });
+    const js = await consultasDe(id);
+    expect(js).toHaveLength(1);
+    const j = js[0]!;
+    expect(j.id).toBe(fila.id);
+    const config = (await admin.query("select reintentos from config_sistema where cola = 'sire'")).rows[0];
+    expect(j).toMatchObject({
+      tenant_id: X,
+      cliente_id: c.id,
+      ruc: c.ruc,
+      tipo: TIPO_CONSULTA,
+      cola: "sire",
+      canal: "sire",
+      prioridad: "programado",
+      estado: "en_cola",
+      parametros: { envioId: id },
+      creado_por: null,
+      intentos: 0,
+      max_intentos: Number(config.reintentos) + 1,
+    });
+    expect(new Date(j.disponible_desde).getTime()).toBe(desde.getTime());
+    expect(Buffer.from(j.clave_dedupe).equals(claveBase(c.id, id)), "misma clave que `claveDedupe` de 008 (el «Verificar» del backend)").toBe(true);
+  });
+
+  it("sin duplicar: con una consulta ya en cola del envio (la anterior o la del backend) devuelve esa y no crea otra", async () => {
+    const c = await ec.cliente(X);
+    const id = await ec.envio(X, c, ux, { operacion: "aceptar", estado: "en_proceso", numTicket: TICKET });
+    const r1 = await encolarConsulta(id, new Date(Date.now() + 5_000));
+    const r2 = await encolarConsulta(id, new Date(Date.now() + 60_000));
+    expect([veredicto(r1), veredicto(r2)]).toEqual(["ok", "ok"]);
+    const [a, b] = [(r1 as any).rows[0], (r2 as any).rows[0]];
+    expect(b).toMatchObject({ id: a.id, nuevo: false });
+    expect(await consultasDe(id)).toHaveLength(1);
+
+    // La que encolo el backend («Verificar», interactivo, con la clave de 008): tambien cuenta.
+    const id2 = await ec.envio(X, c, ux, { operacion: "aceptar", estado: "incierto", periodo: "202609" });
+    const delBackend = await ec.job(X, c, {
+      tipo: TIPO_CONSULTA,
+      prioridad: "interactivo",
+      parametros: { envioId: id2 },
+      claveDedupe: claveBase(c.id, id2),
+      creadoPor: ux,
+    });
+    const r3 = await encolarConsulta(id2, new Date(Date.now() + 5_000));
+    expect((r3 as any).rows?.[0]).toMatchObject({ id: delBackend, nuevo: false });
+    expect(await consultasDe(id2)).toHaveLength(1);
+  });
+
+  it("con el propio trabajo de consulta en curso (misma clave, `ejecutando`) encola la siguiente sin 23505; la que sigue alterna la clave", async () => {
+    const c = await ec.cliente(X);
+    const id = await ec.envio(X, c, ux, { operacion: "aceptar", estado: "en_proceso", numTicket: TICKET });
+    const enCurso = await ec.job(X, c, {
+      tipo: TIPO_CONSULTA,
+      prioridad: "programado",
+      estado: "ejecutando",
+      parametros: { envioId: id },
+      claveDedupe: claveBase(c.id, id),
+    });
+    const r = await encolarConsulta(id, new Date(Date.now() + 30_000));
+    expect(veredicto(r)).toBe("ok");
+    const nueva = (r as any).rows[0];
+    expect(nueva).toMatchObject({ nuevo: true, estado: "en_cola" });
+    expect(nueva.id).not.toBe(enCurso);
+    const js = await consultasDe(id);
+    expect(js.map((j) => j.estado).sort()).toEqual(["ejecutando", "en_cola"]);
+    const enCola = js.find((j) => j.estado === "en_cola")!;
+    expect(Buffer.from(enCola.clave_dedupe).equals(claveAlterna(c.id, id))).toBe(true);
+    // Otra llamada mientras tanto: la misma en cola.
+    const r2 = await encolarConsulta(id, new Date(Date.now() + 30_000));
+    expect((r2 as any).rows?.[0]).toMatchObject({ id: nueva.id, nuevo: false });
+    // Termina el que corria y arranca el alterno: la siguiente vuelve a la clave de 008.
+    await admin.query("update job_registro set estado = 'completado', terminado_en = now() where id = $1", [enCurso]);
+    await admin.query("update job_registro set estado = 'ejecutando', iniciado_en = now() where id = $1", [nueva.id]);
+    const r3 = await encolarConsulta(id, new Date(Date.now() + 60_000));
+    expect((r3 as any).rows?.[0]).toMatchObject({ nuevo: true });
+    const ultima = (await consultasDe(id)).find((j) => j.estado === "en_cola")!;
+    expect(Buffer.from(ultima.clave_dedupe).equals(claveBase(c.id, id))).toBe(true);
+  });
+
+  it("dos llamadas a la vez del mismo envio: una sola consulta en cola (nunca 23505 ni 40P01)", async () => {
+    const c = await ec.cliente(X);
+    const id = await ec.envio(X, c, ux, { operacion: "aceptar", estado: "en_proceso", numTicket: TICKET });
+    const desde = new Date(Date.now() + 5_000);
+    const rs = await Promise.all([encolarConsulta(id, desde), encolarConsulta(id, desde), encolarConsulta(id, desde)]);
+    expect(rs.map(veredicto)).toEqual(["ok", "ok", "ok"]);
+    expect(rs.filter((r) => (r as any).rows[0].nuevo === true)).toHaveLength(1);
+    expect(await consultasDe(id)).toHaveLength(1);
+  });
+
+  it.each(EN_CURSO)("solo no finales: `%s` se encola", async (estado) => {
+    const c = await ec.cliente(X);
+    const id = await ec.envio(X, c, ux, { operacion: "aceptar", estado, numTicket: ticketDe(estado) });
+    expect(veredicto(await encolarConsulta(id, new Date()))).toBe("ok");
+    expect(await consultasDe(id)).toHaveLength(1);
+  });
+
+  it.each(FINALES)("un envio final (`%s`) -> CA409 transicion_invalida y no encola nada", async (estado) => {
+    const c = await ec.cliente(X);
+    const id = await ec.envio(X, c, ux, {
+      operacion: estado === "requiere_no_domiciliados" ? "preliminar" : "reemplazar",
+      estado,
+      numTicket: ticketDe(estado),
+    });
+    expect(veredicto(await encolarConsulta(id, new Date()))).toBe("CA409:transicion_invalida");
+    expect(await consultasDe(id)).toEqual([]);
+  });
+
+  it("aislamiento: el envio de otro estudio (o inexistente) -> P0002 sin encolar; lo encolado queda en el estudio de la sesion", async () => {
+    const cy = await ec.cliente(Y);
+    const ajeno = await ec.envio(Y, cy, uy, { operacion: "aceptar", estado: "en_proceso", numTicket: TICKET });
+    expect(veredicto(await encolarConsulta(ajeno, new Date(), { tenant: X }))).toBe("P0002");
+    expect(veredicto(await encolarConsulta(randomUUID(), new Date(), { tenant: X }))).toBe("P0002");
+    expect(await consultasDe(ajeno)).toEqual([]);
+    expect(veredicto(await encolarConsulta(ajeno, new Date(), { tenant: Y }))).toBe("ok");
+    const js = await consultasDe(ajeno);
+    expect(js.map((j) => j.tenant_id)).toEqual([Y]);
+    // Con la sesion de X la RLS no deja ver el trabajo de Y.
+    const visto = await correr(worker, { tenantId: X }, "select count(*)::int as n from job_registro where id = $1", [js[0]!.id]);
+    expect((visto as any).rows[0].n).toBe(0);
+  });
+
+  it("permiso: el backend no tiene EXECUTE (42501); el worker sin estudio tampoco entra (42501)", async () => {
+    const c = await ec.cliente(X);
+    const id = await ec.envio(X, c, ux, { operacion: "aceptar", estado: "en_proceso", numTicket: TICKET });
+    expect(veredicto(await encolarConsulta(id, new Date(), { db: backend }))).toBe("42501");
+    expect(veredicto(await encolarConsulta(id, new Date(), { tenant: null }))).toBe("42501");
+    expect(await consultasDe(id)).toEqual([]);
+  });
+
+  it("entradas: envio o disponible_desde nulos, o disponible_desde a mas de un dia -> 22023; uno pasado queda disponible ya", async () => {
+    const c = await ec.cliente(X);
+    const id = await ec.envio(X, c, ux, { operacion: "aceptar", estado: "en_proceso", numTicket: TICKET });
+    expect(veredicto(await encolarConsulta(null, new Date()))).toBe("22023");
+    expect(veredicto(await encolarConsulta(id, null))).toBe("22023");
+    expect(veredicto(await encolarConsulta(id, new Date(Date.now() + 25 * 3_600_000)))).toBe("22023");
+    expect(veredicto(await encolarConsulta(id, "infinity"))).toBe("22023");
+    expect(await consultasDe(id)).toEqual([]);
+    const antes = Date.now();
+    expect(veredicto(await encolarConsulta(id, new Date(antes - 3_600_000)))).toBe("ok");
+    const [j] = await consultasDe(id);
+    expect(new Date(j!.disponible_desde).getTime()).toBeGreaterThanOrEqual(antes - 1_000);
+  });
+
+  it("los errores no revelan ids, RUC ni el estado del envio (mensajes fijos)", async () => {
+    const cy = await ec.cliente(Y);
+    const ajeno = await ec.envio(Y, cy, uy, { operacion: "aceptar", estado: "sin_errores", numTicket: TICKET });
+    for (const r of [await encolarConsulta(ajeno, new Date()), await encolarConsulta(ajeno, new Date(), { tenant: Y })]) {
+      expect(r.ok).toBe(false);
+      const m = (r as { message: string }).message;
+      expect(m).not.toContain(ajeno);
+      expect(m).not.toContain(cy.ruc);
+      expect(m).not.toContain("sin_errores");
+    }
+  });
+});
+
+// =================================================================================================
+// T10b (plan D-23, CA-10, migracion 0104): `envio_sire_transicionar` avisa al CREADOR del envio cuando el estado nuevo es final, en la
+// misma transaccion (como `notificacion_trabajo_terminado` de 017: solo si su membresia sigue activa, por `interno.notificar`). Tipo
+// `envio_finalizado`, `params` {operacion, libro, periodo, estado} (sin RUC, ticket, SHA-256 ni texto de SUNAT), cliente del envio, sin
+// trabajo, clave `envio_finalizado:<envioId>` (uno por envio).
+async function avisosDe(envioId: string): Promise<Record<string, any>[]> {
+  return (
+    await admin.query(
+      `select tenant_id, usuario_id, tipo, cliente_id, trabajo_id, params, clave_dedupe from notificacion
+        where clave_dedupe = $1 order by creada_en, id`,
+      [`envio_finalizado:${envioId}`],
+    )
+  ).rows;
+}
+
+async function avisosDelEstudio(tenantId: string): Promise<number> {
+  return Number(
+    (await admin.query("select count(*)::int as n from notificacion where tenant_id = $1 and tipo = 'envio_finalizado'", [tenantId]))
+      .rows[0].n,
+  );
+}
+
+describe("0104 · D-23 (CA-10): aviso al creador al llegar a un estado final", () => {
+  const CAMINO: Record<string, { desde: EstadoEnvio; operacion: "aceptar" | "preliminar"; errores?: unknown }> = {
+    con_errores: { desde: "en_proceso", operacion: "aceptar", errores: ERRORES_2 },
+    sin_errores: { desde: "en_proceso", operacion: "aceptar" },
+    rechazado: { desde: "subiendo", operacion: "aceptar", errores: ERRORES_2 },
+    cancelado: { desde: "pendiente", operacion: "aceptar" },
+    requiere_no_domiciliados: { desde: "subiendo", operacion: "preliminar" },
+  };
+
+  it.each(FINALES)("`%s`: una notificacion `envio_finalizado` para el creador, con codigos y sin datos sensibles", async (final) => {
+    const cam = CAMINO[final]!;
+    const l = await listoX("compras", "202608");
+    const id = await ec.envio(X, l.c, ux2, { operacion: cam.operacion, estado: cam.desde, numTicket: ticketDe(cam.desde) });
+    const r = await transicionar(id, final, { errores: cam.errores ?? null });
+    expect(veredicto(r)).toBe("ok");
+    const avisos = await avisosDe(id);
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toEqual({
+      tenant_id: X,
+      usuario_id: ux2,
+      tipo: "envio_finalizado",
+      cliente_id: l.c.id,
+      trabajo_id: null,
+      params: { operacion: cam.operacion, libro: "compras", periodo: "202608", estado: final },
+      clave_dedupe: `envio_finalizado:${id}`,
+    });
+    const texto = JSON.stringify(avisos[0]!.params);
+    expect(texto).not.toContain(l.c.ruc);
+    expect(texto).not.toContain(TICKET);
+    expect(texto).not.toMatch(/previamente|nombre del archivo|sha|token/i);
+  });
+
+  it("los estados no finales no avisan (sin avisos intermedios)", async () => {
+    const c = await ec.cliente(X);
+    const id = await ec.envio(X, c, ux, { operacion: "aceptar", estado: "pendiente" });
+    for (const [hacia, o] of [
+      ["subiendo", {}],
+      ["en_proceso", { ticket: TICKET }],
+      ["en_proceso", {}],
+      ["estado_desconocido", {}],
+      ["sin_respuesta", {}],
+      ["en_proceso", {}],
+    ] as [string, { ticket?: string }][]) {
+      expect(veredicto(await transicionar(id, hacia, o)), hacia).toBe("ok");
+    }
+    const inc = await ec.envio(X, c, ux, { operacion: "aceptar", estado: "incierto", periodo: "202607" });
+    expect(veredicto(await transicionar(inc, "incierto"))).toBe("ok");
+    expect(await avisosDe(id)).toEqual([]);
+    expect(await avisosDe(inc)).toEqual([]);
+  });
+
+  it("uno por envio y solo al creador: los demas miembros del estudio y el otro estudio no reciben nada", async () => {
+    const antesY = await avisosDelEstudio(Y);
+    const c = await ec.cliente(X);
+    const id = await ec.envio(X, c, ux2, { operacion: "aceptar", estado: "en_proceso", numTicket: TICKET });
+    expect(veredicto(await transicionar(id, "sin_errores"))).toBe("ok");
+    // Un final no sale a otro estado: repetirlo es CA409 y no deja otro aviso.
+    expect(veredicto(await transicionar(id, "sin_errores"))).toBe("CA409:transicion_invalida");
+    const avisos = await avisosDe(id);
+    expect(avisos.map((a) => a.usuario_id)).toEqual([ux2]);
+    expect(avisos.some((a) => a.usuario_id === ux)).toBe(false);
+    expect(await avisosDelEstudio(Y)).toBe(antesY);
+  });
+
+  it("otro estudio: transicionar el envio de X con la sesion de Y es P0002 y no avisa a nadie", async () => {
+    const c = await ec.cliente(X);
+    const id = await ec.envio(X, c, ux, { operacion: "aceptar", estado: "en_proceso", numTicket: TICKET });
+    expect(veredicto(await transicionar(id, "sin_errores", { tenant: Y }))).toBe("P0002");
+    expect(await avisosDe(id)).toEqual([]);
+    expect((await ec.filaEnvio(id))?.estado).toBe("en_proceso");
+  });
+
+  it("en la misma transaccion: si se revierte, no queda aviso; con el creador desactivado no se avisa (como 017)", async () => {
+    const c = await ec.cliente(X);
+    const id = await ec.envio(X, c, ux, { operacion: "aceptar", estado: "en_proceso", numTicket: TICKET });
+    await expect(
+      worker.withTenant({ tenantId: X }, async (tx) => {
+        await tx.query(SQL.transicionar, [id, "con_errores", null, null, null, JSON.stringify(ERRORES_2)]);
+        throw new Error("revertir");
+      }),
+    ).rejects.toThrow("revertir");
+    expect(await avisosDe(id)).toEqual([]);
+    expect((await ec.filaEnvio(id))?.estado).toBe("en_proceso");
+
+    const baja = await ec.miembro(X, "contador");
+    const id2 = await ec.envio(X, c, baja.id, { operacion: "aceptar", estado: "en_proceso", numTicket: TICKET, periodo: "202605" });
+    await admin.query("update membresia set desactivada_en = now() where tenant_id = $1 and usuario_id = $2", [X, baja.id]);
+    expect(veredicto(await transicionar(id2, "sin_errores"))).toBe("ok");
+    expect(await avisosDe(id2)).toEqual([]);
+  });
 });

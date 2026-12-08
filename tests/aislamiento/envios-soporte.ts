@@ -128,6 +128,8 @@ export const FIRMAS = {
   confirmar: "public.envio_sire_confirmar(uuid,bytea,character)",
   transicionar: "public.envio_sire_transicionar(uuid,text,text,text,timestamp with time zone,jsonb)",
   bandera: "auth.estudio_escritura_sire_fijar(bytea,uuid,boolean)",
+  // T10b (plan D-22, migracion 0104): el worker encola la siguiente consulta del ticket (programado, con su `disponible_desde`).
+  encolarConsulta: "public.envio_sire_encolar_consulta(uuid,timestamp with time zone)",
 } as const;
 
 export const SQL = {
@@ -137,6 +139,8 @@ export const SQL = {
   transicionar:
     "select public.envio_sire_transicionar($1::uuid, $2::text, $3::text, $4::text, $5::timestamptz, $6::jsonb) as estado",
   bandera: "select auth.estudio_escritura_sire_fijar($1::bytea, $2::uuid, $3::boolean) as habilitada",
+  encolarConsulta:
+    "select id, nuevo, estado, creado_en from public.envio_sire_encolar_consulta($1::uuid, $2::timestamptz)",
 } as const;
 
 export const ROLES_EXEC = [
