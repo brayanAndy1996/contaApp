@@ -217,7 +217,7 @@ describe("GET /acceso/yo con roles propios", () => {
     const r = await yo(admin);
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ rol: "admin", alcance: "global", rolPropio: null });
-    expect(r.body.permisos).toHaveLength(23);
+    expect(r.body.permisos).toHaveLength(24);
     expect(r.body.permisos).not.toContain("plan.gestionar");
   });
 });

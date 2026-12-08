@@ -186,7 +186,7 @@ describe("CA-2 · permisos fuera del catálogo y combinaciones inválidas (U3)",
     },
   );
 
-  it("todo permiso asignable del catálogo, con sus requisitos, se acepta (los 23 y todos juntos)", async () => {
+  it("todo permiso asignable del catálogo, con sus requisitos, se acepta (los 24 y todos juntos)", async () => {
     for (const p of ASIGNABLES) {
       const r = await crear(b, D(), { permisos: cerrar([p]), alcance: "global" });
       expect(r.status, `${p}: ${r.text}`).toBe(201);
@@ -223,7 +223,7 @@ describe("CA-2 · permisos fuera del catálogo y combinaciones inválidas (U3)",
 
 describe("GET /roles · lista", () => {
   estudioNuevo();
-  it("5 roles de sistema (solo lectura: 24 / 23 / 14 / 8 / 4 permisos) y solo los propios de este estudio", async () => {
+  it("5 roles de sistema (solo lectura: 25 / 24 / 14 / 8 / 4 permisos) y solo los propios de este estudio", async () => {
     const otro = await b.estudio();
     const ajeno = await crearOk(b, otro.titular, { nombre: nombreUnico("Ajeno"), permisos: ["clientes.ver"] });
     const propio = await crearOk(b, D(), { permisos: ["clientes.ver"] });
@@ -231,7 +231,7 @@ describe("GET /roles · lista", () => {
     expect(r.status, r.text).toBe(200);
     expect(Object.keys(r.body).sort()).toEqual(["propios", "sistema"]);
     expect(r.body.sistema).toHaveLength(5);
-    expect(r.body.sistema.map((s: any) => s.permisos.length).sort((x: number, y: number) => x - y)).toEqual([4, 8, 14, 23, 24]);
+    expect(r.body.sistema.map((s: any) => s.permisos.length).sort((x: number, y: number) => x - y)).toEqual([4, 8, 14, 24, 25]);
     const ids = propiosDe(r).map((x) => x.id);
     expect(ids).toContain(propio.id);
     expect(ids).not.toContain(ajeno.id);

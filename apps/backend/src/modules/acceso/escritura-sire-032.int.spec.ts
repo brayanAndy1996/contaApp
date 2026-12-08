@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- cuerpos JSON dinámicos en pruebas */
 // Spec 032 (T9b, rojo): GET /acceso/escritura-sire (plan D-11; spec P-6, R-4; CA-3). Contrato:
 //  - 200 `{ habilitada: boolean }` (`escrituraSireVistaSchema`, estricto, de `shared`) con el valor de `tenant.escritura_sire` del ESTUDIO ACTIVO
 //    de la sesión; `Cache-Control: no-store`. Cualquier miembro activo del estudio (los 5 roles de sistema y los roles propios, sin permiso

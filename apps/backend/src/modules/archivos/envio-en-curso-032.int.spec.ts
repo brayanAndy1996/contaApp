@@ -60,11 +60,12 @@ describe.each(["compras", "ventas"] as const)("R-7 · generar el archivo de %s m
     await sinEfectos(l, 1);
   });
 
-  it("un incierto ya verificado sin coincidencia (D-4) no cuenta como envío en curso", async () => {
+  it("un incierto ya verificado sin coincidencia (D-4) sigue siendo envío en curso (P-11): 409 envio_en_curso", async () => {
     const l = await S.listo({ libro });
     await S.X.envio(S.E, l, { estado: "incierto", sinCoincidencia: true });
     const r = await generar(l, libro);
-    expect(r.body).toEqual({ codigo: "estado_invalido" });
+    expect(r.status, r.text).toBe(409);
+    expect(r.body).toEqual({ codigo: "envio_en_curso" });
   });
 
   it("un envío no final del otro libro, de otro periodo o de otro cliente no bloquea", async () => {
