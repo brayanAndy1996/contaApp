@@ -108,7 +108,21 @@ for (const b of document.querySelectorAll('button')) b.onclick = function () { $
 </script></body></html>`;
 }
 
-export function paginaIframeDatos(): string {
+/**
+ * Iframe de datos de contacto. Con `cambiado` (escenario `boton_cambiado`), «Continuar sin confirmar» no está: en su lugar
+ * hay clicables con texto libre que repite los datos del login (hostil a propósito, para el inventario del diagnóstico).
+ */
+export function paginaIframeDatos(cambiado?: { eco: string }): string {
+  const continuar =
+    cambiado === undefined
+      ? `<button type="button" id="btnContinuarSinConfirmar">Continuar sin confirmar</button>`
+      : `<button type="button" id="btnNuevo">Clave 12345 secreto</button>
+<button type="button" aria-label="${esc(cambiado.eco)}">X</button>
+<input type="button" value="${esc(cambiado.eco)}">
+<input type="text" onclick="void 0" value="${esc(cambiado.eco)}">
+<a href="/ww1/campanhaDatos?ref=${encodeURIComponent(cambiado.eco)}">${esc(cambiado.eco)}</a>
+<div onclick="void 0" style="display:none">${esc(cambiado.eco)}</div>
+<button type="button" value="${esc(cambiado.eco)}" disabled>Cerrar</button>`;
   return `${cabeza("Valida tus datos de contacto")}<body>
 <h1>Valida tus datos de contacto</h1>
 <form id="frmRegistro" method="post" action="/ww1/campanhaDatos/registroInscripcion.htm">
@@ -116,9 +130,10 @@ export function paginaIframeDatos(): string {
   <input name="celular" type="text" value="900000000">
   <button type="submit" id="btnConfirmarDatos">Confirmar mis datos</button>
 </form>
-<button type="button" id="btnContinuarSinConfirmar">Continuar sin confirmar</button>
+${continuar}
 <script>
-document.getElementById('btnContinuarSinConfirmar').onclick = function () {
+var btnContinuar = document.getElementById('btnContinuarSinConfirmar');
+if (btnContinuar) btnContinuar.onclick = function () {
   // El padre quita el iframe solo cuando el aviso ya llegó: un fetch que sale de un iframe recién quitado se pierde.
   var cerrar = function () { parent.postMessage({ tipo: 'cerrar_vce' }, '*'); };
   fetch('/__clic?b=continuar_sin_confirmar', { method: 'POST' }).then(cerrar, cerrar);

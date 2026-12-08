@@ -11,10 +11,12 @@ import {
   nombreClase,
   pistaDe,
   recursoSeguro,
+  type CausaInventario,
   type Diagnostico,
   type EventoDiagnosticoSol,
   type RamaTraduccion,
 } from "./diagnostico.js";
+import { inventarioSeguro } from "./inventario.js";
 import { fueAbortadaPorGuarda, instalarGuardas, urlPermitida, type EventoGuarda } from "./guardas.js";
 import { conTopeNavegador, MS_OPERACION_NAVEGADOR, type PoolNavegador } from "./navegador.js";
 import { detectarPantalla, esIntermedia, resolverIntermedia, type NombrePantalla } from "./pantallas.js";
@@ -336,6 +338,12 @@ async function entrar(
   paginaDiag = page;
   const obs = observar(page, diag);
 
+  /** Solo con diagnóstico: un evento `inventario` por frame (con tope propio, `INVENTARIO.ms`). Nunca lanza. */
+  const inventariar = async (causa: CausaInventario): Promise<void> => {
+    if (!diag.activo) return;
+    for (const ev of await inventarioSeguro(page, causa)) diag.emitir(ev);
+  };
+
   const intentar = async <T>(tipo: "navegacion" | "accion", fn: (ms: number) => Promise<T>): Promise<T> => {
     const p = paso();
     try {
@@ -372,6 +380,7 @@ async function entrar(
       if (Date.now() >= fin) break;
       await dormir(Math.min(MS_SONDEO, Math.max(0, fin - Date.now())));
     }
+    await inventariar(ultima === null ? "pantalla_no_reconocida" : "sin_avance");
     if (p.porPresupuesto || restante() <= 0) throw new ErrorTransitorioSol("timeout");
     if (excluir !== null && ultima === excluir) {
       throw new ErrorTransitorioSol(excluir === "retorno_oauth" ? "retorno_oauth" : "timeout");
@@ -492,7 +501,12 @@ async function entrar(
         if (!esIntermedia(pantalla)) throw new ErrorPortalSol("pantalla_desconocida");
         // H12: intermedias que se reabren entre sí no se pulsan sin fin.
         if (++intermedias > MAX_INTERMEDIAS_POR_SESION) throw new ErrorPortalSol("pantalla_desconocida");
-        await pulsar((ms) => resolverIntermedia(page, pantalla, ms), await frameDelBoton(page, pantalla));
+        try {
+          await pulsar((ms) => resolverIntermedia(page, pantalla, ms), await frameDelBoton(page, pantalla));
+        } catch (e) {
+          await inventariar("intermedia");
+          throw e;
+        }
         await esperarRedQuieta();
     }
     excluir = pantalla;

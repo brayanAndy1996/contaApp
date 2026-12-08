@@ -57,7 +57,7 @@ Un test puede disparar cualquiera de ellos desde `sesion.page.evaluate(...)` y c
 
 ## Escenarios de `crearSolFalso({ escenario })`
 
-`ok`, `clave_rechazada`, `metodo_autenticacion`, `datos_contacto`, `aviso_no_leidos`, `{ intermedias: [...] }` (combinaciones; `metodo_autenticacion` solo puede ir primero), `mfa_obligatorio`, `captcha_iframe`, `captcha_clase`, `captcha_hcaptcha`, `captcha_turnstile`, `captcha_titulo`, `captcha_tras_login`, `desconocida`, `login_cambiado` (sin `#txtContrasena`), `retorno_colgado`, `lento` (cada respuesta del flujo tarda `retrasoMs`), `caido` (503) y `conexion_cortada` (corta el socket).
+`ok`, `clave_rechazada`, `metodo_autenticacion`, `datos_contacto`, `aviso_no_leidos`, `{ intermedias: [...] }` (combinaciones; `metodo_autenticacion` solo puede ir primero), `mfa_obligatorio`, `captcha_iframe`, `captcha_clase`, `captcha_hcaptcha`, `captcha_turnstile`, `captcha_titulo`, `captcha_tras_login`, `desconocida`, `login_cambiado` (sin `#txtContrasena`), `boton_cambiado` (con `intermedias: [datos_contacto]`: el iframe `#ifrVCE` no trae «Continuar sin confirmar» y sus clicables repiten RUC, usuario y clave en texto, `aria-label` y `value`; para el inventario del diagnóstico), `retorno_colgado`, `lento` (cada respuesta del flujo tarda `retrasoMs`), `caido` (503) y `conexion_cortada` (corta el socket).
 
 `SolFalso`: `{ origen, url, urlPara(escenario), fijarEscenario(escenario), contadores, reiniciar(), cerrar() }`. `urlPara` deja usar varios escenarios a la vez en un mismo servidor.
 

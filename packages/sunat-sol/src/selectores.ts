@@ -119,3 +119,47 @@ export const MS_MENU_ESTABLE = 400;
 
 /** Tope de intermedias resueltas (clics permitidos) por sesión: la cadena conocida son 3 (H12). */
 export const MAX_INTERMEDIAS_POR_SESION = 6;
+
+/**
+ * Inventario seguro (T11, solo diagnóstico): cuando una intermedia no se pudo resolver o la pantalla no se reconoce, se
+ * listan los clicables de cada frame. Su texto, `aria-label` y `value` solo se nombran si, normalizados (espacios
+ * colapsados, sin distinguir mayúsculas), son uno de estos rótulos de interfaz; si no, solo su largo.
+ */
+export const ROTULOS_INVENTARIO: readonly string[] = [
+  "Finalizar",
+  "Continuar sin confirmar",
+  "Continuar sin código",
+  "Continuar con código seguro",
+  "Confirmar mis datos",
+  "Ver más tarde",
+  "Ir al Buzón Electrónico",
+  "Salir",
+  "Aceptar",
+  "Cancelar",
+  "Cerrar",
+  "Confirmar",
+  "Validar",
+  "Enviar",
+  "Omitir",
+  "Continuar",
+  "Siguiente",
+  "Volver",
+  "Iniciar sesión",
+  "X",
+  "×",
+];
+
+export const INVENTARIO = {
+  /** Clicables que se listan en cada frame. */
+  clicables: 'button, a, input[type="button"], input[type="submit"], input[type="reset"], [role="button"], [onclick]',
+  /** Modales visibles. */
+  modales: '.modal.in, .modal.show, [role="dialog"]',
+  /** Ids de iframe que se pueden nombrar; cualquier otro iframe sale como «otro». */
+  iframesConocidos: ["ifrVCE"],
+  /** Tope de elementos por frame (los visibles primero). */
+  maxElementos: 40,
+  /** Tope de frames que se recorren. */
+  maxFrames: 10,
+  /** Tope total del inventario: nunca demora mucho el error que lo motivó. */
+  ms: 2000,
+} as const;

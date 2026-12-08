@@ -20,12 +20,17 @@
  * host de SUNAT (o «externo»), ruta enmascarada, nombres de parámetros (sin valores), método, recurso, estado HTTP, token
  * `net::ERR_*`, motivo de la guarda, clase del error y rama de la traducción. Una ruta con 5+ dígitos seguidos se imprime
  * `*`, y una línea que contuviera el RUC, el usuario o la clave no se imprime.
+ *
+ * Si una intermedia no se pudo resolver o la pantalla no se reconoce, `diag … tipo=inventario` por frame (principal, iframe
+ * conocido por su id —`ifrVCE`— u «otro»; host, ¿modal visible?, cuántos clicables) y una línea por clicable (etiqueta,
+ * rol, visible, habilitado, cubierto) cuyo texto, `aria-label` y `value` solo se nombran si son un rótulo de
+ * `ROTULOS_INVENTARIO`; si no, `otro(len=N)`.
  */
 import { ErrorSunat } from "@contapp/sunat";
 import { chromium, type Browser } from "playwright";
 import { afterAll, describe, expect, it } from "vitest";
 import { PoolNavegador } from "./navegador.js";
-import type { EventoDiagnosticoSol } from "./diagnostico.js";
+import type { ElementoInventario, EventoDiagnosticoSol, TextoSeguro } from "./diagnostico.js";
 import { abrirSesionSol, type SesionSol } from "./sesion.js";
 import { MS_POR_PASO_SOL, MS_TOTAL_SOL } from "./sol-auth.playwright.js";
 
@@ -81,6 +86,41 @@ function rutaImprimible(ruta: string): string {
   return /\d{5,}/.test(ruta) ? "*" : ruta;
 }
 
+const siNo = (b: boolean | undefined): string | undefined => (b === undefined ? undefined : b ? "si" : "no");
+
+/** Texto de un clicable del inventario: el rótulo conocido entre comillas, o `otro(len=N)`. */
+function textoImprimible(t: TextoSeguro | undefined): string | undefined {
+  if (t === undefined) return undefined;
+  return "rotulo" in t ? JSON.stringify(t.rotulo) : `otro(len=${t.largo})`;
+}
+
+/** Línea `diag` de un clicable del inventario (`n` = posición en el frame). */
+function lineaElemento(ev: EventoDiagnosticoSol, n: number, el: ElementoInventario): string {
+  const campos: [string, string | number | undefined][] = [
+    ["tipo", ev.tipo],
+    ["frame", ev.frame === "principal" ? "principal" : (ev.iframe ?? "otro")],
+    ["n", n],
+    ["etiqueta", el.etiqueta],
+    ["rol", el.rol],
+    ["input", el.tipo],
+    ["visible", siNo(el.visible)],
+    ["habilitado", siNo(el.habilitado)],
+    ["cubierto", el.cubierto],
+    ["texto", textoImprimible(el.texto)],
+    ["aria", textoImprimible(el.aria)],
+    ["valor", textoImprimible(el.valor)],
+  ];
+  return `diag ${campos
+    .filter(([, v]) => v !== undefined)
+    .map(([k, v]) => `${k}=${String(v)}`)
+    .join(" ")}`;
+}
+
+/** Líneas `diag` de un evento: la del evento y, en un `inventario`, una por clicable. */
+function lineasDiagnostico(ev: EventoDiagnosticoSol): string[] {
+  return [lineaDiagnostico(ev), ...(ev.elementos ?? []).map((el, i) => lineaElemento(ev, i + 1, el))];
+}
+
 /** Línea `diag` de un evento: solo los campos del diagnóstico seguro, en orden fijo. */
 function lineaDiagnostico(ev: EventoDiagnosticoSol): string {
   const campos: [string, string | number | undefined][] = [
@@ -101,6 +141,12 @@ function lineaDiagnostico(ev: EventoDiagnosticoSol): string {
     ["rama", ev.rama],
     ["pista", ev.pista],
     ["etapa", ev.etapa],
+    ["causa", ev.causa],
+    ["iframe", ev.iframe],
+    ["iframe_cubierto", ev.iframeCubierto],
+    ["lectura", ev.lectura],
+    ["modal", siNo(ev.modal)],
+    ["clicables", ev.clicables],
   ];
   return `diag ${campos
     .filter(([, v]) => v !== undefined)
@@ -144,7 +190,9 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
 
       let sesion: SesionSol | null = null;
       const secretos = [leer("SOL_CONTRATO_RUC"), leer("SOL_CONTRATO_USUARIO"), leer("SOL_CONTRATO_CLAVE")];
-      const diagnostico = (ev: EventoDiagnosticoSol): void => emitirSinSecretos(lineaDiagnostico(ev), secretos);
+      const diagnostico = (ev: EventoDiagnosticoSol): void => {
+        for (const linea of lineasDiagnostico(ev)) emitirSinSecretos(linea, secretos);
+      };
       const t0 = performance.now();
       try {
         sesion = await abrirSesionSol(

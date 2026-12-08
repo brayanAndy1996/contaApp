@@ -33,7 +33,43 @@ export type TipoEventoDiagnosticoSol =
   | "abortado_guarda"
   | "error_traducido"
   /** La barrera CDP del navegador no pudo continuar o abortar un pedido pausado (queda colgado o lo pierde). */
-  | "fallo_barrera";
+  | "fallo_barrera"
+  /** Clicables de un frame (uno por frame) al fallar una intermedia o no reconocer la pantalla. Ver `ElementoInventario`. */
+  | "inventario";
+
+/** Por qué se tomó el inventario. */
+export type CausaInventario =
+  /** El botón permitido de una intermedia no se encontró o no se pudo pulsar. */
+  | "intermedia"
+  /** Ninguna pantalla del catálogo coincidió dentro del paso. */
+  | "pantalla_no_reconocida"
+  /** La pantalla (ya resuelta) siguió igual dentro del paso. */
+  | "sin_avance";
+
+/** Texto de un clicable: el rótulo de `ROTULOS_INVENTARIO` que coincide, o solo su largo. Nunca el texto libre. */
+export type TextoSeguro = { rotulo: string } | { largo: number };
+
+/** «si» / «no»; «fuera» = su centro está fuera de la ventana; «-» = no visible (no se mide). */
+export type Cubierto = "si" | "no" | "fuera" | "-";
+
+export interface ElementoInventario {
+  /** Nombre de etiqueta de una lista cerrada (o «otro»). */
+  etiqueta: string;
+  /** `role` explícito o implícito simple, de una lista cerrada (o «otro»; «-» sin rol). */
+  rol: string;
+  /** `type` de un `<input>`, de una lista cerrada (o «otro»). */
+  tipo?: string;
+  visible: boolean;
+  habilitado: boolean;
+  /** ¿Otro elemento ocupa el centro (`elementFromPoint` ≠ el elemento o un descendiente)? */
+  cubierto: Cubierto;
+  /** Texto visible (en `<input>` de botón, su `value`). */
+  texto?: TextoSeguro;
+  /** `aria-label`, si lo tiene. */
+  aria?: TextoSeguro;
+  /** Atributo `value` de un `<button>` o de un `<input>` de botón (nunca de otros `<input>`). */
+  valor?: TextoSeguro;
+}
 
 export type FaseDiagnosticoSol = "inicio" | NombrePantalla | "salir";
 
@@ -64,6 +100,20 @@ export interface EventoDiagnosticoSol {
   pista?: PistaError;
   /** `fallo_barrera`: etapa del pedido pausado. */
   etapa?: "pedido" | "respuesta";
+  /** `inventario`: por qué se tomó. */
+  causa?: CausaInventario;
+  /** `inventario` de un iframe: su `id` si es uno conocido (`INVENTARIO.iframesConocidos`); si no, «otro». */
+  iframe?: string;
+  /** `inventario` de un iframe: ¿algo tapa el centro del iframe en la página que lo contiene? */
+  iframeCubierto?: Cubierto;
+  /** `inventario`: ¿hay un modal visible (`.modal.in`, `.modal.show`, `[role=dialog]`) en el frame? */
+  modal?: boolean;
+  /** `inventario`: clicables del frame antes del tope. */
+  clicables?: number;
+  /** `inventario`: hasta `INVENTARIO.maxElementos`, los visibles primero. */
+  elementos?: readonly ElementoInventario[];
+  /** `inventario`: «fallo» si el frame no se pudo leer (cargando, desprendido o lento). */
+  lectura?: "ok" | "fallo";
 }
 
 const SEGMENTO_SEGURO = /^[A-Za-z0-9._~-]*$/;

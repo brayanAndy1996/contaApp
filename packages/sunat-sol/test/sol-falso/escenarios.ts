@@ -15,6 +15,7 @@ export type Base =
   | "captcha_tras_login" // el desafío aparece después de enviar el formulario
   | "desconocida" // tras el login, una pantalla que no está en el catálogo (con eco de datos)
   | "login_cambiado" // el formulario perdió `#txtContrasena`
+  | "boton_cambiado" // el iframe de datos de contacto perdió «Continuar sin confirmar» (y repite datos del login)
   | "retorno_colgado" // se queda en `/?state&code` sin avanzar
   | "lento" // cada respuesta del flujo tarda `retrasoMs`
   | "caido" // 503 en todo
@@ -39,6 +40,7 @@ const BASES: readonly Base[] = [
   "captcha_tras_login",
   "desconocida",
   "login_cambiado",
+  "boton_cambiado",
   "retorno_colgado",
   "lento",
   "caido",

@@ -9,9 +9,10 @@ import {
   nombreClase,
   nombresParametros,
   pistaDe,
+  type ElementoInventario,
   type EventoDiagnosticoSol,
 } from "./diagnostico.js";
-import { ErrorTransitorioSol } from "./errores.js";
+import { ErrorPortalSol, ErrorTransitorioSol } from "./errores.js";
 import { decidirPedido, motivoAborto } from "./guardas.js";
 import { abrirSesionSol } from "./sesion.js";
 import { CRED_CANARIO, OP, crearEntorno, crearSolFalso, errorDe, type Entorno, type Escenario, type SolFalso } from "../test/ayudas.js";
@@ -167,6 +168,68 @@ describe("diagnóstico contra el SOL falso", () => {
     expect((error as ErrorTransitorioSol).detalle).toBe("red");
     sinFugas(eventos);
     expect(eventos.find((e) => e.tipo === "error_traducido")).toMatchObject({ rama: "documento_5xx", estado: 503 });
+  });
+
+  it("sin fallas no hay inventario", async () => {
+    const { eventos, error } = await correr({ intermedias: ["datos_contacto"] });
+    expect(error).toBeUndefined();
+    expect(eventos.some((e) => e.tipo === "inventario")).toBe(false);
+  });
+
+  it("intermedia sin su botón: inventario por frame, con rótulos conocidos y solo el largo de lo demás", async () => {
+    const { eventos, error } = await correr({ base: "boton_cambiado", intermedias: ["datos_contacto"] });
+    expect(error).toBeInstanceOf(ErrorPortalSol);
+    expect(sol.contadores.clicFinalizar).toBe(1);
+    expect(sol.contadores.registroInscripcion).toBe(0);
+    sinFugas(eventos);
+    const texto = JSON.stringify(eventos);
+    expect(texto).not.toMatch(/Clave|12345|secreto|correo|ejemplo|900000000|campanhaDatos\?|ref/i);
+
+    const inv = eventos.filter((e) => e.tipo === "inventario");
+    expect(inv.every((e) => e.causa === "intermedia" && e.fase === "datos_contacto" && e.lectura === "ok")).toBe(true);
+    const principal = inv.find((e) => e.frame === "principal");
+    expect(principal).toMatchObject({ host: "127.0.0.1", modal: false });
+    expect(principal?.iframe).toBeUndefined();
+    expect(principal?.elementos).toEqual(
+      expect.arrayContaining([expect.objectContaining({ etiqueta: "a", rol: "link", texto: { rotulo: "Salir" } })]),
+    );
+
+    const vce = inv.find((e) => e.iframe === "ifrVCE");
+    expect(vce).toMatchObject({ frame: "otro", host: "127.0.0.1", iframeCubierto: "no", modal: false, clicables: 8 });
+    const els = vce?.elementos ?? [];
+    const conTexto = (t: ElementoInventario["texto"]): ElementoInventario | undefined =>
+      els.find((e) => JSON.stringify(e.texto) === JSON.stringify(t));
+    // «Clave 12345 secreto»: texto libre → solo su largo.
+    expect(conTexto({ largo: 19 })).toMatchObject({ etiqueta: "button", rol: "button", visible: true, habilitado: true, cubierto: "no" });
+    expect(conTexto({ rotulo: "Confirmar mis datos" })).toMatchObject({ etiqueta: "button", habilitado: true });
+    // «X» con `aria-label` que repite las credenciales: el rótulo sí, el aria solo su largo.
+    expect(conTexto({ rotulo: "X" })?.aria).toEqual({ largo: expect.any(Number) as number });
+    // deshabilitado, con `value` libre
+    expect(conTexto({ rotulo: "Cerrar" })).toMatchObject({ habilitado: false, valor: { largo: expect.any(Number) as number } });
+    // `<input type=button>` con `value` libre: su texto es el value, solo el largo
+    const inputBoton = els.find((e) => e.etiqueta === "input" && e.tipo === "button");
+    expect(inputBoton?.texto).toEqual({ largo: expect.any(Number) as number });
+    // un campo de texto con `onclick`: nunca su valor (ni su largo)
+    const campo = els.find((e) => e.etiqueta === "input" && e.tipo === "text");
+    expect(campo).toBeDefined();
+    expect(campo?.texto).toBeUndefined();
+    expect(campo?.valor).toBeUndefined();
+    // oculto: al final, sin medir si está cubierto
+    const oculto = els.find((e) => e.etiqueta === "div");
+    expect(oculto).toMatchObject({ visible: false, cubierto: "-" });
+    expect(els[els.length - 1]).toBe(oculto);
+  });
+
+  it("pantalla no reconocida: inventario del frame principal sin los datos que la página repite", async () => {
+    const { eventos, error } = await correr("desconocida");
+    expect(error).toBeInstanceOf(ErrorPortalSol);
+    expect((error as ErrorPortalSol).detalle).toBe("pantalla_desconocida");
+    sinFugas(eventos);
+    const inv = eventos.filter((e) => e.tipo === "inventario");
+    expect(inv).toHaveLength(1);
+    expect(inv[0]).toMatchObject({ causa: "pantalla_no_reconocida", frame: "principal", lectura: "ok", clicables: 2 });
+    expect(inv[0]?.elementos?.map((e) => e.texto)).toEqual([{ largo: "Aceptar nuevo".length }, { largo: "Cancelar nuevo".length }]);
+    expect(sol.contadores.clicDesconocida).toBe(0);
   });
 
   it("un oyente que lanza no cambia el resultado", async () => {
