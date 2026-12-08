@@ -4,6 +4,7 @@
 // mira sobre `baseGravada` (18 % o 10 %, como igvAceptable de compras) y el cuadre es exacto (cuadraVenta).
 import type { Cuadrable, Money } from "../dinero/index";
 import { seleccionarFormato } from "../formatos/registro";
+import type { RegistroFormatos } from "../formatos/registro";
 import type { CabeceraTxt, FormatoTxt } from "../formatos/tipos";
 import { COMPONENTES_VENTA } from "../ventas/columnas";
 import { erroresCuadre, erroresTipoCambio, igvAceptable } from "./aritmetica";
@@ -43,12 +44,17 @@ export function erroresDeVentaCopia(f: FilaVentaCopia, formato: FormatoTxt, cabe
 /**
  * Errores de prevalidación de la propia fila (sin DUPLICADO, SIN_FILAS ni los de la cabecera), en el
  * orden de `prevalidar`. Plan 012b, Contratos: Dominio. Una fila válida da []; la cabecera debe ser de
- * ventas y la fila, de ventas (si no, EntradaPrevalidacionInvalidaError). No mira el `estado`.
+ * ventas y la fila, de ventas (si no, EntradaPrevalidacionInvalidaError). No mira el `estado`. `registro`
+ * (043): por defecto REGISTRO_FORMATOS.
  */
-export function erroresDeFilaVenta(cabecera: CabeceraTxt, fila: FilaReemplazoVenta): ErrorPrevalidacion[] {
+export function erroresDeFilaVenta(
+  cabecera: CabeceraTxt,
+  fila: FilaReemplazoVenta,
+  registro?: RegistroFormatos,
+): ErrorPrevalidacion[] {
   const cab = leerCabecera(cabecera);
   if (cab.libro !== "ventas") invalida();
   const [copia] = leerFilasVenta([fila]) as [FilaVentaCopia];
-  const formato = seleccionarFormato(cab.libro, cab.periodo);
+  const formato = seleccionarFormato(cab.libro, cab.periodo, registro);
   return erroresDeVentaCopia(copia, formato, cab).sort(compararErrores);
 }

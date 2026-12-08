@@ -3,6 +3,7 @@
 // getters y Proxy, `__proto__` y prototipos contaminados, versiones solapadas, sustitutos sueltos
 // y desbordes de NUMERIC(14,2) en el resumen. Las pruebas que fallan son hallazgos H-012-20 y
 // siguientes (ver tasks.md, T13b); las que pasan quedan como regresión. Solo API pública.
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import {
   ArchivoNoPrevalidadoError,
@@ -30,11 +31,11 @@ import {
 } from "../../tests/ayudas/filas-reemplazo";
 
 const prev = (filas: readonly FilaReemplazo[], extra: Record<string, unknown> = {}) =>
-  prevalidar(filas, { cabecera: CABECERA, ...extra } as Parameters<typeof prevalidar>[1]);
+  prevalidar(filas, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA, ...extra } as Parameters<typeof prevalidar>[1]);
 const sinSugerencia = <T extends { sugerencia: unknown }>(es: readonly T[]) =>
   es.map((e) => ({ ...e, sugerencia: null }));
 
-const PROVISIONAL = seleccionarFormato("compras", "202610");
+const PROVISIONAL = seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL);
 
 /** Copia plana de los campos del provisional (el patrón de la copia registrada es un getter). */
 function camposProvisional(): CampoTxt[] {
@@ -150,8 +151,8 @@ describe("ronda 1b · __proto__, prototipos contaminados, getters y Proxy", () =
     const cab = JSON.parse(
       '{"rucDeclarante":"20700000002","periodo":"202610","libro":"compras","__proto__":{"libro":"ventas"}}',
     ) as CabeceraTxt;
-    expect(() => prevalidar([filaReemplazo()], { cabecera: cab })).toThrow(EntradaPrevalidacionInvalidaError);
-    expect(() => generarTxt([filaReemplazo()], cab, { permitirProvisional: true })).toThrow(
+    expect(() => prevalidar([filaReemplazo()], { registro: REGISTRO_PROVISIONAL, cabecera: cab })).toThrow(EntradaPrevalidacionInvalidaError);
+    expect(() => generarTxt([filaReemplazo()], cab, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL })).toThrow(
       EntradaPrevalidacionInvalidaError,
     );
     const proveedor = JSON.parse('{"tipo":"6","numero":"20100070970","__proto__":{"razonSocial":"A|B"}}') as FilaReemplazo["proveedor"];
@@ -162,7 +163,7 @@ describe("ronda 1b · __proto__, prototipos contaminados, getters y Proxy", () =
     proto.xml = "basura";
     proto.tipoCambio = "3.500";
     try {
-      const r = generarTxt([filaReemplazo()], CABECERA, { permitirProvisional: true });
+      const r = generarTxt([filaReemplazo()], CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL });
       const [linea] = lineasCrlf(r.bytes);
       expect(linea?.split("|")).toHaveLength(21);
       expect(linea?.split("|")[7]).toBe("");
@@ -209,7 +210,7 @@ describe("ronda 1b · __proto__, prototipos contaminados, getters y Proxy", () =
       comprobante: contar("comp", { ...base.comprobante }),
       proveedor: contar("prov", { ...base.proveedor }),
     });
-    const r = generarTxt([fila], cabecera, { permitirProvisional: true });
+    const r = generarTxt([fila], cabecera, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL });
     expect([...lecturas.values()].every((n) => n === 1)).toBe(true);
     expect(lecturas.size).toBe(17); // fila sin xml (8), comprobante (3), proveedor (3), cabecera (3)
     expect(lineasCrlf(r.bytes)[0]?.startsWith("202610|")).toBe(true);
@@ -278,7 +279,7 @@ describe("ronda 1b · codificar: sustitutos sueltos, caracteres combinados y C1"
     const ok = filaReemplazo(undefined, {
       proveedor: { tipo: "6", numero: "20100070970", razonSocial: "ÑANDÚ ¡¿ÿ ÁÉÍÓÚ" },
     });
-    const bytes = generarTxt([ok], CABECERA, { permitirProvisional: true }).bytes;
+    const bytes = generarTxt([ok], CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL }).bytes;
     expect(latin1(bytes)).toContain("|ÑANDÚ ¡¿ÿ ÁÉÍÓÚ|");
   });
 });
@@ -297,8 +298,8 @@ describe("ronda 1b · duplicados y resumen", () => {
       estado: "modificada",
       proveedor: { tipo: "6", numero: "20100070970", razonSocial: "" },
     });
-    const lineaO = lineasCrlf(generarTxt([original], CABECERA, { permitirProvisional: true }).bytes);
-    const lineaV = lineasCrlf(generarTxt([vigente], CABECERA, { permitirProvisional: true }).bytes);
+    const lineaO = lineasCrlf(generarTxt([original], CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL }).bytes);
+    const lineaV = lineasCrlf(generarTxt([vigente], CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL }).bytes);
     expect(lineaV).toEqual(lineaO);
     expect(resumirCambios([original], [vigente]).modificadas).toBe(0);
   });

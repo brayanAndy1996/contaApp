@@ -75,9 +75,10 @@ test.describe("E-08 · generar archivo", () => {
     await expect(
       estado(page, /^El archivo no se puede generar todavía\./),
     ).toBeVisible();
+    // 043 CA-12 (c): el previo ya es el del formato oficial; el aviso del provisional no aparece.
     await expect(
       panel.getByText("Provisional: no subir a SUNAT"),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(botonGenerar(panel)).toBeDisabled();
     await expect(erroresDe(panel).getByText("F001-2056 ·")).toBeVisible();
     await expect(
@@ -136,7 +137,8 @@ test.describe("E-08 · generar archivo", () => {
     expect(sha256(entrada.bytes)).toBe(v1.sha256Txt);
     expect(lineasDe(entrada.bytes)).toHaveLength(v1.lineas);
     // La zapatilla (R-GP) no va en el archivo; la mixta ya corregida sí.
-    expect(entrada.bytes.toString("latin1")).toContain("F001|2056");
+    // 043 CA-12 (c): en el RCE oficial el campo 9 (año de la DAM) va entre la serie y el número.
+    expect(entrada.bytes.toString("latin1")).toContain("F001||2056");
   });
 
   test("reabrir un periodo generado: el panel lo avisa y, tras corregir, sale la versión 2 sin perder la 1", async ({

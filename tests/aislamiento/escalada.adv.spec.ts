@@ -113,6 +113,13 @@ const FUNCIONES_037: { firma: string; ejecuta: string }[] = [
 const FUNCIONES_044: { firma: string; ejecuta: string }[] = [
   { firma: "compras_importacion_auditar(uuid,character,uuid)", ejecuta: "contapp_backend" },
 ];
+// Spec 043 (T8, migracion 0101, R-8 aprobada por el usuario 2026-12-06): la auditoria de la edicion de los datos para SUNAT de una venta
+// (backend) y el completado de los datos en NULL de la version vigente de las compras al volver a descargar (worker; ningun rol tiene
+// UPDATE de compra_version, RNF-052).
+const FUNCIONES_043: { firma: string; ejecuta: string }[] = [
+  { firma: "venta_datos_sunat_auditar(uuid,text[])", ejecuta: "contapp_backend" },
+  { firma: "completar_datos_compras(uuid,text,jsonb)", ejecuta: "contapp_worker" },
+];
 // Spec 027 (T3): firma (regprocedure) y unico rol de la app con EXECUTE de cada funcion de `public` de las migraciones 0070 y 0072 (plan 027,
 // Contratos: BD). Las cuatro de plataforma (esquema `auth`, dueño contapp_auth, EXECUTE solo contapp_backend) entran por FUNCIONES_AUTH.
 const FUNCIONES_027: { firma: string; ejecuta: string }[] = [
@@ -205,6 +212,8 @@ const FUNCIONES_017: { firma: string; dueno: string }[] = [
   ...FUNCIONES_037.map((f) => ({ firma: f.firma, dueno: MIGRATOR })),
   // Spec 044 (T4, migracion 0098, aprobado por el usuario 2026-12-03): la auditoria de la importacion de compras (EXECUTE solo contapp_backend).
   ...FUNCIONES_044.map((f) => ({ firma: f.firma, dueno: MIGRATOR })),
+  // Spec 043 (T8, migracion 0101): las dos de FUNCIONES_043 (EXECUTE solo el rol indicado).
+  ...FUNCIONES_043.map((f) => ({ firma: f.firma, dueno: MIGRATOR })),
 ];
 // Spec 030 (T6, migracion 0082): las funciones del esquema `acceso` (todas SECURITY DEFINER de contapp_migrator con search_path fijo) y el rol
 // de la app que ejecuta cada una (ninguno: solo las usan otras funciones definer). permisos_membresia la ejecuta ademas contapp_worker (T17a: revalida
@@ -674,6 +683,33 @@ describe("ADV escalada desde DATABASE_URL", () => {
         publico: false,
         ejecutan: [f.ejecuta],
       })),
+    );
+  });
+  // Spec 043 (T8, migracion 0101): las dos funciones de R-8 las ejecuta solo su rol (ni PUBLIC ni otro rol de la app, el dueño aparte), son
+  // SECURITY DEFINER de contapp_migrator y fijan su search_path.
+  it("las funciones de los datos para SUNAT (043): dueno contapp_migrator, search_path fijo, sin EXECUTE para PUBLIC y solo su rol", async () => {
+    const r = await filasRaw(
+      pool,
+      null,
+      `select f.firma, pg_get_userbyid(p.proowner) as dueno, p.prosecdef, p.proconfig as config,
+              has_function_privilege('public', p.oid, 'EXECUTE') as publico,
+              coalesce((select array_agg(x.rolname::text order by x.rolname) from pg_roles x
+                         where x.oid <> p.proowner and x.rolname like 'contapp\\_%' and has_function_privilege(x.oid, p.oid, 'EXECUTE')), '{}'::text[]) as ejecutan
+         from unnest(array[${FUNCIONES_043.map((f) => `'${f.firma}'`).join(", ")}]::text[]) as f(firma)
+         left join pg_proc p on p.oid::regprocedure::text = f.firma
+        order by f.firma`,
+    );
+    expect(r).toEqual(
+      [...FUNCIONES_043]
+        .sort((a, b) => (a.firma < b.firma ? -1 : 1))
+        .map((f) => ({
+          firma: f.firma,
+          dueno: "contapp_migrator",
+          prosecdef: true,
+          config: ["search_path=pg_catalog, pg_temp"],
+          publico: false,
+          ejecutan: [f.ejecuta],
+        })),
     );
   });
   // Spec 027 (T3, R-6, CA-7, rojo hasta 0070): las siete de `public` las ejecuta solo el rol del plan (ni PUBLIC ni otro rol de la app,

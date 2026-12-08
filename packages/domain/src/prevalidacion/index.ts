@@ -2,6 +2,8 @@
 // duplicados y explicaciones son internos.
 export type {
   EstadoFila,
+  DocumentoModificado,
+  DatosOficiales,
   FilaReemplazo,
   CodigoError,
   ErrorPrevalidacion,

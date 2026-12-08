@@ -7,6 +7,7 @@
 // Spec 012b: con el periodo de ventas `generado`, la descarga termina en `ErrorDatos` sin crear nada.
 import {
   existenteComplementable,
+  completarDatosVentas,
   insertarVentas,
   leerEstadoPeriodoVentas,
   leerExistentes,
@@ -17,6 +18,7 @@ import {
   type VentaNueva,
 } from "@contapp/db";
 import { claveNormalizada, validarFilaVenta } from "@contapp/domain";
+import { validarDatosOficiales } from "@contapp/sire-archivo";
 import { ErrorDatos } from "@contapp/sunat";
 import { ErrorPropuesta } from "./errores.js";
 import type {
@@ -34,8 +36,20 @@ function preparar(filas: readonly unknown[]): FilaPreparada<VentaNueva>[] {
     // Ni el campo ni el valor: solo que una fila no se pudo leer.
     if (!r.ok) throw new ErrorPropuesta("fila_invalida");
     const f = r.fila;
+    // Spec 043: los datos para SUNAT de la fila (nombre del cliente, vencimiento, documento modificado) se validan como en el mapeo del
+    // TXT; uno ilegible vuelve ilegible la fila, y un nombre de más de 200 se recorta (como la razón social de compras).
+    const datosOficiales = validarDatosOficiales(
+      "ventas",
+      typeof cruda === "object" && cruda !== null && Object.hasOwn(cruda, "datosOficiales")
+        ? (cruda as { datosOficiales?: unknown }).datosOficiales
+        : undefined,
+    );
+    if (datosOficiales === null) throw new ErrorPropuesta("fila_invalida");
     return {
-      ...prepararFilaVenta(f, claveNormalizada(f.tipo, f.serie, f.numero)),
+      ...prepararFilaVenta(
+        datosOficiales === undefined ? f : { ...f, datosOficiales },
+        claveNormalizada(f.tipo, f.serie, f.numero),
+      ),
       tipo: f.tipo,
       serie: serieEnMayusculas(f.serie),
       numero: f.numero,
@@ -55,6 +69,13 @@ export const persistidorVentas: PersistidorLibro<VentaNueva> = {
     if (estado.estado === "generado") throw new ErrorDatos();
     const existentes = await leerExistentes(tx, ctx.clienteId, ctx.periodo);
     return existentes.map(existenteComplementable);
+  },
+  async completar(tx, ctx, iguales) {
+    await completarDatosVentas(
+      tx,
+      ctx,
+      iguales.map((f) => ({ clave: f.clave, ...(f.datos.datosOficiales === undefined ? {} : { datosOficiales: f.datos.datosOficiales }) })),
+    );
   },
   async insertar(tx, ctx, propuestaId, nuevas) {
     await insertarVentas(

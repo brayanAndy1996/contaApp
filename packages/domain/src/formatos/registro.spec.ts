@@ -2,6 +2,7 @@
 // Contrato: `desde` lanza DefinicionFormatoInvalidaError; `seleccionarFormato(libro, periodo, registro?)`
 // elige la versión con `vigenteDesde` <= periodo más reciente (AAAAMM comparado como periodo completo,
 // no por mes) y lanza FormatoNoVigenteError si el periodo es anterior a toda versión o no hay libro.
+import { REGISTRO_PROVISIONAL } from "./registro";
 import { describe, expect, it } from "vitest";
 import {
   DefinicionFormatoInvalidaError,
@@ -221,13 +222,14 @@ describe("seleccionarFormato · dos versiones (D5, CA-9)", () => {
 });
 
 describe("seleccionarFormato · registro por defecto", () => {
-  it("sin registro usa REGISTRO_FORMATOS, que hoy solo tiene el RCE provisional", () => {
+  it("sin registro usa REGISTRO_FORMATOS, que tiene los oficiales (043 T11)", () => {
     expect(seleccionarFormato("compras", "202610")).toBe(seleccionarFormato("compras", "202610", REGISTRO_FORMATOS));
-    expect(seleccionarFormato("compras", "202610").oficial).toBe(false);
+    expect(seleccionarFormato("compras", "202610").oficial).toBe(true);
+    expect(seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL).oficial).toBe(false);
   });
 
   it("el provisional rige desde 202601: 202512 lanza y 202601 elige", () => {
-    expect(() => seleccionarFormato("compras", "202512")).toThrow(FormatoNoVigenteError);
-    expect(seleccionarFormato("compras", "202601").vigenteDesde).toBe("202601");
+    expect(() => seleccionarFormato("compras", "202512", REGISTRO_PROVISIONAL)).toThrow(FormatoNoVigenteError);
+    expect(seleccionarFormato("compras", "202601", REGISTRO_PROVISIONAL).vigenteDesde).toBe("202601");
   });
 });

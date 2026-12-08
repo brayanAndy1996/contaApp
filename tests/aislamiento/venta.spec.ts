@@ -130,6 +130,8 @@ describe("0030 · existe con las columnas y tipos del plan (D14b)", () => {
         "id", "tenant_id", "cliente_id", "periodo", "propuesta_id", "origen", "clave", "tipo", "serie", "numero",
         "numero_n", "fecha", "tipo_doc_contraparte", "doc_contraparte", "moneda", "tipo_cambio", "base_gravada", "igv",
         "exonerada", "inafecta", "isc", "icbper", "otros", "total", "creada_por", "creada_en",
+        // Spec 043 (0100): datos del formato oficial.
+        "fecha_vencimiento", "mod_fecha", "mod_tipo", "mod_serie", "mod_numero", "nombre_contraparte",
       ].sort(),
     );
     const por = Object.fromEntries(cols.map((c) => [c.column_name, c]));

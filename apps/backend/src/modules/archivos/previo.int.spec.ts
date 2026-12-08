@@ -43,6 +43,11 @@ import { boletas290y292, fila, filasFixtureVentas, type FilaV } from "../../../t
 import { forma } from "../../../test/soporte.js";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 120_000 });
+// Spec 043 (CA-12 a): esta prueba es la del formato provisional de 012b; solo cambia de registro (ver `test/dominio-provisional.ts`).
+vi.mock("@contapp/domain", async (original) =>
+  (await import("../../../test/dominio-provisional.js")).conRegistroProvisional(await original<typeof import("@contapp/domain")>()),
+);
+
 
 let st: StoragePrueba;
 let v: BancoCompras;

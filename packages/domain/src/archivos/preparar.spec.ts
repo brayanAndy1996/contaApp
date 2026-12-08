@@ -8,6 +8,7 @@
 //  - `avisos` = `{ codigo, filaId, explicacion }`: R-ISC/R-NEW/R-GP (compras, con `reglas`) y SALTO_CORRELATIVIDAD (ventas).
 //    El salto dice «Falta B001-291» (un número) y desaparece si está justificado en `saltos`; las excluidas y las agregadas
 //    cuentan como presentes. Los avisos nunca bloquean. Ventas con `reglas` lanza.
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import { EntradaPrevalidacionInvalidaError, canonHuella, generarTxt, prepararArchivo, prevalidar, resumirCambios } from "../index";
 import type { ArchivoPreparado, FilaReemplazo, FilaReemplazoVenta, Justificado } from "../index";
@@ -30,6 +31,7 @@ const reglas = () => ctxBase({ proveedoresConocidos: PROVEEDORES });
 
 const compras = (original: FilaReemplazo[], vigente: FilaReemplazo[], over: { permitirProvisional?: boolean; conReglas?: boolean } = {}): ArchivoPreparado =>
   prepararArchivo({
+    registro: REGISTRO_PROVISIONAL,
     libro: "compras",
     cabecera: CABECERA,
     original,
@@ -44,6 +46,7 @@ const ventas = (
   over: { permitirProvisional?: boolean; saltos?: Justificado[] } = {},
 ): ArchivoPreparado =>
   prepararArchivo({
+    registro: REGISTRO_PROVISIONAL,
     libro: "ventas",
     cabecera: CABECERA_VENTAS,
     original,
@@ -107,7 +110,7 @@ describe("prepararArchivo · compras · tras aplicar las sugerencias (CA-2) y la
   });
 
   it("el TXT que sale de las mismas filas no trae la zapatilla y tiene una línea por fila no excluida", () => {
-    const txt = generarTxt(vigente(), CABECERA, { permitirProvisional: true });
+    const txt = generarTxt(vigente(), CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL });
     expect(txt.lineas).toBe(4);
     const lineas = lineasCrlf(txt.bytes);
     expect(lineas).toHaveLength(4);
@@ -139,7 +142,7 @@ describe("prepararArchivo · compras · tras aplicar las sugerencias (CA-2) y la
     const v = vigente();
     const p = compras(o, v);
     expect(p.resumen).toEqual(resumirCambios(o, v));
-    expect(p.resultado.apto).toBe(prevalidar(v, { cabecera: CABECERA, reglas: reglas() }).apto);
+    expect(p.resultado.apto).toBe(prevalidar(v, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA, reglas: reglas() }).apto);
     expect(p.resultado.formato).toEqual({ id: "RCE-REEMPLAZO", version: "0-provisional", oficial: false });
   });
 
@@ -148,7 +151,7 @@ describe("prepararArchivo · compras · tras aplicar las sugerencias (CA-2) y la
     const v = vigente();
     const p = compras(o, v);
     expect(p.canon).toBe(canonHuella({ cabecera: CABECERA, formato: p.resultado.formato, original: o, vigente: v }));
-    expect(p.canon).toMatch(/^h1/);
+    expect(p.canon).toMatch(/^h2/);
   });
 
   it("el canon no cambia con los avisos: con y sin `reglas` es el mismo", () => {
@@ -184,7 +187,7 @@ describe("prepararArchivo · D2: formato provisional en producción", () => {
     expect(p.resultado.errores).toEqual([]);
     expect(p).toMatchObject({ generable: false, motivo: "formato_no_oficial" });
     expect(p.avisos.map((a) => a.codigo)).toEqual(["R-ISC"]);
-    expect(p.canon).toMatch(/^h1/);
+    expect(p.canon).toMatch(/^h2/);
   });
 
   it("lo mismo en ventas", () => {
@@ -225,7 +228,7 @@ describe("prepararArchivo · ventas · CA-10", () => {
     expect(p).toMatchObject({ generable: true, motivo: null });
     expect(saltos(p)).toHaveLength(1);
     expect(saltos(p)[0]?.explicacion).toContain("Falta B001-291");
-    const txt = generarTxt(filas, CABECERA_VENTAS, { permitirProvisional: true });
+    const txt = generarTxt(filas, CABECERA_VENTAS, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL });
     expect(txt.lineas).toBe(2);
     expect(txt.provisional).toBe(true);
   });
@@ -300,7 +303,7 @@ describe("prepararArchivo · ventas · CA-15: excluir y restaurar", () => {
   });
 
   it("el TXT de las mismas filas no tiene las líneas de las excluidas", () => {
-    const txt = generarTxt([ok, comoExcluida(desc), comoExcluida(usd)], CABECERA_VENTAS, { permitirProvisional: true });
+    const txt = generarTxt([ok, comoExcluida(desc), comoExcluida(usd)], CABECERA_VENTAS, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL });
     expect(txt.lineas).toBe(1);
     expect(lineasCrlf(txt.bytes)).toHaveLength(1);
   });
@@ -334,7 +337,7 @@ describe("prepararArchivo · entrada imposible lanza", () => {
     const v = filaVenta();
     expect(ventas([v], [v]).resultado.apto).toBe(true);
     expect(() =>
-      prepararArchivo({ libro: "ventas", cabecera: CABECERA_VENTAS, original: [v], vigente: [v], reglas: reglas(), permitirProvisional: true } as never),
+      prepararArchivo({ registro: REGISTRO_PROVISIONAL, libro: "ventas", cabecera: CABECERA_VENTAS, original: [v], vigente: [v], reglas: reglas(), permitirProvisional: true } as never),
     ).toThrow(EntradaPrevalidacionInvalidaError);
   });
 
@@ -343,13 +346,13 @@ describe("prepararArchivo · entrada imposible lanza", () => {
     const c = filaSanJuan();
     expect(ventas([v], [v]).resultado.apto).toBe(true);
     expect(() =>
-      prepararArchivo({ libro: "compras", cabecera: CABECERA_VENTAS, original: [c], vigente: [c], permitirProvisional: true } as never),
+      prepararArchivo({ registro: REGISTRO_PROVISIONAL, libro: "compras", cabecera: CABECERA_VENTAS, original: [c], vigente: [c], permitirProvisional: true } as never),
     ).toThrow(EntradaPrevalidacionInvalidaError);
     expect(() =>
-      prepararArchivo({ libro: "ventas", cabecera: CABECERA, original: [v], vigente: [v], permitirProvisional: true } as never),
+      prepararArchivo({ registro: REGISTRO_PROVISIONAL, libro: "ventas", cabecera: CABECERA, original: [v], vigente: [v], permitirProvisional: true } as never),
     ).toThrow(EntradaPrevalidacionInvalidaError);
     expect(() =>
-      prepararArchivo({ libro: "ventas", cabecera: CABECERA_VENTAS, original: [c], vigente: [c], permitirProvisional: true } as never),
+      prepararArchivo({ registro: REGISTRO_PROVISIONAL, libro: "ventas", cabecera: CABECERA_VENTAS, original: [c], vigente: [c], permitirProvisional: true } as never),
     ).toThrow(EntradaPrevalidacionInvalidaError);
   });
 

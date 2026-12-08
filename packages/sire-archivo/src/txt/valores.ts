@@ -5,6 +5,7 @@
  */
 import { Money } from "@contapp/domain";
 import { ErrorDatosSire } from "../errores.js";
+import { ErrorPortalSire } from "../errores.js";
 import { indicesPorEncabezado, normalizarEncabezado } from "./encabezados.js";
 
 export interface EsperadoTxt {
@@ -35,6 +36,26 @@ export function columnas(encabezado: readonly string[], requeridas: readonly str
     return i;
   };
 }
+
+/**
+ * Índice de cada columna OPCIONAL por su nombre normalizado, o `undefined` si el export no la trae (spec 043, D-6: un export sin las
+ * columnas nuevas sigue valiendo). Una columna opcional repetida (ya normalizada) es ambigua: `ErrorPortalSire("encabezado")`, igual
+ * que una requerida repetida.
+ */
+export function columnasOpcionales(encabezado: readonly string[], opcionales: readonly string[]): (nombre: string) => number | undefined {
+  const pedidas = new Set(opcionales.map(normalizarEncabezado));
+  const indices = new Map<string, number>();
+  encabezado.forEach((c, i) => {
+    const n = normalizarEncabezado(c);
+    if (!pedidas.has(n)) return;
+    if (indices.has(n)) throw new ErrorPortalSire("encabezado");
+    indices.set(n, i);
+  });
+  return (nombre) => indices.get(normalizarEncabezado(nombre));
+}
+
+/** Celda de una columna opcional: `""` si el export no la trae. */
+export const celdaOpcional = (fila: readonly string[], i: number | undefined): string => (i === undefined ? "" : celda(fila, i));
 
 /**
  * Recorta solo espacios y tabuladores ASCII (como el encabezado). `String#trim` también quitaría NBSP, U+3000 y demás
@@ -73,6 +94,19 @@ export function tipoCambio(valor: string): string {
 }
 
 /** `dd/mm/aaaa` con calendario real → `aaaa-mm-dd`. */
+/**
+ * Fecha opcional de los datos para SUNAT (043): «» sin dato; AAAA-MM-DD si es una fecha DD/MM/AAAA real; si no, la celda tal cual, que
+ * `validarDatosOficiales` rechaza (fila ilegible) o, si el dato no aplica al tipo de la fila, trata como vacía (H-043-9).
+ */
+export function fechaOpcional(valor: string): string {
+  if (valor === "") return "";
+  try {
+    return fecha(valor);
+  } catch {
+    return valor;
+  }
+}
+
 export function fecha(valor: string): string {
   const m = GRAMATICA_FECHA.exec(valor);
   if (m === null) throw filaInvalida();

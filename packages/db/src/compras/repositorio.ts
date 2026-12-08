@@ -13,6 +13,13 @@ import {
 } from "./errores";
 import { leerXmlVigentesDeCompras } from "../xml/documentos";
 import {
+  columnasDeCompra,
+  COLUMNAS_DATOS_COMPRA,
+  COLUMNAS_DATOS_COMPRA_SIN_ALIAS,
+  datosDeFilaCompra,
+  mismosDatosOficialesCompra,
+} from "../datos-oficiales";
+import {
   COLUMNAS_MONTO,
   type CompraConXml,
   type CompraLeida,
@@ -42,7 +49,7 @@ export const COLUMNAS_LEIDA = `c.id, c.cliente_id, c.periodo, c.propuesta_id, c.
   c.tipo_cambio::text as tipo_cambio, v.n as version, v.excluida, v.motivo, v.clasificada,
   v.bi_dg::text as bi_dg, v.igv_dg::text as igv_dg, v.bi_dgng::text as bi_dgng, v.igv_dgng::text as igv_dgng,
   v.bi_dng::text as bi_dng, v.igv_dng::text as igv_dng, v.no_gravado::text as no_gravado, v.isc::text as isc,
-  v.icbper::text as icbper, v.otros_tributos::text as otros_tributos, v.total::text as total`;
+  v.icbper::text as icbper, v.otros_tributos::text as otros_tributos, v.total::text as total, ${COLUMNAS_DATOS_COMPRA}`;
 
 /** Unión de una compra con su versión vigente. */
 export const UNION_VIGENTE = `compra c join compra_version v on v.tenant_id = c.tenant_id and v.compra_id = c.id
@@ -86,6 +93,7 @@ export const aCompraLeida = (f: Fila): CompraLeida => ({
   motivo: f.motivo,
   clasificada: f.clasificada,
   montos: montosDe(f),
+  ...datosDeFilaCompra(f),
 });
 
 const aVersion = (f: Fila): VersionFila => ({
@@ -100,6 +108,7 @@ const aVersion = (f: Fila): VersionFila => ({
   operacionId: f.operacion_id,
   usuarioId: f.usuario_id,
   creadaEn: f.creada_en,
+  ...datosDeFilaCompra(f),
 });
 
 /** Datos de una versión de una compra ya leída: lo que compara deshacer y rehacer. */
@@ -108,9 +117,10 @@ export const datosDe = (c: CompraLeida): DatosVersion => ({
   excluida: c.excluida,
   motivo: c.motivo,
   clasificada: c.clasificada,
+  ...(c.datosOficiales === undefined ? {} : { datosOficiales: c.datosOficiales }),
 });
 
-/** Igualdad exacta de dos versiones por valor (cadenas, booleanos y motivo). */
+/** Igualdad exacta de dos versiones por valor (cadenas, booleanos, motivo y datos para SUNAT). */
 const COLUMNAS_COMPARADAS = [...COLUMNAS_MONTO, "total"] as const;
 
 export function mismosDatos(a: DatosVersion, b: DatosVersion): boolean {
@@ -120,6 +130,7 @@ export function mismosDatos(a: DatosVersion, b: DatosVersion): boolean {
     a.motivo !== b.motivo
   )
     return false;
+  if (!mismosDatosOficialesCompra(a.datosOficiales, b.datosOficiales)) return false;
   return COLUMNAS_COMPARADAS.every((k) => a.montos[k] === b.montos[k]);
 }
 
@@ -218,14 +229,19 @@ export async function moverPunteros(
   }
 }
 
+// Spec 043: los 8 datos para SUNAT viajan en el mismo jsonb, como texto, y la BD los convierte (fecha, smallint) y los valida con los
+// CHECK de 0100 (un CAR o un año que no cumplen tumban la escritura entera con 23514: quien llama valida antes).
 const SQL_INSERTAR_VERSIONES_SIN_RETORNO = `insert into compra_version (compra_id, n, ${MONTOS_SQL}, excluida, motivo, clasificada, accion,
-    operacion_id, usuario_id)
-  select x.compra_id, x.n, ${MONTOS_CAST}, x.excluida, x.motivo, x.clasificada, x.accion, x.operacion_id, x.usuario_id
+    operacion_id, usuario_id, car, fecha_vencimiento, dam_anio, mod_fecha, mod_tipo, mod_serie, mod_numero, mod_dam)
+  select x.compra_id, x.n, ${MONTOS_CAST}, x.excluida, x.motivo, x.clasificada, x.accion, x.operacion_id, x.usuario_id,
+         x.car, x.fecha_vencimiento::date, x.dam_anio::smallint, x.mod_fecha::date, x.mod_tipo, x.mod_serie, x.mod_numero, x.mod_dam
     from jsonb_to_recordset($1::jsonb) as x(compra_id uuid, n int, ${MONTOS_ENTRADA}, excluida boolean, motivo text,
-      clasificada boolean, accion text, operacion_id uuid, usuario_id uuid)`;
+      clasificada boolean, accion text, operacion_id uuid, usuario_id uuid, car text, fecha_vencimiento text, dam_anio text,
+      mod_fecha text, mod_tipo text, mod_serie text, mod_numero text, mod_dam text)`;
 
 const SQL_INSERTAR_VERSIONES = `${SQL_INSERTAR_VERSIONES_SIN_RETORNO}
-  returning id, compra_id, n, ${MONTOS_TEXTO}, excluida, motivo, clasificada, accion, operacion_id, usuario_id, creada_en`;
+  returning id, compra_id, n, ${MONTOS_TEXTO}, excluida, motivo, clasificada, accion, operacion_id, usuario_id, creada_en,
+    ${COLUMNAS_DATOS_COMPRA_SIN_ALIAS}`;
 
 /**
  * Una fila de `compra_version` por entrada, devueltas en el orden de `lote`. Con `devolver = false` no se leen de vuelta (salen
@@ -264,6 +280,7 @@ export async function insertarVersiones(
             accion: p.accion,
             operacion_id: p.operacionId,
             usuario_id: p.usuarioId,
+            ...columnasDeCompra(p.datos.datosOficiales),
           })),
         ),
       ],
@@ -293,13 +310,21 @@ export const conVersion = (
   n: number,
   datos: DatosVersion,
 ): CompraLeida => ({
-  ...compra,
+  // Los datos para SUNAT son los de la versión nueva (una foto completa), no los de la anterior.
+  ...sinDatosOficiales(compra),
   version: n,
   excluida: datos.excluida,
   motivo: datos.motivo,
   clasificada: datos.clasificada,
   montos: datos.montos,
+  ...(datos.datosOficiales === undefined ? {} : { datosOficiales: datos.datosOficiales }),
 });
+
+const sinDatosOficiales = (c: CompraLeida): CompraLeida => {
+  const { datosOficiales: _anteriores, ...resto } = c;
+  void _anteriores;
+  return resto;
+};
 
 /** La fila más su XML vigente (016): lo que reciben `evaluar` y `transformar`. */
 export const conXml = (

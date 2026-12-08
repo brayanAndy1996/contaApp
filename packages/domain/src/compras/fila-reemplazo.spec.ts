@@ -17,6 +17,7 @@
 // versión); si no "modificada" si version > 1; si no "original". `tipoCambio` es null en las filas PEN (aunque
 // la compra guarde uno) y el guardado en las USD. `origenUsd` siempre null (la forma provisional de 009 no trae
 // montos en soles) y no hay `xml`. `razonSocial` solo si es un texto (null → ausente). No lanza por el estado.
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import { prevalidar, resumirCambios } from "../prevalidacion/index";
 import type { FilaReemplazo } from "../prevalidacion/index";
@@ -145,13 +146,13 @@ describe("integración con 012 (CA-14): fixture 009 sin corregir y corregido", (
   });
 
   it("sin corregir: prevalidar no es apto y el error de IGV es el de F001-2056", () => {
-    const r = prevalidar(original, { cabecera: CABECERA, reglas: REGLAS });
+    const r = prevalidar(original, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA, reglas: REGLAS });
     expect(r.apto).toBe(false);
     expect(r.errores.map((e) => [e.filaId, e.codigo])).toEqual([["F001-2056", "IGV"]]);
   });
 
   it("corregido (San Juan con ISC, mixta separada): apto, sin errores", () => {
-    const r = prevalidar(vigente, { cabecera: CABECERA, reglas: REGLAS });
+    const r = prevalidar(vigente, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA, reglas: REGLAS });
     expect(r.apto).toBe(true);
     expect(r.errores).toEqual([]);
   });

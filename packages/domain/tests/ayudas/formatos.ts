@@ -27,6 +27,10 @@ export function formatoDePrueba(over: Partial<FormatoTxt> = {}): FormatoTxt {
     separador: "|",
     finDeLinea: "\r\n",
     incluyeExcluidas: false,
+    palotFinal: false,
+    negativo: "pegado",
+    car: "vacio",
+    permiteVacio: false,
     campos: [campoDePrueba({ nombre: "serie" }), campoDePrueba({ nombre: "razonSocial", obligatorio: false })],
     nombre: ({ ruc, periodo }) => ({
       nombreTxt: `PRUEBA-${ruc}-${periodo}.txt`,

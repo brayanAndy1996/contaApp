@@ -40,7 +40,8 @@ const OBLIGATORIAS = [
   "otros",
   "total",
 ] as const;
-const OPCIONALES = ["tipoDocContraparte", "tipoCambio"] as const;
+// Spec 043 (CA-12 b): `datosOficiales` es la columna opcional nueva de `FilaVentaSire` (nombre del cliente y documento modificado).
+const OPCIONALES = ["tipoDocContraparte", "tipoCambio", "datosOficiales"] as const;
 const MONTOS = ["baseGravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros", "total"] as const;
 const COLUMNAS_DE_COMPRAS = ["rucContraparte", "biDg", "igvDg", "biDgng", "igvDgng", "biDng", "igvDng", "noGravado"];
 

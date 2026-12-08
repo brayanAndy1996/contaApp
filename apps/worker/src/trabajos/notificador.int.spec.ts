@@ -24,6 +24,7 @@ import {
   ventaBoleta,
   ventaFactura,
   PERIODO as PERIODO_ARCHIVO,
+  REGISTRO_PROVISIONAL,
 } from "../../test/archivos.js";
 import {
   asignarResponsable,
@@ -742,7 +743,7 @@ describe("CA-4: archivo.generar (procesador llamado directo con el rol worker)",
       huella: await huellaDe(admin, m, "ventas", PERIODO_ARCHIVO),
     };
     const id = await encolarGenerar(admin, backend, redis, prefijo, m, params);
-    const proc = generarArchivo({ db: dbWorker, storage: new AlmacenEspia() });
+    const proc = generarArchivo({ db: dbWorker, storage: new AlmacenEspia(), registro: REGISTRO_PROVISIONAL });
     await proc(ctxDe(m, id, params));
 
     const aud = await auditoriaDe(admin, m.T, "archivo.generado");

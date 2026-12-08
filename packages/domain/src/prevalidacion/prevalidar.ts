@@ -145,7 +145,8 @@ export function prevalidarCopia(
   }
   errores.push(...validarCabecera(cabecera, formato));
   const generables = Object.freeze(filas.filter((f) => f.estado !== "excluida" || formato.incluyeExcluidas));
-  if (generables.length === 0) {
+  // 043 (R-3, D-7): con `permiteVacio` (formato oficial) 0 filas es un TXT vacío, no un error.
+  if (generables.length === 0 && !formato.permiteVacio) {
     errores.push(crearError({ filaId: null, codigo: "SIN_FILAS", campo: null, explicacion: SIN_FILAS }));
   }
   const evaluables: FilaEvaluable[] = [];

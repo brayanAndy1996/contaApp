@@ -27,6 +27,8 @@ import {
   type CalcularRespuesta,
   type AgregarCompra,
   type CuadreCompra,
+  type DatosOficialesCompraEdicion,
+  type EditarCompra,
 } from "@contapp/shared";
 import { AccesoError } from "../acceso/errores.js";
 import type { SesionResuelta } from "../auth/auth.service.js";
@@ -97,7 +99,8 @@ export class AccionesComprasService {
     return this.deFila(sesion, alcance, permisos, clienteId, periodo, compraId, {
       accion: "editar",
       versionBase: v.data.versionBase,
-      parametros: { cambios: v.data.cambios },
+      // Spec 043: las columnas de monto y, aparte, los datos para SUNAT (mezcla por dato).
+      parametros: editarParametros(v.data.cambios),
       armar: () => transformarEditar,
     });
   }
@@ -321,6 +324,12 @@ export class AccionesComprasService {
   }
 }
 
+/** `cambios` de la edición → lo que recibe `transformarEditar`: las columnas de monto y `datosOficiales` (si viene) por separado. */
+function editarParametros(cambios: EditarCompra["cambios"]): { cambios: CambiosMontos; datosOficiales?: DatosOficialesCompraEdicion } {
+  const { datosOficiales, ...montos } = cambios;
+  return { cambios: montos as CambiosMontos, ...(datosOficiales === undefined ? {} : { datosOficiales }) };
+}
+
 /** Las columnas de la compra agregada: el cuerpo ya validado aplicado sobre una fila en cero. Un monto que el dominio no acepta es 400. */
 export function montosDeAgregada(c: AgregarCompra): MontosCompra {
   try {
@@ -369,6 +378,8 @@ export async function altaCompra(
           tipoCambio: c.tipoCambio ?? null,
         },
         montos,
+        // Spec 043: CAR, vencimiento, DAM y documento modificado de la versión 1 de una compra agregada (alta manual).
+        ...(c.datosOficiales === undefined ? {} : { datosOficiales: c.datosOficiales }),
       },
       { evaluar: entorno.evaluar },
     );

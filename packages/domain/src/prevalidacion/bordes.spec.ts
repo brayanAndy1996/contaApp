@@ -1,5 +1,6 @@
 // Spec 012 (T9): bordes de prevalidar que no fijan los specs de T4 (rango de NUMERIC(14,2), PATRON,
 // forma del XML y del contexto, formatos que incluyen excluidas). Solo API pública.
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import {
   EntradaPrevalidacionInvalidaError,
@@ -14,7 +15,7 @@ import { CABECERA, ctxBase, filaReemplazo, montosDe, xmlDe } from "../../tests/a
 
 const MAX = "999999999999.99";
 const prev = (filas: readonly FilaReemplazo[], extra: Record<string, unknown> = {}) =>
-  prevalidar(filas, { cabecera: CABECERA, ...extra } as Parameters<typeof prevalidar>[1]);
+  prevalidar(filas, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA, ...extra } as Parameters<typeof prevalidar>[1]);
 const lanza = (filas: unknown, extra: Record<string, unknown> = {}) =>
   expect(() => prev(filas as FilaReemplazo[], extra)).toThrow(EntradaPrevalidacionInvalidaError);
 
@@ -109,14 +110,16 @@ describe("forma del XML y del contexto", () => {
     const f = [filaReemplazo()];
     expect(() => prevalidar(f, null as never)).toThrow(EntradaPrevalidacionInvalidaError);
     expect(() => prevalidar(f, {} as never)).toThrow(EntradaPrevalidacionInvalidaError);
-    expect(() => prevalidar(f, { cabecera: CABECERA, extra: 1 } as never)).toThrow(EntradaPrevalidacionInvalidaError);
-    expect(() => prevalidar(f, { cabecera: CABECERA, reglas: { ...ctxBase(), x: 1 } } as never)).toThrow(EntradaReglasInvalidaError);
-    expect(prevalidar(f, { cabecera: CABECERA, reglas: undefined, registro: undefined }).apto).toBe(true);
+    expect(() => prevalidar(f, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA, extra: 1 } as never)).toThrow(EntradaPrevalidacionInvalidaError);
+    expect(() => prevalidar(f, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA, reglas: { ...ctxBase(), x: 1 } } as never)).toThrow(EntradaReglasInvalidaError);
+    expect(prevalidar(f, { cabecera: CABECERA, reglas: undefined, registro: REGISTRO_PROVISIONAL }).apto).toBe(true);
+    // 043 (D-1): `registro: undefined` sigue siendo el registro por defecto (hoy el oficial).
+    expect(prevalidar(f, { cabecera: CABECERA, registro: undefined }).formato).toEqual(prevalidar(f, { cabecera: CABECERA }).formato);
   });
 });
 
 describe("formato que incluye las excluidas (D14, desvío de T9)", () => {
-  const provisional = seleccionarFormato("compras", "202610");
+  const provisional = seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL);
   const registro = RegistroFormatos.desde([{ ...provisional, oficial: true, version: "1", incluyeExcluidas: true }]);
   const excluida = (over: Partial<FilaReemplazo> = {}) =>
     filaReemplazo(undefined, { id: "x", estado: "excluida", comprobante: { tipo: "01", serie: "F009", numero: "9" }, ...over });

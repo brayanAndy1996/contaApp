@@ -3,6 +3,7 @@
 // Las cifras se copiaron a mano de fixtures/sire/20700000002-compras-202610.json (009); la prueba
 // de packages/sunat/src/formatos/fixture-012.spec.ts lee el JSON real y repite estas conclusiones.
 // Solo API pública (plan 012, Contratos). Boleta 291: no aplica (013). Redondeo USD: diferido.
+import { REGISTRO_PROVISIONAL } from "../../src/formatos/registro";
 import { describe, expect, it } from "vitest";
 import {
   ArchivoNoPrevalidadoError,
@@ -33,7 +34,7 @@ const REGLAS: ContextoReglas = {
   diccionario: DICCIONARIO_GLOSAS_BASE,
 };
 const prev = (filas: readonly FilaReemplazo[], conReglas = true) =>
-  prevalidar(filas, { cabecera: CABECERA, ...(conReglas ? { reglas: REGLAS } : {}) });
+  prevalidar(filas, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA, ...(conReglas ? { reglas: REGLAS } : {}) });
 const deFila = (r: ReturnType<typeof prev>, id: string) => r.errores.filter((e) => e.filaId === id);
 
 describe("CA-1 · propuesta del fixture sin corregir (HU-25, mixta + San Juan)", () => {
@@ -88,7 +89,7 @@ describe("CA-1 · propuesta del fixture sin corregir (HU-25, mixta + San Juan)",
   });
 
   it("generarTxt con la propuesta sin corregir lanza ArchivoNoPrevalidadoError (CA-7)", () => {
-    expect(() => generarTxt(filasFixture(), CABECERA, { permitirProvisional: true })).toThrow(ArchivoNoPrevalidadoError);
+    expect(() => generarTxt(filasFixture(), CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL })).toThrow(ArchivoNoPrevalidadoError);
   });
 });
 
@@ -126,7 +127,7 @@ describe("CA-2 · tras aplicar las sugerencias de 011", () => {
   });
 
   it("generarTxt produce una línea por fila no excluida: 5 líneas exactas, en orden de fecha", () => {
-    const r = generarTxt(filasFixtureCorregidas(), CABECERA, { permitirProvisional: true });
+    const r = generarTxt(filasFixtureCorregidas(), CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL });
     expect(r.lineas).toBe(5);
     const fila = (k: string, v: string[], moneda = "PEN", tc = "") =>
       ["202610", "01", "F001", k, ...v.slice(0, 1), "6", ...v.slice(1, 2), "", moneda, tc, ...v.slice(2)].join("|");
@@ -147,6 +148,7 @@ describe("caso real: gasto personal, glosa 'zapatilla' · R-GP solo avisa", () =
   // para que R-NEW no se mezcle con el aviso R-GP y no cambie el contexto de los demás bloques.
   const prevZ = (filas: readonly FilaReemplazo[]) =>
     prevalidar(filas, {
+      registro: REGISTRO_PROVISIONAL,
       cabecera: CABECERA,
       reglas: { ...REGLAS, proveedoresConocidos: [...REGLAS.proveedoresConocidos, { ...PROV }] },
     });
@@ -165,7 +167,7 @@ describe("caso real: gasto personal, glosa 'zapatilla' · R-GP solo avisa", () =
   });
 
   it("nunca bloquea: generarTxt la serializa igual", () => {
-    expect(generarTxt([conGlosa("ZAPATILLAS URBANAS T-42")], CABECERA, { permitirProvisional: true }).lineas).toBe(1);
+    expect(generarTxt([conGlosa("ZAPATILLAS URBANAS T-42")], CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL }).lineas).toBe(1);
   });
 
   it("'zapata de concreto' no da aviso", () => {
@@ -179,7 +181,7 @@ describe("caso real: Cervecería San Juan (ISC en DG) · el aviso no bloquea", (
     const r = prev([f]);
     expect(r.apto).toBe(true);
     expect(r.avisos.map((a) => a.codigo)).toEqual(["R-ISC"]);
-    expect(generarTxt([f], CABECERA, { permitirProvisional: true }).lineas).toBe(1);
+    expect(generarTxt([f], CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL }).lineas).toBe(1);
   });
 });
 

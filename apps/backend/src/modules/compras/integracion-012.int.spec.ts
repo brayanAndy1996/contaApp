@@ -17,6 +17,7 @@ import {
   DICCIONARIO_GLOSAS_BASE,
   MontosComprobante,
   prevalidar,
+  REGISTRO_PROVISIONAL,
   resumirCambios,
   type FilaReemplazo,
 } from "@contapp/domain";
@@ -133,7 +134,7 @@ describe("CA-14 · parte A · desde la BD: leerFilasReemplazo + prevalidar + res
     expect(original.every((f) => f.estado === "original")).toBe(true);
     expect(vigente.every((f) => f.estado === "original")).toBe(true);
 
-    const r = prevalidar(vigente, { cabecera: CABECERA, reglas: reglas() });
+    const r = prevalidar(vigente, { cabecera: CABECERA, reglas: reglas(), registro: REGISTRO_PROVISIONAL });
     expect(r.apto).toBe(false);
     expect(r.errores.map((e) => [e.filaId, e.codigo, e.campo])).toEqual([[ids["F001-2056"], "IGV", "igvDg"]]);
     expect(r.errores[0]!.destino).toBe("DG");
@@ -153,7 +154,7 @@ describe("CA-14 · parte A · desde la BD: leerFilasReemplazo + prevalidar + res
     });
     const { original, vigente } = await leer(c);
 
-    const r = prevalidar(vigente, { cabecera: CABECERA, reglas: reglas() });
+    const r = prevalidar(vigente, { cabecera: CABECERA, reglas: reglas(), registro: REGISTRO_PROVISIONAL });
     expect(r.errores).toEqual([]);
     expect(r.apto).toBe(true);
     expect(r.avisos).toEqual([]);
@@ -245,7 +246,7 @@ describe("CA-14 · parte B · recorrido completo: aceptar las sugerencias por HT
   it("aceptar R-ISC de San Juan y R-MIX con 8.97 deja el periodo apto, con 2 modificadas", async () => {
     const c = await cliente();
     const ids = await v.sembrarFixture(E.tenantId, c.id, { usuarioId: u() });
-    const antes = prevalidar((await leer(c)).vigente, { cabecera: CABECERA, reglas: reglas() });
+    const antes = prevalidar((await leer(c)).vigente, { cabecera: CABECERA, reglas: reglas(), registro: REGISTRO_PROVISIONAL });
     expect(antes.apto).toBe(false);
 
     const san = await v.llamar(contador, "POST", `${base(c.id)}/${ids["F001-1040"]}/sugerencias/aceptar`, {
@@ -263,7 +264,7 @@ describe("CA-14 · parte B · recorrido completo: aceptar las sugerencias por HT
     expect(mix.status, mix.text).toBe(200);
 
     const { original, vigente } = await leer(c);
-    const r = prevalidar(vigente, { cabecera: CABECERA, reglas: reglas() });
+    const r = prevalidar(vigente, { cabecera: CABECERA, reglas: reglas(), registro: REGISTRO_PROVISIONAL });
     expect(r.errores).toEqual([]);
     expect(r.apto).toBe(true);
     const resumen = resumirCambios(original, vigente);

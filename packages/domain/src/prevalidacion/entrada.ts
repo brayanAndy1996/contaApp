@@ -32,6 +32,24 @@ export interface OrigenUsdCopia {
   readonly tipoCambio: string;
 }
 
+/** Copia del documento modificado (043): cada dato ausente queda como «». */
+export interface ModificadoCopia {
+  readonly fecha: string;
+  readonly tipo: string;
+  readonly serie: string;
+  readonly numero: string;
+  readonly dam: string;
+}
+
+/** Copia de `DatosOficiales` (043): cada dato ausente queda como «». */
+export interface DatosOficialesCopia {
+  readonly car: string;
+  readonly fechaVencimiento: string;
+  readonly damAnio: string;
+  readonly modificado: ModificadoCopia;
+  readonly nombreContraparte: string;
+}
+
 export interface FilaCopia {
   readonly id: string;
   readonly estado: EstadoFila;
@@ -42,6 +60,7 @@ export interface FilaCopia {
   readonly tipoCambio: string | null;
   readonly origenUsd: OrigenUsdCopia | null;
   readonly xml: ResumenXml | null;
+  readonly datosOficiales: DatosOficialesCopia;
 }
 
 /** Copia de una fila de ventas (012b). `contraparte.tipo` es `null` en el consumidor final. */
@@ -55,6 +74,7 @@ export interface FilaVentaCopia {
   readonly moneda: Moneda;
   readonly montos: Readonly<Record<ColumnaVenta, Money>>;
   readonly tipoCambio: string | null;
+  readonly datosOficiales: DatosOficialesCopia;
 }
 
 /** Fila de cualquiera de los dos libros, tal como la validan y la serializan prevalidar y generarTxt. */
@@ -77,7 +97,18 @@ const ESTADOS: readonly string[] = Object.freeze(["original", "modificada", "agr
 const ESTADOS_VENTA: readonly string[] = Object.freeze(["original", "agregada", "excluida"] satisfies EstadoFilaVenta[]);
 const LIBROS: readonly string[] = Object.freeze(["compras", "ventas"] satisfies Libro[]);
 
-const CLAVES_FILA = ["id", "estado", "comprobante", "proveedor", "fechaEmision", "montos", "tipoCambio", "origenUsd", "xml"];
+const CLAVES_FILA = [
+  "id",
+  "estado",
+  "comprobante",
+  "proveedor",
+  "fechaEmision",
+  "montos",
+  "tipoCambio",
+  "origenUsd",
+  "xml",
+  "datosOficiales",
+];
 const REQUERIDAS_FILA = ["id", "estado", "comprobante", "proveedor", "fechaEmision", "montos", "tipoCambio", "origenUsd"];
 const CLAVES_COMPROBANTE = ["tipo", "serie", "numero"];
 const CLAVES_PROVEEDOR = ["tipo", "numero", "razonSocial"];
@@ -88,8 +119,12 @@ const MONTOS_XML = ["gravado", "igv", "noGravado", "isc", "icbper", "total"];
 const REQUERIDAS_XML = ["proveedor", "comprobante", "moneda", ...MONTOS_XML, "glosas"];
 /** 027 (S4): `fechaEmision` es opcional (`ResumenXml.fechaEmision?`). */
 const CLAVES_XML = [...REQUERIDAS_XML, "fechaEmision"];
-const CLAVES_CABECERA = ["rucDeclarante", "periodo", "libro"];
-const CLAVES_FILA_VENTA = ["id", "estado", "comprobante", "contraparte", "fechaEmision", "montos", "tipoCambio"];
+const CLAVES_CABECERA = ["rucDeclarante", "periodo", "libro", "razonSocialDeclarante"];
+const REQUERIDAS_CABECERA = ["rucDeclarante", "periodo", "libro"];
+const REQUERIDAS_FILA_VENTA = ["id", "estado", "comprobante", "contraparte", "fechaEmision", "montos", "tipoCambio"];
+const CLAVES_FILA_VENTA = [...REQUERIDAS_FILA_VENTA, "datosOficiales"];
+const CLAVES_DATOS_OFICIALES = ["car", "fechaVencimiento", "damAnio", "modificado", "nombreContraparte"];
+const CLAVES_MODIFICADO = ["fecha", "tipo", "serie", "numero", "dam"];
 const REQUERIDAS_CONTRAPARTE = ["numero"];
 
 export function invalida(): never {
@@ -156,6 +191,51 @@ function textos(v: Map<string, unknown>, claves: readonly string[]): string[] {
 }
 
 // ---------------------------------------------------------------- partes de la fila
+/** Texto opcional: ausente → «»; si viene, debe ser texto. */
+function textoOpcional(x: unknown): string {
+  return x === undefined ? "" : texto(x);
+}
+
+const MODIFICADO_VACIO: ModificadoCopia = Object.freeze({ fecha: "", tipo: "", serie: "", numero: "", dam: "" });
+
+/** Sin datos oficiales: todo «». */
+export const SIN_DATOS_OFICIALES: DatosOficialesCopia = Object.freeze({
+  car: "",
+  fechaVencimiento: "",
+  damAnio: "",
+  modificado: MODIFICADO_VACIO,
+  nombreContraparte: "",
+});
+
+/**
+ * Datos del formato oficial (043): objeto estricto con claves conocidas, todas opcionales y de texto. Un dato
+ * que no aplica al libro o al tipo se copia igual y no se escribe (lo decide el formato).
+ */
+function leerDatosOficiales(o: unknown): DatosOficialesCopia {
+  if (o === undefined) return SIN_DATOS_OFICIALES;
+  const v = leerObjeto(o, CLAVES_DATOS_OFICIALES, []);
+  const mod = v.get("modificado");
+  let modificado: ModificadoCopia = MODIFICADO_VACIO;
+  if (mod !== undefined) {
+    const m = leerObjeto(mod, CLAVES_MODIFICADO, []);
+    const [fecha, tipo, serie, numero, dam] = CLAVES_MODIFICADO.map((k) => textoOpcional(m.get(k))) as [
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
+    modificado = Object.freeze({ fecha, tipo, serie, numero, dam });
+  }
+  return Object.freeze({
+    car: textoOpcional(v.get("car")),
+    fechaVencimiento: textoOpcional(v.get("fechaVencimiento")),
+    damAnio: textoOpcional(v.get("damAnio")),
+    modificado,
+    nombreContraparte: textoOpcional(v.get("nombreContraparte")),
+  });
+}
+
 function leerComprobante(o: unknown): ComprobanteCopia {
   const [tipo, serie, numero] = textos(leerObjeto(o, CLAVES_COMPROBANTE), CLAVES_COMPROBANTE) as [string, string, string];
   return Object.freeze({ tipo, serie, numero });
@@ -239,6 +319,7 @@ function leerFila(o: unknown): FilaCopia {
   const tipoCambio = leerTipoCambio(v.get("tipoCambio"));
   const origenUsd = leerOrigenUsd(v.get("origenUsd"), montos.moneda);
   const xml = v.get("xml");
+  const datosOficiales = leerDatosOficiales(v.get("datosOficiales"));
   return Object.freeze({
     id: id as string,
     estado: estado as EstadoFila,
@@ -249,6 +330,7 @@ function leerFila(o: unknown): FilaCopia {
     tipoCambio,
     origenUsd,
     xml: xml === undefined ? null : leerXml(xml),
+    datosOficiales,
   });
 }
 
@@ -273,7 +355,7 @@ function leerMontosVenta(o: unknown): { moneda: Moneda; montos: Readonly<Record<
 }
 
 function leerFilaVenta(o: unknown): FilaVentaCopia {
-  const v = leerObjeto(o, CLAVES_FILA_VENTA);
+  const v = leerObjeto(o, CLAVES_FILA_VENTA, REQUERIDAS_FILA_VENTA);
   const id = v.get("id");
   const estado = v.get("estado");
   if (typeof id !== "string" || !ID_FILA.test(id)) invalida();
@@ -283,6 +365,7 @@ function leerFilaVenta(o: unknown): FilaVentaCopia {
   const fechaEmision = texto(v.get("fechaEmision"));
   const { moneda, montos } = leerMontosVenta(v.get("montos"));
   const tipoCambio = leerTipoCambio(v.get("tipoCambio"));
+  const datosOficiales = leerDatosOficiales(v.get("datosOficiales"));
   return Object.freeze({
     id: id as string,
     estado: estado as EstadoFilaVenta,
@@ -292,6 +375,7 @@ function leerFilaVenta(o: unknown): FilaVentaCopia {
     moneda,
     montos,
     tipoCambio,
+    datosOficiales,
   });
 }
 
@@ -328,7 +412,11 @@ export function leerFilasDe(libro: Libro, filas: unknown): readonly FilaTxt[] {
  * no lanza: es el error RUC_INVALIDO de prevalidar.
  */
 export function leerCabecera(o: unknown): CabeceraTxt {
-  const [rucDeclarante, periodo, libro] = textos(leerObjeto(o, CLAVES_CABECERA), CLAVES_CABECERA) as [string, string, string];
+  const v = leerObjeto(o, CLAVES_CABECERA, REQUERIDAS_CABECERA);
+  const [rucDeclarante, periodo, libro] = textos(v, REQUERIDAS_CABECERA) as [string, string, string];
   if (!PERIODO.test(periodo) || !LIBROS.includes(libro)) invalida();
-  return Object.freeze({ rucDeclarante, periodo, libro: libro as Libro });
+  const razon = v.get("razonSocialDeclarante");
+  // 043: la razón social del declarante es opcional en la forma; su ausencia es un error del formato oficial.
+  const conRazon = razon === undefined ? {} : { razonSocialDeclarante: texto(razon) };
+  return Object.freeze({ rucDeclarante, periodo, libro: libro as Libro, ...conRazon });
 }

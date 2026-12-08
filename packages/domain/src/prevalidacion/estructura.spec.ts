@@ -2,13 +2,14 @@
 // Contrato fijado por la prueba: cada error lleva `filaId`, `codigo`, `campo` (el nombre del campo
 // del formato provisional: serie, numero, razonSocial, numeroDocProveedor, fechaEmision, …) y una
 // explicación que nombra el campo y, si es un carácter, su `U+XXXX`, nunca el carácter crudo.
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import { prevalidar } from "../index";
 import type { FilaReemplazo, ResultadoPrevalidacion } from "../index";
 import { CABECERA, filaReemplazo } from "../../tests/ayudas/filas-reemplazo";
 
 const prev = (filas: FilaReemplazo[], periodo = CABECERA.periodo): ResultadoPrevalidacion =>
-  prevalidar(filas, { cabecera: { ...CABECERA, periodo } });
+  prevalidar(filas, { registro: REGISTRO_PROVISIONAL, cabecera: { ...CABECERA, periodo } });
 
 function conRazon(razonSocial: string): FilaReemplazo {
   return filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20100070970", razonSocial } });
@@ -108,7 +109,7 @@ describe("RUC del proveedor y del declarante (CA-5)", () => {
   });
 
   it("RUC del declarante con dígito verificador malo bloquea, sin fila (filaId null) y sin excepción", () => {
-    const r = prevalidar([filaReemplazo()], { cabecera: { ...CABECERA, rucDeclarante: "20700000003" } });
+    const r = prevalidar([filaReemplazo()], { registro: REGISTRO_PROVISIONAL, cabecera: { ...CABECERA, rucDeclarante: "20700000003" } });
     expect(r.apto).toBe(false);
     expect(r.errores).toContainEqual(
       expect.objectContaining({ filaId: null, codigo: "RUC_INVALIDO", campo: "rucDeclarante" }),

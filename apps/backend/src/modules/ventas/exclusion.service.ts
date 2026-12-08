@@ -100,7 +100,8 @@ async function tieneError(tx: Tx, clienteId: string, periodo: string, venta: Ven
   const cliente = await leerClienteDto(tx, clienteId);
   if (cliente === null) throw new AccesoError("no_encontrado");
   const errores = erroresDeFilaVenta(
-    { rucDeclarante: cliente.ruc, periodo, libro: "ventas" },
+    // Spec 043: la razón social del declarante también va en esta cabecera (es la misma con que prevalida el previo).
+    { rucDeclarante: cliente.ruc, periodo, libro: "ventas", ...(cliente.razonSocial === "" ? {} : { razonSocialDeclarante: cliente.razonSocial }) },
     ventaAFila({ ...venta, excluida: false }),
   );
   return errores.length > 0;

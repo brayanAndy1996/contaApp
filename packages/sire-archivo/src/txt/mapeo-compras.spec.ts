@@ -21,8 +21,9 @@ import { mapearCompras } from "./mapeo-compras.js";
 //    Monto fuera de `^-?\d{1,12}(\.\d{1,2})?$` (3 decimales, miles, exponente, vacío, 13 enteros), fecha imposible o fuera de dd/mm/aaaa, moneda
 //    distinta de PEN/USD, tipo de cambio fuera de `^\d{1,4}\.\d{1,3}$` en USD, `tipo`/`numero` vacíos -> `ErrorDatosSire("fila_invalida")`.
 //    Jamás se redondea. Se valida TODO el archivo antes de devolver filas.
-//  - P-2: `IMB` o `Nro Final (Rango)` con valor distinto de vacío/cero -> `ErrorDatosSire("columna_no_soportada")`. `Año`, CAR, vencimiento,
-//    documento modificado, detracción y `CLU*` se ignoran.
+//  - P-2: `IMB` o `Nro Final (Rango)` con valor distinto de vacío/cero -> `ErrorDatosSire("columna_no_soportada")`. La detracción y
+//    `CLU*` se ignoran. Spec 043 (CA-12 b): `Año`, CAR, vencimiento y documento modificado YA NO se ignoran: se leen (opcionales) en
+//    `datosOficiales`; su contrato está en `mapeo-oficial.spec.ts` y aquí solo se les agrega a las filas esperadas.
 //  - Los errores tienen mensaje fijo: no copian valores del archivo.
 const ESPERADO = { ruc: "20700000002", periodo: "202610" } as const;
 const BASE = fixture("compras-propuesta-202610.txt");
@@ -53,7 +54,7 @@ function fila(p: Partial<FilaPropuestaSire> & Pick<FilaPropuestaSire, "serie" | 
     ...p,
   };
 }
-const ESPERADAS: FilaPropuestaSire[] = [
+const ESPERADAS_SIN_DATOS: FilaPropuestaSire[] = [
   fila({ serie: "F001", numero: "1040", rucContraparte: "20700000011", razonSocialContraparte: "PRUEBA PROVEEDOR ISC S.A.C.", fechaEmision: "2026-10-05", biDg: "770.00", total: "770.00" }),
   fila({ serie: "F001", numero: "2056", rucContraparte: "20700000045", razonSocialContraparte: "PRUEBA PROVEEDOR MIXTO S.A.C.", fechaEmision: "2026-10-06", biDg: "21.48", igvDg: "1.61", total: "23.09" }),
   fila({ serie: "F001", numero: "3064", rucContraparte: "20700000053", razonSocialContraparte: "PRUEBA PROVEEDOR BOLSAS S.A.C.", fechaEmision: "2026-10-07", biDg: "100.00", igvDg: "18.00", icbper: "1.50", total: "119.50" }),
@@ -64,6 +65,21 @@ const ESPERADAS: FilaPropuestaSire[] = [
   fila({ serie: "F002", numero: "10", rucContraparte: "20700000096", razonSocialContraparte: "PRUEBA PROVEEDOR GENERICO S.A.C.", fechaEmision: "2026-10-14", noGravado: "120.00", total: "120.00" }),
   fila({ serie: "F002", numero: "11", rucContraparte: "20700000096", razonSocialContraparte: "PRUEBA PROVEEDOR GENERICO S.A.C.", fechaEmision: "2026-10-15", noGravado: "80.00", total: "80.00" }),
 ];
+
+// Spec 043 (CA-12 b): los datos nuevos que trae el fixture (CAR de cada fila y documento modificado de la nota de crédito). Ningún valor
+// ya comprobado cambia: solo se agrega `datosOficiales`.
+const DATOS_NUEVOS: NonNullable<FilaPropuestaSire["datosOficiales"]>[] = [
+  { car: "CARPRUEBA1040" },
+  { car: "CARPRUEBA2056" },
+  { car: "CARPRUEBA3064" },
+  { car: "CARPRUEBA4062" },
+  { car: "CARPRUEBA5070" },
+  { car: "CARPRUEBA6", modificado: { fecha: "2026-10-05", tipo: "01", serie: "F001", numero: "1040" } },
+  { car: "CARPRUEBA20" },
+  { car: "CARPRUEBA10" },
+  { car: "CARPRUEBA11" },
+];
+const ESPERADAS: FilaPropuestaSire[] = ESPERADAS_SIN_DATOS.map((f, i) => ({ ...f, datosOficiales: DATOS_NUEVOS[i]! }));
 
 describe("mapearCompras · fixture base (CA-3)", () => {
   it("las 9 filas esperadas, en orden: San Juan, mixta, ICBPER, USD, zapatilla, NC, DG+DGNG, exonerada e inafecta", () => {
@@ -86,7 +102,14 @@ describe("mapearCompras · fixture base (CA-3)", () => {
 
   it("montos como cadenas de 2 decimales: ningún `number` en la fila", () => {
     for (const f of mapear(BASE)) {
-      for (const [k, v] of Object.entries(f)) expect(typeof v, k).toBe("string");
+      for (const [k, v] of Object.entries(f)) {
+        // Spec 043: `datosOficiales` es un objeto de textos (el año de la DAM también es texto).
+        if (k === "datosOficiales") {
+          for (const [kd, vd] of Object.entries(v as object)) expect(["string", "object"], kd).toContain(typeof vd);
+          continue;
+        }
+        expect(typeof v, k).toBe("string");
+      }
     }
   });
 
@@ -260,11 +283,9 @@ describe("mapearCompras · columnas sin equivalente (CA-7, P-2)", () => {
     expect(mapear(b)).toEqual(ESPERADAS);
   });
 
-  it("las columnas ignoradas (Año, CAR, vencimiento, detracción, CLU*) no cambian el resultado", () => {
-    let b = conCelda(BASE, 1, "Año", "2026");
-    b = conCelda(b, 1, "CAR SUNAT", "CARPRUEBA-OTRO");
-    b = conCelda(b, 2, "Fecha Vcto/Pago", "30/10/2026");
-    b = conCelda(b, 2, "Detracción", "SI");
+  it("las columnas ignoradas (detracción, CLU*) no cambian el resultado", () => {
+    // Spec 043: Año, CAR y vencimiento ya no se ignoran (se leen en `datosOficiales`: `mapeo-oficial.spec.ts`).
+    let b = conCelda(BASE, 2, "Detracción", "SI");
     b = conCelda(b, 3, "CLU1", "X");
     b = conCelda(b, 3, "CLU39", "Y");
     expect(mapear(b)).toEqual(ESPERADAS);
@@ -326,7 +347,8 @@ describe("mapearCompras · volumen (CA-14)", () => {
     expect(txt.length).toBeLessThan(64 * MIB);
     const r = mapear(txt);
     expect(r).toHaveLength(N);
-    expect(r).toEqual(filas.map((f) => ({ ...f, tipoDocContraparte: "6" })));
+    // Spec 043: el CAR que escribe `aTxtCompras` (`CARPRUEBA{n}`) ahora se lee en `datosOficiales`.
+    expect(r).toEqual(filas.map((f, n) => ({ ...f, tipoDocContraparte: "6", datosOficiales: { car: `CARPRUEBA${n}` } })));
   });
 
   it("parseo y mapeo en menos de 3 s (mediana de 5)", () => {

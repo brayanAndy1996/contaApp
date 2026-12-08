@@ -2,6 +2,7 @@
 //  - Devuelve los errores de prevalidación de la PROPIA fila (estructura, fecha, USD/TC, CUADRE, IGV), los mismos que
 //    `prevalidar` da para esa fila (misma función por dentro). No devuelve DUPLICADO, SIN_FILAS ni los de la cabecera.
 //  - Una fila válida da []. Es la regla con la que el servidor decide si una venta del SIRE es excluible (D12).
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import { erroresDeFilaVenta, prevalidar } from "../index";
 import type { ErrorPrevalidacion, FilaReemplazoVenta } from "../index";
@@ -15,9 +16,9 @@ const plano = (e: ErrorPrevalidacion) => ({
   explicacion: e.explicacion,
   diferencia: e.diferencia?.toString() ?? null,
 });
-const deFila = (f: FilaReemplazoVenta) => erroresDeFilaVenta(CABECERA_VENTAS, f).map(plano);
+const deFila = (f: FilaReemplazoVenta) => erroresDeFilaVenta(CABECERA_VENTAS, f, REGISTRO_PROVISIONAL).map(plano);
 const dePrevalidar = (f: FilaReemplazoVenta) =>
-  prevalidar([f], { cabecera: CABECERA_VENTAS }).errores.filter((e) => e.filaId === f.id).map(plano);
+  prevalidar([f], { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA_VENTAS }).errores.filter((e) => e.filaId === f.id).map(plano);
 
 const CASOS: ReadonlyArray<readonly [string, FilaReemplazoVenta, string[]]> = [
   ["descuadrada", filaVenta({ montos: { baseGravada: "100.00", igv: "18.00", total: "120.00" } }), ["CUADRE"]],
@@ -51,12 +52,12 @@ describe("erroresDeFilaVenta · coincide con prevalidar para esa fila", () => {
 describe("erroresDeFilaVenta · solo lo de la fila", () => {
   it("con la cabecera con RUC inválido, una venta válida sigue sin errores (el RUC es de la cabecera, no de la fila)", () => {
     expect(deFila(filaVenta())).toEqual([]);
-    expect(erroresDeFilaVenta({ ...CABECERA_VENTAS, rucDeclarante: "20700000001" }, filaVenta())).toEqual([]);
+    expect(erroresDeFilaVenta({ ...CABECERA_VENTAS, rucDeclarante: "20700000001" }, filaVenta(), REGISTRO_PROVISIONAL)).toEqual([]);
   });
 
   it("no da DUPLICADO ni SIN_FILAS: no mira otras filas", () => {
     const f = filaVenta({ montos: { baseGravada: "100.00", igv: "18.00", total: "120.00" } });
-    expect(erroresDeFilaVenta(CABECERA_VENTAS, f).map((e) => e.codigo)).toEqual(["CUADRE"]);
+    expect(erroresDeFilaVenta(CABECERA_VENTAS, f, REGISTRO_PROVISIONAL).map((e) => e.codigo)).toEqual(["CUADRE"]);
   });
 
   it("es pura: no muta la fila y repite el resultado", () => {
@@ -69,7 +70,7 @@ describe("erroresDeFilaVenta · solo lo de la fila", () => {
   });
 
   it("la CUADRE lleva la diferencia total − Σ y el filaId de la fila", () => {
-    const e = erroresDeFilaVenta(CABECERA_VENTAS, filaVenta({ id: "v9", montos: { baseGravada: "100.00", igv: "18.00", total: "120.00" } }))[0];
+    const e = erroresDeFilaVenta(CABECERA_VENTAS, filaVenta({ id: "v9", montos: { baseGravada: "100.00", igv: "18.00", total: "120.00" } }), REGISTRO_PROVISIONAL)[0];
     expect(e?.filaId).toBe("v9");
     expect(e?.diferencia?.toString()).toBe("2.00");
   });

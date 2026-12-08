@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import type { VentaDto } from "@contapp/shared";
+import { MENSAJES_DATOS_SUNAT as DS } from "../../lib/datos-sunat";
 import { MENSAJES_LUPA_VENTA as LUPA } from "../../lib/lupa-ventas";
 import { MENSAJES_VENTAS as M, NOMBRE_TIPO_COMPROBANTE } from "../../lib/ventas";
 import {
@@ -55,6 +56,7 @@ function FilaVenta({
   alQuitar,
   alExcluir,
   alRestaurar,
+  alEditarDatos,
   bloqueo,
   resaltada,
 }: {
@@ -63,6 +65,7 @@ function FilaVenta({
   alQuitar?: (v: VentaDto) => void;
   alExcluir?: (v: VentaDto) => void;
   alRestaurar?: (v: VentaDto) => void;
+  alEditarDatos?: (v: VentaDto) => void;
   bloqueo: string | null;
   resaltada: boolean;
 }) {
@@ -124,6 +127,19 @@ function FilaVenta({
             {M.quitar}
           </Button>
         )}
+        {alEditarDatos && (
+          <Button
+            type="button"
+            variant="secundario"
+            aria-label={`${DS.editarDatos} ${clave}`}
+            title={bloqueo ?? DS.editarDatos}
+            disabled={bloqueo !== null}
+            onClick={() => alEditarDatos(v)}
+            className={`${BOTON_FILA} font-sans`}
+          >
+            {DS.editarDatosCorto}
+          </Button>
+        )}
         {!exclusion && alExcluir && (
           <Button
             type="button"
@@ -176,6 +192,7 @@ export function GrillaVentas({
   alQuitar,
   alExcluir,
   alRestaurar,
+  alEditarDatos,
   puedeExcluir,
   bloqueo = null,
   resaltada = null,
@@ -189,6 +206,8 @@ export function GrillaVentas({
   alExcluir?: (v: VentaDto) => void;
   /** «Restaurar» (012b) en las ventas excluidas; sin esta función no hay botón. */
   alRestaurar?: (v: VentaDto) => void;
+  /** «Datos SUNAT» (spec 043, T8b): abre «Editar datos para SUNAT» de la fila; sin esta función no hay botón. */
+  alEditarDatos?: (v: VentaDto) => void;
   /** La venta del SIRE tiene un error que bloquea la generación (la pantalla lo sabe por el previo y por «No cuadra»). */
   puedeExcluir?: (v: VentaDto) => boolean;
   /** Motivo del bloqueo de las escrituras por el estado del periodo: los botones quedan deshabilitados con este texto. */
@@ -259,6 +278,7 @@ export function GrillaVentas({
               alQuitar={alQuitar}
               alExcluir={alExcluir && (!puedeExcluir || puedeExcluir(v)) ? alExcluir : undefined}
               alRestaurar={alRestaurar}
+              alEditarDatos={alEditarDatos}
               bloqueo={bloqueo}
               resaltada={v.id === resaltada}
             />

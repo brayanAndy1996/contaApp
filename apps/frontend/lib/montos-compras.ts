@@ -119,3 +119,9 @@ export function destinoDe(
   if (con.length > 1) return "Mixta";
   return con[0] ?? "Sin base";
 }
+
+/** ¿`a` ≥ `b`? Para umbrales que solo decide la pantalla de mostrar (p. ej. el aviso de cliente en boletas); una cadena que no es decimal da `false`. */
+export function esMayorOIgual(a: string, b: string): boolean {
+  if (!DECIMAL_EXACTO.test(a) || !DECIMAL_EXACTO.test(b)) return false;
+  return new D(a).gte(new D(b));
+}

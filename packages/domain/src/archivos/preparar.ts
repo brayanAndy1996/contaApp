@@ -4,6 +4,7 @@
 import { analizarCorrelatividad } from "../correlatividad/index";
 import type { Faltante, Justificado } from "../correlatividad/index";
 import { seleccionarFormato } from "../formatos/registro";
+import type { RegistroFormatos } from "../formatos/registro";
 import type { CabeceraTxt } from "../formatos/tipos";
 import { invalida, leerArreglo, leerCabecera, leerFilas, leerFilasVenta, leerObjeto } from "../prevalidacion/entrada";
 import type { FilaVentaCopia } from "../prevalidacion/entrada";
@@ -14,7 +15,7 @@ import type { ContextoReglas } from "../reglas/index";
 import { canonDeCopias } from "./huella";
 import type { ArchivoPreparado, AvisoArchivo, EntradaPrepararCompras, EntradaPrepararVentas, MotivoNoGenerable } from "./tipos";
 
-const CLAVES = ["libro", "cabecera", "original", "vigente", "reglas", "saltos", "permitirProvisional"];
+const CLAVES = ["libro", "cabecera", "original", "vigente", "reglas", "saltos", "permitirProvisional", "registro"];
 const REQUERIDAS = ["libro", "cabecera", "original", "vigente", "permitirProvisional"];
 
 // ---------------------------------------------------------------- saltos de correlatividad (ventas, 013 D7)
@@ -59,6 +60,23 @@ function generabilidad(
   return { generable: true, motivo: null };
 }
 
+/** Registro opcional (043): sin él, REGISTRO_FORMATOS; seleccionarFormato rechaza uno que no es un registro. */
+function registroDe(v: Map<string, unknown>): RegistroFormatos | undefined {
+  return v.get("registro") as RegistroFormatos | undefined;
+}
+
+const SIN_OPERACIONES = "Sin operaciones: se enviará un archivo vacío";
+
+/**
+ * 043 (R-3, D-7): con un formato que permite el archivo vacío, un periodo sin filas generables (sin filas, o todas excluidas) no es un
+ * error: genera un TXT de 0 bytes y el previo lo advierte con este aviso, sin fila. Con el provisional lo sigue rechazando `prevalidar`.
+ */
+function avisoSinFilas(permiteVacio: boolean, estados: readonly { readonly estado: string }[]): AvisoArchivo[] {
+  return permiteVacio && estados.every((f) => f.estado === "excluida")
+    ? [Object.freeze({ codigo: "SIN_FILAS", filaId: null, explicacion: SIN_OPERACIONES })]
+    : [];
+}
+
 function prepararCompras(
   cabecera: CabeceraTxt,
   v: Map<string, unknown>,
@@ -67,10 +85,13 @@ function prepararCompras(
   if (reglas === null) invalida();
   const original = leerFilas(v.get("original"));
   const vigente = leerFilas(v.get("vigente"));
-  const formato = seleccionarFormato(cabecera.libro, cabecera.periodo);
+  const formato = seleccionarFormato(cabecera.libro, cabecera.periodo, registroDe(v));
   const { resultado } = prevalidarCopia(vigente, cabecera, formato, reglas === undefined ? null : (reglas as ContextoReglas));
   const resumen = resumirCopias(original, vigente);
-  const avisos = resultado.avisos.map((a): AvisoArchivo => Object.freeze({ codigo: a.codigo, filaId: a.filaId, explicacion: a.explicacion }));
+  const avisos = [
+    ...resultado.avisos.map((a): AvisoArchivo => Object.freeze({ codigo: a.codigo, filaId: a.filaId, explicacion: a.explicacion })),
+    ...avisoSinFilas(formato.permiteVacio, vigente),
+  ];
   return { resultado, resumen, avisos, canon: canonDeCopias(cabecera, resultado.formato, original, vigente) };
 }
 
@@ -81,10 +102,10 @@ function prepararVentas(
   const saltos = leerSaltos(v.get("saltos"));
   const original = leerFilasVenta(v.get("original"));
   const vigente = leerFilasVenta(v.get("vigente"));
-  const formato = seleccionarFormato(cabecera.libro, cabecera.periodo);
+  const formato = seleccionarFormato(cabecera.libro, cabecera.periodo, registroDe(v));
   const { resultado } = prevalidarCopia(vigente, cabecera, formato, null);
   const resumen = resumirCopiasVentas(original, vigente);
-  const avisos = avisosDeSaltos(vigente, saltos);
+  const avisos = [...avisosDeSaltos(vigente, saltos), ...avisoSinFilas(formato.permiteVacio, vigente)];
   return { resultado, resumen, avisos, canon: canonDeCopias(cabecera, resultado.formato, original, vigente) };
 }
 

@@ -30,6 +30,8 @@ const impacto = (nombre: string) => numeric(nombre, { precision: 14, scale: 2 })
 // Nombre seguro del TXT y del ZIP (la gramática de `generarTxt`: hasta 100 caracteres, sin `/`, `\`, `..`, espacios ni controles).
 const nombreSeguro = (extension: "txt" | "zip") =>
   `'^[A-Za-z0-9][A-Za-z0-9._-]{0,95}\\.${extension}$'`;
+// Spec 043 (0100): el TXT oficial termina en `.TXT` (en mayúsculas) y mide a lo sumo 96 caracteres (el oficial real, 37).
+const NOMBRE_TXT_OFICIAL = `'^[A-Za-z0-9][A-Za-z0-9._-]{0,91}\\.TXT$'`;
 
 // Spec 012b (D3, D5, D6): una versión generada del archivo de reemplazo de un libro. Inmutable: solo inserción y solo por el worker;
 // RLS, grants y los triggers (inmutabilidad para todos; al insertar, periodo `generado` por quien genera y versión = máx + 1) están
@@ -97,7 +99,7 @@ export const archivoGenerado = pgTable(
     check("archivo_generado_huella_formato", sql`${t.huella} ~ '^[0-9a-f]{64}$'`),
     check(
       "archivo_generado_nombre_txt_formato",
-      sql`${t.nombreTxt} ~ ${sql.raw(nombreSeguro("txt"))} AND position('..' in ${t.nombreTxt}) = 0`,
+      sql`(${t.nombreTxt} ~ ${sql.raw(nombreSeguro("txt"))} OR ${t.nombreTxt} ~ ${sql.raw(NOMBRE_TXT_OFICIAL)}) AND position('..' in ${t.nombreTxt}) = 0`,
     ),
     check(
       "archivo_generado_nombre_zip_formato",

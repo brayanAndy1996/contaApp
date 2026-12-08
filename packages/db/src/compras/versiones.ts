@@ -1,6 +1,7 @@
 // Versiones de compras (spec 014, D-1, D-2, D-4, D-7). `crearVersion` es el ÚNICO punto de escritura de una versión de una compra
 // existente: comprueba la versión base, inserta la n+1, mueve el puntero con compare-and-set, re-evalúa la fila con la función
 // inyectada y guarda sus hallazgos, todo en la transacción de `withTenant`. `packages/db` no sabe de reglas: recibe `evaluar`.
+import type { DatosOficialesDb } from "../datos-oficiales";
 import { aplicarReglasHistorial, type AplicacionHistorial } from "../reglas/aplicar";
 import { consultar, ComprasReglaError, type TxConsulta } from "./errores";
 import {
@@ -81,11 +82,12 @@ const SQL_AGREGAR = `insert into compra (cliente_id, periodo, propuesta_id, clav
 
 const SQL_VIVA_POR_CLAVE = `select id from compra where cliente_id = $1 and periodo = $2 and clave = $3 and descartada_en is null`;
 
-const datosOriginales = (m: MontosCompra): DatosVersion => ({
+const datosOriginales = (m: MontosCompra, d?: DatosOficialesDb): DatosVersion => ({
   montos: m,
   excluida: false,
   motivo: null,
   clasificada: false,
+  ...(d === undefined ? {} : { datosOficiales: d }),
 });
 
 const comoLeida = (
@@ -108,6 +110,7 @@ const comoLeida = (
   motivo: datos.motivo,
   clasificada: datos.clasificada,
   montos: datos.montos,
+  ...(datos.datosOficiales === undefined ? {} : { datosOficiales: datos.datosOficiales }),
 });
 
 /** Alta manual (D-7): compra `agregada` con su versión 1 (acción `agregada`), sin operación y sin propuesta. */
@@ -119,6 +122,8 @@ export async function agregarCompra(
     usuarioId: string;
     identidad: IdentidadCompra;
     montos: MontosCompra;
+    /** Spec 043: datos para SUNAT de la versión 1 (CAR, vencimiento, DAM, documento modificado). */
+    datosOficiales?: DatosOficialesDb;
     /** Acción de la versión 1; por omisión `agregada`, una de `ACCIONES_VERSION` de `shared`. */
     accion?: string;
   },
@@ -152,7 +157,7 @@ export async function agregarCompra(
     });
   }
   const id = r.rows[0]!.id as string;
-  const datos = datosOriginales(e.montos);
+  const datos = datosOriginales(e.montos, e.datosOficiales);
   const compra = comoLeida(
     id,
     e.clienteId,
@@ -255,7 +260,7 @@ export async function insertarCompras(
     for (const n of parte) {
       const id = idPorClave.get(n.clave)!;
       ids.push(id);
-      const datos = datosOriginales(n.montos);
+      const datos = datosOriginales(n.montos, n.datosOficiales);
       lote.push({
         compra: comoLeida(
           id,
@@ -286,7 +291,14 @@ export async function insertarCompras(
       segunHistorial.push({
         compra: p.compra,
         n: 2,
-        datos: { montos: h.datos, excluida: false, motivo: null, clasificada: true },
+        // La versión 2 conserva los datos para SUNAT de la 1 (la BD los copia igual en `aplicar_reglas_historial`).
+        datos: {
+          montos: h.datos,
+          excluida: false,
+          motivo: null,
+          clasificada: true,
+          ...(p.compra.datosOficiales === undefined ? {} : { datosOficiales: p.compra.datosOficiales }),
+        },
         accion: "historial",
         operacionId: null,
         usuarioId: null,

@@ -12,7 +12,9 @@ const entero = z.number().int().min(0);
 export const MAX_ITEMS_PREVIO = 1000;
 
 export const MOTIVOS_NO_GENERABLE = ["prevalidacion_fallida", "formato_no_oficial", "periodo_generado", "cliente_archivado"] as const;
-export const CODIGOS_AVISO_ARCHIVO = ["R-ISC", "R-NEW", "R-GP", "SALTO_CORRELATIVIDAD", "RAZON_SOCIAL_RECORTADA"] as const;
+// Spec 043 (R-3, D-7): `SIN_FILAS` es un AVISO (sin fila) cuando el formato oficial permite el archivo vacío: «Sin operaciones: se enviará un
+// archivo vacío». Con el provisional sigue siendo el error SIN_FILAS de la prevalidación.
+export const CODIGOS_AVISO_ARCHIVO = ["R-ISC", "R-NEW", "R-GP", "SALTO_CORRELATIVIDAD", "RAZON_SOCIAL_RECORTADA", "SIN_FILAS"] as const;
 export type CodigoAvisoArchivo = (typeof CODIGOS_AVISO_ARCHIVO)[number];
 
 export const errorPrevioSchema = z.object({
