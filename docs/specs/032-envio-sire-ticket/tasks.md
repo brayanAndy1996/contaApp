@@ -23,9 +23,9 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T13 | Ronda adversarial 1: doble envío, confirmación reusada o ajena, aislamiento, permisos, interruptor a mitad, secretos | adversario | opus | T10, T11 | — | ✓ | [x] |
 | T14 | Pruebas de las correcciones de la ronda 1 (rojo) | tester | sonnet | T13 | ✓ | — | [x] |
 | T15 | Corregir hallazgos de la ronda 1 | backend | opus | T14 | — | — | [x] |
-| T16 | Ronda adversarial 2: TUS (Location hostil, cortes, respuestas raras), reporte de errores (ZIP, texto hostil), estados desconocidos, concurrencia del seguimiento | adversario | opus | T15 | — | ✓ | [~] |
-| T17 | Pruebas de las correcciones de la ronda 2 (rojo) | tester | sonnet | T16 | ✓ | — | [ ] |
-| T18 | Corregir hallazgos de la ronda 2 | backend | opus | T17 | — | — | [ ] |
+| T16 | Ronda adversarial 2: TUS (Location hostil, cortes, respuestas raras), reporte de errores (ZIP, texto hostil), estados desconocidos, concurrencia del seguimiento | adversario | opus | T15 | — | ✓ | [x] |
+| T17 | Pruebas de las correcciones de la ronda 2 (rojo) | tester | sonnet | T16 | ✓ | — | [x] |
+| T18 | Corregir hallazgos de la ronda 2 | backend | opus | T17 | — | — | [~] |
 | T19 | E2E con mock (CA-14) | tester | sonnet | T10–T12 ∥ T13–T18 | — | — | [x] |
 | T20 | Prueba manual con el sistema levantado y `SIRE_ESCRITURA=mock` | tester | sonnet | T18, T19 | — | — | [ ] |
 | T21 | Verificar CA-1 a CA-14 con evidencia y suites afectadas | tester | sonnet | T20 | — | — | [ ] |
@@ -126,6 +126,7 @@ Reglas comunes:
 
 ## T14–T15 · T17–T18 · Correcciones
 - T14 (ronda 1): cubierta por las pruebas ADV-1 a ADV-6 de `envios-r1.adv.int.spec.ts`, que ya fijan la regla general (el usuario siempre tiene salida) sin imponer la forma de corregir.
+- T17 (ronda 2): cubierta por las pruebas de `escritura-r2.adv.spec.ts` y `envios-r2.adv.int.spec.ts`.
 - Pruebas del tester (rojo) y corrección hasta verde, como en 026.
 
 ## T19 · E2E (tester · sonnet)
