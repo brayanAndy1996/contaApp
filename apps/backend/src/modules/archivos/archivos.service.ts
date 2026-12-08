@@ -118,9 +118,8 @@ export class ArchivosService {
     await this.db.withTenant({ ...ctx, foto: true }, async (tx) => {
       const previo = await calcularPrevio(tx, this.entrada(alcance, clienteId, periodo, libro), async (c) => {
         if (c.archivado) throw new AccesoError("cliente_archivado");
-        // Un `incierto` ya verificado sin coincidencia no cuenta (D-4); el trigger de BD sigue protegiendo la versión nueva (D-2).
-        const enCurso = await envioEnCurso(tx, { clienteId: clienteId.toLowerCase(), periodo, libro });
-        if (enCurso !== null && enCurso.sinCoincidenciaEn === null) throw new EnviosError("envio_en_curso");
+        // P-11: un `incierto`, verificado o no, también cuenta; solo `confirmar` del reenvío lo libera (como el trigger de BD, D-2).
+        if ((await envioEnCurso(tx, { clienteId: clienteId.toLowerCase(), periodo, libro })) !== null) throw new EnviosError("envio_en_curso");
         // También con el periodo `generado`: `estadoVisto` solo admite `abierto` o `revisado`.
         if (c.estado.estado !== estadoVisto) throw new ArchivosError("estado_invalido");
       });

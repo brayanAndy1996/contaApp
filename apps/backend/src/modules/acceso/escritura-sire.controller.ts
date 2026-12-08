@@ -1,4 +1,4 @@
-import { Controller, Get, Header, Inject } from "@nestjs/common";
+import { Controller, Get, Header, Inject, Req } from "@nestjs/common";
 import { escrituraSireHabilitada, miembroActual, type ContappDb } from "@contapp/db";
 import type { EscrituraSireVistaDto } from "@contapp/shared";
 import type { SesionResuelta } from "../auth/auth.service.js";
@@ -13,7 +13,7 @@ import { AccesoError } from "./errores.js";
  * activo del estudio, sin permiso especial. Solo `{ habilitada }`: nada del estudio ni de otro estudio. No toca `/acceso/yo`.
  *
  * Es `@SinEstudio` porque el plan fija 404 (y no el 403 `estudio_requerido` de `EstudioGuard`) cuando la sesión no tiene estudio activo;
- * por eso este controlador exige él mismo lo que `EstudioGuard` exigiría: membresía vigente (403 `estudio_requerido`).
+ * por eso este controlador exige él mismo lo que `EstudioGuard` exigiría con un estudio activo: membresía vigente (403 `estudio_requerido`) y `X-Estudio` igual al de la sesión (409 `estudio_desfasado`).
  */
 @Controller("acceso")
 export class EscrituraSireController {
@@ -22,9 +22,14 @@ export class EscrituraSireController {
   @Get("escritura-sire")
   @SinEstudio()
   @Header("Cache-Control", "no-store")
-  async leer(@Sesion() s: SesionResuelta): Promise<EscrituraSireVistaDto> {
+  async leer(
+    @Sesion() s: SesionResuelta,
+    @Req() req: { headers: Record<string, string | string[] | undefined> },
+  ): Promise<EscrituraSireVistaDto> {
     if (s.estudioRevocado) throw new AuthError("estudio_requerido");
     if (s.tenantActivo === null) throw new AccesoError("no_encontrado");
+    // Lo que `EstudioGuard` exigiría con un estudio activo: `X-Estudio` igual al de la sesión (409 si falta o difiere).
+    if (req.headers["x-estudio"] !== s.tenantActivo) throw new AuthError("estudio_desfasado");
     const tenantId = s.tenantActivo;
     return this.db.withTenant({ tenantId, userId: s.usuarioId }, async (tx) => {
       const miembro = await miembroActual(tx, s.usuarioId);

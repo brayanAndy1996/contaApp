@@ -4,7 +4,7 @@
 //  - Con un envío en uno de los 6 estados no finales (pendiente, subiendo, en_proceso, incierto, sin_respuesta, estado_desconocido) del
 //    (cliente, periodo, libro), reabrir un periodo `generado` es 409 `{ codigo: "envio_en_curso" }` y no cambia nada. Con un envío en un
 //    estado final (con_errores, rechazado, cancelado, requiere_no_domiciliados) reabrir sigue como hasta hoy (200, estado abierto).
-//  - Un `incierto` ya verificado sin coincidencia (D-4) no bloquea. Otro libro, otro periodo u otro cliente no bloquean.
+//  - Un `incierto`, verificado o no (P-11), bloquea reabrir y generar: solo `confirmar` del reenvío lo libera. Otro libro, otro periodo u otro cliente no bloquean.
 //  - Carrera `confirmar` ∥ `reabrir` (la cierra el trigger de BD de D-2): exactamente uno gana. O bien confirmar 202 y reabrir 409
 //    `envio_en_curso` (periodo `generado`, un envío), o bien reabrir 200 y confirmar 409 `periodo_no_generado` (periodo `abierto`, ningún
 //    envío y la confirmación sin consumir). Nunca ambos, nunca 500.
@@ -49,11 +49,13 @@ export function casosReabrirR7(obtener: () => EscenarioEnvios, libro: Libro): vo
       expect(await S().X.estadoPeriodo(l)).toBe("abierto");
     });
 
-    it("un incierto ya verificado sin coincidencia (D-4) no bloquea: reabrir es 200", async () => {
+    it("un incierto ya verificado sin coincidencia sigue bloqueando (P-11): 409 envio_en_curso; solo `confirmar` del reenvío lo libera", async () => {
       const l = await S().listo({ libro });
       await S().X.envio(S().E, l, { estado: "incierto", sinCoincidencia: true });
-      expect((await reabrir(l)).status).toBe(200);
-      expect(await S().X.estadoPeriodo(l)).toBe("abierto");
+      const r = await reabrir(l);
+      expect(r.status, r.text).toBe(409);
+      expect(r.body).toEqual({ codigo: "envio_en_curso" });
+      expect(await S().X.estadoPeriodo(l)).toBe("generado");
     });
 
     it("sin envíos, reabrir es 200 como hasta hoy", async () => {
