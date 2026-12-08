@@ -1,6 +1,6 @@
 // 045 · Detector de la pantalla actual y catálogo de intermedias con su único botón permitido (P-1, P-2).
 // La detección es una sola lectura del DOM (una «foto»): URL + selector propio de cada pantalla. Si nada coincide, `null`.
-import type { FrameLocator, Locator, Page } from "playwright";
+import type { ElementHandle, FrameLocator, Locator, Page } from "playwright";
 import {
   MS_SONDEO,
   AVISO_NO_LEIDOS,
@@ -165,43 +165,48 @@ export async function resolverIntermedia(page: Page, pantalla: PantallaIntermedi
       await boton(AVISO_NO_LEIDOS.botonPermitido).click({ timeout: ms });
       return;
     case "datos_contacto": {
-      // T11: en SOL real «Valida tus datos» puede tener varios pasos dentro del iframe (dos «Continuar sin confirmar» y el
-      // modal «Informativo» con «Finalizar», arriba o dentro) y al terminar el iframe se oculta sin salir del DOM. Se pulsa
-      // solo un botón permitido por paso, se espera a que desaparezca, y se termina cuando el iframe ya no se ve.
-      const marco = page.locator(DATOS_CONTACTO.iframe);
-      const dentro = page.frameLocator(DATOS_CONTACTO.iframe);
+      // T11, visto en SOL real: dentro del iframe, «Continuar sin confirmar» abre el modal «Informativo» (también dentro)
+      // con «Finalizar», que tapa al primero sin ocultarlo; al terminar, el iframe se oculta sin salir del DOM. Se pulsa
+      // solo un botón permitido que se vea y no esté tapado; tras cada clic se espera a que cambie algo (se oculte, quede
+      // tapado o se oculte el iframe), con tope de pasos. Se termina cuando el iframe ya no se ve.
+      const marco = page.locator(DATOS_CONTACTO.iframe).first();
+      const dentro = page.frameLocator(DATOS_CONTACTO.iframe).first();
       const candidatos = (): Locator[] => [
-        boton(DATOS_CONTACTO.botonFinalizar),
-        boton(DATOS_CONTACTO.botonFinalizar, dentro),
-        boton(DATOS_CONTACTO.botonContinuar, dentro),
+        boton(DATOS_CONTACTO.botonFinalizar).first(),
+        boton(DATOS_CONTACTO.botonFinalizar, dentro).first(),
+        boton(DATOS_CONTACTO.botonContinuar, dentro).first(),
       ];
+      const marcoVisible = (): Promise<boolean> => marco.isVisible().catch(() => false);
       const fin = Date.now() + ms;
+      const queda = (): number => Math.max(1, fin - Date.now());
       for (let pasos = 0; ; ) {
-        if (!(await marco.isVisible().catch(() => false))) {
+        if (!(await marcoVisible())) {
           if (pasos > 0) return;
         } else {
           let pulsado: Locator | null = null;
           for (const c of candidatos()) {
-            const unico = c.first();
-            if ((await c.count().catch(() => 0)) > 0 && (await unico.isVisible().catch(() => false))) {
-              pulsado = unico;
+            if ((await c.isVisible().catch(() => false)) && (await estaLibre(c))) {
+              pulsado = c;
               break;
             }
           }
           if (pulsado !== null) {
             if (++pasos > DATOS_CONTACTO.maxPasos) throw new Error("datos_contacto: demasiados pasos");
-            // Se espera a que ESTE elemento se oculte (el siguiente paso puede tener un botón con el mismo texto).
-            const elemento = await pulsado.elementHandle({ timeout: Math.max(1, fin - Date.now()) });
-            await pulsado.click({ timeout: Math.max(1, fin - Date.now()) });
-            await elemento
-              ?.waitForElementState("hidden", { timeout: Math.max(1, fin - Date.now()) })
-              .catch(() => undefined);
+            // ESTE elemento (el siguiente paso puede tener un botón con el mismo texto).
+            const elemento = await pulsado.elementHandle({ timeout: queda() });
+            await pulsado.click({ timeout: queda() });
+            while (Date.now() < fin) {
+              if (!(await marcoVisible())) break;
+              if (elemento === null || !(await elemento.isVisible().catch(() => false))) break;
+              if (!(await libreHandle(elemento))) break; // lo tapó un modal nuevo (p. ej. «Informativo»)
+              await page.waitForTimeout(MS_SONDEO);
+            }
             await elemento?.dispose().catch(() => undefined);
             continue;
           }
         }
         if (Date.now() >= fin) {
-          // Sin botón permitido a la vista: lo reporta como el clic que no se pudo hacer.
+          // Sin botón permitido libre a la vista: lo reporta como el clic que no se pudo hacer.
           await boton(DATOS_CONTACTO.botonContinuar, dentro).click({ timeout: 1 });
           return;
         }
@@ -209,6 +214,23 @@ export async function resolverIntermedia(page: Page, pantalla: PantallaIntermedi
       }
     }
   }
+}
+
+/** ¿El centro del elemento recibe el clic (no lo tapa otro elemento de su documento)? Nunca lanza. */
+function centroLibre(el: Element): boolean {
+  const r = el.getBoundingClientRect();
+  if (r.width === 0 || r.height === 0) return false;
+  const arriba = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return arriba !== null && (arriba === el || el.contains(arriba));
+}
+
+async function estaLibre(l: Locator): Promise<boolean> {
+  await l.scrollIntoViewIfNeeded({ timeout: 1000 }).catch(() => undefined);
+  return l.evaluate(centroLibre).catch(() => false);
+}
+
+async function libreHandle(h: ElementHandle): Promise<boolean> {
+  return h.evaluate(centroLibre).catch(() => false);
 }
 
 export function esIntermedia(p: NombrePantalla): p is PantallaIntermedia {

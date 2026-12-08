@@ -39,4 +39,15 @@ describe("«Valida tus datos de contacto» como en SOL real (T11)", () => {
     expect(sol.contadores).toMatchObject({ clicFinalizar: 1, clicContinuarSinConfirmar: 2, registroInscripcion: 0, lecturas: 0 });
     await s.cerrar();
   });
+
+  it("como SOL real: «Continuar sin confirmar» → modal «Informativo» dentro del iframe que lo tapa → «Finalizar» → menú", async () => {
+    const s = await abrirSesionSol(ent.pool, CRED, {
+      ...OP,
+      urlInicio: sol.urlPara({ base: "datos_como_sol", intermedias: ["datos_contacto"] }),
+    });
+    expect(s.pantallasVistas).toEqual(["login", "datos_contacto", "menu"]);
+    expect(sol.contadores).toMatchObject({ clicContinuarSinConfirmar: 1, clicFinalizar: 1, registroInscripcion: 0, lecturas: 0 });
+    expect(await s.page.locator("#ifrVCE").isVisible()).toBe(false);
+    await s.cerrar();
+  });
 });

@@ -217,7 +217,7 @@ export async function crearSolFalso(op: OpcionesSolFalso = {}): Promise<SolFalso
       }
       // Sesión abierta: el menú (o la pantalla desconocida).
       if (e.base === "desconocida") return html(paginaDesconocida(`${ses.ruc} ${ses.usuario} ${ses.clave}`));
-      return html(paginaMenu({ puerto: (servidor.address() as AddressInfo).port, intermedias: e.intermedias, ruc: ses.ruc }));
+      return html(paginaMenu({ puerto: (servidor.address() as AddressInfo).port, intermedias: e.intermedias, ruc: ses.ruc, datosComoSol: e.base === "datos_como_sol" }));
     }
 
     // ── OAuth de seguridad
@@ -280,7 +280,7 @@ export async function crearSolFalso(op: OpcionesSolFalso = {}): Promise<SolFalso
     // ── Datos de contacto (iframe `#ifrVCE`)
     if (ruta === "/ww1/campanhaDatos" && metodo === "GET") {
       if (e.base === "boton_cambiado") return html(paginaIframeDatos({ eco: `${ses?.ruc ?? ""} ${ses?.usuario ?? ""} ${ses?.clave ?? ""}` }));
-      return html(paginaIframeDatos(undefined, e.base === "datos_dos_pasos"));
+      return html(paginaIframeDatos(undefined, e.base === "datos_dos_pasos", e.base === "datos_como_sol"));
     }
     if (metodo === "POST" && (ruta.startsWith("/ww1/campanhaDatos") || ruta.endsWith("registroInscripcion.htm"))) {
       await leerCuerpo(req);

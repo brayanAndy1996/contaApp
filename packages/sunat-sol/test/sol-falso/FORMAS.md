@@ -77,5 +77,5 @@ Un test puede disparar cualquiera de ellos desde `sesion.page.evaluate(...)` y c
 | `{ intermedias: [aviso_no_leidos, datos_contacto] }` | `login, aviso_no_leidos, datos_contacto, menu` |
 
 ## Confirmado en SOL real (T11, 2026-12-08)
-- «Valida tus datos de contacto»: al terminar, el iframe `#ifrVCE` se **oculta** y queda en el DOM; solo cuenta si se ve. Puede traer dos «Continuar sin confirmar» seguidos (escenario `datos_dos_pasos`) y botones «Finalizar» dentro del iframe.
+- «Valida tus datos de contacto»: al terminar, el iframe `#ifrVCE` se **oculta** y queda en el DOM; solo cuenta si se ve. Forma real (segunda corrida): «Continuar sin confirmar» abre **dentro del iframe** el modal «Informativo» con «Finalizar», que tapa al primero sin ocultarlo (escenario `datos_como_sol`). También se cubre `datos_dos_pasos`.
 - El modo headless recibe `ERR_CONNECTION_RESET` en el primer `MenuInternet.htm` (P-7).

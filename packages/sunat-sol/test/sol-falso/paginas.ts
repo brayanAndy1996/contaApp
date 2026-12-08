@@ -112,7 +112,7 @@ for (const b of document.querySelectorAll('button')) b.onclick = function () { $
  * Iframe de datos de contacto. Con `cambiado` (escenario `boton_cambiado`), «Continuar sin confirmar» no está: en su lugar
  * hay clicables con texto libre que repite los datos del login (hostil a propósito, para el inventario del diagnóstico).
  */
-export function paginaIframeDatos(cambiado?: { eco: string }, dosPasos = false): string {
+export function paginaIframeDatos(cambiado?: { eco: string }, dosPasos = false, comoSol = false): string {
   // `dosPasos` (escenario `datos_dos_pasos`, como SOL real en T11): el primer «Continuar sin confirmar» muestra un segundo
   // paso con otro botón igual; solo el segundo cierra.
   const continuar =
@@ -128,7 +128,27 @@ document.getElementById('btnPaso1').onclick = function () {
   });
 };
 </script>`
-        : `<button type="button" id="btnContinuarSinConfirmar">Continuar sin confirmar</button>`
+        : comoSol
+          ? // `datos_como_sol` (visto en SOL real, T11): «Continuar sin confirmar» abre DENTRO del iframe el modal
+            // «Informativo» con «Finalizar», que tapa al primero sin ocultarlo; «Finalizar» cierra el iframe.
+            `<button type="button" id="btnPaso1">Continuar sin confirmar</button>
+<div id="capaModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4)">
+  <div class="modal" role="dialog" aria-label="Informativo" style="background:#fff;margin:40px auto;width:60%;padding:12px">
+    <p>Texto sintético</p><button type="button" id="btnFinalizarDentro">Finalizar</button>
+  </div>
+</div>
+<script>
+document.getElementById('btnPaso1').onclick = function () {
+  fetch('/__clic?b=continuar_sin_confirmar', { method: 'POST' }).then(function () {
+    document.getElementById('capaModal').style.display = 'block';
+  });
+};
+document.getElementById('btnFinalizarDentro').onclick = function () {
+  var cerrar = function () { parent.postMessage({ tipo: 'cerrar_vce' }, '*'); };
+  fetch('/__clic?b=finalizar', { method: 'POST' }).then(cerrar, cerrar);
+};
+</script>`
+          : `<button type="button" id="btnContinuarSinConfirmar">Continuar sin confirmar</button>`
       : `<button type="button" id="btnNuevo">Clave 12345 secreto</button>
 <button type="button" aria-label="${esc(cambiado.eco)}">X</button>
 <input type="button" value="${esc(cambiado.eco)}">
@@ -156,6 +176,8 @@ if (btnContinuar) btnContinuar.onclick = function () {
 
 export interface DatosMenu {
   puerto: number;
+  /** `datos_como_sol`: sin modal «Informativo» en la página superior (en SOL real va dentro del iframe). */
+  datosComoSol?: boolean;
   intermedias: readonly Intermedia[];
   ruc: string;
 }
@@ -196,10 +218,12 @@ export function paginaMenu(d: DatosMenu): string {
     } else {
       raiz.insertAdjacentHTML('beforeend',
         '<div class="capa" id="capaVCE"><iframe id="ifrVCE" title="Valida tus datos de contacto" src="/ww1/campanhaDatos"></iframe></div>' +
+        (${d.datosComoSol === true} ? '' :
         '<div class="capa sobre" id="capaInformativo"><div class="modal" role="dialog" aria-label="Informativo">' +
         '<h2>Informativo</h2><p>Revisa tus datos de contacto (texto sintético)</p>' +
-        '<button type="button" id="btnFinalizar">Finalizar</button></div></div>');
-      document.getElementById('btnFinalizar').onclick = function () {
+        '<button type="button" id="btnFinalizar">Finalizar</button></div></div>'));
+      var btnFin = document.getElementById('btnFinalizar');
+      if (btnFin) btnFin.onclick = function () {
         avisar('finalizar', function () { document.getElementById('capaInformativo').remove(); });
       };
       var alCerrar = function (ev) {
