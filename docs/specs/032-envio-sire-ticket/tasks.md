@@ -6,9 +6,9 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 |---|---|---|---|---|---|---|---|
-| T1 | Pruebas del puerto `SireEscritura`, mock, TUS y adaptador http con servidor TUS falso (rojo) | tester | sonnet | 041 ∥ T2–T4 | ✓ | — | [ ] |
-| T2 | Pruebas de BD: `envio_sire`, único no final, confirmación de un solo uso, bandera, estado `enviado`, RLS, grants (rojo) | tester | sonnet | — ∥ T1, T3, T4 | ✓ | — | [ ] |
-| T3 | Pruebas de contratos: permiso, acciones de auditoría, esquemas `shared`, catálogo de la cola (rojo) | tester | sonnet | — ∥ T1, T2, T4 | ✓ | — | [ ] |
+| T1 | Pruebas del puerto `SireEscritura`, mock, TUS y adaptador http con servidor TUS falso (rojo) | tester | sonnet | 041 ∥ T2–T4 | ✓ | — | [~] |
+| T2 | Pruebas de BD: `envio_sire`, único no final, confirmación de un solo uso, bandera, estado `enviado`, RLS, grants (rojo) | tester | sonnet | — ∥ T1, T3, T4 | ✓ | — | [~] |
+| T3 | Pruebas de contratos: permiso, acciones de auditoría, esquemas `shared`, catálogo de la cola (rojo) | tester | sonnet | — ∥ T1, T2, T4 | ✓ | — | [~] |
 | T4 | Pruebas del worker: enviar (R-3 incierto), consultar diferido, aceptar, preliminar, interruptor (rojo) | tester | sonnet | T3 ∥ T5 | ✓ | — | [ ] |
 | T5 | Pruebas HTTP del backend: preparar/confirmar, 409/422/403/404, doble clic, R-7, verificar (rojo) | tester | sonnet | T3 ∥ T4 | ✓ | — | [ ] |
 | T6 | Pruebas de componentes: botón, modal de doble confirmación, estado por SSE, errores (rojo) | tester | sonnet | T3 ∥ T4, T5 | ✓ | — | [ ] |
@@ -38,7 +38,7 @@ Escalamientos: T7, T8 y T10 nacen en `opus` (escritura ante SUNAT, RLS y funcion
 Reglas comunes:
 - **Ninguna tarea salvo T22 habla con SUNAT.** `SIRE_ESCRITURA` queda `off` en `.env.example`, CI y E2E usan `mock`. Ningún subagente enciende el interruptor real ni corre T22 sin que el usuario lo pida en ese momento.
 - Canarios en clave SOL, `client_secret` y token; se buscan en errores, logs, `resultado`, eventos, auditoría y `envio_sire`.
-- Migraciones: siguiente número libre al implementar (027/028 en paralelo); nunca editar una aplicada. Funciones `SECURITY DEFINER` con el patrón de 026 y registradas en `tests/aislamiento/escalada.adv.spec.ts`.
+- Migraciones: siguiente número libre al implementar (hoy 0102); nunca editar una aplicada. Funciones `SECURITY DEFINER` con el patrón de 026 y registradas en `tests/aislamiento/escalada.adv.spec.ts`.
 - Un commit por tarea (`test(032)`, `feat(032)`, `fix(032)`, `chore(032)`), trailer del modelo, sin push del subagente, `git add` con rutas explícitas.
 - El tester no toca producción; backend y frontend no editan `*.spec.ts` ajenos; solo T13 y T16 crean `*.adv.spec.ts`. Checks: solo fallos u «OK» + conteo. Ambigüedad que cambie la spec: `requiere usuario`.
 
