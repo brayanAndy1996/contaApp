@@ -42,7 +42,7 @@ import {
 //    tipoCambio?, montos}: tipo 2 dígitos, serie 1 a 4 caracteres [0-9A-Z], número 1 a 8 dígitos, fecha
 //    AAAA-MM-DD real, moneda "PEN" | "USD"; tipoCambio obligatorio en USD y prohibido en PEN (cadena con
 //    hasta 4 enteros y 3 decimales, mayor que cero, como en 012); montos es un montoDecimal por columna.
-//  - estadoPeriodoSchema: "abierto" | "revisado" | "generado"; estadoPeriodoRespuestaSchema
+//  - estadoPeriodoSchema: "abierto" | "revisado" | "generado" (032 P-10: + "enviado"); estadoPeriodoRespuestaSchema
 //    {estado, por: uuid | null, en: fecha ISO | null} (respuesta de revisar y reabrir).
 interface Esquema {
   safeParse: (v: unknown) => { success: boolean; data?: unknown };
@@ -351,7 +351,7 @@ describe("agregarCompraSchema (D-7, HU-18)", () => {
 });
 
 describe("estadoPeriodoSchema (D-9)", () => {
-  it.each(["abierto", "revisado", "generado"])("acepta %j", (e) => {
+  it.each(["abierto", "revisado", "generado", "enviado"])("acepta %j", (e) => { // 032 (P-10): + enviado (ticket sin errores)
     expect(ok(estadoPeriodoSchema, e)).toBe(true);
   });
   it.each(["cerrado", "ABIERTO", "Abierto", "", " abierto", null, 1, undefined])("rechaza %j", (e) => {

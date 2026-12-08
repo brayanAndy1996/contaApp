@@ -81,8 +81,8 @@ describe("integridad de CASOS_EFECTIVOS (tabla común TS/SQL)", () => {
   });
 
   it("cada permiso asignable aparece solo con sus requisitos en algún caso propio (cada permiso sensible de U2/029 incluido)", () => {
-    expect(PERMISOS_ASIGNABLES).toHaveLength(23);
-    expect(new Set(PERMISOS_ASIGNABLES).size).toBe(23);
+    expect(PERMISOS_ASIGNABLES).toHaveLength(24);
+    expect(new Set(PERMISOS_ASIGNABLES).size).toBe(24);
     for (const p of PERMISOS_ASIGNABLES) {
       const requisitos = REGLAS_U3.filter((r) => r.permiso === p).map((r) => r.requiere);
       const esperado = enOrden([p, ...requisitos]);
@@ -96,8 +96,8 @@ describe("integridad de CASOS_EFECTIVOS (tabla común TS/SQL)", () => {
     }
   });
 
-  it("cada una de las 23 reglas de U3 está presente (permiso + requisito) en algún caso", () => {
-    expect(REGLAS_U3).toHaveLength(23);
+  it("cada una de las 24 reglas de U3 está presente (permiso + requisito) en algún caso", () => {
+    expect(REGLAS_U3).toHaveLength(24);
     for (const r of REGLAS_U3) {
       expect(
         CASOS_EFECTIVOS.some((c) => c.permisos.includes(r.permiso) && c.permisos.includes(r.requiere)),
@@ -196,11 +196,11 @@ describe("permisosEfectivos: rol propio", () => {
     expect(() => permisosEfectivos("propio")).toThrow();
   });
 
-  it("U7: ni con los 23 permisos asignables y alcance global un rol propio iguala al Dueño", () => {
+  it("U7: ni con los 24 permisos asignables y alcance global un rol propio iguala al Dueño", () => {
     const e = permisosEfectivos("propio", { permisos: [...PERMISOS_ASIGNABLES], alcance: "global" });
     expect(e.rolSistema).toBeNull();
     expect(e.permisos.has("plan.gestionar")).toBe(false);
-    expect(e.permisos.size).toBe(23);
+    expect(e.permisos.size).toBe(24);
     expect(e.permisos.size).toBeLessThan(permisosEfectivos("dueno").permisos.size);
   });
 

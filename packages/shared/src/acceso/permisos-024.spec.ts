@@ -12,7 +12,7 @@ describe("permiso buzon.atender", () => {
   it("está en el catálogo, sin repetir, y el catálogo pasa a 24 (026 suma prorrata.gestionar)", () => {
     expect(PERMISOS as readonly string[]).toContain(ATENDER);
     expect(new Set(PERMISOS).size).toBe(PERMISOS.length);
-    expect(PERMISOS).toHaveLength(24);
+    expect(PERMISOS).toHaveLength(25); // 032: + sire.enviar
   });
   it("tiene la forma entidad.accion del resto del catálogo", () => {
     expect(ATENDER).toMatch(/^[a-z]+\.[a-z_]+$/);
@@ -70,8 +70,8 @@ describe("el resto de la matriz de roles sigue igual", () => {
     expect(SIN_ATENDER("contador")).toHaveLength(12);
   });
   it("admin tiene todo menos plan.gestionar; dueno tiene todo", () => {
-    expect(PERMISOS_POR_ROL.dueno.size).toBe(24);
-    expect(PERMISOS_POR_ROL.admin.size).toBe(23);
+    expect(PERMISOS_POR_ROL.dueno.size).toBe(25); // 032: + sire.enviar
+    expect(PERMISOS_POR_ROL.admin.size).toBe(24); // 032: + sire.enviar
     expect(tiene("admin", "plan.gestionar")).toBe(false);
     expect(tiene("dueno", "plan.gestionar")).toBe(true);
   });

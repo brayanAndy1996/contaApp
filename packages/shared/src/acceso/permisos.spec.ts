@@ -8,8 +8,8 @@ import {
   type Rol,
 } from "./index.js";
 
-// Contrato (plan 005, packages/shared/src/acceso): catalogo de 24 permisos (01 §4; 026 suma prorrata.gestionar), 5 roles de
-// sistema y la matriz de D2/D17. Se prueba por TABLA 5 roles x 24 permisos (CA-1). La lista
+// Contrato (plan 005, packages/shared/src/acceso): catalogo de 25 permisos (01 §4; 026 suma prorrata.gestionar; 032 suma sire.enviar), 5 roles de
+// sistema y la matriz de D2/D17. Se prueba por TABLA 5 roles x 25 permisos (CA-1). La lista
 // esperada se escribe aqui a mano, no se deriva de la implementacion.
 const TODOS = [
   "estudio.configurar",
@@ -26,6 +26,7 @@ const TODOS = [
   "sire.descargar",
   "sire.clasificar",
   "sire.aprobar_generar",
+  "sire.enviar",
   "ajustes.crear",
   "ajustes.generar",
   "buzon.ver",
@@ -71,9 +72,9 @@ const ESPERADOS: Record<Rol, readonly Permiso[]> = {
 };
 
 describe("catalogo de permisos (01 §4)", () => {
-  it("son exactamente los 24 permisos atomicos, sin repetidos", () => {
-    expect(PERMISOS).toHaveLength(24);
-    expect(new Set(PERMISOS).size).toBe(24);
+  it("son exactamente los 25 permisos atomicos, sin repetidos", () => {
+    expect(PERMISOS).toHaveLength(25);
+    expect(new Set(PERMISOS).size).toBe(25);
     expect([...PERMISOS].sort()).toEqual([...TODOS].sort());
   });
 
@@ -95,14 +96,14 @@ describe("catalogo de permisos (01 §4)", () => {
   });
 });
 
-describe("matriz rol x permiso (D2, D17, CA-1): tabla 5 x 24", () => {
+describe("matriz rol x permiso (D2, D17, CA-1): tabla 5 x 25", () => {
   const casos = ROLES.flatMap((rol) =>
     TODOS.map(
       (permiso) => [rol, permiso, ESPERADOS[rol].includes(permiso)] as const,
     ),
   );
-  it("la tabla cubre 5 x 24 = 120 casos", () => {
-    expect(casos).toHaveLength(120);
+  it("la tabla cubre 5 x 25 = 125 casos", () => {
+    expect(casos).toHaveLength(125);
   });
 
   it.each(casos)("%s / %s -> %s", (rol, permiso, esperado) => {
@@ -111,8 +112,8 @@ describe("matriz rol x permiso (D2, D17, CA-1): tabla 5 x 24", () => {
   });
 
   it.each([
-    ["dueno", 24],
-    ["admin", 23],
+    ["dueno", 25],
+    ["admin", 24],
     ["contador", 14],
     ["asistente", 8],
     ["lectura", 4],
