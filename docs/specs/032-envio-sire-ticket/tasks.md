@@ -19,7 +19,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T8b | BD U-5 + sunat D-8 (T7b) + shared (`escrituraSireVistaSchema`, `confirmarEnviado`, `estadoVisto: enviado`) | backend | opus | T9b ∥ T10–T12 | ✓ | — | [x] |
 | T10 | Worker: procesadores y `SIRE_ESCRITURA` | backend | opus | T4, T7, T8, T9, T9b ∥ T11, T12 | ✓ | — | [~] |
 | T11 | Backend: módulo `envios`, R-7 en archivos/compras/ventas, bandera en `plataforma` | backend | sonnet | T5, T8, T9, T9b ∥ T10, T12 | ✓ | — | [~] |
-| T12 | Frontend: envío dentro de la pantalla del archivo | frontend | sonnet | T6, T9, T9b ∥ T10, T11 | ✓ | — | [~] |
+| T12 | Frontend: envío dentro de la pantalla del archivo | frontend | sonnet | T6, T9, T9b ∥ T10, T11 | ✓ | — | [x] |
 | T13 | Ronda adversarial 1: doble envío, confirmación reusada o ajena, aislamiento, permisos, interruptor a mitad, secretos | adversario | opus | T10, T11 | — | ✓ | [ ] |
 | T14 | Pruebas de las correcciones de la ronda 1 (rojo) | tester | sonnet | T13 | ✓ | — | [ ] |
 | T15 | Corregir hallazgos de la ronda 1 | backend | opus | T14 | — | — | [ ] |
@@ -101,6 +101,14 @@ Reglas comunes:
 - `generar` ignora un `incierto` verificado sin coincidencia en su 409 `envio_en_curso` (D-4; el periodo `generado` da `estado_invalido`), pero reabrir lo cuenta porque el trigger de BD (D-2, T2) lo cuenta: la prueba «un incierto ya verificado sin coincidencia no bloquea: reabrir es 200» de `test/soporte-envios-r7.ts` contradice P-11 y `tests/aislamiento/envios-032.int.spec.ts` («sigue bloqueando reabrir»). Decisión del orquestador (P-11, decidida por el usuario): un `incierto`, verificado o no, bloquea reabrir y generar; solo lo libera `confirmar` del reenvío. La prueba de `soporte-envios-r7.ts` se corrige y `generar` también cuenta el `incierto`.
 - `EstadoPeriodo` del dominio sigue con tres estados: `escrituraEnPeriodo` (en `ventas/apoyo.ts`) trata `enviado` como `generado` (409 `periodo_generado`) para las escrituras de compras y ventas. `packages/db` aún no lista `enviado` en `EstadoPeriodoVentas` (la tabla sí lo admite): `EstadoVentasService` lo castea al llamar a `fijarEstadoPeriodoVentas`.
 - `hu40-api.int.spec.ts`: 14 casos nuevos (`casosEnvios`: 12 rutas de envíos, `GET /acceso/escritura-sire`, `PUT /plataforma/estudios/:tenantId/escritura-sire`) por la prueba «toda ruta registrada tiene un caso».
+
+## Desvíos de T12 (revisar en T13/T23)
+- Componente extra `seccion-envio.tsx` (activo, historial y botones); `EstadoEnvio` con props opcionales `ofrecerReenvio` y `alCambiar`.
+- La pantalla ofrece «Aceptar propuesta» y «Registrar preliminar» (CA-9, U-2).
+- `enviado` en el frontend: etiquetas, solo lectura y bloqueo de generar; 9 acciones de auditoría en `lib/auditoria.ts`.
+- Specs ajenas ajustadas (solo conteo 23→24): `pruebas/roles.ts`, `usuarios/roles/formulario.spec.tsx`.
+- U-4 «ambiguo» se deduce en la UI (sin campo en la vista); una consulta ajena que termine justo tras «Verificar» podría confundirse.
+- E2E de 012b no corridos (T19).
 
 ## T13 / T16 · Rondas adversariales (adversario · opus)
 - **Contexto**: T13 caja negra (spec, plan, interfaz pública); T16 caja blanca (más la implementación). Catálogo 04 §2.3: Aislamiento, Permisos, Cola, Formatos ZIP, Cifrado (secretos).
