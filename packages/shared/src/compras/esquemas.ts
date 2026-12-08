@@ -162,7 +162,7 @@ export const agregarCompraSchema = identidadCompraSchema
   });
 export type AgregarCompra = z.infer<typeof agregarCompraSchema>;
 
-export const ESTADOS_PERIODO_COMPRAS = ["abierto", "revisado", "generado"] as const;
+export const ESTADOS_PERIODO_COMPRAS = ["abierto", "revisado", "generado", "enviado"] as const;
 export type EstadoPeriodoCompras = (typeof ESTADOS_PERIODO_COMPRAS)[number];
 export const estadoPeriodoSchema = z.enum(ESTADOS_PERIODO_COMPRAS);
 
