@@ -553,6 +553,10 @@ async function intermediaVisible(page: Page): Promise<NombrePantalla | null> {
  */
 async function salir(page: Page, ms: number): Promise<boolean> {
   if (page.isClosed()) return false;
+  // Un solo plazo para todo «Salir» (clic, pedido, respuesta y vuelta al login): así cabe en el tope de `cerrarInterno`
+  // (2·msPorPaso + margen) y nunca se mata un navegador compartido por una salida lenta (T12, O-1).
+  const fin = Date.now() + ms;
+  const queda = (): number => Math.max(1, fin - Date.now());
   // En SOL real «Salir» visible es un `button` (hay un `a` oculto con el mismo texto) y lleva icono (T11).
   const enlace = botonExacto(page, MENU.salir, "a, button, [role=button]");
   if ((await enlace.count()) !== 1) return false;
@@ -563,18 +567,17 @@ async function salir(page: Page, ms: number): Promise<boolean> {
       return false;
     }
   };
-  const pedido = page.waitForRequest(principal, { timeout: ms });
+  const pedido = page.waitForRequest(principal, { timeout: queda() });
   pedido.catch(() => undefined);
-  await enlace.click({ timeout: ms });
+  await enlace.click({ timeout: queda() });
   const req = await pedido;
   let reloj: NodeJS.Timeout | undefined;
   await Promise.race([
     req.response().catch(() => null),
-    new Promise<void>((r) => (reloj = setTimeout(r, ms))),
+    new Promise<void>((r) => (reloj = setTimeout(r, queda()))),
   ]).finally(() => clearTimeout(reloj));
-  // ¿Llegó de verdad al login? (T11: en SOL real el clic puede recargar el menú antes de salir.)
+  // ¿Llegó de verdad al login? (T11: en SOL real el clic recarga el menú y luego vuelve al login por OAuth.)
   salidas.set(page, "sin_confirmar");
-  const fin = Date.now() + ms;
   while (Date.now() < fin && !page.isClosed()) {
     if ((await detectarPantalla(page)) === "login") {
       salidas.set(page, "confirmada");
