@@ -131,10 +131,12 @@ document.getElementById('btnPaso1').onclick = function () {
         : comoSol
           ? // `datos_como_sol` (visto en SOL real, T11): «Continuar sin confirmar» abre DENTRO del iframe el modal
             // «Informativo» con «Finalizar», que tapa al primero sin ocultarlo; «Finalizar» cierra el iframe.
-            `<button type="button" id="btnPaso1">Continuar sin confirmar</button>
+            `<style>.ico::before { content: "\\2714\\00a0"; }</style>
+<button type="button" id="btnPaso1"><span class="ico"></span>Continuar sin confirmar</button>
+<button type="button" style="display:none">Finalizar</button>
 <div id="capaModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4)">
   <div class="modal" role="dialog" aria-label="Informativo" style="background:#fff;margin:40px auto;width:60%;padding:12px">
-    <p>Texto sintético</p><button type="button" id="btnFinalizarDentro">Finalizar</button>
+    <p>Texto sintético</p><button type="button" id="btnFinalizarDentro"><span class="ico"></span> Finalizar</button>
   </div>
 </div>
 <script>
@@ -190,7 +192,11 @@ export function paginaMenu(d: DatosMenu): string {
   const cola = d.intermedias.filter((i) => i !== "metodo_autenticacion");
   const opciones = Array.from({ length: 12 }, (_, i) => `<li class="liOpcion">Opción ${i + 1}</li>`).join("");
   return `${cabeza("Menú SOL")}<body>
-<header><img src="/img/logo.png" alt="logo" width="16" height="16"> <span id="spnRuc">RUC ${esc(d.ruc)}</span> <a id="btnSalir" href="#">Salir</a></header>
+<header><img src="/img/logo.png" alt="logo" width="16" height="16"> <span id="spnRuc">RUC ${esc(d.ruc)}</span> ${
+  d.datosComoSol === true
+    ? `<style>.ico::before { content: "\\e163\\00a0"; }</style><a href="#" style="display:none">Salir</a><button type="button" id="btnSalir"><span class="ico"></span>Salir</button>`
+    : `<a id="btnSalir" href="#">Salir</a>`
+}</header>
 <div id="divOpcionesIzquierda"><ul>${opciones}</ul></div>
 <form id="frmSalir" method="post" action="/cl-ti-itmenu/MenuInternet.htm" style="display:none"></form>
 <div id="overlays"></div>

@@ -143,12 +143,17 @@ export async function detectarPantalla(page: Page): Promise<NombrePantalla | nul
 const escaparRegex = (t: string): string => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
- * Botón por rol y nombre accesible exacto **y** texto visible exacto (H11): un `aria-label` no puede disfrazar otro botón.
+ * Botón por su **texto visible** exacto (H11): `button` o `[role=button]` cuyo texto, con espacios normalizados, es
+ * exactamente el permitido, y cuyo `aria-label`, si lo tiene, también lo es (un `aria-label` no puede disfrazar otro
+ * botón). Solo los visibles (SOL real deja copias ocultas de «Finalizar»). No se usa el nombre accesible: en SOL real los botones llevan iconos de Bootstrap cuyo contenido CSS (`::before`)
+ * entra en el nombre accesible y lo cambia (T11).
  */
-export function botonExacto(raiz: Page | FrameLocator, texto: string): Locator {
+export function botonExacto(raiz: Page | FrameLocator, texto: string, controles = "button, [role=button]"): Locator {
+  const exacto = new RegExp(`^\\s*${texto.trim().split(/\s+/).map(escaparRegex).join("\\s+")}\\s*$`);
   return raiz
-    .getByRole("button", { name: texto, exact: true })
-    .filter({ hasText: new RegExp(`^\\s*${texto.trim().split(/\s+/).map(escaparRegex).join("\\s+")}\\s*$`) });
+    .locator(controles)
+    .filter({ hasText: exacto, visible: true })
+    .and(raiz.locator(`:not([aria-label]), [aria-label=${JSON.stringify(texto)}]`));
 }
 
 /**

@@ -49,5 +49,7 @@ describe("«Valida tus datos de contacto» como en SOL real (T11)", () => {
     expect(sol.contadores).toMatchObject({ clicContinuarSinConfirmar: 1, clicFinalizar: 1, registroInscripcion: 0, lecturas: 0 });
     expect(await s.page.locator("#ifrVCE").isVisible()).toBe(false);
     await s.cerrar();
+    // «Salir» es un botón con icono (y hay un enlace oculto igual): se pulsa el visible.
+    expect(sol.contadores.postSalida).toBe(1);
   });
 });

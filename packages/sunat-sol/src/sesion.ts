@@ -19,7 +19,7 @@ import {
 import { inventarioSeguro } from "./inventario.js";
 import { fueAbortadaPorGuarda, instalarGuardas, urlPermitida, type EventoGuarda } from "./guardas.js";
 import { conTopeNavegador, MS_OPERACION_NAVEGADOR, type PoolNavegador } from "./navegador.js";
-import { detectarPantalla, esIntermedia, resolverIntermedia, type NombrePantalla } from "./pantallas.js";
+import { botonExacto, detectarPantalla, esIntermedia, resolverIntermedia, type NombrePantalla } from "./pantallas.js";
 import {
   DATOS_CONTACTO,
   HOST_PRUEBAS,
@@ -540,7 +540,8 @@ async function intermediaVisible(page: Page): Promise<NombrePantalla | null> {
  */
 async function salir(page: Page, ms: number): Promise<boolean> {
   if (page.isClosed()) return false;
-  const enlace = page.getByRole("link", { name: MENU.salir, exact: true });
+  // En SOL real «Salir» visible es un `button` (hay un `a` oculto con el mismo texto) y lleva icono (T11).
+  const enlace = botonExacto(page, MENU.salir, "a, button, [role=button]");
   if ((await enlace.count()) !== 1) return false;
   const principal = (r: Request): boolean => {
     try {
