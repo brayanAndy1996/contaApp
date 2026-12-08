@@ -469,6 +469,8 @@ jobs:
       MIGRATIONS_DATABASE_URL: postgresql://postgres@localhost:5432/contapp
       REDIS_URL: redis://localhost:6379
       E2E_CORREO: mailpit
+      # 032: la pila E2E ya fija la escritura en mock (entornoDeLaPila); aquí queda a la vista. Nunca `http` en CI.
+      SIRE_ESCRITURA: mock
       # 029 (D1): la pila E2E fija su propia TOTP_CLAVE; esta cubre cualquier arranque del backend fuera de ella.
       TOTP_CLAVE: 1:ZsPxN5o4uaKslN8Glw1ddWkM0cYXVHPeYdPHJnl3DLc=
     services:

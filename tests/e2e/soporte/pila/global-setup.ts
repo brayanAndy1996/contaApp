@@ -5,6 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   borrarBd,
   crearBd,
@@ -109,7 +110,12 @@ export default async function globalSetup(): Promise<void> {
       arrancarProceso({
         nombre: "worker",
         cwd: join(RAIZ, "apps/worker"),
-        args: [join(RAIZ, "apps/worker/dist/main.js")],
+        // 032 (T19): el precargado guiona el mock de escritura (el primer envío de un RUC y periodo sale «con errores»).
+        args: [
+          "--import",
+          pathToFileURL(join(RAIZ, "tests/e2e/soporte/pila/guion-sire-escritura.mjs")).href,
+          join(RAIZ, "apps/worker/dist/main.js"),
+        ],
         env,
         log: join(dir, "worker.log"),
       }),

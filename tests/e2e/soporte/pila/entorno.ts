@@ -143,6 +143,8 @@ export function entornoDeLaPila(
     MIGRATIONS_DATABASE_URL: config.urlMigraciones,
     REDIS_URL: config.urlRedis,
     SIRE_CLIENT: "mock",
+    // 032: la escritura ante SUNAT va en `mock` solo en la E2E (`.env.example` la deja en `off`). Nunca habla con SUNAT.
+    SIRE_ESCRITURA: "mock",
     SOL_PORTAL: "mock",
     // 023 (D-5): sin el repetible del programador, ninguna captura ocurre fuera de las que pide la prueba.
     BUZON_PROGRAMADOR: "off",

@@ -39,6 +39,13 @@ en el stdout del backend, que queda en `<tmp>/backend.log`.
 | `E2E_REDIS_DB`                          | `14`            | Índice de Redis de la corrida (1 a 15). Se vacía al arrancar; el 0 es el de desarrollo y se rechaza; el 15 es de las pruebas de integración |
 | `MAILPIT_SMTP_PORT` · `MAILPIT_UI_PORT` | `1025` · `8025` | Solo con `mailpit`                                                                                  |
 
+## Envío a SUNAT (032)
+
+La pila arranca con `SIRE_ESCRITURA=mock` (`entornoDeLaPila`; `.env.example` sigue en `off`). El mock vive en memoria dentro del
+worker, así que `soporte/pila/guion-sire-escritura.mjs` (precargado con `node --import`) guiona el primer reemplazo de cada
+RUC, periodo y libro con un ticket «con errores» (2 reportes); los siguientes terminan «sin errores». La escritura de cada estudio
+se enciende con `siembra.escrituraSire(tenantId)` (SQL; la ruta real es del super-admin con segundo factor).
+
 ## Qué hace una corrida
 
 1. Comprueba que `:3210` y `:4210` estén libres. Si no, falla antes de tocar la BD.
