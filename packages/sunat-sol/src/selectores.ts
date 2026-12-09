@@ -173,10 +173,10 @@ export const INVENTARIO = {
 
 /** Opción del buzón en el menú y controles del visor: por texto visible exacto (`botonExacto`, H11). */
 export const BUZON = {
-  /** Opción «Buzón Electrónico» del menú (nunca «Ir al Buzón Electrónico» del aviso). [I] */
+  /** Opción «Buzón Electrónico» de la cabecera (nunca «Ir al Buzón Electrónico» del aviso). Confirmada en SOL real (T13). */
   opcionMenu: "Buzón Electrónico",
-  /** Controles en que se busca la opción, dentro de `MENU.opciones`. */
-  controlesOpcion: "a, button, [role=button]",
+  /** Control de la opción: enlace de la cabecera, arriba a la derecha (lleva icono; se compara el texto visible). */
+  controlesOpcion: "a#aOpcionBuzon",
   /** Iframe del visor. */
   iframe: "iframe#iframeApplication",
   /** Paginación del visor (botón «Siguiente»). [I] */

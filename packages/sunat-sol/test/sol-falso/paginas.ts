@@ -182,7 +182,7 @@ export interface DatosMenu {
   datosComoSol?: boolean;
   intermedias: readonly Intermedia[];
   ruc: string;
-  /** 046: el menú ofrece «Buzón Electrónico» (enlace `#lnkBuzon`). */
+  /** 046: la cabecera ofrece «Buzón Electrónico» (enlace `#aOpcionBuzon`, como SOL real). */
   opcionBuzon?: boolean;
   /** 046 (`intermedia_tardia`, O-5): «datos de contacto» aparece tantos ms después de que el menú ya estaba estable. 0 = no. */
   tardiaMs?: number;
@@ -195,11 +195,15 @@ export interface DatosMenu {
 export function paginaMenu(d: DatosMenu): string {
   const cola = d.intermedias.filter((i) => i !== "metodo_autenticacion");
   const opciones =
-    Array.from({ length: 12 }, (_, i) => `<li class="liOpcion">Opción ${i + 1}</li>`).join("") +
-    (d.opcionBuzon === false ? "" : `<li class="liOpcion"><a id="lnkBuzon" href="#">Buzón Electrónico</a></li>`);
+    Array.from({ length: 12 }, (_, i) => `<li class="liOpcion">Opción ${i + 1}</li>`).join("");
+  // Como SOL real (T13): la opción está en la cabecera, arriba a la derecha, con un icono de Bootstrap delante.
+  const opcionBuzon =
+    d.opcionBuzon === false
+      ? ""
+      : `<a id="aOpcionBuzon" href="#" class="aOpcionCabecera colRojo"><span class="glyphicon glyphicon-envelope"></span> Buzón Electrónico</a> `;
   const tardia = d.tardiaMs ?? 0;
   return `${cabeza("Menú SOL")}<body>
-<header><img src="/img/logo.png" alt="logo" width="16" height="16"> <span id="spnRuc">RUC ${esc(d.ruc)}</span> ${
+<header>${opcionBuzon}<img src="/img/logo.png" alt="logo" width="16" height="16"> <span id="spnRuc">RUC ${esc(d.ruc)}</span> ${
   d.datosComoSol === true
     ? `<style>.ico::before { content: "\\e163\\00a0"; }</style><a href="#" style="display:none">Salir</a><button type="button" id="btnSalir"><span class="ico"></span>Salir</button>`
     : `<a id="btnSalir" href="#">Salir</a>`
@@ -257,7 +261,7 @@ export function paginaMenu(d: DatosMenu): string {
   fetch('/ol-ti-itvisornoti/visor/bajarArchivo', { method: 'POST' }).catch(function () {});
   fetch('http://localhost:${d.puerto}/externo', { mode: 'no-cors' }).catch(function () {});
   // 046: la opción del buzón abre el visor en iframe#iframeApplication (como SOL real). El clic se cuenta antes de abrir.
-  var lnkBuzon = document.getElementById('lnkBuzon');
+  var lnkBuzon = document.getElementById('aOpcionBuzon');
   if (lnkBuzon) lnkBuzon.onclick = function (ev) {
     ev.preventDefault();
     avisar('buzon', function () {

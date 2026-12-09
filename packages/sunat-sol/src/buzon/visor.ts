@@ -254,7 +254,8 @@ export class Visor {
     };
     const opciones = this.page.locator(MENU.opciones);
     if ((await contar(opciones)) !== 1) throw new ErrorPortalSol("pantalla_desconocida");
-    const opcion = botonExacto(opciones, BUZON.opcionMenu, BUZON.controlesOpcion);
+    // La opción está en la cabecera, fuera del menú izquierdo (T13): se busca en la página, por id y texto visible exacto.
+    const opcion = botonExacto(this.page, BUZON.opcionMenu, BUZON.controlesOpcion);
     const n = await contar(opcion);
     if (n === 0) throw new ErrorPortalSol("perfil_insuficiente");
     if (n > 1) throw new ErrorPortalSol("pantalla_desconocida");

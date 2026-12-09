@@ -53,13 +53,13 @@ export const fechaDe = (minutosAtras: number): string => {
 };
 
 const menuBuzon = (): string => `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Menú SOL</title></head><body>
-<header><a id="btnSalir" href="#">Salir</a></header>
-<div id="divOpcionesIzquierda"><ul><li class="liOpcion">Opción 1</li><li class="liOpcion"><a id="lnkBuzon" href="#">Buzón Electrónico</a></li></ul></div>
+<header><a id="aOpcionBuzon" href="#" class="aOpcionCabecera"><span class="glyphicon glyphicon-envelope"></span> Buzón Electrónico</a> <a id="btnSalir" href="#">Salir</a></header>
+<div id="divOpcionesIzquierda"><ul><li class="liOpcion">Opción 1</li></ul></div>
 <form id="frmSalir" method="post" action="/cl-ti-itmenu/MenuInternet.htm" style="display:none"></form>
 <div id="contenedorApp"></div>
 <script>
 document.getElementById('btnSalir').onclick=function(ev){ev.preventDefault();document.getElementById('frmSalir').submit();};
-document.getElementById('lnkBuzon').onclick=function(ev){ev.preventDefault();
+document.getElementById('aOpcionBuzon').onclick=function(ev){ev.preventDefault();
   if (document.getElementById('iframeApplication')) return;
   var f=document.createElement('iframe'); f.id='iframeApplication'; f.style.cssText='width:100%;height:640px;border:0';
   f.src='/ol-ti-itvisornoti/visor/master?hc=1&token=sintetico'; document.getElementById('contenedorApp').appendChild(f);};
