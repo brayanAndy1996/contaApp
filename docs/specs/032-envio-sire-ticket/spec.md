@@ -30,20 +30,20 @@ Que el contador envíe desde ContApp el archivo de reemplazo ya generado y vea e
 - **R-8 · Errores de SUNAT**: 422 al subir → `rechazado` con la lista `cod` + mensaje (texto sanitizado, ≤ 500 caracteres cada uno, máx. 200); nunca se guardan cabeceras, token ni cuerpo crudo.
 
 ## Criterios de aceptación
-- [ ] CA-1: Con `sire.enviar`, cliente visible, interruptor encendido y una versión que cumple R-1, `preparar` → `confirmar` encola `sire.reemplazo.enviar` y responde 202 con `envioId`; el estado pasa `pendiente → subiendo → en_proceso` y se ve el `numTicket`.
-- [ ] CA-2: Versión provisional, no vigente, periodo no `generado`, SHA-256 distinto, periodo escrito distinto, `confirmacionId` vencido, ajeno o reusado → 409/422 con código, sin encolar. Sin permiso → 403; cliente de otro estudio o no visible → 404.
-- [ ] CA-3: Interruptor apagado (cualquiera de los dos de P-6) → sin botón, 409 `escritura_apagada` y, si se apagó después de encolar, el trabajo termina `cancelado` sin llamar a SUNAT.
-- [ ] CA-4: TUS contra el servidor falso: `POST` de creación con `Tus-Resumable: 1.0.0`, `Upload-Length` y `Upload-Metadata` con los 9 metadatos en base64 y los valores de P-2; `PATCH` con `Upload-Offset: 0`; el ticket se toma de la respuesta. El cuerpo enviado es byte a byte el ZIP guardado.
-- [ ] CA-5: Corte de red o timeout después del `POST` de creación → `incierto`, sin reintento automático; «Verificar en SUNAT» consulta los tickets del periodo y empareja por `nomArchivoImportacion` → `en_proceso` con ticket, o sigue `incierto` y permite «Reenviar» con nueva confirmación.
-- [ ] CA-6: Seguimiento: el ticket avanza 01 → 02 → 04 en el servidor falso y la pantalla lo muestra por SSE sin recargar; 03 → «Procesado con errores» con la lista de errores de P-8; 06 → «Procesado»; código desconocido → `estado_desconocido`.
-- [ ] CA-7: 422 de SUNAT (p. ej. 1024 «previamente enviado», 1044 nombre) → `rechazado` con `cod` y mensaje; 401 → renovación única del token (008); 403 → credencial inválida.
-- [ ] CA-8: Dos `confirmar` simultáneos del mismo (cliente, periodo, libro) → un solo envío; el otro 409. Reabrir o generar mientras hay envío no final → 409 (R-7).
-- [ ] CA-9: Aceptar propuesta solo con 0 cambios en el resumen de 012b; registrar preliminar solo tras un ticket sin errores del mismo periodo y libro; ambos con su doble confirmación. Respuesta «debe completar no domiciliados» → `requiere_no_domiciliados` con aviso.
-- [ ] CA-10: Auditoría (017) de preparar, confirmar, ticket recibido, estado final, incierto, verificación, aceptar, registrar preliminar y cambio de interruptor; notificación al creador al llegar a un estado final.
-- [ ] CA-11: Secretos: canarios en clave SOL, `client_secret` y token no aparecen en logs, errores, `resultado`, eventos, auditoría ni en la tabla de envíos.
-- [ ] CA-12: Aislamiento: un usuario de A no ve, prepara, confirma, verifica ni descarga envíos de B (RLS y 404); `envio_sire` con RLS `ENABLE + FORCE`.
-- [ ] CA-13: Mock por defecto: `SIRE_ESCRITURA` ausente = `off`; `mock` para desarrollo y E2E; con `NODE_ENV=production` el valor `mock` no arranca.
-- [ ] CA-14: E2E con mock: generar (012b) → enviar → ver ticket «Procesado con errores» con 2 errores → reenviar tras regenerar → «Procesado».
+- [x] CA-1: Con `sire.enviar`, cliente visible, interruptor encendido y una versión que cumple R-1, `preparar` → `confirmar` encola `sire.reemplazo.enviar` y responde 202 con `envioId`; el estado pasa `pendiente → subiendo → en_proceso` y se ve el `numTicket`.
+- [x] CA-2: Versión provisional, no vigente, periodo no `generado`, SHA-256 distinto, periodo escrito distinto, `confirmacionId` vencido, ajeno o reusado → 409/422 con código, sin encolar. Sin permiso → 403; cliente de otro estudio o no visible → 404.
+- [x] CA-3: Interruptor apagado (cualquiera de los dos de P-6) → sin botón, 409 `escritura_apagada` y, si se apagó después de encolar, el trabajo termina `cancelado` sin llamar a SUNAT.
+- [ ] CA-4: TUS contra el servidor falso: `POST` de creación con `Tus-Resumable: 1.0.0`, `Upload-Length` y `Upload-Metadata` con los 9 metadatos en base64 y los valores de P-2; `PATCH` con `Upload-Offset: 0`; el ticket se toma de la respuesta. El cuerpo enviado es byte a byte el ZIP guardado. _(Se confirma en T22: metadatos de P-2 y ticket del PATCH (P-4).)_
+- [x] CA-5: Corte de red o timeout después del `POST` de creación → `incierto`, sin reintento automático; «Verificar en SUNAT» consulta los tickets del periodo y empareja por `nomArchivoImportacion` → `en_proceso` con ticket, o sigue `incierto` y permite «Reenviar» con nueva confirmación.
+- [ ] CA-6: Seguimiento: el ticket avanza 01 → 02 → 04 en el servidor falso y la pantalla lo muestra por SSE sin recargar; 03 → «Procesado con errores» con la lista de errores de P-8; 06 → «Procesado»; código desconocido → `estado_desconocido`. _(Se confirma en T22: formato del reporte de errores (P-8).)_
+- [x] CA-7: 422 de SUNAT (p. ej. 1024 «previamente enviado», 1044 nombre) → `rechazado` con `cod` y mensaje; 401 → renovación única del token (008); 403 → credencial inválida.
+- [x] CA-8: Dos `confirmar` simultáneos del mismo (cliente, periodo, libro) → un solo envío; el otro 409. Reabrir o generar mientras hay envío no final → 409 (R-7).
+- [ ] CA-9: Aceptar propuesta solo con 0 cambios en el resumen de 012b; registrar preliminar solo tras un ticket sin errores del mismo periodo y libro; ambos con su doble confirmación. Respuesta «debe completar no domiciliados» → `requiere_no_domiciliados` con aviso. _(Se confirma en T22: rutas reales de aceptar y registrar preliminar.)_
+- [x] CA-10: Auditoría (017) de preparar, confirmar, ticket recibido, estado final, incierto, verificación, aceptar, registrar preliminar y cambio de interruptor; notificación al creador al llegar a un estado final.
+- [x] CA-11: Secretos: canarios en clave SOL, `client_secret` y token no aparecen en logs, errores, `resultado`, eventos, auditoría ni en la tabla de envíos.
+- [x] CA-12: Aislamiento: un usuario de A no ve, prepara, confirma, verifica ni descarga envíos de B (RLS y 404); `envio_sire` con RLS `ENABLE + FORCE`.
+- [x] CA-13: Mock por defecto: `SIRE_ESCRITURA` ausente = `off`; `mock` para desarrollo y E2E; con `NODE_ENV=production` el valor `mock` no arranca.
+- [x] CA-14: E2E con mock: generar (012b) → enviar → ver ticket «Procesado con errores» con 2 errores → reenviar tras regenerar → «Procesado».
 - [ ] Casos reales aplicables: ninguno nuevo (032 envía los bytes que generó 012b, donde ya se prueban; CA-4 comprueba que son idénticos).
 
 ## Dependencias

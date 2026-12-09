@@ -357,6 +357,24 @@ describe("HttpSireEscritura · seguimiento, verificación, reporte, aceptar y pr
       expect(await c().consultarTicket(TOKEN, { periodo: PERIODO, numTicket: T })).toEqual({ estado: "en_proceso", codigo });
     });
 
+    it("CA-6 · el mismo ticket avanza 01 → 02 → 04 en el servidor falso: en_proceso, en_proceso, sin_errores", async () => {
+      sire.guionar(
+        "GET",
+        RUTAS.ticket,
+        { json: cuerpoTicket([registroTicket(T, "01")]) },
+        { json: cuerpoTicket([registroTicket(T, "02")]) },
+        { json: cuerpoTicket([registroTicket(T, "04")]) },
+      );
+      const estados = [];
+      for (let i = 0; i < 3; i += 1) estados.push(await c().consultarTicket(TOKEN, { periodo: PERIODO, numTicket: T }));
+      expect(estados).toEqual([
+        { estado: "en_proceso", codigo: "01" },
+        { estado: "en_proceso", codigo: "02" },
+        { estado: "sin_errores" },
+      ]);
+      expect(new Set(sire.peticionesDe("GET", RUTAS.ticket).map((p) => p.query["numTicket"]))).toEqual(new Set([T]));
+    });
+
     it.each(["04", "06"])("código %s → sin_errores", async (codigo) => {
       guionarTicket(registroTicket(T, codigo));
       expect(await c().consultarTicket(TOKEN, { periodo: PERIODO, numTicket: T })).toEqual({ estado: "sin_errores" });
