@@ -17,7 +17,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/046-buzon-sol-real` desde `spec/045-sol-base
 | T9 | Prueba de contrato ampliada + README + 03-arquitectura + `.env.example` | tester | sonnet | T5 ∥ T7 | — | — | [x] |
 | T10 | Ronda adversarial (caja negra → blanca) | adversario | opus | T7 | — | ✓ | [x] |
 | T11 | Corregir hallazgos (2.ª ronda solo con media/alta) | backend | opus | T10 | — | — | [[x] |
-| T12 | Verificar CA-1 a CA-13 y CA-15 con evidencia | tester | sonnet | T11, T8 | — | — | [ ] |
+| T12 | Verificar CA-1 a CA-13 y CA-15 con evidencia | tester | sonnet | T11, T8 | — | — | [x] |
 | T13 | Contrato del **usuario**: listado de día y de madrugada, lectura de un leído (P-1) y **puerta** con un no leído real | tester | sonnet | T9, T11 | — | — | [ ] |
 | T14 | Revisión final contra la spec | arquitecto | opus | T12, T13 | — | — | [ ] |
 | T15 | Cierre: `cierre.md`, `ESTADO.md`, commit | devops | haiku | T14 | — | — | [ ] |
@@ -131,6 +131,7 @@ Paralelismo: T1 ∥ T3 ∥ T4; T5 ∥ T6; T8 ∥ T7; T9 ∥ T7. T13 (a) puede co
 - **Contexto**: `spec.md` CA; suites de los paquetes tocados.
 - **Hacer**: evidencia por CA (prueba o comando) en `verificacion.md`.
 - **Hecho cuando**: CA-1 a CA-13 y CA-15 con evidencia o con lo que falta listado.
+- **Hecho (T12)**: `verificacion.md`: CA-1 a CA-13 y CA-15 cumplidos (O-6 de CA-13 con observación: sin cambio de código, cubierto por la prueba de 045); CA-14 pendiente del usuario (T13). Corridas: `sunat-sol` 421 ×2, `sunat` 1 023, `domain`, `db` 2 703, `shared`, `worker` 871, `backend` 1 741, `frontend` 2 146; integración (PostgreSQL 16 + Redis) db 253, aislamiento 276, worker 768/770, backend buzón 399/400; build, typecheck y lint verdes. Ajenos: backend sin KEK (`r1.adv.int`, `credenciales.int`), `credencial-r1a.adv` (PG17), `generar-archivo.int` (rendimiento del sandbox) y `obtener-declaraciones.int` (falló una vez bajo carga, pasa aislada).
 
 ## T13 · Contrato del usuario
 - **Contexto**: README de `sunat-sol` (modo `contrato`); `spec.md` CA-14.
