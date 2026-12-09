@@ -1,12 +1,21 @@
 // Spec 023, T1 (CA-1, D-5, P-2): franjas de captura programada en hora de Lima (UTC−5, sin
 // horario de verano). Rojo: sin implementación.
 import { describe, expect, it } from "vitest";
-import {
-  capturaVencida,
-  desfaseCliente,
-  seleccionarVencidos,
-  ultimaFranja,
-} from "./index";
+import * as dominio from "./index";
+
+// Spec 046 (T3): la ventana pasa a ser parámetro. Estas pruebas de 023 fijan la ventana de 023 (02:00, 180 min) de forma
+// explícita: su contenido y sus valores no cambian, solo dejan de depender de un valor fijo dentro del módulo.
+const V023: dominio.VentanaBuzon = { inicioMin: 120, duracionMin: 180 };
+const desfaseCliente = (id: string, duracionMin = V023.duracionMin) =>
+  dominio.desfaseCliente(id, duracionMin);
+const ultimaFranja = (p: Parameters<typeof dominio.ultimaFranja>[0]) =>
+  dominio.ultimaFranja({ ventana: V023, ...p });
+const capturaVencida = (p: Parameters<typeof dominio.capturaVencida>[0]) =>
+  dominio.capturaVencida({ ventana: V023, ...p });
+const seleccionarVencidos = (
+  c: Parameters<typeof dominio.seleccionarVencidos>[0],
+  p: Parameters<typeof dominio.seleccionarVencidos>[1],
+) => dominio.seleccionarVencidos(c, { ventana: V023, ...p });
 
 /** Hora de Lima → instante UTC (Lima = UTC−5). */
 const lima = (iso: string): Date => new Date(`${iso}-05:00`);

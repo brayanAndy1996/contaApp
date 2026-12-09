@@ -17,6 +17,8 @@ export interface EntradaMensajeBuzon {
   avisado: boolean;
   leidoEnSunat: boolean;
   adjuntosDeclarados: number;
+  /** Spec 046 (CA-11), STUB de T3: T6 lo escribe en `numero_documento` (0100); lo calcula el worker con `extraerNumeroDocumento`. */
+  numeroDocumento?: string | null;
 }
 
 export interface AdjuntoGuardarBuzon {

@@ -8,7 +8,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/046-buzon-sol-real` desde `spec/045-sol-base
 |---|---|---|---|---|---|---|---|
 | T1 | SOL falso: menú con buzón, visor, JSON paginado, detalle automático, marca de leído, contadores | tester | sonnet | — | ✓ | — | [x] |
 | T2 | Pruebas de `sunat-sol` (rojo): listado, guardas del visor, cursor, JSON hostil, sesión, errores, O-5/O-6, (P-1) | tester | sonnet | T1 | ✓ | — | [ ] |
-| T3 | Pruebas de `domain` y `db` (rojo): ventana, número de documento, migración 0100 | tester | sonnet | — ∥ T1 | ✓ | — | [ ] |
+| T3 | Pruebas de `domain` y `db` (rojo): ventana, número de documento, migración 0100 | tester | sonnet | — ∥ T1 | ✓ | — | [x] |
 | T4 | Pruebas de `worker` y `backend` (rojo): selección, puerta, `DISPLAY`, `conVentana`, `cerrarSesion`, filtro `numero` | tester | sonnet | — ∥ T1 | ✓ | — | [ [x] |
 | T5 | `PlaywrightSolPortal` y guardas del visor | backend | opus | T2 | ✓ | — | [ ] |
 | T6 | Dominio, migración 0100 y `packages/db` (ventana, número) | backend | sonnet | T3 ∥ T5 | ✓ | — | [ ] |
@@ -39,6 +39,13 @@ Paralelismo: T1 ∥ T3 ∥ T4; T5 ∥ T6; T8 ∥ T7; T9 ∥ T7. T13 (a) puede co
 - **Contexto**: `spec.md` CA-10, CA-11; `packages/domain/src/buzon/programacion.ts` y su spec; `packages/db/src/buzon/{programacion,bandeja}.ts`; `plan.md#archivos` (fila 0100).
 - **Hacer**: ventana como parámetro (1 000 clientes, bordes 00:00/05:59, cambio en caliente, CHECK); tabla de asuntos de `extraerNumeroDocumento`; relleno y filtro del número con RLS.
 - **Hecho cuando**: fallan por falta de implementación; las pruebas actuales de 023 con 02:00 se adaptan, no se borran.
+- **Hecho (rojo)**: 83 pruebas de `domain`, 15 unitarias y 13 de BD de `db`, y las de `tests/aislamiento` (ventana y número) fallan por falta de implementación (verificadas en verde contra una implementación y una 0100 desechables, no incluidas). Archivos: `packages/domain/src/buzon/{programacion.ventana,numero-documento}.spec.ts` (+ tabla común `numero-documento.casos.ts`), `packages/db/src/buzon/numero-documento{,.int}.spec.ts`, `tests/aislamiento/buzon-{ventana,numero-documento}.spec.ts`. Adaptadas (no borradas): `programacion{,.ramas}.spec.ts` (ventana de 023 explícita: 120/180), `ronda2b.adv.spec.ts` (exports), `ciclo.spec.ts`, `trabajos/sistema.spec.ts`, `buzon-programacion.spec.ts`. Stubs que compilan: `numero-documento.ts`, `primeraFranja`, tipos opcionales (`ventana`, `numero`, `numeroDocumento`) que T6 hace obligatorios.
+- **Contratos que fija T3 para T6**:
+  - Dominio: `VentanaBuzon {inicioMin 0..1439, duracionMin 60..720}` obligatoria (RangeError `/ventana/`); `desfaseCliente(id, duracionMin)` = FNV mod `duracionMin`; `primeraFranja(ahora, id, ventana)` = 00:00 Lima del día de `ahora` + inicio + desfase; `ultimaFranja`, `capturaVencida`, `seleccionarVencidos` reciben `ventana` (`desfaseMin` 0..duracionMin−1).
+  - `extraerNumeroDocumento`: marcador N°/Nº/N.°/Nro[.]/número (sin mayúsculas ni tildes) + corrida de dígitos y guiones, sin guiones finales, 6–30 caracteres, la primera coincidencia; tabla en `numero-documento.casos.ts`.
+  - 0100: `buzon_programacion.ventana_inicio_min` (0, CHECK 0–1439) y `ventana_duracion_min` (360, CHECK 60–720); `sistema.buzon_ciclo_tomar` devuelve además esas dos columnas (partir de la definición de **0058**, no de 0055; DROP + CREATE, dueño, search_path y EXECUTE solo worker); `buzon_mensaje.numero_documento text NULL` CHECK ≤ 40, índice `(tenant_id, cliente_id, numero_documento …)`, sin UPDATE de columna para worker ni backend; `interno.buzon_numero_documento(text)` IMMUTABLE (misma regla en SQL); relleno = un solo `UPDATE buzon_mensaje … WHERE numero_documento IS NULL` autónomo y sin parámetros.
+  - `db`: `CicloBuzon.ventana {inicioMin, duracionMin}` (columnas `ventana_*`), `EntradaMensajeBuzon.numeroDocumento` (parámetro, `null` si falta), `FiltrosBandejaBuzon.numero` (`m.numero_documento = $n` en las tres formas), `FilaBandejaBuzon.numeroDocumento: string | null`.
+  - Sin Postgres en el entorno de CI local: las de BD se corrieron contra PostgreSQL 16 levantado a mano; `db:migrate` ×2 sigue siendo criterio de T6.
 
 ## T4 · Pruebas de `worker` y `backend` (rojo)
 - **Contexto**: `spec.md` CA-1, CA-7, CA-13 (O-2, O-4); `apps/worker/src/adaptadores/adaptadores-045.spec.ts`; `apps/worker/src/trabajos/procesadores/{revisar-buzon,abrir-mensaje}.ts`; `apps/backend/src/modules/buzon/bandeja.int.spec.ts`.

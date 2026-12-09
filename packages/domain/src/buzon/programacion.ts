@@ -15,6 +15,25 @@ const DESFASE_LIMA_MS = 5 * 60 * MINUTO_MS;
 const ANCLA_BASE_MIN = 120;
 const VENTANA_DESFASE_MIN = 180;
 
+/** Spec 046 (CA-10): ventana de captura en hora de Lima. STUB de T3: T6 la hace obligatoria y la usa en las franjas. */
+export interface VentanaBuzon {
+  /** Minuto del día de Lima en que abre la ventana (0..1439). */
+  readonly inicioMin: number;
+  /** Duración de la ventana en minutos (60..720); el desfase del cliente es FNV mod `duracionMin`. */
+  readonly duracionMin: number;
+}
+
+/* eslint-disable @typescript-eslint/no-unused-vars -- stub de T3: T6 lo implementa */
+/** Spec 046 (plan, Contratos): primera franja del día de Lima de `ahora` para el cliente. STUB de T3: lo implementa T6. */
+export function primeraFranja(
+  _ahora: Date,
+  _clienteId: string,
+  _ventana: VentanaBuzon,
+): Date {
+  throw new Error("primeraFranja: no implementado (046 T6)");
+}
+/* eslint-enable @typescript-eslint/no-unused-vars */
+
 const FNV_BASE = 0x811c9dc5;
 const FNV_PRIMO = 0x01000193;
 
@@ -33,7 +52,11 @@ function bytesUtf8(cp: number): number[] {
 }
 
 /** FNV-1a de 32 bits sobre el uuid en minúsculas, módulo 180: 0..179 minutos. */
-export function desfaseCliente(clienteId: string): number {
+export function desfaseCliente(
+  clienteId: string,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- stub de T3: T6 usa la duración (FNV mod duracionMin)
+  _duracionMin?: number,
+): number {
   let h = FNV_BASE;
   for (const caracter of clienteId.toLowerCase()) {
     for (const b of bytesUtf8(caracter.codePointAt(0) ?? 0)) {
@@ -63,6 +86,7 @@ export function ultimaFranja(p: {
   readonly ahora: Date;
   readonly frecuenciaMin: number;
   readonly desfaseMin: number;
+  readonly ventana?: VentanaBuzon;
 }): Date {
   validarFrecuencia(p.frecuenciaMin);
   if (
@@ -99,6 +123,7 @@ export function capturaVencida(p: {
   readonly frecuenciaMin: number;
   readonly clienteId: string;
   readonly ultimaProgramadaEn: Date | null;
+  readonly ventana?: VentanaBuzon;
 }): boolean {
   const franja = franjaDe(p.clienteId, p.ahora, p.frecuenciaMin);
   if (p.ultimaProgramadaEn === null) return true;
@@ -119,6 +144,7 @@ export function seleccionarVencidos(
     readonly ahora: Date;
     readonly frecuenciaMin: number;
     readonly cupo: number;
+    readonly ventana?: VentanaBuzon;
   },
 ): string[] {
   validarFrecuencia(p.frecuenciaMin);

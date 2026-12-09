@@ -25,6 +25,8 @@ export interface FiltrosBandejaBuzon {
   desde?: string;
   hasta?: string;
   archivados?: boolean;
+  /** Spec 046 (CA-11), STUB de T3: coincidencia exacta con `numero_documento`; T6 lo aplica en las tres formas de la consulta. */
+  numero?: string;
 }
 
 export interface PosicionBandeja {
@@ -42,6 +44,8 @@ export interface FilaBandejaBuzon extends MensajeBuzonFila {
   fechaTexto: string;
   cliente: { id: string; razonSocial: string; archivado: boolean };
   atencion: AtencionVigente;
+  /** Spec 046 (CA-11), STUB de T3: T6 lo hace obligatorio (`string | null`) y lo lee de `numero_documento`. */
+  numeroDocumento?: string | null;
 }
 
 export interface EventoAtencionBuzon {

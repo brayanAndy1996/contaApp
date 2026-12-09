@@ -229,6 +229,9 @@ describe("candado del ciclo: un solo ciclo vivo, con vencimiento y reloj de BD (
       "intervalo_min",
       "lote_estudio",
       "reserva_interactiva",
+      // 046 (T3, CA-10): la ventana de captura viaja con la configuración del ciclo (0100).
+      "ventana_duracion_min",
+      "ventana_inicio_min",
     ]);
     expect(fila[0]).toMatchObject({
       intervalo_min: 15,

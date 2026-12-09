@@ -81,6 +81,8 @@ export interface CicloBuzon {
   intervaloMin: number;
   reservaInteractiva: number;
   loteEstudio: number;
+  /** Spec 046 (CA-10), STUB de T3: T6 lo lee de `buzon_programacion` (0100) y lo hace obligatorio. */
+  ventana?: { inicioMin: number; duracionMin: number };
 }
 
 /** Estudios con suscripción activa o prueba vigente y la frecuencia de su plan (solo uuid y entero). */
