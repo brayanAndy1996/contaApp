@@ -9,7 +9,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/046-buzon-sol-real` desde `spec/045-sol-base
 | T1 | SOL falso: menú con buzón, visor, JSON paginado, detalle automático, marca de leído, contadores | tester | sonnet | — | ✓ | — | [ ] |
 | T2 | Pruebas de `sunat-sol` (rojo): listado, guardas del visor, cursor, JSON hostil, sesión, errores, O-5/O-6, (P-1) | tester | sonnet | T1 | ✓ | — | [ ] |
 | T3 | Pruebas de `domain` y `db` (rojo): ventana, número de documento, migración 0100 | tester | sonnet | — ∥ T1 | ✓ | — | [ ] |
-| T4 | Pruebas de `worker` y `backend` (rojo): selección, puerta, `DISPLAY`, `conVentana`, `cerrarSesion`, filtro `numero` | tester | sonnet | — ∥ T1 | ✓ | — | [ ] |
+| T4 | Pruebas de `worker` y `backend` (rojo): selección, puerta, `DISPLAY`, `conVentana`, `cerrarSesion`, filtro `numero` | tester | sonnet | — ∥ T1 | ✓ | — | [ [x] |
 | T5 | `PlaywrightSolPortal` y guardas del visor | backend | opus | T2 | ✓ | — | [ ] |
 | T6 | Dominio, migración 0100 y `packages/db` (ventana, número) | backend | sonnet | T3 ∥ T5 | ✓ | — | [ ] |
 | T7 | Worker y backend: adaptadores, puerta, O-2, procesadores, bandeja | backend | sonnet | T4, T5, T6 | ✓ | — | [ ] |
@@ -43,6 +43,13 @@ Paralelismo: T1 ∥ T3 ∥ T4; T5 ∥ T6; T8 ∥ T7; T9 ∥ T7. T13 (a) puede co
 - **Contexto**: `spec.md` CA-1, CA-7, CA-13 (O-2, O-4); `apps/worker/src/adaptadores/adaptadores-045.spec.ts`; `apps/worker/src/trabajos/procesadores/{revisar-buzon,abrir-mensaje}.ts`; `apps/backend/src/modules/buzon/bandeja.int.spec.ts`.
 - **Hacer**: selección y puerta en producción (sin puerta: buzón `no_disponible`, `SolAuth` real activo, arranque sigue); `DISPLAY` ausente → error de arranque; `chromium.launch` espiado con `headless: false`; `cerrarSesion` llamado en `finally` (éxito, error, cancelación); `numero` en la bandeja (400, filtro, alcance).
 - **Hecho cuando**: fallan por falta de implementación.
+- **Hecho (T4)**: 58 pruebas en rojo (37 worker, 21 backend), el resto de las suites verdes. Archivos: `apps/worker/src/adaptadores/adaptadores-046{,-ventana}.spec.ts`, `trabajos/iniciar-046.spec.ts`, `trabajos/procesadores/{revisar-buzon,abrir-mensaje}-046.spec.ts`, `apps/backend/src/modules/buzon/bandeja-numero.spec.ts` y `.int.spec.ts` (la integración no se pudo correr: sin PostgreSQL ni Docker aquí; solo typecheck y lint). Contratos para T7:
+  - **Puerta**: `crearAdaptadores` con `NODE_ENV=production`, `SOL_PORTAL=playwright` y `SOL_PUERTA_BUZON` con fecha real `AAAA-MM-DD` (exacta, sin recortar) → `solPortal = new PlaywrightSolPortal(pool)` con el pool de `Adaptadores.pool`; sin ella o inválida → `SolPortalNoDisponible`, `PlaywrightSolAuth` real, sin lanzar, y un único `warn` que nombra `SOL_PUERTA_BUZON` sin valores. Fuera de producción no cuenta (portal real, sin aviso); con `mock`, `MockSolPortal`.
+  - **O-2 (`DISPLAY`)**: el chequeo va en `iniciarTrabajos` (donde se conoce `WORKER_COLAS`), no en `crearAdaptadores`: `sol` consumida + `SOL_PORTAL=playwright` + `navegadorConVentana(process.env)` + `DISPLAY` ausente o en blanco → `ConfiguracionAdaptadoresError` con `variable === "DISPLAY"`, antes de crear workers ni repetibles. Un `SOL_NAVEGADOR` inválido sigue nombrando `SOL_NAVEGADOR`. Se ajustaron 2 pruebas de `iniciar-045.spec.ts` (`vi.stubEnv("DISPLAY", ":99")`).
+  - **O-4**: `adaptadores-046-ventana.spec.ts` ya pasa (el cableado existía); queda como guarda.
+  - **`cerrarSesion`**: en `finally`, una vez, con el mismo objeto `CredencialSol` de las lecturas del portal y después de la última; no se llama si no se llegó al portal; su fallo se traga (no cambia el resultado ni oculta el error original).
+  - **Número**: `insertarMensajeBuzon(tx, { …, numeroDocumento })` = `extraerNumeroDocumento(asunto)` o `null` (el dominio de T3/T6 debe devolver `"0001-2026"` para «Resolución de Multa N° 0001-2026»). Bandeja: `numero` válido si `^[0-9-]{6,30}$` (400 `solicitud_invalida` si no, repetido o vacío), se pasa como `filtros.numero` a `listarBandeja`, forma parte de la huella del cursor (otro `numero` → `cursor_invalido`), y cada fila lleva `numeroDocumento: string | null` (`FilaBandejaBuzon` y `FilaBandeja`); también en la ruta del cliente. Hace falta que `filtrosBandejaSchema` y `filtrosBandejaClienteSchema` (shared) acepten `numero`.
+  - Fuera de T4 (sin prueba aquí): ventana en `programar-buzon` (T3/T6) y `no_leido` sin reintento (T5/T12).
 
 ## T5 · `PlaywrightSolPortal`
 - **Contexto**: `plan.md` (todo); `packages/sunat-sol/src/{sesion,guardas,pantallas,selectores,errores,navegador}.ts`; pruebas de T2.
