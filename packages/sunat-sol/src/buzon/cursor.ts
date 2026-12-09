@@ -11,7 +11,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { ErrorDatos } from "@contapp/sunat";
 import { JSON_VISOR } from "../selectores.js";
-import type { TipoMsj } from "./json.js";
+import { esCodigoCanonico, type TipoMsj } from "./json.js";
 
 /** Dónde va la lectura de una bandeja. */
 export interface PosicionBandeja {
@@ -66,7 +66,7 @@ function bandeja(v: unknown): PosicionBandeja {
   if (!Array.isArray(v) || v.length !== 4) throw invalido();
   const [pagina, ultimo, ms, fin] = v as unknown[];
   if (typeof pagina !== "number" || !Number.isInteger(pagina) || pagina < 1 || pagina > MAX_PAGINA) throw invalido();
-  if (ultimo !== null && (typeof ultimo !== "string" || !JSON_VISOR.patronCodigo.test(ultimo))) throw invalido();
+  if (ultimo !== null && !esCodigoCanonico(ultimo)) throw invalido();
   if (ms !== null && (typeof ms !== "number" || !Number.isInteger(ms) || ms < MS_MIN || ms > MS_MAX)) throw invalido();
   if (fin !== 0 && fin !== 1) throw invalido();
   // `codificarCursor` solo pone instante junto con el último entregado.

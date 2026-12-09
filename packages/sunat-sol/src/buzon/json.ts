@@ -98,10 +98,24 @@ export function fechaLima(t: string): { iso: string; ms: number } | null {
   };
 }
 
+/**
+ * (T11 r2, R2-H1) Forma canónica ÚNICA de un `codMensaje`: solo dígitos (`patronCodigo`) y sin ceros a la izquierda; `null`
+ * si no tiene forma de código (número, signo, espacios…). `7000099`, `07000099` y `007000099` son el MISMO mensaje (un
+ * servidor que lee el parámetro como número no los distingue): toda comparación, todo conjunto de vistos y todo
+ * `idSunat` que sale del listado usa esta forma, así la regla conservadora de H2 ve la contradicción.
+ */
+export function canonizarCodigo(v: unknown): string | null {
+  if (typeof v !== "string" || !JSON_VISOR.patronCodigo.test(v)) return null;
+  return v.replace(/^0+(?=[0-9])/, "");
+}
+
+/** ¿`v` es un `codMensaje` YA en su forma canónica? Lo que entra desde fuera (abrir, cursor) debe serlo; si no, `ErrorDatos`. */
+export const esCodigoCanonico = (v: unknown): v is string => typeof v === "string" && canonizarCodigo(v) === v;
+
 function fila(v: unknown): FilaVisor {
   if (!esObjeto(v)) throw formato();
-  const cod = propio(v, "codMensaje");
-  if (typeof cod !== "string" || !JSON_VISOR.patronCodigo.test(cod)) throw formato();
+  const cod = canonizarCodigo(propio(v, "codMensaje"));
+  if (cod === null) throw formato();
   const asunto = texto(propio(v, "desAsunto"), JSON_VISOR.maxTexto);
   const remitente = texto(propio(v, "desRemitente"), JSON_VISOR.maxTexto);
   const fechaCruda = texto(propio(v, "fecMensaje"), JSON_VISOR.maxFecha);

@@ -5,6 +5,8 @@
 // siempre `false`. Sin reintentos: los hace la cola (008). Ningún error lleva causa ni valores.
 // T11: un código visto con leídos (o bandejas) distintos en la sesión queda no leído en ella (H2); antes de abrir se vuelve
 // a pedir su página para confirmar el leído en el JSON vigente (H3), y ningún permiso de lectura sobrevive a la llamada (H1).
+// T11 r2: el código tiene una sola forma (canónica, R2-H1) y, antes de abrir, se recorren TODAS las páginas de las dos
+// bandejas con la misma regla del listado (`decidirLeido`, R2-H2): nunca se decide con la primera aparición.
 import {
   ErrorDatos,
   ErrorSunat,
@@ -18,7 +20,8 @@ import {
 } from "@contapp/sunat";
 import type { Page } from "playwright";
 import { codificarCursor, decodificarCursor, posicionInicial, type PosicionBandeja, type PosicionCursor } from "./buzon/cursor.js";
-import { leerDetalle, type FilaVisor, type PaginaVisor, type TipoMsj } from "./buzon/json.js";
+import { canonizarCodigo, esCodigoCanonico, leerDetalle, type FilaVisor, type PaginaVisor, type TipoMsj } from "./buzon/json.js";
+import { decidirLeido, type InfoMensaje } from "./buzon/leido.js";
 import { Visor, type Plazo } from "./buzon/visor.js";
 import { ErrorConfiguracionSol, ErrorPortalSol, ErrorTransitorioSol } from "./errores.js";
 import { exigirSinDebugPlaywright, type PoolNavegador } from "./navegador.js";
@@ -52,23 +55,13 @@ export interface OpcionesPortalSol extends OpcionesSol {
   maxPaginasPortal: number;
 }
 
-interface InfoMensaje {
-  /** Leído según TODO el JSON de la sesión: cualquier contradicción lo deja en `false` (H2). */
-  leido: boolean;
-  tipoMsj: TipoMsj;
-  /** Última página de su bandeja donde apareció. */
-  pagina: number;
-  /** Apareció con leídos o bandejas distintos: no se abre en esta sesión. */
-  contradictorio: boolean;
-}
-
 /** Sesión de un trabajo: login perezoso, visor perezoso, cola de llamadas y cierre idempotente. */
 class Trabajo {
   private sesion: Promise<SesionSol> | null = null;
   visor: Visor | null = null;
-  /** Leído en SUNAT de cada mensaje visto en el JSON de ESTA sesión (P-1). */
+  /** Leído en SUNAT de cada mensaje visto en el JSON de ESTA sesión (P-1), por código canónico. */
   readonly vistos = new Map<string, InfoMensaje>();
-  /** Códigos ya abiertos en esta sesión: una sola lectura por código (P-1). */
+  /** Códigos (canónicos) ya abiertos en esta sesión: una sola lectura por código (P-1). */
   readonly abiertos = new Set<string>();
   cerrado = false;
   private cola: Promise<unknown> = Promise.resolve();
@@ -206,23 +199,15 @@ export class PlaywrightSolPortal implements SolPortal {
   /**
    * Recuerda el leído de cada fila validada (P-1). Regla única del listado y de `obtenerMensaje` (H2): un código que en la
    * sesión aparece con leídos distintos (misma página, otra página u otra bandeja) o en las dos bandejas queda NO leído
-   * para el resto de la sesión, aparezca como aparezca después (falla cerrado: nunca se abre).
+   * para el resto de la sesión, aparezca como aparezca después (falla cerrado: nunca se abre). Cada página validada pasa
+   * por aquí (listado, búsqueda de «Abrir» y confirmación), fila por fila: la regla es `decidirLeido`, una sola.
    */
   private registrar(t: Trabajo, p: PaginaVisor): void {
     for (const f of p.filas) {
-      const cod = f.meta.idSunat;
-      const previo = t.vistos.get(cod);
-      if (previo === undefined) {
-        t.vistos.set(cod, { leido: f.meta.leidoEnSunat, tipoMsj: p.tipoMsj, pagina: p.pagina, contradictorio: false });
-        continue;
-      }
-      const contradictorio = previo.contradictorio || previo.leido !== f.meta.leidoEnSunat || previo.tipoMsj !== p.tipoMsj;
-      t.vistos.set(cod, {
-        leido: previo.leido && !contradictorio,
-        tipoMsj: previo.tipoMsj,
-        pagina: previo.tipoMsj === p.tipoMsj ? p.pagina : previo.pagina,
-        contradictorio,
-      });
+      // `leerListado` ya entrega la forma canónica (R2-H1); si algo no la tuviera, no se recuerda (nunca se abriría).
+      const cod = canonizarCodigo(f.meta.idSunat);
+      if (cod === null) continue;
+      t.vistos.set(cod, decidirLeido(t.vistos.get(cod), { leido: f.meta.leidoEnSunat, tipoMsj: p.tipoMsj, pagina: p.pagina }));
     }
   }
 
@@ -386,8 +371,8 @@ export class PlaywrightSolPortal implements SolPortal {
     idSunat: string,
     opciones: { maxBytesAdjunto: number; maxBytesMensaje: number },
   ): Promise<MensajeSol> {
-    // Nada que no sea un `codMensaje` llega a SUNAT (ni a una URL).
-    if (typeof idSunat !== "string" || !JSON_VISOR.patronCodigo.test(idSunat)) throw new ErrorDatos();
+    // Nada que no sea un `codMensaje` canónico llega a SUNAT (ni a una URL): `07000099` no es otra forma de `7000099` (R2-H1).
+    if (!esCodigoCanonico(idSunat)) throw new ErrorDatos();
     const { maxBytesAdjunto, maxBytesMensaje } = opciones;
     const tope = (x: unknown): boolean => typeof x === "number" && Number.isFinite(x) && x >= 0;
     if (!tope(maxBytesAdjunto) || !tope(maxBytesMensaje)) throw new ErrorDatos();
@@ -407,11 +392,13 @@ export class PlaywrightSolPortal implements SolPortal {
     idSunat: string,
     { maxBytesAdjunto, maxBytesMensaje }: { maxBytesAdjunto: number; maxBytesMensaje: number },
   ): Promise<MensajeSol> {
-    const previo = t.vistos.get(idSunat) ?? (await this.buscar(v, t, idSunat));
-    if (previo === undefined) throw new ErrorDatos();
     // Abrir un no leído lo marcaría en SUNAT (RF-126): no se pide nada.
-    if (!previo.leido) throw new ErrorPortalSol("no_leido");
+    if (t.vistos.get(idSunat)?.leido === false) throw new ErrorPortalSol("no_leido");
     if (t.abiertos.has(idSunat)) throw new ErrorDatos();
+    // R2-H2: con o sin listado previo, se recorren todas las páginas de las dos bandejas (JSON nuevo) antes de decidir.
+    const previo = await this.recorrer(v, t, idSunat);
+    if (previo === undefined) throw new ErrorDatos();
+    if (!previo.leido) throw new ErrorPortalSol("no_leido");
     // H3: justo antes de abrir, el leído se confirma en el JSON vigente (su página, pedida de nuevo).
     const info = await this.confirmar(v, t, idSunat, previo);
     if (info === undefined) throw new ErrorDatos();
@@ -460,8 +447,9 @@ export class PlaywrightSolPortal implements SolPortal {
 
   /**
    * (H3) Vuelve a pedir la página del mensaje (desde la pestaña de su bandeja: JSON nuevo, nunca el ya visto) y sigue hacia
-   * adelante, con el tope de páginas, si los mensajes nuevos lo corrieron. Devuelve el leído de la sesión tras registrar
-   * lo nuevo (H2), o `undefined` si ya no aparece.
+   * adelante, con el tope de páginas, si los mensajes nuevos lo corrieron. Cada página pedida ya pasó, fila por fila, por
+   * `registrar` (`decidirLeido`): TODAS las apariciones del código en ella cuentan, no la primera. Devuelve el leído de la
+   * sesión tras registrar lo nuevo (H2), o `undefined` si ya no aparece.
    */
   private async confirmar(v: Visor, t: Trabajo, idSunat: string, info: InfoMensaje): Promise<InfoMensaje | undefined> {
     let p = await v.irA(info.tipoMsj, info.pagina, true);
@@ -473,18 +461,25 @@ export class PlaywrightSolPortal implements SolPortal {
     return undefined;
   }
 
-  /** Busca el mensaje en el JSON de las dos bandejas (el trabajo «Abrir» no lista antes), con el tope de páginas. */
-  private async buscar(v: Visor, t: Trabajo, idSunat: string): Promise<InfoMensaje | undefined> {
+  /**
+   * (R2-H2) Recorre TODAS las páginas de las dos bandejas (desde su pestaña: JSON nuevo), con el tope de páginas por
+   * bandeja y el plazo de la llamada, y devuelve el leído del código según la regla de la sesión (`registrar`, la misma del
+   * listado), o `undefined` si no aparece. Nunca se detiene en la primera aparición: si el recorrido no termina dentro de
+   * los topes, error transitorio y nada se abre.
+   */
+  private async recorrer(v: Visor, t: Trabajo, idSunat: string): Promise<InfoMensaje | undefined> {
     for (const tipo of BANDEJAS) {
+      let completa = false;
       for (let pagina = 1; pagina <= this.op.maxPaginasPortal; pagina++) {
-        const p = await v.irA(tipo, pagina);
-        if (p === null) break;
-        const info = t.vistos.get(idSunat);
-        if (info !== undefined) return info;
-        if (p.ultima) break;
+        const p = await v.irA(tipo, pagina, pagina === 1);
+        if (p === null || p.ultima) {
+          completa = true;
+          break;
+        }
       }
+      if (!completa) throw new ErrorTransitorioSol("timeout");
     }
-    return undefined;
+    return t.vistos.get(idSunat);
   }
 
   obtenerDeclaraciones621(): Promise<Declaracion621[]> {

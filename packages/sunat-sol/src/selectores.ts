@@ -232,7 +232,10 @@ export const JSON_VISOR = {
   maxFecha: 40,
   /** Tope de adjuntos por mensaje. */
   maxAdjuntos: 50,
-  /** `codMensaje`: solo dígitos. [I] */
+  /**
+   * `codMensaje`: solo dígitos. [I] Su identidad es la forma canónica (sin ceros a la izquierda, T11 r2, R2-H1): un
+   * servidor que lee el parámetro como número entiende `07000099` como `7000099` (ver `canonizarCodigo`).
+   */
   patronCodigo: /^[0-9]{1,20}$/,
   /** `codArchivo`. [I] */
   patronArchivo: /^[A-Za-z0-9_-]{1,64}$/,
