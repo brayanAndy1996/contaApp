@@ -1,13 +1,13 @@
 // SOL falso (046 · T1): datos y JSON del buzón. Todo sintético: ningún asunto, código ni remitente es de SUNAT.
 // T13: la forma del JSON replica la de SOL real (nombres y tipos vistos en la corrida `listar` del 2026-12-09: `rows`,
-// `codMensaje` numérico, `indEstado`, `fecPublica`…, 25 filas por página). Lo que sigue [I] (valores de `indEstado`,
-// `total`/`records`, formato de las fechas, bandejas) está marcado en `FORMAS.md`.
+// `codMensaje` numérico, `indEstado`, `fecPublica`…, 25 filas por página). Confirmado T13: `indEstado` 1 = leído,
+// `total` = páginas y `records` = mensajes, notificaciones = `tipoMsj` 2 y mensajes = `tipoMsj` 1 (ver `FORMAS.md`).
 import { INDICADOR_LEIDO } from "../../src/selectores.js";
 import type { Base, OpcionesBuzon, TipoMsj, VarianteHostil } from "./escenarios.js";
 
-/** `indEstado` de un leído: el provisional del adaptador (`INDICADOR_LEIDO`, sin confirmar). */
+/** `indEstado` de un leído: el del adaptador (`INDICADOR_LEIDO` = 1, confirmado T13). */
 export const IND_ESTADO_LEIDO: number = INDICADOR_LEIDO;
-/** `indEstado` de un no leído: cualquier otro número (SOL real trae 2 valores). */
+/** `indEstado` de un no leído: el otro valor que trae SOL real (0). */
 export const IND_ESTADO_NO_LEIDO: number = IND_ESTADO_LEIDO === 0 ? 1 : 0;
 
 export interface AdjuntoFalso {
@@ -29,7 +29,7 @@ export interface MensajeFalso {
 
 /** Lo que un test puede mirar y tocar del buzón de un escenario. Las listas van del más reciente al más antiguo. */
 export interface BuzonFalso {
-  /** Copia de los mensajes de una bandeja (por omisión, las notificaciones). */
+  /** Copia de los mensajes de una bandeja (por omisión, las notificaciones: `tipoMsj` 2). */
   mensajes(tipoMsj?: TipoMsj): MensajeFalso[];
   /** `codMensaje` no leídos hoy en SOL (el falso), del más reciente al más antiguo. */
   noLeidos(tipoMsj?: TipoMsj): string[];
@@ -75,10 +75,14 @@ export function fechaIsoLima(d: Date): string {
   return `${l.getUTCFullYear()}-${pad(l.getUTCMonth() + 1)}-${pad(l.getUTCDate())}T${pad(l.getUTCHours())}:${pad(l.getUTCMinutes())}:${pad(l.getUTCSeconds())}-05:00`;
 }
 
-const CODIGO_BASE: Record<TipoMsj, number> = { 1: 7_000_000, 2: 8_000_000 };
+/** Notificaciones (`tipoMsj` 2, como SOL real) y mensajes (`tipoMsj` 1). */
+export const NOTIFICACIONES: TipoMsj = 2;
+export const MENSAJES: TipoMsj = 1;
+
+const CODIGO_BASE: Record<TipoMsj, number> = { [NOTIFICACIONES]: 7_000_000, [MENSAJES]: 8_000_000 } as Record<TipoMsj, number>;
 
 function asuntoPorOmision(seq: number, tipoMsj: TipoMsj): string {
-  return tipoMsj === 1
+  return tipoMsj === NOTIFICACIONES
     ? `Notificación sintética N° 0230${pad(seq, 6)} de prueba`
     : `Mensaje sintético N° 0231${pad(seq, 6)} de prueba`;
 }
@@ -119,22 +123,22 @@ export function crearEstadoBuzon(base: Base, op: OpcionesBuzon): EstadoBuzon {
     const crear = (tipoMsj: TipoMsj, n: number, noLeidos: readonly number[]): MensajeFalso[] =>
       Array.from({ length: n }, (_, i) => nuevo(tipoMsj, n - 1 - i, new Date(BASE_MS - i * PASO_MS), !noLeidos.includes(i)));
     bandejas = {
-      1: crear(1, op.notificaciones ?? d.notificaciones, op.noLeidos ?? d.noLeidos),
-      2: crear(2, op.mensajes ?? d.mensajes, op.mensajesNoLeidos ?? []),
-    };
+      [NOTIFICACIONES]: crear(NOTIFICACIONES, op.notificaciones ?? d.notificaciones, op.noLeidos ?? d.noLeidos),
+      [MENSAJES]: crear(MENSAJES, op.mensajes ?? d.mensajes, op.mensajesNoLeidos ?? []),
+    } as Record<TipoMsj, MensajeFalso[]>;
     llegadaHecha = false;
   }
   sembrar();
 
   const buscar = (cod: string): MensajeFalso | undefined => {
-    for (const t of [1, 2] as const) {
+    for (const t of [NOTIFICACIONES, MENSAJES]) {
       const m = bandejas[t].find((x) => x.codMensaje === cod);
       if (m) return m;
     }
     return undefined;
   };
 
-  function llegan(n: number, tipoMsj: TipoMsj = 1): string[] {
+  function llegan(n: number, tipoMsj: TipoMsj = NOTIFICACIONES): string[] {
     const lista = bandejas[tipoMsj];
     const cabeza = lista[0];
     const nuevos: MensajeFalso[] = [];
@@ -179,7 +183,7 @@ export function crearEstadoBuzon(base: Base, op: OpcionesBuzon): EstadoBuzon {
   function listarHostil(variante: VarianteHostil, cuerpo: Record<string, unknown>, filas: Record<string, unknown>[]): { estado: number; tipo: string; cuerpo: string } {
     const json = (o: unknown): { estado: number; tipo: string; cuerpo: string } => ({ estado: 200, tipo: "application/json", cuerpo: JSON.stringify(o) });
     const armar = (f: Record<string, unknown>[]): Record<string, unknown> => ({ ...cuerpo, rows: f });
-    const f0 = filas[0] ?? fila(nuevo(1, 0, new Date(BASE_MS), false), 1);
+    const f0 = filas[0] ?? fila(nuevo(NOTIFICACIONES, 0, new Date(BASE_MS), false), 1);
     switch (variante) {
       case "tipos":
         return json(armar([{ ...f0, codMensaje: true, indEstado: ["1"], desAsunto: { x: 1 } }, ...filas.slice(1)]));
@@ -219,15 +223,15 @@ export function crearEstadoBuzon(base: Base, op: OpcionesBuzon): EstadoBuzon {
   }
 
   function listar(tipoMsj: number, pagina: number, ascendente: boolean): { estado: number; tipo: string; cuerpo: string } {
-    const tipo: TipoMsj = tipoMsj === 2 ? 2 : 1;
-    if (tipo === 1 && llegadaCfg && !llegadaHecha && pagina === llegadaCfg.alPedirPagina) {
+    const tipo: TipoMsj = tipoMsj === MENSAJES ? MENSAJES : NOTIFICACIONES;
+    if (tipo === NOTIFICACIONES && llegadaCfg && !llegadaHecha && pagina === llegadaCfg.alPedirPagina) {
       llegadaHecha = true;
-      llegan(llegadaCfg.nuevos, 1);
+      llegan(llegadaCfg.nuevos, NOTIFICACIONES);
     }
     const todos = ascendente ? [...bandejas[tipo]].reverse() : bandejas[tipo];
     const totalPaginas = Math.ceil(todos.length / tamanoPagina);
     const filas = todos.slice((pagina - 1) * tamanoPagina, pagina * tamanoPagina).map((m) => fila(m, pagina));
-    // Forma de SOL real: `page` llega en null; `total` = páginas y `records` = registros (convención jqGrid, [I]).
+    // Forma de SOL real: `page` llega en null; `total` = páginas y `records` = mensajes (confirmado T13).
     const cuerpo = {
       estadoRespuesta: null,
       page: null,
@@ -241,8 +245,8 @@ export function crearEstadoBuzon(base: Base, op: OpcionesBuzon): EstadoBuzon {
   }
 
   const controlador: BuzonFalso = {
-    mensajes: (t = 1) => bandejas[t].map((m) => ({ ...m, adjuntos: [...m.adjuntos] })),
-    noLeidos: (t = 1) => bandejas[t].filter((m) => !m.leido).map((m) => m.codMensaje),
+    mensajes: (t = NOTIFICACIONES) => bandejas[t].map((m) => ({ ...m, adjuntos: [...m.adjuntos] })),
+    noLeidos: (t = NOTIFICACIONES) => bandejas[t].filter((m) => !m.leido).map((m) => m.codMensaje),
     fechaIso: (m) => fechaIsoLima(m.fecha),
     llegan,
     fijarLeido(cod, leido) {
@@ -256,14 +260,15 @@ export function crearEstadoBuzon(base: Base, op: OpcionesBuzon): EstadoBuzon {
     controlador,
     tamanoPagina,
     listar,
-    // Forma de SOL real: arreglo de 2 carpetas. `cantMensajes` = no leídos de la carpeta [I].
+    // Forma de SOL real: arreglo de 2 carpetas. `cantMensajes` = no leídos de la carpeta [I]. El visor pinta estos
+    // contadores en `span.count-noti` / `span.count-mensj` (confirmado T13 en el HTML del visor).
     carpetas: () =>
       JSON.stringify(
-        ([1, 2] as const).map((t) => ({
-          codCarpeta: t === 1 ? "01" : "02",
+        [NOTIFICACIONES, MENSAJES].map((t) => ({
+          codCarpeta: t === NOTIFICACIONES ? "01" : "02",
           codMensaje: 0,
           numRuc: null,
-          nomCarpeta: t === 1 ? "Notificaciones" : "Mensajes",
+          nomCarpeta: t === NOTIFICACIONES ? "Notificaciones" : "Mensajes",
           codUsumodif: null,
           codUsuregis: null,
           cantMensajes: bandejas[t].filter((m) => !m.leido).length,

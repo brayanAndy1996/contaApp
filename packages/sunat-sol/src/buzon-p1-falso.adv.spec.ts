@@ -2,14 +2,10 @@
 // `bajarArchivo`). Ataques: leído que deja de serlo entre el listado y la apertura, segunda apertura, cursor forjado.
 import { createHash } from "node:crypto";
 import { ErrorDatos } from "@contapp/sunat";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ErrorPortalSol } from "./errores.js";
 import { OP_BUZON, conSesion, crearPortal, credencial, esperarVisorLimpio, topes } from "../test/portal-buzon.js";
 import { crearEntorno, crearSolFalso, errorDe, type Entorno, type SolFalso } from "../test/ayudas.js";
-
-// T13: P-1 se prueba como quedará con el leído de `indEstado` confirmado; hoy (sin confirmar) `obtenerMensaje` responde
-// `no_disponible` sin tocar SUNAT (ver `buzon-leido-sin-confirmar.spec.ts`).
-vi.mock("./selectores.js", async (original) => ({ ...(await original<typeof import("./selectores.js")>()), INDICADOR_LEIDO_CONFIRMADO: true }));
 
 let ent: Entorno;
 let sol: SolFalso;
@@ -34,7 +30,7 @@ describe("adv 046 · no_leido con datos de la sesión", () => {
     const buzon = sol.buzon(url);
     const portal = crearPortal(ent.pool, { ...OP_BUZON, urlInicio: url });
     const c = credencial();
-    const x = buzon.mensajes(1).find((m) => m.leido && m.adjuntos.length === 0)!;
+    const x = buzon.mensajes(2).find((m) => m.leido && m.adjuntos.length === 0)!;
     const e = await conSesion(portal, c, async () => {
       await portal.listarMensajes(c, { cursor: null, limite: 200 });
       buzon.fijarLeido(x.codMensaje, false);
@@ -49,7 +45,7 @@ describe("adv 046 · no_leido con datos de la sesión", () => {
     const buzon = sol.buzon(url);
     const portal = crearPortal(ent.pool, { ...OP_BUZON, urlInicio: url });
     const c = credencial();
-    const x = buzon.mensajes(1).find((m) => m.leido && m.adjuntos.length > 0)!;
+    const x = buzon.mensajes(2).find((m) => m.leido && m.adjuntos.length > 0)!;
     const e = await conSesion(portal, c, async () => {
       await portal.obtenerMensaje(c, x.codMensaje, topes);
       return errorDe(portal.obtenerMensaje(c, x.codMensaje, topes));

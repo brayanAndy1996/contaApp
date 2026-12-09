@@ -33,7 +33,7 @@ export type Base =
   | "visor_desconocido" // el visor carga una pantalla que no es la bandeja
   | "intermedia_tardia"; // «datos de contacto» aparece `retrasoIntermediaMs` después de que el menú ya estaba estable
 
-/** Bandejas del visor (`tipoMsj`): 1 = notificaciones, 2 = mensajes. [I] */
+/** Bandejas del visor (`tipoMsj`), como SOL real (confirmado T13): 2 = «Buzón Notificaciones», 1 = «Buzón Mensajes». */
 export type TipoMsj = 1 | 2;
 
 /** Formas hostiles del JSON de `listNotiMenPag` (046 · CA-6). Solo se aplican a la página `enPagina` (1 por omisión). */
@@ -52,17 +52,17 @@ export type VarianteHostil =
   | "total_inconsistente"; // `total` negativo o `records` no numérico
 
 export interface OpcionesBuzon {
-  /** Notificaciones (`tipoMsj` 1). Por omisión 25 (45 en `buzon_450`: 450; 60 en `buzon_llegada_mitad`; 0 en `buzon_vacio`). */
+  /** Notificaciones (`tipoMsj` 2). Por omisión 25 (45 en `buzon_450`: 450; 60 en `buzon_llegada_mitad`; 0 en `buzon_vacio`). */
   notificaciones?: number;
-  /** Mensajes (`tipoMsj` 2). Por omisión 0. */
+  /** Mensajes (`tipoMsj` 1). Por omisión 0. */
   mensajes?: number;
   /** Posiciones (0 = la más reciente) que empiezan NO leídas en las notificaciones. Por omisión `[0, 3]`. */
   noLeidos?: readonly number[];
   /** Ídem para los mensajes. Por omisión `[]`. */
   mensajesNoLeidos?: readonly number[];
-  /** Filas por página del visor. Por omisión 20. */
+  /** Filas por página del visor. Por omisión 25 (SOL real). */
   tamanoPagina?: number;
-  /** Una sola vez: al recibir por primera vez el pedido de `alPedirPagina` (de `tipoMsj` 1) llegan `nuevos` mensajes más recientes. */
+  /** Una sola vez: al recibir por primera vez el pedido de `alPedirPagina` (de `tipoMsj` 2, notificaciones) llegan `nuevos` mensajes más recientes. */
   llegada?: { alPedirPagina: number; nuevos: number };
   /** JSON hostil del listado. */
   hostil?: { variante: VarianteHostil; enPagina?: number };

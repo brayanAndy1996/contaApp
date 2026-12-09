@@ -2,7 +2,7 @@
 // (detalle, `gendoc`, `bajarArchivo`) de un mensaje NO leído, o que el boleto de lectura salga del navegador.
 // Reutiliza el visor hostil de la ronda 1 (`test/adv/visor-hostil.ts`).
 import { ErrorDatos } from "@contapp/sunat";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ErrorPortalSol } from "./errores.js";
 import { CABECERA_BOLETO } from "./guardas.js";
 import { codificarCursor, decodificarCursor, posicionInicial } from "./buzon/cursor.js";
@@ -10,10 +10,6 @@ import { OP_BUZON, conSesion, crearPortal, credencial, topes } from "../test/por
 import { dormir, errorDe } from "../test/ayudas.js";
 import { crearEntornoAdv, type EntornoAdv } from "../test/adv/hostil.js";
 import { crearVisorHostil, fechaDe, type OpcionesVisorHostil, type VisorHostil } from "../test/adv/visor-hostil.js";
-
-// T13: P-1 se prueba como quedará con el leído de `indEstado` confirmado; hoy (sin confirmar) `obtenerMensaje` responde
-// `no_disponible` sin tocar SUNAT (ver `buzon-leido-sin-confirmar.spec.ts`).
-vi.mock("./selectores.js", async (original) => ({ ...(await original<typeof import("./selectores.js")>()), INDICADOR_LEIDO_CONFIRMADO: true }));
 
 let ent: EntornoAdv;
 const abiertos: VisorHostil[] = [];

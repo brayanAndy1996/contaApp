@@ -3,7 +3,7 @@
 // leído da `ErrorPortalSol("no_leido")` sin pedir nada a SUNAT. El detalle automático que el visor dispara para otro
 // mensaje sigue bloqueado. El SOL falso marca leído cualquier detalle, `gendoc` o `bajarArchivo` que le lleguen.
 import { ErrorSunat, clasificarError } from "@contapp/sunat";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ErrorPortalSol } from "./errores.js";
 import type { EventoDiagnosticoSol } from "./diagnostico.js";
 import { OP_BUZON, conSesion, crearPortal, esperarVisorLimpio, topes } from "../test/portal-buzon.js";
@@ -20,10 +20,6 @@ import {
   type OpcionesBuzon,
   type SolFalso,
 } from "../test/ayudas.js";
-
-// T13: P-1 se prueba como quedará con el leído de `indEstado` confirmado; hoy (sin confirmar) `obtenerMensaje` responde
-// `no_disponible` sin tocar SUNAT (ver `buzon-leido-sin-confirmar.spec.ts`).
-vi.mock("./selectores.js", async (original) => ({ ...(await original<typeof import("./selectores.js")>()), INDICADOR_LEIDO_CONFIRMADO: true }));
 
 let ent: Entorno;
 let sol: SolFalso;
@@ -61,10 +57,10 @@ function preparar(escenario: Escenario = ESCENARIO_CANARIO, op: Parameters<typeo
 
 /** Un código leído sin adjunto, otro con adjunto, dos no leídos y uno leído de la segunda página del visor. */
 function elegir(buzon: BuzonFalso) {
-  const todos = buzon.mensajes(1);
+  const todos = buzon.mensajes(2);
   const leidoSin = todos.find((m) => m.leido && m.adjuntos.length === 0)!;
   const leidoCon = todos.find((m) => m.leido && m.adjuntos.length > 0)!;
-  const noLeidos = buzon.noLeidos(1);
+  const noLeidos = buzon.noLeidos(2);
   const lejano = todos.slice(26).find((m) => m.leido && m.adjuntos.length === 0)!; // página 2 del visor (25 por página)
   return { leidoSin, leidoCon, noLeidos, primeroNoLeido: todos[0]!, lejano };
 }
@@ -88,7 +84,7 @@ describe("un mensaje leído en SUNAT (CA-8)", () => {
     expect(Object.keys(sol.contadores.porMensaje)).toEqual([leidoSin.codMensaje]);
     expect(sol.contadores.porMensaje[primeroNoLeido.codMensaje]).toBeUndefined();
     expect(sol.contadores.marcadosLeido).toEqual([]);
-    expect(buzon.noLeidos(1)).toEqual(noLeidos);
+    expect(buzon.noLeidos(2)).toEqual(noLeidos);
     expect(sol.contadores.postsVisor).toBe(0);
   });
 
@@ -138,14 +134,14 @@ describe("un mensaje leído en SUNAT (CA-8)", () => {
     expect(Object.keys(sol.contadores.porMensaje)).toEqual([lejano.codMensaje]);
     expect(sol.contadores.listados.some((l) => l.page >= 2)).toBe(true);
     expect(sol.contadores.marcadosLeido).toEqual([]);
-    expect(buzon.noLeidos(1)).toEqual(noLeidos);
+    expect(buzon.noLeidos(2)).toEqual(noLeidos);
     expect(sol.contadores).toMatchObject({ postLogin: 1, postSalida: 1, sesionesAbiertas: 0 });
   });
 
-  it("un mensaje leído de la bandeja de mensajes (tipoMsj 2) también se abre", async () => {
+  it("un mensaje leído de la bandeja de mensajes (tipoMsj 1) también se abre", async () => {
     const { portal, buzon, cred } = preparar({ buzon: { ...BUZON_CANARIO, notificaciones: 25, mensajes: 5, mensajesNoLeidos: [1] } });
     const c = cred();
-    const leido = buzon.mensajes(2).find((m) => m.leido)!;
+    const leido = buzon.mensajes(1).find((m) => m.leido)!;
     const m = await conSesion(portal, c, () => portal.obtenerMensaje(c, leido.codMensaje, topes));
     expect(m.idSunat).toBe(leido.codMensaje);
     expect(m.marcaLeido).toBe(false);
@@ -168,7 +164,7 @@ describe("el permiso vale para ese codMensaje y una sola vez (CA-8)", () => {
     expect(sol.contadores.porMensaje[leidoSin.codMensaje]).toEqual({ detalle: 1, gendoc: 1, bajarArchivo: 0 });
     expect(Object.keys(sol.contadores.porMensaje)).toEqual([leidoSin.codMensaje]);
     expect(sol.contadores.marcadosLeido).toEqual([]);
-    expect(buzon.noLeidos(1)).toEqual(noLeidos);
+    expect(buzon.noLeidos(2)).toEqual(noLeidos);
     expect(sol.contadores.consultarAlertas).toBe(0);
   });
 
@@ -205,7 +201,7 @@ describe("un mensaje no leído en SUNAT: ErrorPortalSol(no_leido) sin pedir nada
     expect(sol.contadores).toMatchObject({ obtenerDetalle: 0, gendoc: 0, bajarArchivo: 0, lecturas: 0, postsVisor: 0, consultarAlertas: 0 });
     expect(sol.contadores.porMensaje[primeroNoLeido.codMensaje]).toBeUndefined();
     expect(sol.contadores.marcadosLeido).toEqual([]);
-    expect(buzon.noLeidos(1)).toEqual(noLeidos);
+    expect(buzon.noLeidos(2)).toEqual(noLeidos);
   });
 
   it("otro no leído (4.º de la lista) y, tras fallar, un reintento tampoco pide nada", async () => {
@@ -226,17 +222,17 @@ describe("un mensaje no leído en SUNAT: ErrorPortalSol(no_leido) sin pedir nada
   it("en la bandeja de mensajes, un no leído tampoco se abre", async () => {
     const { portal, buzon, cred } = preparar({ buzon: { notificaciones: 25, mensajes: 5, mensajesNoLeidos: [1] } });
     const c = cred();
-    const noLeido = buzon.noLeidos(2)[0]!;
+    const noLeido = buzon.noLeidos(1)[0]!;
     const e = await conSesion(portal, c, () => errorDe(portal.obtenerMensaje(c, noLeido, topes)));
     expect((e as ErrorPortalSol).detalle).toBe("no_leido");
     expect(sol.contadores.lecturas).toBe(0);
-    expect(buzon.noLeidos(2)).toEqual([noLeido]);
+    expect(buzon.noLeidos(1)).toEqual([noLeido]);
   });
 
   it("si el JSON no trae el indicador de leído no se puede saber: error y ninguna lectura", async () => {
     const { portal, buzon, cred } = preparar("buzon_sin_leido");
     const c = cred();
-    const cualquiera = buzon.mensajes(1)[1]!.codMensaje;
+    const cualquiera = buzon.mensajes(2)[1]!.codMensaje;
     const e = await conSesion(portal, c, () => errorDe(portal.obtenerMensaje(c, cualquiera, topes)));
     expect(e).toBeInstanceOf(ErrorSunat);
     expect(clasificarError(e).clase).not.toBe("transitorio");

@@ -1,12 +1,15 @@
-// 046 · T13 · Con la configuración REAL (sin mocks): mientras el valor «leído» de `indEstado` no esté confirmado contra SOL
-// real (`INDICADOR_LEIDO_CONFIRMADO=false`), `obtenerMensaje` responde `no_disponible` sin login ni pedido alguno, y el listado
-// sí funciona. Además, si la navegación del visor falla, el diagnóstico trae el inventario seguro del frame del visor.
+// 046 · T13 · El cerrojo de P-1: si el valor «leído» de `indEstado` dejara de estar confirmado (`INDICADOR_LEIDO_CONFIRMADO`
+// en `false`; hoy está en `true`, confirmado en SOL real), `obtenerMensaje` responde `no_disponible` sin login ni pedido
+// alguno, y el listado sigue funcionando. Aquí se fuerza `false` con un mock (el resto de las pruebas usan la configuración
+// real). Además, si la navegación del visor falla, el diagnóstico trae el inventario seguro del frame del visor.
 import { clasificarError } from "@contapp/sunat";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventoDiagnosticoSol } from "./diagnostico.js";
 import { ErrorPortalSol, ErrorTransitorioSol } from "./errores.js";
 import { OP_BUZON, conSesion, crearPortal, credencial, esperarSinLecturas, esperarVisorLimpio, topes } from "../test/portal-buzon.js";
 import { crearEntorno, crearSolFalso, errorDe, type Entorno, type SolFalso } from "../test/ayudas.js";
+
+vi.mock("./selectores.js", async (original) => ({ ...(await original<typeof import("./selectores.js")>()), INDICADOR_LEIDO_CONFIRMADO: false }));
 
 let ent: Entorno;
 let sol: SolFalso;
@@ -25,10 +28,10 @@ afterEach(async () => {
   expect(ent.contextosAbiertos()).toBe(0);
 });
 
-describe("P-1 cerrado mientras el leído no esté confirmado (T13)", () => {
+describe("P-1 cerrado si el leído no estuviera confirmado (T13)", () => {
   it("obtenerMensaje de un leído: no_disponible (clase portal), sin login, sin sesión y sin ninguna lectura", async () => {
     const url = sol.urlPara("ok");
-    const leido = sol.buzon(url).mensajes(1).find((m) => m.leido)!;
+    const leido = sol.buzon(url).mensajes(2).find((m) => m.leido)!;
     const portal = crearPortal(ent.pool, { ...OP_BUZON, urlInicio: url });
     const c = credencial();
     const e = await conSesion(portal, c, () => errorDe(portal.obtenerMensaje(c, leido.codMensaje, topes)));
@@ -58,7 +61,7 @@ describe("P-1 cerrado mientras el leído no esté confirmado (T13)", () => {
 });
 
 describe("inventario del visor al fallar su navegación (T13, diagnóstico)", () => {
-  it("visor colgado: timeout y un evento `inventario` (causa visor) del frame del visor con los rótulos de paginación", async () => {
+  it("visor colgado: timeout y un evento `inventario` (causa visor) del frame del visor con sus bandejas y su paginación", async () => {
     const eventos: EventoDiagnosticoSol[] = [];
     const url = sol.urlPara("visor_colgado");
     const portal = crearPortal(ent.pool, { ...OP_BUZON, urlInicio: url, diagnostico: (ev) => eventos.push(ev) });
@@ -68,8 +71,11 @@ describe("inventario del visor al fallar su navegación (T13, diagnóstico)", ()
     const inv = eventos.filter((ev) => ev.tipo === "inventario" && ev.causa === "visor");
     expect(inv).toHaveLength(1);
     expect(inv[0]).toMatchObject({ frame: "otro", iframe: "iframeApplication", lectura: "ok" });
-    const rotulos = (inv[0]!.elementos ?? []).flatMap((el) => (el.texto !== undefined && "rotulo" in el.texto ? [el.texto.rotulo] : []));
-    expect(rotulos).toEqual(expect.arrayContaining(["Anterior", "Siguiente"]));
+    // Como SOL real (T13): los botones de paginación no tienen texto (largo 0) y las bandejas son enlaces.
+    const elementos = inv[0]!.elementos ?? [];
+    const sinTexto = elementos.filter((el) => el.etiqueta === "button" && el.texto !== undefined && "largo" in el.texto && el.texto.largo === 0);
+    expect(sinTexto).toHaveLength(2);
+    expect(elementos.filter((el) => el.etiqueta === "a").length).toBeGreaterThanOrEqual(2);
     esperarSinLecturas(sol);
   });
 

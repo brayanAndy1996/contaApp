@@ -126,7 +126,7 @@ describe("una sesión por trabajo (CA-7)", () => {
     const cred = credencial();
     const { paginas, mensajes } = await conSesion(portal, cred, () => capturaCompleta(portal, cred, 200));
     expect(paginas).toHaveLength(3);
-    expect(codigos(mensajes)).toEqual(buzon.mensajes(1).map((m) => m.codMensaje));
+    expect(codigos(mensajes)).toEqual(buzon.mensajes(2).map((m) => m.codMensaje));
     expect(sol.contadores).toMatchObject({ postLogin: 1, sesionesCreadas: 1, postSalida: 1, sesionesAbiertas: 0 });
   }, 90_000);
 
@@ -280,7 +280,7 @@ describe("errores del buzón (CA-9)", () => {
       const p = await portal.listarMensajes(cred, { cursor: null, limite: 200 });
       // «Salir» no queda tapado por la intermedia: no es un `pantalla_desconocida` falso
       await expect(portal.cerrarSesion(cred)).resolves.toBeUndefined();
-      expect(codigos(p.mensajes)).toEqual(buzon.mensajes(1).map((m) => m.codMensaje));
+      expect(codigos(p.mensajes)).toEqual(buzon.mensajes(2).map((m) => m.codMensaje));
       expect(sol.contadores).toMatchObject({ postLogin: 1, postSalida: 1, sesionesAbiertas: 0, clicIrBuzon: 0, registroInscripcion: 0 });
       esperarSinLecturas(sol);
     },

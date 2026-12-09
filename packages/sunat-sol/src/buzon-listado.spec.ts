@@ -45,7 +45,7 @@ describe("listado de una página (CA-2)", () => {
     const { portal, buzon } = preparar("ok");
     const cred = credencial();
     const pagina = await conSesion(portal, cred, () => portal.listarMensajes(cred, { cursor: null, limite: 200 }));
-    const esperados = buzon.mensajes(1);
+    const esperados = buzon.mensajes(2);
     expect(pagina.siguiente).toBeNull();
     expect(pagina.mensajes).toHaveLength(25);
     expect(codigos(pagina.mensajes)).toEqual(esperados.map((m) => m.codMensaje));
@@ -105,16 +105,16 @@ describe("listado de una página (CA-2)", () => {
     const cred = credencial();
     const { mensajes } = await conSesion(portal, cred, () => capturaCompleta(portal, cred));
     const b = buzon;
-    const esperados = [...b.mensajes(1), ...b.mensajes(2)];
+    const esperados = [...b.mensajes(2), ...b.mensajes(1)];
     expect(new Set(codigos(mensajes))).toEqual(new Set(esperados.map((m) => m.codMensaje)));
     expect(codigos(mensajes)).toHaveLength(30); // sin duplicados
     for (const tipo of [1, 2] as const) {
-      const propios = codigos(mensajes).filter((c) => (tipo === 1 ? c.startsWith("7") : c.startsWith("8")));
+      const propios = codigos(mensajes).filter((c) => (tipo === 2 ? c.startsWith("7") : c.startsWith("8")));
       expect(propios).toEqual(b.mensajes(tipo).map((m) => m.codMensaje));
     }
     const noLeidos = new Set(mensajes.filter((m) => !m.leidoEnSunat).map((m) => m.idSunat));
-    expect(noLeidos).toEqual(new Set([...b.noLeidos(1), ...b.noLeidos(2)]));
-    expect(sol.contadores.listados.some((l) => l.tipoMsj === 2)).toBe(true);
+    expect(noLeidos).toEqual(new Set([...b.noLeidos(2), ...b.noLeidos(1)]));
+    expect(sol.contadores.listados.some((l) => l.tipoMsj === 1)).toBe(true);
     esperarSinLecturas(sol);
   });
 });
@@ -150,7 +150,7 @@ describe("paginación y tope (CA-4)", () => {
     const { paginas, mensajes } = await conSesion(portal, cred, () => capturaCompleta(portal, cred, 200));
     expect(paginas.map((p) => p.mensajes.length)).toEqual([200, 200, 50]);
     expect(paginas.map((p) => p.siguiente === null)).toEqual([false, false, true]);
-    expect(codigos(mensajes)).toEqual(buzon.mensajes(1).map((m) => m.codMensaje));
+    expect(codigos(mensajes)).toEqual(buzon.mensajes(2).map((m) => m.codMensaje));
     esperarSinLecturas(sol);
   }, 90_000);
 
@@ -168,7 +168,7 @@ describe("paginación y tope (CA-4)", () => {
     const cred = credencial();
     const { paginas, mensajes } = await conSesion(portal, cred, () => capturaCompleta(portal, cred, 30));
     for (const p of paginas) expect(p.mensajes.length).toBeLessThanOrEqual(30);
-    expect(codigos(mensajes)).toEqual(buzon.mensajes(1).map((m) => m.codMensaje));
+    expect(codigos(mensajes)).toEqual(buzon.mensajes(2).map((m) => m.codMensaje));
   }, 90_000);
 
   it("el tope de páginas del portal por llamada corta la lectura y la siguiente llamada continúa sin huecos", async () => {
@@ -178,11 +178,11 @@ describe("paginación y tope (CA-4)", () => {
     expect(primera.mensajes.length).toBeLessThanOrEqual(3 * 25); // T13: 25 filas por página (SOL real)
     expect(primera.mensajes.length).toBeGreaterThan(0);
     expect(primera.siguiente).not.toBeNull();
-    expect(sol.contadores.listados.filter((l) => l.tipoMsj === 1).length).toBeLessThanOrEqual(3);
+    expect(sol.contadores.listados.filter((l) => l.tipoMsj === 2).length).toBeLessThanOrEqual(3);
     // la cadena completa (otra sesión, como las capturas sucesivas del worker) no deja huecos ni duplicados
     const c2 = credencial();
     const { mensajes } = await conSesion(portal, c2, () => capturaCompleta(portal, c2, 200, 80));
-    expect(codigos(mensajes)).toEqual(buzon.mensajes(1).map((m) => m.codMensaje));
+    expect(codigos(mensajes)).toEqual(buzon.mensajes(2).map((m) => m.codMensaje));
   }, 120_000);
 
   it("una captura de 4 páginas del visor da todo en una llamada y pide cada página una vez", async () => {
@@ -191,7 +191,7 @@ describe("paginación y tope (CA-4)", () => {
     const p = await conSesion(portal, cred, () => portal.listarMensajes(cred, { cursor: null, limite: 200 }));
     expect(p.mensajes).toHaveLength(40);
     expect(p.siguiente).toBeNull();
-    const paginas = sol.contadores.listados.filter((l) => l.tipoMsj === 1).map((l) => l.page);
+    const paginas = sol.contadores.listados.filter((l) => l.tipoMsj === 2).map((l) => l.page);
     expect([...new Set(paginas)].sort((a, b) => a - b)).toEqual([1, 2, 3, 4]);
     expect(paginas.length).toBeLessThanOrEqual(5);
     esperarSinLecturas(sol);
@@ -200,7 +200,7 @@ describe("paginación y tope (CA-4)", () => {
   it("mensajes que llegan entre dos páginas: ningún mensaje conocido se pierde ni se repite", async () => {
     const { portal, buzon } = preparar("buzon_llegada_mitad");
     const cred = credencial();
-    const originales = buzon.mensajes(1).map((m) => m.codMensaje); // 60, antes de la llegada
+    const originales = buzon.mensajes(2).map((m) => m.codMensaje); // 60, antes de la llegada
     const { mensajes } = await conSesion(portal, cred, () => capturaCompleta(portal, cred, 200));
     const vistos = codigos(mensajes);
     expect(new Set(vistos).size).toBe(vistos.length);
@@ -208,7 +208,7 @@ describe("paginación y tope (CA-4)", () => {
     // la captura siguiente (cursor nulo) ya ve los 3 nuevos, al frente y sin leer
     const c2 = credencial();
     const { mensajes: despues } = await conSesion(portal, c2, () => capturaCompleta(portal, c2, 200));
-    expect(codigos(despues)).toEqual(buzon.mensajes(1).map((m) => m.codMensaje));
+    expect(codigos(despues)).toEqual(buzon.mensajes(2).map((m) => m.codMensaje));
     expect(despues).toHaveLength(63);
     esperarSinLecturas(sol);
   }, 60_000);
@@ -216,7 +216,7 @@ describe("paginación y tope (CA-4)", () => {
   it("mensajes que llegan con límite de una página: el solapamiento evita huecos y duplicados", async () => {
     const { portal, buzon } = preparar("buzon_llegada_mitad");
     const cred = credencial();
-    const originales = buzon.mensajes(1).map((m) => m.codMensaje);
+    const originales = buzon.mensajes(2).map((m) => m.codMensaje);
     const { mensajes } = await conSesion(portal, cred, () => capturaCompleta(portal, cred, 20, 40));
     const vistos = codigos(mensajes);
     expect(new Set(vistos).size).toBe(vistos.length);
@@ -230,15 +230,15 @@ describe("no marca nada como leído (CA-3, RF-126)", () => {
     const escenario: Escenario = { buzon: { notificaciones: 45, mensajes: 25, mensajesNoLeidos: [0] } };
     const { portal, buzon } = preparar(escenario);
     const b = buzon;
-    const antes = [b.noLeidos(1), b.noLeidos(2)];
-    expect(antes[0]![0]).toBe(b.mensajes(1)[0]!.codMensaje); // el primero de la lista es no leído
+    const antes = [b.noLeidos(2), b.noLeidos(1)];
+    expect(antes[0]![0]).toBe(b.mensajes(2)[0]!.codMensaje); // el primero de la lista es no leído
     for (let i = 0; i < 10; i++) {
       const cred = credencial();
       const { mensajes } = await conSesion(portal, cred, () => capturaCompleta(portal, cred));
       expect(mensajes).toHaveLength(70);
     }
     esperarSinLecturas(sol);
-    expect([b.noLeidos(1), b.noLeidos(2)]).toEqual(antes);
+    expect([b.noLeidos(2), b.noLeidos(1)]).toEqual(antes);
     expect(sol.contadores).toMatchObject({ sesionesCreadas: 10, postLogin: 10, postSalida: 10, sesionesAbiertas: 0, clicIrBuzon: 0 });
     // solo pidió lo que la lista blanca permite
     expect(sol.contadores.listNotiMenPag).toBeGreaterThanOrEqual(10 * 3); // T13: 25 por página → 2 + 1 páginas por captura

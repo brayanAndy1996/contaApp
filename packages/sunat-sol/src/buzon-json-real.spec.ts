@@ -93,8 +93,13 @@ describe("listNotiMenPag con la forma de SOL real", () => {
   });
 });
 
-describe("indicador de leído sin confirmar (T13)", () => {
-  it("mientras INDICADOR_LEIDO no esté confirmado contra SOL real, la bandera queda en false (P-1 cerrado)", () => {
-    expect(INDICADOR_LEIDO_CONFIRMADO).toBe(false);
+describe("indicador de leído confirmado (T13)", () => {
+  it("confirmado en SOL real: indEstado 1 es leído (P-1 abierto); sigue fallando cerrado con cualquier otro valor o tipo", () => {
+    expect(INDICADOR_LEIDO).toBe(1);
+    expect(INDICADOR_LEIDO_CONFIRMADO).toBe(true);
+    expect(leer(cuerpoReal([filaReal(7000099, 0, 1)])).filas[0]!.meta.leidoEnSunat).toBe(true);
+    for (const v of [0, 2, "1", true, null, [1], { v: 1 }]) {
+      expect(leer(cuerpoReal([filaReal(7000099, 0, v)])).filas[0]!.meta.leidoEnSunat).toBe(false);
+    }
   });
 });

@@ -18,7 +18,8 @@
  * Con SOL_CONTRATO_BUZON (046, `PlaywrightSolPortal` por su puerto público; cada captura = un login y un «Salir»):
  *  - `listar`: UNA captura completa (sigue los cursores hasta el final). Imprime solo conteos, formas y tiempos.
  *  - `puerta` (CA-14 b): exige que el mensaje más reciente sea NO leído; dos capturas completas; compara el conjunto de no leídos
- *    (JSON) y el contador de la carpeta («iguales»/«distintos», con conteos). Abrir un no leído lo marca leído en SOL (RF-126):
+ *    (JSON) y los contadores de no leídos del visor (T13: `span.count-noti` / `span.count-mensj`, solo el número) de cada
+ *    captura («iguales»/«distintos», con conteos). Abrir un no leído lo marca leído en SOL (RF-126):
  *    solo con autorización escrita del titular y sobre un no leído que se pueda perder. Nunca abre un mensaje. Exige
  *    `SOL_CONTRATO_AUTORIZACION=AAAA-MM-DD` (fecha de esa autorización) antes de cualquier login.
  *  - `leer` (CA-14 c, P-1 b): abre UN mensaje que SOL ya da por leído (el más reciente de ellos). Si no hay ninguno, falla sin
@@ -44,13 +45,23 @@
  * `ROTULOS_INVENTARIO`; si no, `otro(len=N)`.
  */
 import { ErrorSunat, type CredencialSol, type MetadatosMensajeSol } from "@contapp/sunat";
-import { chromium, type Browser, type BrowserContext, type Response } from "playwright";
+import { chromium, type Browser, type BrowserContext, type Page, type Response } from "playwright";
 import { afterAll, describe, expect, it } from "vitest";
 import { PoolNavegador } from "./navegador.js";
 import { enmascararSegmento, type ElementoInventario, type EventoDiagnosticoSol, type TextoSeguro } from "./diagnostico.js";
 import { abrirSesionSol, type SesionSol } from "./sesion.js";
 import { fechaLima } from "./buzon/json.js";
-import { INDICADOR_LEIDO, INDICADOR_LEIDO_CONFIRMADO, JSON_VISOR, PARAMETROS_VISOR, RUTAS_VISOR } from "./selectores.js";
+import {
+  BANDEJAS,
+  BUZON,
+  INDICADOR_LEIDO,
+  INDICADOR_LEIDO_CONFIRMADO,
+  JSON_VISOR,
+  PARAMETROS_VISOR,
+  PATRON_CONTADOR_BANDEJA,
+  RUTAS_VISOR,
+  type BandejaVisor,
+} from "./selectores.js";
 import { MS_POR_PASO_SOL, MS_TOTAL_SOL } from "./sol-auth.playwright.js";
 import { MAX_PAGINAS_PORTAL_SOL, MS_TOTAL_CAPTURA_SOL, PlaywrightSolPortal } from "./sol-portal.playwright.js";
 
@@ -220,7 +231,7 @@ const MAX_LLAMADAS_CAPTURA = 100;
 const TOPES_LECTURA = { maxBytesAdjunto: 20 * 1024 * 1024, maxBytesMensaje: 50 * 1024 * 1024 } as const;
 /** Una captura completa de un buzón grande (muchas páginas, con las esperas del visor) y su login. */
 const TIMEOUT_BUZON_MS = 20 * 60_000;
-/** `ajax/listarCarpetas` (contador de no leídos por carpeta). */
+/** `ajax/listarCarpetas` (solo su forma; el contador de no leídos se lee del visor, T13). */
 const RUTA_CARPETAS = "/ol-ti-itvisornoti/visor/ajax/listarCarpetas";
 /** Tope de cuerpo JSON que se analiza para la forma (el portal rechaza más de 2 MB). */
 const MAX_BYTES_FORMA = 2_000_000;
@@ -342,28 +353,46 @@ function lineasForma(nombre: string, mapa: MapaForma, respuestas: number): strin
   return lineas;
 }
 
+/** (T13) Contadores de no leídos del visor por bandeja: el número de «(n)», o `null` si no se vio con esa forma. */
+type ContadoresVisor = Record<BandejaVisor, number | null>;
+
+/** Tope de espera de los contadores del visor (los pinta el visor tras `listarCarpetas`). */
+const MS_CONTADORES_VISOR = 3000;
+
 /**
- * Contadores de no leídos de una respuesta de `listarCarpetas`: los números cuya clave dice «no leído» o, en la forma real
- * (T13), `cantMensajes` [I: sin confirmar que sea de no leídos], en orden de aparición.
+ * (T13) Lee los contadores de no leídos del visor de una página (solo lectura del DOM, nunca un clic): en cada bandeja
+ * (`a#aListNoti` / `a#aListMen` con su `name` exacto, exactamente uno) el `span.count-noti` / `span.count-mensj` único, y de
+ * su texto solo el número de «(n)». Cualquier otra forma → `null`. Nunca lanza.
  */
-function contadoresCarpeta(v: unknown): number[] {
-  const salida: number[] = [];
-  const visitar = (x: unknown, prof: number): void => {
-    if (prof > 5 || salida.length >= 20) return;
-    if (Array.isArray(x)) {
-      for (const y of x.slice(0, 50)) visitar(y, prof + 1);
-      return;
+async function leerContadoresVisor(page: Page | undefined): Promise<ContadoresVisor> {
+  const r: ContadoresVisor = { 1: null, 2: null };
+  if (page === undefined || page.isClosed()) return r;
+  const marco = page.frameLocator(BUZON.iframe);
+  for (const t of BANDEJAS) {
+    const b = BUZON.bandejas[t];
+    const span = marco.locator(`${b.control}[name=${JSON.stringify(b.nombre)}] ${b.contador}`);
+    const fin = Date.now() + MS_CONTADORES_VISOR;
+    for (;;) {
+      try {
+        if ((await marco.locator(b.control).count()) === 1 && (await span.count()) === 1) {
+          const m = PATRON_CONTADOR_BANDEJA.exec(await span.innerText({ timeout: 500 }));
+          if (m !== null) {
+            r[t] = Number(m[1]);
+            break;
+          }
+        }
+      } catch {
+        // frame aún no listo o cerrado: se reintenta hasta el tope
+      }
+      if (Date.now() >= fin) break;
+      await new Promise((res) => setTimeout(res, 100));
     }
-    if (typeof x !== "object" || x === null) return;
-    for (const [k, y] of Object.entries(x)) {
-      const numero = typeof y === "number" ? y : typeof y === "string" && /^\d{1,7}$/.test(y) ? Number(y) : null;
-      if (numero !== null && Number.isFinite(numero) && (/no.?le[ií]d/i.test(k) || k === "cantMensajes")) salida.push(numero);
-      else visitar(y, prof + 1);
-    }
-  };
-  visitar(v, 0);
-  return salida;
+  }
+  return r;
 }
+
+const textoContadores = (k: ContadoresVisor | null): string =>
+  k === null ? "no_visto" : `notificaciones=${k[2] ?? "no_visto"} mensajes=${k[1] ?? "no_visto"}`;
 
 type NombreLectura = "detalle" | "contenido" | "archivo" | "otras";
 interface Bandeja {
@@ -376,8 +405,8 @@ interface Bandeja {
 interface Observado {
   listados: number;
   bandejas: Map<string, Bandeja>;
-  carpetas: number[][];
-  carpetasSinContador: number;
+  /** (T13) Contadores de no leídos del visor al terminar la captura (antes del «Salir»). */
+  contadores: ContadoresVisor | null;
   sinCuerpo: number;
   /** Respuestas (no abortadas) de lectura de un mensaje: el visor las pide solo tras cada listado y la guarda las aborta. */
   lecturas: Record<NombreLectura, number>;
@@ -387,8 +416,7 @@ interface Observado {
 const observadoNuevo = (): Observado => ({
   listados: 0,
   bandejas: new Map(),
-  carpetas: [],
-  carpetasSinContador: 0,
+  contadores: null,
   sinCuerpo: 0,
   lecturas: { detalle: 0, contenido: 0, archivo: 0, otras: 0 },
   respuestas: [],
@@ -440,6 +468,8 @@ class Observador {
   respuestasListado = 0;
   respuestasCarpetas = 0;
   private readonly pendientes = new Set<Promise<void>>();
+  /** Último contexto observado (el de la sesión en curso: el pool usa uno a la vez). */
+  private contexto: BrowserContext | null = null;
 
   /** Las respuestas siguientes cuentan en una captura nueva (otra sesión). */
   nuevaCaptura(): Observado {
@@ -453,7 +483,13 @@ class Observador {
   }
 
   observar(ctx: BrowserContext): void {
+    this.contexto = ctx;
     ctx.on("response", (r) => this.alResponder(r, this.actual));
+  }
+
+  /** (T13) Contadores de no leídos del visor de la sesión en curso (solo lectura del DOM). */
+  contadoresVisor(): Promise<ContadoresVisor> {
+    return leerContadoresVisor(this.contexto?.pages().find((p) => !p.isClosed()));
   }
 
   /** Espera las lecturas de cuerpo en curso (sin lanzar). */
@@ -495,9 +531,6 @@ class Observador {
     if (ruta === RUTA_CARPETAS) {
       this.respuestasCarpetas++;
       acumularForma(json, "$", 0, this.formaCarpetas);
-      const contadores = contadoresCarpeta(json);
-      if (contadores.length === 0) o.carpetasSinContador++;
-      else o.carpetas.push(contadores);
       return;
     }
     this.respuestasListado++;
@@ -637,8 +670,6 @@ async function conSesion<T>(portal: PlaywrightSolPortal, cred: CredencialSol, fn
   return { valor, msCierre };
 }
 
-const mismosNumeros = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
-
 /** Líneas de resumen de una captura: solo conteos, «si/no» y tiempos. */
 function lineasCaptura(n: number, c: Captura, o: Observado, msCierre: number): string[] {
   const idsUnicos = new Set(c.mensajes.map((m) => m.idSunat));
@@ -658,11 +689,7 @@ function lineasCaptura(n: number, c: Captura, o: Observado, msCierre: number): s
     lineas.push(`captura ${n} bandeja=${nombre} paginas_pedidas=${b.paginas} filas_vistas=${b.filas} total_registros=${b.totalRegistros ?? "-"} total_paginas=${b.totalPaginas ?? "-"}`);
   }
   lineas.push(`captura ${n} mensajes_vs_total_declarado=${c.mensajes.length}/${totalDeclarado} coherente=${c.mensajes.length === totalDeclarado ? "si" : "no"}`);
-  const ultima = o.carpetas[o.carpetas.length - 1];
-  lineas.push(
-    `captura ${n} carpetas respuestas=${o.carpetas.length + o.carpetasSinContador} sin_contador=${o.carpetasSinContador} ` +
-      `no_leidos_ultima=${ultima === undefined ? "no_visto" : `[${ultima.join(",")}]`}`,
-  );
+  lineas.push(`captura ${n} contador_visor ${textoContadores(o.contadores)}`);
   lineas.push(`captura ${n} lecturas_del_visor detalle=${o.lecturas.detalle} contenido=${o.lecturas.contenido} archivo=${o.lecturas.archivo} otras_del_ambito=${o.lecturas.otras}`);
   return lineas;
 }
@@ -790,7 +817,12 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
       const capturaCompleta = async (n: number): Promise<Captura> => {
         const o = observador.nuevaCaptura();
         const cred = nuevaCredencial();
-        const { valor: c, msCierre } = await conSesion(portal, cred, () => capturar(portal, cred, registrar));
+        const { valor: c, msCierre } = await conSesion(portal, cred, async () => {
+          const c = await capturar(portal, cred, registrar);
+          // T13: contadores de no leídos del visor (solo el número), antes del «Salir».
+          o.contadores = await observador.contadoresVisor();
+          return c;
+        });
         await observador.vaciar();
         for (const l of lineasCaptura(n, c, o, msCierre)) linea(l);
         exigirSinLecturas(o, n);
@@ -822,16 +854,17 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
           const conjuntoIgual = perdidos === 0 && nuevos === 0;
           linea(`puerta conjunto_no_leidos=${conjuntoIgual ? "iguales" : "distintos"} captura1=${n1.size} captura2=${n2.size} perdidos=${perdidos} nuevos=${nuevos} primero_sigue_no_leido=${sigue ? "si" : "no"}`);
 
-          const k1 = o1.carpetas[o1.carpetas.length - 1];
-          const k2 = o2.carpetas[o2.carpetas.length - 1];
-          const contadorVisto = k1 !== undefined && k2 !== undefined;
-          const contadorIgual = contadorVisto && mismosNumeros(k1, k2);
+          // T13: contadores de no leídos del visor («Buzón Notificaciones (n)» / «Buzón Mensajes (n)»), solo números.
+          const k1 = o1.contadores;
+          const k2 = o2.contadores;
+          const contadorVisto = k1 !== null && k2 !== null && BANDEJAS.every((t) => k1[t] !== null && k2[t] !== null);
+          const contadorIgual = contadorVisto && BANDEJAS.every((t) => k1[t] === k2[t]);
           linea(
-            `puerta contador_carpeta=${contadorVisto ? (contadorIgual ? "iguales" : "distintos") : "no_visto"} ` +
-              `captura1=${k1 === undefined ? "-" : `[${k1.join(",")}]`} captura2=${k2 === undefined ? "-" : `[${k2.join(",")}]`}`,
+            `puerta contador_visor=${contadorVisto ? (contadorIgual ? "iguales" : "distintos") : "no_visto"} ` +
+              `captura1 ${textoContadores(k1)} captura2 ${textoContadores(k2)}`,
           );
           const favorable = conjuntoIgual && sigue && contadorIgual;
-          emitir(`PUERTA ${favorable ? "FAVORABLE" : contadorVisto ? "NO FAVORABLE" : "INCONCLUSA (no se vio el contador de la carpeta)"}`);
+          emitir(`PUERTA ${favorable ? "FAVORABLE" : contadorVisto ? "NO FAVORABLE" : "INCONCLUSA (no se vio el contador del visor)"}`);
           emitir(
             favorable
               ? "Ahora, SIN abrirlo, confirme en SOL que el mensaje sigue no leído y anótelo en resultados.md."

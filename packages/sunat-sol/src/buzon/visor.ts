@@ -1,7 +1,8 @@
-// 046 · Visor del buzón dentro de una sesión SOL: entra por la opción del menú, lee la respuesta JSON de `listNotiMenPag` que
-// el propio visor pide (nunca el DOM de la bandeja) y pasa de página o de bandeja con los controles del visor (texto exacto,
-// `botonExacto`). Cada página pasa por `leerListado` (falla cerrado). Las únicas lecturas propias son las de P-1
-// (`leerAutorizado`), con un permiso de una sola vez en las guardas para la URL exacta.
+// 046 · Visor del buzón dentro de una sesión SOL: entra por la opción del menú (texto exacto, `botonExacto`), lee la respuesta
+// JSON de `listNotiMenPag` que el propio visor pide (nunca el DOM de la bandeja) y pasa de bandeja o de página con los
+// controles confirmados en SOL real (T13): bandejas por id y `name` exactos, «siguiente» por clase exacta (no tiene texto).
+// Cada control debe ser único, visible y habilitado. Cada página pasa por `leerListado` (falla cerrado). Las únicas lecturas
+// propias son las de P-1 (`leerAutorizado`), con un permiso de una sola vez en las guardas para la URL exacta.
 import { ErrorSunat } from "@contapp/sunat";
 import { errors, type Frame, type FrameLocator, type Locator, type Page, type Request, type Response } from "playwright";
 import type { EventoDiagnosticoSol } from "../diagnostico.js";
@@ -9,7 +10,7 @@ import { ErrorPortalSol, ErrorTransitorioSol } from "../errores.js";
 import { autorizarLectura, revocarLecturas } from "../guardas.js";
 import { inventarioSeguro } from "../inventario.js";
 import { botonExacto } from "../pantallas.js";
-import { BUZON, JSON_VISOR, MENU, MS_SONDEO, PARAMETROS_VISOR, RUTAS_VISOR } from "../selectores.js";
+import { BANDEJA_INICIAL, BUZON, JSON_VISOR, MENU, MS_SONDEO, PARAMETROS_VISOR, RUTAS_VISOR } from "../selectores.js";
 import { leerListado, type PaginaVisor, type TipoMsj } from "./json.js";
 
 /** Plazo de la llamada en curso (`msTotalCaptura`). */
@@ -271,7 +272,47 @@ export class Visor {
     const n = await contar(opcion);
     if (n === 0) throw new ErrorPortalSol("perfil_insuficiente");
     if (n > 1) throw new ErrorPortalSol("pantalla_desconocida");
-    return this.accion(opcion, { tipoMsj: 1, pagina: 1 });
+    // Al abrirse, el visor carga solo la bandeja de notificaciones (`tipoMsj=2`, página 1; confirmado T13).
+    return this.accion(opcion, { tipoMsj: BANDEJA_INICIAL, pagina: 1 });
+  }
+
+  /**
+   * (T13) El control `l` del frame del visor, si es EXACTAMENTE uno, visible y habilitado, con el atributo `name` exacto
+   * (`nombre`) o el conjunto exacto de clases (`clases`). Espera a que aparezca con el tope del paso. Ninguno o más de uno,
+   * u otro `name`/clases → `pantalla_desconocida` (no es el visor conocido); sin aparecer a tiempo → `selector`/`timeout`.
+   */
+  private async controlUnico(l: Locator, exigir: { nombre?: string; clases?: readonly string[] }): Promise<Locator> {
+    this.vivo();
+    try {
+      await l.first().waitFor({ state: "attached", timeout: this.paso() });
+      const n = await this.conTope(l.count(), this.paso());
+      if (n !== 1) throw new ErrorPortalSol("pantalla_desconocida");
+      if (exigir.nombre !== undefined && (await l.getAttribute("name", { timeout: this.paso() })) !== exigir.nombre) {
+        throw new ErrorPortalSol("pantalla_desconocida");
+      }
+      if (exigir.clases !== undefined) {
+        const clases = ((await l.getAttribute("class", { timeout: this.paso() })) ?? "").split(/\s+/).filter((c) => c !== "");
+        const esperadas = new Set(exigir.clases);
+        if (clases.length !== esperadas.size || new Set(clases).size !== clases.length || !clases.every((c) => esperadas.has(c))) {
+          throw new ErrorPortalSol("pantalla_desconocida");
+        }
+      }
+      if (!(await l.isVisible()) || !(await l.isEnabled({ timeout: this.paso() }))) throw new ErrorPortalSol("selector");
+    } catch (e) {
+      throw this.traducir(e);
+    }
+    return l;
+  }
+
+  /** Enlace de la bandeja `tipoMsj` (id y `name` exactos). */
+  private bandeja(tipoMsj: TipoMsj): Promise<Locator> {
+    const b = BUZON.bandejas[tipoMsj];
+    return this.controlUnico(this.marco.locator(b.control), { nombre: b.nombre });
+  }
+
+  /** Botón «página siguiente» (sin texto: clase exacta). */
+  private siguiente(): Promise<Locator> {
+    return this.controlUnico(this.marco.locator(BUZON.siguiente.control), { clases: BUZON.siguiente.clases });
   }
 
   /**
@@ -282,13 +323,14 @@ export class Visor {
     const recien = this.estado === null;
     if (recien) await this.abrir();
     let e = this.estado as EstadoVisor;
-    if (e.tipoMsj !== tipoMsj || e.pagina.pagina > pagina || (fresca && !(recien && tipoMsj === 1))) {
-      await this.accion(botonExacto(this.marco, BUZON.pestanas[tipoMsj]), { tipoMsj, pagina: 1 });
+    if (e.tipoMsj !== tipoMsj || e.pagina.pagina > pagina || (fresca && !(recien && tipoMsj === BANDEJA_INICIAL))) {
+      await this.accion(await this.bandeja(tipoMsj), { tipoMsj, pagina: 1 });
       e = this.estado as EstadoVisor;
     }
     while (e.pagina.pagina < pagina) {
+      // Fin de bandeja: `page >= total` o página sin filas (`leerListado`); nunca se pulsa «siguiente» en la última.
       if (e.pagina.ultima) return null;
-      await this.accion(botonExacto(this.marco, BUZON.siguiente), { tipoMsj, pagina: e.pagina.pagina + 1 });
+      await this.accion(await this.siguiente(), { tipoMsj, pagina: e.pagina.pagina + 1 });
       e = this.estado as EstadoVisor;
     }
     return e.pagina;

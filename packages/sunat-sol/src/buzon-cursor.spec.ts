@@ -56,7 +56,7 @@ describe("continuar entre sesiones, como las capturas sucesivas del worker", () 
       vistos.push(...codigos(p.mensajes));
       cursor = p.siguiente;
     } while (cursor !== null && sesiones < 20);
-    expect(vistos).toEqual(buzon.mensajes(1).map((m) => m.codMensaje));
+    expect(vistos).toEqual(buzon.mensajes(2).map((m) => m.codMensaje));
     expect(sol.contadores).toMatchObject({ sesionesCreadas: sesiones, postSalida: sesiones, sesionesAbiertas: 0 });
     esperarSinLecturas(sol);
   }, 180_000);
@@ -75,7 +75,7 @@ describe("continuar entre sesiones, como las capturas sucesivas del worker", () 
       cursor = p.siguiente;
     } while (cursor !== null && llamadas < 20);
     expect(new Set(vistos).size).toBe(vistos.length); // sin duplicados
-    expect(new Set(vistos)).toEqual(new Set([...buzon.mensajes(1), ...buzon.mensajes(2)].map((m) => m.codMensaje)));
+    expect(new Set(vistos)).toEqual(new Set([...buzon.mensajes(2), ...buzon.mensajes(1)].map((m) => m.codMensaje)));
     esperarSinLecturas(sol);
   }, 180_000);
 

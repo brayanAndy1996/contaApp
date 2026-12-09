@@ -274,8 +274,8 @@ async function pedir(page: Page, ruta: string, init?: { method?: string; body?: 
     [ruta, init] as const,
   );
 }
-async function listado(page: Page, pagina: number, tipoMsj = 1): Promise<Listado> {
-  const r = await pedir(page, `${VISOR}/listNotiMenPag?tipoMsj=${tipoMsj}&codCarpeta=0&codEtiqueta=0&page=${pagina}&des_asunto=&codMensaje=&tipoOrden=desc`);
+async function listado(page: Page, pagina: number, tipoMsj = 2): Promise<Listado> {
+  const r = await pedir(page, `${VISOR}/listNotiMenPag?tipoMsj=${tipoMsj}&codCarpeta=00&codEtiqueta=&page=${pagina}&des_asunto=&codMensaje=&tipoOrden=desc`);
   return JSON.parse(r.texto) as Listado;
 }
 async function abrirBuzon(page: Page): Promise<ReturnType<Page["frameLocator"]>> {
@@ -309,7 +309,7 @@ describe("SOL falso · buzón (046 T1)", () => {
     const c = sol!.contadores;
     await expect.poll(() => c.gendoc).toBe(1);
     expect(c).toMatchObject({ listNotiMenPag: 1, listarCarpetas: 1, consultarAlertas: 1, obtenerDetalle: 1, bajarArchivo: 0, lecturas: 2 });
-    expect(c.listados).toEqual([{ tipoMsj: 1, page: 1 }]);
+    expect(c.listados).toEqual([{ tipoMsj: 2, page: 1 }]); // como SOL real: al abrir carga las notificaciones (tipoMsj 2)
     expect(c.porMensaje[primero!.codMensaje]).toEqual({ detalle: 1, gendoc: 1, bajarArchivo: 0 });
     expect(c.marcadosLeido).toEqual([primero!.codMensaje]);
     expect(sol!.buzon().noLeidos()).toEqual([cuarto!.codMensaje]);
@@ -364,36 +364,68 @@ describe("SOL falso · buzón (046 T1)", () => {
     expect(sol!.contadores.lecturas).toBe(0); // listar por pedido propio no dispara el detalle automático
   });
 
-  it("«Siguiente» pasa de página y vuelve a pedir el detalle del primero de esa página; el último deshabilita el control", async () => {
+  it("bandejas, contadores y paginación con el HTML de SOL real (T13): ids, name, «(n)», botones sin texto, cant-correo", async () => {
+    const page = await menuListo({ buzon: { notificaciones: 30, mensajes: 4, mensajesNoLeidos: [0, 1] } });
+    const visor = await abrirBuzon(page);
+    const noti = visor.locator("a#aListNoti");
+    const men = visor.locator("a#aListMen");
+    expect(await noti.getAttribute("name")).toBe("Buzón Notificaciones");
+    expect(await men.getAttribute("name")).toBe("Buzón Mensajes");
+    expect(await noti.getAttribute("onclick")).toContain("fListarNotiMen(2,'00','',1,'list','','NADA',true)");
+    expect(await men.getAttribute("onclick")).toContain("fListarNotiMen(1,'00','',1,'list','','NADA',true)");
+    expect(await noti.locator("i.fa.fa-envelope-o").count()).toBe(1);
+    // Contadores de no leídos «(n)» dentro de cada enlace (el texto visible del enlace los incluye).
+    // Se pintan al abrir (de `listarCarpetas`, que sale antes del listado): 2 no leídos, aún sin el primero que el visor abre.
+    await expect.poll(() => noti.locator("span.num-item.count-noti").innerText()).toBe("(2)");
+    expect(await men.locator("span.num-item.count-mensj").innerText()).toBe("(2)");
+    expect((await noti.innerText()).replace(/\s+/g, " ").trim()).toBe("Buzón Notificaciones (2)");
+    // Paginación: botones sin texto, por clase; «1-25 de 30».
+    const anterior = visor.locator("button.lastCorreo");
+    const siguiente = visor.locator("button.nextCorreo");
+    expect(await anterior.getAttribute("class")).toBe("btn fa fa-chevron-left lastCorreo");
+    expect(await siguiente.getAttribute("class")).toBe("btn fa fa-chevron-right nextCorreo");
+    expect(await siguiente.innerText()).toBe("");
+    expect(await siguiente.isVisible()).toBe(true);
+    await expect.poll(() => visor.locator("span.cant-correo").innerText()).toBe("1-25 de 30");
+    expect(await anterior.isDisabled()).toBe(true);
+    expect(await siguiente.isEnabled()).toBe(true);
+  });
+
+  it("«siguiente» (button.nextCorreo) pasa de página y vuelve a pedir el detalle del primero; en la última se deshabilita", async () => {
     const page = await menuListo({ buzon: { notificaciones: 30 } });
     const visor = await abrirBuzon(page);
     await expect.poll(() => visor.locator("#tbody tr").count()).toBe(25);
     await expect.poll(() => sol!.contadores.gendoc).toBe(1);
-    await visor.getByRole("button", { name: "Siguiente", exact: true }).click();
-    await expect.poll(() => visor.locator("#spnPagina").innerText()).toBe("Página 2 de 2");
+    await visor.locator("button.nextCorreo").click();
+    await expect.poll(() => visor.locator("span.cant-correo").innerText()).toBe("26-30 de 30");
     await expect.poll(() => sol!.contadores.gendoc).toBe(2);
     const c = sol!.contadores;
     expect(c).toMatchObject({ clicSiguiente: 1, listNotiMenPag: 2, obtenerDetalle: 2, consultarAlertas: 2 });
     expect(c.listados).toEqual([
-      { tipoMsj: 1, page: 1 },
-      { tipoMsj: 1, page: 2 },
+      { tipoMsj: 2, page: 1 },
+      { tipoMsj: 2, page: 2 },
     ]);
     expect(await visor.locator("#tbody tr").count()).toBe(5);
-    expect(await visor.locator("#btnsgte").isDisabled()).toBe(true);
-    expect(await visor.locator("li.next.disabled").count()).toBe(1);
+    expect(await visor.locator("button.nextCorreo").isDisabled()).toBe(true);
+    expect(await visor.locator("button.lastCorreo").isEnabled()).toBe(true);
   });
 
-  it("las pestañas piden la otra bandeja (tipoMsj 2); el visor da 25 filas por página salvo tamanoPagina", async () => {
+  it("el enlace «Buzón Mensajes» pide la otra bandeja (tipoMsj 1); el visor da 25 filas por página salvo tamanoPagina", async () => {
     const page = await menuListo({ buzon: { notificaciones: 5, mensajes: 7, tamanoPagina: 3 } });
-    expect((await listado(page, 1, 1)).total).toBe(2);
-    const m = await listado(page, 1, 2);
+    expect((await listado(page, 1, 2)).total).toBe(2);
+    const m = await listado(page, 1, 1);
     expect(m).toMatchObject({ total: 3, records: 7 });
     expect(m.rows).toHaveLength(3);
     expect(cod(m.rows[0]!)).toMatch(/^8\d{6}$/);
+    expect((m.rows[0] as unknown as Record<string, unknown>)["indTipmsj"]).toBe(1);
     const visor = await abrirBuzon(page);
-    await visor.getByRole("button", { name: "Mensajes", exact: true }).click();
     await expect.poll(() => sol!.contadores.listados.at(-1)).toEqual({ tipoMsj: 2, page: 1 });
+    await visor.locator("a#aListMen").click();
+    await expect.poll(() => sol!.contadores.listados.at(-1)).toEqual({ tipoMsj: 1, page: 1 });
     expect(sol!.contadores.clicTab).toBe(1);
+    await visor.locator("a#aListNoti").click();
+    await expect.poll(() => sol!.contadores.listados.at(-1)).toEqual({ tipoMsj: 2, page: 1 });
+    expect(sol!.contadores.clicTab).toBe(2);
   });
 
   it("buzon_450: 450 mensajes en 18 páginas de 25, sin huecos ni duplicados, del más reciente al más antiguo", async () => {
@@ -412,8 +444,8 @@ describe("SOL falso · buzón (046 T1)", () => {
     const page = await menuListo("buzon_vacio");
     expect(await listado(page, 1)).toMatchObject({ estadoRespuesta: null, total: 0, records: 0, rows: [] });
     const visor = await abrirBuzon(page);
-    await visor.locator("#spnPagina").waitFor();
-    await expect.poll(() => visor.locator("#spnContadorNotif").innerText()).toBe("(0)");
+    await expect.poll(() => visor.locator("span.cant-correo").innerText()).toBe("0 de 0");
+    await expect.poll(() => visor.locator("span.count-noti").innerText()).toBe("(0)");
     expect(await visor.locator("#tbody tr").count()).toBe(0);
     expect(sol!.contadores.lecturas).toBe(0); // sin mensajes no hay detalle automático
   });
@@ -459,7 +491,7 @@ describe("SOL falso · buzón (046 T1)", () => {
     const leido = ms[1]!;
     sol!.buzon().fijarLeido(otro.codMensaje, false);
     // 1) detalle
-    expect((await pedir(page, `${VISOR}/obtenerDetalleNotiMen?codigoMensaje=${noLeido.codMensaje}&tipoMsj=1`)).estado).toBe(200);
+    expect((await pedir(page, `${VISOR}/obtenerDetalleNotiMen?codigoMensaje=${noLeido.codMensaje}&tipoMsj=2`)).estado).toBe(200);
     expect(sol!.contadores.marcadosLeido).toEqual([noLeido.codMensaje]);
     // 2) gendoc (HTML)
     const g = await pedir(page, `/cl-ti-iagenerador/gendocS1Alias?codigoMensaje=${otro.codMensaje}`);
@@ -473,8 +505,8 @@ describe("SOL falso · buzón (046 T1)", () => {
     expect(sol!.contadores.marcadosLeido).toContain(conAdjunto.codMensaje);
     // Un leído: cuenta el pedido, no la marca. Un código ajeno: cuenta el pedido, no marca.
     const marcados = sol!.contadores.marcadosLeido.length;
-    await pedir(page, `${VISOR}/obtenerDetalleNotiMen?codigoMensaje=${leido.codMensaje}&tipoMsj=1`);
-    await pedir(page, `${VISOR}/obtenerDetalleNotiMen?codigoMensaje=9999999&tipoMsj=1`);
+    await pedir(page, `${VISOR}/obtenerDetalleNotiMen?codigoMensaje=${leido.codMensaje}&tipoMsj=2`);
+    await pedir(page, `${VISOR}/obtenerDetalleNotiMen?codigoMensaje=9999999&tipoMsj=2`);
     await pedir(page, `/cl-ti-iagenerador/gendocS1Alias?x=1`);
     expect(sol!.contadores.marcadosLeido).toHaveLength(marcados);
     expect(sol!.contadores.porMensaje[leido.codMensaje]).toEqual({ detalle: 1, gendoc: 0, bajarArchivo: 0 });
@@ -493,7 +525,7 @@ describe("SOL falso · buzón (046 T1)", () => {
 
   it("sin sesión el listado y las carpetas responden 401 (y cuentan)", async () => {
     sol = await crearSolFalso();
-    const r = await fetch(`${sol.origen}${VISOR}/listNotiMenPag?tipoMsj=1&page=1`);
+    const r = await fetch(`${sol.origen}${VISOR}/listNotiMenPag?tipoMsj=2&page=1`);
     expect(r.status).toBe(401);
     expect((await fetch(`${sol.origen}${VISOR}/ajax/listarCarpetas`)).status).toBe(401);
     expect(sol.contadores).toMatchObject({ listNotiMenPag: 1, listarCarpetas: 1 });
@@ -528,10 +560,10 @@ describe("SOL falso · buzón (046 T1)", () => {
   ];
   it.each(HOSTILES)("JSON hostil «%s» (buzon.hostil) solo en la página pedida", async (variante, comprobar) => {
     const page = await menuListo({ base: "buzon_json_hostil", buzon: { notificaciones: 30, hostil: { variante, enPagina: 2 } } });
-    const normal = await pedir(page, `${VISOR}/listNotiMenPag?tipoMsj=1&page=1`);
+    const normal = await pedir(page, `${VISOR}/listNotiMenPag?tipoMsj=2&page=1`);
     expect(() => JSON.parse(normal.texto)).not.toThrow();
     expect(cod((JSON.parse(normal.texto) as Listado).rows[0]!)).toMatch(/^7\d{6}$/);
-    comprobar(await pedir(page, `${VISOR}/listNotiMenPag?tipoMsj=1&page=2`));
+    comprobar(await pedir(page, `${VISOR}/listNotiMenPag?tipoMsj=2&page=2`));
   });
 
   it("buzon_json_hostil sin variante: «tipos» en la página 1; el visor lo sobrevive sin colgarse", async () => {
@@ -571,12 +603,12 @@ describe("SOL falso · buzón (046 T1)", () => {
     await expect.poll(() => visor.locator("#tbody tr").count()).toBe(25);
   });
 
-  it("visor_desconocido: el visor carga otra pantalla (sin tabla ni «Siguiente»; repite los datos del login) y no pide nada", async () => {
+  it("visor_desconocido: el visor carga otra pantalla (sin tabla ni paginación; repite los datos del login) y no pide nada", async () => {
     const page = await menuListo("visor_desconocido");
     const visor = await abrirBuzon(page);
     await visor.getByRole("button", { name: "Reintentar ahora" }).waitFor();
     expect(await visor.locator("#tblMensajes").count()).toBe(0);
-    expect(await visor.locator("#btnsgte").count()).toBe(0);
+    expect(await visor.locator("button.nextCorreo").count()).toBe(0);
     expect(await visor.locator("h1").innerText()).toContain("USUARIOPRUEBA");
     expect(sol!.contadores).toMatchObject({ listNotiMenPag: 0, listarCarpetas: 0, lecturas: 0 });
   });
@@ -609,12 +641,12 @@ describe("SOL falso · buzón (046 T1)", () => {
     await page.locator("#txtRuc").waitFor();
     expect(sol!.contadores).toMatchObject({ postSalida: 1, sesionesAbiertas: 0 });
     // Sin sesión el visor ya no responde.
-    expect((await fetch(`${sol!.origen}${VISOR}/listNotiMenPag?tipoMsj=1&page=1`)).status).toBe(401);
+    expect((await fetch(`${sol!.origen}${VISOR}/listNotiMenPag?tipoMsj=2&page=1`)).status).toBe(401);
   });
 
   it("reiniciar() pone en cero los contadores del buzón; buzon().restaurar() devuelve los no leídos", async () => {
     const page = await menuListo("ok");
-    await pedir(page, `${VISOR}/obtenerDetalleNotiMen?codigoMensaje=${sol!.buzon().noLeidos()[0]!}&tipoMsj=1`);
+    await pedir(page, `${VISOR}/obtenerDetalleNotiMen?codigoMensaje=${sol!.buzon().noLeidos()[0]!}&tipoMsj=2`);
     expect(sol!.contadores.marcadosLeido).toHaveLength(1);
     sol!.reiniciar();
     expect(sol!.contadores).toMatchObject({ marcadosLeido: [], listados: [], porMensaje: {}, listadosPorRuc: {}, rutasInesperadasVisor: [], obtenerDetalle: 0 });

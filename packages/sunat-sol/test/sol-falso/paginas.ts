@@ -278,20 +278,21 @@ export function paginaMenu(d: DatosMenu): string {
 </script></body></html>`;
 }
 
-/** Visor del buzón (046): lo que carga `iframe#iframeApplication`. Los datos reales los pone `visor.js` desde el JSON. */
+/**
+ * Visor del buzón (046): lo que carga `iframe#iframeApplication`. Los datos reales los pone `visor.js` desde el JSON.
+ * Bandejas, contadores y paginación copian el HTML de SOL real (confirmado T13): `a#aListNoti` / `a#aListMen` con `name`,
+ * icono y contador «(n)» en `span.count-noti` / `span.count-mensj`; `span.cant-correo` («1-25 de 58») y los botones SIN
+ * texto `button.lastCorreo` / `button.nextCorreo`.
+ */
 export function paginaVisor(): string {
   return `${cabeza("Buzón electrónico", `<link rel="stylesheet" href="/ol-ti-itvisornoti/estaticos/visor.css">`)}<body>
 <h1>Buzón electrónico (sintético)</h1>
-<div id="carpetas">
-  <button type="button" id="tabNotificaciones">Notificaciones</button> <span id="spnContadorNotif"></span>
-  <button type="button" id="tabMensajes">Mensajes</button> <span id="spnContadorMsj"></span>
+<div id="carpetas" class="list-group">
+  <a id="aListNoti" name="Buzón Notificaciones" href="#" onclick="fListarNotiMen(2,'00','',1,'list','','NADA',true); return false;" class="list-group-item link-carpeta selectedFolder"><i class="fa fa-envelope-o"></i>Buzón Notificaciones <span class="num-item count-noti"></span></a>
+  <a id="aListMen" name="Buzón Mensajes" href="#" onclick="fListarNotiMen(1,'00','',1,'list','','NADA',true); return false;" class="list-group-item link-carpeta"><i class="fa fa-envelope-o"></i>Buzón Mensajes <span class="num-item count-mensj"></span></a>
 </div>
 <table id="tblMensajes"><thead><tr><th>Código</th><th>Asunto</th></tr></thead><tbody id="tbody"></tbody></table>
-<ul class="pagination">
-  <li class="prev"><button type="button" id="btnant" disabled>Anterior</button></li>
-  <li><span id="spnPagina"></span></li>
-  <li class="next"><button type="button" id="btnsgte" disabled>Siguiente</button></li>
-</ul>
+<div class="paginacion"><span class="cant-correo"></span> <button type="button" class="btn fa fa-chevron-left lastCorreo" disabled></button> <button type="button" class="btn fa fa-chevron-right nextCorreo" disabled></button></div>
 <iframe id="contenedorMensaje" title="Contenido del mensaje" src="about:blank" style="width:100%;height:200px"></iframe>
 <script src="/ol-ti-itvisornoti/estaticos/visor.js"></script>
 </body></html>`;
@@ -308,12 +309,17 @@ for (const b of document.querySelectorAll('button')) b.onclick = function () { $
 </script></body></html>`;
 }
 
-export const CSS_VISOR = `body { font-family: sans-serif; margin: 8px; } table { border-collapse: collapse; } td, th { border: 1px solid #999; padding: 2px 6px; } .pagination { list-style: none; display: flex; gap: 8px; padding: 0; } li.disabled button { opacity: .5; }`;
+export const CSS_VISOR = `body { font-family: sans-serif; margin: 8px; } table { border-collapse: collapse; } td, th { border: 1px solid #999; padding: 2px 6px; } .list-group-item { display: block; padding: 2px 4px; } .selectedFolder { font-weight: bold; } .paginacion .btn { min-width: 24px; min-height: 20px; } .paginacion .btn:disabled { opacity: .5; }`;
 
-/** Script del visor (estático permitido). Pide lo que el visor real pide: listado, carpetas, alertas y el detalle del primero. */
+/**
+ * Script del visor (estático permitido). Pide lo que el visor real pide: al abrirse, la bandeja de notificaciones
+ * (`tipoMsj=2`, `codCarpeta=00`, `page=1`), carpetas, alertas y el detalle del primero. `fListarNotiMen` es la función que
+ * llaman los enlaces de las bandejas (como SOL real).
+ */
 export const JS_VISOR = `(function () {
   var B = '/ol-ti-itvisornoti/visor/';
-  var estado = { tipoMsj: 1, page: 1, total: 1 };
+  var estado = { tipoMsj: 2, page: 1, total: 1 };
+  var $ = function (s) { return document.querySelector(s); };
   function avisar(b, luego) { fetch('/__clic?b=' + b, { method: 'POST' }).then(luego, luego); }
   function pintar(j, page) {
     // El DOM NUNCA repite lo que dice el JSON: códigos y asuntos propios (046 · CA-2).
@@ -325,12 +331,14 @@ export const JS_VISOR = `(function () {
       tbody.appendChild(tr);
     }
     var total = 1; try { if (typeof j.total === 'number' && j.total >= 1) total = j.total; } catch (e) {}
+    var records = 0; try { if (typeof j.records === 'number' && j.records >= 0) records = j.records; } catch (e) {}
     estado.page = page; estado.total = total;
-    document.getElementById('spnPagina').textContent = 'Página ' + page + ' de ' + total;
-    document.getElementById('btnsgte').disabled = page >= total;
-    document.getElementById('btnant').disabled = page <= 1;
-    document.querySelector('li.next').className = page >= total ? 'next disabled' : 'next';
-    document.querySelector('li.prev').className = page <= 1 ? 'prev disabled' : 'prev';
+    // Como SOL real: «1-25 de 58» (solo números).
+    $('span.cant-correo').textContent = n === 0 ? '0 de ' + records : ((page - 1) * 25 + 1) + '-' + ((page - 1) * 25 + n) + ' de ' + records;
+    $('button.nextCorreo').disabled = page >= total;
+    $('button.lastCorreo').disabled = page <= 1;
+    document.getElementById('aListNoti').className = 'list-group-item link-carpeta' + (estado.tipoMsj === 2 ? ' selectedFolder' : '');
+    document.getElementById('aListMen').className = 'list-group-item link-carpeta' + (estado.tipoMsj === 1 ? ' selectedFolder' : '');
   }
   // Como el visor real: tras CADA listado abre solo el primero (detalle + contenido) y consulta alertas.
   function abrirPrimero(j) {
@@ -343,7 +351,7 @@ export const JS_VISOR = `(function () {
   }
   function listar(tipoMsj, page) {
     estado.tipoMsj = tipoMsj;
-    var url = B + 'listNotiMenPag?tipoMsj=' + tipoMsj + '&codCarpeta=0&codEtiqueta=0&page=' + page + '&des_asunto=&codMensaje=&tipoOrden=desc';
+    var url = B + 'listNotiMenPag?tipoMsj=' + tipoMsj + '&codCarpeta=00&codEtiqueta=&page=' + page + '&des_asunto=&codMensaje=&tipoOrden=desc';
     return fetch(url).then(function (r) { return r.text(); }).then(function (t) {
       var j = null; try { j = JSON.parse(t); } catch (e) {}
       pintar(j, page); abrirPrimero(j);
@@ -352,14 +360,16 @@ export const JS_VISOR = `(function () {
   function carpetas() {
     fetch(B + 'ajax/listarCarpetas').then(function (r) { return r.text(); }).then(function (t) {
       var j = JSON.parse(t);
-      document.getElementById('spnContadorNotif').textContent = '(' + j[0].cantMensajes + ')';
-      document.getElementById('spnContadorMsj').textContent = '(' + j[1].cantMensajes + ')';
+      $('span.count-noti').textContent = '(' + j[0].cantMensajes + ')';
+      $('span.count-mensj').textContent = '(' + j[1].cantMensajes + ')';
     }).catch(function () {});
   }
-  document.getElementById('btnsgte').onclick = function () { avisar('siguiente', function () { listar(estado.tipoMsj, estado.page + 1); }); };
-  document.getElementById('btnant').onclick = function () { avisar('anterior', function () { listar(estado.tipoMsj, estado.page - 1); }); };
-  document.getElementById('tabNotificaciones').onclick = function () { avisar('tab', function () { listar(1, 1); }); };
-  document.getElementById('tabMensajes').onclick = function () { avisar('tab', function () { listar(2, 1); }); };
+  // Los enlaces de las bandejas llaman a esta función (firma de SOL real: tipoMsj, codCarpeta, codEtiqueta, página, …).
+  window.fListarNotiMen = function (tipoMsj, codCarpeta, codEtiqueta, page) {
+    avisar('tab', function () { listar(tipoMsj === 1 ? 1 : 2, page || 1); });
+  };
+  $('button.nextCorreo').onclick = function () { avisar('siguiente', function () { listar(estado.tipoMsj, estado.page + 1); }); };
+  $('button.lastCorreo').onclick = function () { avisar('anterior', function () { listar(estado.tipoMsj, estado.page - 1); }); };
   carpetas();
-  listar(1, 1);
+  listar(2, 1);
 })();`;

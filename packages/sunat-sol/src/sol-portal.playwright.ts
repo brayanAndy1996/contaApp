@@ -284,15 +284,19 @@ export class PlaywrightSolPortal implements SolPortal {
   /**
    * Lee las dos bandejas desde el cursor y entrega hasta `n` mensajes, mezclados de la más reciente a la más antigua: así
    * «el primer conocido» de 023 sigue cortando bien con dos bandejas. Solo se entrega lo que ya es seguro: un mensaje no
-   * sale si en una bandeja a medio leer puede quedar otro más reciente sin leer.
+   * sale si en una bandeja a medio leer puede quedar otro más reciente sin leer. Orden de lectura (T13): primero la bandeja
+   * que el visor ya cargó al abrirse (notificaciones, `tipoMsj` 2), luego la otra (`BANDEJAS`).
    */
   private async listar(t: Trabajo, v: Visor, pos: PosicionCursor, n: number): Promise<PaginaMensajesSol> {
     const cap = this.op.maxPaginasPortal;
     const vistos = new Set<string>();
     const nada: LecturaBandeja = { filas: [], completa: true, usadas: 0 };
-    const a = pos[1].fin ? nada : await this.leerBandeja(v, 1, pos[1], n, pos[2].fin ? cap : Math.max(1, cap - 1), vistos, null);
+    const [primera, segunda] = BANDEJAS;
+    const a = pos[primera].fin
+      ? nada
+      : await this.leerBandeja(v, primera, pos[primera], n, pos[segunda].fin ? cap : Math.max(1, cap - 1), vistos, null);
     const cotaA = a.completa ? null : (a.filas[a.filas.length - 1]?.clave ?? null);
-    const b = pos[2].fin ? nada : await this.leerBandeja(v, 2, pos[2], n, Math.max(1, cap - a.usadas), vistos, cotaA);
+    const b = pos[segunda].fin ? nada : await this.leerBandeja(v, segunda, pos[segunda], n, Math.max(1, cap - a.usadas), vistos, cotaA);
 
     const cota = Math.max(
       a.completa ? Number.NEGATIVE_INFINITY : (a.filas[a.filas.length - 1]?.clave ?? Number.POSITIVE_INFINITY),
@@ -325,7 +329,8 @@ export class PlaywrightSolPortal implements SolPortal {
             };
       return { ...base, fin: lectura.completa && entregadas === lectura.filas.length };
     };
-    const nueva: PosicionCursor = { 1: avanzar(pos[1], a, i, 1), 2: avanzar(pos[2], b, j, 2) };
+    const de = (tipo: TipoMsj): PosicionBandeja => (tipo === primera ? avanzar(pos[tipo], a, i, tipo) : avanzar(pos[tipo], b, j, tipo));
+    const nueva: PosicionCursor = { 1: de(1), 2: de(2) };
     // H2: el leído que se entrega (y se guarda en BD) es el de la sesión: la misma regla con la que se abre.
     const mensajes: MetadatosMensajeSol[] = salida.map((l) => ({
       ...l.fila.meta,

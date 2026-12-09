@@ -63,8 +63,8 @@ En macOS/Linux es lo mismo con `export` en lugar de `$env:`. El canal (`SOL_CONT
 
 | Modo | Qué hace | Requisito |
 |---|---|---|
-| `listar` | Una captura completa (sigue los cursores hasta el final): imprime filas, páginas, leídos y no leídos, coherencia con el total que declara SOL, tiempos por llamada, lo que contestó el contador de carpetas y si el visor llegó a leer algo (debe ser 0). | Ninguno. Corre una vez **de día** y otra **entre 00:00 y 06:00** (la línea inicial trae `hora_lima` y `franja`). |
-| `puerta` | Dos capturas completas (dos sesiones) y compara el conjunto de no leídos y el contador de la carpeta: imprime solo conteos y «iguales/distintos», más `perdidos`, `nuevos` y `primero_sigue_no_leido`. Termina con `PUERTA FAVORABLE` o `NO FAVORABLE`. | El mensaje **más reciente** del buzón debe estar **no leído** (si no, falla antes de la segunda captura). Autorización escrita del titular. |
+| `listar` | Una captura completa (sigue los cursores hasta el final): imprime filas, páginas, leídos y no leídos, coherencia con el total que declara SOL, tiempos por llamada, los contadores de no leídos del visor (`contador_visor notificaciones=N mensajes=M`) y si el visor llegó a leer algo (debe ser 0). | Ninguno. Corre una vez **de día** y otra **entre 00:00 y 06:00** (la línea inicial trae `hora_lima` y `franja`). |
+| `puerta` | Dos capturas completas (dos sesiones) y compara el conjunto de no leídos y los contadores de no leídos del visor («Buzón Notificaciones (n)» / «Buzón Mensajes (n)», solo el número): imprime solo conteos y «iguales/distintos», más `perdidos`, `nuevos` y `primero_sigue_no_leido`. Termina con `PUERTA FAVORABLE` o `NO FAVORABLE`. | El mensaje **más reciente** del buzón debe estar **no leído** (si no, falla antes de la segunda captura). Autorización escrita del titular. |
 | `leer` | Lista hasta encontrar un mensaje que SOL ya da por leído (el más reciente de ellos) y abre **solo ese** con `obtenerMensaje` (P-1 b): imprime formato, largo del cuerpo, número y tamaño de adjuntos, tiempos y las lecturas del visor (esperado: 1 detalle, 1 contenido, 1 por adjunto, `marcaLeido=false`). | Al menos un mensaje leído. Si no hay ninguno, falla sin abrir otro. |
 
 Tras una `puerta` favorable, **entra a SOL a mano y confirma, sin abrirlo, que el mensaje sigue no leído**; anótalo en `docs/specs/046-buzon-sol-real/resultados.md`. Solo entonces se fija `SOL_PUERTA_BUZON` (ver abajo). Con `NO FAVORABLE`, `INCONCLUSA` o una línea `ALERTA`, no abras producción y avisa.
@@ -76,8 +76,9 @@ Qué imprime además (siempre, también si falla), para confirmar en SOL real lo
 - `captura N lecturas_del_visor …`: respuestas de detalle, contenido o archivo que llegaron a la red. En `listar` y `puerta` deben ser 0; si no, la prueba falla con `ALERTA`.
 - (T13) `captura N listado n=… params=… page=… total=… records=… startPage=… endPage=… filas=… leidos_si_indEstado_es_1=… orden_fecPublica=… orden_fecEnvio=…`: una línea por respuesta del listado, en orden. Los parámetros de la URL salen con su valor solo si es corto (≤ 3 letras o dígitos); si no, `otro(len=N)`.
 - (T13) `valores listNotiMenPag campo=… valores=0:18,1:7`: conteo por valor de los campos cuyos valores son todos cortos (≤ 3 caracteres, ≤ 6 distintos; un código de mensaje nunca sale); `patrones_fecha=99/99/9999 99:99:99:25` (dígitos → 9); en `listarCarpetas`, `rotulos=` de `nomCarpeta` (rótulos cortos sin dígitos; si no, `otro(len=N)`). Con esto se confirma qué valor de `indEstado` es «leído» (compáralo con lo que SOL muestra, sin abrir nada) y qué son `total`/`records`.
-- `diag …` solo para errores traducidos, fallas de la barrera e inventarios de botones (como en el login). (T13) Si falla la navegación del visor, `diag … tipo=inventario causa=visor iframe=iframeApplication` y una línea por clicable del visor: así se ven sus controles de paginación y pestañas (rótulos como «Siguiente», «»», números de página).
-- (T13) Mientras `INDICADOR_LEIDO_CONFIRMADO=false` (`src/selectores.ts`), `leer` termina en `no_disponible` sin abrir nada.
+- `diag …` solo para errores traducidos, fallas de la barrera e inventarios de botones (como en el login). (T13) Si falla la navegación del visor, `diag … tipo=inventario causa=visor iframe=iframeApplication` y una línea por clicable del visor: así se ven sus controles (bandejas y botones de paginación; en SOL real los de paginación no tienen texto: `otro(len=0)`).
+- (T13) `captura N contador_visor notificaciones=N mensajes=M`: el número de `span.count-noti` / `span.count-mensj` del visor al terminar la captura (`no_visto` si no tenía la forma «(n)»).
+- (T13) `indEstado` 1 = leído está confirmado (`INDICADOR_LEIDO_CONFIRMADO=true`): `leer` abre un mensaje ya leído. Si se volviera a `false`, `leer` termina en `no_disponible` sin abrir nada.
 
 Ejemplo de la forma (datos del SOL falso):
 
@@ -87,7 +88,7 @@ Ejemplo de la forma (datos del SOL falso):
 [contrato-sol] captura 1 tiempos_ms llamadas=[1619] total=1619 salir=213
 [contrato-sol] puerta primero_es_no_leido=si mensajes=25
 [contrato-sol] puerta conjunto_no_leidos=iguales captura1=2 captura2=2 perdidos=0 nuevos=0 primero_sigue_no_leido=si
-[contrato-sol] puerta contador_carpeta=iguales captura1=[2,0] captura2=[2,0]
+[contrato-sol] puerta contador_visor=iguales captura1 notificaciones=2 mensajes=0 captura2 notificaciones=2 mensajes=0
 [contrato-sol] PUERTA FAVORABLE
 ```
 

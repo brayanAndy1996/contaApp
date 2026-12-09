@@ -138,7 +138,7 @@ describe("fecha ilegible (U-1 de 023, CA-6)", () => {
     const portal = crearPortal(ent.pool, { ...OP_BUZON, urlInicio: url });
     const cred = { ...CRED_CANARIO };
     const p = await conSesion(portal, cred, () => portal.listarMensajes(cred, { cursor: null, limite: 200 }));
-    const esperados = sol.buzon(url).mensajes(1);
+    const esperados = sol.buzon(url).mensajes(2);
     expect(p.mensajes).toHaveLength(25);
     expect(p.mensajes.map((m) => m.idSunat)).toEqual(esperados.map((m) => m.codMensaje));
     expect(p.mensajes[0]!.fecha).not.toMatch(ISO_CON_ZONA); // no se inventa una fecha

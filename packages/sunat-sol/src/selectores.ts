@@ -181,28 +181,61 @@ export const INVENTARIO = {
 } as const;
 
 // ── 046 · Buzón electrónico ─────────────────────────────────────────────────────────────────────────────────────
-// Contrato con el SOL falso: `test/sol-falso/FORMAS.md` § «Buzón». Todo [I] salvo lo visto en el spike (corrida 1): el
-// visor en `iframe#iframeApplication` (`visor/master`), `listNotiMenPag`, `ajax/listarCarpetas`, `consultarAlertas`,
-// `obtenerDetalleNotiMen`, `bajarArchivo` y `gendocS…`. Se confirma con el contrato (046 T13).
+// Contrato con el SOL falso: `test/sol-falso/FORMAS.md` § «Buzón». Visto en el spike (corrida 1): el visor en
+// `iframe#iframeApplication` (`visor/master`), `listNotiMenPag`, `ajax/listarCarpetas`, `consultarAlertas`,
+// `obtenerDetalleNotiMen`, `bajarArchivo` y `gendocS…`. Opción, bandejas, paginación, contadores e indicador de leído:
+// confirmado T13 (SOL real, 2026-12-09).
 
-/** Opción del buzón en el menú y controles del visor: por texto visible exacto (`botonExacto`, H11). */
+/** Bandeja del visor (`tipoMsj`): 2 = «Buzón Notificaciones», 1 = «Buzón Mensajes». Confirmado T13. */
+export type BandejaVisor = 1 | 2;
+
+/** Control de una bandeja en el visor: por id EXACTO y su atributo `name` EXACTO (el texto visible trae el contador «(n)»). */
+export interface ControlBandeja {
+  /** Selector del enlace (por id). */
+  control: string;
+  /** Valor exacto del atributo `name` del enlace. */
+  nombre: string;
+  /** Contador de no leídos dentro del enlace: «(n)» (solo se lee el número). */
+  contador: string;
+}
+
+/** Opción del buzón en la cabecera y controles del visor (confirmado T13). */
 export const BUZON = {
-  /** Opción «Buzón Electrónico» de la cabecera (nunca «Ir al Buzón Electrónico» del aviso). Confirmada en SOL real (T13). */
+  /** Opción «Buzón Electrónico» de la cabecera (nunca «Ir al Buzón Electrónico» del aviso). Confirmado T13. */
   opcionMenu: "Buzón Electrónico",
-  /** Control de la opción: enlace de la cabecera, arriba a la derecha (lleva icono; se compara el texto visible). */
+  /** Control de la opción: enlace de la cabecera, arriba a la derecha (lleva icono; se compara el texto visible). Confirmado T13. */
   controlesOpcion: "a#aOpcionBuzon",
-  /** Iframe del visor. */
+  /** Iframe del visor. Confirmado T13. */
   iframe: "iframe#iframeApplication",
-  /** Id de ese iframe (inventario del diagnóstico, T13). */
+  /** Id de ese iframe (inventario del diagnóstico). Confirmado T13. */
   idIframe: "iframeApplication",
-  /** Paginación del visor (botón «Siguiente»). [I] SOL real: sin confirmar (el inventario del visor al fallar lo muestra). */
-  siguiente: "Siguiente",
-  /** Pestañas de las bandejas del visor, por `tipoMsj` (P-2). [I] SOL real: sin confirmar (`listarCarpetas` trae 2 carpetas). */
-  pestanas: { 1: "Notificaciones", 2: "Mensajes" },
+  /**
+   * Bandejas del visor por `tipoMsj` (P-2): `<a id="aListNoti" name="Buzón Notificaciones" onclick="fListarNotiMen(2,'00',…)">`
+   * y `<a id="aListMen" name="Buzón Mensajes" onclick="fListarNotiMen(1,'00',…)">`, cada uno con `<span class="num-item
+   * count-noti|count-mensj">(n)</span>`. Carpetas propias y etiquetas quedan fuera. Confirmado T13.
+   */
+  bandejas: {
+    2: { control: "a#aListNoti", nombre: "Buzón Notificaciones", contador: "span.count-noti" },
+    1: { control: "a#aListMen", nombre: "Buzón Mensajes", contador: "span.count-mensj" },
+  } satisfies Record<BandejaVisor, ControlBandeja>,
+  /**
+   * «Página siguiente»: `<button type="button" class="btn fa fa-chevron-right nextCorreo">` SIN texto (excepción documentada a
+   * «botón por texto visible»). Se exige exactamente uno en el frame del visor, visible, habilitado y con estas clases
+   * exactas (ni una más ni una menos). Confirmado T13.
+   */
+  siguiente: { control: "button.nextCorreo", clases: ["btn", "fa", "fa-chevron-right", "nextCorreo"] },
+  /** Rango visible de la página: «1-25 de 58» (solo números; informativo). Confirmado T13. */
+  rango: "span.cant-correo",
 } as const;
 
-/** Bandejas del visor (`tipoMsj`), en el orden en que se leen. */
-export const BANDEJAS = [1, 2] as const;
+/** Contador de una bandeja: «(n)», con espacios alrededor; cualquier otra forma no se lee. */
+export const PATRON_CONTADOR_BANDEJA = /^\s*\((\d{1,6})\)\s*$/;
+
+/** Bandejas del visor (`tipoMsj`) en el orden en que se leen: primero la que el visor carga solo al abrirse. Confirmado T13. */
+export const BANDEJAS = [2, 1] as const;
+
+/** Bandeja que el visor carga solo al abrirse (`tipoMsj=2`, `codCarpeta=00`, `page=1`). Confirmado T13. */
+export const BANDEJA_INICIAL = BANDEJAS[0];
 
 /** Rutas del visor y del generador de contenido (sin decodificar, mayúsculas exactas). */
 export const RUTAS_VISOR = {
@@ -227,8 +260,9 @@ export const RUTAS_VISOR = {
 } as const;
 
 /**
- * Parámetros del visor. En `listNotiMenPag`, `tipoMsj` y `page` de la URL [I]: la respuesta se asocia a la acción si NO
- * los contradice (un `tipoMsj` 1/2 distinto o un `page` entero positivo distinto); valores vacíos u otros no cuentan (T13).
+ * Parámetros del visor. En `listNotiMenPag`, `tipoMsj` y `page` de la URL (confirmado T13: al abrir, `tipoMsj=2`,
+ * `codCarpeta=00`, `page=1`): la respuesta se asocia a la acción si NO los contradice (un `tipoMsj` 1/2 distinto o un `page`
+ * entero positivo distinto); valores vacíos u otros no cuentan.
  */
 export const PARAMETROS_VISOR = {
   tipo: "tipoMsj",
@@ -244,7 +278,7 @@ export const PARAMETROS_VISOR = {
 export const JSON_VISOR = {
   /** Tope del cuerpo del listado y del detalle. */
   maxBytes: 2 * 1024 * 1024,
-  /** Tope de filas por página (SOL real: 25). */
+  /** Tope de filas por página (SOL real: 25, confirmado T13). */
   maxFilas: 100,
   /** Tope de páginas (y de los contadores `total`, `startPage`, `endPage`) que declara el visor. */
   maxPaginas: 100_000,
@@ -267,9 +301,9 @@ export const JSON_VISOR = {
     estado: "estadoRespuesta",
     /** `null` en SOL real; si viene un número, debe ser la página pedida. */
     pagina: "page",
-    /** Total de PÁGINAS de la bandeja: convención jqGrid (`total` = páginas, `records` = registros). [I] */
+    /** Total de PÁGINAS de la bandeja (`total` = páginas, `records` = registros). Confirmado T13 (3 páginas, 58 mensajes). */
     totalPaginas: "total",
-    /** Total de registros (convención jqGrid). [I] Solo se valida su forma. */
+    /** Total de registros (mensajes de la bandeja). Confirmado T13. Solo se valida su forma. */
     totalRegistros: "records",
     /** Rango de páginas del paginador. [I] Solo se valida su forma (opcionales). */
     paginaInicio: "startPage",
@@ -283,7 +317,7 @@ export const JSON_VISOR = {
      * `fecEnvio` no se usa. Formato [I]: se espera `dd/MM/yyyy HH:mm:ss` (Lima); si no, la fecha sale tal como vino.
      */
     fecha: "fecPublica",
-    /** Indicador de estado (leído / no leído): ver `INDICADOR_LEIDO`. */
+    /** Indicador de estado (leído / no leído): ver `INDICADOR_LEIDO`. Confirmado T13. */
     leido: "indEstado",
     /** Cantidad de adjuntos (los nombres y códigos solo vienen con el detalle, P-1). */
     adjuntos: "cantidadArchAdj",
@@ -307,18 +341,17 @@ export const JSON_VISOR = {
 } as const;
 
 /**
- * Valor de `indEstado` que significa LEÍDO en SUNAT. **[sin confirmar]**: en SOL real `indEstado` trae 2 valores distintos
- * por página y aún no se sabe cuál es el leído (046 T13). Falla cerrado: SOLO este número exacto cuenta como leído;
- * cualquier otro valor o tipo (texto, `null`, arreglo…) es no leído, así un supuesto erróneo nunca abre un no leído.
+ * Valor de `indEstado` que significa LEÍDO en SUNAT. Confirmado T13 (SOL real, 2026-12-09: página 1 con `indEstado` 0:1 y
+ * 1:24, y el visor dice «Buzón Notificaciones (1)»). Sigue fallando cerrado: SOLO este número exacto cuenta como leído;
+ * cualquier otro valor o tipo (texto, `null`, arreglo…) es no leído, así un dato raro nunca abre un no leído.
  */
 export const INDICADOR_LEIDO = 1;
 
 /**
- * ¿`INDICADOR_LEIDO` está confirmado contra SOL real? Mientras sea `false`, `obtenerMensaje` responde
- * `ErrorPortalSol("no_disponible")` sin tocar SUNAT (P-1 cerrado); el listado sí funciona (su leído, provisional, solo
- * informa). Se pasa a `true` cuando el contrato confirme el valor (046 T13).
+ * ¿`INDICADOR_LEIDO` está confirmado contra SOL real? Confirmado T13. Si alguna vez vuelve a `false`, `obtenerMensaje`
+ * responde `ErrorPortalSol("no_disponible")` sin tocar SUNAT (P-1 cerrado) y el listado sigue funcionando.
  */
-export const INDICADOR_LEIDO_CONFIRMADO: boolean = false;
+export const INDICADOR_LEIDO_CONFIRMADO: boolean = true;
 
 /** (P-1) Tope del contenido HTML de un mensaje leído. */
 export const MAX_BYTES_CONTENIDO = 5 * 1024 * 1024;

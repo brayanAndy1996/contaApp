@@ -3,16 +3,12 @@
 // NO leído, o cualquier pedido fuera de la lista blanca del visor, durante `listarMensajes` u `obtenerMensaje`.
 import type http from "node:http";
 import { ErrorDatos } from "@contapp/sunat";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ErrorPortalSol } from "./errores.js";
 import { OP_BUZON, conSesion, crearPortal, credencial, topes } from "../test/portal-buzon.js";
 import { dormir, errorDe } from "../test/ayudas.js";
 import { crearEntornoAdv, type EntornoAdv } from "../test/adv/hostil.js";
 import { crearVisorHostil, fechaDe, type FilaHostil, type OpcionesVisorHostil, type VisorHostil } from "../test/adv/visor-hostil.js";
-
-// T13: P-1 se prueba como quedará con el leído de `indEstado` confirmado; hoy (sin confirmar) `obtenerMensaje` responde
-// `no_disponible` sin tocar SUNAT (ver `buzon-leido-sin-confirmar.spec.ts`).
-vi.mock("./selectores.js", async (original) => ({ ...(await original<typeof import("./selectores.js")>()), INDICADOR_LEIDO_CONFIRMADO: true }));
 
 let ent: EntornoAdv;
 const abiertos: VisorHostil[] = [];
