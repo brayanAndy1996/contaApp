@@ -17,6 +17,7 @@ const fila = (atencion: FilaBandejaBuzon["atencion"]): FilaBandejaBuzon => ({
   leidoEnSunat: false,
   contenidoObtenido: false,
   adjuntosDeclarados: 0,
+  numeroDocumento: null,
   cliente: { id: "0190a000-0000-7000-8000-0000000000c1", razonSocial: "Acme", archivado: false },
   atencion,
 });

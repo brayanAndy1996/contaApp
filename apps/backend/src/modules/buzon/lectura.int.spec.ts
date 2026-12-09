@@ -109,6 +109,7 @@ describe("lista: forma, orden y estado de captura", () => {
         leidoEnSunat: true,
         contenidoObtenido: false,
         adjuntosDeclarados: 2,
+        numeroDocumento: null, // 046: la fila sembrada no lo trae
         cliente: { id: c.id, razonSocial: expect.any(String), archivado: false },
         atencion: { estado: "pendiente", por: null, en: null },
       },

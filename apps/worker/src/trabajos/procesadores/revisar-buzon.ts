@@ -34,6 +34,7 @@ import {
   TOPE_MENSAJES_CAPTURA,
   clasificarMensaje,
   debeAvisar,
+  extraerNumeroDocumento,
   fechaMensaje,
   idSunatValido,
   planificarCaptura,
@@ -46,7 +47,7 @@ import { ErrorDatos, type SolPortal } from "@contapp/sunat";
 import type { ServicioCredenciales } from "../../credenciales/descifrar-credencial.js";
 import type { Procesador } from "../ejecutor.js";
 import type { Notificador } from "../registro.js";
-import { descifrarCredencialSol, ubicarCredencialSol } from "./credencial-sol.js";
+import { cerrarSesionSol, descifrarCredencialSol, ubicarCredencialSol } from "./credencial-sol.js";
 
 export interface DepsRevisarBuzon {
   db: Pick<ContappDb, "withTenant">;
@@ -122,167 +123,173 @@ export function revisarBuzon(d: DepsRevisarBuzon): Procesador {
     // (2) Una sola vez por trabajo.
     const cred = await descifrarCredencialSol(d, t, credencialId);
 
-    const cursorPendiente = estado?.cursorPendiente ?? null;
-    const sincronizadoEn = estado?.sincronizadoEn ?? null;
-    const r: ResultadoRevisarBuzon = {
-      nuevos: 0,
-      criticos: 0,
-      avisados: 0,
-      actualizados: 0,
-      pendientes: false,
-    };
-
-    const guardarNuevo = async (m: MensajeListado): Promise<void> => {
-      const c = clasificarMensaje({
-        codigoTipo: m.codigoTipo,
-        asunto: m.asunto,
-      });
-      const fecha = fechaMensaje(m.fecha, ahora);
-      const avisado = debeAvisar({
-        critico: c.critico,
-        fecha,
-        sincronizadoEn,
-        ahora,
-      });
-      const { insertado, destinatarios } = await d.db.withTenant(
-        ctx,
-        async (tx) => {
-          const fila = await insertarMensajeBuzon(tx, {
-            clienteId: t.clienteId,
-            idSunat: m.idSunat,
-            asunto: cortar(m.asunto, LARGO_ASUNTO),
-            remitente: cortar(m.remitente, LARGO_REMITENTE),
-            fecha,
-            codigoTipo: codigoTipoDe(m.codigoTipo),
-            categoria: c.categoria,
-            critico: c.critico,
-            motivoCritico: c.motivo,
-            versionCatalogo: c.versionCatalogo,
-            avisado,
-            leidoEnSunat: m.leidoEnSunat,
-            adjuntosDeclarados: m.adjuntos.length,
-          });
-          return {
-            insertado: fila !== null,
-            // La notificación la guarda el trigger de 0056 en esta transacción; solo se lee si hay a quién avisar en vivo.
-            destinatarios:
-              fila !== null && avisado && d.notificador !== undefined
-                ? await destinatariosNuevos(tx)
-                : [],
-          };
-        },
-      );
-      if (!insertado) return; // otra captura lo guardó (y avisó) antes
-      r.nuevos += 1;
-      if (c.critico) r.criticos += 1;
-      if (avisado) r.avisados += 1;
-      const notificador = d.notificador;
-      if (notificador !== undefined && destinatarios.length > 0)
-        void Promise.resolve()
-          .then(() => notificador.avisar(t.tenantId, destinatarios))
-          .catch(() => undefined);
-    };
-
-    let cursor: string | null = null;
-    let acumulados = 0;
-    /** Páginas con algún nuevo (las que cuentan para MAX_PAGINAS_CAPTURA). */
-    let paginas = 0;
-    /** Páginas leídas y procesadas, cuenten o no. */
-    let leidas = 0;
-    const vistos = new Set<string>();
-    // Sin sincronizar, o con un relleno pendiente, una muerte a mitad ya deja la captura siguiente en relleno.
-    let marcado = cursorPendiente !== null || sincronizadoEn === null;
-    let fin: { cursorPendiente: string | null; sincronizado: boolean };
+    // 046 (CA-7): la sesión del portal se cierra siempre, con la misma credencial de las lecturas y tras la última.
     try {
-      for (;;) {
-        // (3) Sin transacción abierta.
-        const pagina = sanearPagina(
-          await d.solPortal.listarMensajes(cred, {
-            cursor,
-            limite: LIMITE_PAGINA_BUZON,
-          }),
-        );
-        const conocidos = await d.db.withTenant(ctx, (tx) =>
-          conocidosBuzon(
-            tx,
-            t.clienteId,
-            pagina.mensajes.map((m) => m.idSunat),
-          ),
-        );
-        const plan = planificarCaptura(
-          {
-            cursorPendiente,
-            cursorActual: cursor,
-            nuevosAcumulados: acumulados,
-            paginasLeidas: paginas,
-            leidas,
-            ...(d.maxPaginasLectura !== undefined
-              ? { maxPaginasLectura: d.maxPaginasLectura }
-              : {}),
-            sincronizado: sincronizadoEn !== null,
-            vistos,
-          },
-          pagina,
-          new Set(conocidos.keys()),
-        );
-        // (4) Los conocidos de la página: leído en SUNAT y última captura, en un lote (los ya vistos en esta captura, no).
-        const actualizar = pagina.mensajes.filter((m) => {
-          if (!conocidos.has(m.idSunat) || vistos.has(m.idSunat)) return false;
-          vistos.add(m.idSunat);
-          return true;
+      const cursorPendiente = estado?.cursorPendiente ?? null;
+      const sincronizadoEn = estado?.sincronizadoEn ?? null;
+      const r: ResultadoRevisarBuzon = {
+        nuevos: 0,
+        criticos: 0,
+        avisados: 0,
+        actualizados: 0,
+        pendientes: false,
+      };
+
+      const guardarNuevo = async (m: MensajeListado): Promise<void> => {
+        const c = clasificarMensaje({
+          codigoTipo: m.codigoTipo,
+          asunto: m.asunto,
         });
-        for (const m of pagina.mensajes) vistos.add(m.idSunat);
-        if (actualizar.length > 0)
-          r.actualizados += await d.db.withTenant(ctx, (tx) =>
-            actualizarConocidosBuzon(
+        const fecha = fechaMensaje(m.fecha, ahora);
+        const avisado = debeAvisar({
+          critico: c.critico,
+          fecha,
+          sincronizadoEn,
+          ahora,
+        });
+        const { insertado, destinatarios } = await d.db.withTenant(
+          ctx,
+          async (tx) => {
+            const fila = await insertarMensajeBuzon(tx, {
+              clienteId: t.clienteId,
+              idSunat: m.idSunat,
+              asunto: cortar(m.asunto, LARGO_ASUNTO),
+              remitente: cortar(m.remitente, LARGO_REMITENTE),
+              fecha,
+              codigoTipo: codigoTipoDe(m.codigoTipo),
+              categoria: c.categoria,
+              critico: c.critico,
+              motivoCritico: c.motivo,
+              versionCatalogo: c.versionCatalogo,
+              avisado,
+              leidoEnSunat: m.leidoEnSunat,
+              adjuntosDeclarados: m.adjuntos.length,
+              numeroDocumento: extraerNumeroDocumento(m.asunto),
+            });
+            return {
+              insertado: fila !== null,
+              // La notificación la guarda el trigger de 0056 en esta transacción; solo se lee si hay a quién avisar en vivo.
+              destinatarios:
+                fila !== null && avisado && d.notificador !== undefined
+                  ? await destinatariosNuevos(tx)
+                  : [],
+            };
+          },
+        );
+        if (!insertado) return; // otra captura lo guardó (y avisó) antes
+        r.nuevos += 1;
+        if (c.critico) r.criticos += 1;
+        if (avisado) r.avisados += 1;
+        const notificador = d.notificador;
+        if (notificador !== undefined && destinatarios.length > 0)
+          void Promise.resolve()
+            .then(() => notificador.avisar(t.tenantId, destinatarios))
+            .catch(() => undefined);
+      };
+
+      let cursor: string | null = null;
+      let acumulados = 0;
+      /** Páginas con algún nuevo (las que cuentan para MAX_PAGINAS_CAPTURA). */
+      let paginas = 0;
+      /** Páginas leídas y procesadas, cuenten o no. */
+      let leidas = 0;
+      const vistos = new Set<string>();
+      // Sin sincronizar, o con un relleno pendiente, una muerte a mitad ya deja la captura siguiente en relleno.
+      let marcado = cursorPendiente !== null || sincronizadoEn === null;
+      let fin: { cursorPendiente: string | null; sincronizado: boolean };
+      try {
+        for (;;) {
+          // (3) Sin transacción abierta.
+          const pagina = sanearPagina(
+            await d.solPortal.listarMensajes(cred, {
+              cursor,
+              limite: LIMITE_PAGINA_BUZON,
+            }),
+          );
+          const conocidos = await d.db.withTenant(ctx, (tx) =>
+            conocidosBuzon(
               tx,
               t.clienteId,
-              actualizar.map((m) => ({
-                idSunat: m.idSunat,
-                leidoEnSunat: m.leidoEnSunat,
-              })),
+              pagina.mensajes.map((m) => m.idSunat),
             ),
           );
-        if (plan.nuevos.length > 0 && !marcado) {
-          await d.db.withTenant(ctx, (tx) =>
-            marcarRellenoBuzon(tx, t.clienteId, CURSOR_RELLENO),
+          const plan = planificarCaptura(
+            {
+              cursorPendiente,
+              cursorActual: cursor,
+              nuevosAcumulados: acumulados,
+              paginasLeidas: paginas,
+              leidas,
+              ...(d.maxPaginasLectura !== undefined
+                ? { maxPaginasLectura: d.maxPaginasLectura }
+                : {}),
+              sincronizado: sincronizadoEn !== null,
+              vistos,
+            },
+            pagina,
+            new Set(conocidos.keys()),
           );
-          marcado = true;
+          // (4) Los conocidos de la página: leído en SUNAT y última captura, en un lote (los ya vistos en esta captura, no).
+          const actualizar = pagina.mensajes.filter((m) => {
+            if (!conocidos.has(m.idSunat) || vistos.has(m.idSunat)) return false;
+            vistos.add(m.idSunat);
+            return true;
+          });
+          for (const m of pagina.mensajes) vistos.add(m.idSunat);
+          if (actualizar.length > 0)
+            r.actualizados += await d.db.withTenant(ctx, (tx) =>
+              actualizarConocidosBuzon(
+                tx,
+                t.clienteId,
+                actualizar.map((m) => ({
+                  idSunat: m.idSunat,
+                  leidoEnSunat: m.leidoEnSunat,
+                })),
+              ),
+            );
+          if (plan.nuevos.length > 0 && !marcado) {
+            await d.db.withTenant(ctx, (tx) =>
+              marcarRellenoBuzon(tx, t.clienteId, CURSOR_RELLENO),
+            );
+            marcado = true;
+          }
+          for (const m of plan.nuevos) await guardarNuevo(m);
+          acumulados += plan.nuevos.length;
+          if (plan.nuevos.length > 0) paginas += 1;
+          leidas += 1;
+          if (plan.terminada) {
+            fin = {
+              cursorPendiente: plan.sincronizado ? null : plan.siguienteCursor,
+              sincronizado: plan.sincronizado,
+            };
+            break;
+          }
+          cursor = plan.siguienteCursor;
         }
-        for (const m of plan.nuevos) await guardarNuevo(m);
-        acumulados += plan.nuevos.length;
-        if (plan.nuevos.length > 0) paginas += 1;
-        leidas += 1;
-        if (plan.terminada) {
-          fin = {
-            cursorPendiente: plan.sincronizado ? null : plan.siguienteCursor,
-            sincronizado: plan.sincronizado,
-          };
-          break;
-        }
-        cursor = plan.siguienteCursor;
+      } catch (e) {
+        // P-4: lo confirmado queda; la captura siguiente rellena (sin huecos). Mejor esfuerzo: si el proceso muere aquí, la
+        // marca de relleno previa (4) o el cliente sin sincronizar ya lo garantizan.
+        const pendiente = cursor ?? cursorPendiente ?? CURSOR_RELLENO;
+        if (leidas > 0)
+          await d.db
+            .withTenant(ctx, (tx) =>
+              guardarEstadoCapturaBuzon(tx, t.clienteId, {
+                cursorPendiente: pendiente,
+                sincronizado: false,
+              }),
+            )
+            .catch(() => undefined);
+        throw e;
       }
-    } catch (e) {
-      // P-4: lo confirmado queda; la captura siguiente rellena (sin huecos). Mejor esfuerzo: si el proceso muere aquí, la
-      // marca de relleno previa (4) o el cliente sin sincronizar ya lo garantizan.
-      const pendiente = cursor ?? cursorPendiente ?? CURSOR_RELLENO;
-      if (leidas > 0)
-        await d.db
-          .withTenant(ctx, (tx) =>
-            guardarEstadoCapturaBuzon(tx, t.clienteId, {
-              cursorPendiente: pendiente,
-              sincronizado: false,
-            }),
-          )
-          .catch(() => undefined);
-      throw e;
-    }
 
-    // (5) Estado de la captura.
-    await d.db.withTenant(ctx, (tx) =>
-      guardarEstadoCapturaBuzon(tx, t.clienteId, fin),
-    );
-    r.pendientes = fin.cursorPendiente !== null;
-    return r;
+      // (5) Estado de la captura.
+      await d.db.withTenant(ctx, (tx) =>
+        guardarEstadoCapturaBuzon(tx, t.clienteId, fin),
+      );
+      r.pendientes = fin.cursorPendiente !== null;
+      return r;
+    } finally {
+      await cerrarSesionSol(d.solPortal, cred);
+    }
   };
 }

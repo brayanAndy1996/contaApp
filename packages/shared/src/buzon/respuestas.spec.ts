@@ -50,6 +50,7 @@ const fila = (o: Record<string, unknown> = {}) => ({
 // Spec 024: en la ruta del cliente la fila lleva `cliente` y `atencion` (filaBandejaSchema).
 const filaBandeja = (o: Record<string, unknown> = {}) => ({
   ...fila(),
+  numeroDocumento: null, // 046: obligatorio en la fila de bandeja
   cliente: { id: randomUUID(), razonSocial: "San Juan SAC", archivado: false },
   atencion: { estado: "pendiente", por: null, en: null },
   ...o,

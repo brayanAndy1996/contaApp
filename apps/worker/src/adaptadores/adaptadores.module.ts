@@ -2,7 +2,8 @@
 // (`SIRE_CLIENT`, `SOL_PORTAL`, `RUC_CLIENT`, `XML_PROVIDER`; ausente = `mock`). Hoy solo existe `mock`: cualquier otro
 // valor es un error de arranque que nombra la variable y nunca imprime valores. 041: `SIRE_CLIENT=http` crea los adaptadores reales
 // del SIRE (`HttpSireAuth` + `HttpSireApiClient`, URL fijas de SUNAT; ninguna variable las cambia). 045: `SOL_PORTAL=playwright` crea
-// `PlaywrightSolAuth` (login real en SOL) y un `PoolNavegador` perezoso; el buzón y el PDT 621 rechazan con `no_disponible` hasta 046.
+// `PlaywrightSolAuth` (login real en SOL) y un `PoolNavegador` perezoso; el PDT 621 y los emitidos rechazan con `no_disponible`. 046: el buzón es
+// `PlaywrightSolPortal` (en producción solo con la puerta `SOL_PUERTA_BUZON`; sin ella, `no_disponible` y un aviso).
 // RUC y XML siguen solo en `mock`. Con `NODE_ENV=production` y algún
 // adaptador en `mock`, el arranque falla salvo `PERMITIR_ADAPTADORES_MOCK=1` (entonces avisa con un `warn`).
 import {
@@ -39,6 +40,7 @@ import {
 import {
   ErrorConfiguracionSol,
   PlaywrightSolAuth,
+  PlaywrightSolPortal,
   PoolNavegador,
   SolEmitidosNoDisponible,
   SolPortalNoDisponible,
@@ -191,12 +193,43 @@ export function solEmitidosDesdeEntorno(env: Entorno): SolEmitidos {
   return modoSol(env) === "mock" ? new MockSolEmitidos() : new SolEmitidosNoDisponible();
 }
 
+/** 046 (P-5): `SOL_PUERTA_BUZON` = fecha real `AAAA-MM-DD` (exacta, sin recortar) del acta de la prueba de la puerta en `resultados.md`. */
+function puertaBuzonAbierta(env: Entorno): boolean {
+  const v = env.SOL_PUERTA_BUZON;
+  const m = v === undefined ? null : /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  if (m === null) return false;
+  const [anio, mes, dia] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const f = new Date(Date.UTC(anio, mes - 1, dia));
+  return f.getUTCFullYear() === anio && f.getUTCMonth() === mes - 1 && f.getUTCDate() === dia;
+}
+
 /**
- * Buzón SOL (spec 023, D-2); comparte `SOL_PORTAL` con `SolAuth`. Solo `mock`, con `SOL_MOCK_LATENCIA_MS` opcional
- * (entero de ms). Un valor inválido falla nombrando la variable y sin imprimir el valor.
+ * Buzón SOL (spec 023, D-2); comparte `SOL_PORTAL` con `SolAuth`. `mock` (por omisión), con `SOL_MOCK_LATENCIA_MS` opcional (entero de
+ * ms; un valor inválido falla nombrando la variable y sin imprimir el valor), o `playwright` (046): `PlaywrightSolPortal` sobre el `pool`
+ * del proceso (sin `pool` crea uno propio, perezoso). Con `NODE_ENV=production` el buzón real exige la puerta `SOL_PUERTA_BUZON`
+ * (P-5; decisión del usuario: bloquea SOLO el buzón): sin ella (ausente o inválida) el portal es `SolPortalNoDisponible`, se avisa con
+ * un `warn` que nombra la variable (nunca su valor) y el arranque y `SolAuth` siguen. Fuera de producción no hace falta.
  */
-export function solPortalDesdeEntorno(env: Entorno): SolPortal {
-  if (modoSol(env) === "playwright") return new SolPortalNoDisponible();
+export function solPortalDesdeEntorno(
+  env: Entorno,
+  pool?: PoolNavegador,
+  logger?: LoggerAdaptadores,
+): SolPortal {
+  if (modoSol(env) === "playwright") {
+    if (env.NODE_ENV === "production" && !puertaBuzonAbierta(env)) {
+      logger?.warn(
+        "SOL_PORTAL=playwright en producción sin SOL_PUERTA_BUZON válida (AAAA-MM-DD): el buzón SOL responde no_disponible",
+      );
+      return new SolPortalNoDisponible();
+    }
+    try {
+      return new PlaywrightSolPortal(pool ?? crearPoolSol(env));
+    } catch (e) {
+      if (e instanceof ErrorConfiguracionSol)
+        throw new ConfiguracionAdaptadoresError("SOL_PORTAL: configuración del navegador inválida", "SOL_PORTAL");
+      throw e;
+    }
+  }
   const cruda = env.SOL_MOCK_LATENCIA_MS?.trim();
   let latenciaMs: number | undefined;
   if (cruda !== undefined && cruda !== "") {
@@ -343,7 +376,7 @@ export function crearAdaptadores(
     sireAuth: sireAuthDesdeEntorno(env),
     sireApiClient: sireApiClientDesdeEntorno(env, opciones),
     solAuth: solAuthDesdeEntorno(env, pool),
-    solPortal: solPortalDesdeEntorno(env),
+    solPortal: solPortalDesdeEntorno(env, pool, logger),
     consultaRuc: consultaRucDesdeEntorno(env),
     xmlProvider: xmlProviderDesdeEntorno(env),
     ...(pool === undefined ? {} : { pool }),

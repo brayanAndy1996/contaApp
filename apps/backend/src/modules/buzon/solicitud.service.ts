@@ -27,6 +27,9 @@ export interface Solicitud {
   nuevo: boolean;
 }
 
+/** 046: el portal real (`SOL_PORTAL=playwright`) solo abre mensajes que SUNAT ya da por leídos. Se lee en cada pedido (nada de SUNAT se toca aquí). */
+const soloLeidos = (): boolean => process.env.SOL_PORTAL === "playwright";
+
 /** Señal interna: el contenido del mensaje ya se obtuvo; no hay nada que encolar (200 `{ trabajo: null }`). */
 class ContenidoYaObtenido extends Error {}
 
@@ -98,6 +101,9 @@ export class SolicitudBuzonService {
           const mensaje = await leerMensajeBuzon(tx, clienteId, mensajeId);
           if (mensaje === null) throw new AccesoError("no_encontrado");
           if (mensaje.contenidoRuta !== null) throw new ContenidoYaObtenido();
+          // 046 (RF-126): con el portal real un mensaje no leído en SUNAT no se abre (abrirlo lo marcaría): 409 sin encolar. El estado es el
+          // del último listado. Con `mock` (por omisión) sigue el comportamiento de 023: abrir un no leído es posible y `marcaLeido` es honesto.
+          if (soloLeidos() && !mensaje.leidoEnSunat) throw new BuzonError("no_leido");
           await exigirCredencialSol(tx, clienteId);
         },
         async (tx, resultado) => {

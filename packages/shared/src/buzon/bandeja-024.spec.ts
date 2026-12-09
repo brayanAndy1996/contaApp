@@ -70,6 +70,7 @@ const atencionAtendida = {
 };
 const filaBandeja = (o: Record<string, unknown> = {}) => ({
   ...fila(),
+  numeroDocumento: null, // 046: obligatorio en la fila de bandeja
   cliente: { id: U2, razonSocial: "San Juan SAC", archivado: false },
   atencion: atencionPendiente,
   ...o,

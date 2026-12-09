@@ -57,11 +57,10 @@ export const filtrosBandejaClienteSchema = z
 export type FiltrosBandejaCliente = z.infer<typeof filtrosBandejaClienteSchema>;
 
 /**
- * Fila de 023 + cliente + atención. Nunca RUC, tenantId ni comentario. `numeroDocumento` (046): el del asunto o `null`;
- * opcional al leer para tolerar un servidor que aún no lo envía.
+ * Fila de 023 + cliente + atención. Nunca RUC, tenantId ni comentario. `numeroDocumento` (046): el del asunto o `null` (siempre presente).
  */
 export const filaBandejaSchema = mensajeBuzonFilaSchema.extend({
-  numeroDocumento: z.string().nullable().optional(),
+  numeroDocumento: z.string().nullable(),
   cliente: z.object({ id: z.uuid(), razonSocial: z.string(), archivado: z.boolean() }),
   atencion: atencionFilaSchema,
 });

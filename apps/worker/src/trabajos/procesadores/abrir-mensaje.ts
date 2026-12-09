@@ -36,7 +36,7 @@ import { rutaBuzon, type StorageProvider } from "@contapp/storage";
 import { ErrorDatos, type SolPortal } from "@contapp/sunat";
 import type { ServicioCredenciales } from "../../credenciales/descifrar-credencial.js";
 import type { Procesador } from "../ejecutor.js";
-import { descifrarCredencialSol, ubicarCredencialSol } from "./credencial-sol.js";
+import { cerrarSesionSol, descifrarCredencialSol, ubicarCredencialSol } from "./credencial-sol.js";
 
 export interface DepsAbrirMensaje {
   db: Pick<ContappDb, "withTenant">;
@@ -98,101 +98,106 @@ export function abrirMensaje(d: DepsAbrirMensaje): Procesador {
 
     // (2) Descifrado y portal, sin transacción abierta.
     const cred = await descifrarCredencialSol(d, t, leido.credencialId);
-    const recibido = await d.solPortal.obtenerMensaje(cred, leido.idSunat, {
-      maxBytesAdjunto: TOPE_ADJUNTO_BYTES,
-      maxBytesMensaje: TOPE_MENSAJE_BYTES,
-    });
-
-    // (3) Contenido y adjuntos preparados por el dominio.
-    const texto =
-      recibido.contenido.formato === "html"
-        ? htmlATextoPlano(recibido.contenido.cuerpo)
-        : recibido.contenido.cuerpo;
-    const bytesTexto = Buffer.from(texto, "utf8");
-    // H-023-1-3: el id que la BD no admite se descarta antes de preparar (no cuenta ni consume el tope del mensaje).
-    const recibidos = recibido.adjuntos.filter((a) => idSunatValido(a.idSunat));
-    const { guardar, omitidos } = prepararAdjuntos(recibidos);
-
-    // (4) Storage y luego una transacción; si algo falla, se borra lo escrito salvo que la fila ya lo referencie.
-    const escritas: string[] = [];
-    let contenidoRuta: string | null = null;
-    let enTransaccion = false;
-    const escribir = async (ext: string, bytes: Uint8Array): Promise<string> => {
-      const ruta = rutaBuzon(t.tenantId, t.clienteId, randomUUID(), ext);
-      escritas.push(ruta);
-      await d.storage.guardar(ruta, bytes);
-      return ruta;
-    };
-    let adjuntos: AdjuntoGuardarBuzon[];
+    // 046 (CA-7): la sesión del portal se cierra siempre (éxito, error del portal, storage o BD), con la misma credencial.
     try {
-      contenidoRuta = await escribir(EXT_CONTENIDO, bytesTexto);
-      const rutaContenido = contenidoRuta;
-      const porId = new Map<string, AdjuntoGuardarBuzon>();
-      for (const a of guardar) {
-        if (porId.has(a.idSunat)) continue; // id repetido: cuenta el primero
-        porId.set(a.idSunat, {
-          idSunat: a.idSunat,
-          nombre: a.nombre,
-          mime: a.mime,
-          tamano: a.bytes.byteLength,
-          sha256: sha256(a.bytes),
-          ruta: await escribir(a.ext, a.bytes),
-          omitido: null,
-        });
-      }
-      for (const a of omitidos)
-        if (!porId.has(a.idSunat))
+      const recibido = await d.solPortal.obtenerMensaje(cred, leido.idSunat, {
+        maxBytesAdjunto: TOPE_ADJUNTO_BYTES,
+        maxBytesMensaje: TOPE_MENSAJE_BYTES,
+      });
+
+      // (3) Contenido y adjuntos preparados por el dominio.
+      const texto =
+        recibido.contenido.formato === "html"
+          ? htmlATextoPlano(recibido.contenido.cuerpo)
+          : recibido.contenido.cuerpo;
+      const bytesTexto = Buffer.from(texto, "utf8");
+      // H-023-1-3: el id que la BD no admite se descarta antes de preparar (no cuenta ni consume el tope del mensaje).
+      const recibidos = recibido.adjuntos.filter((a) => idSunatValido(a.idSunat));
+      const { guardar, omitidos } = prepararAdjuntos(recibidos);
+
+      // (4) Storage y luego una transacción; si algo falla, se borra lo escrito salvo que la fila ya lo referencie.
+      const escritas: string[] = [];
+      let contenidoRuta: string | null = null;
+      let enTransaccion = false;
+      const escribir = async (ext: string, bytes: Uint8Array): Promise<string> => {
+        const ruta = rutaBuzon(t.tenantId, t.clienteId, randomUUID(), ext);
+        escritas.push(ruta);
+        await d.storage.guardar(ruta, bytes);
+        return ruta;
+      };
+      let adjuntos: AdjuntoGuardarBuzon[];
+      try {
+        contenidoRuta = await escribir(EXT_CONTENIDO, bytesTexto);
+        const rutaContenido = contenidoRuta;
+        const porId = new Map<string, AdjuntoGuardarBuzon>();
+        for (const a of guardar) {
+          if (porId.has(a.idSunat)) continue; // id repetido: cuenta el primero
           porId.set(a.idSunat, {
-          idSunat: a.idSunat,
-          nombre: a.nombre,
-          mime: null,
-          tamano: null,
-          sha256: null,
-          ruta: null,
-          omitido: a.motivo,
-        });
-      // En el orden en que llegaron.
-      adjuntos = [...new Set(recibidos.map((a) => a.idSunat))].flatMap(
-        (id) => porId.get(id) ?? [],
-      );
-      enTransaccion = true;
-      await d.db.withTenant(ctx, (tx) =>
-        guardarContenidoBuzon(tx, {
-          clienteId: t.clienteId,
-          mensajeId,
-          contenidoRuta: rutaContenido,
-          contenidoBytes: bytesTexto.byteLength,
-          marcoLeido: recibido.marcaLeido,
-          adjuntos,
-        }),
-      );
-    } catch (e) {
-      // H-023-2-6: la respuesta del COMMIT pudo perderse con el COMMIT hecho. Se borra solo si la BD dice que la fila no
-      // referencia lo escrito; si no se puede consultar, se conserva (un archivo huérfano antes que una fila rota).
-      const borrar =
-        !enTransaccion ||
-        (await d.db
-          .withTenant(ctx, (tx) => leerMensajeBuzon(tx, t.clienteId, mensajeId))
-          .then(
-            (m) => m === null || m.contenidoRuta !== contenidoRuta,
-            () => false,
-          ));
-      if (borrar)
-        await Promise.all(
-          escritas.map((ruta) =>
-            d.storage.eliminar(ruta).catch(() => undefined),
-          ),
+            idSunat: a.idSunat,
+            nombre: a.nombre,
+            mime: a.mime,
+            tamano: a.bytes.byteLength,
+            sha256: sha256(a.bytes),
+            ruta: await escribir(a.ext, a.bytes),
+            omitido: null,
+          });
+        }
+        for (const a of omitidos)
+          if (!porId.has(a.idSunat))
+            porId.set(a.idSunat, {
+            idSunat: a.idSunat,
+            nombre: a.nombre,
+            mime: null,
+            tamano: null,
+            sha256: null,
+            ruta: null,
+            omitido: a.motivo,
+          });
+        // En el orden en que llegaron.
+        adjuntos = [...new Set(recibidos.map((a) => a.idSunat))].flatMap(
+          (id) => porId.get(id) ?? [],
         );
-      // Sin la causa: el detalle de PostgreSQL puede repetir el nombre de un adjunto (D-10).
-      if (esErrorDatosPg(e)) throw new ErrorDatos();
-      throw e;
+        enTransaccion = true;
+        await d.db.withTenant(ctx, (tx) =>
+          guardarContenidoBuzon(tx, {
+            clienteId: t.clienteId,
+            mensajeId,
+            contenidoRuta: rutaContenido,
+            contenidoBytes: bytesTexto.byteLength,
+            marcoLeido: recibido.marcaLeido,
+            adjuntos,
+          }),
+        );
+      } catch (e) {
+        // H-023-2-6: la respuesta del COMMIT pudo perderse con el COMMIT hecho. Se borra solo si la BD dice que la fila no
+        // referencia lo escrito; si no se puede consultar, se conserva (un archivo huérfano antes que una fila rota).
+        const borrar =
+          !enTransaccion ||
+          (await d.db
+            .withTenant(ctx, (tx) => leerMensajeBuzon(tx, t.clienteId, mensajeId))
+            .then(
+              (m) => m === null || m.contenidoRuta !== contenidoRuta,
+              () => false,
+            ));
+        if (borrar)
+          await Promise.all(
+            escritas.map((ruta) =>
+              d.storage.eliminar(ruta).catch(() => undefined),
+            ),
+          );
+        // Sin la causa: el detalle de PostgreSQL puede repetir el nombre de un adjunto (D-10).
+        if (esErrorDatosPg(e)) throw new ErrorDatos();
+        throw e;
+      }
+      // H-023-1-2: lo que quedó en BD tras deduplicar por id.
+      const r: ResultadoAbrirMensaje = {
+        adjuntos: adjuntos.filter((a) => a.ruta !== null).length,
+        omitidos: adjuntos.filter((a) => a.omitido !== null).length,
+        marcoLeido: recibido.marcaLeido,
+      };
+      return r;
+    } finally {
+      await cerrarSesionSol(d.solPortal, cred);
     }
-    // H-023-1-2: lo que quedó en BD tras deduplicar por id.
-    const r: ResultadoAbrirMensaje = {
-      adjuntos: adjuntos.filter((a) => a.ruta !== null).length,
-      omitidos: adjuntos.filter((a) => a.omitido !== null).length,
-      marcoLeido: recibido.marcaLeido,
-    };
-    return r;
   };
 }

@@ -2,7 +2,7 @@
 // sin ella -> `ErrorCredencial` (sin descifrar nada). Se descifra UNA vez con el servicio auditado de 003 (motivo = tipo del
 // trabajo) y el secreto se destruye en cuanto se arma la credencial del puerto. Nada del secreto llega a logs ni errores.
 import { estadoCredenciales, type ContappDb } from "@contapp/db";
-import { ErrorCredencial, type CredencialSol } from "@contapp/sunat";
+import { ErrorCredencial, type CredencialSol, type SolPortal } from "@contapp/sunat";
 import type { ServicioCredenciales } from "../../credenciales/descifrar-credencial.js";
 import { CredencialNoEncontradaError } from "../../credenciales/errores.js";
 import type { TrabajoEnCurso } from "../ejecutor.js";
@@ -48,5 +48,21 @@ export async function descifrarCredencialSol(
     }));
   } finally {
     secreto.destruir();
+  }
+}
+
+/**
+ * 046 (CA-7): cierra la sesión del portal de esta credencial (un «Salir» por trabajo). Se llama en un `finally` con el MISMO objeto
+ * `CredencialSol` de las lecturas. El puerto la declara opcional (el mock no la implementa) y su fallo se traga: no cambia el
+ * resultado de un trabajo bueno ni oculta el error original, y nada del error sale (puede traer el valor tecleado).
+ */
+export async function cerrarSesionSol(
+  portal: Pick<SolPortal, "cerrarSesion">,
+  cred: CredencialSol,
+): Promise<void> {
+  try {
+    await portal.cerrarSesion?.(cred);
+  } catch {
+    // sin rastro: ver arriba
   }
 }
