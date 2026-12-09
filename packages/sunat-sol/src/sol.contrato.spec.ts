@@ -1,40 +1,60 @@
 /**
- * Prueba de contrato MANUAL contra SOL real (spec 045, T7, CA-10). La corre el usuario, en su máquina, con su propio RUC.
- * NUNCA corre en `test`, `test:int` ni en CI (`vitest.config.mts` la excluye y solo la incluye con `--mode contrato`
- * y `SOL_CONTRATO=1`). Instrucciones paso a paso (Windows/PowerShell): `packages/sunat-sol/README.md`.
+ * Prueba de contrato MANUAL contra SOL real (spec 045 T7 CA-10; ampliada en 046 T9, CA-14). La corre el usuario, en su
+ * máquina, con su propio RUC. NUNCA corre en `test`, `test:int` ni en CI (`vitest.config.mts` la excluye y solo la incluye con
+ * `--mode contrato` y `SOL_CONTRATO=1`). Instrucciones paso a paso (Windows/PowerShell): `packages/sunat-sol/README.md`.
  *
  *   SOL_CONTRATO=1 pnpm --filter @contapp/sunat-sol test:contrato      (PowerShell: $env:SOL_CONTRATO="1"; pnpm ...)
  *
- * Variables de entorno de la sesión (nunca de un archivo que esta prueba lea): SOL_CONTRATO_RUC, SOL_CONTRATO_USUARIO,
- * SOL_CONTRATO_CLAVE. Opcional: SOL_CONTRATO_CANAL = `msedge` | `chrome` | `chromium` (navegador instalado en el equipo,
- * útil en Windows sin descargar Chromium de Playwright).
+ * Variables (de la sesión o de `packages/sunat-sol/.env.contrato`, que `vitest.config.mts` carga solo en `--mode contrato`;
+ * git lo ignora y nunca se lee el `.env` general; las de la sesión tienen prioridad): SOL_CONTRATO_RUC, SOL_CONTRATO_USUARIO,
+ * SOL_CONTRATO_CLAVE. Opcionales: SOL_CONTRATO_CANAL = `msedge` | `chrome` | `chromium` (navegador instalado en el equipo,
+ * útil en Windows sin descargar Chromium de Playwright); SOL_CONTRATO_VISIBLE = `0` (headless, solo para comparar: SOL real lo
+ * corta, 045 P-7; por omisión con ventana, como el worker); SOL_CONTRATO_URL_INICIO (solo para probar ESTA prueba contra el SOL
+ * falso: una URL de 127.0.0.1, que `abrirSesionSol` valida).
  *
- * Hace UN solo login (no hay reintentos: una clave mala o un captcha no se repiten), cruza las pantallas intermedias, llega
- * al menú y hace «Salir». No abre el buzón ni toca ninguna pantalla más (la guarda del navegador bloquea las lecturas).
+ * Sin SOL_CONTRATO_BUZON (045): UN solo login (sin reintentos: una clave mala o un captcha no se repiten), cruza las pantallas
+ * intermedias, llega al menú y hace «Salir». No abre el buzón.
  *
- * Imprime solo líneas `[contrato-sol]` con: nombres de pantallas vistas, tiempos por fase y, si falla, la clase del error y su
- * `detalle` literal. Nunca valores (RUC, usuario, clave), URLs, textos de página ni el mensaje crudo de ningún error: los
- * fallos usan mensajes fijos para que vitest tampoco los muestre.
+ * Con SOL_CONTRATO_BUZON (046, `PlaywrightSolPortal` por su puerto público; cada captura = un login y un «Salir»):
+ *  - `listar`: UNA captura completa (sigue los cursores hasta el final). Imprime solo conteos, formas y tiempos.
+ *  - `puerta` (CA-14 b): exige que el mensaje más reciente sea NO leído; dos capturas completas; compara el conjunto de no leídos
+ *    (JSON) y el contador de la carpeta («iguales»/«distintos», con conteos). Abrir un no leído lo marca leído en SOL (RF-126):
+ *    solo con autorización escrita del titular y sobre un no leído que se pueda perder. Nunca abre un mensaje.
+ *  - `leer` (CA-14 c, P-1 b): abre UN mensaje que SOL ya da por leído (el más reciente de ellos). Si no hay ninguno, falla sin
+ *    abrir otro. Un no leído nunca se abre.
  *
- * T11: además una línea `[contrato-sol] diag …` por evento del diagnóstico seguro (`OpcionesSol.diagnostico`): fase, tipo,
+ * Imprime solo líneas `[contrato-sol]` con: nombres de pantallas vistas, conteos, tiempos por fase y, si falla, la clase del
+ * error y su `detalle` literal. Del buzón: filas, páginas, leídos/no leídos, «iguales/distintos», la FORMA del JSON (nombre de
+ * cada campo, su tipo y cuántos valores distintos; nunca el valor) y, de los pedidos que la lista blanca del visor abortó
+ * (T5 dejó pendiente confirmar qué estáticos pide el visor real), host, ruta enmascarada, método y tipo de recurso. Nunca
+ * asuntos, códigos de mensaje, remitentes, fechas, nombres de adjuntos, contenido, RUC, usuario, clave ni URLs; los fallos usan
+ * mensajes fijos para que vitest tampoco muestre nada. Toda línea pasa por un filtro: si contuviera el RUC, el usuario, la clave
+ * o algo leído del buzón (asunto, código, remitente, adjunto), no se imprime.
+ *
+ * T11 (045): además una línea `[contrato-sol] diag …` por evento del diagnóstico seguro (`OpcionesSol.diagnostico`): fase, tipo,
  * host de SUNAT (o «externo»), ruta enmascarada, nombres de parámetros (sin valores), método, recurso, estado HTTP, token
- * `net::ERR_*`, motivo de la guarda, clase del error y rama de la traducción. Una ruta con 5+ dígitos seguidos se imprime
- * `*`, y una línea que contuviera el RUC, el usuario o la clave no se imprime.
+ * `net::ERR_*`, motivo de la guarda, clase del error y rama de la traducción. Una ruta con 5+ dígitos seguidos se imprime `*`.
+ * En el buzón se imprimen así solo los errores, las fallas de la barrera y los inventarios; los pedidos abortados y los fallos
+ * de red se agrupan en `buzon abortado …`.
  *
  * Si una intermedia no se pudo resolver o la pantalla no se reconoce, `diag … tipo=inventario` por frame (principal, iframe
  * conocido por su id —`ifrVCE`— u «otro»; host, ¿modal visible?, cuántos clicables) y una línea por clicable (etiqueta,
  * rol, visible, habilitado, cubierto) cuyo texto, `aria-label` y `value` solo se nombran si son un rótulo de
  * `ROTULOS_INVENTARIO`; si no, `otro(len=N)`.
  */
-import { ErrorSunat } from "@contapp/sunat";
-import { chromium, type Browser } from "playwright";
+import { ErrorSunat, type CredencialSol, type MetadatosMensajeSol } from "@contapp/sunat";
+import { chromium, type Browser, type BrowserContext, type Response } from "playwright";
 import { afterAll, describe, expect, it } from "vitest";
 import { PoolNavegador } from "./navegador.js";
-import type { ElementoInventario, EventoDiagnosticoSol, TextoSeguro } from "./diagnostico.js";
+import { enmascararSegmento, type ElementoInventario, type EventoDiagnosticoSol, type TextoSeguro } from "./diagnostico.js";
 import { abrirSesionSol, type SesionSol } from "./sesion.js";
+import { PARAMETROS_VISOR, RUTAS_VISOR } from "./selectores.js";
 import { MS_POR_PASO_SOL, MS_TOTAL_SOL } from "./sol-auth.playwright.js";
+import { MAX_PAGINAS_PORTAL_SOL, MS_TOTAL_CAPTURA_SOL, PlaywrightSolPortal } from "./sol-portal.playwright.js";
 
 const activa = process.env["SOL_CONTRATO"] === "1";
+/** SOL_CONTRATO_BUZON presente: corre la prueba del buzón (046) en lugar de la de solo login (045). */
+const hayBuzon = (process.env["SOL_CONTRATO_BUZON"] ?? "") !== "";
 
 /** Canales de navegador permitidos (lista cerrada: el valor de la variable nunca se pasa tal cual ni se imprime). */
 const CANALES = ["msedge", "chrome", "chromium"] as const;
@@ -51,6 +71,10 @@ const DETALLES_CONOCIDOS = [
   "red",
   "retorno_oauth",
   "navegador",
+  // 046
+  "formato",
+  "no_leido",
+  "perfil_insuficiente",
 ] as const;
 
 /** Presupuesto del login (P-6) + «Salir» + lanzar el navegador. */
@@ -164,6 +188,367 @@ function emitirSinSecretos(linea: string, secretos: readonly string[]): void {
   emitir(linea);
 }
 
+// ── 046 · Buzón: observación del tráfico, formas y captura ───────────────────────────────────────────────────────────
+
+const MODOS_BUZON = ["listar", "puerta", "leer"] as const;
+type ModoBuzon = (typeof MODOS_BUZON)[number];
+
+/** Tope de llamadas a `listarMensajes` por captura (200 mensajes cada una: 20 000 mensajes, mucho más que cualquier buzón). */
+const MAX_LLAMADAS_CAPTURA = 100;
+/** Topes de `obtenerMensaje` (los de 023: adjunto 20 MiB, mensaje 50 MiB). */
+const TOPES_LECTURA = { maxBytesAdjunto: 20 * 1024 * 1024, maxBytesMensaje: 50 * 1024 * 1024 } as const;
+/** Una captura completa de un buzón grande (muchas páginas, con las esperas del visor) y su login. */
+const TIMEOUT_BUZON_MS = 20 * 60_000;
+/** `ajax/listarCarpetas` (contador de no leídos por carpeta). */
+const RUTA_CARPETAS = "/ol-ti-itvisornoti/visor/ajax/listarCarpetas";
+/** Tope de cuerpo JSON que se analiza para la forma (el portal rechaza más de 2 MB). */
+const MAX_BYTES_FORMA = 2_000_000;
+const MAX_CAMPOS_FORMA = 80;
+const MAX_DISTINTOS = 50;
+
+/** Un fallo de las comprobaciones de esta prueba: mensaje fijo, sin valores. */
+class FalloContrato extends Error {}
+
+const modoDelEntorno = (): ModoBuzon | null => {
+  const v = leer("SOL_CONTRATO_BUZON");
+  if (v === "") return null;
+  const modo = MODOS_BUZON.find((m) => m === v);
+  if (modo === undefined) throw new FalloContrato("SOL_CONTRATO_BUZON no válido: use listar, puerta o leer");
+  return modo;
+};
+
+/** Franja horaria de Lima de la corrida (la hora entera, nunca la fecha): para comparar «de día» y «de madrugada» (CA-14 a). */
+function franjaLima(): string {
+  const hora = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Lima", hour: "2-digit", hour12: false }).format(new Date())) % 24;
+  return `hora_lima=${String(hora).padStart(2, "0")} franja=${hora < 6 ? "madrugada_00-06" : "dia"}`;
+}
+
+/** Nombre de una clave del JSON apto para imprimir: el mismo enmascarado de rutas del diagnóstico (3+ dígitos, > 16, signos → `*`). */
+const claveSegura = (k: string): string => enmascararSegmento(k);
+
+const tipoDe = (v: unknown): string => (v === null ? "null" : Array.isArray(v) ? "array" : typeof v);
+
+interface CampoForma {
+  tipos: Set<string>;
+  presente: number;
+  /** Valores distintos vistos (solo se cuentan; nunca se imprimen), con tope. */
+  distintos: Set<string>;
+}
+type MapaForma = Map<string, CampoForma>;
+
+/** Acumula la forma de `v` (ruta → tipos, presencia y cuántos valores distintos), con topes de profundidad, ancho y campos. */
+function acumularForma(v: unknown, ruta: string, prof: number, mapa: MapaForma): void {
+  let campo = mapa.get(ruta);
+  if (campo === undefined) {
+    if (mapa.size >= MAX_CAMPOS_FORMA) return;
+    campo = { tipos: new Set(), presente: 0, distintos: new Set() };
+    mapa.set(ruta, campo);
+  }
+  campo.tipos.add(tipoDe(v));
+  campo.presente++;
+  if ((typeof v === "string" || typeof v === "number" || typeof v === "boolean") && campo.distintos.size < MAX_DISTINTOS) {
+    campo.distintos.add(`${typeof v}:${String(v)}`);
+  }
+  if (prof >= 4) return;
+  if (Array.isArray(v)) {
+    for (const x of v.slice(0, 500)) acumularForma(x, `${ruta}[]`, prof + 1, mapa);
+    return;
+  }
+  if (typeof v === "object" && v !== null) {
+    for (const k of Object.keys(v).slice(0, 40)) acumularForma((v as Record<string, unknown>)[k], `${ruta}.${claveSegura(k)}`, prof + 1, mapa);
+  }
+}
+
+function lineasForma(nombre: string, mapa: MapaForma, respuestas: number): string[] {
+  if (mapa.size === 0) return [`forma ${nombre} sin respuestas analizadas`];
+  const lineas = [`forma ${nombre} respuestas=${respuestas}`];
+  for (const [ruta, c] of mapa) {
+    const distintos = c.distintos.size >= MAX_DISTINTOS ? `${MAX_DISTINTOS}+` : String(c.distintos.size);
+    lineas.push(`forma ${nombre} campo=${ruta} tipo=${[...c.tipos].sort().join("|")} presente=${c.presente}` + (c.distintos.size > 0 ? ` distintos=${distintos}` : ""));
+  }
+  return lineas;
+}
+
+/** Contadores de no leídos de una respuesta de `listarCarpetas`: los números cuya clave dice «no leído», en orden de aparición. */
+function contadoresCarpeta(v: unknown): number[] {
+  const salida: number[] = [];
+  const visitar = (x: unknown, prof: number): void => {
+    if (prof > 5 || salida.length >= 20) return;
+    if (Array.isArray(x)) {
+      for (const y of x.slice(0, 50)) visitar(y, prof + 1);
+      return;
+    }
+    if (typeof x !== "object" || x === null) return;
+    for (const [k, y] of Object.entries(x)) {
+      const numero = typeof y === "number" ? y : typeof y === "string" && /^\d{1,7}$/.test(y) ? Number(y) : null;
+      if (numero !== null && Number.isFinite(numero) && /no.?le[ií]d/i.test(k)) salida.push(numero);
+      else visitar(y, prof + 1);
+    }
+  };
+  visitar(v, 0);
+  return salida;
+}
+
+type NombreLectura = "detalle" | "contenido" | "archivo" | "otras";
+interface Bandeja {
+  paginas: number;
+  filas: number;
+  totalRegistros: number | null;
+  totalPaginas: number | null;
+}
+/** Lo observado en la red durante UNA captura (una sesión). */
+interface Observado {
+  listados: number;
+  bandejas: Map<string, Bandeja>;
+  carpetas: number[][];
+  carpetasSinContador: number;
+  sinCuerpo: number;
+  /** Respuestas (no abortadas) de lectura de un mensaje: el visor las pide solo tras cada listado y la guarda las aborta. */
+  lecturas: Record<NombreLectura, number>;
+}
+const observadoNuevo = (): Observado => ({
+  listados: 0,
+  bandejas: new Map(),
+  carpetas: [],
+  carpetasSinContador: 0,
+  sinCuerpo: 0,
+  lecturas: { detalle: 0, contenido: 0, archivo: 0, otras: 0 },
+});
+
+/**
+ * Mira las respuestas del contexto (nunca pide nada ni toca la página): arma la forma del JSON de `listNotiMenPag` y
+ * `ajax/listarCarpetas`, cuenta páginas y filas por bandeja y detecta lecturas de un mensaje. Solo guarda conteos y formas.
+ */
+class Observador {
+  readonly capturas: Observado[] = [];
+  readonly formaListado: MapaForma = new Map();
+  readonly formaCarpetas: MapaForma = new Map();
+  respuestasListado = 0;
+  respuestasCarpetas = 0;
+  private readonly pendientes = new Set<Promise<void>>();
+
+  /** Las respuestas siguientes cuentan en una captura nueva (otra sesión). */
+  nuevaCaptura(): Observado {
+    const o = observadoNuevo();
+    this.capturas.push(o);
+    return o;
+  }
+
+  get actual(): Observado {
+    return this.capturas[this.capturas.length - 1] ?? this.nuevaCaptura();
+  }
+
+  observar(ctx: BrowserContext): void {
+    ctx.on("response", (r) => this.alResponder(r, this.actual));
+  }
+
+  /** Espera las lecturas de cuerpo en curso (sin lanzar). */
+  async vaciar(): Promise<void> {
+    while (this.pendientes.size > 0) await Promise.allSettled([...this.pendientes]);
+  }
+
+  private alResponder(r: Response, o: Observado): void {
+    let url: URL;
+    try {
+      url = new URL(r.url());
+    } catch {
+      return;
+    }
+    const ruta = url.pathname;
+    if (ruta === RUTAS_VISOR.listado || ruta === RUTA_CARPETAS) {
+      const trabajo = this.leerJson(r, o, ruta, url);
+      this.pendientes.add(trabajo);
+      void trabajo.finally(() => this.pendientes.delete(trabajo));
+      return;
+    }
+    const baja = ruta.toLowerCase();
+    if (ruta === RUTAS_VISOR.detalle) o.lecturas.detalle++;
+    else if (ruta === RUTAS_VISOR.archivo) o.lecturas.archivo++;
+    else if (baja.startsWith("/cl-ti-iagenerador/")) o.lecturas.contenido++;
+    else if (RUTAS_VISOR.ambitos.some((a) => baja.includes(a)) && !(RUTAS_VISOR.permitidas as readonly string[]).includes(ruta)) o.lecturas.otras++;
+  }
+
+  private async leerJson(r: Response, o: Observado, ruta: string, url: URL): Promise<void> {
+    let json: unknown;
+    try {
+      const texto = await r.text();
+      if (texto.length > MAX_BYTES_FORMA) throw new Error("grande");
+      json = JSON.parse(texto);
+    } catch {
+      o.sinCuerpo++;
+      return;
+    }
+    if (ruta === RUTA_CARPETAS) {
+      this.respuestasCarpetas++;
+      acumularForma(json, "$", 0, this.formaCarpetas);
+      const contadores = contadoresCarpeta(json);
+      if (contadores.length === 0) o.carpetasSinContador++;
+      else o.carpetas.push(contadores);
+      return;
+    }
+    this.respuestasListado++;
+    o.listados++;
+    acumularForma(json, "$", 0, this.formaListado);
+    const tipo = url.searchParams.get(PARAMETROS_VISOR.tipo);
+    const bandeja = tipo === "1" || tipo === "2" ? tipo : "?";
+    const b = o.bandejas.get(bandeja) ?? { paginas: 0, filas: 0, totalRegistros: null, totalPaginas: null };
+    const raiz = typeof json === "object" && json !== null ? (json as Record<string, unknown>) : {};
+    const lista = raiz["listaMensajes"];
+    b.paginas++;
+    b.filas += Array.isArray(lista) ? lista.length : 0;
+    const entero = (x: unknown): number | null => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? x : null);
+    b.totalRegistros = entero(raiz["totalRegistros"]) ?? b.totalRegistros;
+    b.totalPaginas = entero(raiz["totalPaginas"]) ?? b.totalPaginas;
+    o.bandejas.set(bandeja, b);
+  }
+}
+
+/**
+ * Diagnóstico del buzón: los errores traducidos, las fallas de la barrera y los inventarios salen enseguida (como en el
+ * contrato de 045); los pedidos abortados por las guardas y los fallos de red se agrupan por forma (host, ruta enmascarada,
+ * método, recurso): ahí se ve qué estáticos del visor real aborta la lista blanca. El resto solo se cuenta por tipo.
+ */
+class DiagnosticoBuzon {
+  private readonly porTipo = new Map<string, number>();
+  private readonly agrupados = new Map<string, { linea: string; n: number }>();
+  private sinAgrupar = 0;
+
+  constructor(private readonly emitirLinea: (linea: string) => void) {}
+
+  alEvento = (ev: EventoDiagnosticoSol): void => {
+    this.porTipo.set(ev.tipo, (this.porTipo.get(ev.tipo) ?? 0) + 1);
+    if (ev.tipo === "abortado_guarda" || ev.tipo === "fallo_pedido") {
+      const campos: [string, string | number | undefined][] = [
+        ["tipo", ev.tipo],
+        ["motivo", ev.motivo],
+        ["barrera", ev.barrera],
+        ["host", ev.host],
+        ["ruta", ev.ruta === undefined ? undefined : rutaImprimible(ev.ruta)],
+        ["params", ev.parametros === undefined ? undefined : ev.parametros.join(",")],
+        ["metodo", ev.metodo],
+        ["recurso", ev.recurso],
+        ["red", ev.codigoRed],
+      ];
+      const linea = campos
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => `${k}=${String(v)}`)
+        .join(" ");
+      const previo = this.agrupados.get(linea);
+      if (previo !== undefined) previo.n++;
+      else if (this.agrupados.size < 60) this.agrupados.set(linea, { linea, n: 1 });
+      else this.sinAgrupar++;
+      return;
+    }
+    if (ev.tipo === "error_traducido" || ev.tipo === "fallo_barrera" || ev.tipo === "inventario") {
+      for (const l of lineasDiagnostico(ev)) this.emitirLinea(l);
+    }
+  };
+
+  resumen(): string[] {
+    const tipos = [...this.porTipo].map(([t, n]) => `${t}=${n}`).join(" ");
+    const lineas = [`buzon eventos_diagnostico ${tipos === "" ? "ninguno" : tipos}`];
+    for (const { linea, n } of this.agrupados.values()) lineas.push(`buzon abortado n=${n} ${linea}`);
+    if (this.sinAgrupar > 0) lineas.push(`buzon abortado otros=${this.sinAgrupar} (sobre el tope de formas distintas)`);
+    if (this.agrupados.size === 0) lineas.push("buzon abortado ninguno");
+    return lineas;
+  }
+}
+
+interface Captura {
+  mensajes: MetadatosMensajeSol[];
+  /** Se siguieron los cursores hasta `siguiente = null`. */
+  completa: boolean;
+  msLlamadas: number[];
+  msTotal: number;
+}
+
+/**
+ * Sigue los cursores de `listarMensajes` (200 por llamada) hasta el final o hasta `parar(mensajes)`. No cierra la sesión (lo
+ * hace quien llama, con `cerrarSesion`). Un error del portal sube tal cual (quien llama lo describe sin valores).
+ */
+async function capturar(
+  portal: PlaywrightSolPortal,
+  cred: CredencialSol,
+  alRecibir: (m: MetadatosMensajeSol[]) => void,
+  parar: (m: MetadatosMensajeSol[]) => boolean = () => false,
+): Promise<Captura> {
+  const t0 = performance.now();
+  const mensajes: MetadatosMensajeSol[] = [];
+  const msLlamadas: number[] = [];
+  let cursor: string | null = null;
+  let completa = false;
+  for (let i = 0; i < MAX_LLAMADAS_CAPTURA; i++) {
+    const t = performance.now();
+    const pagina = await portal.listarMensajes(cred, { cursor, limite: 200 });
+    msLlamadas.push(Math.round(performance.now() - t));
+    alRecibir(pagina.mensajes);
+    mensajes.push(...pagina.mensajes);
+    cursor = pagina.siguiente;
+    if (cursor === null) {
+      completa = true;
+      break;
+    }
+    if (parar(mensajes)) break;
+  }
+  return { mensajes, completa, msLlamadas, msTotal: Math.round(performance.now() - t0) };
+}
+
+const nuevaCredencial = (): CredencialSol => ({ ruc: leer("SOL_CONTRATO_RUC"), usuarioSol: leer("SOL_CONTRATO_USUARIO"), claveSol: leer("SOL_CONTRATO_CLAVE") });
+
+/** Corre `fn` y hace «Salir» siempre; devuelve cuánto tardó el cierre. */
+async function conSesion<T>(portal: PlaywrightSolPortal, cred: CredencialSol, fn: () => Promise<T>): Promise<{ valor: T; msCierre: number }> {
+  let valor: T;
+  let msCierre = 0;
+  try {
+    valor = await fn();
+  } finally {
+    // `cerrarSesion` no lanza; si `fn` falló, el error de `fn` es el que sube.
+    const t = performance.now();
+    await portal.cerrarSesion(cred);
+    msCierre = Math.round(performance.now() - t);
+  }
+  return { valor, msCierre };
+}
+
+const mismosNumeros = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
+
+/** Líneas de resumen de una captura: solo conteos, «si/no» y tiempos. */
+function lineasCaptura(n: number, c: Captura, o: Observado, msCierre: number): string[] {
+  const idsUnicos = new Set(c.mensajes.map((m) => m.idSunat));
+  const leidos = c.mensajes.filter((m) => m.leidoEnSunat).length;
+  const fechasIso = c.mensajes.filter((m) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(m.fecha)).length;
+  const descendente = c.mensajes.every((m, i) => i === 0 || (c.mensajes[i - 1] as MetadatosMensajeSol).fecha >= m.fecha || !/^\d{4}-/.test(m.fecha));
+  const lineas = [
+    `captura ${n} llamadas=${c.msLlamadas.length} mensajes=${c.mensajes.length} leidos=${leidos} no_leidos=${c.mensajes.length - leidos} ` +
+      `sin_duplicados=${idsUnicos.size === c.mensajes.length ? "si" : "no"} fechas_iso=${fechasIso}/${c.mensajes.length} ` +
+      `orden_descendente=${descendente ? "si" : "no"} completa=${c.completa ? "si" : "no"}`,
+    `captura ${n} tiempos_ms llamadas=[${c.msLlamadas.join(",")}] total=${c.msTotal} salir=${msCierre}`,
+  ];
+  const bandejas = [...o.bandejas].sort(([a], [b]) => a.localeCompare(b));
+  const totalDeclarado = bandejas.reduce((s, [, b]) => s + (b.totalRegistros ?? 0), 0);
+  lineas.push(`captura ${n} visor listados=${o.listados} sin_cuerpo=${o.sinCuerpo} bandejas=${bandejas.length}`);
+  for (const [nombre, b] of bandejas) {
+    lineas.push(`captura ${n} bandeja=${nombre} paginas_pedidas=${b.paginas} filas_vistas=${b.filas} total_registros=${b.totalRegistros ?? "-"} total_paginas=${b.totalPaginas ?? "-"}`);
+  }
+  lineas.push(`captura ${n} mensajes_vs_total_declarado=${c.mensajes.length}/${totalDeclarado} coherente=${c.mensajes.length === totalDeclarado ? "si" : "no"}`);
+  const ultima = o.carpetas[o.carpetas.length - 1];
+  lineas.push(
+    `captura ${n} carpetas respuestas=${o.carpetas.length + o.carpetasSinContador} sin_contador=${o.carpetasSinContador} ` +
+      `no_leidos_ultima=${ultima === undefined ? "no_visto" : `[${ultima.join(",")}]`}`,
+  );
+  lineas.push(`captura ${n} lecturas_del_visor detalle=${o.lecturas.detalle} contenido=${o.lecturas.contenido} archivo=${o.lecturas.archivo} otras_del_ambito=${o.lecturas.otras}`);
+  return lineas;
+}
+
+/** Una captura en la que el visor no leyó nada (listar y puerta): si alguna lectura llegó a la red, la guarda no la frenó. */
+function exigirSinLecturas(o: Observado, n: number): void {
+  const l = o.lecturas;
+  if (l.detalle + l.contenido + l.archivo + l.otras > 0) {
+    emitir(`ALERTA captura ${n}: el visor leyó un mensaje (la guarda no abortó la lectura): NO use la puerta ni abra producción`);
+    throw new FalloContrato("el visor pidió el detalle de un mensaje: ver la línea ALERTA y lecturas_del_visor");
+  }
+}
+
 describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
   let pool: PoolNavegador | null = null;
 
@@ -171,7 +556,7 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
     await pool?.cerrar();
   });
 
-  it(
+  it.skipIf(hayBuzon)(
     "login, pantallas intermedias, menú y salida",
     async () => {
       // Sin valores en los mensajes: solo los nombres de las variables que faltan.
@@ -222,5 +607,171 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
       expect(vistas[vistas.length - 1], "la última pantalla vista es el menú").toBe("menu");
     },
     TIMEOUT_MS,
+  );
+
+  it.skipIf(!hayBuzon)(
+    "buzón (SOL_CONTRATO_BUZON): listar, puerta o leer",
+    async () => {
+      const faltan = ["SOL_CONTRATO_RUC", "SOL_CONTRATO_USUARIO", "SOL_CONTRATO_CLAVE"].filter((n) => leer(n) === "");
+      expect(faltan, `faltan variables de entorno: ${faltan.join(", ")}`).toEqual([]);
+      const modo = modoDelEntorno();
+      if (modo === null) throw new FalloContrato("SOL_CONTRATO_BUZON no válido: use listar, puerta o leer");
+      const canal = canalDelEntorno();
+      const urlInicio = leer("SOL_CONTRATO_URL_INICIO");
+      const visible = leer("SOL_CONTRATO_VISIBLE") !== "0";
+
+      // Todo lo que se imprime pasa por el filtro anti-canarios: las credenciales y, en cuanto se leen, los asuntos, códigos,
+      // remitentes y nombres de adjuntos del buzón (si una línea los contuviera, no sale).
+      const secretos = [leer("SOL_CONTRATO_RUC"), leer("SOL_CONTRATO_USUARIO"), leer("SOL_CONTRATO_CLAVE")];
+      const linea = (l: string): void => emitirSinSecretos(l, secretos);
+      const registrar = (ms: readonly MetadatosMensajeSol[]): void => {
+        for (const m of ms) {
+          for (const v of [m.idSunat, m.asunto, m.remitente, ...m.adjuntos.map((a) => a.nombre)]) {
+            if (v.length >= 5 && !secretos.includes(v)) secretos.push(v);
+          }
+        }
+      };
+
+      const observador = new Observador();
+      const diag = new DiagnosticoBuzon(linea);
+      const lanzar = async (): Promise<Browser> => {
+        const b = await chromium.launch({ headless: !visible, ...(canal === null ? {} : { channel: canal }) });
+        // Cada contexto que abre el pool se observa (solo lectura de lo que ya viaja por la red).
+        const crear = b.newContext.bind(b);
+        b.newContext = (async (...args: Parameters<Browser["newContext"]>) => {
+          const ctx = await crear(...args);
+          observador.observar(ctx);
+          return ctx;
+        }) as Browser["newContext"];
+        return b;
+      };
+      pool = new PoolNavegador({ maxContextos: 1, reciclarCada: 1, lanzar });
+      const portal = new PlaywrightSolPortal(pool, {
+        msPorPaso: MS_POR_PASO_SOL,
+        msTotal: MS_TOTAL_SOL,
+        diagnostico: diag.alEvento,
+        ...(urlInicio === "" ? {} : { urlInicio }),
+      });
+      emitir(
+        `canal=${canal ?? "chromium-playwright"} visible=${visible} modo=${modo} ${franjaLima()} msPorPaso=${MS_POR_PASO_SOL} msTotal=${MS_TOTAL_SOL} ` +
+          `msTotalCaptura=${MS_TOTAL_CAPTURA_SOL} maxPaginasPortal=${MAX_PAGINAS_PORTAL_SOL}`,
+      );
+
+      /** Una captura completa en una sesión nueva (un login y un «Salir»): sus líneas y que el visor no leyó nada. */
+      const capturaCompleta = async (n: number): Promise<Captura> => {
+        const o = observador.nuevaCaptura();
+        const cred = nuevaCredencial();
+        const { valor: c, msCierre } = await conSesion(portal, cred, () => capturar(portal, cred, registrar));
+        await observador.vaciar();
+        for (const l of lineasCaptura(n, c, o, msCierre)) linea(l);
+        exigirSinLecturas(o, n);
+        if (!c.completa) throw new FalloContrato("la captura no llegó al final (tope de llamadas): ver completa=no");
+        return c;
+      };
+
+      const t0 = performance.now();
+      try {
+        if (modo === "listar") {
+          await capturaCompleta(1);
+          emitir("resultado: OK (listar: captura completa sin leer ningún mensaje)");
+        } else if (modo === "puerta") {
+          const c1 = await capturaCompleta(1);
+          const primero = c1.mensajes[0];
+          // Requisito: el más reciente es un no leído; si no, esta prueba no prueba nada (abrirlo lo marcaría).
+          const primeroNoLeido = primero !== undefined && !primero.leidoEnSunat;
+          emitir(`puerta primero_es_no_leido=${primeroNoLeido ? "si" : "no"} mensajes=${c1.mensajes.length}`);
+          if (!primeroNoLeido) throw new FalloContrato("puerta: el mensaje más reciente debe estar no leído; no se hizo la segunda captura");
+          const c2 = await capturaCompleta(2);
+          const [o1, o2] = observador.capturas as [Observado, Observado];
+
+          const noLeidos = (c: Captura): Set<string> => new Set(c.mensajes.filter((m) => !m.leidoEnSunat).map((m) => m.idSunat));
+          const n1 = noLeidos(c1);
+          const n2 = noLeidos(c2);
+          const perdidos = [...n1].filter((id) => !n2.has(id)).length;
+          const nuevos = [...n2].filter((id) => !n1.has(id)).length;
+          const sigue = primero !== undefined && n2.has(primero.idSunat);
+          const conjuntoIgual = perdidos === 0 && nuevos === 0;
+          linea(`puerta conjunto_no_leidos=${conjuntoIgual ? "iguales" : "distintos"} captura1=${n1.size} captura2=${n2.size} perdidos=${perdidos} nuevos=${nuevos} primero_sigue_no_leido=${sigue ? "si" : "no"}`);
+
+          const k1 = o1.carpetas[o1.carpetas.length - 1];
+          const k2 = o2.carpetas[o2.carpetas.length - 1];
+          const contadorVisto = k1 !== undefined && k2 !== undefined;
+          const contadorIgual = contadorVisto && mismosNumeros(k1, k2);
+          linea(
+            `puerta contador_carpeta=${contadorVisto ? (contadorIgual ? "iguales" : "distintos") : "no_visto"} ` +
+              `captura1=${k1 === undefined ? "-" : `[${k1.join(",")}]`} captura2=${k2 === undefined ? "-" : `[${k2.join(",")}]`}`,
+          );
+          const favorable = conjuntoIgual && sigue && contadorIgual;
+          emitir(`PUERTA ${favorable ? "FAVORABLE" : contadorVisto ? "NO FAVORABLE" : "INCONCLUSA (no se vio el contador de la carpeta)"}`);
+          emitir(
+            favorable
+              ? "Ahora, SIN abrirlo, confirme en SOL que el mensaje sigue no leído y anótelo en resultados.md."
+              : "No abra producción (SOL_PUERTA_BUZON) con este resultado; confirme en SOL, SIN abrirlo, el estado del mensaje y avise.",
+          );
+          if (!favorable) throw new FalloContrato("puerta: el conjunto de no leídos o el contador cambió, o no se vio: ver las líneas puerta …");
+          emitir("resultado: OK (puerta: dos capturas completas, mismo conjunto de no leídos y mismo contador)");
+        } else {
+          const o = observador.nuevaCaptura();
+          const cred = nuevaCredencial();
+          let adjuntosConBytes = 0;
+          const { valor: r, msCierre } = await conSesion(portal, cred, async () => {
+            // Lista solo hasta encontrar un mensaje que SOL ya da por leído (en esta misma sesión: P-1).
+            const c = await capturar(portal, cred, registrar, (ms) => ms.some((m) => m.leidoEnSunat));
+            const leido = c.mensajes.find((m) => m.leidoEnSunat);
+            if (leido === undefined) return { c, msObtener: 0, mensaje: null };
+            exigirSinLecturas(o, 1); // antes de abrir nada: el listado no debe haber leído
+            const t = performance.now();
+            const mensaje = await portal.obtenerMensaje(cred, leido.idSunat, TOPES_LECTURA);
+            return { c, msObtener: Math.round(performance.now() - t), mensaje };
+          });
+          await observador.vaciar();
+          linea(
+            `leer listado_hasta_leido llamadas=${r.c.msLlamadas.length} mensajes=${r.c.mensajes.length} ` +
+              `leidos=${r.c.mensajes.filter((m) => m.leidoEnSunat).length} completa=${r.c.completa ? "si" : "no"}`,
+          );
+          if (r.mensaje === null) {
+            emitir("leer: no hay ningún mensaje leído en el buzón: no se abrió ninguno (un no leído nunca se abre)");
+            throw new FalloContrato("leer: no hay un mensaje leído para abrir; no se abrió otro");
+          }
+          const m = r.mensaje;
+          const conBytes = m.adjuntos.filter((a) => "bytes" in a);
+          adjuntosConBytes = conBytes.length;
+          const bytes = conBytes.reduce((s, a) => s + ("bytes" in a ? a.bytes.byteLength : 0), 0);
+          linea(
+            `leer mensaje formato=${m.contenido.formato} cuerpo_chars=${m.contenido.cuerpo.length} adjuntos=${m.adjuntos.length} ` +
+              `con_bytes=${conBytes.length} omitidos=${m.adjuntos.length - conBytes.length} bytes_total=${bytes} marcaLeido=${String(m.marcaLeido)}`,
+          );
+          linea(`leer tiempos_ms obtener=${r.msObtener} listar=${r.c.msTotal} salir=${msCierre}`);
+          const l = o.lecturas;
+          const esperado = l.detalle === 1 && l.contenido === 1 && l.archivo === adjuntosConBytes && l.otras === 0;
+          linea(`leer lecturas_del_visor detalle=${l.detalle} contenido=${l.contenido} archivo=${l.archivo} otras_del_ambito=${l.otras} esperado=${esperado ? "si" : "no"}`);
+          if (l.detalle > 1 || l.contenido > 1 || l.archivo > adjuntosConBytes || l.otras > 0) {
+            emitir("ALERTA: se leyó más de lo autorizado (un mensaje, una vez)");
+            throw new FalloContrato("leer: el visor leyó más de lo autorizado: ver lecturas_del_visor");
+          }
+          if (m.marcaLeido) throw new FalloContrato("leer: marcaLeido debía ser false");
+          emitir("resultado: OK (leer: un mensaje ya leído, una sola lectura)");
+        }
+      } catch (e) {
+        if (e instanceof FalloContrato) throw e;
+        const { clase, detalle } = describirError(e);
+        emitir(`FALLO en buzón (${modo}) tras ${ms(t0)}: clase=${clase} detalle=${detalle}`);
+        if (clase === "ErrorCredencial" || detalle === "captcha") {
+          emitir("NO reintentar: puede bloquear la clave SOL o activar más desafíos. Revise la clave o espere.");
+        }
+        throw new Error("la prueba del buzón falló: ver la línea [contrato-sol] FALLO (clase y detalle)");
+      } finally {
+        // Formas y pedidos abortados: también si falló (es cuando más sirven).
+        await observador.vaciar();
+        for (const l of [
+          ...lineasForma("listNotiMenPag", observador.formaListado, observador.respuestasListado),
+          ...lineasForma("listarCarpetas", observador.formaCarpetas, observador.respuestasCarpetas),
+          ...diag.resumen(),
+        ]) {
+          linea(l);
+        }
+      }
+    },
+    TIMEOUT_BUZON_MS,
   );
 });

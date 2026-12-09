@@ -1,6 +1,6 @@
 # @contapp/sunat-sol
 
-Navegador controlado (Playwright) para entrar a SOL: login, pantallas intermedias y salida segura (spec 045). Es el único paquete que depende de Playwright y solo lo importa `apps/worker`.
+Navegador controlado (Playwright) para entrar a SOL: login, pantallas intermedias y salida segura (spec 045) y lectura del buzón electrónico (`PlaywrightSolPortal`, spec 046). Es el único paquete que depende de Playwright y solo lo importa `apps/worker`.
 
 ## Pruebas
 
@@ -8,13 +8,18 @@ Navegador controlado (Playwright) para entrar a SOL: login, pantallas intermedia
 |---|---|---|
 | `pnpm --filter @contapp/sunat-sol test` | `*.spec.ts` (unitarias y contra el SOL falso local, con Chromium real) | No |
 | `pnpm --filter @contapp/sunat-sol test:int` | `*.int.spec.ts` | No |
-| `pnpm --filter @contapp/sunat-sol test:contrato` | `src/sol.contrato.spec.ts`, solo con `SOL_CONTRATO=1` | **Sí** |
+| `pnpm --filter @contapp/sunat-sol test:contrato` | `src/sol.contrato.spec.ts`, solo con `SOL_CONTRATO=1` (login; con `SOL_CONTRATO_BUZON`, el buzón) | **Sí** |
 
 La prueba de contrato nunca corre en `test`, `test:int` ni en CI. Sin `SOL_CONTRATO=1` se omite y termina en verde sin hacer nada.
 
 ## Prueba de contrato contra SOL real (la corre el usuario)
 
-Hace **un solo** login con tu RUC, usuario y clave SOL, cruza las pantallas intermedias que aparezcan (método de autenticación, datos de contacto, avisos), llega al menú y hace «Salir». No abre el buzón ni lee mensajes. Imprime solo líneas `[contrato-sol]` con los nombres de las pantallas vistas, los tiempos por fase y, si falla, la clase del error y su `detalle`; nunca valores, URLs ni textos de página.
+Tiene dos formas, según `SOL_CONTRATO_BUZON`:
+
+- **Sin esa variable (045)**: **un solo** login con tu RUC, usuario y clave SOL, cruza las pantallas intermedias que aparezcan (método de autenticación, datos de contacto, avisos), llega al menú y hace «Salir». No abre el buzón.
+- **Con `SOL_CONTRATO_BUZON=listar|puerta|leer` (046)**: usa `PlaywrightSolPortal` por su puerto público (cada captura es un login y un «Salir»). Ver «Buzón» más abajo.
+
+En ambos casos imprime solo líneas `[contrato-sol]`: nombres de pantallas, conteos, formas, tiempos y, si falla, la clase del error y su `detalle`; nunca valores (RUC, usuario, clave), URLs, textos de página, asuntos, códigos de mensaje, remitentes, fechas ni contenido.
 
 ### En Windows (PowerShell), desde la raíz del repo
 
@@ -25,30 +30,66 @@ pnpm --filter "@contapp/sunat-sol..." build
 
 # 2. Navegador: o el Chromium de Playwright...
 pnpm --filter @contapp/sunat-sol exec playwright install chromium
-#    ...o el Edge que ya trae Windows (no descarga nada): usa SOL_CONTRATO_CANAL="msedge" en el paso 3.
+#    ...o el Edge que ya trae Windows (no descarga nada): usa SOL_CONTRATO_CANAL=msedge en el paso 3.
 
-# 3. Datos de acceso: crea a mano packages/sunat-sol/.env.contrato (git lo ignora; no lo compartas)
+# 3. Datos de acceso: crea a mano packages\sunat-sol\.env.contrato (git lo ignora; no lo compartas).
+#    Una variable por línea, sin comillas ni espacios alrededor del «=»:
 #    SOL_CONTRATO=1
 #    SOL_CONTRATO_RUC=<RUC>
 #    SOL_CONTRATO_USUARIO=<usuario SOL>
 #    SOL_CONTRATO_CLAVE=<clave SOL>
 #    SOL_CONTRATO_CANAL=msedge        # opcional: msedge | chrome | chromium
+#    SOL_CONTRATO_BUZON=listar        # opcional (046): listar | puerta | leer. Sin ella, solo login y salida.
 #    SOL_CONTRATO_VISIBLE=0           # opcional: sin ventana (headless), solo para comparar; SOL real lo corta (P-7).
 #                                     # Por omisión abre el navegador CON ventana, como el worker (SOL_NAVEGADOR).
 #    (Alternativa: las mismas variables con $env: en la sesión; tienen prioridad sobre el archivo.)
 
-# 4. Correr (una sola vez)
+# 4. Correr (una sola vez; para otro modo, cambia SOL_CONTRATO_BUZON en el archivo y vuelve a correr)
 pnpm --filter @contapp/sunat-sol test:contrato
 
 # 5. Al terminar, borra el archivo con la clave
 Remove-Item packages\sunat-sol\.env.contrato
 ```
 
-En macOS/Linux es lo mismo con `export` en lugar de `$env:`. El canal (`SOL_CONTRATO_CANAL`) se pasa por variable de entorno, no como argumento de la línea de comandos. Esta prueba solo lee `packages/sunat-sol/.env.contrato` (ignorado por git), nunca el `.env` general.
+En macOS/Linux es lo mismo con `export` en lugar de `$env:`. El canal (`SOL_CONTRATO_CANAL`) se pasa por variable de entorno, no como argumento de la línea de comandos. Esta prueba solo lee `packages/sunat-sol/.env.contrato` (ignorado por git; el config de vitest lo carga únicamente en `--mode contrato`), nunca el `.env` general. `SOL_CONTRATO_URL_INICIO` (una URL de `127.0.0.1`) existe solo para probar esta misma prueba contra el SOL falso; no la pongas contra SOL real.
+
+### Buzón: `SOL_CONTRATO_BUZON` (046, CA-14)
+
+> **Advertencias.**
+> - **Nunca se abre un mensaje no leído.** Abrirlo lo marca como leído en SOL (RF-126) y no se puede deshacer. `listar` y `puerta` no abren ninguno; `leer` solo abre uno que SOL ya da por leído y, si no hay ninguno, falla sin abrir otro.
+> - **`puerta` solo con autorización escrita del titular** (y con un no leído real que pueda arriesgarse). Es la prueba de que listar no marca como leído: si la guarda fallara, podría marcar el mensaje más reciente. Guarda la autorización y no la corras sin ella.
+> - Las tres prueban SOL real: corre cada una **una vez**, sin repetir en seguida. Si SOL pide captcha o la clave falla, no reintentes (ver abajo).
+
+| Modo | Qué hace | Requisito |
+|---|---|---|
+| `listar` | Una captura completa (sigue los cursores hasta el final): imprime filas, páginas, leídos y no leídos, coherencia con el total que declara SOL, tiempos por llamada, lo que contestó el contador de carpetas y si el visor llegó a leer algo (debe ser 0). | Ninguno. Corre una vez **de día** y otra **entre 00:00 y 06:00** (la línea inicial trae `hora_lima` y `franja`). |
+| `puerta` | Dos capturas completas (dos sesiones) y compara el conjunto de no leídos y el contador de la carpeta: imprime solo conteos y «iguales/distintos», más `perdidos`, `nuevos` y `primero_sigue_no_leido`. Termina con `PUERTA FAVORABLE` o `NO FAVORABLE`. | El mensaje **más reciente** del buzón debe estar **no leído** (si no, falla antes de la segunda captura). Autorización escrita del titular. |
+| `leer` | Lista hasta encontrar un mensaje que SOL ya da por leído (el más reciente de ellos) y abre **solo ese** con `obtenerMensaje` (P-1 b): imprime formato, largo del cuerpo, número y tamaño de adjuntos, tiempos y las lecturas del visor (esperado: 1 detalle, 1 contenido, 1 por adjunto, `marcaLeido=false`). | Al menos un mensaje leído. Si no hay ninguno, falla sin abrir otro. |
+
+Tras una `puerta` favorable, **entra a SOL a mano y confirma, sin abrirlo, que el mensaje sigue no leído**; anótalo en `docs/specs/046-buzon-sol-real/resultados.md`. Solo entonces se fija `SOL_PUERTA_BUZON` (ver abajo). Con `NO FAVORABLE`, `INCONCLUSA` o una línea `ALERTA`, no abras producción y avisa.
+
+Qué imprime además (siempre, también si falla), para confirmar en SOL real lo que el SOL falso solo supone:
+
+- `forma listNotiMenPag campo=… tipo=… presente=… distintos=…` y lo mismo para `forma listarCarpetas`: nombre de cada campo del JSON, su tipo, en cuántas respuestas o filas aparece y cuántos valores distintos tiene; **nunca el valor**. Sirve para ajustar `src/buzon/json.ts` y los campos de `selectores.ts` (`JSON_VISOR`) si SUNAT difiere del falso.
+- `buzon abortado n=… tipo=abortado_guarda motivo=visor host=… ruta=… metodo=… recurso=…`: los pedidos que las guardas abortaron, agrupados. Con `motivo=visor` están los que la **lista blanca del visor** frenó (estáticos u otras rutas que el visor real pide y el falso no): confirma que ninguno es imprescindible para que el visor liste. La ruta sale enmascarada (`*` en segmentos largos o con dígitos); `host=externo` es cualquier dominio que no es de SUNAT.
+- `captura N lecturas_del_visor …`: respuestas de detalle, contenido o archivo que llegaron a la red. En `listar` y `puerta` deben ser 0; si no, la prueba falla con `ALERTA`.
+- `diag …` solo para errores traducidos, fallas de la barrera e inventarios de botones (como en el login).
+
+Ejemplo de la forma (datos del SOL falso):
+
+```
+[contrato-sol] canal=msedge visible=true modo=puerta hora_lima=02 franja=madrugada_00-06 msPorPaso=15000 msTotal=60000 msTotalCaptura=180000 maxPaginasPortal=20
+[contrato-sol] captura 1 llamadas=1 mensajes=25 leidos=23 no_leidos=2 sin_duplicados=si fechas_iso=25/25 orden_descendente=si completa=si
+[contrato-sol] captura 1 tiempos_ms llamadas=[1619] total=1619 salir=213
+[contrato-sol] puerta primero_es_no_leido=si mensajes=25
+[contrato-sol] puerta conjunto_no_leidos=iguales captura1=2 captura2=2 perdidos=0 nuevos=0 primero_sigue_no_leido=si
+[contrato-sol] puerta contador_carpeta=iguales captura1=[2,0] captura2=[2,0]
+[contrato-sol] PUERTA FAVORABLE
+```
 
 ### Qué hacer con el resultado
 
-Copia a `docs/specs/045-sol-base/resultados.md` **solo** las líneas que empiezan con `[contrato-sol]` y la última línea del resumen de vitest (`Tests 1 passed` o `1 failed`). Ejemplo de la forma esperada:
+Copia a `docs/specs/045-sol-base/resultados.md` (login) o a `docs/specs/046-buzon-sol-real/resultados.md` (buzón) **solo** las líneas que empiezan con `[contrato-sol]` y la última línea del resumen de vitest (`Tests 1 passed` o `1 failed`). Ejemplo de la forma esperada del login:
 
 ```
 [contrato-sol] canal=msedge visible=true msPorPaso=15000 msTotal=60000
@@ -58,9 +99,9 @@ Copia a `docs/specs/045-sol-base/resultados.md` **solo** las líneas que empieza
 [contrato-sol] resultado: OK (login, intermedias, menú y salida)
 ```
 
-Si falla, la prueba imprime además líneas `[contrato-sol] diag …` (diagnóstico seguro: fase, tipo de evento, host de SUNAT o «externo», ruta enmascarada, nombres de parámetros sin valores, códigos y, si una intermedia no se pudo resolver, un inventario de botones con su texto solo si es un rótulo conocido; si no, `otro(len=N)`). Una línea que contuviera tu RUC, usuario o clave se reemplaza por «línea omitida». Pégalas también.
+Si falla, la prueba imprime además líneas `[contrato-sol] diag …` (diagnóstico seguro: fase, tipo de evento, host de SUNAT o «externo», ruta enmascarada, nombres de parámetros sin valores, códigos y, si una intermedia no se pudo resolver, un inventario de botones con su texto solo si es un rótulo conocido; si no, `otro(len=N)`). Una línea que contuviera tu RUC, usuario o clave —o, en el buzón, un asunto, código, remitente o nombre de adjunto leído— se reemplaza por «línea omitida». Pégalas también.
 
-Antes de pegar, revisa que no haya tu RUC, usuario, clave, URLs ni textos de pantallas (la prueba no los imprime, pero confírmalo). Con esa salida se confirman o ajustan los selectores de `src/selectores.ts` (T11).
+Antes de pegar, revisa que no haya tu RUC, usuario, clave, URLs, asuntos ni textos de pantallas (la prueba no los imprime, pero confírmalo). Con esa salida se confirman o ajustan los selectores de `src/selectores.ts` (T11 de 045; T13 de 046).
 
 ### Si falla: NO reintentar
 
@@ -68,7 +109,13 @@ Antes de pegar, revisa que no haya tu RUC, usuario, clave, URLs ni textos de pan
 - `detalle=captcha`: SOL mostró un desafío. **No reintentes** en seguida; el robot no lo resuelve y repetir lo agrava. Espera, o entra a mano para despejarlo.
 - `detalle=mfa_obligatorio`: SOL exige código de doble factor y no hay «continuar sin código». No es reintentable.
 - `detalle=pantalla_desconocida` o `selector`: SOL mostró algo nuevo o cambió. Copia la línea `pantallas vistas` y avisa; no hay que volver a correrla hasta ajustar `selectores.ts`.
+- `detalle=perfil_insuficiente` (buzón): el usuario SOL no tiene la opción «Buzón Electrónico» en su menú.
+- `detalle=formato` (buzón): el JSON del visor no tiene la forma esperada; copia las líneas `forma …` y avisa.
 - `ErrorTransitorioSol` (`timeout`, `red`, `retorno_oauth`, `navegador`): problema de red o del portal; si se repite, avisa antes de volver a intentar.
+
+## Buzón en producción (046)
+
+El worker usa `PlaywrightSolPortal` con `SOL_PORTAL=playwright`: una sesión SOL por trabajo (un login y un «Salir», `cerrarSesion` en `finally`), listado desde la respuesta JSON del visor (nunca del DOM) y lectura de un mensaje solo si SOL ya lo da por leído. En `NODE_ENV=production` el buzón queda cerrado (`no_disponible`) hasta que se fije `SOL_PUERTA_BUZON=AAAA-MM-DD` con la fecha del acta de una `puerta` favorable; `SolAuth` real no se ve afectado. La ventana de captura (por omisión 00:00 a 06:00, hora de Lima) vive en `buzon_programacion` (`ventana_inicio_min`, `ventana_duracion_min`), no en una variable de entorno. Ver `docs/03-arquitectura.md` §3 y `.env.example`.
 
 ## En el worker (P-7)
 
