@@ -16,7 +16,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/046-buzon-sol-real` desde `spec/045-sol-base
 | T8 | Frontend: columna y filtro de número, texto de `no_leido` | frontend | sonnet | contrato del plan ∥ T7 | — | — | [x] |
 | T9 | Prueba de contrato ampliada + README + 03-arquitectura + `.env.example` | tester | sonnet | T5 ∥ T7 | — | — | [x] |
 | T10 | Ronda adversarial (caja negra → blanca) | adversario | opus | T7 | — | ✓ | [x] |
-| T11 | Corregir hallazgos (2.ª ronda solo con media/alta) | backend | opus | T10 | — | — | [ ] |
+| T11 | Corregir hallazgos (2.ª ronda solo con media/alta) | backend | opus | T10 | — | — | [[x] |
 | T12 | Verificar CA-1 a CA-13 y CA-15 con evidencia | tester | sonnet | T11, T8 | — | — | [ ] |
 | T13 | Contrato del **usuario**: listado de día y de madrugada, lectura de un leído (P-1) y **puerta** con un no leído real | tester | sonnet | T9, T11 | — | — | [ ] |
 | T14 | Revisión final contra la spec | arquitecto | opus | T12, T13 | — | — | [ ] |
@@ -124,6 +124,7 @@ Paralelismo: T1 ∥ T3 ∥ T4; T5 ∥ T6; T8 ∥ T7; T9 ∥ T7. T13 (a) puede co
 - **Contexto**: `adversarial.md`; archivos señalados.
 - **Hacer**: hacer pasar los `*.adv.spec.ts`; 2.ª ronda (T10) solo con media/alta.
 - **Hecho cuando**: adversariales verdes y sin regresiones.
+- **Nota (T11 hecha)**: H1–H4 corregidos (detalle en `adversarial.md`, columna «Corrección»): permiso de lectura atado al contexto y al frame con boleto de un solo uso entre `route` y CDP (cuerpo comparado en ambas; SharedWorker/otro contexto nunca tienen boleto) y revocado al terminar `obtenerMensaje` o cerrar; leído contradictorio en la sesión = no leído (misma regla en listado y apertura); leído reconfirmado con la página pedida de nuevo antes de abrir; cursor `c2` con HMAC y clave aleatoria del proceso. 13/13 adversariales de 046 verdes; `sunat-sol` 401 ×2, `sunat` 1023, `worker` 871 verdes; build, typecheck y lint verdes. Pendiente: 2.ª ronda (T10) por H1/H2; si algún día se reanuda un cursor guardado entre procesos, inyectar la clave como secreto (T14).
 
 ## T12 · Verificación
 - **Contexto**: `spec.md` CA; suites de los paquetes tocados.

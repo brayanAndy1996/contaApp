@@ -5,7 +5,7 @@
 import { ErrorSunat } from "@contapp/sunat";
 import { errors, type Frame, type FrameLocator, type Locator, type Page, type Request, type Response } from "playwright";
 import { ErrorPortalSol, ErrorTransitorioSol } from "../errores.js";
-import { autorizarLectura } from "../guardas.js";
+import { autorizarLectura, revocarLecturas } from "../guardas.js";
 import { botonExacto } from "../pantallas.js";
 import { BUZON, JSON_VISOR, MENU, MS_SONDEO, PARAMETROS_VISOR, RUTAS_VISOR } from "../selectores.js";
 import { leerListado, type PaginaVisor, type TipoMsj } from "./json.js";
@@ -261,11 +261,15 @@ export class Visor {
     return this.accion(opcion, { tipoMsj: 1, pagina: 1 });
   }
 
-  /** Lleva el visor a `pagina` de la bandeja `tipoMsj` con sus controles. `null` si la bandeja no llega a esa página. */
-  async irA(tipoMsj: TipoMsj, pagina: number): Promise<PaginaVisor | null> {
-    if (this.estado === null) await this.abrir();
+  /**
+   * Lleva el visor a `pagina` de la bandeja `tipoMsj` con sus controles. `null` si la bandeja no llega a esa página. Con
+   * `fresca` (T11, H3), todas las páginas del camino se piden de nuevo (empieza por la pestaña) aunque el visor ya esté ahí.
+   */
+  async irA(tipoMsj: TipoMsj, pagina: number, fresca = false): Promise<PaginaVisor | null> {
+    const recien = this.estado === null;
+    if (recien) await this.abrir();
     let e = this.estado as EstadoVisor;
-    if (e.tipoMsj !== tipoMsj || e.pagina.pagina > pagina) {
+    if (e.tipoMsj !== tipoMsj || e.pagina.pagina > pagina || (fresca && !(recien && tipoMsj === 1))) {
       await this.accion(botonExacto(this.marco, BUZON.pestanas[tipoMsj]), { tipoMsj, pagina: 1 });
       e = this.estado as EstadoVisor;
     }
@@ -299,6 +303,15 @@ export class Visor {
     return f;
   }
 
+  /** (P-1, T11) Revoca todo permiso de lectura vivo del contexto (fin de `obtenerMensaje`, con o sin error). Nunca lanza. */
+  revocarLecturas(): void {
+    try {
+      revocarLecturas(this.page.context());
+    } catch {
+      // contexto ya cerrado: sus permisos se fueron con él
+    }
+  }
+
   /**
    * (P-1) Lectura propia desde el frame del visor (mismas cookies y origen), con permiso de UNA sola vez para la URL,
    * método y cuerpo exactos; el permiso se revoca al terminar, pase lo que pase.
@@ -322,7 +335,7 @@ export class Visor {
     const cuerpo = l.cuerpo === undefined ? null : new URLSearchParams(l.cuerpo).toString();
     const metodo = cuerpo === null ? "GET" : "POST";
     const ms = this.paso();
-    const revocar = autorizarLectura(this.page.context(), { url: u.href, metodo, cuerpo });
+    const revocar = autorizarLectura(this.page.context(), { url: u.href, metodo, cuerpo, frame });
     let r: Awaited<ReturnType<typeof pedirEnFrame>>;
     try {
       r = await this.conTope(frame.evaluate(pedirEnFrame, { url: u.href, metodo, cuerpo, max: l.max, binario: l.binario }), ms);

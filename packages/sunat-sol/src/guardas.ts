@@ -4,6 +4,7 @@
 //  2. `Fetch` de CDP a nivel de navegador (T9: ve cada salto de una redirección, los SharedWorker y todo lo que `route` no ve);
 //  3. un script de arranque en cada documento que neutraliza las speculation rules (prefetch/prerender), que ningún
 //     interceptor de red ve (T9, H5).
+import { randomBytes } from "node:crypto";
 import type { Browser, BrowserContext, Frame, Request, Route } from "playwright";
 import type { MotivoGuarda } from "./diagnostico.js";
 import {
@@ -182,20 +183,39 @@ export function fueraDeListaVisor(p: PedidoGuarda): boolean {
 }
 
 // ── 046 (P-1) · Permisos de una sola lectura ───────────────────────────────────────────────────────────────────
+//
+// T11 (H1): el permiso es del CONTEXTO y del FRAME que lo pidió, no del navegador. Cadena de dos llaves:
+//  1. la barrera del contexto (`route`, que solo ve los pedidos de su contexto) consume el permiso una sola vez si el
+//     pedido viene del frame autorizado con URL, método y cuerpo exactos, y lo deja seguir con un boleto aleatorio de un
+//     solo uso en la cabecera `CABECERA_BOLETO` (lo pone Node al continuar: ningún script de ninguna página lo ve);
+//  2. la barrera del navegador (CDP) solo deja pasar una lectura que trae un boleto vivo cuyo permiso coincide otra vez
+//     en URL, método y cuerpo (`request.postData`); consume el boleto y quita la cabecera antes de que salga.
+// Un pedido que `route` no ve (SharedWorker, ServiceWorker, otro contexto, cualquier destino sin página) nunca tiene
+// boleto, así que ninguna lectura suya sale. Chromium pasa cada pedido de página primero por `route` y luego por CDP; si
+// eso cambiara, la lectura propia se aborta (falla cerrado), nunca se abre de más.
 
-/** Una lectura que el adaptador va a hacer él mismo: URL absoluta, método y cuerpo exactos. */
+/** Cabecera del boleto de paso entre las dos barreras (nunca sale a SUNAT: la barrera del navegador la quita). */
+export const CABECERA_BOLETO = "x-contapp-boleto-lectura";
+
+/** Una lectura que el adaptador va a hacer él mismo: URL absoluta, método y cuerpo exactos, desde `frame`. */
 export interface LecturaAutorizada {
   url: string;
   metodo: "GET" | "POST";
   /** Cuerpo exacto (POST) o `null` (GET). */
   cuerpo: string | null;
+  /** Único frame desde el que vale (el del visor). */
+  frame: Frame;
 }
 
 interface PermisoLectura {
   url: string;
   metodo: string;
   cuerpo: string | null;
+  frame: Frame;
+  /** Ya lo consumió la barrera del contexto (o se revocó). */
   usado: boolean;
+  /** Boleto emitido al consumirlo (vivo hasta que lo use la barrera del navegador o se revoque). */
+  boleto: string | null;
 }
 
 /** Permisos vivos de cada contexto (los consume la barrera del contexto). */
@@ -209,11 +229,19 @@ const hrefDe = (url: string): string | null => {
   }
 };
 
+/** Quita el permiso de las dos barreras (su boleto incluido). */
+function retirar(permisos: Set<PermisoLectura>, barrera: BarreraNavegador, p: PermisoLectura): void {
+  permisos.delete(p);
+  if (p.boleto !== null) barrera.boletos.delete(p.boleto);
+  p.usado = true;
+  p.boleto = null;
+}
+
 /**
- * Autoriza UNA vez el pedido exacto `l` en el contexto `ctx` (P-1): la barrera del contexto lo deja pasar una sola vez
- * (URL, método y cuerpo idénticos) y la del navegador mientras el permiso siga vivo (no ve el cuerpo con certeza). Nada
- * más cambia: cualquier otra lectura sigue abortada. Devuelve la revocación (idempotente); revocar al terminar es
- * obligatorio.
+ * Autoriza UNA vez el pedido exacto `l` desde el frame `l.frame` del contexto `ctx` (P-1): la barrera del contexto lo deja
+ * pasar una sola vez (frame, URL, método y cuerpo idénticos) con un boleto, y la del navegador solo con ese boleto (URL,
+ * método y cuerpo idénticos otra vez). Nada más cambia: cualquier otra lectura sigue abortada. Devuelve la revocación
+ * (idempotente); revocar al terminar es obligatorio (también `revocarLecturas`).
  */
 export function autorizarLectura(ctx: BrowserContext, l: LecturaAutorizada): () => void {
   const permisos = permisosContexto.get(ctx);
@@ -221,31 +249,50 @@ export function autorizarLectura(ctx: BrowserContext, l: LecturaAutorizada): () 
   const barrera = browser === null ? undefined : barreras.get(browser);
   const url = hrefDe(l.url);
   if (permisos === undefined || barrera === undefined || url === null) throw new Error("guardas ausentes");
-  const p: PermisoLectura = { url, metodo: l.metodo, cuerpo: l.cuerpo, usado: false };
+  const p: PermisoLectura = { url, metodo: l.metodo, cuerpo: l.cuerpo, frame: l.frame, usado: false, boleto: null };
   permisos.add(p);
-  barrera.permisos.add(p);
-  return () => {
-    permisos.delete(p);
-    barrera.permisos.delete(p);
-  };
+  return () => retirar(permisos, barrera, p);
 }
 
-/** ¿Coincide con un permiso vivo? Con `cuerpo` definido también compara el cuerpo. */
-function coincide(x: PermisoLectura, p: PedidoGuarda, conCuerpo: boolean): boolean {
+/** Revoca TODOS los permisos de lectura vivos del contexto (fin de `obtenerMensaje`, error o cierre). Nunca lanza. */
+export function revocarLecturas(ctx: BrowserContext): void {
+  const permisos = permisosContexto.get(ctx);
+  if (permisos === undefined) return;
+  const browser = ctx.browser();
+  const barrera = browser === null ? undefined : barreras.get(browser);
+  for (const p of [...permisos]) {
+    if (barrera !== undefined) retirar(permisos, barrera, p);
+    else permisos.delete(p);
+  }
+}
+
+/** ¿Coincide con el permiso? URL, método y cuerpo exactos (sin cuerpo conocido, solo vale un permiso sin cuerpo). */
+function coincide(x: PermisoLectura, p: PedidoGuarda): boolean {
   if (x.metodo !== p.metodo.toUpperCase() || x.url !== hrefDe(p.url)) return false;
-  return !conCuerpo || x.cuerpo === (p.cuerpo ?? null);
+  return x.cuerpo === (p.cuerpo ?? null);
 }
 
-/** Barrera del contexto: consume el permiso (una sola vez). */
-function consumirPermiso(permisos: Set<PermisoLectura> | undefined, p: PedidoGuarda): boolean {
-  if (permisos === undefined || permisos.size === 0) return false;
+/** Barrera del contexto: consume el permiso del frame (una sola vez) y emite su boleto; `null` si no hay permiso. */
+function consumirPermiso(permisos: Set<PermisoLectura>, barrera: BarreraNavegador, p: PedidoGuarda, frame: Frame | null): string | null {
+  if (frame === null) return null;
   for (const x of permisos) {
-    if (!x.usado && coincide(x, p, true)) {
+    if (!x.usado && x.frame === frame && coincide(x, p)) {
       x.usado = true;
-      return true;
+      x.boleto = randomBytes(24).toString("base64url");
+      barrera.boletos.set(x.boleto, x);
+      return x.boleto;
     }
   }
-  return false;
+  return null;
+}
+
+/** Barrera del navegador: consume el boleto (un solo uso, coincida o no) y exige que su permiso coincida otra vez. */
+function consumirBoleto(barrera: BarreraNavegador, boleto: string, p: PedidoGuarda): boolean {
+  const x = barrera.boletos.get(boleto);
+  if (x === undefined) return false;
+  barrera.boletos.delete(boleto);
+  x.boleto = null;
+  return coincide(x, p);
 }
 
 /** Decide si un pedido sale. Falla cerrado: lo que no se puede leer se aborta. */
@@ -258,8 +305,8 @@ export function decidirPedido(p: PedidoGuarda, op: OpcionesGuardas): "continuar"
 interface BarreraNavegador {
   /** Contextos vivos que permiten 127.0.0.1 (solo pruebas). La barrera lo permite si hay alguno. */
   pruebas: number;
-  /** 046 (P-1): permisos de lectura vivos de todos los contextos del navegador (no los consume: eso lo hace el contexto). */
-  permisos: Set<PermisoLectura>;
+  /** 046 (P-1, T11): boletos vivos que emitió la barrera de cada contexto (un solo uso cada uno). */
+  boletos: Map<string, PermisoLectura>;
   /** Oyentes de diagnóstico de los contextos vivos (T11). */
   oyentes: Set<(ev: EventoGuarda) => void>;
 }
@@ -283,8 +330,9 @@ const barreras = new WeakMap<Browser, BarreraNavegador>();
  */
 export async function instalarBarreraNavegador(browser: Browser): Promise<void> {
   const cdp = await browser.newBrowserCDPSession();
-  const barrera: BarreraNavegador = { pruebas: 0, oyentes: new Set(), permisos: new Set() };
-  const continuar = (requestId: string): Promise<unknown> => cdp.send("Fetch.continueRequest", { requestId });
+  const barrera: BarreraNavegador = { pruebas: 0, oyentes: new Set(), boletos: new Map() };
+  const continuar = (requestId: string, headers?: { name: string; value: string }[]): Promise<unknown> =>
+    cdp.send("Fetch.continueRequest", headers === undefined ? { requestId } : { requestId, headers });
   cdp.on("Fetch.requestPaused", (ev) => {
     const etapa = ev.responseStatusCode !== undefined || ev.responseErrorReason !== undefined ? "respuesta" : "pedido";
     void (async () => {
@@ -304,17 +352,27 @@ export async function instalarBarreraNavegador(browser: Browser): Promise<void> 
           return;
         }
         const pedido = { url: ev.request.url, metodo: ev.request.method, tipoRecurso: ev.resourceType };
-        const autorizado =
-          barrera.permisos.size === 0
-            ? undefined
-            : (p: PedidoGuarda): boolean => [...barrera.permisos].some((x) => coincide(x, p, false));
+        // 046 (T11, H1): el boleto (si lo hay) siempre se quita: nunca sale del navegador, venga de donde venga.
+        const cabeceras = Object.entries(ev.request.headers ?? {});
+        const conBoleto = cabeceras.filter(([k]) => k.toLowerCase() === CABECERA_BOLETO);
+        const boleto = conBoleto.length === 1 ? String(conBoleto[0]?.[1] ?? "") : null;
+        // Cuerpo exacto que ve el navegador; si hay cuerpo pero no se puede leer (partes, archivo, grande), no hay permiso.
+        const cuerpo = ev.request.hasPostData === true ? ev.request.postData : null;
         const motivo = motivoAborto(pedido, {
           permitirPruebas: barrera.pruebas > 0,
-          ...(autorizado === undefined ? {} : { autorizado }),
+          ...(boleto === null || cuerpo === undefined
+            ? {}
+            : { autorizado: (p: PedidoGuarda): boolean => consumirBoleto(barrera, boleto, { ...p, cuerpo }) }),
         });
         if (motivo !== null) {
           if (barrera.oyentes.size > 0) avisar(barrera.oyentes, { tipo: "abortado", barrera: "navegador", ...pedido, motivo });
           await cdp.send("Fetch.failRequest", { requestId: ev.requestId, errorReason: "BlockedByClient" });
+        } else if (conBoleto.length > 0) {
+          const sinBoleto = cabeceras.filter(([k]) => k.toLowerCase() !== CABECERA_BOLETO);
+          await continuar(
+            ev.requestId,
+            sinBoleto.map(([name, value]) => ({ name, value: String(value) })),
+          );
         } else await continuar(ev.requestId);
       } catch {
         // El pedido ya terminó o el navegador se cerró.
@@ -516,8 +574,7 @@ export async function instalarGuardas(ctx: BrowserContext, op: OpcionesGuardas):
   const permisos = new Set<PermisoLectura>();
   permisosContexto.set(ctx, permisos);
   ctx.once("close", () => {
-    for (const p of permisos) barrera.permisos.delete(p);
-    permisos.clear();
+    for (const p of [...permisos]) retirar(permisos, barrera, p);
   });
   const alEvento = op.alEvento;
   if (alEvento !== undefined) {
@@ -532,10 +589,13 @@ export async function instalarGuardas(ctx: BrowserContext, op: OpcionesGuardas):
     async (route: Route) => {
       const r = route.request();
       const pedido: PedidoGuarda = { url: r.url(), metodo: r.method(), tipoRecurso: r.resourceType(), cuerpo: cuerpoDe(r) };
-      const motivo = motivoAborto(pedido, {
-        ...op,
-        ...(permisos.size === 0 ? {} : { autorizado: (p: PedidoGuarda) => consumirPermiso(permisos, p) }),
-      });
+      // 046 (T11, H1): una lectura autorizada sale de aquí con su boleto para la barrera del navegador.
+      let boleto = null as string | null;
+      const autorizado = (p: PedidoGuarda): boolean => {
+        boleto = consumirPermiso(permisos, barrera, p, frameDe(r));
+        return boleto !== null;
+      };
+      const motivo = motivoAborto(pedido, { ...op, ...(permisos.size === 0 ? {} : { autorizado }) });
       if (motivo !== null) {
         abortadas.add(r);
         if (alEvento !== undefined) {
@@ -543,6 +603,9 @@ export async function instalarGuardas(ctx: BrowserContext, op: OpcionesGuardas):
           avisar([alEvento], { tipo: "abortado", barrera: "contexto", ...forma, motivo, frame: frameDe(r) });
         }
         await route.abort("blockedbyclient").catch(() => undefined);
+      } else if (boleto !== null) {
+        const cabeceras = Object.entries(r.headers()).filter(([k]) => k.toLowerCase() !== CABECERA_BOLETO);
+        await route.continue({ headers: { ...Object.fromEntries(cabeceras), [CABECERA_BOLETO]: boleto } }).catch(() => undefined);
       } else {
         await route.continue().catch(() => undefined);
       }
