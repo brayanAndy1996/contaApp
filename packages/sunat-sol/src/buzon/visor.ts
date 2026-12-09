@@ -4,8 +4,10 @@
 // (`leerAutorizado`), con un permiso de una sola vez en las guardas para la URL exacta.
 import { ErrorSunat } from "@contapp/sunat";
 import { errors, type Frame, type FrameLocator, type Locator, type Page, type Request, type Response } from "playwright";
+import type { EventoDiagnosticoSol } from "../diagnostico.js";
 import { ErrorPortalSol, ErrorTransitorioSol } from "../errores.js";
 import { autorizarLectura, revocarLecturas } from "../guardas.js";
+import { inventarioSeguro } from "../inventario.js";
 import { botonExacto } from "../pantallas.js";
 import { BUZON, JSON_VISOR, MENU, MS_SONDEO, PARAMETROS_VISOR, RUTAS_VISOR } from "../selectores.js";
 import { leerListado, type PaginaVisor, type TipoMsj } from "./json.js";
@@ -46,6 +48,17 @@ function parametrosListado(url: string): { tipo: string | null; pagina: string |
   } catch {
     return { tipo: null, pagina: null };
   }
+}
+
+/**
+ * (T13) ¿La respuesta (por los parámetros de su URL) puede ser la de la acción esperada? Solo la descarta lo que la
+ * CONTRADICE: un `tipoMsj` de bandeja conocida (1 o 2) distinto, o un `page` entero positivo distinto. Un parámetro
+ * ausente, vacío u otro valor no cuenta (SOL real: sin confirmar qué manda). Es la primera que llega tras la acción.
+ */
+function noContradice(q: { tipo: string | null; pagina: string | null }, esperado: { tipoMsj: TipoMsj; pagina: number }): boolean {
+  if ((q.tipo === "1" || q.tipo === "2") && q.tipo !== String(esperado.tipoMsj)) return false;
+  if (q.pagina !== null && /^[1-9][0-9]{0,5}$/.test(q.pagina) && q.pagina !== String(esperado.pagina)) return false;
+  return true;
 }
 
 /** Codificación del cuerpo según `content-type` (SUNAT suele servir ISO-8859-1). */
@@ -209,8 +222,7 @@ export class Visor {
       this.vivo();
       for (; i < this.respuestas.length; i++) {
         const r = this.respuestas[i]!;
-        const q = parametrosListado(r.url());
-        if (q.tipo === String(esperado.tipoMsj) && q.pagina === String(esperado.pagina)) return r;
+        if (noContradice(parametrosListado(r.url()), esperado)) return r;
       }
       if (Date.now() >= fin) break;
       await dormir(Math.min(MS_SONDEO, Math.max(0, fin - Date.now())));
@@ -302,6 +314,18 @@ export class Visor {
     }
     if (f === null) throw new ErrorPortalSol("pantalla_desconocida");
     return f;
+  }
+
+  /**
+   * (T13, solo diagnóstico) Inventario seguro de los clicables del frame del visor (`inventario.ts`): rótulos conocidos
+   * (también los de paginación) o solo largos. Para ver, al fallar, qué controles tiene el visor real. Nunca lanza.
+   */
+  async inventario(): Promise<Omit<EventoDiagnosticoSol, "fase" | "ms">[]> {
+    try {
+      return await inventarioSeguro(this.page, "visor", { soloIframe: BUZON.idIframe });
+    } catch {
+      return [];
+    }
   }
 
   /** (P-1, T11) Revoca todo permiso de lectura vivo del contexto (fin de `obtenerMensaje`, con o sin error). Nunca lanza. */

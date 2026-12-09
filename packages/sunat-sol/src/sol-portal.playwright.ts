@@ -23,6 +23,7 @@ import { codificarCursor, decodificarCursor, posicionInicial, type PosicionBande
 import { canonizarCodigo, esCodigoCanonico, leerDetalle, type FilaVisor, type PaginaVisor, type TipoMsj } from "./buzon/json.js";
 import { decidirLeido, type InfoMensaje } from "./buzon/leido.js";
 import { Visor, type Plazo } from "./buzon/visor.js";
+import { crearDiagnostico } from "./diagnostico.js";
 import { ErrorConfiguracionSol, ErrorPortalSol, ErrorTransitorioSol } from "./errores.js";
 import { exigirSinDebugPlaywright, type PoolNavegador } from "./navegador.js";
 import { botonExacto, resolverIntermedia } from "./pantallas.js";
@@ -31,6 +32,7 @@ import {
   AVISO_NO_LEIDOS,
   BANDEJAS,
   DATOS_CONTACTO,
+  INDICADOR_LEIDO_CONFIRMADO,
   JSON_VISOR,
   MAX_BYTES_CONTENIDO,
   MAX_INTERMEDIAS_POR_SESION,
@@ -233,6 +235,7 @@ export class PlaywrightSolPortal implements SolPortal {
         const limpio = e instanceof ErrorDatos || (e instanceof ErrorPortalSol && e.detalle === "no_leido");
         if (!limpio) {
           if (this.trabajos.get(cred) === t) this.trabajos.delete(cred);
+          await this.inventariarVisor(t, e);
           await t.cerrar();
         }
         throw e instanceof ErrorSunat ? e : new ErrorTransitorioSol("navegador");
@@ -240,6 +243,22 @@ export class PlaywrightSolPortal implements SolPortal {
         clearTimeout(reloj);
       }
     });
+  }
+
+  /**
+   * (T13, solo con `diagnostico`) Si la navegación del visor falló (control, pestaña o respuesta que no llegó), antes del
+   * «Salir»: un evento `inventario` seguro del frame del visor (rótulos conocidos o largos, nunca texto libre). Tope propio
+   * (`INVENTARIO.ms`); nunca lanza.
+   */
+  private async inventariarVisor(t: Trabajo, e: unknown): Promise<void> {
+    if (this.op.diagnostico === undefined || t.visor === null) return;
+    const navegacion =
+      (e instanceof ErrorPortalSol && ["selector", "pantalla_desconocida"].includes(e.detalle)) ||
+      (e instanceof ErrorTransitorioSol && e.detalle === "timeout");
+    if (!navegacion) return;
+    const diag = crearDiagnostico(this.op.diagnostico);
+    diag.fase = "menu";
+    for (const ev of await t.visor.inventario()) diag.emitir(ev);
   }
 
   /** Cierra la sesión de ESTE objeto credencial («Salir» y contexto). Idempotente; sin sesión no hace nada; nunca lanza. */
@@ -376,6 +395,9 @@ export class PlaywrightSolPortal implements SolPortal {
     const { maxBytesAdjunto, maxBytesMensaje } = opciones;
     const tope = (x: unknown): boolean => typeof x === "number" && Number.isFinite(x) && x >= 0;
     if (!tope(maxBytesAdjunto) || !tope(maxBytesMensaje)) throw new ErrorDatos();
+    // T13: mientras el valor «leído» de `indEstado` no esté confirmado en SOL real, P-1 queda cerrado sin tocar SUNAT
+    // (ni login ni sesión): un supuesto erróneo podría abrir un no leído.
+    if (!INDICADOR_LEIDO_CONFIRMADO) throw new ErrorPortalSol("no_disponible");
     return this.enSesion(credencial, async (t, v) => {
       try {
         return await this.abrirMensaje(t, v, idSunat, { maxBytesAdjunto, maxBytesMensaje });

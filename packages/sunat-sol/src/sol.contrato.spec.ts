@@ -49,7 +49,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { PoolNavegador } from "./navegador.js";
 import { enmascararSegmento, type ElementoInventario, type EventoDiagnosticoSol, type TextoSeguro } from "./diagnostico.js";
 import { abrirSesionSol, type SesionSol } from "./sesion.js";
-import { PARAMETROS_VISOR, RUTAS_VISOR } from "./selectores.js";
+import { fechaLima } from "./buzon/json.js";
+import { INDICADOR_LEIDO, INDICADOR_LEIDO_CONFIRMADO, JSON_VISOR, PARAMETROS_VISOR, RUTAS_VISOR } from "./selectores.js";
 import { MS_POR_PASO_SOL, MS_TOTAL_SOL } from "./sol-auth.playwright.js";
 import { MAX_PAGINAS_PORTAL_SOL, MS_TOTAL_CAPTURA_SOL, PlaywrightSolPortal } from "./sol-portal.playwright.js";
 
@@ -253,15 +254,61 @@ interface CampoForma {
   presente: number;
   /** Valores distintos vistos (solo se cuentan; nunca se imprimen), con tope. */
   distintos: Set<string>;
+  /**
+   * (T13) Conteo por valor de los números y textos CORTOS (≤ 3 caracteres): se imprime solo si TODOS los valores del campo
+   * son cortos y hay ≤ 6 distintos (p. ej. `indEstado valores=0:18,1:7`). Un código de mensaje (7 dígitos) nunca entra.
+   */
+  cortos: Map<string, number>;
+  /** Algún valor no entró en `cortos` (largo, otro tipo o sobre el tope): el campo no imprime valores. */
+  largos: boolean;
+  /** (T13) Textos con forma de fecha: patrón con dígitos → 9 (p. ej. `99/99/9999 99:99:99`) y su conteo. */
+  patrones: Map<string, number>;
+  /** (T13) Solo `nomCarpeta`: el rótulo si es corto, sin dígitos y ≤ 30 caracteres; si no, `otro(len)`. */
+  rotulos: Map<string, number>;
 }
 type MapaForma = Map<string, CampoForma>;
 
+/** Más de esto en un campo y ya no se imprimen sus valores. */
+const MAX_VALORES_CORTOS = 6;
+/** Texto con forma de fecha/hora: solo dígitos y separadores, con 4+ dígitos. */
+const FORMA_FECHA = /^[0-9/:. TZ+-]{6,30}$/;
+/** Campos de rótulos de la interfaz (nombres de carpeta): se imprimen si son rótulos cortos sin dígitos. */
+const CAMPOS_ROTULO = new Set(["nomCarpeta"]);
+const ROTULO_CORTO = /^[\p{L} ._()-]{1,30}$/u;
+
+const visibleCorto = (v: unknown): string | null => {
+  if (typeof v === "number" && Number.isFinite(v)) {
+    const t = String(v);
+    return t.length <= 3 ? t : null;
+  }
+  if (typeof v === "string" && v.length <= 3 && /^[A-Za-z0-9]*$/.test(v)) return JSON.stringify(v);
+  if (typeof v === "boolean" || v === null) return String(v);
+  return null;
+};
+
+/** Acumula los valores imprimibles de un campo (cortos, patrón de fecha, rótulo). Nunca guarda texto libre. */
+function acumularValor(campo: CampoForma, clave: string, v: unknown): void {
+  if (typeof v === "object" && v !== null) return;
+  const corto = visibleCorto(v);
+  if (corto !== null && !campo.cortos.has(corto) && campo.cortos.size >= MAX_VALORES_CORTOS) campo.largos = true;
+  else if (corto !== null) campo.cortos.set(corto, (campo.cortos.get(corto) ?? 0) + 1);
+  else campo.largos = true;
+  if (typeof v === "string" && FORMA_FECHA.test(v) && (v.match(/\d/g) ?? []).length >= 4 && (campo.patrones.size < 10 || campo.patrones.has(v.replace(/\d/g, "9")))) {
+    const patron = v.replace(/\d/g, "9");
+    campo.patrones.set(patron, (campo.patrones.get(patron) ?? 0) + 1);
+  }
+  if (CAMPOS_ROTULO.has(clave) && typeof v === "string") {
+    const r = ROTULO_CORTO.test(v) && !/\d/.test(v) ? JSON.stringify(v) : `otro(len=${v.length})`;
+    if (campo.rotulos.size < 10 || campo.rotulos.has(r)) campo.rotulos.set(r, (campo.rotulos.get(r) ?? 0) + 1);
+  }
+}
+
 /** Acumula la forma de `v` (ruta → tipos, presencia y cuántos valores distintos), con topes de profundidad, ancho y campos. */
-function acumularForma(v: unknown, ruta: string, prof: number, mapa: MapaForma): void {
+function acumularForma(v: unknown, ruta: string, prof: number, mapa: MapaForma, clave = ""): void {
   let campo = mapa.get(ruta);
   if (campo === undefined) {
     if (mapa.size >= MAX_CAMPOS_FORMA) return;
-    campo = { tipos: new Set(), presente: 0, distintos: new Set() };
+    campo = { tipos: new Set(), presente: 0, distintos: new Set(), cortos: new Map(), largos: false, patrones: new Map(), rotulos: new Map() };
     mapa.set(ruta, campo);
   }
   campo.tipos.add(tipoDe(v));
@@ -269,13 +316,14 @@ function acumularForma(v: unknown, ruta: string, prof: number, mapa: MapaForma):
   if ((typeof v === "string" || typeof v === "number" || typeof v === "boolean") && campo.distintos.size < MAX_DISTINTOS) {
     campo.distintos.add(`${typeof v}:${String(v)}`);
   }
+  acumularValor(campo, clave, v);
   if (prof >= 4) return;
   if (Array.isArray(v)) {
     for (const x of v.slice(0, 500)) acumularForma(x, `${ruta}[]`, prof + 1, mapa);
     return;
   }
   if (typeof v === "object" && v !== null) {
-    for (const k of Object.keys(v).slice(0, 40)) acumularForma((v as Record<string, unknown>)[k], `${ruta}.${claveSegura(k)}`, prof + 1, mapa);
+    for (const k of Object.keys(v).slice(0, 40)) acumularForma((v as Record<string, unknown>)[k], `${ruta}.${claveSegura(k)}`, prof + 1, mapa, k);
   }
 }
 
@@ -285,11 +333,19 @@ function lineasForma(nombre: string, mapa: MapaForma, respuestas: number): strin
   for (const [ruta, c] of mapa) {
     const distintos = c.distintos.size >= MAX_DISTINTOS ? `${MAX_DISTINTOS}+` : String(c.distintos.size);
     lineas.push(`forma ${nombre} campo=${ruta} tipo=${[...c.tipos].sort().join("|")} presente=${c.presente}` + (c.distintos.size > 0 ? ` distintos=${distintos}` : ""));
+    // T13: valores cortos (≤ 3 caracteres, ≤ 6 distintos), patrones de fecha y rótulos de carpeta.
+    const lista = (m: Map<string, number>): string => [...m].sort(([a], [b]) => a.localeCompare(b)).map(([k, n]) => `${k}:${n}`).join(",");
+    if (!c.largos && c.cortos.size > 0) lineas.push(`valores ${nombre} campo=${ruta} valores=${lista(c.cortos)}`);
+    if (c.patrones.size > 0) lineas.push(`valores ${nombre} campo=${ruta} patrones_fecha=${lista(c.patrones)}`);
+    if (c.rotulos.size > 0) lineas.push(`valores ${nombre} campo=${ruta} rotulos=${lista(c.rotulos)}`);
   }
   return lineas;
 }
 
-/** Contadores de no leídos de una respuesta de `listarCarpetas`: los números cuya clave dice «no leído», en orden de aparición. */
+/**
+ * Contadores de no leídos de una respuesta de `listarCarpetas`: los números cuya clave dice «no leído» o, en la forma real
+ * (T13), `cantMensajes` [I: sin confirmar que sea de no leídos], en orden de aparición.
+ */
 function contadoresCarpeta(v: unknown): number[] {
   const salida: number[] = [];
   const visitar = (x: unknown, prof: number): void => {
@@ -301,7 +357,7 @@ function contadoresCarpeta(v: unknown): number[] {
     if (typeof x !== "object" || x === null) return;
     for (const [k, y] of Object.entries(x)) {
       const numero = typeof y === "number" ? y : typeof y === "string" && /^\d{1,7}$/.test(y) ? Number(y) : null;
-      if (numero !== null && Number.isFinite(numero) && /no.?le[ií]d/i.test(k)) salida.push(numero);
+      if (numero !== null && Number.isFinite(numero) && (/no.?le[ií]d/i.test(k) || k === "cantMensajes")) salida.push(numero);
       else visitar(y, prof + 1);
     }
   };
@@ -325,6 +381,8 @@ interface Observado {
   sinCuerpo: number;
   /** Respuestas (no abortadas) de lectura de un mensaje: el visor las pide solo tras cada listado y la guarda las aborta. */
   lecturas: Record<NombreLectura, number>;
+  /** (T13) Una línea por respuesta del listado (con tope): parámetros de la URL, contadores de la raíz, filas y orden. */
+  respuestas: string[];
 }
 const observadoNuevo = (): Observado => ({
   listados: 0,
@@ -333,7 +391,43 @@ const observadoNuevo = (): Observado => ({
   carpetasSinContador: 0,
   sinCuerpo: 0,
   lecturas: { detalle: 0, contenido: 0, archivo: 0, otras: 0 },
+  respuestas: [],
 });
+
+/** Tope de líneas `listado n=…` por captura. */
+const MAX_LINEAS_RESPUESTA = 40;
+
+/** Parámetros de la URL del listado: nombre enmascarado y valor solo si es corto (≤ 3, alfanumérico); si no, `otro(len)`. */
+function parametrosImprimibles(url: URL): string {
+  const partes: string[] = [];
+  for (const [k, v] of [...url.searchParams].slice(0, 15)) {
+    const valor = v === "" ? "(vacio)" : v.length <= 3 && /^[A-Za-z0-9]+$/.test(v) ? v : `otro(len=${v.length})`;
+    partes.push(`${claveSegura(k)}=${valor}`);
+  }
+  return partes.length === 0 ? "(ninguno)" : partes.join(",");
+}
+
+/** Orden de una página según un campo de fecha: `desc`, `asc`, `mixto`, `igual`, `ilegible` (sin valores). */
+function ordenFechas(filas: unknown[], campo: string): string {
+  if (filas.length === 0) return "vacia";
+  const ms: number[] = [];
+  for (const f of filas) {
+    const t = typeof f === "object" && f !== null ? (f as Record<string, unknown>)[campo] : undefined;
+    const x = typeof t === "string" ? fechaLima(t) : null;
+    if (x === null) return "ilegible";
+    ms.push(x.ms);
+  }
+  let baja = false;
+  let sube = false;
+  for (let i = 1; i < ms.length; i++) {
+    if ((ms[i] as number) < (ms[i - 1] as number)) baja = true;
+    if ((ms[i] as number) > (ms[i - 1] as number)) sube = true;
+  }
+  return baja && sube ? "mixto" : baja ? "desc" : sube ? "asc" : "igual";
+}
+
+/** Valor numérico de un contador de la raíz (`total`, `records`, `startPage`, `endPage`): no son datos del contribuyente. */
+const contadorRaiz = (x: unknown): string => (typeof x === "number" && Number.isFinite(x) ? String(x) : x === null ? "null" : x === undefined ? "-" : tipoDe(x));
 
 /**
  * Mira las respuestas del contexto (nunca pide nada ni toca la página): arma la forma del JSON de `listNotiMenPag` y
@@ -409,17 +503,30 @@ class Observador {
     this.respuestasListado++;
     o.listados++;
     acumularForma(json, "$", 0, this.formaListado);
+    const c = JSON_VISOR.campos;
     const tipo = url.searchParams.get(PARAMETROS_VISOR.tipo);
     const bandeja = tipo === "1" || tipo === "2" ? tipo : "?";
     const b = o.bandejas.get(bandeja) ?? { paginas: 0, filas: 0, totalRegistros: null, totalPaginas: null };
-    const raiz = typeof json === "object" && json !== null ? (json as Record<string, unknown>) : {};
-    const lista = raiz["listaMensajes"];
+    const raiz = typeof json === "object" && json !== null && !Array.isArray(json) ? (json as Record<string, unknown>) : {};
+    const lista = raiz[c.filas];
+    const filas = Array.isArray(lista) ? (lista as unknown[]) : [];
     b.paginas++;
-    b.filas += Array.isArray(lista) ? lista.length : 0;
+    b.filas += filas.length;
     const entero = (x: unknown): number | null => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? x : null);
-    b.totalRegistros = entero(raiz["totalRegistros"]) ?? b.totalRegistros;
-    b.totalPaginas = entero(raiz["totalPaginas"]) ?? b.totalPaginas;
+    b.totalRegistros = entero(raiz[c.totalRegistros]) ?? b.totalRegistros;
+    b.totalPaginas = entero(raiz[c.totalPaginas]) ?? b.totalPaginas;
     o.bandejas.set(bandeja, b);
+    // T13: una línea por respuesta, en orden: parámetros (cortos), contadores de la raíz, filas, leídos según el valor
+    // provisional de `INDICADOR_LEIDO` y orden de las dos fechas candidatas. Nunca códigos, asuntos ni fechas.
+    if (o.respuestas.length < MAX_LINEAS_RESPUESTA) {
+      const leidas = filas.filter((f) => typeof f === "object" && f !== null && (f as Record<string, unknown>)[c.leido] === INDICADOR_LEIDO).length;
+      o.respuestas.push(
+        `listado n=${o.listados} metodo=${r.request().method()} estado=${r.status()} params=${parametrosImprimibles(url)} ` +
+          `page=${contadorRaiz(raiz[c.pagina])} total=${contadorRaiz(raiz[c.totalPaginas])} records=${contadorRaiz(raiz[c.totalRegistros])} ` +
+          `startPage=${contadorRaiz(raiz[c.paginaInicio])} endPage=${contadorRaiz(raiz[c.paginaFin])} filas=${filas.length} ` +
+          `leidos_si_${c.leido}_es_${INDICADOR_LEIDO}=${leidas} orden_fecPublica=${ordenFechas(filas, "fecPublica")} orden_fecEnvio=${ordenFechas(filas, "fecEnvio")}`,
+      );
+    }
   }
 }
 
@@ -675,7 +782,8 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
       });
       emitir(
         `canal=${canal ?? "chromium-playwright"} visible=${visible} modo=${modo} ${franjaLima()} msPorPaso=${MS_POR_PASO_SOL} msTotal=${MS_TOTAL_SOL} ` +
-          `msTotalCaptura=${MS_TOTAL_CAPTURA_SOL} maxPaginasPortal=${MAX_PAGINAS_PORTAL_SOL}`,
+          `msTotalCaptura=${MS_TOTAL_CAPTURA_SOL} maxPaginasPortal=${MAX_PAGINAS_PORTAL_SOL} ` +
+          `indicador_leido=${JSON_VISOR.campos.leido}==${INDICADOR_LEIDO} confirmado=${INDICADOR_LEIDO_CONFIRMADO ? "si" : "no"}`,
       );
 
       /** Una captura completa en una sesión nueva (un login y un «Salir»): sus líneas y que el visor no leyó nada. */
@@ -777,6 +885,9 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
         if (e instanceof FalloContrato) throw e;
         const { clase, detalle } = describirError(e);
         emitir(`FALLO en buzón (${modo}) tras ${ms(t0)}: clase=${clase} detalle=${detalle}`);
+        if (modo === "leer" && detalle === "no_disponible" && !INDICADOR_LEIDO_CONFIRMADO) {
+          emitir("leer: P-1 sigue cerrado hasta confirmar qué valor de indEstado es «leído» (INDICADOR_LEIDO_CONFIRMADO=false); no se abrió nada");
+        }
         if (clase === "ErrorCredencial" || detalle === "captcha") {
           emitir("NO reintentar: puede bloquear la clave SOL o activar más desafíos. Revise la clave o espere.");
         }
@@ -785,6 +896,8 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
         // Formas y pedidos abortados: también si falló (es cuando más sirven).
         await observador.vaciar();
         for (const l of [
+          // T13: cada respuesta del listado (parámetros, contadores de la raíz, filas, orden), también si falló.
+          ...observador.capturas.flatMap((o, i) => o.respuestas.map((r) => `captura ${i + 1} ${r}`)),
           ...lineasForma("listNotiMenPag", observador.formaListado, observador.respuestasListado),
           ...lineasForma("listarCarpetas", observador.formaCarpetas, observador.respuestasCarpetas),
           ...diag.resumen(),

@@ -45,7 +45,9 @@ export type CausaInventario =
   /** Ninguna pantalla del catálogo coincidió dentro del paso. */
   | "pantalla_no_reconocida"
   /** La pantalla (ya resuelta) siguió igual dentro del paso. */
-  | "sin_avance";
+  | "sin_avance"
+  /** (046 T13) Falló la navegación del visor del buzón (control, pestaña o respuesta que no llegó): solo su frame. */
+  | "visor";
 
 /** Texto de un clicable: el rótulo de `ROTULOS_INVENTARIO` que coincide, o solo su largo. Nunca el texto libre. */
 export type TextoSeguro = { rotulo: string } | { largo: number };

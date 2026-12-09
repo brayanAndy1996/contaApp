@@ -3,9 +3,14 @@
 // servidor registra TODO lo que llega (método, URL, cuerpo), así se ve qué lectura salió y de qué `codigoMensaje`.
 // Un mensaje «se marcaría leído» si llega a SUNAT un detalle, `gendoc` o `bajarArchivo` con su código (como el SOL falso).
 import type http from "node:http";
+import { IND_ESTADO_LEIDO, IND_ESTADO_NO_LEIDO } from "../sol-falso/buzon.js";
 import { CSS_VISOR, JS_VISOR, paginaVisor } from "../sol-falso/paginas.js";
 import { crearSolHostil, type Manejador, type Pedido, type SolHostil } from "./hostil.js";
 
+/**
+ * Fila del listado tal como la fija cada prueba. `indLeido` es la abstracción de la prueba ("1" leído, "0" no leído): sale
+ * como `indEstado` con el valor de leído/no leído del SOL falso (T13, forma real). `codMensaje` sale tal cual (texto o número).
+ */
 export interface FilaHostil {
   codMensaje: string;
   indLeido: "0" | "1";
@@ -132,24 +137,35 @@ export async function crearVisorHostil(op: OpcionesVisorHostil): Promise<VisorHo
         const pagina = Number(u.searchParams.get("page") ?? "1");
         const filas = op.listado(tipo, pagina) ?? [];
         const total = op.totalPaginas(tipo);
+        // Forma de SOL real (T13): `rows`, `total` = páginas (convención jqGrid, [I]), `page: null`.
         json(res, {
-          codError: "0",
-          tipoMsj: tipo,
-          page: pagina,
-          totalPaginas: total,
-          totalRegistros: total * 20,
-          listaMensajes: filas.map((f, i) => ({
-            codMensaje: f.codMensaje,
-            desAsunto: f.desAsunto ?? `Asunto sintético ${f.codMensaje}`,
-            desRemitente: "SUNAT (sintético)",
-            fecMensaje: f.fecMensaje ?? fechaDe((pagina - 1) * 100 + i),
-            indLeido: f.indLeido,
-            indAdjunto: "0",
-          })),
+          estadoRespuesta: null,
+          page: null,
+          startPage: total === 0 ? 0 : 1,
+          endPage: total,
+          total,
+          records: total * 25,
+          rows: filas.map((f, i) => {
+            const fecha = f.fecMensaje ?? fechaDe((pagina - 1) * 100 + i);
+            return {
+              numPag: pagina,
+              codMensaje: f.codMensaje,
+              indEstado: f.indLeido === "1" ? IND_ESTADO_LEIDO : IND_ESTADO_NO_LEIDO,
+              indTipmsj: tipo,
+              desAsunto: f.desAsunto ?? `Asunto sintético ${f.codMensaje}`,
+              fecEnvio: fecha,
+              fecPublica: fecha,
+              codUsremisor: "SUNAT (sintético)",
+              cantidadArchAdj: 0,
+            };
+          }),
         });
       },
       "/ol-ti-itvisornoti/visor/ajax/listarCarpetas": (_q, res) =>
-        json(res, { codError: "0", carpetas: [{ noLeidos: 1 }, { noLeidos: 0 }] }),
+        json(res, [
+          { codCarpeta: "01", codMensaje: 0, numRuc: null, nomCarpeta: "Notificaciones", codUsumodif: null, codUsuregis: null, cantMensajes: 1 },
+          { codCarpeta: "02", codMensaje: 0, numRuc: null, nomCarpeta: "Mensajes", codUsumodif: null, codUsuregis: null, cantMensajes: 0 },
+        ]),
       "/ol-ti-itvisornoti/visor/consultarAlertas": (_q, res) => json(res, { codError: "0", alertas: [] }),
       "/ol-ti-itvisornoti/visor/obtenerDetalleNotiMen": lectura("detalle"),
       "/cl-ti-iagenerador/gendocS1Alias": lectura("gendoc"),

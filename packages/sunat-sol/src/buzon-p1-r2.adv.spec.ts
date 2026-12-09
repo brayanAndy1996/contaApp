@@ -2,7 +2,7 @@
 // (detalle, `gendoc`, `bajarArchivo`) de un mensaje NO leído, o que el boleto de lectura salga del navegador.
 // Reutiliza el visor hostil de la ronda 1 (`test/adv/visor-hostil.ts`).
 import { ErrorDatos } from "@contapp/sunat";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ErrorPortalSol } from "./errores.js";
 import { CABECERA_BOLETO } from "./guardas.js";
 import { codificarCursor, decodificarCursor, posicionInicial } from "./buzon/cursor.js";
@@ -10,6 +10,10 @@ import { OP_BUZON, conSesion, crearPortal, credencial, topes } from "../test/por
 import { dormir, errorDe } from "../test/ayudas.js";
 import { crearEntornoAdv, type EntornoAdv } from "../test/adv/hostil.js";
 import { crearVisorHostil, fechaDe, type OpcionesVisorHostil, type VisorHostil } from "../test/adv/visor-hostil.js";
+
+// T13: P-1 se prueba como quedará con el leído de `indEstado` confirmado; hoy (sin confirmar) `obtenerMensaje` responde
+// `no_disponible` sin tocar SUNAT (ver `buzon-leido-sin-confirmar.spec.ts`).
+vi.mock("./selectores.js", async (original) => ({ ...(await original<typeof import("./selectores.js")>()), INDICADOR_LEIDO_CONFIRMADO: true }));
 
 let ent: EntornoAdv;
 const abiertos: VisorHostil[] = [];
@@ -90,8 +94,31 @@ describe("adv 046 r2 · H2 con el código escrito de otra forma", () => {
     expect(lecturasNumericas(s, Y)).toEqual([]);
   });
 
+  // T13 (forma real): SOL manda `codMensaje` como NÚMERO. Antes R3 exigía `formato` para el número; ahora el número se
+  // canoniza igual que el texto (misma regla H2): `7000099` leído y `"7000099"` no leído son el MISMO mensaje, que queda
+  // NO leído en la sesión; abrirlo da `no_leido` y ninguna lectura llega a SUNAT (ver adversarial.md, nota T13).
+  it("R3 · codMensaje leído como número junto al mismo código no leído como texto: misma regla H2, no leído, ninguna lectura", async () => {
+    const s = await visor({
+      listado: (t, p) =>
+        t === 1 && p === 1
+          ? [
+              { codMensaje: Y, indLeido: "0", fecMensaje: fechaDe(0) },
+              { codMensaje: Number(Y) as unknown as string, indLeido: "1", fecMensaje: fechaDe(1) },
+            ]
+          : null,
+    });
+    const portal = crearPortal(ent.pool, { ...OP_BUZON, urlInicio: s.url });
+    const c = credencial();
+    const { pagina, e } = await conSesion(portal, c, async () => {
+      const pagina = await portal.listarMensajes(c, { cursor: null, limite: 200 });
+      return { pagina, e: await errorDe(portal.obtenerMensaje(c, Y, topes)) };
+    });
+    expect(pagina.mensajes.filter((m) => m.idSunat === Y)).toEqual([expect.objectContaining({ idSunat: Y, leidoEnSunat: false })]);
+    expect((e as ErrorPortalSol | undefined)?.detalle).toBe("no_leido");
+    expect(lecturasNumericas(s, Y)).toEqual([]);
+  });
+
   it.each([
-    ["número en vez de texto", 7000099],
     ["espacio inicial", ` ${Y}`],
     ["espacio final", `${Y} `],
     ["signo +", `+${Y}`],

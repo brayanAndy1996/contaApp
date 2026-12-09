@@ -3,7 +3,7 @@
 // leído da `ErrorPortalSol("no_leido")` sin pedir nada a SUNAT. El detalle automático que el visor dispara para otro
 // mensaje sigue bloqueado. El SOL falso marca leído cualquier detalle, `gendoc` o `bajarArchivo` que le lleguen.
 import { ErrorSunat, clasificarError } from "@contapp/sunat";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorPortalSol } from "./errores.js";
 import type { EventoDiagnosticoSol } from "./diagnostico.js";
 import { OP_BUZON, conSesion, crearPortal, esperarVisorLimpio, topes } from "../test/portal-buzon.js";
@@ -20,6 +20,10 @@ import {
   type OpcionesBuzon,
   type SolFalso,
 } from "../test/ayudas.js";
+
+// T13: P-1 se prueba como quedará con el leído de `indEstado` confirmado; hoy (sin confirmar) `obtenerMensaje` responde
+// `no_disponible` sin tocar SUNAT (ver `buzon-leido-sin-confirmar.spec.ts`).
+vi.mock("./selectores.js", async (original) => ({ ...(await original<typeof import("./selectores.js")>()), INDICADOR_LEIDO_CONFIRMADO: true }));
 
 let ent: Entorno;
 let sol: SolFalso;
@@ -41,6 +45,7 @@ afterEach(async () => {
 
 const CANARIO = /CANARIO/i;
 const BUZON_CANARIO: OpcionesBuzon = {
+  notificaciones: 30, // T13: 25 filas por página (SOL real): 30 dan una 2.ª página
   asunto: (seq) => `CANARIO-ASUNTO-${seq}`,
   contenido: (cod) => `<html><body><p>CANARIO-CONTENIDO ${cod} fin.</p></body></html>`,
 };
@@ -60,7 +65,7 @@ function elegir(buzon: BuzonFalso) {
   const leidoSin = todos.find((m) => m.leido && m.adjuntos.length === 0)!;
   const leidoCon = todos.find((m) => m.leido && m.adjuntos.length > 0)!;
   const noLeidos = buzon.noLeidos(1);
-  const lejano = todos.slice(21).find((m) => m.leido && m.adjuntos.length === 0)!; // página 2 del visor
+  const lejano = todos.slice(26).find((m) => m.leido && m.adjuntos.length === 0)!; // página 2 del visor (25 por página)
   return { leidoSin, leidoCon, noLeidos, primeroNoLeido: todos[0]!, lejano };
 }
 

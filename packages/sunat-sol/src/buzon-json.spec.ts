@@ -45,7 +45,8 @@ function preparar(variante: VarianteHostil, enPagina?: number) {
   const eventos: EventoDiagnosticoSol[] = [];
   const url = sol.urlPara({
     base: "buzon_json_hostil",
-    buzon: { hostil: { variante, ...(enPagina === undefined ? {} : { enPagina }) }, asunto: asuntoCanario },
+    // T13: 25 filas por página (SOL real): con la variante en la página 2 hacen falta 30 mensajes.
+    buzon: { hostil: { variante, ...(enPagina === undefined ? {} : { enPagina }) }, asunto: asuntoCanario, ...(enPagina === 2 ? { notificaciones: 30 } : {}) },
   });
   const portal = crearPortal(ent.pool, { ...OP_BUZON, urlInicio: url, diagnostico: (ev) => eventos.push(ev) });
   return { portal, eventos };
@@ -113,7 +114,7 @@ describe("JSON hostil → ErrorPortalSol(formato) sin reintento (CA-6)", () => {
     await conSesion(portal, cred, () => errorDe(portal.listarMensajes(cred, { cursor: null, limite: 200 })));
     const vacio = {} as Record<string, unknown>;
     expect(vacio["polluted"]).toBeUndefined();
-    expect(vacio["indLeido"]).toBeUndefined();
+    expect(vacio["indEstado"]).toBeUndefined(); // T13: el campo del leído en la forma real
     expect(Object.prototype.hasOwnProperty.call(Object.prototype, "polluted")).toBe(false);
   });
 

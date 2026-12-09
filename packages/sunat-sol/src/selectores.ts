@@ -149,6 +149,20 @@ export const ROTULOS_INVENTARIO: readonly string[] = [
   "Iniciar sesión",
   "X",
   "×",
+  // 046 T13 · Visor del buzón (sin confirmar en SOL real): pestañas de las bandejas y paginación posible (flechas,
+  // extremos y números de página cortos).
+  "Notificaciones",
+  "Mensajes",
+  "Buzón Notificaciones",
+  "Buzón Mensajes",
+  "Anterior",
+  "»",
+  "«",
+  ">",
+  "<",
+  "Primero",
+  "Último",
+  ...Array.from({ length: 999 }, (_, i) => String(i + 1)),
 ];
 
 export const INVENTARIO = {
@@ -157,7 +171,7 @@ export const INVENTARIO = {
   /** Modales visibles. */
   modales: '.modal.in, .modal.show, [role="dialog"]',
   /** Ids de iframe que se pueden nombrar; cualquier otro iframe sale como «otro». */
-  iframesConocidos: ["ifrVCE"],
+  iframesConocidos: ["ifrVCE", "iframeApplication"],
   /** Tope de elementos por frame (los visibles primero). */
   maxElementos: 40,
   /** Tope de frames que se recorren. */
@@ -179,9 +193,11 @@ export const BUZON = {
   controlesOpcion: "a#aOpcionBuzon",
   /** Iframe del visor. */
   iframe: "iframe#iframeApplication",
-  /** Paginación del visor (botón «Siguiente»). [I] */
+  /** Id de ese iframe (inventario del diagnóstico, T13). */
+  idIframe: "iframeApplication",
+  /** Paginación del visor (botón «Siguiente»). [I] SOL real: sin confirmar (el inventario del visor al fallar lo muestra). */
   siguiente: "Siguiente",
-  /** Pestañas de las bandejas del visor, por `tipoMsj` (P-2). [I] */
+  /** Pestañas de las bandejas del visor, por `tipoMsj` (P-2). [I] SOL real: sin confirmar (`listarCarpetas` trae 2 carpetas). */
   pestanas: { 1: "Notificaciones", 2: "Mensajes" },
 } as const;
 
@@ -210,7 +226,10 @@ export const RUTAS_VISOR = {
   archivo: "/ol-ti-itvisornoti/visor/bajarArchivo",
 } as const;
 
-/** Parámetros del visor. */
+/**
+ * Parámetros del visor. En `listNotiMenPag`, `tipoMsj` y `page` de la URL [I]: la respuesta se asocia a la acción si NO
+ * los contradice (un `tipoMsj` 1/2 distinto o un `page` entero positivo distinto); valores vacíos u otros no cuentan (T13).
+ */
 export const PARAMETROS_VISOR = {
   tipo: "tipoMsj",
   pagina: "page",
@@ -218,23 +237,61 @@ export const PARAMETROS_VISOR = {
   archivo: "codArchivo",
 } as const;
 
-/** Forma y topes del JSON del visor (CA-6). Un dato fuera de forma da `formato`: nunca se adivina. */
+/**
+ * Forma y topes del JSON del visor (CA-6). Un dato fuera de forma da `formato`: nunca se adivina. Nombres y tipos
+ * confirmados en SOL real (046 T13, corrida `listar` del 2026-12-09); lo marcado [I] sigue sin confirmar.
+ */
 export const JSON_VISOR = {
   /** Tope del cuerpo del listado y del detalle. */
   maxBytes: 2 * 1024 * 1024,
-  /** Tope de filas por página. */
+  /** Tope de filas por página (SOL real: 25). */
   maxFilas: 100,
-  /** Tope de páginas que declara el visor. */
+  /** Tope de páginas (y de los contadores `total`, `startPage`, `endPage`) que declara el visor. */
   maxPaginas: 100_000,
   /** Tope de largo de asunto, remitente y nombre de adjunto. */
   maxTexto: 1000,
   /** Tope de largo de la fecha tal como viene. */
   maxFecha: 40,
-  /** Tope de adjuntos por mensaje. */
+  /** Tope de adjuntos por mensaje (detalle). */
   maxAdjuntos: 50,
+  /** Tope de `cantidadArchAdj` en una fila del listado. */
+  maxCantidadAdjuntos: 999,
   /**
-   * `codMensaje`: solo dígitos. [I] Su identidad es la forma canónica (sin ceros a la izquierda, T11 r2, R2-H1): un
-   * servidor que lee el parámetro como número entiende `07000099` como `7000099` (ver `canonizarCodigo`).
+   * Campos del listado (`listNotiMenPag`). Raíz: `{ estadoRespuesta: null, page: null, startPage, endPage, total, records,
+   * rows }`. Fila: `codMensaje` (número), `desAsunto`, `codUsremisor`, `fecPublica`, `fecEnvio`, `indEstado`,
+   * `cantidadArchAdj`, … (ver `test/sol-falso/FORMAS.md`).
+   */
+  campos: {
+    filas: "rows",
+    /** `null` en SOL real; si viene, debe ser vacío (otro valor = el visor informa un error). [I] */
+    estado: "estadoRespuesta",
+    /** `null` en SOL real; si viene un número, debe ser la página pedida. */
+    pagina: "page",
+    /** Total de PÁGINAS de la bandeja: convención jqGrid (`total` = páginas, `records` = registros). [I] */
+    totalPaginas: "total",
+    /** Total de registros (convención jqGrid). [I] Solo se valida su forma. */
+    totalRegistros: "records",
+    /** Rango de páginas del paginador. [I] Solo se valida su forma (opcionales). */
+    paginaInicio: "startPage",
+    paginaFin: "endPage",
+    codigo: "codMensaje",
+    asunto: "desAsunto",
+    /** Código del usuario remitente: lo único del remitente que trae el listado. [I] */
+    remitente: "codUsremisor",
+    /**
+     * Fecha del mensaje: `fecPublica` (publicación en el buzón: el depósito, que es lo que cuenta para la notificación).
+     * `fecEnvio` no se usa. Formato [I]: se espera `dd/MM/yyyy HH:mm:ss` (Lima); si no, la fecha sale tal como vino.
+     */
+    fecha: "fecPublica",
+    /** Indicador de estado (leído / no leído): ver `INDICADOR_LEIDO`. */
+    leido: "indEstado",
+    /** Cantidad de adjuntos (los nombres y códigos solo vienen con el detalle, P-1). */
+    adjuntos: "cantidadArchAdj",
+  },
+  /**
+   * `codMensaje`: entero positivo (SOL real lo manda como NÚMERO) o texto de solo dígitos. [I] Su identidad es la forma
+   * canónica (texto sin ceros a la izquierda, T11 r2, R2-H1): `7000099`, `"7000099"` y `"07000099"` son el mismo mensaje
+   * (ver `canonizarCodigo`).
    */
   patronCodigo: /^[0-9]{1,20}$/,
   /** `codArchivo`. [I] */
@@ -248,6 +305,20 @@ export const JSON_VISOR = {
   /** Caracteres de control (C0, DEL, C1) y separadores de línea Unicode. */
   control: /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/,
 } as const;
+
+/**
+ * Valor de `indEstado` que significa LEÍDO en SUNAT. **[sin confirmar]**: en SOL real `indEstado` trae 2 valores distintos
+ * por página y aún no se sabe cuál es el leído (046 T13). Falla cerrado: SOLO este número exacto cuenta como leído;
+ * cualquier otro valor o tipo (texto, `null`, arreglo…) es no leído, así un supuesto erróneo nunca abre un no leído.
+ */
+export const INDICADOR_LEIDO = 1;
+
+/**
+ * ¿`INDICADOR_LEIDO` está confirmado contra SOL real? Mientras sea `false`, `obtenerMensaje` responde
+ * `ErrorPortalSol("no_disponible")` sin tocar SUNAT (P-1 cerrado); el listado sí funciona (su leído, provisional, solo
+ * informa). Se pasa a `true` cuando el contrato confirme el valor (046 T13).
+ */
+export const INDICADOR_LEIDO_CONFIRMADO: boolean = false;
 
 /** (P-1) Tope del contenido HTML de un mensaje leído. */
 export const MAX_BYTES_CONTENIDO = 5 * 1024 * 1024;

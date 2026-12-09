@@ -82,7 +82,7 @@ Un test puede disparar cualquiera de ellos desde `sesion.page.evaluate(...)` y c
 
 ## Buzón (046 · T1)
 
-Todo **[I]** salvo lo observado el 2026-12-06 (spike, corrida 1): `iframe#iframeApplication` con `visor/master`, las llamadas `listNotiMenPag`, `obtenerDetalleNotiMen`, `ajax/listarCarpetas`, `consultarAlertas`, `bajarArchivo`, `gendocS…` en `iframe#contenedorMensaje`, y que el visor **abre solo el primer mensaje** tras cada listado. La forma del JSON y los nombres de campos son del falso; el contrato (046 T13) los confirma y, si SUNAT difiere, se cambia aquí y en `json.ts`. Todo sintético.
+Todo **[I]** salvo lo observado el 2026-12-06 (spike, corrida 1): `iframe#iframeApplication` con `visor/master`, las llamadas `listNotiMenPag`, `obtenerDetalleNotiMen`, `ajax/listarCarpetas`, `consultarAlertas`, `bajarArchivo`, `gendocS…` en `iframe#contenedorMensaje`, y que el visor **abre solo el primer mensaje** tras cada listado. **T13 (corrida `listar` contra SOL real, 2026-12-09):** confirmados los **nombres y tipos** del JSON de `listNotiMenPag` y de `ajax/listarCarpetas` (abajo); el falso los replica con valores sintéticos. Siguen **[I]**: qué valor de `indEstado` es leído, qué son `total`/`records`/`startPage`/`endPage`, el formato de las fechas, si `indTipmsj` distingue bandejas, los parámetros de la URL del listado y los controles del visor (pestañas, «Siguiente»). Todo sintético.
 
 ### Rutas (host `127.0.0.1`, con la cookie `SOLSID`)
 
@@ -105,16 +105,22 @@ Todo **[I]** salvo lo observado el 2026-12-06 (spike, corrida 1): `iframe#iframe
 - Visor (dentro del iframe): `#tblMensajes`/`#tbody` (filas del **DOM**: `DOM-<página>-<n>` y «Asunto del DOM n (no es el del JSON)», **nunca** los códigos ni asuntos del JSON), `#spnPagina` («Página p de t»), pestañas `#tabNotificaciones` y `#tabMensajes` (botones «Notificaciones», «Mensajes»; `tipoMsj` 1 y 2), `#spnContadorNotif` / `#spnContadorMsj` («(n)», de `listarCarpetas`), paginación `ul.pagination` con `li.prev > button#btnant` «Anterior» y `li.next > button#btnsgte` «Siguiente» (deshabilitados y con clase `disabled` en los extremos), `iframe#contenedorMensaje`.
 - Al abrir y tras **cada** listado (también al pasar de página o de pestaña) el visor pide `obtenerDetalleNotiMen` del primero de la lista, carga su `gendoc` en `#contenedorMensaje` (aunque el detalle falle o se aborte) y hace `POST consultarAlertas`. `bajarArchivo` no se pide solo. Controles: `clicSiguiente`, `clicAnterior`, `clicTab` (se cuentan antes de pedir).
 
-### JSON de `listNotiMenPag` (200, `application/json`)
+### JSON de `listNotiMenPag` (200, `application/json`) — forma de SOL real (T13)
 ```
-{ "codError": "0", "tipoMsj": 1, "page": 1, "totalPaginas": 2, "totalRegistros": 25,
-  "listaMensajes": [ { "codMensaje": "7000024", "desAsunto": "Notificación sintética N° 0230000024 de prueba",
-      "desRemitente": "SUNAT (sintético)", "fecMensaje": "08/12/2026 17:00:00", "indLeido": "0", "indAdjunto": "0" }, … ] }
+{ "estadoRespuesta": null, "page": null, "startPage": 1, "endPage": 2, "total": 2, "records": 30,
+  "rows": [ { "numPag": 1, "codMensaje": 7000029, "indEstado": 0, "indDesta": 0, "indUrg": 0,
+      "fecVigencia": "08/12/2026 17:00:00", "indTipmsj": 1, "desAsunto": "Notificación sintética N° 0230000029 de prueba",
+      "fecEnvio": "08/12/2026 17:00:00", "fecPublica": "08/12/2026 17:00:00", "codUsremisor": "SUNAT (sintético)",
+      "indTexto": 1, "indTipgen": 1, "codDepen": null, "indAviso": 0, "cantidadArchAdj": 0, "codEtiqueta": "00",
+      "indMensaje": 1, "codCarpeta": null, "numRuc": null }, … ] }
 ```
-- `page` desde 1; `tipoOrden` ausente o `desc` = más reciente primero; `asc` invierte. Fuera de rango: `listaMensajes: []`. Buzón vacío: `totalPaginas: 0`.
-- `codMensaje`: 7 dígitos; notificaciones `7000000 + seq`, mensajes `8000000 + seq` (`seq` crece con la recencia). `fecMensaje`: `dd/MM/yyyy HH:mm:ss` **hora de Lima**; la fecha ISO esperada es `AAAA-MM-DDThh:mm:ss-05:00` (`buzon().fechaIso(m)`). La más reciente: `2026-12-08T17:00:00-05:00`; cada una anterior, 37 min antes. `indLeido`: `"1"` leído, `"0"` no leído (ausente en `buzon_sin_leido`). `indAdjunto`: `"1"` si `seq % 5 == 0`. Filas por página: 20 (`buzon.tamanoPagina`).
-- Detalle: `{ codError, codMensaje, desAsunto, fecMensaje, urlContenido, adjuntos: [{ codArchivo, nomArchivo }] }`. `gendoc`: `<html><body><p>Contenido sintético del mensaje <cod>.</p></body></html>` (`buzon.contenido` lo cambia). `bajarArchivo`: `%PDF-1.4 sintetico …`.
-- `listarCarpetas`: `{ codError, carpetas: [{ codCarpeta, tipoMsj: 1, nombre: "Buzón Notificaciones", noLeidos }, { …, tipoMsj: 2, nombre: "Buzón Mensajes", noLeidos }] }`.
+- Nombres, tipos y orden de claves como SOL real (raíz y 20 campos por fila); `page` siempre `null`. **25 filas por página** (`buzon.tamanoPagina` lo cambia). `tipoOrden` ausente o `desc` = más reciente primero; `asc` invierte. Fuera de rango: `rows: []`. Buzón vacío: `total: 0`, `records: 0`.
+- **[I]** `total` = total de **páginas** y `records` = total de registros (convención jqGrid; el adaptador da la última página con `pagina >= total` o sin filas); `startPage` 1 (0 si vacío) y `endPage` = `total`.
+- `codMensaje`: **número** de 7 cifras; notificaciones `7000000 + seq`, mensajes `8000000 + seq` (`seq` crece con la recencia). El controlador (`buzon().mensajes()`, `noLeidos()`…) sigue dando el código como texto (el `idSunat` canónico que entrega el adaptador).
+- `fecPublica` = `fecEnvio` = `fecVigencia`: `dd/MM/yyyy HH:mm:ss` **hora de Lima** [I]; el adaptador usa `fecPublica`. La fecha ISO esperada es `AAAA-MM-DDThh:mm:ss-05:00` (`buzon().fechaIso(m)`). La más reciente: `2026-12-08T17:00:00-05:00`; cada una anterior, 37 min antes.
+- `indEstado`: `IND_ESTADO_LEIDO` (= `INDICADOR_LEIDO` del adaptador, provisional **[sin confirmar]**) si leído, `IND_ESTADO_NO_LEIDO` (otro número) si no (ausente en `buzon_sin_leido`). `cantidadArchAdj`: 1 si `seq % 5 == 0`, si no 0. `codUsremisor`: el remitente sintético. `indTipmsj`: la bandeja.
+- Detalle (sin cambios, **[I]**): `{ codError, codMensaje, desAsunto, fecMensaje, urlContenido, adjuntos: [{ codArchivo, nomArchivo }] }`. `gendoc`: `<html><body><p>Contenido sintético del mensaje <cod>.</p></body></html>` (`buzon.contenido` lo cambia). `bajarArchivo`: `%PDF-1.4 sintetico …`.
+- `listarCarpetas` (forma real): **arreglo de 2** `{ codCarpeta: "01"|"02", codMensaje: 0, numRuc: null, nomCarpeta: "Notificaciones"|"Mensajes", codUsumodif: null, codUsuregis: null, cantMensajes }`; **[I]** `cantMensajes` = no leídos de la carpeta (vivo).
 
 ### Escenarios nuevos y `buzon` (en la forma objeto: `{ base?, intermedias?, buzon?: OpcionesBuzon }`)
 Por omisión (`ok` y todos los demás): 25 notificaciones (posiciones 0 y 3 **no leídas**), 0 mensajes.
@@ -122,16 +128,16 @@ Por omisión (`ok` y todos los demás): 25 notificaciones (posiciones 0 y 3 **no
 | Escenario | Efecto |
 |---|---|
 | `buzon_vacio` | 0 y 0; `carpetas` en 0 |
-| `buzon_450` | 450 notificaciones (23 páginas de 20; 3 llamadas de 200) |
+| `buzon_450` | 450 notificaciones (18 páginas de 25; 3 llamadas de 200) |
 | `buzon_llegada_mitad` | 60 notificaciones; **una sola vez**, al recibir el primer pedido de `page=2` (`tipoMsj` 1) llegan 3 mensajes más recientes y no leídos **antes** de responder (la página 2 repite las 3 últimas de la 1; total 63). `buzon().restaurar()` la rearma |
 | `buzon_json_hostil` | `hostil: { variante, enPagina }`; por omisión `tipos` en la página 1. También se puede usar `buzon.hostil` con cualquier base |
-| `buzon_sin_leido` | filas sin `indLeido` |
+| `buzon_sin_leido` | filas sin `indEstado` |
 | `sin_opcion_buzon` | la cabecera no tiene `#aOpcionBuzon` |
 | `visor_colgado` | `listNotiMenPag` llega (cuenta) y no responde hasta `retrasoVisorMs` (10 min); `cerrar()` lo corta |
 | `visor_desconocido` | `visor/master` carga otra pantalla: título y `h1` «Servicio en mantenimiento» con RUC, usuario y clave tecleados (hostil), botones «Reintentar ahora» y «Cerrar aviso» (`clicDesconocida`); sin tabla ni «Siguiente»; no pide nada |
 | `intermedia_tardia` | «datos de contacto» (iframe `#ifrVCE` + modal «Informativo») aparece `retrasoIntermediaMs` (1500 ms) **después** de que `#divOpcionesIzquierda` ya estaba y tapa `#aOpcionBuzon` (O-5) |
 
-Variantes hostiles (`VarianteHostil`): `tipos` (`codMensaje` numérico, `indLeido` arreglo, `desAsunto` objeto), `campos_faltantes` (fila 0 sin `codMensaje`, fila 1 sin `desAsunto`), `proto` (clave `__proto__` en el cuerpo y en la fila 0), `codigo_fuera_patron` (`../../etc/passwd"><script>x</script>`), `asunto_control` (NUL, ESC, `\r\n`, U+2028), `fecha_ilegible`, `fechas_no_descendentes` (las dos primeras filas con las fechas cambiadas), `sobre_tope` (500 filas), `cuerpo_gigante` (> 2 MB), `json_invalido` (truncado), `html` (200 `text/html`, sesión vencida), `total_inconsistente` (`totalPaginas: -3`, `totalRegistros: "muchos"`).
+Variantes hostiles (`VarianteHostil`): `tipos` (`codMensaje` booleano, `indEstado` arreglo, `desAsunto` objeto), `campos_faltantes` (fila 0 sin `codMensaje`, fila 1 sin `desAsunto`), `proto` (clave `__proto__` en el cuerpo y en la fila 0, con `indEstado` de leído), `codigo_fuera_patron` (`../../etc/passwd"><script>x</script>`), `asunto_control` (NUL, ESC, `\r\n`, U+2028), `fecha_ilegible` (`fecPublica`), `fechas_no_descendentes` (las dos primeras filas con `fecPublica` cambiada), `sobre_tope` (500 filas), `cuerpo_gigante` (> 2 MB), `json_invalido` (truncado), `html` (200 `text/html`, sesión vencida), `total_inconsistente` (`total: -3`, `records: "muchos"`).
 
 `OpcionesBuzon`: `notificaciones`, `mensajes`, `noLeidos` (posiciones, 0 = más reciente), `mensajesNoLeidos`, `tamanoPagina`, `llegada: { alPedirPagina, nuevos }`, `hostil`, `asunto(seq, tipoMsj)` y `contenido(codMensaje)` (canarios en el asunto y en `gendoc`; el DOM nunca los repite). `OpcionesSolFalso` suma `retrasoVisorMs` y `retrasoIntermediaMs`.
 

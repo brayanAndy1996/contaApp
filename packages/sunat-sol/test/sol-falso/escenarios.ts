@@ -49,7 +49,7 @@ export type VarianteHostil =
   | "cuerpo_gigante" // más de 2 MB
   | "json_invalido" // texto que no es JSON
   | "html" // 200 con HTML (p. ej. sesión vencida)
-  | "total_inconsistente"; // `totalPaginas` negativo o no numérico
+  | "total_inconsistente"; // `total` negativo o `records` no numérico
 
 export interface OpcionesBuzon {
   /** Notificaciones (`tipoMsj` 1). Por omisión 25 (45 en `buzon_450`: 450; 60 en `buzon_llegada_mitad`; 0 en `buzon_vacio`). */

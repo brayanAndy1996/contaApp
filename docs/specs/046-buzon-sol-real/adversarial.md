@@ -62,7 +62,7 @@ Resultado de T11 r2: `buzon-p1-r2.adv.spec.ts` **16/16 verdes** sin tocar las pr
 
 | Prueba | Ataque |
 |---|---|
-| R3 ×4 | Código del no leído repetido como número, con espacio inicial/final o con `+`: la página entera da `formato`, ninguna lectura. |
+| R3 ×4 | Código del no leído repetido como número, con espacio inicial/final o con `+`: la página entera da `formato`, ninguna lectura. **Cambiado en T13 (ver nota abajo)** para el caso «número». |
 | R6 | Tras el listado, la página fresca ya no trae el código y aparece no leído en la página siguiente: `confirmar` lo sigue, `registrar` lo marca contradictorio → `no_leido`. |
 | R7 | La página fresca repite el código leído y luego no leído (orden cambiado): `no_leido`. |
 | R8 ×2 | Desde el frame del visor y desde un iframe hijo, `fetch` repetido de la MISMA lectura de X con `redirect: "follow"` en la ventana del permiso, y SUNAT responde 302 al detalle del no leído: el salto no lleva boleto válido (ya consumido) → abortado en CDP. |
@@ -79,3 +79,8 @@ Resultado de T11 r2: `buzon-p1-r2.adv.spec.ts` **16/16 verdes** sin tocar las pr
 - `revocarLecturas` en timeout, navegador muerto, cancelación o error en `confirmar`: está en `finally` de `obtenerMensaje` y de cada `leerAutorizado`, y en el cierre del contexto. Un permiso que sobreviviera solo autoriza otra vez la URL exacta de un leído: sin efecto en RF-126.
 - Cursor `c2` de otra credencial del mismo proceso: se acepta (la clave es del proceso, el cursor no lleva el RUC). Solo daría un hueco si el worker mezclara cursores entre trabajos; el atacante no escribe cursores. Baja: a tener en cuenta en T14 si el cursor pasa a guardarse.
 - RLS del filtro `numero`: `bandeja.ts` lo pasa como parámetro (`= $n::text`, sin `LIKE`) y las pruebas existentes de aislamiento con 0100 pasan en PostgreSQL 16.
+
+### Nota T13 (forma real del JSON, 2026-12-09)
+
+SOL real manda `codMensaje` como **número** (corrida `listar` del usuario). La variante «número en vez de texto» de **R3** ya no puede exigir `formato`: rechazaría todo el buzón real. Se cambió para exigir la misma regla de H2/R2-H1 con el número: `canonizarCodigo(7000099)` = `"7000099"` (entero positivo seguro; `0`, negativos, decimales y ≥ 2^53 → `formato`), así `7000099` leído junto a `"7000099"` no leído es **el mismo mensaje**, queda no leído en la sesión, `obtenerMensaje` da `no_leido` y **ninguna lectura** llega a SUNAT (`buzon-p1-r2.adv.spec.ts`, R3 «número»). Las otras tres variantes (espacio inicial/final, `+`) siguen dando `formato` sin cambios. El leído pasa a `indEstado` y **falla cerrado**: solo el número exacto `INDICADOR_LEIDO` es leído; cualquier otro valor o tipo es no leído; sin el campo, `formato`. Mientras ese valor no esté confirmado contra SOL real (`INDICADOR_LEIDO_CONFIRMADO=false`), `obtenerMensaje` responde `no_disponible` sin login ni pedidos; las pruebas de P-1 (incluidas las `*.adv.spec.ts` de P-1) lo prueban como quedará confirmado, con `vi.mock` de esa sola bandera. El SOL falso y el visor hostil (`test/adv/visor-hostil.ts`) emiten la forma real; las aserciones de seguridad (lecturas 0, marcados 0, guardas) no cambiaron.
+

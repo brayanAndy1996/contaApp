@@ -1,9 +1,10 @@
 // 046 · JSON del visor del buzón → metadatos (CA-2, CA-6). Puro (sin IO): valida la forma con topes y falla cerrado con
 // `ErrorPortalSol("formato")`; nunca adivina un dato (sin indicador de leído no hay `false` inventado) y nunca repite nada del
 // cuerpo en el error. La fecha ilegible no es error (U-1 de 023): esa fila lleva la fecha tal como vino.
+// T13: forma real de SOL (`rows`, `codMensaje` numérico, `indEstado`, `fecPublica`, `cantidadArchAdj`; ver `JSON_VISOR.campos`).
 import type { MetadatosMensajeSol } from "@contapp/sunat";
 import { ErrorPortalSol } from "../errores.js";
-import { JSON_VISOR } from "../selectores.js";
+import { INDICADOR_LEIDO, JSON_VISOR } from "../selectores.js";
 
 export type TipoMsj = 1 | 2;
 
@@ -12,6 +13,8 @@ export interface FilaVisor {
   meta: MetadatosMensajeSol;
   /** Instante de la fecha (ms) o `null` si la fecha no se pudo leer. */
   ms: number | null;
+  /** `cantidadArchAdj`: cuántos adjuntos tiene (sus nombres y códigos solo vienen con el detalle, P-1). */
+  adjuntos: number;
 }
 
 /** Una página del listado, ya validada. */
@@ -99,12 +102,15 @@ export function fechaLima(t: string): { iso: string; ms: number } | null {
 }
 
 /**
- * (T11 r2, R2-H1) Forma canónica ÚNICA de un `codMensaje`: solo dígitos (`patronCodigo`) y sin ceros a la izquierda; `null`
- * si no tiene forma de código (número, signo, espacios…). `7000099`, `07000099` y `007000099` son el MISMO mensaje (un
+ * (T11 r2, R2-H1) Forma canónica ÚNICA de un `codMensaje`: texto de solo dígitos y sin ceros a la izquierda; `null` si no
+ * tiene forma de código (signo, espacios, decimales…). `7000099`, `07000099` y `007000099` son el MISMO mensaje (un
  * servidor que lee el parámetro como número no los distingue): toda comparación, todo conjunto de vistos y todo
  * `idSunat` que sale del listado usa esta forma, así la regla conservadora de H2 ve la contradicción.
+ * T13: SOL real manda `codMensaje` como NÚMERO: un entero positivo seguro se canoniza igual que su texto (misma regla H2:
+ * `7000099` y `"07000099"` son el mismo mensaje). Un número no entero, ≤ 0 o fuera de rango seguro → `null`.
  */
 export function canonizarCodigo(v: unknown): string | null {
+  if (typeof v === "number") return Number.isSafeInteger(v) && v > 0 ? String(v) : null;
   if (typeof v !== "string" || !JSON_VISOR.patronCodigo.test(v)) return null;
   return v.replace(/^0+(?=[0-9])/, "");
 }
@@ -112,16 +118,26 @@ export function canonizarCodigo(v: unknown): string | null {
 /** ¿`v` es un `codMensaje` YA en su forma canónica? Lo que entra desde fuera (abrir, cursor) debe serlo; si no, `ErrorDatos`. */
 export const esCodigoCanonico = (v: unknown): v is string => typeof v === "string" && canonizarCodigo(v) === v;
 
+/**
+ * (T13) Leído en SUNAT a partir de `indEstado`, fallando cerrado: SOLO el número exacto `INDICADOR_LEIDO` es leído; cualquier
+ * otro valor o tipo (otro número, texto, `null`, arreglo…) es no leído. Si el campo FALTA, `formato` (no se inventa nada).
+ */
+function leidoDe(o: Objeto): boolean {
+  if (!Object.prototype.hasOwnProperty.call(o, JSON_VISOR.campos.leido)) throw formato();
+  return o[JSON_VISOR.campos.leido] === INDICADOR_LEIDO;
+}
+
 function fila(v: unknown): FilaVisor {
+  const c = JSON_VISOR.campos;
   if (!esObjeto(v)) throw formato();
-  const cod = canonizarCodigo(propio(v, "codMensaje"));
+  const cod = canonizarCodigo(propio(v, c.codigo));
   if (cod === null) throw formato();
-  const asunto = texto(propio(v, "desAsunto"), JSON_VISOR.maxTexto);
-  const remitente = texto(propio(v, "desRemitente"), JSON_VISOR.maxTexto);
-  const fechaCruda = texto(propio(v, "fecMensaje"), JSON_VISOR.maxFecha);
+  const asunto = texto(propio(v, c.asunto), JSON_VISOR.maxTexto);
+  const remitente = texto(propio(v, c.remitente), JSON_VISOR.maxTexto);
+  const fechaCruda = texto(propio(v, c.fecha), JSON_VISOR.maxFecha);
   // El leído en SUNAT es obligatorio: sin él no se sabe si abrirlo lo marcaría (plan «Leído en SUNAT»).
-  const leido = propio(v, "indLeido");
-  if (leido !== "0" && leido !== "1") throw formato();
+  const leido = leidoDe(v);
+  const adjuntos = entero(propio(v, c.adjuntos), 0, JSON_VISOR.maxCantidadAdjuntos);
   const fecha = fechaLima(fechaCruda);
   return {
     meta: {
@@ -130,30 +146,42 @@ function fila(v: unknown): FilaVisor {
       remitente,
       fecha: fecha?.iso ?? fechaCruda,
       codigoTipo: null,
-      leidoEnSunat: leido === "1",
+      leidoEnSunat: leido,
       adjuntos: [],
     },
     ms: fecha?.ms ?? null,
+    adjuntos,
   };
 }
 
+/** Entero opcional: ausente o `null` → `null`; si viene, entero en rango (si no, `formato`). */
+function enteroOpcional(v: unknown, min: number, max: number): number | null {
+  return v === undefined || v === null ? null : entero(v, min, max);
+}
+
 /**
- * Valida una respuesta de `listNotiMenPag` de la bandeja y página esperadas. Cualquier desvío → `formato` (la página
- * entera se descarta): campos faltantes o de otro tipo, claves prohibidas, código fuera de patrón, textos con control,
- * más filas que el tope, totales imposibles, otra página u otra bandeja, o fechas que no vienen de la más reciente a la
- * más antigua.
+ * Valida una respuesta de `listNotiMenPag` de la bandeja y página esperadas (la página la fija quien pidió: SOL real
+ * manda `page: null`). Cualquier desvío → `formato` (la página entera se descarta): campos faltantes o de otro tipo,
+ * claves prohibidas, código fuera de patrón, textos con control, más filas que el tope, contadores imposibles, un
+ * `estadoRespuesta` no vacío, otra página, o fechas que no vienen de la más reciente a la más antigua.
+ * Última página [I]: sin filas, o `pagina >= total` (convención jqGrid: `total` = páginas). El tamaño de página no se
+ * supone: es el que trae cada respuesta.
  */
 export function leerListado(texto_: string, esperado: { tipoMsj: TipoMsj; pagina: number }): PaginaVisor {
+  const c = JSON_VISOR.campos;
   const v = parsearJson(texto_);
   if (!esObjeto(v)) throw formato();
-  exigirSinError(v);
-  const pagina = entero(propio(v, "page"), 1, JSON_VISOR.maxPaginas);
-  if (pagina !== esperado.pagina) throw formato();
+  const estado = propio(v, c.estado);
+  if (estado !== undefined && estado !== null && estado !== "") throw formato();
+  const paginaDeclarada = enteroOpcional(propio(v, c.pagina), 0, JSON_VISOR.maxPaginas);
+  if (paginaDeclarada !== null && paginaDeclarada !== esperado.pagina) throw formato();
   const tipo = propio(v, "tipoMsj");
   if (tipo !== undefined && tipo !== esperado.tipoMsj && tipo !== String(esperado.tipoMsj)) throw formato();
-  const totalPaginas = entero(propio(v, "totalPaginas"), 0, JSON_VISOR.maxPaginas);
-  entero(propio(v, "totalRegistros"), 0, JSON_VISOR.maxPaginas * JSON_VISOR.maxFilas);
-  const lista = propio(v, "listaMensajes");
+  const totalPaginas = entero(propio(v, c.totalPaginas), 0, JSON_VISOR.maxPaginas);
+  entero(propio(v, c.totalRegistros), 0, JSON_VISOR.maxPaginas * JSON_VISOR.maxFilas);
+  enteroOpcional(propio(v, c.paginaInicio), 0, JSON_VISOR.maxPaginas);
+  enteroOpcional(propio(v, c.paginaFin), 0, JSON_VISOR.maxPaginas);
+  const lista = propio(v, c.filas);
   if (!Array.isArray(lista) || lista.length > JSON_VISOR.maxFilas) throw formato();
   const filas = lista.map(fila);
   let previo: number | null = null;
@@ -162,6 +190,7 @@ export function leerListado(texto_: string, esperado: { tipoMsj: TipoMsj; pagina
     if (previo !== null && f.ms > previo) throw formato();
     previo = f.ms;
   }
+  const pagina = esperado.pagina;
   return { tipoMsj: esperado.tipoMsj, pagina, totalPaginas, filas, ultima: filas.length === 0 || pagina >= totalPaginas };
 }
 
@@ -170,7 +199,9 @@ export function leerDetalle(texto_: string, codMensaje: string): DetalleVisor {
   const v = parsearJson(texto_);
   if (!esObjeto(v)) throw formato();
   exigirSinError(v);
-  if (propio(v, "codMensaje") !== codMensaje) throw formato();
+  // El detalle es [I]: el código puede venir como texto (exacto) o como número (T13: canónico igual al pedido).
+  const cod = propio(v, "codMensaje");
+  if (typeof cod === "number" ? canonizarCodigo(cod) !== codMensaje : cod !== codMensaje) throw formato();
   const lista = propio(v, "adjuntos") ?? [];
   if (!Array.isArray(lista) || lista.length > JSON_VISOR.maxAdjuntos) throw formato();
   const vistos = new Set<string>();

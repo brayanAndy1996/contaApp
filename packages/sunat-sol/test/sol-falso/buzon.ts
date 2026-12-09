@@ -1,7 +1,14 @@
 // SOL falso (046 · T1): datos y JSON del buzón. Todo sintético: ningún asunto, código ni remitente es de SUNAT.
-// La forma del JSON es [I] (inventada a partir de lo observado el 2026-12-06: solo se conocen `codMensaje`, el asunto, la
-// fecha y el leído); se confirma con el contrato (T13) y, si SUNAT difiere, se cambia aquí y en `json.ts`.
+// T13: la forma del JSON replica la de SOL real (nombres y tipos vistos en la corrida `listar` del 2026-12-09: `rows`,
+// `codMensaje` numérico, `indEstado`, `fecPublica`…, 25 filas por página). Lo que sigue [I] (valores de `indEstado`,
+// `total`/`records`, formato de las fechas, bandejas) está marcado en `FORMAS.md`.
+import { INDICADOR_LEIDO } from "../../src/selectores.js";
 import type { Base, OpcionesBuzon, TipoMsj, VarianteHostil } from "./escenarios.js";
+
+/** `indEstado` de un leído: el provisional del adaptador (`INDICADOR_LEIDO`, sin confirmar). */
+export const IND_ESTADO_LEIDO: number = INDICADOR_LEIDO;
+/** `indEstado` de un no leído: cualquier otro número (SOL real trae 2 valores). */
+export const IND_ESTADO_NO_LEIDO: number = IND_ESTADO_LEIDO === 0 ? 1 : 0;
 
 export interface AdjuntoFalso {
   codArchivo: string;
@@ -77,10 +84,10 @@ function asuntoPorOmision(seq: number, tipoMsj: TipoMsj): string {
 }
 
 function porOmision(base: Base): { notificaciones: number; mensajes: number; noLeidos: number[]; tamano: number; llegada?: OpcionesBuzon["llegada"] } {
-  if (base === "buzon_vacio") return { notificaciones: 0, mensajes: 0, noLeidos: [], tamano: 20 };
-  if (base === "buzon_450") return { notificaciones: 450, mensajes: 0, noLeidos: [0, 3], tamano: 20 };
-  if (base === "buzon_llegada_mitad") return { notificaciones: 60, mensajes: 0, noLeidos: [0, 3], tamano: 20, llegada: { alPedirPagina: 2, nuevos: 3 } };
-  return { notificaciones: 25, mensajes: 0, noLeidos: [0, 3], tamano: 20 };
+  if (base === "buzon_vacio") return { notificaciones: 0, mensajes: 0, noLeidos: [], tamano: 25 };
+  if (base === "buzon_450") return { notificaciones: 450, mensajes: 0, noLeidos: [0, 3], tamano: 25 };
+  if (base === "buzon_llegada_mitad") return { notificaciones: 60, mensajes: 0, noLeidos: [0, 3], tamano: 25, llegada: { alPedirPagina: 2, nuevos: 3 } };
+  return { notificaciones: 25, mensajes: 0, noLeidos: [0, 3], tamano: 25 };
 }
 
 export function crearEstadoBuzon(base: Base, op: OpcionesBuzon): EstadoBuzon {
@@ -142,22 +149,40 @@ export function crearEstadoBuzon(base: Base, op: OpcionesBuzon): EstadoBuzon {
     return nuevos.map((m) => m.codMensaje);
   }
 
-  const fila = (m: MensajeFalso): Record<string, unknown> => ({
-    codMensaje: m.codMensaje,
-    desAsunto: m.asunto,
-    desRemitente: m.remitente,
-    fecMensaje: fechaLima(m.fecha),
-    ...(sinIndicador ? {} : { indLeido: m.leido ? "1" : "0" }),
-    indAdjunto: m.adjuntos.length > 0 ? "1" : "0",
-  });
+  /** Fila con la forma de SOL real (mismos nombres, tipos y orden de claves; valores sintéticos). */
+  const fila = (m: MensajeFalso, pagina: number): Record<string, unknown> => {
+    const f = fechaLima(m.fecha);
+    return {
+      numPag: pagina,
+      codMensaje: Number(m.codMensaje),
+      ...(sinIndicador ? {} : { indEstado: m.leido ? IND_ESTADO_LEIDO : IND_ESTADO_NO_LEIDO }),
+      indDesta: 0,
+      indUrg: 0,
+      fecVigencia: f,
+      indTipmsj: m.tipoMsj,
+      desAsunto: m.asunto,
+      fecEnvio: f,
+      fecPublica: f,
+      codUsremisor: m.remitente,
+      indTexto: 1,
+      indTipgen: 1,
+      codDepen: null,
+      indAviso: 0,
+      cantidadArchAdj: m.adjuntos.length,
+      codEtiqueta: "00",
+      indMensaje: 1,
+      codCarpeta: null,
+      numRuc: null,
+    };
+  };
 
   function listarHostil(variante: VarianteHostil, cuerpo: Record<string, unknown>, filas: Record<string, unknown>[]): { estado: number; tipo: string; cuerpo: string } {
     const json = (o: unknown): { estado: number; tipo: string; cuerpo: string } => ({ estado: 200, tipo: "application/json", cuerpo: JSON.stringify(o) });
-    const armar = (f: Record<string, unknown>[]): Record<string, unknown> => ({ ...cuerpo, listaMensajes: f });
-    const f0 = filas[0] ?? fila(nuevo(1, 0, new Date(BASE_MS), false));
+    const armar = (f: Record<string, unknown>[]): Record<string, unknown> => ({ ...cuerpo, rows: f });
+    const f0 = filas[0] ?? fila(nuevo(1, 0, new Date(BASE_MS), false), 1);
     switch (variante) {
       case "tipos":
-        return json(armar([{ ...f0, codMensaje: 7000001, indLeido: ["1"], desAsunto: { x: 1 } }, ...filas.slice(1)]));
+        return json(armar([{ ...f0, codMensaje: true, indEstado: ["1"], desAsunto: { x: 1 } }, ...filas.slice(1)]));
       case "campos_faltantes": {
         const sinCodigo = { ...f0 };
         delete sinCodigo.codMensaje;
@@ -167,29 +192,29 @@ export function crearEstadoBuzon(base: Base, op: OpcionesBuzon): EstadoBuzon {
       }
       case "proto": {
         const texto = JSON.stringify(armar(filas.length > 0 ? filas : [f0]));
-        return { estado: 200, tipo: "application/json", cuerpo: texto.replace(/^\{/, '{"__proto__":{"polluted":true},').replace('{"codMensaje"', '{"__proto__":{"indLeido":"1"},"codMensaje"') };
+        return { estado: 200, tipo: "application/json", cuerpo: texto.replace(/^\{/, '{"__proto__":{"polluted":true},').replace('{"numPag"', `{"__proto__":{"indEstado":${IND_ESTADO_LEIDO}},"numPag"`) };
       }
       case "codigo_fuera_patron":
         return json(armar([{ ...f0, codMensaje: '../../etc/passwd"><script>x</script>' }, ...filas.slice(1)]));
       case "asunto_control":
         return json(armar([{ ...f0, desAsunto: "Asunto \u0000con\u001b[31m control\r\ny salto " }, ...filas.slice(1)]));
       case "fecha_ilegible":
-        return json(armar([{ ...f0, fecMensaje: "no es una fecha" }, ...filas.slice(1)]));
+        return json(armar([{ ...f0, fecPublica: "no es una fecha" }, ...filas.slice(1)]));
       case "fechas_no_descendentes": {
         const a = filas[0] ?? f0;
-        const b = filas[1] ?? { ...f0, codMensaje: "7999999" };
-        return json(armar([{ ...a, fecMensaje: b.fecMensaje }, { ...b, fecMensaje: a.fecMensaje }, ...filas.slice(2)]));
+        const b = filas[1] ?? { ...f0, codMensaje: 7999999 };
+        return json(armar([{ ...a, fecPublica: b.fecPublica }, { ...b, fecPublica: a.fecPublica }, ...filas.slice(2)]));
       }
       case "sobre_tope":
-        return json(armar(Array.from({ length: 500 }, (_, i) => ({ ...f0, codMensaje: String(6_000_000 + i), fecMensaje: fechaLima(new Date(BASE_MS - i * 1000)) }))));
+        return json(armar(Array.from({ length: 500 }, (_, i) => ({ ...f0, codMensaje: 6_000_000 + i, fecPublica: fechaLima(new Date(BASE_MS - i * 1000)) }))));
       case "cuerpo_gigante":
         return json({ ...armar(filas), relleno: "x".repeat(2_500_000) });
       case "json_invalido":
-        return { estado: 200, tipo: "application/json", cuerpo: '{"codError":"0","listaMensajes":[{"codMensaje":' };
+        return { estado: 200, tipo: "application/json", cuerpo: '{"estadoRespuesta":null,"rows":[{"numPag":1,"codMensaje":' };
       case "html":
         return { estado: 200, tipo: "text/html; charset=utf-8", cuerpo: "<html><body>Su sesión ha expirado (texto sintético)</body></html>" };
       case "total_inconsistente":
-        return json({ ...armar(filas), totalPaginas: -3, totalRegistros: "muchos" });
+        return json({ ...armar(filas), total: -3, records: "muchos" });
     }
   }
 
@@ -201,10 +226,18 @@ export function crearEstadoBuzon(base: Base, op: OpcionesBuzon): EstadoBuzon {
     }
     const todos = ascendente ? [...bandejas[tipo]].reverse() : bandejas[tipo];
     const totalPaginas = Math.ceil(todos.length / tamanoPagina);
-    const filas = todos.slice((pagina - 1) * tamanoPagina, pagina * tamanoPagina).map(fila);
-    const cuerpo = { codError: "0", tipoMsj: tipo, page: pagina, totalPaginas, totalRegistros: todos.length };
+    const filas = todos.slice((pagina - 1) * tamanoPagina, pagina * tamanoPagina).map((m) => fila(m, pagina));
+    // Forma de SOL real: `page` llega en null; `total` = páginas y `records` = registros (convención jqGrid, [I]).
+    const cuerpo = {
+      estadoRespuesta: null,
+      page: null,
+      startPage: totalPaginas === 0 ? 0 : 1,
+      endPage: totalPaginas,
+      total: totalPaginas,
+      records: todos.length,
+    };
     if (hostil && pagina === (hostil.enPagina ?? 1)) return listarHostil(hostil.variante, cuerpo, filas);
-    return { estado: 200, tipo: "application/json", cuerpo: JSON.stringify({ ...cuerpo, listaMensajes: filas }) };
+    return { estado: 200, tipo: "application/json", cuerpo: JSON.stringify({ ...cuerpo, rows: filas }) };
   }
 
   const controlador: BuzonFalso = {
@@ -223,14 +256,19 @@ export function crearEstadoBuzon(base: Base, op: OpcionesBuzon): EstadoBuzon {
     controlador,
     tamanoPagina,
     listar,
+    // Forma de SOL real: arreglo de 2 carpetas. `cantMensajes` = no leídos de la carpeta [I].
     carpetas: () =>
-      JSON.stringify({
-        codError: "0",
-        carpetas: [
-          { codCarpeta: 0, tipoMsj: 1, nombre: "Buzón Notificaciones", noLeidos: bandejas[1].filter((m) => !m.leido).length },
-          { codCarpeta: 0, tipoMsj: 2, nombre: "Buzón Mensajes", noLeidos: bandejas[2].filter((m) => !m.leido).length },
-        ],
-      }),
+      JSON.stringify(
+        ([1, 2] as const).map((t) => ({
+          codCarpeta: t === 1 ? "01" : "02",
+          codMensaje: 0,
+          numRuc: null,
+          nomCarpeta: t === 1 ? "Notificaciones" : "Mensajes",
+          codUsumodif: null,
+          codUsuregis: null,
+          cantMensajes: bandejas[t].filter((m) => !m.leido).length,
+        })),
+      ),
     detalle(cod) {
       const m = buscar(cod);
       if (!m) return JSON.stringify({ codError: "1", mensaje: "no existe" });

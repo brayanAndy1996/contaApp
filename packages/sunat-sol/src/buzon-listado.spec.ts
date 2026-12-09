@@ -175,7 +175,7 @@ describe("paginación y tope (CA-4)", () => {
     const { portal, buzon } = preparar("buzon_450", { maxPaginasPortal: 3 });
     const cred = credencial();
     const primera = await conSesion(portal, cred, () => portal.listarMensajes(cred, { cursor: null, limite: 200 }));
-    expect(primera.mensajes.length).toBeLessThanOrEqual(3 * 20);
+    expect(primera.mensajes.length).toBeLessThanOrEqual(3 * 25); // T13: 25 filas por página (SOL real)
     expect(primera.mensajes.length).toBeGreaterThan(0);
     expect(primera.siguiente).not.toBeNull();
     expect(sol.contadores.listados.filter((l) => l.tipoMsj === 1).length).toBeLessThanOrEqual(3);
@@ -241,6 +241,6 @@ describe("no marca nada como leído (CA-3, RF-126)", () => {
     expect([b.noLeidos(1), b.noLeidos(2)]).toEqual(antes);
     expect(sol.contadores).toMatchObject({ sesionesCreadas: 10, postLogin: 10, postSalida: 10, sesionesAbiertas: 0, clicIrBuzon: 0 });
     // solo pidió lo que la lista blanca permite
-    expect(sol.contadores.listNotiMenPag).toBeGreaterThanOrEqual(10 * 4);
+    expect(sol.contadores.listNotiMenPag).toBeGreaterThanOrEqual(10 * 3); // T13: 25 por página → 2 + 1 páginas por captura
   }, 240_000);
 });

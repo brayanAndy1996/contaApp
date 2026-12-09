@@ -11,8 +11,15 @@ describe("codMensaje canónico", () => {
   });
 
   it("lo que no tiene forma de código, o no es canónico al entrar, se rechaza", () => {
-    for (const x of [7000099, " 7000099", "7000099 ", "+7000099", "", "1".repeat(21)]) expect(canonizarCodigo(x)).toBeNull();
+    for (const x of [" 7000099", "7000099 ", "+7000099", "", "1".repeat(21)]) expect(canonizarCodigo(x)).toBeNull();
+    // T13: un número solo vale si es entero positivo seguro.
+    for (const x of [0, -7000099, 7000099.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53, true, null]) expect(canonizarCodigo(x)).toBeNull();
     expect(esCodigoCanonico("07000099")).toBe(false);
+    expect(esCodigoCanonico(7000099)).toBe(false); // lo que entra desde fuera (abrir, cursor) es texto
+  });
+
+  it("T13 · SOL real manda codMensaje como número: se canoniza igual que su texto (misma regla H2)", () => {
+    expect([7000099, "7000099", "07000099"].map(canonizarCodigo)).toEqual(["7000099", "7000099", "7000099"]);
   });
 });
 

@@ -201,8 +201,15 @@ async function describirIframe(f: Frame, fin: number): Promise<Pick<EventoDiagno
   };
 }
 
-/** Un evento `inventario` por frame (hasta `INVENTARIO.maxFrames`), en `INVENTARIO.ms` como mucho. Nunca lanza. */
-export async function inventarioSeguro(page: Page, causa: CausaInventario): Promise<Omit<EventoDiagnosticoSol, "fase" | "ms">[]> {
+/**
+ * Un evento `inventario` por frame (hasta `INVENTARIO.maxFrames`), en `INVENTARIO.ms` como mucho. Nunca lanza. Con
+ * `soloIframe` (046 T13), solo los frames cuyo `<iframe>` tiene ese id (el visor del buzón: `iframeApplication`).
+ */
+export async function inventarioSeguro(
+  page: Page,
+  causa: CausaInventario,
+  op: { soloIframe?: string } = {},
+): Promise<Omit<EventoDiagnosticoSol, "fase" | "ms">[]> {
   const fin = Date.now() + INVENTARIO.ms;
   const eventos: Omit<EventoDiagnosticoSol, "fase" | "ms">[] = [];
   let frames: Frame[];
@@ -215,6 +222,12 @@ export async function inventarioSeguro(page: Page, causa: CausaInventario): Prom
   for (const f of frames) {
     if (Date.now() >= fin) break;
     const principal = f === page.mainFrame();
+    if (op.soloIframe !== undefined) {
+      if (principal) continue;
+      const el = await antesDe(f.frameElement(), fin);
+      const id = el === undefined ? undefined : await antesDe(el.getAttribute("id"), fin);
+      if (id !== op.soloIframe) continue;
+    }
     const quien = principal ? { frame: "principal" as const } : { frame: "otro" as const, ...(await describirIframe(f, fin)) };
     let host: string | undefined;
     try {

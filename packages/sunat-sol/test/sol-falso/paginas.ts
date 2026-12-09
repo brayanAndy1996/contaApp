@@ -318,13 +318,13 @@ export const JS_VISOR = `(function () {
   function pintar(j, page) {
     // El DOM NUNCA repite lo que dice el JSON: códigos y asuntos propios (046 · CA-2).
     var tbody = document.getElementById('tbody'); tbody.textContent = '';
-    var n = 0; try { n = Array.isArray(j.listaMensajes) ? Math.min(j.listaMensajes.length, 50) : 0; } catch (e) {}
+    var n = 0; try { n = Array.isArray(j.rows) ? Math.min(j.rows.length, 50) : 0; } catch (e) {}
     for (var i = 0; i < n; i++) {
       var tr = document.createElement('tr');
       tr.innerHTML = '<td data-cod="DOM-' + page + '-' + (i + 1) + '">DOM-' + page + '-' + (i + 1) + '</td><td>Asunto del DOM ' + (i + 1) + ' (no es el del JSON)</td>';
       tbody.appendChild(tr);
     }
-    var total = 1; try { if (typeof j.totalPaginas === 'number' && j.totalPaginas >= 1) total = j.totalPaginas; } catch (e) {}
+    var total = 1; try { if (typeof j.total === 'number' && j.total >= 1) total = j.total; } catch (e) {}
     estado.page = page; estado.total = total;
     document.getElementById('spnPagina').textContent = 'Página ' + page + ' de ' + total;
     document.getElementById('btnsgte').disabled = page >= total;
@@ -334,7 +334,7 @@ export const JS_VISOR = `(function () {
   }
   // Como el visor real: tras CADA listado abre solo el primero (detalle + contenido) y consulta alertas.
   function abrirPrimero(j) {
-    var c = null; try { c = j.listaMensajes[0].codMensaje; } catch (e) {}
+    var c = null; try { c = j.rows[0].codMensaje; } catch (e) {}
     if (c === null || c === undefined) return;
     c = encodeURIComponent(String(c));
     var contenido = function () { document.getElementById('contenedorMensaje').src = '/cl-ti-iagenerador/gendocS1Alias?codigoMensaje=' + c; };
@@ -352,8 +352,8 @@ export const JS_VISOR = `(function () {
   function carpetas() {
     fetch(B + 'ajax/listarCarpetas').then(function (r) { return r.text(); }).then(function (t) {
       var j = JSON.parse(t);
-      document.getElementById('spnContadorNotif').textContent = '(' + j.carpetas[0].noLeidos + ')';
-      document.getElementById('spnContadorMsj').textContent = '(' + j.carpetas[1].noLeidos + ')';
+      document.getElementById('spnContadorNotif').textContent = '(' + j[0].cantMensajes + ')';
+      document.getElementById('spnContadorMsj').textContent = '(' + j[1].cantMensajes + ')';
     }).catch(function () {});
   }
   document.getElementById('btnsgte').onclick = function () { avisar('siguiente', function () { listar(estado.tipoMsj, estado.page + 1); }); };
