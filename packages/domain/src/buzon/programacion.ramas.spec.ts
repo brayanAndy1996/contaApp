@@ -7,13 +7,15 @@ import * as dominio from "./index";
 const V023: dominio.VentanaBuzon = { inicioMin: 120, duracionMin: 180 };
 const desfaseCliente = (id: string, duracionMin = V023.duracionMin) =>
   dominio.desfaseCliente(id, duracionMin);
-const ultimaFranja = (p: Parameters<typeof dominio.ultimaFranja>[0]) =>
+/** La ventana es obligatoria desde 046; estos envoltorios la ponen si la prueba no la da (solo tipos). */
+type SinVentana<T> = Omit<T, "ventana"> & { readonly ventana?: dominio.VentanaBuzon };
+const ultimaFranja = (p: SinVentana<Parameters<typeof dominio.ultimaFranja>[0]>) =>
   dominio.ultimaFranja({ ventana: V023, ...p });
-const capturaVencida = (p: Parameters<typeof dominio.capturaVencida>[0]) =>
+const capturaVencida = (p: SinVentana<Parameters<typeof dominio.capturaVencida>[0]>) =>
   dominio.capturaVencida({ ventana: V023, ...p });
 const seleccionarVencidos = (
   c: Parameters<typeof dominio.seleccionarVencidos>[0],
-  p: Parameters<typeof dominio.seleccionarVencidos>[1],
+  p: SinVentana<Parameters<typeof dominio.seleccionarVencidos>[1]>,
 ) => dominio.seleccionarVencidos(c, { ventana: V023, ...p });
 
 /** Bytes UTF-8 por otra vía que la del código bajo prueba: encodeURIComponent da %XX por cada byte no ASCII. */
