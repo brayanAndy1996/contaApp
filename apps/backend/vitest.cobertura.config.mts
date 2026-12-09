@@ -21,6 +21,9 @@ for (const archivo of [ruta("../../.env"), ruta("./.env")]) {
 }
 // 029 (D1): `TOTP_CLAVE` es obligatoria para arrancar; sin una en el entorno, las pruebas usan una efímera.
 process.env.TOTP_CLAVE ??= `1:${randomBytes(32).toString("base64")}`;
+// 032 (D-30): el backend también lee `SIRE_ESCRITURA` (`off` por defecto). Las pruebas de integración la traen en `mock`, como
+// `vitest.config.mts` (test:int), CI y la E2E, para ejercitar los envíos; las que prueban `off` arman su app con `off`.
+process.env.SIRE_ESCRITURA = "mock";
 
 // Los paquetes se importan desde la fuente para que cuenten en cobertura.
 // Los subpaths `@contapp/shared/dist/<x>.js` (casos de prueba no exportados por el índice, p. ej. 030
