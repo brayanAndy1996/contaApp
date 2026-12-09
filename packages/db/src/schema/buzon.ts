@@ -107,6 +107,8 @@ export const buzonMensaje = pgTable(
     historico: boolean("historico").notNull().default(false),
     atendidoEn: timestamp("atendido_en", { withTimezone: true }),
     atendidoPor: uuid("atendido_por").references(() => usuario.id),
+    // 0100 (spec 046, CA-11): número de documento del asunto (`extraerNumeroDocumento`); el worker lo escribe al insertar.
+    numeroDocumento: text("numero_documento"),
   },
   (t) => [
     unique("buzon_mensaje_id_sunat_unique").on(t.tenantId, t.clienteId, t.idSunat),
@@ -128,6 +130,14 @@ export const buzonMensaje = pgTable(
     index("buzon_mensaje_cliente_pendiente_idx")
       .on(t.tenantId, t.clienteId, t.fecha.desc().nullsFirst(), t.id.desc().nullsFirst())
       .where(sql`${t.atendidoEn} IS NULL AND NOT ${t.historico}`),
+    // 0100: filtro exacto por número (tres formas de la bandeja); parciales: la mayoría de los asuntos no traen número.
+    index("buzon_mensaje_numero_idx")
+      .on(t.tenantId, t.clienteId, t.numeroDocumento, t.fecha.desc().nullsFirst(), t.id.desc().nullsFirst())
+      .where(sql`${t.numeroDocumento} IS NOT NULL`),
+    index("buzon_mensaje_numero_global_idx")
+      .on(t.tenantId, t.numeroDocumento, t.fecha.desc().nullsFirst(), t.id.desc().nullsFirst())
+      .where(sql`${t.numeroDocumento} IS NOT NULL`),
+    check("buzon_mensaje_numero_largo", sql`char_length(${t.numeroDocumento}) <= 40`),
     check("buzon_mensaje_atendido_coherente", sql`(${t.atendidoEn} IS NULL) = (${t.atendidoPor} IS NULL)`),
     check("buzon_mensaje_id_sunat_largo", sql`char_length(${t.idSunat}) BETWEEN 1 AND 64`),
     check("buzon_mensaje_asunto_largo", sql`char_length(${t.asunto}) <= 500`),
@@ -237,8 +247,13 @@ export const buzonProgramacion = pgTable(
     cicloHasta: timestamp("ciclo_hasta", { withTimezone: true }),
     ultimoCicloInicio: timestamp("ultimo_ciclo_inicio", { withTimezone: true }),
     ultimoCicloFin: timestamp("ultimo_ciclo_fin", { withTimezone: true }),
+    // 0100 (spec 046, CA-10): ventana de captura en hora de Lima; cambia con un UPDATE, sin reiniciar el worker.
+    ventanaInicioMin: integer("ventana_inicio_min").notNull().default(0),
+    ventanaDuracionMin: integer("ventana_duracion_min").notNull().default(360),
   },
   (t) => [
+    check("buzon_programacion_ventana_inicio", sql`${t.ventanaInicioMin} BETWEEN 0 AND 1439`),
+    check("buzon_programacion_ventana_duracion", sql`${t.ventanaDuracionMin} BETWEEN 60 AND 720`),
     check("buzon_programacion_fila_unica", sql`${t.id} = 1`),
     check("buzon_programacion_intervalo", sql`${t.intervaloMin} BETWEEN 5 AND 120`),
     check("buzon_programacion_reserva", sql`${t.reservaInteractiva} >= 0`),

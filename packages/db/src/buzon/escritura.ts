@@ -17,7 +17,10 @@ export interface EntradaMensajeBuzon {
   avisado: boolean;
   leidoEnSunat: boolean;
   adjuntosDeclarados: number;
-  /** Spec 046 (CA-11), STUB de T3: T6 lo escribe en `numero_documento` (0100); lo calcula el worker con `extraerNumeroDocumento`. */
+  /**
+   * Spec 046 (CA-11): `numero_documento` (0100); lo calcula el worker con `extraerNumeroDocumento` (`null` si no hay). Omitido
+   * o `undefined` escribe NULL (contrato de T3: las pruebas de 023 no lo pasan), nunca `undefined` al driver.
+   */
   numeroDocumento?: string | null;
 }
 
@@ -39,9 +42,9 @@ export type AccionAuditoriaBuzon =
 
 const SQL_INSERTAR_MENSAJE = `insert into buzon_mensaje
   (cliente_id, id_sunat, asunto, remitente, fecha, codigo_tipo, categoria, critico, motivo_critico, version_catalogo, avisado,
-   leido_sunat, adjuntos_declarados)
+   leido_sunat, adjuntos_declarados, numero_documento)
 values ($1::uuid, $2::text, $3::text, $4::text, $5::timestamptz, $6::text, $7::text, $8::boolean, $9::text, $10::integer,
-        $11::boolean, $12::boolean, $13::integer)
+        $11::boolean, $12::boolean, $13::integer, $14::text)
 on conflict (tenant_id, cliente_id, id_sunat) do nothing
 returning id`;
 const SQL_CONOCIDOS = `select id, id_sunat, leido_sunat from buzon_mensaje
@@ -104,6 +107,7 @@ export async function insertarMensajeBuzon(
     m.avisado,
     m.leidoEnSunat,
     m.adjuntosDeclarados,
+    m.numeroDocumento ?? null,
   ]);
   const f = r.rows[0];
   return f === undefined ? null : { id: String(f.id) };

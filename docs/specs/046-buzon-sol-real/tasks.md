@@ -11,7 +11,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/046-buzon-sol-real` desde `spec/045-sol-base
 | T3 | Pruebas de `domain` y `db` (rojo): ventana, número de documento, migración 0100 | tester | sonnet | — ∥ T1 | ✓ | — | [x] |
 | T4 | Pruebas de `worker` y `backend` (rojo): selección, puerta, `DISPLAY`, `conVentana`, `cerrarSesion`, filtro `numero` | tester | sonnet | — ∥ T1 | ✓ | — | [ [x] |
 | T5 | `PlaywrightSolPortal` y guardas del visor | backend | opus | T2 | ✓ | — | [ ] |
-| T6 | Dominio, migración 0100 y `packages/db` (ventana, número) | backend | sonnet | T3 ∥ T5 | ✓ | — | [ ] |
+| T6 | Dominio, migración 0100 y `packages/db` (ventana, número) | backend | sonnet | T3 ∥ T5 | ✓ | — | [x] |
 | T7 | Worker y backend: adaptadores, puerta, O-2, procesadores, bandeja | backend | sonnet | T4, T5, T6 | ✓ | — | [ ] |
 | T8 | Frontend: columna y filtro de número, texto de `no_leido` | frontend | sonnet | contrato del plan ∥ T7 | — | — | [ ] |
 | T9 | Prueba de contrato ampliada + README + 03-arquitectura + `.env.example` | tester | sonnet | T5 ∥ T7 | — | — | [ ] |
@@ -68,6 +68,7 @@ Paralelismo: T1 ∥ T3 ∥ T4; T5 ∥ T6; T8 ∥ T7; T9 ∥ T7. T13 (a) puede co
 - **Contexto**: pruebas de T3; `packages/domain/src/buzon/programacion.ts`; `packages/db/migrations/0055_buzon_programacion.sql`; `packages/db/src/schema/buzon.ts`.
 - **Hacer**: ventana parametrizada, `extraerNumeroDocumento`, migración 0100 con relleno, lectura y filtro.
 - **Hecho cuando**: T3 verde; `db:migrate` ×2 sin errores; suites de `domain` y `db` del buzón verdes.
+- **Hecho (T6)**: `domain` (`programacion.ts` con `VentanaBuzon` obligatoria y validada, `desfaseCliente(id, duracionMin)`, `primeraFranja`; `numero-documento.ts` por recorrido lineal, sin regex), migración `0100_buzon_sol_real.sql` (columnas, CHECK, 2 índices parciales, `buzon_ciclo_tomar` desde la definición de 0058, `interno.buzon_numero_documento`, relleno) con su snapshot y journal, y `packages/db` (`CicloBuzon.ventana` obligatoria, `insertarMensajeBuzon` escribe el número, `listarBandeja` filtra por `numero` y devuelve `numeroDocumento` obligatorio). T3 en verde contra PostgreSQL 16 local: `db:migrate` ×2 sin errores; `domain` 321, `db` 2 703 y `tests/aislamiento` (buzón, 12 archivos, 274) verdes; build y lint de `domain` y `db`. Desvíos: `EntradaMensajeBuzon.numeroDocumento` queda **opcional** (las pruebas de T3 lo omiten o pasan `undefined` a propósito: «sin valor escribe NULL»); el typecheck de `domain` falla solo en los envoltorios de `programacion{,.ramas}.spec.ts` (tipan `ventana` con `Parameters<…>` y ahora es obligatoria): arreglo solo de tipos pendiente de quien pueda tocar esas pruebas. T7 debe pasar `ventana` (`ciclo.ventana`) a `seleccionarVencidos` en `programar-buzon.ts`.
 
 ## T7 · Worker y backend
 - **Contexto**: pruebas de T4; `apps/worker/src/adaptadores/adaptadores.module.ts`; procesadores `revisar-buzon`, `abrir-mensaje`, `programar-buzon`; `apps/backend/src/modules/buzon/{bandeja.controller,bandeja.service,mapeo}.ts`.

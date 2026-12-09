@@ -71,7 +71,7 @@ export async function purgarAuth(
 const SQL_ESTUDIOS_BUZON =
   "select tenant_id, frecuencia_min from sistema.estudios_buzon()";
 const SQL_TOMAR_CICLO =
-  "select ahora, intervalo_min, reserva_interactiva, lote_estudio from sistema.buzon_ciclo_tomar($1::text)";
+  "select ahora, intervalo_min, reserva_interactiva, lote_estudio, ventana_inicio_min, ventana_duracion_min from sistema.buzon_ciclo_tomar($1::text)";
 const SQL_RENOVAR_CICLO = "select sistema.buzon_ciclo_renovar($1::text)";
 const SQL_SOLTAR_CICLO = "select sistema.buzon_ciclo_soltar($1::text)";
 
@@ -81,8 +81,8 @@ export interface CicloBuzon {
   intervaloMin: number;
   reservaInteractiva: number;
   loteEstudio: number;
-  /** Spec 046 (CA-10), STUB de T3: T6 lo lee de `buzon_programacion` (0100) y lo hace obligatorio. */
-  ventana?: { inicioMin: number; duracionMin: number };
+  /** Spec 046 (CA-10): ventana de captura vigente (hora de Lima), leída de `buzon_programacion` en cada ciclo (0100). */
+  ventana: { inicioMin: number; duracionMin: number };
 }
 
 /** Estudios con suscripción activa o prueba vigente y la frecuencia de su plan (solo uuid y entero). */
@@ -108,6 +108,10 @@ export async function tomarCiclo(
     intervaloMin: Number(f.intervalo_min),
     reservaInteractiva: Number(f.reserva_interactiva),
     loteEstudio: Number(f.lote_estudio),
+    ventana: {
+      inicioMin: Number(f.ventana_inicio_min),
+      duracionMin: Number(f.ventana_duracion_min),
+    },
   };
 }
 
