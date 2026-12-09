@@ -40,3 +40,40 @@ Corrida: `pnpm --filter @contapp/sunat-sol exec vitest run src/buzon-p1.adv.spec
 ## Para T11
 
 H1 (alta) y H2 (media) piden 2.ª ronda tras corregir. Pistas sin código: en la barrera del navegador comparar también el cuerpo (o no permitir POST autorizados por esa vía), atar el permiso al contexto/destino que lo pidió y no a todo el navegador, o bloquear `SharedWorker` en las páginas de SUNAT; en el registro de leídos, una contradicción debe dejar el mensaje como no leído.
+
+## Ronda 2 (tras T11)
+
+Rol adversario (opus), solo hallazgos media/alta. Caja blanca sobre las correcciones de T11 (`guardas.ts`: permiso por contexto y frame + boleto; `sol-portal.playwright.ts`: `registrar`, `confirmar`, `buscar`, `revocarLecturas`; `buzon/visor.ts`; `buzon/cursor.ts` `c2`). Reutiliza `test/adv/visor-hostil.ts`.
+
+Archivos nuevos (solo pruebas):
+- `packages/sunat-sol/src/buzon-p1-r2.adv.spec.ts` — R1–R12 (16 casos con los parametrizados).
+- `tests/aislamiento/buzon-numero-documento-r2.adv.spec.ts` — N1–N2, paridad TS↔SQL del número de documento contra PostgreSQL 16 local (migrado hasta 0100; apagado al terminar).
+
+Corrida: `buzon-p1-r2.adv.spec.ts` → **4 fallan, 12 pasan** (estable). `sunat-sol` completo, 2 corridas: 413 verdes y solo fallan esos 4 (417). N1–N2 verdes; además, con la misma BD, `tests/aislamiento/buzon-numero-documento.spec.ts` (46) y `packages/db/src/buzon/numero-documento.int.spec.ts` (13) verdes.
+
+| ID | Hallazgo | Severidad | Prueba | Estado |
+|---|---|---|---|---|
+| R2-H1 | **El mismo mensaje con el código escrito de otra forma esquiva H2.** `patronCodigo` (`^[0-9]{1,20}$`) acepta ceros a la izquierda y `registrar`/`vistos`/`abiertos` comparan el código como texto: si el JSON trae `7000099` no leído y `07000099` (o `007000099`) leído, son dos mensajes distintos para el portal, `obtenerMensaje("07000099")` abre y pide detalle y `gendoc` con `codigoMensaje=07000099`. Un servidor Java que lee el parámetro como número (`Long.parseLong`) lo entiende como 7000099 → **no leído marcado**. Misma clase que H2 (JSON contradictorio); depende de cómo SUNAT lea el parámetro [I]. Número, espacios y `+` sí se rechazan (`formato`, R3). | media | R1, R2 | abierto |
+| R2-H2 | **H2 no cubre el camino «Abrir» sin listado.** `buscar` se detiene en la primera aparición del código y `confirmar` en la primera de la página fresca: si el código aparece leído en la página 1 y **no leído** en la página 2 (o en la bandeja 2), la contradicción nunca se ve y se abre (detalle y `gendoc` del no leído). La misma contradicción tras un listado sí da `no_leido` (A5, A6). La regla de H2 («contradicción → no leído») queda dependiente de qué páginas se leyeron antes. | media | R4, R5 | abierto |
+
+### Lo que resistió (queda como regresión)
+
+| Prueba | Ataque |
+|---|---|
+| R3 ×4 | Código del no leído repetido como número, con espacio inicial/final o con `+`: la página entera da `formato`, ninguna lectura. |
+| R6 | Tras el listado, la página fresca ya no trae el código y aparece no leído en la página siguiente: `confirmar` lo sigue, `registrar` lo marca contradictorio → `no_leido`. |
+| R7 | La página fresca repite el código leído y luego no leído (orden cambiado): `no_leido`. |
+| R8 ×2 | Desde el frame del visor y desde un iframe hijo, `fetch` repetido de la MISMA lectura de X con `redirect: "follow"` en la ventana del permiso, y SUNAT responde 302 al detalle del no leído: el salto no lleva boleto válido (ya consumido) → abortado en CDP. |
+| R9 | Igual con `POST bajarArchivo` `keepalive` y 307 hacia el `bajarArchivo` del no leído: no llega. |
+| R10 | El boleto no llega a SUNAT en ninguna lectura (detalle, `gendoc`, 3 `bajarArchivo`). |
+| R11 | Un script manda la cabecera del boleto (adivinada) con la lectura del no leído: abortada. |
+| R12 | Cursor `c2` con firma truncada/alargada, otra versión, relleno base64, espacios, salto de línea o más de 256 caracteres: `ErrorDatos`. |
+| N1 | 43 asuntos raros (NBSP, `\v`, `\f`, dígitos de ancho completo y arábigos, `Ú` descompuesta, `Ù`, `İ`, `ẞ`, Kelvin, marcadores solapados o repetidos, guiones, 29–31 caracteres, emojis): TS = SQL. |
+| N2 | 20 000 asuntos pseudoaleatorios con piezas de marcador: TS = SQL. |
+
+### Revisado sin prueba nueva (bajo o sin efecto)
+
+- Robo del permiso en la ventana (mismo frame, misma URL/método/cuerpo por `fetch`, navegación, `<form>` o `sendBeacon`): solo puede consumir la lectura de X, ya leído (la lectura propia falla después); el único camino hacia otro código es una redirección, cubierta por R8/R9. `sendBeacon` no se compara por `content-type`, pero el cuerpo debe ser el de X.
+- `revocarLecturas` en timeout, navegador muerto, cancelación o error en `confirmar`: está en `finally` de `obtenerMensaje` y de cada `leerAutorizado`, y en el cierre del contexto. Un permiso que sobreviviera solo autoriza otra vez la URL exacta de un leído: sin efecto en RF-126.
+- Cursor `c2` de otra credencial del mismo proceso: se acepta (la clave es del proceso, el cursor no lleva el RUC). Solo daría un hueco si el worker mezclara cursores entre trabajos; el atacante no escribe cursores. Baja: a tener en cuenta en T14 si el cursor pasa a guardarse.
+- RLS del filtro `numero`: `bandeja.ts` lo pasa como parámetro (`= $n::text`, sin `LIKE`) y las pruebas existentes de aislamiento con 0100 pasan en PostgreSQL 16.
