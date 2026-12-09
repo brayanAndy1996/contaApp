@@ -1,0 +1,341 @@
+// 046 · Visor del buzón dentro de una sesión SOL: entra por la opción del menú, lee la respuesta JSON de `listNotiMenPag` que
+// el propio visor pide (nunca el DOM de la bandeja) y pasa de página o de bandeja con los controles del visor (texto exacto,
+// `botonExacto`). Cada página pasa por `leerListado` (falla cerrado). Las únicas lecturas propias son las de P-1
+// (`leerAutorizado`), con un permiso de una sola vez en las guardas para la URL exacta.
+import { ErrorSunat } from "@contapp/sunat";
+import { errors, type Frame, type FrameLocator, type Locator, type Page, type Request, type Response } from "playwright";
+import { ErrorPortalSol, ErrorTransitorioSol } from "../errores.js";
+import { autorizarLectura } from "../guardas.js";
+import { botonExacto } from "../pantallas.js";
+import { BUZON, JSON_VISOR, MENU, MS_SONDEO, PARAMETROS_VISOR, RUTAS_VISOR } from "../selectores.js";
+import { leerListado, type PaginaVisor, type TipoMsj } from "./json.js";
+
+/** Plazo de la llamada en curso (`msTotalCaptura`). */
+export interface Plazo {
+  fin: number;
+}
+
+export interface EstadoVisor {
+  tipoMsj: TipoMsj;
+  pagina: PaginaVisor;
+}
+
+/** Resultado de una lectura propia autorizada (P-1). */
+export type Leido =
+  | { excedido: true }
+  | { excedido: false; texto: string }
+  | { excedido: false; bytes: Uint8Array };
+
+const dormir = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+const rutaDe = (url: string): string | null => {
+  try {
+    return new URL(url).pathname;
+  } catch {
+    return null;
+  }
+};
+
+const esListado = (url: string): boolean => rutaDe(url) === RUTAS_VISOR.listado;
+
+/** Parámetros `tipoMsj` y `page` de la URL de un listado. */
+function parametrosListado(url: string): { tipo: string | null; pagina: string | null } {
+  try {
+    const q = new URL(url).searchParams;
+    return { tipo: q.get(PARAMETROS_VISOR.tipo), pagina: q.get(PARAMETROS_VISOR.pagina) };
+  } catch {
+    return { tipo: null, pagina: null };
+  }
+}
+
+/** Codificación del cuerpo según `content-type` (SUNAT suele servir ISO-8859-1). */
+function codificacion(tipo: string | undefined): BufferEncoding {
+  const cs = /charset\s*=\s*"?([^;"\s]+)/i.exec(tipo ?? "")?.[1]?.toLowerCase();
+  return cs === "iso-8859-1" || cs === "latin1" || cs === "windows-1252" ? "latin1" : "utf8";
+}
+
+/** Corre dentro del frame del visor: un `fetch` con tope de bytes. Autocontenida. Nunca lanza. */
+async function pedirEnFrame(a: {
+  url: string;
+  metodo: string;
+  cuerpo: string | null;
+  max: number;
+  binario: boolean;
+}): Promise<{ error: true } | { error: false; estado: number; excedido: boolean; texto?: string; b64?: string }> {
+  try {
+    const init: RequestInit = { method: a.metodo, credentials: "same-origin", cache: "no-store", redirect: "error" };
+    if (a.cuerpo !== null) {
+      init.body = a.cuerpo;
+      init.headers = { "content-type": "application/x-www-form-urlencoded" };
+    }
+    const r = await fetch(a.url, init);
+    const largo = Number(r.headers.get("content-length") ?? "NaN");
+    if (Number.isFinite(largo) && largo > a.max) {
+      await r.body?.cancel().catch(() => undefined);
+      return { error: false, estado: r.status, excedido: true };
+    }
+    const trozos: Uint8Array[] = [];
+    let total = 0;
+    const lector = r.body?.getReader();
+    if (lector !== undefined) {
+      for (;;) {
+        const { done, value } = await lector.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > a.max) {
+          await lector.cancel().catch(() => undefined);
+          return { error: false, estado: r.status, excedido: true };
+        }
+        trozos.push(value);
+      }
+    }
+    const todo = new Uint8Array(total);
+    let o = 0;
+    for (const t of trozos) {
+      todo.set(t, o);
+      o += t.byteLength;
+    }
+    if (!a.binario) {
+      const cs = /charset\s*=\s*"?([^;"\s]+)/i.exec(r.headers.get("content-type") ?? "")?.[1] ?? "utf-8";
+      let dec: TextDecoder;
+      try {
+        dec = new TextDecoder(cs);
+      } catch {
+        dec = new TextDecoder("utf-8");
+      }
+      return { error: false, estado: r.status, excedido: false, texto: dec.decode(todo) };
+    }
+    let s = "";
+    for (let i = 0; i < todo.length; i += 0x8000) s += String.fromCharCode(...todo.subarray(i, i + 0x8000));
+    return { error: false, estado: r.status, excedido: false, b64: btoa(s) };
+  } catch {
+    return { error: true };
+  }
+}
+
+export class Visor {
+  estado: EstadoVisor | null = null;
+  private readonly respuestas: Response[] = [];
+  private pedidosListado = 0;
+  private readonly enCurso = new Set<Request>();
+  private readonly marco: FrameLocator;
+
+  constructor(
+    private readonly page: Page,
+    private readonly msPorPaso: number,
+    private plazo: Plazo,
+    /** Cada página validada (para recordar el leído de cada mensaje en la sesión, P-1). */
+    private readonly alListar: (p: PaginaVisor) => void,
+  ) {
+    this.marco = page.frameLocator(BUZON.iframe);
+    page.on("request", (r) => {
+      this.enCurso.add(r);
+      if (esListado(r.url())) this.pedidosListado++;
+    });
+    page.on("requestfinished", (r) => this.enCurso.delete(r));
+    page.on("requestfailed", (r) => this.enCurso.delete(r));
+    page.on("response", (r) => {
+      if (esListado(r.url())) this.respuestas.push(r);
+    });
+  }
+
+  /** Cada llamada del portal trae su propio plazo. */
+  fijarPlazo(p: Plazo): void {
+    this.plazo = p;
+  }
+
+  private restante(): number {
+    return this.plazo.fin - Date.now();
+  }
+
+  /** Tope del próximo paso; si el presupuesto venció, `timeout`. */
+  private paso(): number {
+    const r = this.restante();
+    if (r <= 0) throw new ErrorTransitorioSol("timeout");
+    return Math.min(this.msPorPaso, r);
+  }
+
+  private vivo(): void {
+    if (this.page.isClosed() || this.page.context().browser()?.isConnected() === false) throw new ErrorTransitorioSol("navegador");
+  }
+
+  /** Error de Playwright → error con `detalle` literal; nunca conserva el original. */
+  private traducir(e: unknown): ErrorSunat {
+    if (e instanceof ErrorSunat) return e;
+    if (this.page.isClosed() || this.page.context().browser()?.isConnected() === false) return new ErrorTransitorioSol("navegador");
+    if (e instanceof errors.TimeoutError && this.restante() <= 0) return new ErrorTransitorioSol("timeout");
+    return new ErrorPortalSol("selector");
+  }
+
+  /** `p` con el tope del paso; si vence, `timeout`. */
+  private async conTope<T>(p: Promise<T>, ms: number): Promise<T> {
+    p.catch(() => undefined);
+    let reloj: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([
+        p,
+        new Promise<never>((_r, rechazar) => {
+          reloj = setTimeout(() => rechazar(new ErrorTransitorioSol("timeout")), ms);
+        }),
+      ]);
+    } finally {
+      clearTimeout(reloj);
+    }
+  }
+
+  /** Pulsa un control y espera la respuesta del listado esperado; la valida y la deja como estado actual. */
+  private async accion(control: Locator, esperado: { tipoMsj: TipoMsj; pagina: number }): Promise<PaginaVisor> {
+    this.vivo();
+    const n0 = this.respuestas.length;
+    const q0 = this.pedidosListado;
+    // Cualquier fallo a mitad deja el visor en un estado desconocido: el portal cierra la sesión.
+    this.estado = null;
+    try {
+      await control.click({ timeout: this.paso() });
+    } catch (e) {
+      throw this.traducir(e);
+    }
+    const resp = await this.esperarRespuesta(n0, q0, esperado);
+    const pagina = await this.leerRespuesta(resp, esperado);
+    this.estado = { tipoMsj: esperado.tipoMsj, pagina };
+    this.alListar(pagina);
+    return pagina;
+  }
+
+  private async esperarRespuesta(n0: number, q0: number, esperado: { tipoMsj: TipoMsj; pagina: number }): Promise<Response> {
+    const fin = Date.now() + this.paso();
+    let i = n0;
+    for (;;) {
+      this.vivo();
+      for (; i < this.respuestas.length; i++) {
+        const r = this.respuestas[i]!;
+        const q = parametrosListado(r.url());
+        if (q.tipo === String(esperado.tipoMsj) && q.pagina === String(esperado.pagina)) return r;
+      }
+      if (Date.now() >= fin) break;
+      await dormir(Math.min(MS_SONDEO, Math.max(0, fin - Date.now())));
+    }
+    // El visor pidió el listado y no llegó: SUNAT lento (se reintenta). No lo pidió: no es el visor conocido.
+    if (this.pedidosListado > q0 || this.restante() <= 0) throw new ErrorTransitorioSol("timeout");
+    throw new ErrorPortalSol("pantalla_desconocida");
+  }
+
+  private async leerRespuesta(r: Response, esperado: { tipoMsj: TipoMsj; pagina: number }): Promise<PaginaVisor> {
+    const estado = r.status();
+    if (estado >= 500) throw new ErrorTransitorioSol("red");
+    if (estado !== 200) throw new ErrorPortalSol("formato");
+    const cabeceras = r.headers();
+    const largo = Number(cabeceras["content-length"] ?? "NaN");
+    if (Number.isFinite(largo) && largo > JSON_VISOR.maxBytes) throw new ErrorPortalSol("formato");
+    let cuerpo: Buffer;
+    try {
+      cuerpo = await this.conTope(r.body(), this.paso());
+    } catch (e) {
+      if (e instanceof ErrorSunat) throw e;
+      throw this.traducir(e);
+    }
+    if (cuerpo.length > JSON_VISOR.maxBytes) throw new ErrorPortalSol("formato");
+    return leerListado(cuerpo.toString(codificacion(cabeceras["content-type"])), esperado);
+  }
+
+  /**
+   * Entra al visor por la opción del menú (nunca «Ir al Buzón Electrónico»). Sin la opción → `perfil_insuficiente` (P-6),
+   * sin pulsar nada. Las intermedias que aparezcan encima las resuelve el manejador de la sesión (O-5).
+   */
+  async abrir(): Promise<PaginaVisor> {
+    this.vivo();
+    const ms = this.paso();
+    const contar = async (l: Locator): Promise<number> => {
+      try {
+        return await this.conTope(l.count(), ms);
+      } catch (e) {
+        throw this.traducir(e);
+      }
+    };
+    const opciones = this.page.locator(MENU.opciones);
+    if ((await contar(opciones)) !== 1) throw new ErrorPortalSol("pantalla_desconocida");
+    const opcion = botonExacto(opciones, BUZON.opcionMenu, BUZON.controlesOpcion);
+    const n = await contar(opcion);
+    if (n === 0) throw new ErrorPortalSol("perfil_insuficiente");
+    if (n > 1) throw new ErrorPortalSol("pantalla_desconocida");
+    return this.accion(opcion, { tipoMsj: 1, pagina: 1 });
+  }
+
+  /** Lleva el visor a `pagina` de la bandeja `tipoMsj` con sus controles. `null` si la bandeja no llega a esa página. */
+  async irA(tipoMsj: TipoMsj, pagina: number): Promise<PaginaVisor | null> {
+    if (this.estado === null) await this.abrir();
+    let e = this.estado as EstadoVisor;
+    if (e.tipoMsj !== tipoMsj || e.pagina.pagina > pagina) {
+      await this.accion(botonExacto(this.marco, BUZON.pestanas[tipoMsj]), { tipoMsj, pagina: 1 });
+      e = this.estado as EstadoVisor;
+    }
+    while (e.pagina.pagina < pagina) {
+      if (e.pagina.ultima) return null;
+      await this.accion(botonExacto(this.marco, BUZON.siguiente), { tipoMsj, pagina: e.pagina.pagina + 1 });
+      e = this.estado as EstadoVisor;
+    }
+    return e.pagina;
+  }
+
+  /** Espera (con tope) a que no quede ningún pedido en curso en la página: así el detalle automático ya se abortó. */
+  async esperarQuietud(): Promise<void> {
+    const fin = Date.now() + Math.min(this.msPorPaso, Math.max(0, this.restante()));
+    let quietos = 0;
+    while (Date.now() < fin && quietos < 3) {
+      quietos = this.enCurso.size === 0 ? quietos + 1 : 0;
+      await dormir(MS_SONDEO);
+    }
+  }
+
+  private async frameVisor(): Promise<Frame> {
+    this.vivo();
+    let f: Frame | null = null;
+    try {
+      f = (await (await this.page.$(BUZON.iframe))?.contentFrame()) ?? null;
+    } catch {
+      f = null;
+    }
+    if (f === null) throw new ErrorPortalSol("pantalla_desconocida");
+    return f;
+  }
+
+  /**
+   * (P-1) Lectura propia desde el frame del visor (mismas cookies y origen), con permiso de UNA sola vez para la URL,
+   * método y cuerpo exactos; el permiso se revoca al terminar, pase lo que pase.
+   */
+  async leerAutorizado(l: {
+    ruta: string;
+    consulta?: Record<string, string>;
+    cuerpo?: Record<string, string>;
+    max: number;
+    binario: boolean;
+  }): Promise<Leido> {
+    const frame = await this.frameVisor();
+    let origen: string;
+    try {
+      origen = new URL(frame.url()).origin;
+    } catch {
+      throw new ErrorPortalSol("pantalla_desconocida");
+    }
+    const u = new URL(l.ruta, origen);
+    for (const [k, v] of Object.entries(l.consulta ?? {})) u.searchParams.append(k, v);
+    const cuerpo = l.cuerpo === undefined ? null : new URLSearchParams(l.cuerpo).toString();
+    const metodo = cuerpo === null ? "GET" : "POST";
+    const ms = this.paso();
+    const revocar = autorizarLectura(this.page.context(), { url: u.href, metodo, cuerpo });
+    let r: Awaited<ReturnType<typeof pedirEnFrame>>;
+    try {
+      r = await this.conTope(frame.evaluate(pedirEnFrame, { url: u.href, metodo, cuerpo, max: l.max, binario: l.binario }), ms);
+    } catch (e) {
+      throw this.traducir(e);
+    } finally {
+      revocar();
+    }
+    if (r.error) throw new ErrorTransitorioSol("red");
+    if (r.estado >= 500) throw new ErrorTransitorioSol("red");
+    if (r.estado !== 200) throw new ErrorPortalSol("formato");
+    if (r.excedido) return { excedido: true };
+    if (l.binario) return { excedido: false, bytes: new Uint8Array(Buffer.from(r.b64 ?? "", "base64")) };
+    return { excedido: false, texto: r.texto ?? "" };
+  }
+}

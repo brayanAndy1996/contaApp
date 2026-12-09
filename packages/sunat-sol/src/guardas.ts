@@ -18,6 +18,7 @@ import {
   PROTOCOLO_SUNAT,
   PROTOCOLOS_PRUEBAS,
   RECURSOS_BLOQUEADOS,
+  RUTAS_VISOR,
   TIPO_SCRIPT_ESPECULACION,
   TIPO_SCRIPT_INERTE,
 } from "./selectores.js";
@@ -30,6 +31,12 @@ export interface OpcionesGuardas {
    * use debe enmascararla (`describirUrl`). La barrera es del navegador: con varios contextos, ve los pedidos de todos.
    */
   alEvento?: (ev: EventoGuarda) => void;
+  /**
+   * 046 (P-1): ¿este pedido es una lectura autorizada? Solo lo usan las barreras (con los permisos del contexto o del
+   * navegador); se consulta solo para pedidos de SUNAT bien codificados, antes de la regla de lecturas y la lista blanca
+   * del visor.
+   */
+  autorizado?: (p: PedidoGuarda) => boolean;
 }
 
 /** Evento interno de las guardas (con la URL cruda; nunca sale del paquete así). */
@@ -50,6 +57,8 @@ export interface PedidoGuarda {
   url: string;
   metodo: string;
   tipoRecurso: string;
+  /** Cuerpo del pedido, si se conoce (solo lo miran los permisos de lectura, P-1). */
+  cuerpo?: string | null;
 }
 
 const abortadas = new WeakSet<Request>();
@@ -123,6 +132,9 @@ export function normalizarRuta(u: URL): string | null {
  * se puede leer se aborta (`mal_codificada`).
  */
 export function motivoAborto(p: PedidoGuarda, op: OpcionesGuardas): MotivoGuarda | null {
+  // El permiso se consulta (y se consume) a lo sumo una vez por decisión.
+  let decision: boolean | undefined;
+  const autorizado = (): boolean => (decision ??= op.autorizado?.(p) === true);
   if (RECURSOS_BLOQUEADOS.includes(p.tipoRecurso.toLowerCase())) return "recurso";
   if (!urlPermitida(p.url, op.permitirPruebas)) return "host";
   let ruta: string | null;
@@ -133,17 +145,107 @@ export function motivoAborto(p: PedidoGuarda, op: OpcionesGuardas): MotivoGuarda
     parametros = parametrosConsulta(u);
     if (ruta === null || parametros === null) return "mal_codificada";
     // También la forma cruda: un patrón que solo aparezca sin decodificar sigue contando.
-    if (PATRON_LECTURAS.test(`${u.pathname}${u.search}`)) return "lectura";
+    if (PATRON_LECTURAS.test(`${u.pathname}${u.search}`) && !autorizado()) return "lectura";
   } catch {
     return "mal_codificada";
   }
+  // 046 (P-1): una lectura autorizada (URL, método y cuerpo exactos, una sola vez) pasa; nada más.
+  if (autorizado()) return null;
   if (PATRON_LECTURAS.test(ruta) || parametros.some((x) => PATRON_LECTURAS.test(x))) return "lectura";
+  if (fueraDeListaVisor(p)) return "visor";
   if (PATRON_REGISTRO_DATOS_CONTACTO.test(ruta) || parametros.some((x) => PATRON_REGISTRO_DATOS_CONTACTO.test(x))) {
     return "datos_contacto";
   }
   const envio = PATRON_ENVIO_DATOS_CONTACTO.test(ruta) || parametros.some((x) => PATRON_ENVIO_DATOS_CONTACTO.test(x));
   if (envio && !METODOS_LECTURA.includes(p.metodo.toUpperCase())) return "datos_contacto";
   return null;
+}
+
+/**
+ * 046 · Lista blanca del visor del buzón: toda ruta cuyo texto decodificado (sin distinguir mayúsculas) toque el ámbito
+ * del visor o del generador debe ser, decodificada, exactamente una de `RUTAS_VISOR.permitidas` (mayúsculas incluidas,
+ * sin `;`, `\\` ni `..`) y con un método permitido. Falla cerrado: ruta ilegible = fuera de la lista.
+ */
+export function fueraDeListaVisor(p: PedidoGuarda): boolean {
+  let u: URL;
+  try {
+    u = new URL(p.url);
+  } catch {
+    return true;
+  }
+  const ruta = decodificarHastaEstable(u.pathname);
+  if (ruta === null) return true;
+  const minusculas = ruta.toLowerCase();
+  if (!RUTAS_VISOR.ambitos.some((a) => minusculas.includes(a))) return false;
+  if (!(RUTAS_VISOR.metodos as readonly string[]).includes(p.metodo.toUpperCase())) return true;
+  return !(RUTAS_VISOR.permitidas as readonly string[]).includes(ruta);
+}
+
+// ── 046 (P-1) · Permisos de una sola lectura ───────────────────────────────────────────────────────────────────
+
+/** Una lectura que el adaptador va a hacer él mismo: URL absoluta, método y cuerpo exactos. */
+export interface LecturaAutorizada {
+  url: string;
+  metodo: "GET" | "POST";
+  /** Cuerpo exacto (POST) o `null` (GET). */
+  cuerpo: string | null;
+}
+
+interface PermisoLectura {
+  url: string;
+  metodo: string;
+  cuerpo: string | null;
+  usado: boolean;
+}
+
+/** Permisos vivos de cada contexto (los consume la barrera del contexto). */
+const permisosContexto = new WeakMap<BrowserContext, Set<PermisoLectura>>();
+
+const hrefDe = (url: string): string | null => {
+  try {
+    return new URL(url).href;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Autoriza UNA vez el pedido exacto `l` en el contexto `ctx` (P-1): la barrera del contexto lo deja pasar una sola vez
+ * (URL, método y cuerpo idénticos) y la del navegador mientras el permiso siga vivo (no ve el cuerpo con certeza). Nada
+ * más cambia: cualquier otra lectura sigue abortada. Devuelve la revocación (idempotente); revocar al terminar es
+ * obligatorio.
+ */
+export function autorizarLectura(ctx: BrowserContext, l: LecturaAutorizada): () => void {
+  const permisos = permisosContexto.get(ctx);
+  const browser = ctx.browser();
+  const barrera = browser === null ? undefined : barreras.get(browser);
+  const url = hrefDe(l.url);
+  if (permisos === undefined || barrera === undefined || url === null) throw new Error("guardas ausentes");
+  const p: PermisoLectura = { url, metodo: l.metodo, cuerpo: l.cuerpo, usado: false };
+  permisos.add(p);
+  barrera.permisos.add(p);
+  return () => {
+    permisos.delete(p);
+    barrera.permisos.delete(p);
+  };
+}
+
+/** ¿Coincide con un permiso vivo? Con `cuerpo` definido también compara el cuerpo. */
+function coincide(x: PermisoLectura, p: PedidoGuarda, conCuerpo: boolean): boolean {
+  if (x.metodo !== p.metodo.toUpperCase() || x.url !== hrefDe(p.url)) return false;
+  return !conCuerpo || x.cuerpo === (p.cuerpo ?? null);
+}
+
+/** Barrera del contexto: consume el permiso (una sola vez). */
+function consumirPermiso(permisos: Set<PermisoLectura> | undefined, p: PedidoGuarda): boolean {
+  if (permisos === undefined || permisos.size === 0) return false;
+  for (const x of permisos) {
+    if (!x.usado && coincide(x, p, true)) {
+      x.usado = true;
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Decide si un pedido sale. Falla cerrado: lo que no se puede leer se aborta. */
@@ -156,6 +258,8 @@ export function decidirPedido(p: PedidoGuarda, op: OpcionesGuardas): "continuar"
 interface BarreraNavegador {
   /** Contextos vivos que permiten 127.0.0.1 (solo pruebas). La barrera lo permite si hay alguno. */
   pruebas: number;
+  /** 046 (P-1): permisos de lectura vivos de todos los contextos del navegador (no los consume: eso lo hace el contexto). */
+  permisos: Set<PermisoLectura>;
   /** Oyentes de diagnóstico de los contextos vivos (T11). */
   oyentes: Set<(ev: EventoGuarda) => void>;
 }
@@ -179,7 +283,7 @@ const barreras = new WeakMap<Browser, BarreraNavegador>();
  */
 export async function instalarBarreraNavegador(browser: Browser): Promise<void> {
   const cdp = await browser.newBrowserCDPSession();
-  const barrera: BarreraNavegador = { pruebas: 0, oyentes: new Set() };
+  const barrera: BarreraNavegador = { pruebas: 0, oyentes: new Set(), permisos: new Set() };
   const continuar = (requestId: string): Promise<unknown> => cdp.send("Fetch.continueRequest", { requestId });
   cdp.on("Fetch.requestPaused", (ev) => {
     const etapa = ev.responseStatusCode !== undefined || ev.responseErrorReason !== undefined ? "respuesta" : "pedido";
@@ -200,7 +304,14 @@ export async function instalarBarreraNavegador(browser: Browser): Promise<void> 
           return;
         }
         const pedido = { url: ev.request.url, metodo: ev.request.method, tipoRecurso: ev.resourceType };
-        const motivo = motivoAborto(pedido, { permitirPruebas: barrera.pruebas > 0 });
+        const autorizado =
+          barrera.permisos.size === 0
+            ? undefined
+            : (p: PedidoGuarda): boolean => [...barrera.permisos].some((x) => coincide(x, p, false));
+        const motivo = motivoAborto(pedido, {
+          permitirPruebas: barrera.pruebas > 0,
+          ...(autorizado === undefined ? {} : { autorizado }),
+        });
         if (motivo !== null) {
           if (barrera.oyentes.size > 0) avisar(barrera.oyentes, { tipo: "abortado", barrera: "navegador", ...pedido, motivo });
           await cdp.send("Fetch.failRequest", { requestId: ev.requestId, errorReason: "BlockedByClient" });
@@ -373,6 +484,15 @@ function neutralizarEspeculacion(d: { tipo: string; inerte: string }): void {
   }
 }
 
+/** Cuerpo de un pedido como texto, o null (sin cuerpo o ilegible). */
+function cuerpoDe(r: Request): string | null {
+  try {
+    return r.postData();
+  } catch {
+    return null;
+  }
+}
+
 /** Frame de un pedido, o null (los de un worker no tienen). */
 function frameDe(r: Request): Frame | null {
   try {
@@ -393,6 +513,12 @@ export async function instalarGuardas(ctx: BrowserContext, op: OpcionesGuardas):
       barrera.pruebas--;
     });
   }
+  const permisos = new Set<PermisoLectura>();
+  permisosContexto.set(ctx, permisos);
+  ctx.once("close", () => {
+    for (const p of permisos) barrera.permisos.delete(p);
+    permisos.clear();
+  });
   const alEvento = op.alEvento;
   if (alEvento !== undefined) {
     barrera.oyentes.add(alEvento);
@@ -405,11 +531,17 @@ export async function instalarGuardas(ctx: BrowserContext, op: OpcionesGuardas):
     () => true,
     async (route: Route) => {
       const r = route.request();
-      const pedido = { url: r.url(), metodo: r.method(), tipoRecurso: r.resourceType() };
-      const motivo = motivoAborto(pedido, op);
+      const pedido: PedidoGuarda = { url: r.url(), metodo: r.method(), tipoRecurso: r.resourceType(), cuerpo: cuerpoDe(r) };
+      const motivo = motivoAborto(pedido, {
+        ...op,
+        ...(permisos.size === 0 ? {} : { autorizado: (p: PedidoGuarda) => consumirPermiso(permisos, p) }),
+      });
       if (motivo !== null) {
         abortadas.add(r);
-        if (alEvento !== undefined) avisar([alEvento], { tipo: "abortado", barrera: "contexto", ...pedido, motivo, frame: frameDe(r) });
+        if (alEvento !== undefined) {
+          const forma = { url: pedido.url, metodo: pedido.metodo, tipoRecurso: pedido.tipoRecurso };
+          avisar([alEvento], { tipo: "abortado", barrera: "contexto", ...forma, motivo, frame: frameDe(r) });
+        }
         await route.abort("blockedbyclient").catch(() => undefined);
       } else {
         await route.continue().catch(() => undefined);

@@ -148,7 +148,7 @@ const escaparRegex = (t: string): string => t.replace(/[.*+?^${}()|[\]\\]/g, "\\
  * botón). Solo los visibles (SOL real deja copias ocultas de «Finalizar»). No se usa el nombre accesible: en SOL real los botones llevan iconos de Bootstrap cuyo contenido CSS (`::before`)
  * entra en el nombre accesible y lo cambia (T11).
  */
-export function botonExacto(raiz: Page | FrameLocator, texto: string, controles = "button, [role=button]"): Locator {
+export function botonExacto(raiz: Page | FrameLocator | Locator, texto: string, controles = "button, [role=button]"): Locator {
   const exacto = new RegExp(`^\\s*${texto.trim().split(/\s+/).map(escaparRegex).join("\\s+")}\\s*$`);
   return raiz
     .locator(controles)

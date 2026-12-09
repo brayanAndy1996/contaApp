@@ -121,6 +121,11 @@ export interface SolPortal {
     credencial: CredencialSol,
     opciones: { periodo: string },
   ): Promise<Declaracion621[]>;
+  /**
+   * Spec 046 · Opcional: cierra la sesión del portal abierta para ESTE objeto `credencial` (una sesión por trabajo: el
+   * procesador lo llama en `finally`). Idempotente y nunca lanza. El mock no lo implementa.
+   */
+  cerrarSesion?(credencial: CredencialSol): Promise<void>;
 }
 
 export type LibroSire = "compras" | "ventas";

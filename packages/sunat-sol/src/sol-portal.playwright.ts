@@ -1,0 +1,429 @@
+// 046 · `SolPortal` real (buzón). Una sesión SOL por trabajo, atada al OBJETO `CredencialSol` que el worker descifra una vez:
+// un login y un «Salir» por captura (`cerrarSesion`, que el procesador llama en `finally`). El listado sale de la respuesta
+// JSON de `listNotiMenPag` que el visor ya pide (nunca del DOM), sin leer ningún mensaje (RF-126). `obtenerMensaje` (P-1 b)
+// solo abre mensajes que el JSON de la sesión da por leídos, con UNA lectura autorizada por `codMensaje`; `marcaLeido` es
+// siempre `false`. Sin reintentos: los hace la cola (008). Ningún error lleva causa ni valores.
+import {
+  ErrorDatos,
+  ErrorSunat,
+  type CredencialSol,
+  type Declaracion621,
+  type MensajeSol,
+  type MetadatosMensajeSol,
+  type PaginaMensajesSol,
+  type SolPortal,
+  type AdjuntoSol,
+} from "@contapp/sunat";
+import type { Page } from "playwright";
+import { codificarCursor, decodificarCursor, posicionInicial, type PosicionBandeja, type PosicionCursor } from "./buzon/cursor.js";
+import { leerDetalle, type FilaVisor, type PaginaVisor, type TipoMsj } from "./buzon/json.js";
+import { Visor, type Plazo } from "./buzon/visor.js";
+import { ErrorConfiguracionSol, ErrorPortalSol, ErrorTransitorioSol } from "./errores.js";
+import { exigirSinDebugPlaywright, type PoolNavegador } from "./navegador.js";
+import { botonExacto, resolverIntermedia } from "./pantallas.js";
+import { abrirSesionSol, validarOpciones, type OpcionesSol, type SesionSol } from "./sesion.js";
+import {
+  AVISO_NO_LEIDOS,
+  BANDEJAS,
+  DATOS_CONTACTO,
+  JSON_VISOR,
+  MAX_BYTES_CONTENIDO,
+  MAX_INTERMEDIAS_POR_SESION,
+  PARAMETROS_VISOR,
+  RUTAS_VISOR,
+} from "./selectores.js";
+import { MS_POR_PASO_SOL, MS_TOTAL_SOL } from "./sol-auth.playwright.js";
+
+/** Presupuesto por omisión de cada llamada (login incluido, si lo hay). */
+export const MS_TOTAL_CAPTURA_SOL = 180_000;
+/** Tope por omisión de páginas del visor que aportan mensajes por llamada (las de navegación hasta el cursor no cuentan). */
+export const MAX_PAGINAS_PORTAL_SOL = 20;
+/** Tope de mensajes por llamada (023 P-5). */
+export const MAX_MENSAJES_POR_LLAMADA = 200;
+/** Una sesión sin uso se cierra sola (por si el worker muere antes de `cerrarSesion`). */
+export const MS_INACTIVIDAD_SESION_SOL = 60_000;
+
+export interface OpcionesPortalSol extends OpcionesSol {
+  /** Presupuesto de cada llamada (`listarMensajes` u `obtenerMensaje`), login incluido. */
+  msTotalCaptura: number;
+  /** Páginas del visor que aportan mensajes por llamada. */
+  maxPaginasPortal: number;
+}
+
+interface InfoMensaje {
+  leido: boolean;
+  tipoMsj: TipoMsj;
+}
+
+/** Sesión de un trabajo: login perezoso, visor perezoso, cola de llamadas y cierre idempotente. */
+class Trabajo {
+  private sesion: Promise<SesionSol> | null = null;
+  visor: Visor | null = null;
+  /** Leído en SUNAT de cada mensaje visto en el JSON de ESTA sesión (P-1). */
+  readonly vistos = new Map<string, InfoMensaje>();
+  /** Códigos ya abiertos en esta sesión: una sola lectura por código (P-1). */
+  readonly abiertos = new Set<string>();
+  cerrado = false;
+  private cola: Promise<unknown> = Promise.resolve();
+  private pendientes = 0;
+  private reloj: NodeJS.Timeout | undefined;
+  private cierre: Promise<void> | null = null;
+
+  constructor(
+    private readonly abrir: () => Promise<SesionSol>,
+    private readonly preparar: (s: SesionSol, t: Trabajo, plazo: Plazo) => Promise<Visor>,
+    private readonly alInactivo: (t: Trabajo) => void,
+  ) {}
+
+  /** Corre `fn` cuando terminen las llamadas anteriores de esta sesión. */
+  encolar<T>(fn: () => Promise<T>): Promise<T> {
+    this.pendientes++;
+    clearTimeout(this.reloj);
+    const r = this.cola.then(fn, fn);
+    this.cola = r.catch(() => undefined);
+    void this.cola.then(() => {
+      if (--this.pendientes === 0 && !this.cerrado) {
+        this.reloj = setTimeout(() => this.alInactivo(this), MS_INACTIVIDAD_SESION_SOL);
+        this.reloj.unref();
+      }
+    });
+    return r;
+  }
+
+  /** Abre la sesión (una vez) y deja el visor listo para la llamada con plazo `plazo`. */
+  async listo(plazo: Plazo): Promise<Visor> {
+    if (this.cerrado) throw new ErrorTransitorioSol("navegador");
+    this.sesion ??= this.abrir();
+    const s = await this.sesion;
+    if (this.cerrado) throw new ErrorTransitorioSol("navegador");
+    if (this.visor === null) this.visor = await this.preparar(s, this, plazo);
+    else this.visor.fijarPlazo(plazo);
+    return this.visor;
+  }
+
+  /** «Salir» y cierre del contexto (también si el login aún está en curso). Idempotente; nunca lanza. */
+  cerrar(): Promise<void> {
+    this.cerrado = true;
+    clearTimeout(this.reloj);
+    return (this.cierre ??= (async () => {
+      const s = await this.sesion?.catch(() => null);
+      await s?.cerrar().catch(() => undefined);
+    })());
+  }
+
+  /** Espera a que terminen las llamadas en curso (sin lanzar). */
+  async desocupada(): Promise<void> {
+    await this.cola.catch(() => undefined);
+  }
+}
+
+/** Fila leída de una bandeja, con la página del visor donde está y su clave de orden (instante). */
+interface Leida {
+  fila: FilaVisor;
+  tipoMsj: TipoMsj;
+  pagina: number;
+  clave: number;
+}
+
+interface LecturaBandeja {
+  filas: Leida[];
+  /** Se leyó hasta el final de la bandeja. */
+  completa: boolean;
+  /** Páginas que aportaron mensajes (o la última). */
+  usadas: number;
+}
+
+export class PlaywrightSolPortal implements SolPortal {
+  private readonly op: OpcionesPortalSol;
+  private readonly trabajos = new WeakMap<CredencialSol, Trabajo>();
+
+  constructor(
+    private readonly pool: PoolNavegador,
+    op: Partial<OpcionesPortalSol> = {},
+  ) {
+    exigirSinDebugPlaywright();
+    this.op = {
+      msPorPaso: op.msPorPaso ?? MS_POR_PASO_SOL,
+      msTotal: op.msTotal ?? MS_TOTAL_SOL,
+      msTotalCaptura: op.msTotalCaptura ?? MS_TOTAL_CAPTURA_SOL,
+      maxPaginasPortal: op.maxPaginasPortal ?? MAX_PAGINAS_PORTAL_SOL,
+      ...(op.urlInicio === undefined ? {} : { urlInicio: op.urlInicio }),
+      ...(op.diagnostico === undefined ? {} : { diagnostico: op.diagnostico }),
+    };
+    validarOpciones(this.op);
+    const { msTotalCaptura, maxPaginasPortal } = this.op;
+    if (!Number.isFinite(msTotalCaptura) || msTotalCaptura <= 0) throw new ErrorConfiguracionSol("opciones");
+    if (!Number.isInteger(maxPaginasPortal) || maxPaginasPortal < 1) throw new ErrorConfiguracionSol("opciones");
+  }
+
+  // ── Sesión por trabajo ─────────────────────────────────────────────────────────────────────────────────────────
+
+  private trabajoDe(cred: CredencialSol): Trabajo {
+    const previo = this.trabajos.get(cred);
+    if (previo !== undefined && !previo.cerrado) return previo;
+    const opSesion: OpcionesSol = {
+      msPorPaso: this.op.msPorPaso,
+      msTotal: this.op.msTotal,
+      ...(this.op.urlInicio === undefined ? {} : { urlInicio: this.op.urlInicio }),
+      ...(this.op.diagnostico === undefined ? {} : { diagnostico: this.op.diagnostico }),
+    };
+    const t = new Trabajo(
+      () => abrirSesionSol(this.pool, cred, opSesion),
+      (s, tr, plazo) => this.prepararVisor(s.page, tr, plazo),
+      (tr) => {
+        if (this.trabajos.get(cred) === tr) this.trabajos.delete(cred);
+        void tr.cerrar();
+      },
+    );
+    this.trabajos.set(cred, t);
+    return t;
+  }
+
+  /**
+   * Intermedias que aparecen DESPUÉS del menú estable (O-5): antes de cada acción en la página (opción del buzón, controles
+   * del visor, «Salir»), si se ve una, se resuelve con su único botón permitido, con el tope de 045 (H12).
+   */
+  private async prepararVisor(page: Page, t: Trabajo, plazo: Plazo): Promise<Visor> {
+    const ms = this.op.msPorPaso;
+    const opciones = { times: MAX_INTERMEDIAS_POR_SESION };
+    await page.addLocatorHandler(page.locator(DATOS_CONTACTO.iframe), () => resolverIntermedia(page, "datos_contacto", ms), opciones);
+    await page.addLocatorHandler(
+      botonExacto(page, AVISO_NO_LEIDOS.botonPermitido),
+      () => resolverIntermedia(page, "aviso_no_leidos", ms),
+      opciones,
+    );
+    return new Visor(page, ms, plazo, (p) => this.registrar(t, p));
+  }
+
+  private registrar(t: Trabajo, p: PaginaVisor): void {
+    for (const f of p.filas) t.vistos.set(f.meta.idSunat, { leido: f.meta.leidoEnSunat, tipoMsj: p.tipoMsj });
+  }
+
+  /**
+   * Corre `fn` en la sesión de `cred` con el presupuesto `msTotalCaptura`. Si falla (salvo un error limpio que no deja el
+   * visor a medias), la sesión se cierra con su «Salir»: la siguiente llamada abre otra.
+   */
+  private enSesion<T>(cred: CredencialSol, fn: (t: Trabajo, v: Visor) => Promise<T>): Promise<T> {
+    const t = this.trabajoDe(cred);
+    return t.encolar(async () => {
+      const plazo: Plazo = { fin: Date.now() + this.op.msTotalCaptura };
+      const tarea = (async () => fn(t, await t.listo(plazo)))();
+      tarea.catch(() => undefined);
+      let reloj: NodeJS.Timeout | undefined;
+      try {
+        return await Promise.race([
+          tarea,
+          new Promise<never>((_r, rechazar) => {
+            reloj = setTimeout(() => rechazar(new ErrorTransitorioSol("timeout")), this.op.msTotalCaptura);
+          }),
+        ]);
+      } catch (e) {
+        const limpio = e instanceof ErrorDatos || (e instanceof ErrorPortalSol && e.detalle === "no_leido");
+        if (!limpio) {
+          if (this.trabajos.get(cred) === t) this.trabajos.delete(cred);
+          await t.cerrar();
+        }
+        throw e instanceof ErrorSunat ? e : new ErrorTransitorioSol("navegador");
+      } finally {
+        clearTimeout(reloj);
+      }
+    });
+  }
+
+  /** Cierra la sesión de ESTE objeto credencial («Salir» y contexto). Idempotente; sin sesión no hace nada; nunca lanza. */
+  async cerrarSesion(credencial: CredencialSol): Promise<void> {
+    const t = this.trabajos.get(credencial);
+    if (t === undefined) return;
+    this.trabajos.delete(credencial);
+    await t.desocupada();
+    await t.cerrar();
+  }
+
+  // ── Listado ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  async listarMensajes(credencial: CredencialSol, opciones: { cursor: string | null; limite: number }): Promise<PaginaMensajesSol> {
+    const { cursor, limite } = opciones;
+    if (typeof limite !== "number" || !Number.isInteger(limite) || limite < 1) throw new ErrorDatos();
+    // El cursor se valida antes de tocar SUNAT.
+    const pos = cursor === null ? posicionInicial() : decodificarCursor(cursor);
+    const n = Math.min(limite, MAX_MENSAJES_POR_LLAMADA);
+    return this.enSesion(credencial, (_t, v) => this.listar(v, pos, n));
+  }
+
+  /**
+   * Lee las dos bandejas desde el cursor y entrega hasta `n` mensajes, mezclados de la más reciente a la más antigua: así
+   * «el primer conocido» de 023 sigue cortando bien con dos bandejas. Solo se entrega lo que ya es seguro: un mensaje no
+   * sale si en una bandeja a medio leer puede quedar otro más reciente sin leer.
+   */
+  private async listar(v: Visor, pos: PosicionCursor, n: number): Promise<PaginaMensajesSol> {
+    const cap = this.op.maxPaginasPortal;
+    const vistos = new Set<string>();
+    const nada: LecturaBandeja = { filas: [], completa: true, usadas: 0 };
+    const a = pos[1].fin ? nada : await this.leerBandeja(v, 1, pos[1], n, pos[2].fin ? cap : Math.max(1, cap - 1), vistos, null);
+    const cotaA = a.completa ? null : (a.filas[a.filas.length - 1]?.clave ?? null);
+    const b = pos[2].fin ? nada : await this.leerBandeja(v, 2, pos[2], n, Math.max(1, cap - a.usadas), vistos, cotaA);
+
+    const cota = Math.max(
+      a.completa ? Number.NEGATIVE_INFINITY : (a.filas[a.filas.length - 1]?.clave ?? Number.POSITIVE_INFINITY),
+      b.completa ? Number.NEGATIVE_INFINITY : (b.filas[b.filas.length - 1]?.clave ?? Number.POSITIVE_INFINITY),
+    );
+    const salida: Leida[] = [];
+    let i = 0;
+    let j = 0;
+    while (salida.length < n) {
+      const x = a.filas[i];
+      const y = b.filas[j];
+      const tomar = x !== undefined && (y === undefined || x.clave >= y.clave) ? x : y;
+      if (tomar === undefined || tomar.clave < cota) break;
+      salida.push(tomar);
+      if (tomar === x) i++;
+      else j++;
+    }
+
+    const avanzar = (previa: PosicionBandeja, lectura: LecturaBandeja, entregadas: number, tipo: TipoMsj): PosicionBandeja => {
+      if (previa.fin) return previa;
+      const ultima = [...salida].reverse().find((l) => l.tipoMsj === tipo);
+      const base: PosicionBandeja =
+        ultima === undefined
+          ? previa
+          : {
+              pagina: ultima.pagina,
+              ultimo: ultima.fila.meta.idSunat,
+              ms: Number.isFinite(ultima.clave) ? ultima.clave : previa.ms,
+              fin: false,
+            };
+      return { ...base, fin: lectura.completa && entregadas === lectura.filas.length };
+    };
+    const nueva: PosicionCursor = { 1: avanzar(pos[1], a, i, 1), 2: avanzar(pos[2], b, j, 2) };
+    const mensajes: MetadatosMensajeSol[] = salida.map((l) => l.fila.meta);
+    return { mensajes, siguiente: nueva[1].fin && nueva[2].fin ? null : codificarCursor(nueva) };
+  }
+
+  /**
+   * Lee una bandeja desde la página del cursor (solapamiento): descarta hasta el último entregado (o, si desapareció, hasta
+   * el primero más antiguo que él) y lo ya visto en esta llamada (el visor repite filas cuando llegan mensajes). Para al
+   * juntar `quiero` filas, al final de la bandeja, al agotar el presupuesto de páginas o, con `cota`, en cuanto la última
+   * fila es más antigua que ella (lo que siga no se puede entregar en esta llamada).
+   */
+  private async leerBandeja(
+    v: Visor,
+    tipo: TipoMsj,
+    pos: PosicionBandeja,
+    quiero: number,
+    presupuesto: number,
+    vistos: Set<string>,
+    cota: number | null,
+  ): Promise<LecturaBandeja> {
+    const filas: Leida[] = [];
+    let pasado = pos.ultimo === null;
+    let claveAnterior = pos.ms ?? Number.POSITIVE_INFINITY;
+    let usadas = 0;
+    for (let pagina = pos.pagina; ; pagina++) {
+      const p = await v.irA(tipo, pagina);
+      if (p === null) return { filas, completa: true, usadas };
+      let nuevas = 0;
+      for (const f of p.filas) {
+        const clave = f.ms ?? claveAnterior;
+        claveAnterior = clave;
+        if (vistos.has(f.meta.idSunat)) continue;
+        vistos.add(f.meta.idSunat);
+        if (!pasado) {
+          if (f.meta.idSunat === pos.ultimo) {
+            pasado = true;
+            continue;
+          }
+          if (pos.ms === null || f.ms === null || f.ms >= pos.ms) continue;
+          pasado = true; // el último entregado ya no está: lo más antiguo que él no se entregó
+        }
+        // Más reciente que el último entregado: ya se entregó, o llegó después (lo toma la captura siguiente).
+        if (pos.ms !== null && f.ms !== null && f.ms > pos.ms) continue;
+        filas.push({ fila: f, tipoMsj: tipo, pagina: p.pagina, clave });
+        nuevas++;
+      }
+      if (nuevas > 0 || p.ultima) usadas++;
+      if (p.ultima) return { filas, completa: true, usadas };
+      if (filas.length >= quiero || usadas >= presupuesto) return { filas, completa: false, usadas };
+      const ultima = filas[filas.length - 1];
+      if (cota !== null && ultima !== undefined && ultima.clave < cota) return { filas, completa: false, usadas };
+    }
+  }
+
+  // ── Lectura de un mensaje (P-1 b) ──────────────────────────────────────────────────────────────────────────────
+
+  async obtenerMensaje(
+    credencial: CredencialSol,
+    idSunat: string,
+    opciones: { maxBytesAdjunto: number; maxBytesMensaje: number },
+  ): Promise<MensajeSol> {
+    // Nada que no sea un `codMensaje` llega a SUNAT (ni a una URL).
+    if (typeof idSunat !== "string" || !JSON_VISOR.patronCodigo.test(idSunat)) throw new ErrorDatos();
+    const { maxBytesAdjunto, maxBytesMensaje } = opciones;
+    const tope = (x: unknown): boolean => typeof x === "number" && Number.isFinite(x) && x >= 0;
+    if (!tope(maxBytesAdjunto) || !tope(maxBytesMensaje)) throw new ErrorDatos();
+    return this.enSesion(credencial, async (t, v) => {
+      const info = t.vistos.get(idSunat) ?? (await this.buscar(v, t, idSunat));
+      if (info === undefined) throw new ErrorDatos();
+      // Abrir un no leído lo marcaría en SUNAT (RF-126): no se pide nada.
+      if (!info.leido) throw new ErrorPortalSol("no_leido");
+      if (t.abiertos.has(idSunat)) throw new ErrorDatos();
+      t.abiertos.add(idSunat);
+      // Que el detalle automático del visor ya se haya abortado antes de abrir el permiso.
+      await v.esperarQuietud();
+      const formato = (): ErrorPortalSol => new ErrorPortalSol("formato");
+      const det = await v.leerAutorizado({
+        ruta: RUTAS_VISOR.detalle,
+        consulta: { [PARAMETROS_VISOR.tipo]: String(info.tipoMsj), [PARAMETROS_VISOR.codigo]: idSunat },
+        max: JSON_VISOR.maxBytes,
+        binario: false,
+      });
+      if (det.excedido || !("texto" in det)) throw formato();
+      const detalle = leerDetalle(det.texto, idSunat);
+      const cont = await v.leerAutorizado({
+        ruta: RUTAS_VISOR.contenido,
+        consulta: { [PARAMETROS_VISOR.codigo]: idSunat },
+        max: MAX_BYTES_CONTENIDO,
+        binario: false,
+      });
+      if (cont.excedido || !("texto" in cont)) throw formato();
+      const adjuntos: AdjuntoSol[] = [];
+      let acumulado = 0;
+      for (const a of detalle.adjuntos) {
+        const max = Math.min(maxBytesAdjunto, maxBytesMensaje - acumulado);
+        const r =
+          max <= 0
+            ? ({ excedido: true } as const)
+            : await v.leerAutorizado({
+                ruta: RUTAS_VISOR.archivo,
+                cuerpo: { [PARAMETROS_VISOR.codigo]: idSunat, [PARAMETROS_VISOR.archivo]: a.codArchivo },
+                max,
+                binario: true,
+              });
+        if (r.excedido || !("bytes" in r)) {
+          adjuntos.push({ idSunat: a.codArchivo, nombre: a.nombre, omitido: "tamano" });
+          continue;
+        }
+        acumulado += r.bytes.byteLength;
+        adjuntos.push({ idSunat: a.codArchivo, nombre: a.nombre, bytes: r.bytes });
+      }
+      return { idSunat, contenido: { formato: "html", cuerpo: cont.texto }, adjuntos, marcaLeido: false };
+    });
+  }
+
+  /** Busca el mensaje en el JSON de las dos bandejas (el trabajo «Abrir» no lista antes), con el tope de páginas. */
+  private async buscar(v: Visor, t: Trabajo, idSunat: string): Promise<InfoMensaje | undefined> {
+    for (const tipo of BANDEJAS) {
+      for (let pagina = 1; pagina <= this.op.maxPaginasPortal; pagina++) {
+        const p = await v.irA(tipo, pagina);
+        if (p === null) break;
+        const info = t.vistos.get(idSunat);
+        if (info !== undefined) return info;
+        if (p.ultima) break;
+      }
+    }
+    return undefined;
+  }
+
+  obtenerDeclaraciones621(): Promise<Declaracion621[]> {
+    return Promise.reject(new ErrorPortalSol("no_disponible"));
+  }
+}

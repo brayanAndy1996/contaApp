@@ -2,7 +2,18 @@
 // el `message` de Playwright puede traer el selector, la URL o el valor tecleado.
 import { ErrorPortal, ErrorTransitorio } from "@contapp/sunat";
 
-export type DetallePortalSol = "captcha" | "mfa_obligatorio" | "pantalla_desconocida" | "no_disponible" | "selector";
+export type DetallePortalSol =
+  | "captcha"
+  | "mfa_obligatorio"
+  | "pantalla_desconocida"
+  | "no_disponible"
+  | "selector"
+  /** 046 · El JSON del visor no tiene la forma esperada (o es hostil): nada de esa respuesta se usa (CA-6). */
+  | "formato"
+  /** 046 (P-1) · El mensaje no está leído en SUNAT: no se abre (abrirlo lo marcaría). */
+  | "no_leido"
+  /** 046 (P-6) · El usuario SOL no tiene la opción del buzón en su menú. */
+  | "perfil_insuficiente";
 
 /** El portal SOL mostró algo que el robot no debe o no sabe resolver; no se reintenta. */
 export class ErrorPortalSol extends ErrorPortal {

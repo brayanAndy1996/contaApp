@@ -165,3 +165,86 @@ export const INVENTARIO = {
   /** Tope total del inventario: nunca demora mucho el error que lo motivó. */
   ms: 2000,
 } as const;
+
+// ── 046 · Buzón electrónico ─────────────────────────────────────────────────────────────────────────────────────
+// Contrato con el SOL falso: `test/sol-falso/FORMAS.md` § «Buzón». Todo [I] salvo lo visto en el spike (corrida 1): el
+// visor en `iframe#iframeApplication` (`visor/master`), `listNotiMenPag`, `ajax/listarCarpetas`, `consultarAlertas`,
+// `obtenerDetalleNotiMen`, `bajarArchivo` y `gendocS…`. Se confirma con el contrato (046 T13).
+
+/** Opción del buzón en el menú y controles del visor: por texto visible exacto (`botonExacto`, H11). */
+export const BUZON = {
+  /** Opción «Buzón Electrónico» del menú (nunca «Ir al Buzón Electrónico» del aviso). [I] */
+  opcionMenu: "Buzón Electrónico",
+  /** Controles en que se busca la opción, dentro de `MENU.opciones`. */
+  controlesOpcion: "a, button, [role=button]",
+  /** Iframe del visor. */
+  iframe: "iframe#iframeApplication",
+  /** Paginación del visor (botón «Siguiente»). [I] */
+  siguiente: "Siguiente",
+  /** Pestañas de las bandejas del visor, por `tipoMsj` (P-2). [I] */
+  pestanas: { 1: "Notificaciones", 2: "Mensajes" },
+} as const;
+
+/** Bandejas del visor (`tipoMsj`), en el orden en que se leen. */
+export const BANDEJAS = [1, 2] as const;
+
+/** Rutas del visor y del generador de contenido (sin decodificar, mayúsculas exactas). */
+export const RUTAS_VISOR = {
+  /** Cualquier ruta que contenga alguno de estos segmentos (sin distinguir mayúsculas) está bajo la lista blanca. */
+  ambitos: ["ol-ti-itvisornoti", "cl-ti-iagenerador"],
+  /** Lista blanca exacta (solo GET): todo lo demás del ámbito se aborta. */
+  permitidas: [
+    "/ol-ti-itvisornoti/visor/master",
+    "/ol-ti-itvisornoti/visor/listNotiMenPag",
+    "/ol-ti-itvisornoti/visor/ajax/listarCarpetas",
+    "/ol-ti-itvisornoti/estaticos/visor.js",
+    "/ol-ti-itvisornoti/estaticos/visor.css",
+  ],
+  /** Métodos permitidos en la lista blanca. */
+  metodos: ["GET"],
+  /** Listado paginado (JSON): la única fuente de los metadatos. */
+  listado: "/ol-ti-itvisornoti/visor/listNotiMenPag",
+  /** (P-1) Lecturas: solo con permiso de una sola vez para un `codMensaje` leído. */
+  detalle: "/ol-ti-itvisornoti/visor/obtenerDetalleNotiMen",
+  contenido: "/cl-ti-iagenerador/gendocS1Alias",
+  archivo: "/ol-ti-itvisornoti/visor/bajarArchivo",
+} as const;
+
+/** Parámetros del visor. */
+export const PARAMETROS_VISOR = {
+  tipo: "tipoMsj",
+  pagina: "page",
+  codigo: "codigoMensaje",
+  archivo: "codArchivo",
+} as const;
+
+/** Forma y topes del JSON del visor (CA-6). Un dato fuera de forma da `formato`: nunca se adivina. */
+export const JSON_VISOR = {
+  /** Tope del cuerpo del listado y del detalle. */
+  maxBytes: 2 * 1024 * 1024,
+  /** Tope de filas por página. */
+  maxFilas: 100,
+  /** Tope de páginas que declara el visor. */
+  maxPaginas: 100_000,
+  /** Tope de largo de asunto, remitente y nombre de adjunto. */
+  maxTexto: 1000,
+  /** Tope de largo de la fecha tal como viene. */
+  maxFecha: 40,
+  /** Tope de adjuntos por mensaje. */
+  maxAdjuntos: 50,
+  /** `codMensaje`: solo dígitos. [I] */
+  patronCodigo: /^[0-9]{1,20}$/,
+  /** `codArchivo`. [I] */
+  patronArchivo: /^[A-Za-z0-9_-]{1,64}$/,
+  /** Fecha del visor: `dd/MM/yyyy HH:mm:ss`, hora de Lima. [I] */
+  patronFecha: /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})$/,
+  /** Desfase de Lima (sin horario de verano). */
+  zonaLima: "-05:00",
+  /** Claves que nunca se aceptan en un objeto del JSON. */
+  clavesProhibidas: ["__proto__", "constructor", "prototype"],
+  /** Caracteres de control (C0, DEL, C1) y separadores de línea Unicode. */
+  control: /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/,
+} as const;
+
+/** (P-1) Tope del contenido HTML de un mensaje leído. */
+export const MAX_BYTES_CONTENIDO = 5 * 1024 * 1024;

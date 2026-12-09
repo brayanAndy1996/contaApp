@@ -6,7 +6,8 @@ import { DOMINIO_SUNAT, HOST_PRUEBAS } from "./selectores.js";
 import type { NombrePantalla } from "./pantallas.js";
 
 /** Por qué una guarda abortó un pedido. */
-export type MotivoGuarda = "recurso" | "host" | "mal_codificada" | "lectura" | "datos_contacto";
+/** `visor` (046): pedido del visor del buzón fuera de su lista blanca. */
+export type MotivoGuarda = "recurso" | "host" | "mal_codificada" | "lectura" | "datos_contacto" | "visor";
 
 /** Rama que produjo el error entregado (`traducir` y los demás puntos que fallan con un `detalle` propio). */
 export type RamaTraduccion =
