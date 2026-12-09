@@ -337,7 +337,7 @@ describe("consultarSubidaTus · ramas (HEAD)", () => {
   });
 
   it("un `Upload-Length` ilegible es ErrorPortalSire, igual que un `Upload-Offset` ilegible o ausente", async () => {
-    for (const c of [{ "upload-offset": "10", "upload-length": "diez" }, { "upload-offset": "-1" }, {}]) {
+    for (const c of <Record<string, string>[]>[{ "upload-offset": "10", "upload-length": "diez" }, { "upload-offset": "-1" }, {}]) {
       const { f } = conFetch(() => cabeceras(c));
       expect(await error(consultarSubidaTus({ ...base, fetch: f }))).toBeInstanceOf(ErrorPortalSire);
     }

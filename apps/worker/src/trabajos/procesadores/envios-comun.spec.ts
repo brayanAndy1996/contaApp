@@ -2,7 +2,7 @@ import { EnviosRepoError } from "@contapp/db";
 import { ErrorDatos } from "@contapp/sunat";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { zipDe } from "../../../test/sire-http.js";
-import type { TrabajoEnCurso } from "../ejecutor.js";
+import type { ContextoProcesador, TrabajoEnCurso } from "../ejecutor.js";
 import { registrarPreliminar } from "./registrar-preliminar.js";
 import { enviarReemplazo } from "./enviar-reemplazo.js";
 import { consultarTicket } from "./consultar-ticket.js";
@@ -81,10 +81,10 @@ beforeEach(() => {
   bd.transicionarEnvio.mockImplementation(async (_tx: unknown, e: { hacia: string }) => e.hacia);
 });
 
-const ctxDe = (t: TrabajoEnCurso = T) => ({
-  trabajo: t,
-  conToken: vi.fn(async (usar: (token: string) => Promise<unknown>) => usar("token-de-prueba")),
-});
+const ctxDe = (t: TrabajoEnCurso = T) => {
+  const conToken = vi.fn(async (usar: (token: string) => Promise<unknown>) => usar("token-de-prueba"));
+  return { trabajo: t, conToken: conToken as unknown as ContextoProcesador["conToken"] & typeof conToken };
+};
 
 describe("esperaPorAntiguedad (R-6, D-19): 5 s, 15 s, 30 s, 60 s y luego cada 5 min", () => {
   it.each([
@@ -218,7 +218,7 @@ describe("encolarConsulta (D-26)", () => {
       }),
       logger: { warn, info: vi.fn(), error: vi.fn() } as unknown as DepsEnvio["logger"],
     });
-    const r = await encolarConsulta(d, T, { id: "e1", clienteId: T.clienteId, creadoPor: null }, new Date()).catch((e: unknown) => e);
+    const r = await encolarConsulta(d, T, { id: "e1", clienteId: T.clienteId, creadoPor: "u-1" }, new Date()).catch((e: unknown) => e);
     expect((r as Error).name).toBe("ErrorFinalInterno");
     expect(JSON.stringify(warn.mock.calls)).toContain("encolado_fallido");
     expect(JSON.stringify(warn.mock.calls)).not.toContain("CANARIO-SECRETO");
