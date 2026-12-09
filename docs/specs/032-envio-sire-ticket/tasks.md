@@ -31,6 +31,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T20b | Corregir F-1 (Reenviar tras verificar), F-2 (`SIRE_ESCRITURA=off` en el backend, CA-3/R-4) y F-3 (centinela de rechazo 422 en el mock, CA-7) | backend+frontend | sonnet | T20 | ✓ | — | [x] |
 | T20c | Subir cobertura de lo nuevo de 032 al umbral (backend `envios/*`, worker procesadores y `encolar-consulta`, sunat `errores`/`tus`/`sire-escritura.http`) | tester | sonnet | T20b | — | — | [x] |
 | T21 | Verificar CA-1 a CA-14 con evidencia y suites afectadas | tester | sonnet | T20 | — | — | [x] |
+| T21b | Antes del piloto: arranque falla con `SIRE_ESCRITURA=http` y `SIRE_CLIENT`≠`http`; log sin datos de dónde llega el ticket y del código HTTP de aceptar/preliminar; guardar el código final 04/06 | backend | opus | T21 | ✓ | — | [~] |
 | T22 | **Piloto real** supervisado con el usuario (P-4): un envío, su ticket y, si aplica, registrar preliminar; anotar P-2/P-8 | tester | sonnet | T21 + aprobación explícita del usuario | — | — | [ ] |
 | T23 | Revisión final contra la spec | arquitecto | opus | T22 | — | — | [ ] |
 | T24 | Cierre: `tasks.md`, `spec.md`, commit (el orquestador actualiza `ESTADO.md`) | devops | haiku | T23 | — | — | [ ] |
