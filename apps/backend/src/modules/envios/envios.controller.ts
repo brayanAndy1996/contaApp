@@ -9,15 +9,8 @@ import type {
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { Sesion } from "../auth/guards/decoradores.js";
 import { Permiso, type PeticionAcceso } from "../acceso/guards/decoradores.js";
-import { AccesoError } from "../acceso/errores.js";
-import { alcanceDe } from "../clientes/contexto.js";
+import { accesoDe } from "../compras/compras-acciones.controller.js";
 import { EnviosService } from "./envios.service.js";
-
-/** Permisos de la sesión (005 D5); sin acceso resuelto, la ruta no se atiende. */
-function permisosDe(req: PeticionAcceso): ReadonlySet<string> {
-  if (req.acceso === undefined) throw new AccesoError("permiso_denegado");
-  return req.acceso.permisos;
-}
 
 /**
  * Envío a SUNAT de un libro (spec 032, plan «HTTP»). El libro sale de la ruta (un controlador por libro), nunca del cuerpo; el estudio,
@@ -29,7 +22,7 @@ function permisosDe(req: PeticionAcceso): ReadonlySet<string> {
 abstract class EnviosBaseController {
   protected abstract readonly libro: LibroEnvioSire;
 
-  constructor(@Inject(EnviosService) protected readonly servicio: EnviosService) {}
+  protected abstract readonly servicio: EnviosService;
 
   /** 200 `{ confirmacionId, expiraEn, resumen }` (R-5, primera confirmación). */
   @Permiso("clientes.ver")
@@ -43,7 +36,7 @@ abstract class EnviosBaseController {
     @Param("periodo") periodo: string,
     @Body() cuerpo: unknown,
   ): Promise<PrepararEnvioRespuestaDto> {
-    return this.servicio.preparar(sesion, alcanceDe(req.acceso), permisosDe(req), clienteId, periodo, this.libro, cuerpo);
+    return this.servicio.preparar(sesion, ...accesoDe(req), clienteId, periodo, this.libro, cuerpo);
   }
 
   /** 202 `{ envioId, jobId }`: crea el envío `pendiente` y encola su trabajo; nunca llama a SUNAT. */
@@ -58,7 +51,7 @@ abstract class EnviosBaseController {
     @Param("periodo") periodo: string,
     @Body() cuerpo: unknown,
   ): Promise<ConfirmarEnvioRespuestaDto> {
-    return this.servicio.confirmar(sesion, alcanceDe(req.acceso), permisosDe(req), clienteId, periodo, this.libro, cuerpo);
+    return this.servicio.confirmar(sesion, ...accesoDe(req), clienteId, periodo, this.libro, cuerpo);
   }
 
   @Permiso("clientes.ver")
@@ -70,7 +63,7 @@ abstract class EnviosBaseController {
     @Param("clienteId") clienteId: string,
     @Param("periodo") periodo: string,
   ): Promise<EnvioVistaDto[]> {
-    return this.servicio.listar(sesion, alcanceDe(req.acceso), clienteId, periodo, this.libro);
+    return this.servicio.listar(sesion, accesoDe(req)[0], clienteId, periodo, this.libro);
   }
 
   @Permiso("clientes.ver")
@@ -83,7 +76,7 @@ abstract class EnviosBaseController {
     @Param("periodo") periodo: string,
     @Param("envioId") envioId: string,
   ): Promise<EnvioDetalleDto> {
-    return this.servicio.detalle(sesion, alcanceDe(req.acceso), clienteId, periodo, this.libro, envioId);
+    return this.servicio.detalle(sesion, accesoDe(req)[0], clienteId, periodo, this.libro, envioId);
   }
 
   /** 202 `{ envioId, jobId }`: encola el seguimiento del ticket (`incierto`, `sin_respuesta` o `estado_desconocido`). */
@@ -98,7 +91,7 @@ abstract class EnviosBaseController {
     @Param("periodo") periodo: string,
     @Param("envioId") envioId: string,
   ): Promise<ConfirmarEnvioRespuestaDto> {
-    return this.servicio.verificar(sesion, alcanceDe(req.acceso), permisosDe(req), clienteId, periodo, this.libro, envioId);
+    return this.servicio.verificar(sesion, ...accesoDe(req), clienteId, periodo, this.libro, envioId);
   }
 
   /** El reporte de errores (P-8) como ADJUNTO, `application/zip` y `nosniff`. */
@@ -113,7 +106,7 @@ abstract class EnviosBaseController {
     @Param("periodo") periodo: string,
     @Param("envioId") envioId: string,
   ): Promise<StreamableFile> {
-    const { nombre, bytes } = await this.servicio.reporte(sesion, alcanceDe(req.acceso), clienteId, periodo, this.libro, envioId);
+    const { nombre, bytes } = await this.servicio.reporte(sesion, accesoDe(req)[0], clienteId, periodo, this.libro, envioId);
     return new StreamableFile(bytes, {
       type: "application/zip",
       disposition: `attachment; filename="${nombre}"`,
@@ -125,11 +118,19 @@ abstract class EnviosBaseController {
 /** Envíos de COMPRAS: `clientes/:clienteId/periodos/:periodo/compras/envios`. */
 @Controller("clientes/:clienteId/periodos/:periodo/compras/envios")
 export class EnviosComprasController extends EnviosBaseController {
+  constructor(@Inject(EnviosService) protected readonly servicio: EnviosService) {
+    super();
+  }
+
   protected readonly libro = "compras" as const;
 }
 
 /** Envíos de VENTAS: las mismas rutas bajo `ventas/envios`. */
 @Controller("clientes/:clienteId/periodos/:periodo/ventas/envios")
 export class EnviosVentasController extends EnviosBaseController {
+  constructor(@Inject(EnviosService) protected readonly servicio: EnviosService) {
+    super();
+  }
+
   protected readonly libro = "ventas" as const;
 }

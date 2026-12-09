@@ -74,7 +74,7 @@ describe.each(CASOS)("controlador de envíos de %s", (libro, Controlador) => {
 
   it("sin acceso resuelto ninguna ruta llega al servicio", async () => {
     const { s, c } = montar();
-    const llamadas = [
+    const llamadas: Array<() => Promise<unknown>> = [
       () => c.preparar(SESION, SIN_ACCESO, "c1", "202610", {}),
       () => c.confirmar(SESION, SIN_ACCESO, "c1", "202610", {}),
       () => c.listar(SESION, SIN_ACCESO, "c1", "202610"),
