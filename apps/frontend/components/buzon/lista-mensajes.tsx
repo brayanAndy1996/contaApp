@@ -82,6 +82,7 @@ export function ListaMensajes({
             {seleccion && <TableHead aria-label="Selección" className={CABECERA} />}
             {mostrarCliente && <TableHead className={CABECERA}>{B.columnaCliente}</TableHead>}
             <TableHead className={CABECERA}>{M.columnas.asunto}</TableHead>
+            <TableHead className={CABECERA}>{M.columnas.numeroDocumento}</TableHead>
             <TableHead className={CABECERA}>{M.columnas.categoria}</TableHead>
             <TableHead className={CABECERA}>{M.columnas.fecha}</TableHead>
             <TableHead className={CABECERA}>{M.columnas.lectura}</TableHead>
@@ -124,6 +125,9 @@ export function ListaMensajes({
                   >
                     {m.asunto}
                   </Link>
+                </TableCell>
+                <TableCell data-etiqueta={M.columnas.numeroDocumento} className={cn(CELDA, "break-all md:whitespace-nowrap")}>
+                  {m.numeroDocumento ?? M.sinNumeroDocumento}
                 </TableCell>
                 <TableCell data-etiqueta={M.columnas.categoria} className={CELDA}>
                   <Badge tono={m.critico ? "error" : "neutro"} className={BADGE_PARTE_LINEA}>{m.critico ? M.critico(categoria) : categoria}</Badge>

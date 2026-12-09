@@ -81,6 +81,8 @@ export interface FilaBuzonPrueba {
   leidoEnSunat: boolean;
   contenidoObtenido: boolean;
   adjuntosDeclarados: number;
+  /** 046: número de documento extraído del asunto (o `null`). */
+  numeroDocumento: string | null;
   /** 024 (P-9): la fila de la bandeja lleva el cliente y la atención. */
   cliente: { id: string; razonSocial: string; archivado: boolean };
   atencion: {
@@ -108,6 +110,7 @@ export function filaBuzon(o: Partial<FilaBuzonPrueba> = {}): FilaBuzonPrueba {
     leidoEnSunat: false,
     contenidoObtenido: false,
     adjuntosDeclarados: 1,
+    numeroDocumento: "0150140012345",
     cliente: { id: CLIENTE_BUZON, razonSocial: "Alfa SAC", archivado: false },
     atencion: { estado: "pendiente", por: null, en: null },
     ...o,

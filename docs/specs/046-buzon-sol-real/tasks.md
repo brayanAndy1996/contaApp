@@ -13,7 +13,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/046-buzon-sol-real` desde `spec/045-sol-base
 | T5 | `PlaywrightSolPortal` y guardas del visor | backend | opus | T2 | ✓ | — | [ ] |
 | T6 | Dominio, migración 0100 y `packages/db` (ventana, número) | backend | sonnet | T3 ∥ T5 | ✓ | — | [x] |
 | T7 | Worker y backend: adaptadores, puerta, O-2, procesadores, bandeja | backend | sonnet | T4, T5, T6 | ✓ | — | [ ] |
-| T8 | Frontend: columna y filtro de número, texto de `no_leido` | frontend | sonnet | contrato del plan ∥ T7 | — | — | [ ] |
+| T8 | Frontend: columna y filtro de número, texto de `no_leido` | frontend | sonnet | contrato del plan ∥ T7 | — | — | [x] |
 | T9 | Prueba de contrato ampliada + README + 03-arquitectura + `.env.example` | tester | sonnet | T5 ∥ T7 | — | — | [ ] |
 | T10 | Ronda adversarial (caja negra → blanca) | adversario | opus | T7 | — | ✓ | [ ] |
 | T11 | Corregir hallazgos (2.ª ronda solo con media/alta) | backend | opus | T10 | — | — | [ ] |
@@ -90,6 +90,7 @@ Paralelismo: T1 ∥ T3 ∥ T4; T5 ∥ T6; T8 ∥ T7; T9 ∥ T7. T13 (a) puede co
 - **Contexto**: `apps/frontend/components/buzon/*`; `plan.md#contratos`.
 - **Hacer**: columna «N.° de documento» y filtro en la bandeja (estilo A de 038); mensaje de `no_leido` al abrir: «Este mensaje no está leído en SUNAT. Ábrelo primero en SOL».
 - **Hecho cuando**: pruebas de los componentes tocados, typecheck y lint verdes.
+- **Hecho (T8)**: `shared`: `numero` (`PATRON_NUMERO_DOCUMENTO` = `^[0-9-]{6,30}$`) en `filtrosBandejaSchema`/`filtrosBandejaClienteSchema` y `numeroDocumento` (`string | null`, opcional al leer hasta que T7 lo emita; T7 puede volverlo obligatorio) en `filaBandejaSchema`. Frontend: columna «N.° de documento» (guion si es `null`), filtro de texto que solo se aplica con el patrón (aviso en español si no) y vive en la URL como `numero`; texto `MENSAJES_BUZON.noLeidoEnSol` asociado al código `no_leido` en `textoConflictoBuzon`. **Pendiente de T7/T12**: hoy el aviso solo sale si `POST …/abrir` responde 409 con `codigo: "no_leido"`; pero la apertura es un trabajo asíncrono y `MOTIVOS_TRABAJO` (shared) no tiene `no_leido`, así que T7 debe fijar cómo llega (409 previo o motivo del trabajo) y, si es motivo, ampliar el enum y el panel de trabajos.
 
 ## T9 · Prueba de contrato ampliada
 - **Contexto**: `packages/sunat-sol/src/sol.contrato.spec.ts`; `packages/sunat-sol/README.md`; `spec.md` CA-14; 045 `resultados.md` (formato).

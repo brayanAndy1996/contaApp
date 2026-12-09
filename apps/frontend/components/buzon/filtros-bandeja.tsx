@@ -19,6 +19,7 @@ import {
 import {
   FILTROS_INICIALES,
   MENSAJES_BANDEJA as B,
+  esNumeroDocumento,
   OPCIONES_CATEGORIA,
   etiquetaCategoria,
   type FiltroCategoriaBandeja,
@@ -51,6 +52,12 @@ const normalizar = (v: ValoresEntrada): ValoresFiltros => ({
   ...v,
   categoria: (OPCIONES_CATEGORIA as readonly string[]).includes(v.categoria) ? (v.categoria as FiltroCategoriaBandeja) : "",
 });
+
+/** Un número a medio escribir (no vacío y fuera del patrón) no se aplica: la API daría 400. */
+const numeroInvalido = (v: Pick<ValoresFiltros, "numero">): boolean => {
+  const n = v.numero.trim();
+  return n !== "" && !esNumeroDocumento(n);
+};
 
 const fechasInvertidas = (v: Pick<ValoresFiltros, "desde" | "hasta">): boolean =>
   v.desde !== "" && v.hasta !== "" && v.desde > v.hasta;
@@ -139,6 +146,20 @@ function Campos({ valores, clientes, clienteId, alCambiarCampo, alElegirCliente,
         />
       </Label>
       <Label className="w-full sm:w-auto">
+        {B.filtroNumero}
+        <Input
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={30}
+          placeholder={B.placeholderNumero}
+          value={valores.numero}
+          onChange={(e) => alCambiarCampo({ numero: e.target.value })}
+          aria-invalid={numeroInvalido(valores) || undefined}
+          className={`${alto} sm:w-48`}
+        />
+      </Label>
+      <Label className="w-full sm:w-auto">
         {B.filtroCliente}
         <Select
           value={clienteId ?? ""}
@@ -190,6 +211,9 @@ export function FiltrosBandeja({ valores, clientes, clienteId, alCambiar, alEleg
   const [abierto, setAbierto] = useState(false);
   const [borrador, setBorrador] = useState<ValoresFiltros>(normalizar(valores));
   const [invertidas, setInvertidas] = useState(false);
+  // El número se escribe de a poco: en escritorio el texto vive aquí y solo se aplica cuando cumple el patrón.
+  const [numeroLocal, setNumeroLocal] = useState(valores.numero);
+  const [numeroMal, setNumeroMal] = useState(false);
   const botonRef = useRef<HTMLButtonElement>(null);
 
   // Cada vez que el Dialog se abre parte de lo aplicado; cerrarlo sin «Aplicar» descarta lo tocado.
@@ -197,6 +221,7 @@ export function FiltrosBandeja({ valores, clientes, clienteId, alCambiar, alEleg
     if (abierto) {
       setBorrador(normalizar(valores));
       setInvertidas(false);
+      setNumeroMal(false);
     }
     // Solo al abrir: los cambios de `valores` con el Dialog abierto no pisan lo que la persona está editando.
   }, [abierto]);
@@ -204,18 +229,32 @@ export function FiltrosBandeja({ valores, clientes, clienteId, alCambiar, alEleg
   // Un aviso de fechas ya no aplica cuando cambian los valores aplicados.
   useEffect(() => setInvertidas(false), [valores.desde, valores.hasta]);
 
+  useEffect(() => {
+    setNumeroLocal(valores.numero);
+    setNumeroMal(false);
+  }, [valores.numero]);
+
   if (!movil) {
     return (
       <div role="group" aria-label={B.nombreFiltros} className="flex flex-col gap-2">
         <div className="flex flex-wrap items-end gap-3">
           <Campos
-            valores={normalizar(valores)}
+            valores={{ ...normalizar(valores), numero: numeroLocal }}
             clientes={clientes}
             clienteId={clienteId}
             alElegirCliente={alElegirCliente}
             alto=""
             alCambiarCampo={(cambio) => {
               const siguiente = { ...normalizar(valores), ...cambio };
+              if (cambio.numero !== undefined) {
+                setNumeroLocal(cambio.numero);
+                siguiente.numero = cambio.numero.trim();
+                if (numeroInvalido(siguiente)) {
+                  setNumeroMal(true);
+                  return;
+                }
+                setNumeroMal(false);
+              }
               if (fechasInvertidas(siguiente)) {
                 setInvertidas(true);
                 return;
@@ -226,16 +265,20 @@ export function FiltrosBandeja({ valores, clientes, clienteId, alCambiar, alEleg
           />
         </div>
         {invertidas && <Alert tono="aviso">{B.fechasInvertidas}</Alert>}
+        {numeroMal && <Alert tono="aviso">{B.numeroInvalido}</Alert>}
       </div>
     );
   }
 
   function aplicar() {
+    const numeroMalo = numeroInvalido(borrador);
+    setNumeroMal(numeroMalo);
     if (fechasInvertidas(borrador)) {
       setInvertidas(true);
       return;
     }
-    alCambiar(borrador);
+    if (numeroMalo) return;
+    alCambiar({ ...borrador, numero: borrador.numero.trim() });
     setAbierto(false);
   }
 
@@ -277,11 +320,13 @@ export function FiltrosBandeja({ valores, clientes, clienteId, alCambiar, alEleg
             }}
             alCambiarCampo={(cambio) => {
               setInvertidas(false);
+              setNumeroMal(false);
               setBorrador((b) => ({ ...b, ...cambio }));
             }}
           />
         </div>
         {invertidas && <Alert tono="aviso">{B.fechasInvertidas}</Alert>}
+        {numeroMal && <Alert tono="aviso">{B.numeroInvalido}</Alert>}
         <DialogFooter>
           <Button
             type="button"

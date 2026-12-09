@@ -20,12 +20,16 @@ const limiteQuery = z.preprocess(
   z.number().int().min(1).max(LIMITE_MAX_MENSAJES_BUZON).optional(),
 );
 
+/** Número de documento (046, CA-11): solo dígitos y guiones, 6 a 30. El servidor lo compara exacto tras normalizar. */
+export const PATRON_NUMERO_DOCUMENTO = /^[0-9-]{6,30}$/;
+
 const formaFiltrosCliente = {
   categoria: z.enum([...CATEGORIAS_BUZON, "criticos"]).optional(),
   leido: z.enum(["si", "no"]).optional(),
   atencion: z.enum(FILTROS_ATENCION).default("todos"),
   desde: fechaDia.optional(),
   hasta: fechaDia.optional(),
+  numero: z.string().regex(PATRON_NUMERO_DOCUMENTO).optional(),
   cursor: z.string().min(1).max(256).optional(),
   limite: limiteQuery,
 };
@@ -52,8 +56,12 @@ export const filtrosBandejaClienteSchema = z
   .refine(desdeAntesDeHasta, OPCION_FECHAS);
 export type FiltrosBandejaCliente = z.infer<typeof filtrosBandejaClienteSchema>;
 
-/** Fila de 023 + cliente + atención. Nunca RUC, tenantId ni comentario. */
+/**
+ * Fila de 023 + cliente + atención. Nunca RUC, tenantId ni comentario. `numeroDocumento` (046): el del asunto o `null`;
+ * opcional al leer para tolerar un servidor que aún no lo envía.
+ */
 export const filaBandejaSchema = mensajeBuzonFilaSchema.extend({
+  numeroDocumento: z.string().nullable().optional(),
   cliente: z.object({ id: z.uuid(), razonSocial: z.string(), archivado: z.boolean() }),
   atencion: atencionFilaSchema,
 });

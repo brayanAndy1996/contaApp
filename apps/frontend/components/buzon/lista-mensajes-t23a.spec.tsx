@@ -30,6 +30,7 @@ describe("<ListaMensajes /> · 390 px (T23a-2)", () => {
       const etiquetas = [...fila.querySelectorAll("td")].map((td) => td.getAttribute("data-etiqueta"));
       expect(etiquetas).toEqual([
         ML.columnas.asunto,
+        ML.columnas.numeroDocumento,
         ML.columnas.categoria,
         ML.columnas.fecha,
         ML.columnas.lectura,
@@ -49,6 +50,7 @@ describe("<ListaMensajes /> · 390 px con cliente (024 T5)", () => {
     expect(etiquetas).toEqual([
       B.columnaCliente,
       ML.columnas.asunto,
+      ML.columnas.numeroDocumento,
       ML.columnas.categoria,
       ML.columnas.fecha,
       ML.columnas.lectura,
