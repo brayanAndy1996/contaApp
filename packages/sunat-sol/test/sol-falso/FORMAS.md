@@ -79,3 +79,64 @@ Un test puede disparar cualquiera de ellos desde `sesion.page.evaluate(...)` y c
 ## Confirmado en SOL real (T11, 2026-12-08)
 - «Valida tus datos de contacto»: al terminar, el iframe `#ifrVCE` se **oculta** y queda en el DOM; solo cuenta si se ve. Forma real (segunda corrida): «Continuar sin confirmar» abre **dentro del iframe** el modal «Informativo» con «Finalizar», que tapa al primero sin ocultarlo (escenario `datos_como_sol`). También se cubre `datos_dos_pasos`. Los botones llevan icono de Bootstrap (`::before`), que cambia el nombre accesible: se buscan por texto visible. «Salir» visible es un `button` (hay un `a` oculto igual).
 - El modo headless recibe `ERR_CONNECTION_RESET` en el primer `MenuInternet.htm` (P-7).
+
+## Buzón (046 · T1)
+
+Todo **[I]** salvo lo observado el 2026-12-06 (spike, corrida 1): `iframe#iframeApplication` con `visor/master`, las llamadas `listNotiMenPag`, `obtenerDetalleNotiMen`, `ajax/listarCarpetas`, `consultarAlertas`, `bajarArchivo`, `gendocS…` en `iframe#contenedorMensaje`, y que el visor **abre solo el primer mensaje** tras cada listado. La forma del JSON y los nombres de campos son del falso; el contrato (046 T13) los confirma y, si SUNAT difiere, se cambia aquí y en `json.ts`. Todo sintético.
+
+### Rutas (host `127.0.0.1`, con la cookie `SOLSID`)
+
+| Ruta | Método | Respuesta | Cuenta | Marca leído |
+|---|---|---|---|---|
+| `/ol-ti-itvisornoti/visor/master?hc&token` | GET | HTML del visor (`visor_desconocido`: otra pantalla) | `visorMaster` | no |
+| `/ol-ti-itvisornoti/estaticos/visor.js` y `.css` | GET | estáticos | `estaticosVisor` | no |
+| `…/visor/listNotiMenPag?tipoMsj&codCarpeta&codEtiqueta&page&des_asunto&codMensaje&tipoOrden` | GET | JSON (abajo); 401 sin sesión | `listNotiMenPag`, `listados`, `listadosPorRuc` | no |
+| `…/visor/ajax/listarCarpetas` | GET | JSON con el contador de no leídos por bandeja (vivo); 401 sin sesión | `listarCarpetas` | no |
+| `…/visor/consultarAlertas` | POST | `{"codError":"0","alertas":[]}` | `consultarAlertas`, `postsVisor` | no |
+| `…/visor/obtenerDetalleNotiMen?codigoMensaje&tipoMsj` | GET | JSON del detalle | `obtenerDetalle`, `porMensaje[cod].detalle`, `lecturas` | **sí** |
+| `/cl-ti-iagenerador/gendocS1Alias?codigoMensaje` | GET | HTML del contenido | `gendoc`, `porMensaje[cod].gendoc`, `lecturas` | **sí** |
+| `…/visor/bajarArchivo` (cuerpo `codigoMensaje&codArchivo`) | POST | `application/pdf` | `bajarArchivo`, `porMensaje[cod].bajarArchivo`, `lecturas`, `postsVisor` | **sí** |
+| cualquier otra bajo `/ol-ti-itvisornoti/` | cualquiera | 404 | `rutasInesperadasVisor` (`"MÉTODO ruta"`) | no |
+
+«Marca leído»: si el mensaje existe y era no leído pasa a leído y su `codMensaje` se agrega a `marcadosLeido`. Un código que no existe (p. ej. los 3 pedidos de la página del menú, sin `codigoMensaje` o con `1234567`) cuenta el pedido y **no marca nada**. Un mensaje ya leído cuenta el pedido y no suma a `marcadosLeido`.
+
+### Menú y visor
+- El menú trae `<a id="lnkBuzon" href="#">Buzón Electrónico</a>` (`getByRole('link', { name: 'Buzón Electrónico', exact: true })`) dentro de `#divOpcionesIzquierda`. No confundir con «Ir al Buzón Electrónico» (botón del modal «Importante», `clicIrBuzon`, nunca se pulsa). Su clic cuenta `clicBuzon` y agrega `<iframe id="iframeApplication" src="/ol-ti-itvisornoti/visor/master?hc=1&token=sintetico">` en `#contenedorApp`. Una capa modal (datos de contacto, aviso) lo tapa: el clic no llega.
+- Visor (dentro del iframe): `#tblMensajes`/`#tbody` (filas del **DOM**: `DOM-<página>-<n>` y «Asunto del DOM n (no es el del JSON)», **nunca** los códigos ni asuntos del JSON), `#spnPagina` («Página p de t»), pestañas `#tabNotificaciones` y `#tabMensajes` (botones «Notificaciones», «Mensajes»; `tipoMsj` 1 y 2), `#spnContadorNotif` / `#spnContadorMsj` («(n)», de `listarCarpetas`), paginación `ul.pagination` con `li.prev > button#btnant` «Anterior» y `li.next > button#btnsgte` «Siguiente» (deshabilitados y con clase `disabled` en los extremos), `iframe#contenedorMensaje`.
+- Al abrir y tras **cada** listado (también al pasar de página o de pestaña) el visor pide `obtenerDetalleNotiMen` del primero de la lista, carga su `gendoc` en `#contenedorMensaje` (aunque el detalle falle o se aborte) y hace `POST consultarAlertas`. `bajarArchivo` no se pide solo. Controles: `clicSiguiente`, `clicAnterior`, `clicTab` (se cuentan antes de pedir).
+
+### JSON de `listNotiMenPag` (200, `application/json`)
+```
+{ "codError": "0", "tipoMsj": 1, "page": 1, "totalPaginas": 2, "totalRegistros": 25,
+  "listaMensajes": [ { "codMensaje": "7000024", "desAsunto": "Notificación sintética N° 0230000024 de prueba",
+      "desRemitente": "SUNAT (sintético)", "fecMensaje": "08/12/2026 17:00:00", "indLeido": "0", "indAdjunto": "0" }, … ] }
+```
+- `page` desde 1; `tipoOrden` ausente o `desc` = más reciente primero; `asc` invierte. Fuera de rango: `listaMensajes: []`. Buzón vacío: `totalPaginas: 0`.
+- `codMensaje`: 7 dígitos; notificaciones `7000000 + seq`, mensajes `8000000 + seq` (`seq` crece con la recencia). `fecMensaje`: `dd/MM/yyyy HH:mm:ss` **hora de Lima**; la fecha ISO esperada es `AAAA-MM-DDThh:mm:ss-05:00` (`buzon().fechaIso(m)`). La más reciente: `2026-12-08T17:00:00-05:00`; cada una anterior, 37 min antes. `indLeido`: `"1"` leído, `"0"` no leído (ausente en `buzon_sin_leido`). `indAdjunto`: `"1"` si `seq % 5 == 0`. Filas por página: 20 (`buzon.tamanoPagina`).
+- Detalle: `{ codError, codMensaje, desAsunto, fecMensaje, urlContenido, adjuntos: [{ codArchivo, nomArchivo }] }`. `gendoc`: `<html><body><p>Contenido sintético del mensaje <cod>.</p></body></html>` (`buzon.contenido` lo cambia). `bajarArchivo`: `%PDF-1.4 sintetico …`.
+- `listarCarpetas`: `{ codError, carpetas: [{ codCarpeta, tipoMsj: 1, nombre: "Buzón Notificaciones", noLeidos }, { …, tipoMsj: 2, nombre: "Buzón Mensajes", noLeidos }] }`.
+
+### Escenarios nuevos y `buzon` (en la forma objeto: `{ base?, intermedias?, buzon?: OpcionesBuzon }`)
+Por omisión (`ok` y todos los demás): 25 notificaciones (posiciones 0 y 3 **no leídas**), 0 mensajes.
+
+| Escenario | Efecto |
+|---|---|
+| `buzon_vacio` | 0 y 0; `carpetas` en 0 |
+| `buzon_450` | 450 notificaciones (23 páginas de 20; 3 llamadas de 200) |
+| `buzon_llegada_mitad` | 60 notificaciones; **una sola vez**, al recibir el primer pedido de `page=2` (`tipoMsj` 1) llegan 3 mensajes más recientes y no leídos **antes** de responder (la página 2 repite las 3 últimas de la 1; total 63). `buzon().restaurar()` la rearma |
+| `buzon_json_hostil` | `hostil: { variante, enPagina }`; por omisión `tipos` en la página 1. También se puede usar `buzon.hostil` con cualquier base |
+| `buzon_sin_leido` | filas sin `indLeido` |
+| `sin_opcion_buzon` | el menú no tiene `#lnkBuzon` |
+| `visor_colgado` | `listNotiMenPag` llega (cuenta) y no responde hasta `retrasoVisorMs` (10 min); `cerrar()` lo corta |
+| `visor_desconocido` | `visor/master` carga otra pantalla: título y `h1` «Servicio en mantenimiento» con RUC, usuario y clave tecleados (hostil), botones «Reintentar ahora» y «Cerrar aviso» (`clicDesconocida`); sin tabla ni «Siguiente»; no pide nada |
+| `intermedia_tardia` | «datos de contacto» (iframe `#ifrVCE` + modal «Informativo») aparece `retrasoIntermediaMs` (1500 ms) **después** de que `#divOpcionesIzquierda` ya estaba y tapa `#lnkBuzon` (O-5) |
+
+Variantes hostiles (`VarianteHostil`): `tipos` (`codMensaje` numérico, `indLeido` arreglo, `desAsunto` objeto), `campos_faltantes` (fila 0 sin `codMensaje`, fila 1 sin `desAsunto`), `proto` (clave `__proto__` en el cuerpo y en la fila 0), `codigo_fuera_patron` (`../../etc/passwd"><script>x</script>`), `asunto_control` (NUL, ESC, `\r\n`, U+2028), `fecha_ilegible`, `fechas_no_descendentes` (las dos primeras filas con las fechas cambiadas), `sobre_tope` (500 filas), `cuerpo_gigante` (> 2 MB), `json_invalido` (truncado), `html` (200 `text/html`, sesión vencida), `total_inconsistente` (`totalPaginas: -3`, `totalRegistros: "muchos"`).
+
+`OpcionesBuzon`: `notificaciones`, `mensajes`, `noLeidos` (posiciones, 0 = más reciente), `mensajesNoLeidos`, `tamanoPagina`, `llegada: { alPedirPagina, nuevos }`, `hostil`, `asunto(seq, tipoMsj)` y `contenido(codMensaje)` (canarios en el asunto y en `gendoc`; el DOM nunca los repite). `OpcionesSolFalso` suma `retrasoVisorMs` y `retrasoIntermediaMs`.
+
+### `SolFalso.buzon(url?)` → `BuzonFalso`
+Datos del buzón del escenario de esa URL (`urlPara`); sin argumento, el del escenario por omisión. Cada escenario (cada `urlPara`) tiene su propio buzón y estado de lectura; se crea al primer uso. `mensajes(tipoMsj = 1)` (copia, más reciente primero: `codMensaje`, `tipoMsj`, `seq`, `asunto`, `remitente`, `fecha: Date`, `leido`, `adjuntos`), `noLeidos(tipoMsj)` (códigos), `fechaIso(m)`, `llegan(n, tipoMsj)` (devuelve los códigos nuevos), `fijarLeido(cod, leido)` (no suma a `marcadosLeido`), `restaurar()`. `fijarEscenario` descarta el buzón del escenario por omisión.
+
+### Contadores nuevos
+`visorMaster`, `listNotiMenPag`, `listarCarpetas`, `consultarAlertas`, `estaticosVisor`, `postsVisor` (todo POST a `ol-ti-itvisornoti` o `cl-ti-iagenerador`, incluidos `consultarAlertas` y `bajarArchivo`), `rutasInesperadasVisor` (arreglo), `clicBuzon`, `clicSiguiente`, `clicAnterior`, `clicTab`, `listados` (arreglo de `{ tipoMsj, page }` en orden), `porMensaje` (`{ [codMensaje]: { detalle, gendoc, bajarArchivo } }`, sin prototipo), `marcadosLeido` (arreglo de `codMensaje`), `listadosPorRuc` (por RUC tecleado; separa clientes), `sesionesAbiertas` (creadas menos «Salir»; `reiniciar()` conserva las abiertas). Nada se cuenta si la guarda aborta el pedido en el navegador. Los 3 pedidos de la página del menú (detalle, `gendoc`, `bajarArchivo`) siguen contando en `lecturas` como en 045: quien mida el buzón debe dejar pasar el menú y llamar `reiniciar()` (o esperar `lecturas` = 3) antes de medir, o contar con la guarda en su sitio.

@@ -6,7 +6,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/046-buzon-sol-real` desde `spec/045-sol-base
 
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 |---|---|---|---|---|---|---|---|
-| T1 | SOL falso: menú con buzón, visor, JSON paginado, detalle automático, marca de leído, contadores | tester | sonnet | — | ✓ | — | [ ] |
+| T1 | SOL falso: menú con buzón, visor, JSON paginado, detalle automático, marca de leído, contadores | tester | sonnet | — | ✓ | — | [x] |
 | T2 | Pruebas de `sunat-sol` (rojo): listado, guardas del visor, cursor, JSON hostil, sesión, errores, O-5/O-6, (P-1) | tester | sonnet | T1 | ✓ | — | [ ] |
 | T3 | Pruebas de `domain` y `db` (rojo): ventana, número de documento, migración 0100 | tester | sonnet | — ∥ T1 | ✓ | — | [ ] |
 | T4 | Pruebas de `worker` y `backend` (rojo): selección, puerta, `DISPLAY`, `conVentana`, `cerrarSesion`, filtro `numero` | tester | sonnet | — ∥ T1 | ✓ | — | [ [x] |
@@ -28,6 +28,7 @@ Paralelismo: T1 ∥ T3 ∥ T4; T5 ∥ T6; T8 ∥ T7; T9 ∥ T7. T13 (a) puede co
 - **Contexto**: `packages/sunat-sol/test/sol-falso/` (todo), `FORMAS.md`, `docs/investigacion/spike-sol-resultados.md` § «Análisis de la corrida 1», `plan.md#decisiones`.
 - **Hacer**: opción de buzón en el menú; visor en `iframe#iframeApplication` que pide `listNotiMenPag` (páginas configurables, orden descendente), `ajax/listarCarpetas` (contador de no leídos), `consultarAlertas` y, tras cada listado, el detalle del primero; `gendoc` y `bajarArchivo`. El DOM muestra datos distintos del JSON. Marca leído al recibir detalle, `gendoc` o `bajarArchivo`. Escenarios: vacío, 450 mensajes, llegada a mitad, JSON hostil, sin indicador de leído, sin opción de buzón, visor colgado, intermedia tardía. Contadores por ruta y por mensaje. Sin datos reales.
 - **Hecho cuando**: autoprueba en `src/sol-falso.spec.ts` verde; arranca y para en < 1 s.
+- **Nota (T1 hecha)**: contrato completo en `test/sol-falso/FORMAS.md` § «Buzón». Para T2: login → `#lnkBuzon` «Buzón Electrónico» → `iframe#iframeApplication`; `GET visor/listNotiMenPag?tipoMsj&page` devuelve `{ codError, page, totalPaginas, totalRegistros, listaMensajes: [{ codMensaje, desAsunto, desRemitente, fecMensaje (dd/MM/yyyy HH:mm:ss, Lima), indLeido "0"/"1", indAdjunto }] }` (20 por página, descendente); «Siguiente» = `button#btnsgte`. Escenarios `buzon_vacio`, `buzon_450`, `buzon_llegada_mitad`, `buzon_json_hostil` (`buzon.hostil.variante`), `buzon_sin_leido`, `sin_opcion_buzon`, `visor_colgado`, `visor_desconocido`, `intermedia_tardia`; objeto `{ base, buzon: OpcionesBuzon }` para tamaños, canarios (`asunto`, `contenido`) y llegadas. `sol.buzon(url?)` da `mensajes/noLeidos/fechaIso/llegan/fijarLeido/restaurar`. Contadores: `listNotiMenPag`, `listarCarpetas`, `consultarAlertas`, `postsVisor`, `rutasInesperadasVisor`, `listados`, `porMensaje`, `marcadosLeido`, `listadosPorRuc`, `sesionesAbiertas`, `clicBuzon/Siguiente`. Ojo: la página del menú ya pide detalle/`gendoc`/`bajarArchivo` (3 lecturas, no marcan nada): con la guarda en su sitio quedan en 0; sin ella, esperar `lecturas` = 3 y `reiniciar()`. 262 pruebas de `sunat-sol` verdes (225 + 37 de T1).
 
 ## T2 · Pruebas de `sunat-sol` (rojo)
 - **Contexto**: `spec.md` CA-2 a CA-9, CA-12, CA-13 (O-5, O-6); `plan.md`; `test/ayudas.ts`; T1.

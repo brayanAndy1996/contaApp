@@ -182,6 +182,10 @@ export interface DatosMenu {
   datosComoSol?: boolean;
   intermedias: readonly Intermedia[];
   ruc: string;
+  /** 046: el menú ofrece «Buzón Electrónico» (enlace `#lnkBuzon`). */
+  opcionBuzon?: boolean;
+  /** 046 (`intermedia_tardia`, O-5): «datos de contacto» aparece tantos ms después de que el menú ya estaba estable. 0 = no. */
+  tardiaMs?: number;
 }
 
 /**
@@ -190,7 +194,10 @@ export interface DatosMenu {
  */
 export function paginaMenu(d: DatosMenu): string {
   const cola = d.intermedias.filter((i) => i !== "metodo_autenticacion");
-  const opciones = Array.from({ length: 12 }, (_, i) => `<li class="liOpcion">Opción ${i + 1}</li>`).join("");
+  const opciones =
+    Array.from({ length: 12 }, (_, i) => `<li class="liOpcion">Opción ${i + 1}</li>`).join("") +
+    (d.opcionBuzon === false ? "" : `<li class="liOpcion"><a id="lnkBuzon" href="#">Buzón Electrónico</a></li>`);
+  const tardia = d.tardiaMs ?? 0;
   return `${cabeza("Menú SOL")}<body>
 <header><img src="/img/logo.png" alt="logo" width="16" height="16"> <span id="spnRuc">RUC ${esc(d.ruc)}</span> ${
   d.datosComoSol === true
@@ -199,10 +206,12 @@ export function paginaMenu(d: DatosMenu): string {
 }</header>
 <div id="divOpcionesIzquierda"><ul>${opciones}</ul></div>
 <form id="frmSalir" method="post" action="/cl-ti-itmenu/MenuInternet.htm" style="display:none"></form>
+<div id="contenedorApp"></div>
 <div id="overlays"></div>
 <script>
 (function () {
   var cola = ${JSON.stringify(cola)};
+  var tardiaMs = ${JSON.stringify(tardia)};
   var raiz = document.getElementById('overlays');
   // El DOM cambia (o se navega) solo cuando el aviso ya llegó al servidor: así el contador nunca va detrás de lo visible.
   function avisar(b, luego) { fetch('/__clic?b=' + b, { method: 'POST' }).then(luego, luego); }
@@ -247,7 +256,106 @@ export function paginaMenu(d: DatosMenu): string {
   fetch('/cl-ti-iagenerador/gendocS1Alias?x=1').catch(function () {});
   fetch('/ol-ti-itvisornoti/visor/bajarArchivo', { method: 'POST' }).catch(function () {});
   fetch('http://localhost:${d.puerto}/externo', { mode: 'no-cors' }).catch(function () {});
+  // 046: la opción del buzón abre el visor en iframe#iframeApplication (como SOL real). El clic se cuenta antes de abrir.
+  var lnkBuzon = document.getElementById('lnkBuzon');
+  if (lnkBuzon) lnkBuzon.onclick = function (ev) {
+    ev.preventDefault();
+    avisar('buzon', function () {
+      if (document.getElementById('iframeApplication')) return;
+      var f = document.createElement('iframe');
+      f.id = 'iframeApplication'; f.title = 'Buzón electrónico'; f.style.cssText = 'width:100%;height:640px;border:0';
+      f.src = '/ol-ti-itvisornoti/visor/master?hc=1&token=sintetico';
+      document.getElementById('contenedorApp').appendChild(f);
+    });
+  };
   siguiente();
+  if (tardiaMs > 0) setTimeout(function () { cola.push('datos_contacto'); if (!document.querySelector('.capa')) siguiente(); }, tardiaMs);
 })();
 </script></body></html>`;
 }
+
+/** Visor del buzón (046): lo que carga `iframe#iframeApplication`. Los datos reales los pone `visor.js` desde el JSON. */
+export function paginaVisor(): string {
+  return `${cabeza("Buzón electrónico", `<link rel="stylesheet" href="/ol-ti-itvisornoti/estaticos/visor.css">`)}<body>
+<h1>Buzón electrónico (sintético)</h1>
+<div id="carpetas">
+  <button type="button" id="tabNotificaciones">Notificaciones</button> <span id="spnContadorNotif"></span>
+  <button type="button" id="tabMensajes">Mensajes</button> <span id="spnContadorMsj"></span>
+</div>
+<table id="tblMensajes"><thead><tr><th>Código</th><th>Asunto</th></tr></thead><tbody id="tbody"></tbody></table>
+<ul class="pagination">
+  <li class="prev"><button type="button" id="btnant" disabled>Anterior</button></li>
+  <li><span id="spnPagina"></span></li>
+  <li class="next"><button type="button" id="btnsgte" disabled>Siguiente</button></li>
+</ul>
+<iframe id="contenedorMensaje" title="Contenido del mensaje" src="about:blank" style="width:100%;height:200px"></iframe>
+<script src="/ol-ti-itvisornoti/estaticos/visor.js"></script>
+</body></html>`;
+}
+
+/** Visor que no es el esperado (escenario `visor_desconocido`): sin tabla ni paginación; repite datos del login (hostil). */
+export function paginaVisorDesconocido(eco: string): string {
+  return `${cabeza(`Servicio en mantenimiento ${eco}`)}<body>
+<h1>Servicio en mantenimiento ${esc(eco)}</h1>
+<button type="button" id="btnReintentar">Reintentar ahora</button>
+<button type="button" id="btnCerrarAviso">Cerrar aviso</button>
+<script>
+for (const b of document.querySelectorAll('button')) b.onclick = function () { ${clic("desconocida")}; };
+</script></body></html>`;
+}
+
+export const CSS_VISOR = `body { font-family: sans-serif; margin: 8px; } table { border-collapse: collapse; } td, th { border: 1px solid #999; padding: 2px 6px; } .pagination { list-style: none; display: flex; gap: 8px; padding: 0; } li.disabled button { opacity: .5; }`;
+
+/** Script del visor (estático permitido). Pide lo que el visor real pide: listado, carpetas, alertas y el detalle del primero. */
+export const JS_VISOR = `(function () {
+  var B = '/ol-ti-itvisornoti/visor/';
+  var estado = { tipoMsj: 1, page: 1, total: 1 };
+  function avisar(b, luego) { fetch('/__clic?b=' + b, { method: 'POST' }).then(luego, luego); }
+  function pintar(j, page) {
+    // El DOM NUNCA repite lo que dice el JSON: códigos y asuntos propios (046 · CA-2).
+    var tbody = document.getElementById('tbody'); tbody.textContent = '';
+    var n = 0; try { n = Array.isArray(j.listaMensajes) ? Math.min(j.listaMensajes.length, 50) : 0; } catch (e) {}
+    for (var i = 0; i < n; i++) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td data-cod="DOM-' + page + '-' + (i + 1) + '">DOM-' + page + '-' + (i + 1) + '</td><td>Asunto del DOM ' + (i + 1) + ' (no es el del JSON)</td>';
+      tbody.appendChild(tr);
+    }
+    var total = 1; try { if (typeof j.totalPaginas === 'number' && j.totalPaginas >= 1) total = j.totalPaginas; } catch (e) {}
+    estado.page = page; estado.total = total;
+    document.getElementById('spnPagina').textContent = 'Página ' + page + ' de ' + total;
+    document.getElementById('btnsgte').disabled = page >= total;
+    document.getElementById('btnant').disabled = page <= 1;
+    document.querySelector('li.next').className = page >= total ? 'next disabled' : 'next';
+    document.querySelector('li.prev').className = page <= 1 ? 'prev disabled' : 'prev';
+  }
+  // Como el visor real: tras CADA listado abre solo el primero (detalle + contenido) y consulta alertas.
+  function abrirPrimero(j) {
+    var c = null; try { c = j.listaMensajes[0].codMensaje; } catch (e) {}
+    if (c === null || c === undefined) return;
+    c = encodeURIComponent(String(c));
+    var contenido = function () { document.getElementById('contenedorMensaje').src = '/cl-ti-iagenerador/gendocS1Alias?codigoMensaje=' + c; };
+    fetch(B + 'obtenerDetalleNotiMen?codigoMensaje=' + c + '&tipoMsj=' + estado.tipoMsj).then(function (r) { return r.text(); }).then(contenido, contenido);
+    fetch(B + 'consultarAlertas', { method: 'POST' }).catch(function () {});
+  }
+  function listar(tipoMsj, page) {
+    estado.tipoMsj = tipoMsj;
+    var url = B + 'listNotiMenPag?tipoMsj=' + tipoMsj + '&codCarpeta=0&codEtiqueta=0&page=' + page + '&des_asunto=&codMensaje=&tipoOrden=desc';
+    return fetch(url).then(function (r) { return r.text(); }).then(function (t) {
+      var j = null; try { j = JSON.parse(t); } catch (e) {}
+      pintar(j, page); abrirPrimero(j);
+    }, function () { pintar(null, page); });
+  }
+  function carpetas() {
+    fetch(B + 'ajax/listarCarpetas').then(function (r) { return r.text(); }).then(function (t) {
+      var j = JSON.parse(t);
+      document.getElementById('spnContadorNotif').textContent = '(' + j.carpetas[0].noLeidos + ')';
+      document.getElementById('spnContadorMsj').textContent = '(' + j.carpetas[1].noLeidos + ')';
+    }).catch(function () {});
+  }
+  document.getElementById('btnsgte').onclick = function () { avisar('siguiente', function () { listar(estado.tipoMsj, estado.page + 1); }); };
+  document.getElementById('btnant').onclick = function () { avisar('anterior', function () { listar(estado.tipoMsj, estado.page - 1); }); };
+  document.getElementById('tabNotificaciones').onclick = function () { avisar('tab', function () { listar(1, 1); }); };
+  document.getElementById('tabMensajes').onclick = function () { avisar('tab', function () { listar(2, 1); }); };
+  carpetas();
+  listar(1, 1);
+})();`;

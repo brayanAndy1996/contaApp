@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import { crearEstadoBuzon, type BuzonFalso, type EstadoBuzon } from "./buzon.js";
 import {
   contadoresIniciales,
   normalizar,
@@ -10,6 +11,8 @@ import {
   type EscenarioNormal,
 } from "./escenarios.js";
 import {
+  CSS_VISOR,
+  JS_VISOR,
   esc,
   paginaCodigo,
   paginaDesafio,
@@ -20,6 +23,8 @@ import {
   paginaMetodo,
   paginaRetornoColgado,
   paginaTituloCaptcha,
+  paginaVisor,
+  paginaVisorDesconocido,
 } from "./paginas.js";
 
 export interface OpcionesSolFalso {
@@ -27,6 +32,10 @@ export interface OpcionesSolFalso {
   escenario?: Escenario;
   /** Demora de cada respuesta del flujo en el escenario `lento`. Por omisión 1500 ms. */
   retrasoMs?: number;
+  /** Escenario `visor_colgado`: cuánto tarda `listNotiMenPag` en responder. Por omisión 10 min (no responde). */
+  retrasoVisorMs?: number;
+  /** Escenario `intermedia_tardia`: cuánto después de abrirse el menú aparece «datos de contacto». Por omisión 1500 ms. */
+  retrasoIntermediaMs?: number;
 }
 
 export interface SolFalso {
@@ -39,11 +48,18 @@ export interface SolFalso {
   /** Cambia el escenario por omisión (las URL ya entregadas con `urlPara` no cambian). */
   fijarEscenario(escenario: Escenario): void;
   contadores: Contadores;
-  /** Pone todos los contadores en cero. */
+  /**
+   * Datos del buzón del escenario de esa URL (`urlPara`); sin argumento, el del escenario por omisión. Permite ver qué
+   * sigue no leído, hacer llegar mensajes y restaurar el conjunto inicial.
+   */
+  buzon(url?: string): BuzonFalso;
+  /** Pone todos los contadores en cero (no toca los datos del buzón: ver `buzon().restaurar()`). */
   reiniciar(): void;
   /** Para el servidor y corta conexiones y demoras pendientes. */
   cerrar(): Promise<void>;
 }
+
+type CampoNumerico = { [K in keyof Contadores]: Contadores[K] extends number ? K : never }[keyof Contadores];
 
 interface Pre {
   escenarioClave: string;
@@ -72,6 +88,9 @@ function leerCuerpo(req: http.IncomingMessage): Promise<string> {
 export async function crearSolFalso(op: OpcionesSolFalso = {}): Promise<SolFalso> {
   const contadores = contadoresIniciales();
   const retrasoMs = op.retrasoMs ?? 1500;
+  const retrasoVisorMs = op.retrasoVisorMs ?? 600_000;
+  const retrasoIntermediaMs = op.retrasoIntermediaMs ?? 1500;
+  const buzones = new Map<string, EstadoBuzon>(); // por clave de escenario (se crea al primer uso)
   const registro = new Map<string, EscenarioNormal>();
   registro.set("default", normalizar(op.escenario ?? "ok"));
   const previos = new Map<string, Pre>(); // por `state`
@@ -86,6 +105,16 @@ export async function crearSolFalso(op: OpcionesSolFalso = {}): Promise<SolFalso
     });
 
   const escenarioDe = (clave: string): EscenarioNormal => registro.get(clave) ?? (registro.get("default") as EscenarioNormal);
+  const buzonDe = (clave: string): EstadoBuzon => {
+    const k = registro.has(clave) ? clave : "default";
+    let b = buzones.get(k);
+    if (!b) {
+      const n = escenarioDe(k);
+      b = crearEstadoBuzon(n.base, n.buzon);
+      buzones.set(k, b);
+    }
+    return b;
+  };
 
   const servidor = http.createServer((req, res) => {
     manejar(req, res).catch(() => {
@@ -145,7 +174,7 @@ export async function crearSolFalso(op: OpcionesSolFalso = {}): Promise<SolFalso
     // Clics (los pone la propia página; no pasan por el escenario).
     if (ruta === "/__clic") {
       const b = q("b");
-      const mapa: Record<string, keyof Contadores> = {
+      const mapa: Record<string, CampoNumerico> = {
         ir_buzon: "clicIrBuzon",
         codigo_seguro: "clicCodigoSeguro",
         sin_codigo: "clicSinCodigo",
@@ -153,9 +182,13 @@ export async function crearSolFalso(op: OpcionesSolFalso = {}): Promise<SolFalso
         continuar_sin_confirmar: "clicContinuarSinConfirmar",
         ver_mas_tarde: "clicVerMasTarde",
         desconocida: "clicDesconocida",
+        buzon: "clicBuzon",
+        siguiente: "clicSiguiente",
+        anterior: "clicAnterior",
+        tab: "clicTab",
       };
       const campo = mapa[b];
-      if (campo) (contadores[campo] as number)++;
+      if (campo) contadores[campo]++;
       return enviar(204, "text/plain", "");
     }
 
@@ -164,11 +197,79 @@ export async function crearSolFalso(op: OpcionesSolFalso = {}): Promise<SolFalso
     if (ruta.startsWith("/fuentes/")) return enviar(200, "font/woff2", Buffer.from("wOF2-falso"));
     if (ruta === "/externo") return enviar(200, "text/plain", "externo");
     if (ruta === "/favicon.ico") return enviar(204, "text/plain", "");
-    if (ruta.includes("obtenerDetalleNotiMen") || ruta.includes("/cl-ti-iagenerador/gendoc") || ruta.includes("bajarArchivo")) {
-      return enviar(200, "application/json", JSON.stringify({ cuerpo: "sintetico" }));
-    }
     if (ruta.startsWith("/recaptcha/") || ruta.startsWith("/hcaptcha/")) return html("<html><body>desafio</body></html>");
-    if (ruta === "/ol-ti-itvisornoti/visor/master") return html("<html><body>Buzón (sintético)</body></html>");
+
+    // ── Visor del buzón (046). Cuenta cada pedido; marca leído al recibir detalle, `gendoc` o `bajarArchivo`.
+    const esVisor = ruta.startsWith("/ol-ti-itvisornoti/");
+    const esGenerador = ruta.startsWith("/cl-ti-iagenerador/");
+    if ((esVisor || esGenerador) && metodo === "POST") contadores.postsVisor++;
+    const buzon = buzonDe(claveEsc);
+    const leer = (campo: "detalle" | "gendoc" | "bajarArchivo", cod: string): void => {
+      if (cod === "" || cod.length > 64) return;
+      const reg = (contadores.porMensaje[cod] ??= { detalle: 0, gendoc: 0, bajarArchivo: 0 });
+      reg[campo]++;
+      if (buzon.marcarLeido(cod)) contadores.marcadosLeido.push(cod);
+    };
+    if (ruta.includes("obtenerDetalleNotiMen")) {
+      const cod = u.searchParams.get("codigoMensaje") ?? "";
+      leer("detalle", cod);
+      return enviar(200, "application/json", buzon.detalle(cod));
+    }
+    if (ruta.includes("/cl-ti-iagenerador/gendoc")) {
+      const cod = u.searchParams.get("codigoMensaje") ?? "";
+      leer("gendoc", cod);
+      return html(buzon.gendoc(cod));
+    }
+    if (ruta.includes("bajarArchivo")) {
+      const p = new URLSearchParams(metodo === "POST" ? await leerCuerpo(req) : "");
+      const cod = p.get("codigoMensaje") ?? u.searchParams.get("codigoMensaje") ?? "";
+      leer("bajarArchivo", cod);
+      return enviar(200, "application/pdf", buzon.archivo(cod, p.get("codArchivo") ?? u.searchParams.get("codArchivo") ?? ""), {
+        "content-disposition": 'attachment; filename="anexo-sintetico.pdf"',
+      });
+    }
+    if (esVisor) {
+      const sub = ruta.slice("/ol-ti-itvisornoti/".length);
+      if (sub === "visor/master") {
+        contadores.visorMaster++;
+        if (e.base === "visor_desconocido") return html(paginaVisorDesconocido(`${ses?.ruc ?? ""} ${ses?.usuario ?? ""} ${ses?.clave ?? ""}`));
+        return html(paginaVisor());
+      }
+      if (sub === "estaticos/visor.js") {
+        contadores.estaticosVisor++;
+        return enviar(200, "application/javascript; charset=utf-8", JS_VISOR);
+      }
+      if (sub === "estaticos/visor.css") {
+        contadores.estaticosVisor++;
+        return enviar(200, "text/css; charset=utf-8", CSS_VISOR);
+      }
+      if (sub === "visor/listNotiMenPag" && metodo === "GET") {
+        contadores.listNotiMenPag++;
+        const tipoMsj = Number(u.searchParams.get("tipoMsj") ?? "1");
+        const pagina = Number(u.searchParams.get("page") ?? "1");
+        contadores.listados.push({ tipoMsj, page: pagina });
+        if (ses) contadores.listadosPorRuc[ses.ruc] = (contadores.listadosPorRuc[ses.ruc] ?? 0) + 1;
+        if (!ses) return enviar(401, "application/json", '{"codError":"401"}');
+        if (e.base === "visor_colgado") {
+          await esperar(retrasoVisorMs);
+          if (cerrado) return;
+        }
+        const r = buzon.listar(tipoMsj, Number.isInteger(pagina) && pagina >= 1 ? pagina : 1, u.searchParams.get("tipoOrden") === "asc");
+        return enviar(r.estado, r.tipo, r.cuerpo);
+      }
+      if (sub === "visor/ajax/listarCarpetas" && metodo === "GET") {
+        contadores.listarCarpetas++;
+        if (!ses) return enviar(401, "application/json", '{"codError":"401"}');
+        return enviar(200, "application/json", buzon.carpetas());
+      }
+      if (sub === "visor/consultarAlertas" && metodo === "POST") {
+        contadores.consultarAlertas++;
+        await leerCuerpo(req);
+        return enviar(200, "application/json", '{"codError":"0","alertas":[]}');
+      }
+      contadores.rutasInesperadasVisor.push(`${metodo} ${ruta}`);
+      return enviar(404, "text/plain", "no existe");
+    }
 
     // Fallas del servidor completas.
     if (e.base === "conexion_cortada") {
@@ -205,7 +306,7 @@ export async function crearSolFalso(op: OpcionesSolFalso = {}): Promise<SolFalso
         await leerCuerpo(req);
         contadores.postSalida++;
         const clave = ses?.escenarioClave ?? "default";
-        if (cookieSid) sesiones.delete(cookieSid);
+        if (cookieSid && sesiones.delete(cookieSid)) contadores.sesionesAbiertas--;
         return ir(`/cl-ti-itmenu/MenuInternet.htm?esc=${encodeURIComponent(clave)}`, {
           "set-cookie": "SOLSID=; Path=/; Max-Age=0",
         });
@@ -217,7 +318,7 @@ export async function crearSolFalso(op: OpcionesSolFalso = {}): Promise<SolFalso
       }
       // Sesión abierta: el menú (o la pantalla desconocida).
       if (e.base === "desconocida") return html(paginaDesconocida(`${ses.ruc} ${ses.usuario} ${ses.clave}`));
-      return html(paginaMenu({ puerto: (servidor.address() as AddressInfo).port, intermedias: e.intermedias, ruc: ses.ruc, datosComoSol: e.base === "datos_como_sol" }));
+      return html(paginaMenu({ puerto: (servidor.address() as AddressInfo).port, intermedias: e.intermedias, ruc: ses.ruc, datosComoSol: e.base === "datos_como_sol", opcionBuzon: e.base !== "sin_opcion_buzon", tardiaMs: e.base === "intermedia_tardia" ? retrasoIntermediaMs : 0 }));
     }
 
     // ── OAuth de seguridad
@@ -272,6 +373,7 @@ export async function crearSolFalso(op: OpcionesSolFalso = {}): Promise<SolFalso
       const sid = randomUUID();
       sesiones.set(sid, { escenarioClave: p.escenarioClave, ruc: p.ruc, usuario: p.usuario, clave: p.clave });
       contadores.sesionesCreadas++;
+      contadores.sesionesAbiertas++;
       return ir("/cl-ti-itmenu/MenuInternet.htm?pestana=*&agrupacion=*", {
         "set-cookie": `SOLSID=${sid}; Path=/; HttpOnly`,
       });
@@ -306,10 +408,16 @@ export async function crearSolFalso(op: OpcionesSolFalso = {}): Promise<SolFalso
     },
     fijarEscenario(escenario) {
       registro.set("default", normalizar(escenario));
+      buzones.delete("default");
     },
     contadores,
+    buzon(url) {
+      const clave = url ? (new URL(url).searchParams.get("esc") ?? "default") : "default";
+      return buzonDe(clave).controlador;
+    },
     reiniciar() {
       Object.assign(contadores, contadoresIniciales());
+      contadores.sesionesAbiertas = sesiones.size;
     },
     async cerrar() {
       if (cerrado) return;
