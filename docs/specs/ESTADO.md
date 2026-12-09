@@ -53,7 +53,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 041-sire-real-lectura | A | hecha | — | Mergeada en `main` (029a43b, PR #9). SIRE real de solo lectura (`SIRE_CLIENT=http`); sin migraciones; prueba de contrato corrida por el usuario en 2 RUC. Detalle: `041-*/cierre.md` |
 | 042-acelerar-desarrollo | D | hecha | — | Merge b3255e5 (PR #2). CI completo 2 h 46 min → 27–31 min; nivel 1 en spec/* 6–7 min; cobertura única por app; ESTADO liviano. Detalle: `042-acelerar-desarrollo/cierre.md` |
 | 045-sol-base | A | hecha | — | SOL base + SolAuth real. Cerrada 2026-12-08: CA-1 a CA-10 (contrato real favorable, `resultados.md`), revisión T12 aprobada con observaciones (deuda para 046 en `spec.md`). P-7: navegador con ventana (SOL corta el headless). Cierre: `cierre.md` |
-| 046-buzon-sol-real | A | pendiente | — | Buzón SOL real (`listarMensajes`, `obtenerMensaje`). Ventana 00:00–06:00 configurable (2026-12-05). Modo híbrido JSON y puerta de producción con un no leído real (2026-12-06). Depende de 045 (hecha); hereda su deuda O-2 a O-7 |
+| 046-buzon-sol-real | A | propuesta | aprobación del usuario (P-1 a P-6) | Buzón SOL real, modo híbrido JSON, guardas del visor, ventana 00:00–06:00, puerta de producción con un no leído real. Rama desde `spec/045-sol-base` (045 sin fusionar). Spec: `046-*/spec.md` |
 | 044-importar-archivo-sire | A | hecha | — | Mergeada en `main` (6586a1e, PR #15). Paquete `sire-archivo`; importar TXT/ZIP real en ventas y compras. Migraciones 0098–0099 (siguiente libre: 0100). Detalle: `044-*/cierre.md` |
 
 ## Hallazgos adversariales abiertos

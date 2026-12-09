@@ -1,0 +1,100 @@
+# Tareas 046 · Buzón SOL real
+
+Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario` · `devops` | modelo `opus` · `sonnet` · `haiku` | `TDD` pruebas primero | `ADV` ronda adversarial | `∥` puede ir en paralelo | estado `[ ]` pendiente · `[~]` en curso · `[x]` hecha
+
+Nivel A. Flujo 04 §1.3. Rama `spec/046-buzon-sol-real` desde `spec/045-sol-base` (045 sin fusionar a `main`). Requiere la spec aprobada (P-1 a P-6). Si P-1 = (a), se omiten las partes «(P-1)».
+
+| # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
+|---|---|---|---|---|---|---|---|
+| T1 | SOL falso: menú con buzón, visor, JSON paginado, detalle automático, marca de leído, contadores | tester | sonnet | — | ✓ | — | [ ] |
+| T2 | Pruebas de `sunat-sol` (rojo): listado, guardas del visor, cursor, JSON hostil, sesión, errores, O-5/O-6, (P-1) | tester | sonnet | T1 | ✓ | — | [ ] |
+| T3 | Pruebas de `domain` y `db` (rojo): ventana, número de documento, migración 0100 | tester | sonnet | — ∥ T1 | ✓ | — | [ ] |
+| T4 | Pruebas de `worker` y `backend` (rojo): selección, puerta, `DISPLAY`, `conVentana`, `cerrarSesion`, filtro `numero` | tester | sonnet | — ∥ T1 | ✓ | — | [ ] |
+| T5 | `PlaywrightSolPortal` y guardas del visor | backend | opus | T2 | ✓ | — | [ ] |
+| T6 | Dominio, migración 0100 y `packages/db` (ventana, número) | backend | sonnet | T3 ∥ T5 | ✓ | — | [ ] |
+| T7 | Worker y backend: adaptadores, puerta, O-2, procesadores, bandeja | backend | sonnet | T4, T5, T6 | ✓ | — | [ ] |
+| T8 | Frontend: columna y filtro de número, texto de `no_leido` | frontend | sonnet | contrato del plan ∥ T7 | — | — | [ ] |
+| T9 | Prueba de contrato ampliada + README + 03-arquitectura + `.env.example` | tester | sonnet | T5 ∥ T7 | — | — | [ ] |
+| T10 | Ronda adversarial (caja negra → blanca) | adversario | opus | T7 | — | ✓ | [ ] |
+| T11 | Corregir hallazgos (2.ª ronda solo con media/alta) | backend | opus | T10 | — | — | [ ] |
+| T12 | Verificar CA-1 a CA-13 y CA-15 con evidencia | tester | sonnet | T11, T8 | — | — | [ ] |
+| T13 | Contrato del **usuario**: listado de día y de madrugada, lectura de un leído (P-1) y **puerta** con un no leído real | tester | sonnet | T9, T11 | — | — | [ ] |
+| T14 | Revisión final contra la spec | arquitecto | opus | T12, T13 | — | — | [ ] |
+| T15 | Cierre: `cierre.md`, `ESTADO.md`, commit | devops | haiku | T14 | — | — | [ ] |
+
+Paralelismo: T1 ∥ T3 ∥ T4; T5 ∥ T6; T8 ∥ T7; T9 ∥ T7. T13 (a) puede correr antes de T11; la puerta (b) espera un no leído real y no bloquea T12, pero sí abrir producción. Escalamientos: T6, T7 y T8 a `opus` si fallan 2 veces; T15 a `sonnet` si `haiku` falla una vez.
+
+## T1 · SOL falso del buzón
+- **Contexto**: `packages/sunat-sol/test/sol-falso/` (todo), `FORMAS.md`, `docs/investigacion/spike-sol-resultados.md` § «Análisis de la corrida 1», `plan.md#decisiones`.
+- **Hacer**: opción de buzón en el menú; visor en `iframe#iframeApplication` que pide `listNotiMenPag` (páginas configurables, orden descendente), `ajax/listarCarpetas` (contador de no leídos), `consultarAlertas` y, tras cada listado, el detalle del primero; `gendoc` y `bajarArchivo`. El DOM muestra datos distintos del JSON. Marca leído al recibir detalle, `gendoc` o `bajarArchivo`. Escenarios: vacío, 450 mensajes, llegada a mitad, JSON hostil, sin indicador de leído, sin opción de buzón, visor colgado, intermedia tardía. Contadores por ruta y por mensaje. Sin datos reales.
+- **Hecho cuando**: autoprueba en `src/sol-falso.spec.ts` verde; arranca y para en < 1 s.
+
+## T2 · Pruebas de `sunat-sol` (rojo)
+- **Contexto**: `spec.md` CA-2 a CA-9, CA-12, CA-13 (O-5, O-6); `plan.md`; `test/ayudas.ts`; T1.
+- **Hacer**: un archivo por área (`buzon-listado`, `buzon-guardas`, `buzon-cursor`, `buzon-json`, `buzon-sesion`, `buzon-obtener` (P-1)); canarios como en `secretos.spec.ts`.
+- **Hecho cuando**: fallan por falta de implementación, no por error de la prueba.
+
+## T3 · Pruebas de `domain` y `db` (rojo)
+- **Contexto**: `spec.md` CA-10, CA-11; `packages/domain/src/buzon/programacion.ts` y su spec; `packages/db/src/buzon/{programacion,bandeja}.ts`; `plan.md#archivos` (fila 0100).
+- **Hacer**: ventana como parámetro (1 000 clientes, bordes 00:00/05:59, cambio en caliente, CHECK); tabla de asuntos de `extraerNumeroDocumento`; relleno y filtro del número con RLS.
+- **Hecho cuando**: fallan por falta de implementación; las pruebas actuales de 023 con 02:00 se adaptan, no se borran.
+
+## T4 · Pruebas de `worker` y `backend` (rojo)
+- **Contexto**: `spec.md` CA-1, CA-7, CA-13 (O-2, O-4); `apps/worker/src/adaptadores/adaptadores-045.spec.ts`; `apps/worker/src/trabajos/procesadores/{revisar-buzon,abrir-mensaje}.ts`; `apps/backend/src/modules/buzon/bandeja.int.spec.ts`.
+- **Hacer**: selección y puerta en producción; `DISPLAY` ausente → error de arranque; `chromium.launch` espiado con `headless: false`; `cerrarSesion` llamado en `finally` (éxito, error, cancelación); `numero` en la bandeja (400, filtro, alcance).
+- **Hecho cuando**: fallan por falta de implementación.
+
+## T5 · `PlaywrightSolPortal`
+- **Contexto**: `plan.md` (todo); `packages/sunat-sol/src/{sesion,guardas,pantallas,selectores,errores,navegador}.ts`; pruebas de T2.
+- **Hacer**: lo de `plan.md` para `sunat-sol` y `puertos.ts`. Nada de DOM de la bandeja; ningún pedido propio a SUNAT.
+- **Hecho cuando**: T2 verde y las 225 pruebas de 045 siguen verdes; typecheck y lint de `sunat-sol`.
+
+## T6 · Dominio, migración y `db`
+- **Contexto**: pruebas de T3; `packages/domain/src/buzon/programacion.ts`; `packages/db/migrations/0055_buzon_programacion.sql`; `packages/db/src/schema/buzon.ts`.
+- **Hacer**: ventana parametrizada, `extraerNumeroDocumento`, migración 0100 con relleno, lectura y filtro.
+- **Hecho cuando**: T3 verde; `db:migrate` ×2 sin errores; suites de `domain` y `db` del buzón verdes.
+
+## T7 · Worker y backend
+- **Contexto**: pruebas de T4; `apps/worker/src/adaptadores/adaptadores.module.ts`; procesadores `revisar-buzon`, `abrir-mensaje`, `programar-buzon`; `apps/backend/src/modules/buzon/{bandeja.controller,bandeja.service,mapeo}.ts`.
+- **Hacer**: selección, puerta `SOL_PUERTA_BUZON`, chequeo de `DISPLAY`, `cerrarSesion` en `finally`, número de documento en la escritura y en la bandeja.
+- **Hecho cuando**: T4 verde; suites de `worker` y `backend` verdes.
+
+## T8 · Frontend
+- **Contexto**: `apps/frontend/components/buzon/*`; `plan.md#contratos`.
+- **Hacer**: columna «N.° de documento» y filtro en la bandeja (estilo A de 038); mensaje de `no_leido` al abrir: «Este mensaje no está leído en SUNAT. Ábrelo primero en SOL».
+- **Hecho cuando**: pruebas de los componentes tocados, typecheck y lint verdes.
+
+## T9 · Prueba de contrato ampliada
+- **Contexto**: `packages/sunat-sol/src/sol.contrato.spec.ts`; `packages/sunat-sol/README.md`; `spec.md` CA-14; 045 `resultados.md` (formato).
+- **Hacer**: `SOL_CONTRATO_BUZON=listar|puerta|leer`. `listar`: captura completa, imprime páginas, filas, tiempos y pedidos abortados por tipo. `puerta`: exige que el primero sea no leído, dos capturas completas y compara no leídos (JSON) y contador de carpeta; imprime solo conteos. `leer` (P-1): abre un leído; falla si no hay ninguno, sin abrir otro. Cabecera corregida (O-7).
+- **Hecho cuando**: excluida de `test`, `test:int` y CI; corre contra el SOL falso en los tres modos sin imprimir valores.
+
+## T10 · Ronda adversarial
+- **Contexto**: `spec.md`, interfaz pública de `sunat-sol`; luego el código de T5 y T7. 045 `adversarial.md` (ataques previos).
+- **Hacer**: visor que pide el detalle por otra ruta o método, redirecciones, `codigoMensaje` repetido o en mayúsculas, speculation rules y `prefetch` (R2-1), JSON hostil, cursor manipulado desde BD, llegada a mitad, sesión que sobrevive al trabajo o se cruza entre clientes, permiso de lectura reutilizado (P-1), canarios. `*.adv.spec.ts`, unas 15 pruebas.
+- **Hecho cuando**: hallazgos con severidad en `adversarial.md`.
+
+## T11 · Corregir hallazgos
+- **Contexto**: `adversarial.md`; archivos señalados.
+- **Hacer**: hacer pasar los `*.adv.spec.ts`; 2.ª ronda (T10) solo con media/alta.
+- **Hecho cuando**: adversariales verdes y sin regresiones.
+
+## T12 · Verificación
+- **Contexto**: `spec.md` CA; suites de los paquetes tocados.
+- **Hacer**: evidencia por CA (prueba o comando) en `verificacion.md`.
+- **Hecho cuando**: CA-1 a CA-13 y CA-15 con evidencia o con lo que falta listado.
+
+## T13 · Contrato del usuario
+- **Contexto**: README de `sunat-sol` (modo `contrato`); `spec.md` CA-14.
+- **Hacer**: (a) `listar` de día y entre 00:00 y 06:00; (c) `leer` (P-1); (b) `puerta` cuando llegue un no leído real a un cliente que lo autorice por escrito; luego el usuario confirma en SOL, sin abrirlo, que sigue no leído. Formas y tiempos en `resultados.md`; ajustar selectores si hace falta.
+- **Hecho cuando**: (a) y (c) favorables; (b) favorable o pendiente explícito (sin (b) no se fija `SOL_PUERTA_BUZON`).
+
+## T14 · Revisión final
+- **Contexto**: `spec.md`, `verificacion.md`, `resultados.md`, `adversarial.md`.
+- **Hacer**: verificar cada CA con su evidencia y la deuda O-2 a O-7.
+- **Hecho cuando**: veredicto y observaciones en `spec.md` § «Revisión».
+
+## T15 · Cierre
+- **Contexto**: `tasks.md`, `ESTADO.md`.
+- **Hacer**: `cierre.md`, estados y commit.
+- **Hecho cuando**: tablero actualizado y árbol limpio.
