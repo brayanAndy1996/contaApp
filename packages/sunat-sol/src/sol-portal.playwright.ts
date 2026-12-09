@@ -23,7 +23,7 @@ import { codificarCursor, decodificarCursor, posicionInicial, type PosicionBande
 import { canonizarCodigo, esCodigoCanonico, leerDetalle, type FilaVisor, type PaginaVisor, type TipoMsj } from "./buzon/json.js";
 import { decidirLeido, type InfoMensaje } from "./buzon/leido.js";
 import { Visor, type Plazo } from "./buzon/visor.js";
-import { crearDiagnostico } from "./diagnostico.js";
+import { crearDiagnostico, nombreClase, type PasoLectura } from "./diagnostico.js";
 import { ErrorConfiguracionSol, ErrorPortalSol, ErrorTransitorioSol } from "./errores.js";
 import { exigirSinDebugPlaywright, type PoolNavegador } from "./navegador.js";
 import { botonExacto, resolverIntermedia } from "./pantallas.js";
@@ -403,14 +403,29 @@ export class PlaywrightSolPortal implements SolPortal {
     // T13: mientras el valor «leído» de `indEstado` no esté confirmado en SOL real, P-1 queda cerrado sin tocar SUNAT
     // (ni login ni sesión): un supuesto erróneo podría abrir un no leído.
     if (!INDICADOR_LEIDO_CONFIRMADO) throw new ErrorPortalSol("no_disponible");
-    return this.enSesion(credencial, async (t, v) => {
-      try {
-        return await this.abrirMensaje(t, v, idSunat, { maxBytesAdjunto, maxBytesMensaje });
-      } finally {
-        // H1: ningún permiso de lectura sobrevive a la llamada, termine como termine.
-        v.revocarLecturas();
-      }
-    });
+    // T13: paso en curso, para el diagnóstico si falla (`fallo_lectura`); nunca lleva el código ni datos del mensaje.
+    const paso: { actual: PasoLectura } = { actual: "sesion" };
+    try {
+      return await this.enSesion(credencial, async (t, v) => {
+        try {
+          return await this.abrirMensaje(t, v, idSunat, { maxBytesAdjunto, maxBytesMensaje }, paso);
+        } finally {
+          // H1: ningún permiso de lectura sobrevive a la llamada, termine como termine.
+          v.revocarLecturas();
+        }
+      });
+    } catch (e) {
+      this.avisarFalloLectura(paso.actual, e);
+      throw e;
+    }
+  }
+
+  /** (T13, solo con `diagnostico`) Evento `fallo_lectura`: el paso donde falló `obtenerMensaje` y la clase del error. */
+  private avisarFalloLectura(paso: PasoLectura, e: unknown): void {
+    if (this.op.diagnostico === undefined) return;
+    const diag = crearDiagnostico(this.op.diagnostico);
+    diag.fase = "menu";
+    diag.emitir({ tipo: "fallo_lectura", paso, claseError: nombreClase(e) });
   }
 
   private async abrirMensaje(
@@ -418,22 +433,29 @@ export class PlaywrightSolPortal implements SolPortal {
     v: Visor,
     idSunat: string,
     { maxBytesAdjunto, maxBytesMensaje }: { maxBytesAdjunto: number; maxBytesMensaje: number },
+    paso: { actual: PasoLectura },
   ): Promise<MensajeSol> {
+    paso.actual = "validar";
     // Abrir un no leído lo marcaría en SUNAT (RF-126): no se pide nada.
     if (t.vistos.get(idSunat)?.leido === false) throw new ErrorPortalSol("no_leido");
     if (t.abiertos.has(idSunat)) throw new ErrorDatos();
     // R2-H2: con o sin listado previo, se recorren todas las páginas de las dos bandejas (JSON nuevo) antes de decidir.
+    // Solo pestañas y flechas del visor (nunca una fila): ver `Visor.irA`.
+    paso.actual = "buscar";
     const previo = await this.recorrer(v, t, idSunat);
     if (previo === undefined) throw new ErrorDatos();
     if (!previo.leido) throw new ErrorPortalSol("no_leido");
     // H3: justo antes de abrir, el leído se confirma en el JSON vigente (su página, pedida de nuevo).
+    paso.actual = "confirmar";
     const info = await this.confirmar(v, t, idSunat, previo);
     if (info === undefined) throw new ErrorDatos();
     if (!info.leido) throw new ErrorPortalSol("no_leido");
+    paso.actual = "autorizar";
     t.abiertos.add(idSunat);
     // Que el detalle automático del visor ya se haya abortado antes de abrir el permiso.
     await v.esperarQuietud();
     const formato = (): ErrorPortalSol => new ErrorPortalSol("formato");
+    paso.actual = "detalle";
     const det = await v.leerAutorizado({
       ruta: RUTAS_VISOR.detalle,
       consulta: { [PARAMETROS_VISOR.tipo]: String(info.tipoMsj), [PARAMETROS_VISOR.codigo]: idSunat },
@@ -441,7 +463,9 @@ export class PlaywrightSolPortal implements SolPortal {
       binario: false,
     });
     if (det.excedido || !("texto" in det)) throw formato();
+    paso.actual = "parseo_detalle";
     const detalle = leerDetalle(det.texto, idSunat);
+    paso.actual = "contenido";
     const cont = await v.leerAutorizado({
       ruta: RUTAS_VISOR.contenido,
       consulta: { [PARAMETROS_VISOR.codigo]: idSunat },
@@ -449,6 +473,7 @@ export class PlaywrightSolPortal implements SolPortal {
       binario: false,
     });
     if (cont.excedido || !("texto" in cont)) throw formato();
+    paso.actual = "archivo";
     const adjuntos: AdjuntoSol[] = [];
     let acumulado = 0;
     for (const a of detalle.adjuntos) {

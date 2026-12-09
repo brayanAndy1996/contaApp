@@ -275,6 +275,7 @@ export function crearEstadoBuzon(base: Base, op: OpcionesBuzon): EstadoBuzon {
         })),
       ),
     detalle(cod) {
+      if (op.detalle) return op.detalle(cod);
       const m = buscar(cod);
       if (!m) return JSON.stringify({ codError: "1", mensaje: "no existe" });
       return JSON.stringify({

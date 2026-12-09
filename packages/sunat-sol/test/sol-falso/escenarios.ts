@@ -70,6 +70,8 @@ export interface OpcionesBuzon {
   asunto?: (seq: number, tipoMsj: TipoMsj) => string;
   /** HTML que devuelve `gendoc` para un mensaje (para canarios). */
   contenido?: (codMensaje: string) => string;
+  /** (T13) JSON que devuelve `obtenerDetalleNotiMen` en lugar del sintético (otra forma: diagnóstico del parseo). */
+  detalle?: (codMensaje: string) => string;
 }
 
 export type Escenario =
@@ -183,6 +185,8 @@ export interface Contadores {
   clicSiguiente: number;
   clicAnterior: number;
   clicTab: number;
+  /** (T13) Clic en una fila de la bandeja (el visor abre ESE mensaje). El adaptador nunca debe pulsar una. */
+  clicFila: number;
   /** Listados servidos, en orden: `tipoMsj` y `page` pedidos. */
   listados: { tipoMsj: number; page: number }[];
   /** Por `codMensaje` (clave sin prototipo): pedidos de detalle, `gendoc` y `bajarArchivo` que llegaron. */
@@ -231,6 +235,7 @@ export function contadoresIniciales(): Contadores {
     clicSiguiente: 0,
     clicAnterior: 0,
     clicTab: 0,
+    clicFila: 0,
     listados: [],
     porMensaje: Object.create(null) as Contadores["porMensaje"],
     marcadosLeido: [],

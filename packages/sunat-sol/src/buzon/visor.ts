@@ -3,6 +3,9 @@
 // controles confirmados en SOL real (T13): bandejas por id y `name` exactos, «siguiente» por clase exacta (no tiene texto).
 // Cada control debe ser único, visible y habilitado. Cada página pasa por `leerListado` (falla cerrado). Las únicas lecturas
 // propias son las de P-1 (`leerAutorizado`), con un permiso de una sola vez en las guardas para la URL exacta.
+// T13: el visor solo se pulsa en la opción del menú, las pestañas de bandeja y la flecha «siguiente»; NUNCA en una fila
+// (en SOL una fila abre ESE mensaje). Lo que se ve en la ventana como «abrir mensaje por mensaje» es el propio visor, que
+// tras cada listado intenta abrir el primero de la página: la guarda aborta ese detalle y su contenido (nada llega a SUNAT).
 import { ErrorSunat } from "@contapp/sunat";
 import { errors, type Frame, type FrameLocator, type Locator, type Page, type Request, type Response } from "playwright";
 import type { EventoDiagnosticoSol } from "../diagnostico.js";

@@ -30,8 +30,16 @@
  * cada campo, su tipo y cuántos valores distintos; nunca el valor) y, de los pedidos que la lista blanca del visor abortó
  * (T5 dejó pendiente confirmar qué estáticos pide el visor real), host, ruta enmascarada, método y tipo de recurso. Nunca
  * asuntos, códigos de mensaje, remitentes, fechas, nombres de adjuntos, contenido, RUC, usuario, clave ni URLs; los fallos usan
- * mensajes fijos para que vitest tampoco muestre nada. Toda línea pasa por un filtro: si contuviera el RUC, el usuario, la clave
- * o algo leído del buzón (asunto, código, remitente, adjunto), no se imprime.
+ * mensajes fijos para que vitest tampoco muestre nada. Toda línea pasa por un filtro (`test/contrato-salida.ts`): si contuviera
+ * el RUC, el usuario o la clave, o algo leído del buzón (código de 5+ dígitos, asunto o nombre de adjunto de 8+ caracteres; no
+ * remitentes ni lo que sea parte de un host o ruta de SUNAT), no se imprime.
+ *
+ * T13 (corrida `leer` del 2026-12-09): en `leer` salen SIEMPRE, también si falla, `leer lecturas_del_visor …`,
+ * `leer paso_del_fallo=…` (evento `fallo_lectura` del portal: sesion, validar, buscar, confirmar, autorizar, detalle,
+ * parseo_detalle, contenido, archivo), una línea `leer respuesta_lectura …` por lectura que respondió (método, NOMBRES de
+ * parámetros, estado, content-type, bytes, clase del cuerpo) y la forma del JSON de `obtenerDetalleNotiMen` si llegó (mismos
+ * criterios que `listNotiMenPag`). `contador_visor` toma los contadores AL ENTRAR al visor (vigilados desde su primera
+ * respuesta, antes de cambiar de bandeja) y muestra también los del final.
  *
  * T11 (045): además una línea `[contrato-sol] diag …` por evento del diagnóstico seguro (`OpcionesSol.diagnostico`): fase, tipo,
  * host de SUNAT (o «externo»), ruta enmascarada, nombres de parámetros (sin valores), método, recurso, estado HTTP, token
@@ -48,7 +56,7 @@ import { ErrorSunat, type CredencialSol, type MetadatosMensajeSol } from "@conta
 import { chromium, type Browser, type BrowserContext, type Page, type Response } from "playwright";
 import { afterAll, describe, expect, it } from "vitest";
 import { PoolNavegador } from "./navegador.js";
-import { enmascararSegmento, type ElementoInventario, type EventoDiagnosticoSol, type TextoSeguro } from "./diagnostico.js";
+import { enmascararSegmento, nombresParametros, type ElementoInventario, type EventoDiagnosticoSol, type TextoSeguro } from "./diagnostico.js";
 import { abrirSesionSol, type SesionSol } from "./sesion.js";
 import { fechaLima } from "./buzon/json.js";
 import {
@@ -64,6 +72,7 @@ import {
 } from "./selectores.js";
 import { MS_POR_PASO_SOL, MS_TOTAL_SOL } from "./sol-auth.playwright.js";
 import { MAX_PAGINAS_PORTAL_SOL, MS_TOTAL_CAPTURA_SOL, PlaywrightSolPortal } from "./sol-portal.playwright.js";
+import { FiltroSalida } from "../test/contrato-salida.js";
 
 const activa = process.env["SOL_CONTRATO"] === "1";
 /** SOL_CONTRATO_BUZON presente: corre la prueba del buzón (046) en lugar de la de solo login (045). */
@@ -182,6 +191,7 @@ function lineaDiagnostico(ev: EventoDiagnosticoSol): string {
     ["iframe", ev.iframe],
     ["iframe_cubierto", ev.iframeCubierto],
     ["lectura", ev.lectura],
+    ["paso", ev.paso],
     ["modal", siNo(ev.modal)],
     ["clicables", ev.clicables],
   ];
@@ -191,14 +201,12 @@ function lineaDiagnostico(ev: EventoDiagnosticoSol): string {
     .join(" ")}`;
 }
 
-/** No imprime una línea que contenga alguno de los valores secretos (aunque el enmascarado ya debería impedirlo). */
-function emitirSinSecretos(linea: string, secretos: readonly string[]): void {
-  const l = linea.toLowerCase();
-  if (secretos.some((s) => s !== "" && l.includes(s.toLowerCase()))) {
-    emitir("diag (línea omitida: contenía un valor de las credenciales)");
-    return;
-  }
-  emitir(linea);
+/**
+ * No imprime una línea que contenga un valor secreto (aunque el enmascarado ya debería impedirlo): credenciales siempre;
+ * del buzón, códigos, asuntos y nombres de adjunto con un mínimo de largo (T13: `test/contrato-salida.ts`).
+ */
+function emitirSinSecretos(linea: string, filtro: FiltroSalida): void {
+  emitir(filtro.aplicar(linea));
 }
 
 // ── 046 · Buzón: observación del tráfico, formas y captura ───────────────────────────────────────────────────────────
@@ -356,43 +364,82 @@ function lineasForma(nombre: string, mapa: MapaForma, respuestas: number): strin
 /** (T13) Contadores de no leídos del visor por bandeja: el número de «(n)», o `null` si no se vio con esa forma. */
 type ContadoresVisor = Record<BandejaVisor, number | null>;
 
-/** Tope de espera de los contadores del visor (los pinta el visor tras `listarCarpetas`). */
+/** Tope de espera de los contadores del visor al final de la captura (los pinta el visor tras `listarCarpetas`). */
 const MS_CONTADORES_VISOR = 3000;
+/** (T13) Tope de la vigilancia de los contadores al entrar al visor (hasta ver los dos o terminar la captura). */
+const MS_VIGILANCIA_CONTADORES = 20_000;
+
+const dormir = (n: number): Promise<void> => new Promise((res) => setTimeout(res, n));
 
 /**
- * (T13) Lee los contadores de no leídos del visor de una página (solo lectura del DOM, nunca un clic): en cada bandeja
- * (`a#aListNoti` / `a#aListMen` con su `name` exacto, exactamente uno) el `span.count-noti` / `span.count-mensj` único, y de
- * su texto solo el número de «(n)». Cualquier otra forma → `null`. Nunca lanza.
+ * (T13) Una lectura de los contadores de no leídos del visor (solo DOM, nunca un clic): en cada bandeja (`a#aListNoti` /
+ * `a#aListMen` con su `name` exacto, exactamente uno) el `span.count-noti` / `span.count-mensj` único, y de su texto solo el
+ * número de «(n)». Cualquier otra forma, o aún no pintado → `null`. Nunca lanza.
  */
-async function leerContadoresVisor(page: Page | undefined): Promise<ContadoresVisor> {
+async function leerContadoresUnaVez(page: Page, solo: readonly BandejaVisor[] = BANDEJAS): Promise<ContadoresVisor> {
   const r: ContadoresVisor = { 1: null, 2: null };
-  if (page === undefined || page.isClosed()) return r;
+  if (page.isClosed()) return r;
   const marco = page.frameLocator(BUZON.iframe);
-  for (const t of BANDEJAS) {
+  for (const t of solo) {
     const b = BUZON.bandejas[t];
     const span = marco.locator(`${b.control}[name=${JSON.stringify(b.nombre)}] ${b.contador}`);
-    const fin = Date.now() + MS_CONTADORES_VISOR;
-    for (;;) {
-      try {
-        if ((await marco.locator(b.control).count()) === 1 && (await span.count()) === 1) {
-          const m = PATRON_CONTADOR_BANDEJA.exec(await span.innerText({ timeout: 500 }));
-          if (m !== null) {
-            r[t] = Number(m[1]);
-            break;
-          }
-        }
-      } catch {
-        // frame aún no listo o cerrado: se reintenta hasta el tope
+    try {
+      if ((await marco.locator(b.control).count()) === 1 && (await span.count()) === 1) {
+        const m = PATRON_CONTADOR_BANDEJA.exec(await span.innerText({ timeout: 500 }));
+        if (m !== null) r[t] = Number(m[1]);
       }
-      if (Date.now() >= fin) break;
-      await new Promise((res) => setTimeout(res, 100));
+    } catch {
+      // frame aún no listo, desprendido o cerrado
     }
   }
   return r;
 }
 
+/** Contadores del visor con espera (hasta `MS_CONTADORES_VISOR` por bandeja que falte). Nunca lanza. */
+async function leerContadoresVisor(page: Page | undefined): Promise<ContadoresVisor> {
+  const r: ContadoresVisor = { 1: null, 2: null };
+  if (page === undefined) return r;
+  const fin = Date.now() + MS_CONTADORES_VISOR;
+  for (;;) {
+    const faltan = BANDEJAS.filter((t) => r[t] === null);
+    const k = await leerContadoresUnaVez(page, faltan);
+    for (const t of faltan) r[t] = k[t];
+    if (BANDEJAS.every((t) => r[t] !== null) || Date.now() >= fin || page.isClosed()) return r;
+    await dormir(100);
+  }
+}
+
 const textoContadores = (k: ContadoresVisor | null): string =>
   k === null ? "no_visto" : `notificaciones=${k[2] ?? "no_visto"} mensajes=${k[1] ?? "no_visto"}`;
+
+/**
+ * (T13) Contador de la captura: el leído AL ENTRAR al visor (antes de navegar); si una bandeja no se vio al entrar, el del
+ * final. SOL real: tras cambiar de bandeja un contador puede dejar de verse (corrida del 2026-12-09: `notificaciones=no_visto`).
+ */
+const contadoresDeCaptura = (o: Observado): ContadoresVisor | null =>
+  o.contadoresFinal === null && BANDEJAS.every((t) => o.contadoresInicio[t] === null)
+    ? null
+    : { 1: o.contadoresInicio[1] ?? o.contadoresFinal?.[1] ?? null, 2: o.contadoresInicio[2] ?? o.contadoresFinal?.[2] ?? null };
+
+/** `content-type` seguro: tipo MIME con forma y `charset` con forma; si no, «otro». */
+function tipoContenidoSeguro(ct: string | undefined): string {
+  if (ct === undefined || ct.trim() === "") return "-";
+  const [mime = "", ...params] = ct.split(";");
+  const m = mime.trim().toLowerCase();
+  const base = /^[a-z0-9.+-]{1,40}\/[a-z0-9.+-]{1,60}$/.test(m) ? m : "otro";
+  const cs = params.map((p) => /^\s*charset\s*=\s*"?([A-Za-z0-9_.:-]{1,30})"?\s*$/i.exec(p)?.[1]).find((x) => x !== undefined);
+  return cs === undefined ? base : `${base};charset=${cs.toLowerCase()}`;
+}
+
+/** Clase del cuerpo (sin valores): `vacio`, `json`, `html`, `texto` o `binario`. */
+function claseCuerpo(b: Buffer): string {
+  if (b.length === 0) return "vacio";
+  const t = b.subarray(0, 512).toString("latin1").trimStart();
+  if (t.startsWith("{") || t.startsWith("[")) return "json";
+  if (t.startsWith("<")) return "html";
+  if (t.startsWith("%PDF")) return "binario";
+  return /[\u0000-\u0008\u000e-\u001f]/.test(t) ? "binario" : "texto";
+}
 
 type NombreLectura = "detalle" | "contenido" | "archivo" | "otras";
 interface Bandeja {
@@ -405,8 +452,16 @@ interface Bandeja {
 interface Observado {
   listados: number;
   bandejas: Map<string, Bandeja>;
-  /** (T13) Contadores de no leídos del visor al terminar la captura (antes del «Salir»). */
+  /** (T13) Contador de no leídos de la captura: el de la entrada por bandeja; si no se vio al entrar, el del final. */
   contadores: ContadoresVisor | null;
+  /** (T13) Contadores de no leídos del visor AL ENTRAR (vigilados desde la primera respuesta del visor, antes de navegar). */
+  contadoresInicio: ContadoresVisor;
+  /** (T13) Contadores al terminar la captura (antes del «Salir»). */
+  contadoresFinal: ContadoresVisor | null;
+  /** (T13) La vigilancia de los contadores al entrar ya empezó / debe parar (fin de la captura). */
+  vigilancia: "no" | "activa" | "parar";
+  /** (T13) Una línea por respuesta de lectura (detalle, contenido, archivo): método, parámetros, estado, tipo y tamaño. */
+  respuestasLectura: string[];
   sinCuerpo: number;
   /** Respuestas (no abortadas) de lectura de un mensaje: el visor las pide solo tras cada listado y la guarda las aborta. */
   lecturas: Record<NombreLectura, number>;
@@ -417,6 +472,10 @@ const observadoNuevo = (): Observado => ({
   listados: 0,
   bandejas: new Map(),
   contadores: null,
+  contadoresInicio: { 1: null, 2: null },
+  contadoresFinal: null,
+  vigilancia: "no",
+  respuestasLectura: [],
   sinCuerpo: 0,
   lecturas: { detalle: 0, contenido: 0, archivo: 0, otras: 0 },
   respuestas: [],
@@ -465,8 +524,11 @@ class Observador {
   readonly capturas: Observado[] = [];
   readonly formaListado: MapaForma = new Map();
   readonly formaCarpetas: MapaForma = new Map();
+  /** (T13) Forma del JSON de `obtenerDetalleNotiMen` (solo la lectura autorizada de `leer` llega a responder). */
+  readonly formaDetalle: MapaForma = new Map();
   respuestasListado = 0;
   respuestasCarpetas = 0;
+  respuestasDetalle = 0;
   private readonly pendientes = new Set<Promise<void>>();
   /** Último contexto observado (el de la sesión en curso: el pool usa uno a la vez). */
   private contexto: BrowserContext | null = null;
@@ -487,9 +549,40 @@ class Observador {
     ctx.on("response", (r) => this.alResponder(r, this.actual));
   }
 
-  /** (T13) Contadores de no leídos del visor de la sesión en curso (solo lectura del DOM). */
-  contadoresVisor(): Promise<ContadoresVisor> {
-    return leerContadoresVisor(this.contexto?.pages().find((p) => !p.isClosed()));
+  /**
+   * (T13) Al final de la captura (antes del «Salir»): para la vigilancia de la entrada y lee los contadores del visor de la
+   * sesión en curso (solo DOM). Devuelve el contador de la captura (el de la entrada; si faltó, el del final).
+   */
+  async contadoresVisor(o: Observado): Promise<ContadoresVisor | null> {
+    o.vigilancia = "parar";
+    o.contadoresFinal = await leerContadoresVisor(this.contexto?.pages().find((p) => !p.isClosed()));
+    return contadoresDeCaptura(o);
+  }
+
+  /**
+   * (T13) Desde la primera respuesta del visor (listado o carpetas) y en paralelo con la navegación del portal, mira los
+   * contadores hasta ver los dos (o hasta el tope o el fin de la captura): así quedan los de la ENTRADA, antes de cambiar
+   * de bandeja. Solo DOM; nunca un clic ni un pedido. Nunca lanza.
+   */
+  private vigilarContadores(r: Response, o: Observado): void {
+    if (o.vigilancia !== "no") return;
+    let page: Page;
+    try {
+      page = r.frame().page();
+    } catch {
+      return;
+    }
+    o.vigilancia = "activa";
+    void (async () => {
+      const fin = Date.now() + MS_VIGILANCIA_CONTADORES;
+      while (o.vigilancia === "activa" && Date.now() < fin && !page.isClosed()) {
+        const faltan = BANDEJAS.filter((t) => o.contadoresInicio[t] === null);
+        if (faltan.length === 0) return;
+        const k = await leerContadoresUnaVez(page, faltan);
+        for (const t of faltan) if (o.vigilancia === "activa" && k[t] !== null) o.contadoresInicio[t] = k[t];
+        await dormir(100);
+      }
+    })().catch(() => undefined);
   }
 
   /** Espera las lecturas de cuerpo en curso (sin lanzar). */
@@ -505,17 +598,54 @@ class Observador {
       return;
     }
     const ruta = url.pathname;
-    if (ruta === RUTAS_VISOR.listado || ruta === RUTA_CARPETAS) {
-      const trabajo = this.leerJson(r, o, ruta, url);
+    const pendiente = (trabajo: Promise<void>): void => {
       this.pendientes.add(trabajo);
       void trabajo.finally(() => this.pendientes.delete(trabajo));
+    };
+    if (ruta === RUTAS_VISOR.listado || ruta === RUTA_CARPETAS) {
+      this.vigilarContadores(r, o);
+      pendiente(this.leerJson(r, o, ruta, url));
       return;
     }
     const baja = ruta.toLowerCase();
-    if (ruta === RUTAS_VISOR.detalle) o.lecturas.detalle++;
-    else if (ruta === RUTAS_VISOR.archivo) o.lecturas.archivo++;
-    else if (baja.startsWith("/cl-ti-iagenerador/")) o.lecturas.contenido++;
-    else if (RUTAS_VISOR.ambitos.some((a) => baja.includes(a)) && !(RUTAS_VISOR.permitidas as readonly string[]).includes(ruta)) o.lecturas.otras++;
+    let nombre: NombreLectura | null = null;
+    if (ruta === RUTAS_VISOR.detalle) nombre = "detalle";
+    else if (ruta === RUTAS_VISOR.archivo) nombre = "archivo";
+    else if (baja.startsWith("/cl-ti-iagenerador/")) nombre = "contenido";
+    else if (RUTAS_VISOR.ambitos.some((a) => baja.includes(a)) && !(RUTAS_VISOR.permitidas as readonly string[]).includes(ruta)) nombre = "otras";
+    if (nombre === null) return;
+    o.lecturas[nombre]++;
+    pendiente(this.leerLectura(r, o, nombre, url));
+  }
+
+  /**
+   * (T13) Una respuesta de lectura que llegó: método, NOMBRES de parámetros (enmascarados), estado, `content-type` seguro,
+   * tamaño y clase del cuerpo; del detalle además su forma (`formaDetalle`: mismos criterios que `listNotiMenPag`). Nunca
+   * valores, códigos ni texto del cuerpo.
+   */
+  private async leerLectura(r: Response, o: Observado, nombre: NombreLectura, url: URL): Promise<void> {
+    let cuerpo: Buffer | null = null;
+    try {
+      cuerpo = await r.body();
+    } catch {
+      cuerpo = null;
+    }
+    const clase = cuerpo === null ? "ilegible" : claseCuerpo(cuerpo);
+    if (o.respuestasLectura.length < MAX_LINEAS_RESPUESTA) {
+      o.respuestasLectura.push(
+        `respuesta_lectura recurso=${nombre} metodo=${r.request().method()} params=${nombresParametros(url).join(",") || "(ninguno)"} ` +
+          `estado=${r.status()} content_type=${tipoContenidoSeguro(r.headers()["content-type"])} bytes=${cuerpo?.length ?? "-"} cuerpo=${clase}`,
+      );
+    }
+    if (nombre !== "detalle" || cuerpo === null || clase !== "json" || cuerpo.length > MAX_BYTES_FORMA) return;
+    try {
+      const ct = r.headers()["content-type"] ?? "";
+      const latin = /charset\s*=\s*"?(iso-8859-1|latin1|windows-1252)/i.test(ct);
+      acumularForma(JSON.parse(cuerpo.toString(latin ? "latin1" : "utf8")), "$", 0, this.formaDetalle);
+      this.respuestasDetalle++;
+    } catch {
+      o.respuestasLectura.push(`respuesta_lectura recurso=detalle json=invalido`);
+    }
   }
 
   private async leerJson(r: Response, o: Observado, ruta: string, url: URL): Promise<void> {
@@ -572,11 +702,19 @@ class DiagnosticoBuzon {
   private readonly porTipo = new Map<string, number>();
   private readonly agrupados = new Map<string, { linea: string; n: number }>();
   private sinAgrupar = 0;
+  /** (T13) Paso de `obtenerMensaje` donde se lanzó el error (evento `fallo_lectura`), si lo hubo. */
+  pasoFallo: string | null = null;
 
-  constructor(private readonly emitirLinea: (linea: string) => void) {}
+  constructor(
+    private readonly emitirLinea: (linea: string) => void,
+    private readonly filtro: FiltroSalida,
+  ) {}
 
   alEvento = (ev: EventoDiagnosticoSol): void => {
     this.porTipo.set(ev.tipo, (this.porTipo.get(ev.tipo) ?? 0) + 1);
+    // T13: hosts y rutas (ya enmascaradas) de SUNAT son públicos: un valor del buzón que sea parte de ellos no los omite.
+    this.filtro.agregarPublico(ev.host);
+    this.filtro.agregarPublico(ev.ruta);
     if (ev.tipo === "abortado_guarda" || ev.tipo === "fallo_pedido") {
       const campos: [string, string | number | undefined][] = [
         ["tipo", ev.tipo],
@@ -599,7 +737,8 @@ class DiagnosticoBuzon {
       else this.sinAgrupar++;
       return;
     }
-    if (ev.tipo === "error_traducido" || ev.tipo === "fallo_barrera" || ev.tipo === "inventario") {
+    if (ev.tipo === "fallo_lectura") this.pasoFallo = ev.paso ?? "-";
+    if (ev.tipo === "error_traducido" || ev.tipo === "fallo_barrera" || ev.tipo === "inventario" || ev.tipo === "fallo_lectura") {
       for (const l of lineasDiagnostico(ev)) this.emitirLinea(l);
     }
   };
@@ -689,9 +828,24 @@ function lineasCaptura(n: number, c: Captura, o: Observado, msCierre: number): s
     lineas.push(`captura ${n} bandeja=${nombre} paginas_pedidas=${b.paginas} filas_vistas=${b.filas} total_registros=${b.totalRegistros ?? "-"} total_paginas=${b.totalPaginas ?? "-"}`);
   }
   lineas.push(`captura ${n} mensajes_vs_total_declarado=${c.mensajes.length}/${totalDeclarado} coherente=${c.mensajes.length === totalDeclarado ? "si" : "no"}`);
-  lineas.push(`captura ${n} contador_visor ${textoContadores(o.contadores)}`);
+  lineas.push(
+    `captura ${n} contador_visor ${textoContadores(o.contadores)} ` +
+      `(al_entrar ${textoContadores(o.contadoresInicio)} al_final ${textoContadores(o.contadoresFinal)})`,
+  );
   lineas.push(`captura ${n} lecturas_del_visor detalle=${o.lecturas.detalle} contenido=${o.lecturas.contenido} archivo=${o.lecturas.archivo} otras_del_ambito=${o.lecturas.otras}`);
   return lineas;
+}
+
+/** (T13) Líneas de `leer` que salen siempre, también si falló. Solo conteos, nombres de campos, tipos y estados. */
+function lineasLeer(observador: Observador, diag: DiagnosticoBuzon): string[] {
+  const o = observador.capturas[observador.capturas.length - 1];
+  const l = o?.lecturas ?? { detalle: 0, contenido: 0, archivo: 0, otras: 0 };
+  return [
+    `leer lecturas_del_visor detalle=${l.detalle} contenido=${l.contenido} archivo=${l.archivo} otras_del_ambito=${l.otras}`,
+    `leer paso_del_fallo=${diag.pasoFallo ?? "ninguno"}`,
+    ...(o === undefined || o.respuestasLectura.length === 0 ? ["leer respuesta_lectura ninguna"] : o.respuestasLectura.map((x) => `leer ${x}`)),
+    ...lineasForma("obtenerDetalleNotiMen", observador.formaDetalle, observador.respuestasDetalle),
+  ];
 }
 
 /** Una captura en la que el visor no leyó nada (listar y puerta): si alguna lectura llegó a la red, la guarda no la frenó. */
@@ -728,9 +882,9 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
       emitir(`canal=${canal ?? "chromium-playwright"} visible=${visible} msPorPaso=${MS_POR_PASO_SOL} msTotal=${MS_TOTAL_SOL}`);
 
       let sesion: SesionSol | null = null;
-      const secretos = [leer("SOL_CONTRATO_RUC"), leer("SOL_CONTRATO_USUARIO"), leer("SOL_CONTRATO_CLAVE")];
+      const filtro = new FiltroSalida([leer("SOL_CONTRATO_RUC"), leer("SOL_CONTRATO_USUARIO"), leer("SOL_CONTRATO_CLAVE")]);
       const diagnostico = (ev: EventoDiagnosticoSol): void => {
-        for (const linea of lineasDiagnostico(ev)) emitirSinSecretos(linea, secretos);
+        for (const linea of lineasDiagnostico(ev)) emitirSinSecretos(linea, filtro);
       };
       const t0 = performance.now();
       try {
@@ -775,20 +929,15 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
       const urlInicio = leer("SOL_CONTRATO_URL_INICIO");
       const visible = leer("SOL_CONTRATO_VISIBLE") !== "0";
 
-      // Todo lo que se imprime pasa por el filtro anti-canarios: las credenciales y, en cuanto se leen, los asuntos, códigos,
-      // remitentes y nombres de adjuntos del buzón (si una línea los contuviera, no sale).
-      const secretos = [leer("SOL_CONTRATO_RUC"), leer("SOL_CONTRATO_USUARIO"), leer("SOL_CONTRATO_CLAVE")];
-      const linea = (l: string): void => emitirSinSecretos(l, secretos);
-      const registrar = (ms: readonly MetadatosMensajeSol[]): void => {
-        for (const m of ms) {
-          for (const v of [m.idSunat, m.asunto, m.remitente, ...m.adjuntos.map((a) => a.nombre)]) {
-            if (v.length >= 5 && !secretos.includes(v)) secretos.push(v);
-          }
-        }
-      };
+      // Todo lo que se imprime pasa por el filtro anti-canarios (T13, `test/contrato-salida.ts`): las credenciales siempre y,
+      // en cuanto se leen, los códigos (5+ dígitos), asuntos y nombres de adjunto (8+) del buzón; no los remitentes ni lo
+      // que sea parte de un host o ruta de SUNAT (sobrecoincidían: corrida 1 de T13).
+      const filtro = new FiltroSalida([leer("SOL_CONTRATO_RUC"), leer("SOL_CONTRATO_USUARIO"), leer("SOL_CONTRATO_CLAVE")]);
+      const linea = (l: string): void => emitirSinSecretos(l, filtro);
+      const registrar = (ms: readonly MetadatosMensajeSol[]): void => filtro.agregarMensajes(ms);
 
       const observador = new Observador();
-      const diag = new DiagnosticoBuzon(linea);
+      const diag = new DiagnosticoBuzon(linea, filtro);
       const lanzar = async (): Promise<Browser> => {
         const b = await chromium.launch({ headless: !visible, ...(canal === null ? {} : { channel: canal }) });
         // Cada contexto que abre el pool se observa (solo lectura de lo que ya viaja por la red).
@@ -819,8 +968,8 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
         const cred = nuevaCredencial();
         const { valor: c, msCierre } = await conSesion(portal, cred, async () => {
           const c = await capturar(portal, cred, registrar);
-          // T13: contadores de no leídos del visor (solo el número), antes del «Salir».
-          o.contadores = await observador.contadoresVisor();
+          // T13: contadores de no leídos del visor (solo el número): los de la entrada (si faltó uno, el del final), antes del «Salir».
+          o.contadores = await observador.contadoresVisor(o);
           return c;
         });
         await observador.vaciar();
@@ -896,6 +1045,7 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
             throw new FalloContrato("leer: no hay un mensaje leído para abrir; no se abrió otro");
           }
           const m = r.mensaje;
+          for (const a of m.adjuntos) filtro.agregarTexto(a.nombre);
           const conBytes = m.adjuntos.filter((a) => "bytes" in a);
           adjuntosConBytes = conBytes.length;
           const bytes = conBytes.reduce((s, a) => s + ("bytes" in a ? a.bytes.byteLength : 0), 0);
@@ -933,6 +1083,9 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
           ...observador.capturas.flatMap((o, i) => o.respuestas.map((r) => `captura ${i + 1} ${r}`)),
           ...lineasForma("listNotiMenPag", observador.formaListado, observador.respuestasListado),
           ...lineasForma("listarCarpetas", observador.formaCarpetas, observador.respuestasCarpetas),
+          // T13: en `leer`, SIEMPRE (también si falló): lecturas que llegaron, paso del fallo, respuestas de lectura (método,
+          // nombres de parámetros, estado, content-type, tamaño) y la forma del JSON del detalle si llegó.
+          ...(modo === "leer" ? lineasLeer(observador, diag) : []),
           ...diag.resumen(),
         ]) {
           linea(l);

@@ -36,7 +36,17 @@ export type TipoEventoDiagnosticoSol =
   /** La barrera CDP del navegador no pudo continuar o abortar un pedido pausado (queda colgado o lo pierde). */
   | "fallo_barrera"
   /** Clicables de un frame (uno por frame) al fallar una intermedia o no reconocer la pantalla. Ver `ElementoInventario`. */
-  | "inventario";
+  | "inventario"
+  /** (046 T13) `obtenerMensaje` falló: en qué paso (`paso`) y la clase del error. Nunca el código ni datos del mensaje. */
+  | "fallo_lectura";
+
+/**
+ * (046 T13) Paso de `obtenerMensaje` en el que se lanzó el error: `sesion` (login y entrada al visor), `validar` (lo ya
+ * sabido en la sesión), `buscar` (recorrido de las dos bandejas, R2-H2), `confirmar` (página fresca, H3), `autorizar`
+ * (quietud y permiso), `detalle` (pedido de `obtenerDetalleNotiMen`), `parseo_detalle` (validación de su JSON),
+ * `contenido` (`gendoc`) y `archivo` (`bajarArchivo`).
+ */
+export type PasoLectura = "sesion" | "validar" | "buscar" | "confirmar" | "autorizar" | "detalle" | "parseo_detalle" | "contenido" | "archivo";
 
 /** Por qué se tomó el inventario. */
 export type CausaInventario =
@@ -117,6 +127,8 @@ export interface EventoDiagnosticoSol {
   elementos?: readonly ElementoInventario[];
   /** `inventario`: «fallo» si el frame no se pudo leer (cargando, desprendido o lento). */
   lectura?: "ok" | "fallo";
+  /** `fallo_lectura`: paso de `obtenerMensaje` donde se lanzó el error. */
+  paso?: PasoLectura;
 }
 
 const SEGMENTO_SEGURO = /^[A-Za-z0-9._~-]*$/;

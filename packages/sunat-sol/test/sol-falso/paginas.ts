@@ -328,6 +328,8 @@ export const JS_VISOR = `(function () {
     for (var i = 0; i < n; i++) {
       var tr = document.createElement('tr');
       tr.innerHTML = '<td data-cod="DOM-' + page + '-' + (i + 1) + '">DOM-' + page + '-' + (i + 1) + '</td><td>Asunto del DOM ' + (i + 1) + ' (no es el del JSON)</td>';
+      // T13: como SOL real, pulsar una fila abre ESE mensaje (detalle + contenido). Se cuenta (\`clicFila\`) antes de pedir.
+      (function (cod) { tr.onclick = function () { avisar('fila', function () { abrir(cod); }); }; })(j.rows[i].codMensaje);
       tbody.appendChild(tr);
     }
     var total = 1; try { if (typeof j.total === 'number' && j.total >= 1) total = j.total; } catch (e) {}
@@ -341,12 +343,16 @@ export const JS_VISOR = `(function () {
     document.getElementById('aListMen').className = 'list-group-item link-carpeta' + (estado.tipoMsj === 1 ? ' selectedFolder' : '');
   }
   // Como el visor real: tras CADA listado abre solo el primero (detalle + contenido) y consulta alertas.
-  function abrirPrimero(j) {
-    var c = null; try { c = j.rows[0].codMensaje; } catch (e) {}
+  function abrir(c) {
     if (c === null || c === undefined) return;
     c = encodeURIComponent(String(c));
     var contenido = function () { document.getElementById('contenedorMensaje').src = '/cl-ti-iagenerador/gendocS1Alias?codigoMensaje=' + c; };
     fetch(B + 'obtenerDetalleNotiMen?codigoMensaje=' + c + '&tipoMsj=' + estado.tipoMsj).then(function (r) { return r.text(); }).then(contenido, contenido);
+  }
+  function abrirPrimero(j) {
+    var c = null; try { c = j.rows[0].codMensaje; } catch (e) {}
+    if (c === null || c === undefined) return;
+    abrir(c);
     fetch(B + 'consultarAlertas', { method: 'POST' }).catch(function () {});
   }
   function listar(tipoMsj, page) {

@@ -6,6 +6,8 @@ Solo formas (nombres y tipos), conteos y tiempos; ningún RUC, usuario, clave, c
 |---|---|---|---|---|---|
 | 1 | 2026-12-09 | `listar` | `ErrorTransitorioSol` `timeout` | Login, intermedias y opción de cabecera `a#aOpcionBuzon` OK; el visor cargó (`iframe#iframeApplication`). Las guardas abortaron `POST consultarAlertas` y el detalle automático (`obtenerDetalleNotiMen`, motivo lectura): **ninguna lectura llegó a SUNAT**. El JSON real no tenía la forma del SOL falso (abajo) y la respuesta del listado no se asoció a la acción. | T13: parser de la forma real, asociación tolerante de la respuesta, diagnóstico de valores e inventario del visor |
 | 2 | 2026-12-09 | `listar` (datos del usuario) | — (información para el ajuste) | Al abrir el visor carga sola la bandeja `tipoMsj=2` (`codCarpeta=00`, `page=1`): `total`=3 (páginas), `records`=58 (mensajes), 25 filas por página; `indEstado` 0:1, 1:24 en la página 1 y el visor dice «Buzón Notificaciones (1)» → **`indEstado` 1 = leído**. HTML real de bandejas (`a#aListNoti` `name="Buzón Notificaciones"` → `fListarNotiMen(2,'00',…)`; `a#aListMen` `name="Buzón Mensajes"` → `fListarNotiMen(1,'00',…)`; contador «(n)» en `span.count-noti` / `span.count-mensj`) y de paginación (`span.cant-correo` «1-25 de 58», `button.lastCorreo` / `button.nextCorreo` sin texto). | T13 (ajuste 2): bandejas, paginación y leído confirmados (abajo) |
+| 3 | 2026-12-09 | `listar` | OK | 77 mensajes (bandeja 2: 58 en 3 páginas; bandeja 1: 19), 10 no leídos (= contadores «(1)» y «(9)» del visor), `lecturas_del_visor` 0. Pero casi todas las líneas `diag`/`buzon abortado` salieron «omitidas» (filtro sobrecoincidente) y `contador_visor notificaciones=no_visto mensajes=9` (leído al final, tras cambiar a la bandeja 1). | T13 (ajuste 3): filtro de salida y contadores al entrar |
+| 4 | 2026-12-09 | `leer` | `ErrorPortalSol` `formato` tras 11,7 s | 9 listados (4 de la captura, 4 del recorrido R2-H2, 1 de la confirmación H3); conteos de `indEstado` sin cambios (0 sigue en 10): **nada se marcó leído**. No se supo el paso ni la forma del detalle (sin líneas de lectura; `diag` omitidas). En la ventana: «abriendo mensaje por mensaje y después se cerró» (explicación abajo). | T13 (ajuste 3): diagnóstico de `leer` |
 
 Tiempos de la corrida 1: no reportados en detalle (se anotarán con la corrida 2).
 
@@ -54,3 +56,46 @@ Líneas nuevas del contrato: `captura N listado n=…` (parámetros cortos de la
 `sunat-sol` 441/441 ×2 (incluidas todas las `*.adv.spec.ts` de 045 y 046), `apps/worker` 871/871; build, typecheck y lint de ambos. Contrato contra el SOL falso (30 notificaciones, 4 mensajes, 3 no leídos; canarios en RUC, usuario, clave, asuntos y códigos de mensaje), con `SOL_CONTRATO_AUTORIZACION` en `puerta`: `listar` OK (34 mensajes, bandejas 2 y 1, `contador_visor notificaciones=2 mensajes=1`, `lecturas_del_visor` 0); `leer` OK (un leído, `detalle=1 contenido=1`, `marcaLeido=false`); `puerta` **FAVORABLE** (conjunto y contadores del visor iguales). **0 canarios** en la salida y **0 mensajes marcados** leídos en el falso.
 
 Pendiente del usuario: `listar` de madrugada (CA-14 a), `leer` (c) y `puerta` (b) contra SOL real.
+
+## Ajuste tras las corridas 3 y 4 (T13)
+
+**Qué era «abriendo mensaje por mensaje» (corrida 4).** El portal NO pulsa filas: en el visor solo pulsa la opción del menú
+(`a#aOpcionBuzon`), las pestañas de bandeja (`a#aListNoti` / `a#aListMen`) y la flecha `button.nextCorreo`
+(`Visor.accion` es el único `click`; `obtenerMensaje` → `recorrer` → `confirmar` usan solo `Visor.irA`, que navega con
+pestañas y flechas). Lo que se ve es el **propio visor de SOL**: tras CADA listado selecciona el primer mensaje de la página
+e intenta abrirlo (pide `obtenerDetalleNotiMen` y carga `gendoc` en el panel de lectura). En `leer` hubo 9 listados
+(captura, recorrido de las dos bandejas y página fresca de la confirmación), así que el visor «abrió» 9 veces el primero
+de distintas páginas; las guardas abortaron esos detalles y contenidos (motivo `lectura`), por eso nada cambió en
+`indEstado`. La lectura autorizada del mensaje objetivo es un `fetch` en segundo plano dentro del frame (no se ve en la
+ventana). Al fallar (`formato`), el portal hizo «Salir» y cerró el contexto: «después se cerró». Prueba nueva contra el SOL
+falso (`buzon-leer-t13.spec.ts`), con filas pulsables como en SOL real (`clicFila`): en `leer` 0 clics en filas y la
+única lectura que llega es la del mensaje autorizado (detalle + contenido [+ archivos]); los detalles automáticos del visor
+se abortan.
+
+**Cambios.**
+- **Filtro de salida** (`test/contrato-salida.ts`, probado con canarios en `contrato-salida.spec.ts`): credenciales
+  siempre; del buzón solo códigos de 5+ dígitos y asuntos/nombres de adjunto de 8+ caracteres; nunca remitentes
+  (`codUsremisor`) ni valores que sean parte de hosts, rutas o nombres de campo de SUNAT (fijos o vistos en el
+  diagnóstico). Antes, un remitente como «SUNAT» omitía toda línea con `…sunat.gob.pe`.
+- **`leer` imprime siempre** (también si falla): `leer lecturas_del_visor detalle=… contenido=… archivo=…`,
+  `leer paso_del_fallo=…` (nuevo evento de diagnóstico `fallo_lectura` con `paso`: `sesion`, `validar`, `buscar`,
+  `confirmar`, `autorizar`, `detalle`, `parseo_detalle`, `contenido`, `archivo`), `leer respuesta_lectura recurso=…
+  metodo=… params=<nombres> estado=… content_type=… bytes=… cuerpo=json|html|texto|binario|vacio` y la forma del JSON de
+  `obtenerDetalleNotiMen` (líneas `forma`/`valores obtenerDetalleNotiMen`, mismos criterios que `listNotiMenPag`).
+- **Contadores del visor**: `span.count-noti` / `span.count-mensj` se vigilan desde la primera respuesta del visor (antes de
+  cambiar de bandeja); `contador_visor` usa el de la entrada y muestra `al_entrar` y `al_final`. `puerta` compara los de
+  la entrada.
+
+**Qué mirar en la corrida 5 (`leer`).** `leer paso_del_fallo`; si es `parseo_detalle`, las líneas `forma
+obtenerDetalleNotiMen` dan la forma real (el parser actual espera `codError` 0, `codMensaje` y `adjuntos[{codArchivo,
+nomArchivo}]`, que es la forma del SOL falso [I]); si es `detalle`, el `estado`/`content_type` de `respuesta_lectura`.
+Comparar además `buzon abortado … motivo=lectura … ruta=/*/visor/* params=… metodo=…` (cómo pide el propio visor su
+detalle) con el `metodo`/`params` de nuestra lectura.
+
+### Verificación local (ajuste 3)
+
+`sunat-sol` verde ×2 (incluidas todas las `*.adv.spec.ts`), `apps/worker` verde; build, typecheck y lint. Contrato contra
+el SOL falso (canarios en RUC, usuario, clave, asuntos y contenido): `listar` OK con `contador_visor … al_entrar …` y las
+líneas `buzon abortado` visibles; `leer` OK; `leer` con un detalle de otra forma: `FALLO … formato`, `paso_del_fallo=
+parseo_detalle`, `respuesta_lectura recurso=detalle … estado=200 content_type=application/json … cuerpo=json` y la forma
+del detalle; 0 canarios en la salida, 0 marcados y 0 clics en filas en el falso.

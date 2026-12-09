@@ -410,6 +410,17 @@ describe("SOL falso · buzón (046 T1)", () => {
     expect(await visor.locator("button.lastCorreo").isEnabled()).toBe(true);
   });
 
+  it("T13: pulsar una fila abre ESE mensaje (como SOL real) y cuenta clicFila", async () => {
+    const page = await menuListo({ buzon: { notificaciones: 30 } });
+    const visor = await abrirBuzon(page);
+    await expect.poll(() => visor.locator("#tbody tr").count()).toBe(25);
+    await expect.poll(() => sol!.contadores.obtenerDetalle).toBe(1);
+    const tercero = sol!.buzon().mensajes()[2]!.codMensaje;
+    await visor.locator("#tbody tr").nth(2).click();
+    await expect.poll(() => sol!.contadores.porMensaje[tercero]?.detalle ?? 0).toBe(1);
+    expect(sol!.contadores.clicFila).toBe(1);
+  });
+
   it("el enlace «Buzón Mensajes» pide la otra bandeja (tipoMsj 1); el visor da 25 filas por página salvo tamanoPagina", async () => {
     const page = await menuListo({ buzon: { notificaciones: 5, mensajes: 7, tamanoPagina: 3 } });
     expect((await listado(page, 1, 2)).total).toBe(2);

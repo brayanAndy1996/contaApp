@@ -186,6 +186,7 @@ export async function crearSolFalso(op: OpcionesSolFalso = {}): Promise<SolFalso
         siguiente: "clicSiguiente",
         anterior: "clicAnterior",
         tab: "clicTab",
+        fila: "clicFila",
       };
       const campo = mapa[b];
       if (campo) contadores[campo]++;

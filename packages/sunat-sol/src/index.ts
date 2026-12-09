@@ -13,6 +13,7 @@ export type {
   EventoDiagnosticoSol,
   FaseDiagnosticoSol,
   MotivoGuarda,
+  PasoLectura,
   PistaError,
   RamaTraduccion,
   TipoEventoDiagnosticoSol,
