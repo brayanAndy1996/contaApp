@@ -40,6 +40,7 @@ pnpm --filter @contapp/sunat-sol exec playwright install chromium
 #    SOL_CONTRATO_CLAVE=<clave SOL>
 #    SOL_CONTRATO_CANAL=msedge        # opcional: msedge | chrome | chromium
 #    SOL_CONTRATO_BUZON=listar        # opcional (046): listar | puerta | leer. Sin ella, solo login y salida.
+#    SOL_CONTRATO_AUTORIZACION=AAAA-MM-DD  # obligatoria para puerta: fecha de la autorización escrita del titular
 #    SOL_CONTRATO_VISIBLE=0           # opcional: sin ventana (headless), solo para comparar; SOL real lo corta (P-7).
 #                                     # Por omisión abre el navegador CON ventana, como el worker (SOL_NAVEGADOR).
 #    (Alternativa: las mismas variables con $env: en la sesión; tienen prioridad sobre el archivo.)
@@ -57,7 +58,7 @@ En macOS/Linux es lo mismo con `export` en lugar de `$env:`. El canal (`SOL_CONT
 
 > **Advertencias.**
 > - **Nunca se abre un mensaje no leído.** Abrirlo lo marca como leído en SOL (RF-126) y no se puede deshacer. `listar` y `puerta` no abren ninguno; `leer` solo abre uno que SOL ya da por leído y, si no hay ninguno, falla sin abrir otro.
-> - **`puerta` solo con autorización escrita del titular** (y con un no leído real que pueda arriesgarse). Es la prueba de que listar no marca como leído: si la guarda fallara, podría marcar el mensaje más reciente. Guarda la autorización y no la corras sin ella.
+> - **`puerta` solo con autorización escrita del titular** (y con un no leído real que pueda arriesgarse). Es la prueba de que listar no marca como leído: si la guarda fallara, podría marcar el mensaje más reciente. Guarda la autorización y no la corras sin ella: `puerta` exige `SOL_CONTRATO_AUTORIZACION=AAAA-MM-DD` (fecha de la autorización, no futura) y, sin ella, falla antes de cualquier login.
 > - Las tres prueban SOL real: corre cada una **una vez**, sin repetir en seguida. Si SOL pide captcha o la clave falla, no reintentes (ver abajo).
 
 | Modo | Qué hace | Requisito |

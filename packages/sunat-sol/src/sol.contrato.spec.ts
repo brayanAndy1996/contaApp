@@ -19,7 +19,8 @@
  *  - `listar`: UNA captura completa (sigue los cursores hasta el final). Imprime solo conteos, formas y tiempos.
  *  - `puerta` (CA-14 b): exige que el mensaje más reciente sea NO leído; dos capturas completas; compara el conjunto de no leídos
  *    (JSON) y el contador de la carpeta («iguales»/«distintos», con conteos). Abrir un no leído lo marca leído en SOL (RF-126):
- *    solo con autorización escrita del titular y sobre un no leído que se pueda perder. Nunca abre un mensaje.
+ *    solo con autorización escrita del titular y sobre un no leído que se pueda perder. Nunca abre un mensaje. Exige
+ *    `SOL_CONTRATO_AUTORIZACION=AAAA-MM-DD` (fecha de esa autorización) antes de cualquier login.
  *  - `leer` (CA-14 c, P-1 b): abre UN mensaje que SOL ya da por leído (el más reciente de ellos). Si no hay ninguno, falla sin
  *    abrir otro. Un no leído nunca se abre.
  *
@@ -191,6 +192,25 @@ function emitirSinSecretos(linea: string, secretos: readonly string[]): void {
 // ── 046 · Buzón: observación del tráfico, formas y captura ───────────────────────────────────────────────────────────
 
 const MODOS_BUZON = ["listar", "puerta", "leer"] as const;
+
+/**
+ * Seguro de `puerta` (decisión del usuario, 2026-12-09): no se hace ningún login sin `SOL_CONTRATO_AUTORIZACION` con la fecha
+ * (AAAA-MM-DD, no futura) de la autorización escrita del titular de la empresa. La fecha no es un dato del contribuyente.
+ */
+function exigirAutorizacionTitular(valor: string, hoy: Date = new Date()): void {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
+  const fecha = m === null ? null : new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  const valida =
+    fecha !== null &&
+    !Number.isNaN(fecha.getTime()) &&
+    fecha.toISOString().slice(0, 10) === valor &&
+    fecha.getTime() <= hoy.getTime();
+  if (!valida) {
+    throw new FalloContrato(
+      "puerta: falta SOL_CONTRATO_AUTORIZACION=AAAA-MM-DD con la fecha de la autorización escrita del titular (no futura). No se hizo ningún login.",
+    );
+  }
+}
 type ModoBuzon = (typeof MODOS_BUZON)[number];
 
 /** Tope de llamadas a `listarMensajes` por captura (200 mensajes cada una: 20 000 mensajes, mucho más que cualquier buzón). */
@@ -616,6 +636,7 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
       expect(faltan, `faltan variables de entorno: ${faltan.join(", ")}`).toEqual([]);
       const modo = modoDelEntorno();
       if (modo === null) throw new FalloContrato("SOL_CONTRATO_BUZON no válido: use listar, puerta o leer");
+      if (modo === "puerta") exigirAutorizacionTitular(leer("SOL_CONTRATO_AUTORIZACION"));
       const canal = canalDelEntorno();
       const urlInicio = leer("SOL_CONTRATO_URL_INICIO");
       const visible = leer("SOL_CONTRATO_VISIBLE") !== "0";
