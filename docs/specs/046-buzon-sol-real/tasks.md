@@ -15,7 +15,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/046-buzon-sol-real` desde `spec/045-sol-base
 | T7 | Worker y backend: adaptadores, puerta, O-2, procesadores, bandeja | backend | sonnet | T4, T5, T6 | ✓ | — | [x] |
 | T8 | Frontend: columna y filtro de número, texto de `no_leido` | frontend | sonnet | contrato del plan ∥ T7 | — | — | [x] |
 | T9 | Prueba de contrato ampliada + README + 03-arquitectura + `.env.example` | tester | sonnet | T5 ∥ T7 | — | — | [x] |
-| T10 | Ronda adversarial (caja negra → blanca) | adversario | opus | T7 | — | ✓ | [ ] |
+| T10 | Ronda adversarial (caja negra → blanca) | adversario | opus | T7 | — | ✓ | [x] |
 | T11 | Corregir hallazgos (2.ª ronda solo con media/alta) | backend | opus | T10 | — | — | [ ] |
 | T12 | Verificar CA-1 a CA-13 y CA-15 con evidencia | tester | sonnet | T11, T8 | — | — | [ ] |
 | T13 | Contrato del **usuario**: listado de día y de madrugada, lectura de un leído (P-1) y **puerta** con un no leído real | tester | sonnet | T9, T11 | — | — | [ ] |
