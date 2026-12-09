@@ -1,6 +1,6 @@
 # Spec 046 · Buzón SOL real
 
-Estado: **propuesta** (2026-12-09). Plan: `plan.md` · tareas: `tasks.md`. Rama `spec/046-buzon-sol-real` desde `spec/045-sol-base` (045 hecha, **aún sin fusionar a `main`**: se fusiona 045 primero y luego se rebasa 046).
+Estado: **aprobada** (2026-12-09; P-1 a P-6 con la recomendación y la puerta solo para el buzón). Plan: `plan.md` · tareas: `tasks.md`. Rama `spec/046-buzon-sol-real` desde `spec/045-sol-base` (045 hecha, **aún sin fusionar a `main`**: se fusiona 045 primero y luego se rebasa 046).
 Nivel de riesgo: **A**. Por 04 §2.1: (1) un leído en SUNAT hace correr plazos y una coactiva no capturada no avisa; (2) clave SOL en el navegador y mensajes de muchos estudios; (3) ninguno de los dos se nota sin comparar con SOL; (4) paginación, mensajes que llegan a mitad, ventana y sesiones por RUC.
 Cubre: RF-120, RF-122, RF-123, RF-126 · HU-32, HU-33 · RNF-042, RNF-044 · deuda O-2 a O-7 de 045.
 
@@ -27,7 +27,7 @@ Que `SOL_PORTAL=playwright` lea el buzón SOL real **sin marcar nada como leído
 
 ## Criterios de aceptación
 Contra un **SOL falso** con menú, visor, JSON y detalle automático, que marca leído un mensaje si recibe su detalle, `gendoc` o `bajarArchivo`:
-- [ ] CA-1 (selección): `mock` sigue por omisión (suites de 023, 024 y 045 verdes); `playwright` usa `PlaywrightSolPortal` para el buzón y `no_disponible` para 621 y emitidos. Con `NODE_ENV=production`, `playwright` sin la puerta de P-5 falla al arrancar nombrando la variable, sin imprimir valores.
+- [ ] CA-1 (selección): `mock` sigue por omisión (suites de 023, 024 y 045 verdes); `playwright` usa `PlaywrightSolPortal` para el buzón y `no_disponible` para 621 y emitidos. Con `NODE_ENV=production`, `playwright` sin la puerta de P-5 **no bloquea el arranque ni `SolAuth`** (la verificación real de claves de 045 sigue): el buzón queda en `ErrorPortal` `no_disponible` y se registra un aviso que nombra la variable, sin imprimir valores.
 - [ ] CA-2 (fuente JSON): la captura devuelve los metadatos del JSON (`codMensaje`, asunto, fecha ISO `-05:00`, leído), del más reciente al más antiguo; los datos distintos que el falso pone en el DOM no aparecen.
 - [ ] CA-3 (no marca, RF-126): tras 10 capturas con paginación completa, el falso registra **0** pedidos de detalle, `gendoc`, `bajarArchivo`, `consultarAlertas` u otro POST del visor, aunque el visor los dispare tras cada listado, y sus no leídos (incluido el primero de la lista) siguen no leídos.
 - [ ] CA-4 (paginación y tope): ninguna llamada devuelve más de 200; con 450 mensajes, tres capturas los guardan todos sin huecos ni duplicados; si llegan 3 mensajes nuevos entre dos páginas, no hay huecos (solapamiento) ni duplicados; buzón vacío → página vacía y `siguiente = null`; un tope de páginas del portal por llamada corta la lectura.
@@ -48,10 +48,12 @@ Contra un **SOL falso** con menú, visor, JSON y detalle automático, que marca 
 - Specs: 045 (sesión, guardas, pool, contrato), 023 (contrato `SolPortal`, captura, programador), 024 (bandeja, «Atendido»), 008 (cola `sol`, lock por RUC, reintentos). Migración desde **0100**.
 - Externas: clave SOL del usuario; un no leído real de un cliente con autorización escrita (puerta).
 
-## Preguntas abiertas (recomendación entre corchetes)
+## Preguntas abiertas
+
+**Decisión del usuario (2026-12-09): se aprueban P-1 a P-6 con la recomendación; P-5 con el cambio de que la puerta bloquea solo el buzón.** (recomendación entre corchetes)
 - **P-1 · Contenido (`obtenerMensaje`)**: (a) fuera de 046, «Abrir» falla con `no_disponible`; (b) solo mensajes que SUNAT ya da por leídos, con permiso de una sola lectura por `codMensaje`; (c) también no leídos bajo acción explícita, con `marcaLeido` honesto (023 P-1). [(b): da el contenido sin riesgo de marcar; (c) solo tras la puerta y con nueva decisión. Si el contrato no permite atar `gendoc`/`bajarArchivo` al mensaje autorizado, se cae a (a).]
 - **P-2 · Qué se captura**: [las bandejas de notificaciones y de mensajes (`tipoMsj`) que ofrece el visor; carpetas personales y etiquetas fuera. Se confirma con el contrato.]
 - **P-3 · Ventana configurable**: [columnas en `buzon_programacion` que el superadmin cambia por SQL documentado; pantalla aparte.]
 - **P-4 · Tipo y número de documento**: [`codigoTipo = null` hasta mapear los códigos reales con el contrato (clasificación por asunto de 023 D-7, la duda es crítica); número de documento en columna nueva, visible y filtrable en la bandeja.]
-- **P-5 · Cómo se abre la puerta**: [variable `SOL_PUERTA_BUZON` con la fecha del acta en `resultados.md`; sin ella, producción con `playwright` no arranca.]
+- **P-5 · Cómo se abre la puerta**: variable `SOL_PUERTA_BUZON` con la fecha del acta en `resultados.md`. **Decisión del usuario (2026-12-09): la puerta bloquea solo el buzón.** Sin ella, en producción con `playwright` el buzón responde `no_disponible` y `SolAuth` real sigue activo.
 - **P-6 · Usuario sin opción de buzón**: [`ErrorPortal` `perfil_insuficiente`, sin reintento ni cambio de estado de la credencial, y aviso al responsable (como `mfa_obligatorio`).]

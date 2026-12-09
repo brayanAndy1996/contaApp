@@ -39,7 +39,7 @@ function extraerNumeroDocumento(asunto: string): string | null;
 function primeraFranja(ahora: Date, clienteId: string, ventana: { inicioMin: number; duracionMin: number }): Date;
 ```
 - `GET /bandeja?numero=…` (exacto tras normalizar, 400 si no cumple el patrón) y `numeroDocumento` en cada fila; mismo permiso y alcance que 024.
-- `SOL_PUERTA_BUZON=AAAA-MM-DD` solo se exige con `NODE_ENV=production` y `SOL_PORTAL=playwright`.
+- `SOL_PUERTA_BUZON=AAAA-MM-DD` solo cuenta con `NODE_ENV=production` y `SOL_PORTAL=playwright`. Sin ella (o con un valor inválido) el `SolPortal` es el `SolPortalNoDisponible` de 045 y se registra un `warn` que nombra la variable; `SolAuth` real no se ve afectado y el arranque sigue.
 
 ## Decisiones
 - **Fuente = respuesta JSON del visor**, no el DOM ni pedidos propios: se mira lo que el visor ya pide (`page.waitForResponse` en el iframe). El cuerpo se rechaza si pasa 2 MB.

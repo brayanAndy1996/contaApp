@@ -41,7 +41,7 @@ Paralelismo: T1 ∥ T3 ∥ T4; T5 ∥ T6; T8 ∥ T7; T9 ∥ T7. T13 (a) puede co
 
 ## T4 · Pruebas de `worker` y `backend` (rojo)
 - **Contexto**: `spec.md` CA-1, CA-7, CA-13 (O-2, O-4); `apps/worker/src/adaptadores/adaptadores-045.spec.ts`; `apps/worker/src/trabajos/procesadores/{revisar-buzon,abrir-mensaje}.ts`; `apps/backend/src/modules/buzon/bandeja.int.spec.ts`.
-- **Hacer**: selección y puerta en producción; `DISPLAY` ausente → error de arranque; `chromium.launch` espiado con `headless: false`; `cerrarSesion` llamado en `finally` (éxito, error, cancelación); `numero` en la bandeja (400, filtro, alcance).
+- **Hacer**: selección y puerta en producción (sin puerta: buzón `no_disponible`, `SolAuth` real activo, arranque sigue); `DISPLAY` ausente → error de arranque; `chromium.launch` espiado con `headless: false`; `cerrarSesion` llamado en `finally` (éxito, error, cancelación); `numero` en la bandeja (400, filtro, alcance).
 - **Hecho cuando**: fallan por falta de implementación.
 
 ## T5 · `PlaywrightSolPortal`
