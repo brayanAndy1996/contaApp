@@ -2,7 +2,8 @@
  * `HttpSireEscritura` (spec 032): el puerto `SireEscritura` contra la API del SIRE. Reemplazo de la propuesta por TUS
  * (`tus.ts`), aceptar y registrar el preliminar por `POST`, y la consulta de tickets y del reporte de errores por `GET` con
  * `transporte` (041). No reintenta nada por su cuenta (R-3), no conserva el token y nunca habla con el host de seguridad.
- * Sin logger: errores con mensaje fijo y `detalle` literal (CA-11).
+ * Sin logger: errores con mensaje fijo y `detalle` literal (CA-11). T21b (D-32): `observarForma` recibe UNA forma por escritura
+ * (operación, código HTTP de cada paso y de dónde salió el ticket), solo enumerados y números; quien la registra es el worker.
  */
 import { z } from "zod";
 import { ErrorCredencial, ErrorDatos, ErrorDatosSire, ErrorEnvioIncierto, ErrorEnvioRechazado, ErrorPortalSire } from "../errores.js";
@@ -45,6 +46,21 @@ import { enviarEscritura, errorDeEscritura, esExito, leerConTope, subirTus } fro
 export interface OpcionesHttpSireEscritura extends OpcionesHttpSire {
   /** Timeout de cada petición de la subida TUS (por defecto 120 s). */
   timeoutSubidaMs?: number;
+  /** T21b (D-32): forma de cada escritura, para el log del piloto (P-4, CA-9). Un observador que lanza no cambia el resultado. */
+  observarForma?: (forma: FormaEscrituraSire) => void;
+}
+
+/** Paso HTTP de una escritura: la creación y el `PATCH` de la subida TUS, o el `POST` de aceptar o de registrar el preliminar. */
+export type PasoEscrituraSire = "creacion" | "parche" | "aceptar" | "preliminar";
+
+/**
+ * Forma de UNA escritura (T21b, D-32): la operación, el código HTTP de cada paso que salió (`null` = sin respuesta: corte o
+ * timeout) y de dónde salió el ticket. Por construcción no lleva token, cuerpo, URL, RUC, ticket ni nombre de archivo.
+ */
+export interface FormaEscrituraSire {
+  operacion: "reemplazar" | "aceptar" | "preliminar";
+  pasos: Array<{ paso: PasoEscrituraSire; http: number | null }>;
+  ticket: "cuerpo" | "cabecera" | "ninguno";
 }
 
 /** Tope de páginas de `consultaestadotickets` al buscar un envío por nombre (20 registros por página). */
@@ -53,6 +69,8 @@ const POR_PAGINA = 20;
 /** Tope de reportes que se aceptan de un ticket con errores. */
 const MAX_REPORTES = 20;
 const GRAMATICA_COD_TIPO = /^[A-Za-z0-9]{1,10}$/;
+/** Código de estado que se guarda en `envio_sire.cod_estado_sunat` (mismo CHECK que la BD). */
+const GRAMATICA_COD_ESTADO = /^[0-9A-Za-z]{1,8}$/;
 
 const codTipo = z.string().nullable().optional();
 const esquemaArchivo = z.object({
@@ -82,17 +100,28 @@ export class HttpSireEscritura implements SireEscritura {
   private readonly fetch: typeof fetch | undefined;
   private readonly origen: string;
   private readonly timeoutSubidaMs: number;
+  private readonly observarForma: ((forma: FormaEscrituraSire) => void) | undefined;
 
   constructor(o: OpcionesHttpSireEscritura = {}) {
     this.fetch = o.fetch;
     this.origen = origenes(o).sire;
     this.timeoutSubidaMs = o.timeoutSubidaMs ?? TIMEOUT_SUBIDA_MS;
+    this.observarForma = o.observarForma;
   }
 
   async reemplazarPropuesta(token: TokenSire, s: SolicitudReemplazo): Promise<TicketSire> {
     validarOperacion(s);
     if (!(s.zip instanceof Uint8Array) || s.zip.byteLength === 0) throw new ErrorDatos();
     if (typeof s.nombreArchivo !== "string" || !nombreOficialCoherente(s)) throw new ErrorDatos();
+    const forma: FormaEscrituraSire = { operacion: "reemplazar", pasos: [], ticket: "ninguno" };
+    try {
+      return await this.subir(token, s, forma);
+    } finally {
+      this.emitir(forma);
+    }
+  }
+
+  private async subir(token: TokenSire, s: SolicitudReemplazo, forma: FormaEscrituraSire): Promise<TicketSire> {
     const r = await subirTus({
       urlCreacion: `${this.origen}${RUTA_UPLOAD_PROPUESTA}`,
       token: tokenDe(token),
@@ -109,24 +138,27 @@ export class HttpSireEscritura implements SireEscritura {
       ],
       cuerpo: s.zip,
       timeoutMs: this.timeoutSubidaMs,
+      alResponder: (paso, http) => void forma.pasos.push({ paso, http }),
       ...(this.fetch === undefined ? {} : { fetch: this.fetch }),
     });
     // P-4: el ticket sale del cuerpo JSON `{numTicket}` o, si no, de la cabecera `numTicket`. El ZIP ya salió: sin ticket
     // legible no hay nada que seguir → incierto.
-    const numTicket = ticketDeCuerpo(r.cuerpo) ?? ticketValido(r.cabeceras["numticket"]);
+    const deCuerpo = ticketDeCuerpo(r.cuerpo);
+    const numTicket = deCuerpo ?? ticketValido(r.cabeceras["numticket"]);
+    forma.ticket = deCuerpo !== null ? "cuerpo" : numTicket !== null ? "cabecera" : "ninguno";
     if (numTicket === null) throw new ErrorEnvioIncierto();
     return { numTicket };
   }
 
   async aceptarPropuesta(token: TokenSire, s: SolicitudOperacionSire): Promise<TicketSire> {
     validarOperacion(s);
-    return this.operacion(token, rutaAceptarPropuesta(s.libro, s.periodo));
+    return this.operacion(token, rutaAceptarPropuesta(s.libro, s.periodo), "aceptar");
   }
 
   async registrarPreliminar(token: TokenSire, s: SolicitudOperacionSire): Promise<TicketSire | { requiereNoDomiciliados: true }> {
     validarOperacion(s);
     try {
-      return await this.operacion(token, rutaRegistrarPreliminar(s.libro, s.periodo));
+      return await this.operacion(token, rutaRegistrarPreliminar(s.libro, s.periodo), "preliminar");
     } catch (e) {
       if (e instanceof ErrorEnvioRechazado && e.errores.some((x) => COD_NO_DOMICILIADOS.includes(x.cod))) {
         return { requiereNoDomiciliados: true };
@@ -214,20 +246,43 @@ export class HttpSireEscritura implements SireEscritura {
 
   // ── Apoyo ───────────────────────────────────────────────────────────────────────────────────────────────
 
-  /** `POST` de aceptar o registrar el preliminar: UNA petición, sin reintento; el ticket sale del cuerpo. */
-  private async operacion(token: TokenSire, ruta: string): Promise<TicketSire> {
+  /** `POST` de aceptar o registrar el preliminar: UNA petición, sin reintento; el ticket sale del cuerpo. Deja UNA forma (D-32). */
+  private async operacion(token: TokenSire, ruta: string, paso: "aceptar" | "preliminar"): Promise<TicketSire> {
     const t = tokenDe(token);
-    const r = await enviarEscritura(
-      this.fetch ?? globalThis.fetch,
-      `${this.origen}${ruta}`,
-      { method: "POST", headers: { authorization: `Bearer ${t}`, accept: "application/json" } },
-      TIMEOUT_API_MS,
-    );
-    if (!esExito(r.status)) throw await errorDeEscritura(r, t, "operacion");
-    const cuerpo = await leerConTope(r, MAX_BYTES_JSON);
-    const numTicket = cuerpo === null ? null : ticketDeCuerpo(cuerpo);
-    if (numTicket === null) throw new ErrorEnvioIncierto();
-    return { numTicket };
+    const forma: FormaEscrituraSire = { operacion: paso, pasos: [], ticket: "ninguno" };
+    try {
+      let r: Response;
+      try {
+        r = await enviarEscritura(
+          this.fetch ?? globalThis.fetch,
+          `${this.origen}${ruta}`,
+          { method: "POST", headers: { authorization: `Bearer ${t}`, accept: "application/json" } },
+          TIMEOUT_API_MS,
+        );
+      } catch (e) {
+        forma.pasos.push({ paso, http: null });
+        throw e;
+      }
+      forma.pasos.push({ paso, http: r.status });
+      if (!esExito(r.status)) throw await errorDeEscritura(r, t, "operacion");
+      const cuerpo = await leerConTope(r, MAX_BYTES_JSON);
+      const numTicket = cuerpo === null ? null : ticketDeCuerpo(cuerpo);
+      if (numTicket === null) throw new ErrorEnvioIncierto();
+      forma.ticket = "cuerpo";
+      return { numTicket };
+    } finally {
+      this.emitir(forma);
+    }
+  }
+
+  /** Entrega una copia de la forma al observador; su fallo no cambia el resultado de la escritura. */
+  private emitir(forma: FormaEscrituraSire): void {
+    if (this.observarForma === undefined) return;
+    try {
+      this.observarForma({ operacion: forma.operacion, pasos: forma.pasos.map((p) => ({ ...p })), ticket: forma.ticket });
+    } catch {
+      // el observador solo mira
+    }
   }
 
   private async consultar(token: TokenSire, parametros: Record<string, string>): Promise<unknown> {
@@ -272,9 +327,10 @@ export class HttpSireEscritura implements SireEscritura {
 function estadoDe(reg: Registro): EstadoTicketSire {
   const cod = reg.codEstadoProceso;
   if (EN_PROCESO.has(cod)) return { estado: "en_proceso", codigo: cod as "01" | "02" | "05" };
-  if (SIN_ERRORES.has(cod)) return { estado: "sin_errores" };
+  if (SIN_ERRORES.has(cod)) return { estado: "sin_errores", codigo: cod as "04" | "06" };
   if (cod === "03") return { estado: "con_errores", reportes: reportesDe(reg) };
-  return { estado: "desconocido" };
+  // T21b (D-32): el código desconocido se devuelve solo si es legible (la misma gramática que admite `cod_estado_sunat`).
+  return GRAMATICA_COD_ESTADO.test(cod) ? { estado: "desconocido", codigo: cod } : { estado: "desconocido" };
 }
 
 /**

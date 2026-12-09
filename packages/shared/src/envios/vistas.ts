@@ -50,6 +50,7 @@ export const envioVistaSchema = z.object({
   operacion: operacionEnvioSchema,
   estado: estadoEnvioSchema,
   numTicket: z.string().nullable(),
+  /** Último código de SUNAT: 01/02/05 mientras está en proceso; al terminar, el final (04/06, 03 o el desconocido; T21b, D-32). */
   codEstadoSunat: z.string().nullable(),
   nombreArchivo: z.string().nullable(),
   version: z.number().int().min(1).nullable(),

@@ -370,14 +370,14 @@ describe("HttpSireEscritura · seguimiento, verificación, reporte, aceptar y pr
       expect(estados).toEqual([
         { estado: "en_proceso", codigo: "01" },
         { estado: "en_proceso", codigo: "02" },
-        { estado: "sin_errores" },
+        { estado: "sin_errores", codigo: "04" }, // T21b (D-32): con el código final
       ]);
       expect(new Set(sire.peticionesDe("GET", RUTAS.ticket).map((p) => p.query["numTicket"]))).toEqual(new Set([T]));
     });
 
     it.each(["04", "06"])("código %s → sin_errores", async (codigo) => {
       guionarTicket(registroTicket(T, codigo));
-      expect(await c().consultarTicket(TOKEN, { periodo: PERIODO, numTicket: T })).toEqual({ estado: "sin_errores" });
+      expect(await c().consultarTicket(TOKEN, { periodo: PERIODO, numTicket: T })).toEqual({ estado: "sin_errores", codigo }); // T21b (D-32)
     });
 
     it("03 → con_errores con los reportes del ticket (nombre y tipo; acepta las dos grafías del tipo)", async () => {
@@ -405,7 +405,10 @@ describe("HttpSireEscritura · seguimiento, verificación, reporte, aceptar y pr
 
     it.each(["00", "07", "99", "XX", ""])("código desconocido %j → estado desconocido (no lanza)", async (codigo) => {
       guionarTicket(registroTicket(T, codigo));
-      expect(await c().consultarTicket(TOKEN, { periodo: PERIODO, numTicket: T })).toEqual({ estado: "desconocido" });
+      // T21b (D-32): con el código si es legible.
+      expect(await c().consultarTicket(TOKEN, { periodo: PERIODO, numTicket: T })).toEqual(
+        codigo === "" ? { estado: "desconocido" } : { estado: "desconocido", codigo },
+      );
     });
 
     it("elige el registro por numTicket EXACTO, no el primero", async () => {

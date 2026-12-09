@@ -28,6 +28,7 @@ import {
   MockSolPortal,
   MockXmlProvider,
   type ConsultaRuc,
+  type FormaEscrituraSire,
   type SireApiClient,
   type SireAuth,
   type SireEscritura,
@@ -36,6 +37,7 @@ import {
   type XmlProvider,
 } from "@contapp/sunat";
 import { AlmacenTicketsRedis } from "../trabajos/token-sire/almacen-tickets-redis.js";
+import { loggerConsola, registrar, type EventoLog, type LoggerTrabajos } from "../trabajos/registro.js";
 
 type Entorno = Record<string, string | undefined>;
 
@@ -118,17 +120,53 @@ export function sireAuthDesdeEntorno(env: Entorno): SireAuth {
   return modoSire(env) === "http" ? new HttpSireAuth() : new MockSireAuth();
 }
 
+/** Opciones de `sireEscrituraDesdeEntorno`: el logger de la forma (por defecto, JSON en consola) y un `fetch` (solo pruebas). */
+export interface OpcionesSireEscritura {
+  logger?: LoggerTrabajos;
+  fetch?: typeof fetch;
+}
+
+/**
+ * T21b (D-32): UNA línea `envio_forma_http` por escritura HTTP, para confirmar P-4 y CA-9 en el piloto: la operación, el código
+ * HTTP de cada paso (`http_creacion`, `http_parche`, `http_aceptar`, `http_preliminar`; `null` = sin respuesta) y `ticket_origen`
+ * (`cuerpo` | `cabecera` | `ninguno`). La forma solo trae enumerados y números: nunca token, cuerpo, URL, RUC, ticket ni archivo.
+ */
+export function eventoFormaEscritura(f: FormaEscrituraSire): EventoLog {
+  const e: EventoLog = { evento: "envio_forma_http", operacion: f.operacion };
+  for (const p of f.pasos) e[`http_${p.paso}`] = typeof p.http === "number" && Number.isInteger(p.http) ? p.http : null;
+  e["ticket_origen"] = f.ticket;
+  return e;
+}
+
 /**
  * Escritura ante SUNAT (032, P-6/R-4): variable propia `SIRE_ESCRITURA`, independiente de `SIRE_CLIENT`. Ausente u `off` →
- * `undefined` (no se construye el adaptador); `mock` → `MockSireEscritura`; `http` → `HttpSireEscritura` (URL fijas de SUNAT).
- * Otro valor falla nombrando la variable, nunca el valor.
+ * `undefined` (no se construye el adaptador); `mock` → `MockSireEscritura`; `http` → `HttpSireEscritura` (URL fijas de SUNAT),
+ * que deja en `logger` la forma de cada escritura (T21b). Otro valor falla nombrando la variable, nunca el valor.
  */
-export function sireEscrituraDesdeEntorno(env: Entorno): SireEscritura | undefined {
+export function sireEscrituraDesdeEntorno(env: Entorno, o: OpcionesSireEscritura = {}): SireEscritura | undefined {
   const valor = env.SIRE_ESCRITURA ?? "off";
   if (valor === "off") return undefined;
   if (valor === "mock") return new MockSireEscritura();
-  if (valor === "http") return new HttpSireEscritura();
+  if (valor === "http") {
+    const logger = o.logger ?? loggerConsola;
+    return new HttpSireEscritura({
+      observarForma: (f) => registrar(logger, "info", eventoFormaEscritura(f)),
+      ...(o.fetch === undefined ? {} : { fetch: o.fetch }),
+    });
+  }
   throw new ConfiguracionAdaptadoresError("SIRE_ESCRITURA no soportado", "SIRE_ESCRITURA");
+}
+
+/**
+ * T21b (D-32): `SIRE_ESCRITURA=http` exige `SIRE_CLIENT=http`. El token del envío lo pide el mismo `SireAuth` de la lectura: con
+ * `mock` el worker mandaría a SUNAT un token falso y el envío quedaría incierto. Nombra las dos variables, nunca sus valores.
+ */
+function verificarEscrituraConLectura(env: Entorno): void {
+  if (env.SIRE_ESCRITURA === "http" && modoSire(env) !== "http")
+    throw new ConfiguracionAdaptadoresError(
+      "SIRE_ESCRITURA real requiere SIRE_CLIENT real (el token del envío lo pide la lectura del SIRE)",
+      "SIRE_ESCRITURA",
+    );
 }
 
 /** `SIRE_ESCRITURA=mock` nunca arranca en producción (032 CA-13), ni con `PERMITIR_ADAPTADORES_MOCK=1`. */
@@ -294,7 +332,10 @@ export function verificarGuardaProduccion(
   );
 }
 
-/** Crea los 6 puertos del entorno. Primero valida cada variable y luego aplica la guarda de producción. */
+/**
+ * Crea los 6 puertos del entorno. Primero valida cada variable, luego la combinación `SIRE_ESCRITURA`/`SIRE_CLIENT` (T21b) y al
+ * final la guarda de producción.
+ */
 export function crearAdaptadores(
   env: Entorno,
   logger: LoggerAdaptadores = new Logger("Adaptadores"),
@@ -309,6 +350,7 @@ export function crearAdaptadores(
     xmlProvider: xmlProviderDesdeEntorno(env),
   };
   const sireEscritura = sireEscrituraDesdeEntorno(env);
+  verificarEscrituraConLectura(env);
   if (sireEscritura !== undefined) adaptadores.sireEscritura = sireEscritura;
   verificarGuardaProduccion(env, logger);
   return adaptadores;

@@ -13,4 +13,9 @@ export { HttpSireAuth, type OpcionesHttpSire } from "./http/sire-auth.http.js";
 export { HttpSireApiClient } from "./http/sire-api-client.http.js";
 export { AlmacenTicketsMemoria, type AlmacenTicketsSire } from "./http/almacen-tickets.js";
 export * from "./mock/sire-escritura.mock.js";
-export { HttpSireEscritura, type OpcionesHttpSireEscritura } from "./http/sire-escritura.http.js";
+export {
+  HttpSireEscritura,
+  type FormaEscrituraSire,
+  type OpcionesHttpSireEscritura,
+  type PasoEscrituraSire,
+} from "./http/sire-escritura.http.js";

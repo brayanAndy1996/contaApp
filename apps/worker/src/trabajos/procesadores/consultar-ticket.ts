@@ -187,11 +187,16 @@ async function seguir(d: DepsEnvio, ctx: ContextoProcesador, envio: EnvioSireFil
       const espera = envio.estado === "en_proceso" ? undefined : edadMs(d, envio) >= TOPE_SEGUIMIENTO_MS ? 5 * MIN : undefined;
       return seguirEnProceso(d, t, envio, { cod: leido.estado.codigo, ...(espera === undefined ? {} : { espera }) });
     }
+    // T21b (D-32): el código final también se guarda (04/06, 03 o el desconocido legible) para distinguir 04 de 06 en el detalle;
+    // sin código se conserva el anterior (`coalesce` de la función de BD).
     case "sin_errores":
-      return { envioId: id, estado: await transicionar(d, t, { envioId: id, hacia: "sin_errores" }) };
+      return {
+        envioId: id,
+        estado: await transicionar(d, t, { envioId: id, hacia: "sin_errores", ...codDe(leido.estado) }),
+      };
     case "con_errores": {
       if (leido.reporte !== null) await d.storage.guardar(rutaReporteEnvio(t.tenantId, envio.clienteId, id), leido.reporte);
-      const estado = await transicionar(d, t, { envioId: id, hacia: "con_errores", errores: leido.errores });
+      const estado = await transicionar(d, t, { envioId: id, hacia: "con_errores", cod: "03", errores: leido.errores });
       return { envioId: id, estado };
     }
     default: {
@@ -199,10 +204,16 @@ async function seguir(d: DepsEnvio, ctx: ContextoProcesador, envio: EnvioSireFil
         evento: "envio_estado_desconocido",
         codigo: "ilegible" in leido.estado ? "respuesta_ilegible" : "estado_desconocido",
       });
-      const estado: EstadoEnvioSire = await transicionar(d, t, { envioId: id, hacia: "estado_desconocido" });
+      const estado: EstadoEnvioSire = await transicionar(d, t, { envioId: id, hacia: "estado_desconocido", ...codDe(leido.estado) });
       return { envioId: id, estado };
     }
   }
+}
+
+/** Código de SUNAT de un estado final, solo si el puerto lo dio y cumple la gramática de `cod_estado_sunat` (T21b). */
+function codDe(e: object): { cod?: string } {
+  const codigo: unknown = "codigo" in e ? e.codigo : undefined;
+  return typeof codigo === "string" && /^[0-9A-Za-z]{1,8}$/.test(codigo) ? { cod: codigo } : {};
 }
 
 /**

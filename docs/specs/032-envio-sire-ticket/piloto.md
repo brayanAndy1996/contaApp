@@ -1,6 +1,6 @@
 # Piloto real 032 · Enviar a SUNAT y seguir el ticket (T22)
 
-Guía para el **usuario**. La corres tú, en tu entorno y cuando lo decidas. Ningún agente la ejecuta, enciende interruptores ni habla con SUNAT. Base: `spec.md` (P-2, P-4, P-8, P-12), `plan.md` (D-11, D-12, D-21, D-30 y «Supuestos a confirmar en el piloto (T22)»), `resultados.md` (T21).
+Guía para el **usuario**. La corres tú, en tu entorno y cuando lo decidas. Ningún agente la ejecuta, enciende interruptores ni habla con SUNAT. Base: `spec.md` (P-2, P-4, P-8, P-12), `plan.md` (D-11, D-12, D-21, D-30, D-32 y «Supuestos a confirmar en el piloto (T22)»), `resultados.md` (T21).
 
 ## 1. Qué hace y qué riesgo tiene
 
@@ -20,7 +20,7 @@ Guía para el **usuario**. La corres tú, en tu entorno y cuando lo decidas. Nin
 
 - **La app levantada en tu máquina** como en `docs/guia/01-preparar-entorno.md`: `pnpm servicios:up`, `pnpm build`, `pnpm db:migrate`, terminal 1 (backend y worker con el `.env` cargado) y terminal 2 (frontend). Rama `spec/032-envio-sire-ticket` o `main` con la 032 mergeada.
 - **Llave propia de cifrado** (`KEY_PROVIDER=local`, `pnpm kek:generar`), tal como dice `docs/guia/19-sire-real.md` («Camino 2 · A»). Con `KEY_PROVIDER=mock` la llave privada está en el repo: **no guardes claves reales con ella**.
-- **Lectura real del SIRE funcionando** (`SIRE_CLIENT=http`, módulo 19 «Camino 2 · B»). Es **obligatoria**: el token del envío lo pide el mismo `SireAuth` de la lectura. Con `SIRE_CLIENT=mock`, el worker mandaría a SUNAT un token falso y el envío quedaría `incierto`.
+- **Lectura real del SIRE funcionando** (`SIRE_CLIENT=http`, módulo 19 «Camino 2 · B»). Es **obligatoria**: el token del envío lo pide el mismo `SireAuth` de la lectura. Por eso el worker **no arranca** con `SIRE_ESCRITURA=http` y `SIRE_CLIENT` distinto de `http` (T21b, D-32): el error nombra las dos variables, sin sus valores.
 - **Credenciales del cliente cargadas SOLO en la app**, en la ficha del cliente, sección «Credenciales»: «Credencial SOL» (usuario y clave SOL) y «Credencial SIRE» (client_id y client_secret). La SIRE debe quedar «Verificada» con `SIRE_CLIENT=http`. Nunca las pegues en un chat, en el repo, en el `.env` ni en capturas.
 - **Usuario Dueño o Administrador** del estudio (tienen `sire.enviar`), con la verificación en dos pasos activa.
 - **Acceso al super-admin** de tu instalación, también con verificación en dos pasos. En local es `plataforma@seed.contapp.test`, o uno propio con `pnpm db:plataforma-alta`.
@@ -42,7 +42,7 @@ SIRE_ESCRITURA=http
 
 - `STORAGE=local` con **ruta completa**: con `mock`, el ZIP generado vive en la memoria del worker. Se pierde al reiniciar, y el backend no lo ve.
 - `XML_SIMULADO_EN_REGLAS=0`: los XML siguen simulados (`XML_PROVIDER=mock`). Así no influyen en las reglas R-MIX y R-ISC del archivo real.
-- `SIRE_ESCRITURA=http` lo leen **los dos**: el worker (`apps/worker/src/adaptadores/adaptadores.module.ts`) y el backend (`apps/backend/src/config/entorno.ts`, D-30). Arrancan desde la misma terminal 1, así que basta una línea. Valores admitidos: `off|mock|http`. Cualquier otro impide arrancar y nombra la variable.
+- `SIRE_ESCRITURA=http` lo leen **los dos**: el worker (`apps/worker/src/adaptadores/adaptadores.module.ts`) y el backend (`apps/backend/src/config/entorno.ts`, D-30). Arrancan desde la misma terminal 1, así que basta una línea. Valores admitidos: `off|mock|http`. Cualquier otro impide arrancar y nombra la variable. Con `http`, el worker exige además `SIRE_CLIENT=http` (si no, no arranca y nombra `SIRE_ESCRITURA` y `SIRE_CLIENT`).
 
 ### 3.2 Arrancar y comprobar las variables
 
@@ -105,7 +105,8 @@ No hay pantalla para esto. Es la ruta `PUT /plataforma/estudios/:tenantId/escrit
 
 - La sección pasa por «Pendiente de envío» → «Subiendo el archivo a SUNAT…» → «En proceso en SUNAT», con «Ticket …», y termina en «Procesado por SUNAT» o «Procesado con errores». No hace falta recargar.
 - Consultas automáticas a los 5 s, 15 s, 30 s y 60 s, y luego cada 5 minutos, hasta 24 h (R-6). **Deja el worker corriendo** y el equipo sin suspender.
-- Para ver el **código SUNAT** (01, 02, 05…): F12 → «Network», filtra `envios`. Abre la respuesta del detalle y mira `estado` y `codEstadoSunat`. Se actualiza cada vez que la pantalla vuelve a pedir el detalle.
+- Para ver el **código SUNAT** (01, 02, 05…): F12 → «Network», filtra `envios`. Abre la respuesta del detalle y mira `estado` y `codEstadoSunat`. Se actualiza cada vez que la pantalla vuelve a pedir el detalle. Al terminar, `codEstadoSunat` queda con el **código final** (04 o 06 en «Procesado», 03 en «Procesado con errores», o el código que SUNAT dio si es desconocido; T21b, D-32).
+- Para ver **dónde llegó el ticket y los códigos HTTP**: en la terminal 1 (worker), la línea con `"evento":"envio_forma_http"`. Trae solo `operacion`, `http_creacion` y `http_parche` (reemplazar), `http_aceptar` o `http_preliminar`, y `ticket_origen` (`cuerpo`, `cabecera` o `ninguno`). Un código `null` es «sin respuesta» (corte o tiempo agotado).
 - Al terminar llega el aviso de la campana (`envio_finalizado`).
 
 ### 3.7 Si sale «Procesado con errores»
@@ -143,8 +144,9 @@ PILOTO 032 · fecha (solo día) · libro: compras | ventas · operación: reempl
    - tiempo aprox. de confirmar a «En proceso»: ___ s · de «En proceso» a final: ___ min
    - codEstadoSunat vistos (Network): ___ (ej.: 01, 02) · ¿apareció algún código fuera de 01..06?: ___
    - estado final: Procesado | Procesado con errores | Rechazado | Incierto | otro: ___
+   - codEstadoSunat final (Network o BD): 04 | 06 | 03 | otro: ___
    - forma del ticket: largo ___, solo dígitos sí/no
-   - ticket en el cuerpo o en la cabecera: no observable (ver nota) | ___
+   - log envio_forma_http (worker): http_creacion ___ · http_parche ___ · ticket_origen cuerpo | cabecera | ninguno
 5. Si hubo errores (03):
    - nombre del reporte con datos reemplazados: ___ (ej.: LE{RUC}{AAAAMM}…_err.zip)
    - extensión: ___ · ¿ZIP con un TXT dentro?: ___ · codificación aparente: ___
@@ -154,7 +156,9 @@ PILOTO 032 · fecha (solo día) · libro: compras | ventas · operación: reempl
    - códigos de error SUNAT (solo el código y cuántas veces): ___
 6. Rechazo (422) si hubo: códigos ___ (¿1026/1139 de metadatos?, ¿1024/1044?)
 7. Registrar preliminar: no lo hice | estados ___ → final ___ · tiempo ___ · ¿«no domiciliados»?: ___
+   - log envio_forma_http: http_preliminar ___ · ticket_origen ___ · codEstadoSunat final ___
 8. Aceptar propuesta: no aplica | estados ___ → final ___ · tiempo ___
+   - log envio_forma_http: http_aceptar ___ · ticket_origen ___ · codEstadoSunat final ___
    (respondió = llegó a «En proceso» con ticket; rechazado = 422 con código; incierto = respuesta no entendida o ruta distinta)
    - en la consulta de tickets del portal: proceso/código con que aparecen los tickets de aceptar y preliminar: ___
    - ¿el portal muestra más de un ticket con el mismo nombre de archivo?: ___
@@ -167,19 +171,19 @@ PILOTO 032 · fecha (solo día) · libro: compras | ventas · operación: reempl
 **De dónde sacar cada cosa:**
 
 - **Pantalla:** estados, errores, mensajes, campana.
-- **Detalle del envío** (F12 → Network → `envios/<id>`): `estado`, `codEstadoSunat`, `hayReporte`, `erroresOmitidos`. No copies `numTicket` ni ids.
+- **Detalle del envío** (F12 → Network → `envios/<id>`): `estado`, `codEstadoSunat` (en proceso: 01/02/05; al terminar, el código final), `hayReporte`, `erroresOmitidos`. No copies `numTicket` ni ids.
 - **Auditoría** (`/configuracion/auditoria`): «SUNAT recibió el archivo y dio un ticket», «Terminó el seguimiento de un envío a SUNAT», «Un envío a SUNAT quedó incierto», etc., con su hora.
-- **Logs del worker** (terminal 1): busca `evento` con `trabajo_iniciado`, `trabajo_completado`, `trabajo_reintento`, `trabajo_error` (y su `codigo`), `envio_incierto`, `envio_estado_desconocido`, `envio_cancelado`, `envio_verificacion_ambigua`, `envio_consulta_no_encolada`. Copia solo el nombre y el `codigo`, nunca `tenant_id`, `job_id` ni otra línea completa. ContApp no registra tokens ni claves; si ves algo parecido a un token, no lo copies y avísalo.
+- **Logs del worker** (terminal 1): busca `evento` con `trabajo_iniciado`, `trabajo_completado`, `trabajo_reintento`, `trabajo_error` (y su `codigo`), `envio_incierto`, `envio_estado_desconocido`, `envio_cancelado`, `envio_verificacion_ambigua`, `envio_consulta_no_encolada`. Copia solo el nombre y el `codigo`, nunca `tenant_id`, `job_id` ni otra línea completa. La excepción es `envio_forma_http` (una por escritura: reemplazar, aceptar o preliminar): solo trae la operación, los códigos HTTP y `ticket_origen`, y se puede copiar entera. ContApp no registra tokens ni claves; si ves algo parecido a un token, no lo copies y avísalo.
 - **Opcional, solo lectura, en la BD local:**
   ```bash
   docker compose exec postgres psql -U postgres -d contapp -c "select operacion, libro, estado, cod_estado_sunat, creado_en, actualizado_en from envio_sire order by creado_en desc limit 5;"
   docker compose exec postgres psql -U postgres -d contapp -c "select cod, count(*) from envio_sire_error group by cod order by 2 desc;"
   ```
 
-**Nota (lo que la app no deja ver):**
+**Nota (dónde ver lo que antes no se veía; T21b, D-32):**
 
-- No registra si el ticket llegó en el cuerpo o en la cabecera del `PATCH`, ni el código HTTP de aceptar y preliminar. Anota «no observable».
-- `cod_estado_sunat` guarda el último código **en proceso**: tras el final no distingue 04 de 06. Si quieres el código final, míralo en la consulta de tickets del SIRE en SUNAT Operaciones en Línea y anota solo el código y la descripción del estado.
+- **Ticket en el cuerpo o en la cabecera del `PATCH`** y **códigos HTTP** de la creación, el `PATCH`, aceptar y preliminar: línea `envio_forma_http` del worker (`ticket_origen`, `http_*`). No trae token, cuerpo, URL, RUC, ticket ni nombre de archivo.
+- **Código final (04 o 06)**: `codEstadoSunat` del detalle o `cod_estado_sunat` en la BD, una vez terminado el envío. Mientras está en proceso muestra el último 01/02/05. Si ves `null` o un 01/02/05 tras el final, anótalo: el adaptador no reconoció el código.
 
 ## 5. Si algo sale mal
 
@@ -187,10 +191,11 @@ PILOTO 032 · fecha (solo día) · libro: compras | ventas · operación: reempl
 |---|---|
 | «Envío incierto: no se sabe si SUNAT recibió el archivo» | **No reenvíes.** Pulsa «Verificar en SUNAT». Si encuentra el envío, sigue a «En proceso». Si dice «SUNAT no tiene ningún envío de este archivo: puedes reenviarlo», para y avisa: no reenvíes en el piloto sin decidirlo. Si dice «Hay varios envíos con este nombre en SUNAT…», revísalo en el portal. |
 | «SUNAT no respondió en 24 horas» | Con `SIRE_ESCRITURA=http`, pulsa «Consultar de nuevo». Si ya lo apagaste, enciende solo la variable (no hace falta la bandera, D-21), consulta de nuevo y apágala otra vez. |
-| «SUNAT devolvió un estado desconocido» | «Consultar de nuevo». Anota el `codEstadoSunat` y el evento `envio_estado_desconocido` del worker. |
+| «SUNAT devolvió un estado desconocido» | «Consultar de nuevo». Anota el `codEstadoSunat` (ahora es el código que dio SUNAT, si era legible) y el evento `envio_estado_desconocido` del worker. |
 | «Rechazado por SUNAT» (422) | Anota los códigos. Si son de metadatos (1026, 1139): **detente**, no pruebes otros valores (P-2). |
 | Credencial rechazada | La «Credencial SIRE» queda «Inválida» y ContApp no insiste. Si falló antes de subir, el envío queda «Envío cancelado»; si falló subiendo, queda incierto. Corrige el dato, «Guardar», «Verificar», y recién entonces «Verificar en SUNAT» si quedó incierto. **No repitas con la misma clave:** puede bloquear el acceso SOL. |
 | «El envío a SUNAT está apagado para este estudio.» | Falta un interruptor: revisa 3.2 y 3.3. |
+| El worker no arranca: «SIRE_ESCRITURA real requiere SIRE_CLIENT real…» | Pon `SIRE_CLIENT=http` (con la lectura real configurada) o baja `SIRE_ESCRITURA` a `off`. |
 | Algo raro y quieres **parar ya** | (1) Bandera en `false` (3.9 paso 1): corta toda escritura nueva sin reiniciar. (2) `SIRE_ESCRITURA=off` y reinicia la terminal 1. Si cortas el worker mientras está «Subiendo…», al volver queda incierto: luego «Verificar en SUNAT». |
 
 ## 6. Qué mandar de vuelta

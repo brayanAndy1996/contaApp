@@ -51,6 +51,11 @@ export interface SolicitudSubidaTus {
   cuerpo: Uint8Array;
   timeoutMs: number;
   fetch?: typeof fetch;
+  /**
+   * T21b (D-32): se llama tras cada petición que salió con su código HTTP (`null` = sin respuesta: corte o timeout). Solo el paso
+   * y el número: nunca la URL, las cabeceras ni el cuerpo. Un observador que lanza no cambia la subida.
+   */
+  alResponder?: (paso: "creacion" | "parche", http: number | null) => void;
 }
 
 export interface RespuestaSubidaTus {
@@ -75,8 +80,15 @@ export async function subirTus(s: SolicitudSubidaTus): Promise<RespuestaSubidaTu
   if (typeof s.token !== "string" || !GRAMATICA_TOKEN.test(s.token)) throw new ErrorCredencial();
   const f = s.fetch ?? globalThis.fetch;
   const autorizacion = `Bearer ${s.token}`;
+  const avisar = (paso: "creacion" | "parche", http: number | null): void => {
+    try {
+      s.alResponder?.(paso, http);
+    } catch {
+      // el observador solo mira: su fallo no cambia la subida
+    }
+  };
 
-  const creacion = await enviarEscritura(
+  const creacion = await observada(avisar, "creacion", () => enviarEscritura(
     f,
     s.urlCreacion,
     {
@@ -89,13 +101,13 @@ export async function subirTus(s: SolicitudSubidaTus): Promise<RespuestaSubidaTu
       },
     },
     s.timeoutMs,
-  );
+  ));
   if (!esExito(creacion.status)) throw await errorDeEscritura(creacion, s.token, "creacion");
   const location = creacion.headers.get("location");
   await descartar(creacion);
   const urlSubida = validarLocation(location, s.urlCreacion, origen);
 
-  const r = await enviarEscritura(
+  const r = await observada(avisar, "parche", () => enviarEscritura(
     f,
     urlSubida,
     {
@@ -109,7 +121,7 @@ export async function subirTus(s: SolicitudSubidaTus): Promise<RespuestaSubidaTu
       body: s.cuerpo as unknown as BodyInit,
     },
     s.timeoutMs,
-  );
+  ));
   if (!esExito(r.status)) throw await errorDeEscritura(r, s.token, "parche");
   const cabeceras = cabecerasDe(r);
   // D-29 (H-032-2-6): un 2xx cuyo `Upload-Offset` no es el largo del ZIP es una subida parcial (TUS 1.0): no se sigue su ticket.
@@ -122,6 +134,23 @@ export async function subirTus(s: SolicitudSubidaTus): Promise<RespuestaSubidaTu
   const cuerpo = await leerConTope(r, MAX_BYTES_JSON);
   if (cuerpo === null) throw new ErrorEnvioIncierto();
   return { urlSubida, estado: r.status, cabeceras, cuerpo };
+}
+
+/** Corre una petición y avisa su código (o `null` si no hubo respuesta), sin cambiar lo que devuelve o lanza. */
+async function observada(
+  avisar: (paso: "creacion" | "parche", http: number | null) => void,
+  paso: "creacion" | "parche",
+  peticion: () => Promise<Response>,
+): Promise<Response> {
+  let r: Response;
+  try {
+    r = await peticion();
+  } catch (e) {
+    avisar(paso, null);
+    throw e;
+  }
+  avisar(paso, r.status);
+  return r;
 }
 
 /** `HEAD` de una subida (solo «Verificar»): es lectura, así que un 5xx es `ErrorTransitorioSire`. */

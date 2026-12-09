@@ -309,12 +309,16 @@ export interface ArchivoReporteSire {
   codTipo: string | null;
 }
 
-/** Estado de un ticket de escritura (R-6): 01/02/05 en proceso, 03 con errores, 04/06 sin errores; otro, desconocido. */
+/**
+ * Estado de un ticket de escritura (R-6): 01/02/05 en proceso, 03 con errores, 04/06 sin errores; otro, desconocido.
+ * T21b (D-32): `sin_errores` y `desconocido` traen el código de SUNAT cuando se conoce (`desconocido` solo si es legible,
+ * `^[0-9A-Za-z]{1,8}$`), para guardar el código final y distinguir 04 de 06. Opcional: un puerto que no lo da sigue valiendo.
+ */
 export type EstadoTicketSire =
   | { estado: "en_proceso"; codigo: "01" | "02" | "05" }
   | { estado: "con_errores"; reportes: ArchivoReporteSire[] }
-  | { estado: "sin_errores" }
-  | { estado: "desconocido" };
+  | { estado: "sin_errores"; codigo?: "04" | "06" }
+  | { estado: "desconocido"; codigo?: string };
 
 /** Búsqueda del ticket de un envío por su nombre oficial (D-8). */
 export interface BusquedaTicketSire {
