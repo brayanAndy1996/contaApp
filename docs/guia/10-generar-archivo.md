@@ -145,11 +145,10 @@ Reabrir nunca borra versiones.
 
 ## Qué ves en pantalla
 
-![Panel «Generar archivo» con el formato, el veredicto, los errores, los avisos y las versiones generadas](web/img/generar-archivo.png)
+![Panel «Generar archivo» de compras con el formato RCE-ANEXO11, los avisos, el resumen de cambios y la versión 1 con el nombre oficial LE2070000000220261000080400021112.zip](web/img/generar-archivo.png)
 
 *El panel «Generar archivo»: el formato, el veredicto, los errores con «Ubicar en la grilla», los avisos, el resumen de cambios y las versiones generadas.*
 
-<!-- VERIFICAR: la captura web/img/generar-archivo.png puede seguir mostrando la marca «Provisional: no subir a SUNAT»; hay que volver a tomarla con el formato oficial. -->
 
 ### Veredicto y motivos
 
@@ -264,7 +263,6 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 6. Pulsa «Generar». Verás «En cola…», «Generando el archivo…» y «Archivo generado.».
 7. En «Versiones generadas»: «Versión 1», `LE2070000000220261000080400021112.zip`, «5 líneas» y la huella SHA-256 completa, sin marca de «Provisional». El estado del periodo es «Generado».
 8. Pulsa «Descargar» y abre el ZIP: dentro hay `LE2070000000220261000080400021112.TXT` con 5 líneas, cada una con 37 campos separados por `|`.
-<!-- VERIFICAR: con los datos de prueba, confirmar que las compras generan sin errores nuevos (por ejemplo, de vencimiento) y que el TXT tiene 5 líneas. -->
 
 **Compras: reabrir y generar de nuevo**
 
@@ -283,7 +281,6 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 15. En «Errores» debe estar F002-2 con «Falta el tipo de cambio de un comprobante en USD» y la nota de que las ventas se corrigen en el sistema de facturación. En «Avisos», «Falta B001-291» y «Faltan B003-402 a B003-404».
 16. Pulsa «Excluir» en F002-2, escribe un motivo (por ejemplo «Sin tipo de cambio: se corrige en facturación») y «Confirmar».
 17. El previo queda listo para generarse, con F002-2 en «Ventas excluidas» y 1 en «Excluidas». Pulsa «Generar»: nace la «Versión 1» del RVIE, con `LE2070000000220261000140400021112.zip`.
-<!-- VERIFICAR: en los datos de prueba, que las facturas de ventas traigan el nombre del cliente y que el previo de ventas no pida otros datos para SUNAT. -->
 
 **Sin permiso**
 

@@ -74,7 +74,6 @@ El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
 16. Abre «Generar archivo». Ya no hay errores y «Generar» está habilitado. Púlsalo.
 17. En unos segundos aparece en «Versiones generadas»: «Versión 1 · Generado el <fecha> por Usuario A», `LE2070000000220261000080400021112.zip · 4 líneas`, la huella «SHA-256 del ZIP» completa y ninguna marca de «Provisional» (el archivo está en el formato oficial de SUNAT). El estado del periodo pasa a «Generado» y «Acciones» de la grilla queda deshabilitado («El periodo ya está generado: reábrelo para modificarlo.»).
 18. Pulsa «Descargar» en la versión 1. El ZIP trae `LE2070000000220261000080400021112.TXT` con 4 líneas de 37 campos separados por `|` (la zapatilla excluida no está), con F001-2056 con 8.97 de base gravada, 1.61 de IGV y 12.51 no gravados, y F001-1040 con 770.00 en la columna de ISC.
-<!-- VERIFICAR: confirmar con los datos de prueba que el TXT sale con 4 líneas y sin errores nuevos en el previo (vencimiento, nombre del cliente). -->
 
 **Para probar las versiones:**
 

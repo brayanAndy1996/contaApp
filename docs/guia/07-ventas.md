@@ -175,6 +175,8 @@ El archivo oficial del RVIE pide datos que no son montos: el **nombre del client
 
 **Resultado esperado:** «Datos para SUNAT guardados.»; la fila se actualiza y el panel «Generar archivo» vuelve a revisar el periodo. Vaciar un dato lo borra de la venta («Vaciar un dato lo borra de la venta.»). Si el tipo no pide ningún dato, el diálogo lo dice: «Este tipo de comprobante no pide datos adicionales para SUNAT.»
 
+![Diálogo «Datos para SUNAT de F001-10» con el nombre o razón social del cliente, obligatorio en facturas](web/img/datos-sunat.png)
+
 Reglas del nombre: no puede quedar solo en espacios ni llevar «|», «/» o «\», y se limita a letras, números y signos comunes. Si no cumple, lo ves junto al campo: «El nombre del cliente no es válido: no puede quedar solo en espacios ni llevar «|», «/» o «\», y se limita a letras, números y signos comunes (hasta 200 caracteres).»
 
 Quién puede: quien tiene `sire.clasificar` (Dueño, Administrador, Contador y Asistente). Sigue el estado del periodo: con el periodo **generado**, el botón está deshabilitado («El periodo ya está generado: reábrelo para modificar las ventas.»); con el periodo **revisado**, solo lo cambia quien tiene `sire.aprobar_generar`. El rol Lectura no ve el botón. Los **montos** de las ventas del SIRE siguen sin editarse. Cada cambio queda en la auditoría del periodo.

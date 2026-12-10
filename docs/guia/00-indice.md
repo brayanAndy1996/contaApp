@@ -6,7 +6,7 @@ Si quieres entender **cómo está construido** por dentro (PostgreSQL, colas, ci
 
 ## Antes de empezar: lee esto
 
-> **Esta guía está al día con `main` (diciembre de 2026).** Refleja el diseño verde petróleo (spec 038) y las funciones nuevas: prorrata del IGV ([15](15-prorrata-igv.md)), gastos no deducibles ([16](16-gastos-no-deducibles.md)), verificación en dos pasos ([17](17-seguridad-de-tu-cuenta.md)), catálogo de proveedores ([18](18-catalogo-de-proveedores.md)), SIRE real ([19](19-sire-real.md)), roles propios ([03](03-equipo-roles-asignaciones.md)), eliminar un cliente ([05](05-clientes.md)), cruce de ventas con SOL y lupa de ventas ([07](07-ventas.md)) y consulta de auditoría y avisos por correo ([11](11-auditoria-y-notificaciones.md)).
+> **Esta guía está al día con `main` (diciembre de 2026).** Refleja el diseño verde petróleo (spec 038) y las funciones nuevas: el archivo de reemplazo en el **formato oficial de SUNAT**, validado en el PVSIRE ([10](10-generar-archivo.md)), con los «Datos para SUNAT» de cada comprobante ([07](07-ventas.md) y [08](08-compras.md)); **importar el TXT o ZIP real del SIRE** en ventas y compras ([07](07-ventas.md) y [08](08-compras.md)); prorrata del IGV ([15](15-prorrata-igv.md)), gastos no deducibles ([16](16-gastos-no-deducibles.md)), verificación en dos pasos ([17](17-seguridad-de-tu-cuenta.md)), catálogo de proveedores ([18](18-catalogo-de-proveedores.md)), SIRE real ([19](19-sire-real.md)), roles propios ([03](03-equipo-roles-asignaciones.md)), eliminar un cliente ([05](05-clientes.md)), cruce de ventas con SOL y lupa de ventas ([07](07-ventas.md)) y consulta de auditoría y avisos por correo ([11](11-auditoria-y-notificaciones.md)).
 
 > **ContApp ya lee del SIRE real, pero lo demás sigue simulado.** Con `SIRE_CLIENT=http` descarga de SUNAT las propuestas reales de compras y ventas y el registro presentado ([módulo 19](19-sire-real.md)); por defecto sigue la simulación. El buzón SOL, la consulta RUC, los XML de los comprobantes, los emitidos de SOL y las declaraciones del PDT 621 **siguen simulados**, y ContApp **todavía no envía** el archivo a SUNAT (spec 032, desbloqueada pero pendiente). El archivo que genera ya está en el formato oficial de SUNAT ([módulo 10](10-generar-archivo.md)).
 
@@ -26,7 +26,7 @@ ContApp ayuda a un estudio contable a **revisar y corregir los registros de comp
 4. **Compara con el XML** del comprobante (la «lupa», en compras y en ventas) para confirmar qué dice la factura real.
 5. **Revisa la correlatividad** de las ventas (boletas o facturas que faltan) y **cruza las ventas con lo emitido en SOL** para encontrar lo que el SIRE no trajo.
 6. **Marca posibles gastos no deducibles** con un puntaje y **calcula la prorrata del IGV** y el IGV estimado del mes.
-7. **Genera el archivo de reemplazo** (TXT dentro de un ZIP) solo si todo está correcto, y guarda cada versión con su huella para descargarla después.
+7. **Genera el archivo de reemplazo** en el formato oficial de SUNAT (TXT dentro de un ZIP) solo si todo está correcto, y guarda cada versión con su huella para descargarla después.
 8. **Revisa los buzones SOL** de tus clientes, te avisa al momento de una coactiva, una resolución o un requerimiento, y junta todos los mensajes en una bandeja donde tu equipo marca lo ya atendido.
 9. Todo con **varios usuarios, roles y permisos** (también roles propios), **verificación en dos pasos**, un **registro de auditoría** con filtros, y **notificaciones** dentro del sistema y por correo.
 
