@@ -453,11 +453,11 @@ jobs:
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
 
-      # ci:cierre construye storage, correo, queue y worker; el worker compilado necesita además estos cinco.
-      - name: Build de @contapp/shared, db, crypto, domain y sunat
+      # ci:cierre construye storage, correo, queue y worker; el worker compilado necesita además estos (045: sunat-sol).
+      - name: Build de @contapp/shared, db, crypto, domain, sunat y sunat-sol
         run: >-
           pnpm --filter "@contapp/db..." --filter "@contapp/crypto..."
-          --filter "@contapp/domain..." --filter "@contapp/sunat..." build
+          --filter "@contapp/domain..." --filter "@contapp/sunat-sol..." build
 
       - name: Migraciones y seed (la BD de este job empieza vacía)
         run: pnpm db:migrate && pnpm db:seed
