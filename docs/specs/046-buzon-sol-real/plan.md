@@ -54,6 +54,12 @@ function primeraFranja(ahora: Date, clienteId: string, ventana: { inicioMin: num
 - **Número de documento**: patrón conservador (dígitos y guiones, 6–30 caracteres, tras «N°», «Nro.» o «número»); ante varias coincidencias, la primera.
 - **O-5**: antes de pedir el buzón, la sesión vuelve a pasar el detector de intermedias (tope de 045).
 
+## Ajustes tras SOL real (T13; prevalecen sobre lo de arriba)
+- Opción del buzón en la **cabecera** (`a#aOpcionBuzon`); bandejas `a#aListNoti` (`tipoMsj` 2) y `a#aListMen` (1) por id y `name` exactos; «siguiente» = `button.nextCorreo` sin texto, por clases exactas (excepción acotada a «botón por texto visible», solo dentro del visor).
+- JSON real: `rows`, `codMensaje` numérico (forma canónica), `indEstado` 1 = leído (falla cerrado), `fecPublica`, `total` = páginas. El contador de la `puerta` es el del visor (`span.count-noti`/`span.count-mensj`), no `listarCarpetas`.
+- Detalle real: contenido en `msjMensaje` y, si su `url` es usable, el gendoc; `updateLeido: true` → `marcado_por_sunat`; `codUsuario`/`nombUsuario` nunca se leen. **Sin `bajarArchivo` en 046**: el permiso de una lectura cubre detalle y gendoc, nunca la descarga; adjuntos solo como metadatos (`descargable: false`).
+- Guardas: todo documento se entrega con CSP `sandbox` sin `allow-downloads` (T13-H2) y la lectura propia corre en un mundo aislado del frame del visor (T13-H1).
+
 ## Riesgos
 - **Listar marca como leído** en SOL real pese a las guardas → la puerta (CA-14 (b)) lo detecta antes de producción; si pasa, no se abre la puerta y se replantea RF-126.
 - `gendoc`/`bajarArchivo` sin relación visible con el `codMensaje` → P-1 cae a (a).

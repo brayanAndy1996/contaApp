@@ -9,17 +9,17 @@ Nivel A. Flujo 04 §1.3. Rama `spec/046-buzon-sol-real` desde `spec/045-sol-base
 | T1 | SOL falso: menú con buzón, visor, JSON paginado, detalle automático, marca de leído, contadores | tester | sonnet | — | ✓ | — | [x] |
 | T2 | Pruebas de `sunat-sol` (rojo): listado, guardas del visor, cursor, JSON hostil, sesión, errores, O-5/O-6, (P-1) | tester | sonnet | T1 | ✓ | — | [x] |
 | T3 | Pruebas de `domain` y `db` (rojo): ventana, número de documento, migración 0100 | tester | sonnet | — ∥ T1 | ✓ | — | [x] |
-| T4 | Pruebas de `worker` y `backend` (rojo): selección, puerta, `DISPLAY`, `conVentana`, `cerrarSesion`, filtro `numero` | tester | sonnet | — ∥ T1 | ✓ | — | [ [x] |
+| T4 | Pruebas de `worker` y `backend` (rojo): selección, puerta, `DISPLAY`, `conVentana`, `cerrarSesion`, filtro `numero` | tester | sonnet | — ∥ T1 | ✓ | — | [x] |
 | T5 | `PlaywrightSolPortal` y guardas del visor | backend | opus | T2 | ✓ | — | [x] |
 | T6 | Dominio, migración 0100 y `packages/db` (ventana, número) | backend | sonnet | T3 ∥ T5 | ✓ | — | [x] |
 | T7 | Worker y backend: adaptadores, puerta, O-2, procesadores, bandeja | backend | sonnet | T4, T5, T6 | ✓ | — | [x] |
 | T8 | Frontend: columna y filtro de número, texto de `no_leido` | frontend | sonnet | contrato del plan ∥ T7 | — | — | [x] |
 | T9 | Prueba de contrato ampliada + README + 03-arquitectura + `.env.example` | tester | sonnet | T5 ∥ T7 | — | — | [x] |
 | T10 | Ronda adversarial (caja negra → blanca) | adversario | opus | T7 | — | ✓ | [x] |
-| T11 | Corregir hallazgos (2.ª ronda solo con media/alta) | backend | opus | T10 | — | — | [[x] |
+| T11 | Corregir hallazgos (2.ª ronda solo con media/alta) | backend | opus | T10 | — | — | [x] |
 | T12 | Verificar CA-1 a CA-13 y CA-15 con evidencia | tester | sonnet | T11, T8 | — | — | [x] |
-| T13 | Contrato del **usuario**: listado de día y de madrugada, lectura de un leído (P-1) y **puerta** con un no leído real | tester | sonnet | T9, T11 | — | — | [ ] |
-| T14 | Revisión final contra la spec | arquitecto | opus | T12, T13 | — | — | [ ] |
+| T13 | Contrato del **usuario**: listado de día y de madrugada, lectura de un leído (P-1) y **puerta** con un no leído real | tester | sonnet | T9, T11 | — | — | [~] |
+| T14 | Revisión final contra la spec | arquitecto | opus | T12, T13 | — | — | [x] |
 | T15 | Cierre: `cierre.md`, `ESTADO.md`, commit | devops | haiku | T14 | — | — | [ ] |
 
 Paralelismo: T1 ∥ T3 ∥ T4; T5 ∥ T6; T8 ∥ T7; T9 ∥ T7. T13 (a) puede correr antes de T11; la puerta (b) espera un no leído real y no bloquea T12, pero sí abrir producción. Escalamientos: T6, T7 y T8 a `opus` si fallan 2 veces; T15 a `sonnet` si `haiku` falla una vez.
@@ -28,7 +28,7 @@ Paralelismo: T1 ∥ T3 ∥ T4; T5 ∥ T6; T8 ∥ T7; T9 ∥ T7. T13 (a) puede co
 - **Contexto**: `packages/sunat-sol/test/sol-falso/` (todo), `FORMAS.md`, `docs/investigacion/spike-sol-resultados.md` § «Análisis de la corrida 1», `plan.md#decisiones`.
 - **Hacer**: opción de buzón en el menú; visor en `iframe#iframeApplication` que pide `listNotiMenPag` (páginas configurables, orden descendente), `ajax/listarCarpetas` (contador de no leídos), `consultarAlertas` y, tras cada listado, el detalle del primero; `gendoc` y `bajarArchivo`. El DOM muestra datos distintos del JSON. Marca leído al recibir detalle, `gendoc` o `bajarArchivo`. Escenarios: vacío, 450 mensajes, llegada a mitad, JSON hostil, sin indicador de leído, sin opción de buzón, visor colgado, intermedia tardía. Contadores por ruta y por mensaje. Sin datos reales.
 - **Hecho cuando**: autoprueba en `src/sol-falso.spec.ts` verde; arranca y para en < 1 s.
-- **Nota (T1 hecha)**: contrato completo en `test/sol-falso/FORMAS.md` § «Buzón». Para T2: login → `#lnkBuzon` «Buzón Electrónico» → `iframe#iframeApplication`; `GET visor/listNotiMenPag?tipoMsj&page` devuelve `{ codError, page, totalPaginas, totalRegistros, listaMensajes: [{ codMensaje, desAsunto, desRemitente, fecMensaje (dd/MM/yyyy HH:mm:ss, Lima), indLeido "0"/"1", indAdjunto }] }` (20 por página, descendente); «Siguiente» = `button#btnsgte`. Escenarios `buzon_vacio`, `buzon_450`, `buzon_llegada_mitad`, `buzon_json_hostil` (`buzon.hostil.variante`), `buzon_sin_leido`, `sin_opcion_buzon`, `visor_colgado`, `visor_desconocido`, `intermedia_tardia`; objeto `{ base, buzon: OpcionesBuzon }` para tamaños, canarios (`asunto`, `contenido`) y llegadas. `sol.buzon(url?)` da `mensajes/noLeidos/fechaIso/llegan/fijarLeido/restaurar`. Contadores: `listNotiMenPag`, `listarCarpetas`, `consultarAlertas`, `postsVisor`, `rutasInesperadasVisor`, `listados`, `porMensaje`, `marcadosLeido`, `listadosPorRuc`, `sesionesAbiertas`, `clicBuzon/Siguiente`. Ojo: la página del menú ya pide detalle/`gendoc`/`bajarArchivo` (3 lecturas, no marcan nada): con la guarda en su sitio quedan en 0; sin ella, esperar `lecturas` = 3 y `reiniciar()`. 262 pruebas de `sunat-sol` verdes (225 + 37 de T1).
+- **Nota (T1 hecha; forma inicial, superada por la real de T13: ver `FORMAS.md`)**: contrato completo en `test/sol-falso/FORMAS.md` § «Buzón». Para T2: login → `#lnkBuzon` «Buzón Electrónico» → `iframe#iframeApplication`; `GET visor/listNotiMenPag?tipoMsj&page` devuelve `{ codError, page, totalPaginas, totalRegistros, listaMensajes: [{ codMensaje, desAsunto, desRemitente, fecMensaje (dd/MM/yyyy HH:mm:ss, Lima), indLeido "0"/"1", indAdjunto }] }` (20 por página, descendente); «Siguiente» = `button#btnsgte`. Escenarios `buzon_vacio`, `buzon_450`, `buzon_llegada_mitad`, `buzon_json_hostil` (`buzon.hostil.variante`), `buzon_sin_leido`, `sin_opcion_buzon`, `visor_colgado`, `visor_desconocido`, `intermedia_tardia`; objeto `{ base, buzon: OpcionesBuzon }` para tamaños, canarios (`asunto`, `contenido`) y llegadas. `sol.buzon(url?)` da `mensajes/noLeidos/fechaIso/llegan/fijarLeido/restaurar`. Contadores: `listNotiMenPag`, `listarCarpetas`, `consultarAlertas`, `postsVisor`, `rutasInesperadasVisor`, `listados`, `porMensaje`, `marcadosLeido`, `listadosPorRuc`, `sesionesAbiertas`, `clicBuzon/Siguiente`. Ojo: la página del menú ya pide detalle/`gendoc`/`bajarArchivo` (3 lecturas, no marcan nada): con la guarda en su sitio quedan en 0; sin ella, esperar `lecturas` = 3 y `reiniciar()`. 262 pruebas de `sunat-sol` verdes (225 + 37 de T1).
 
 ## T2 · Pruebas de `sunat-sol` (rojo)
 - **Contexto**: `spec.md` CA-2 a CA-9, CA-12, CA-13 (O-5, O-6); `plan.md`; `test/ayudas.ts`; T1.
@@ -147,6 +147,7 @@ Paralelismo: T1 ∥ T3 ∥ T4; T5 ∥ T6; T8 ∥ T7; T9 ∥ T7. T13 (a) puede co
 - **Contexto**: `spec.md`, `verificacion.md`, `resultados.md`, `adversarial.md`.
 - **Hacer**: verificar cada CA con su evidencia y la deuda O-2 a O-7.
 - **Hecho cuando**: veredicto y observaciones en `spec.md` § «Revisión».
+- **Hecho (T14)**: **aprobada con observaciones** (`spec.md` § «Revisión T14»); suites, typecheck, lint y `db:migrate` ×2 verdes. Defectos para antes de producción: T14-1 (media, «Abrir» en bandejas de más de 500 mensajes da transitorio determinista), T14-2 (media, adjuntos invisibles en SOL real), T14-3/4/5 (bajas). T13 queda `[~]`: (c) y (a) de día favorables; faltan (a) de madrugada y (b) `puerta`, que no bloquean la fusión pero sí `SOL_PUERTA_BUZON`.
 
 ## T15 · Cierre
 - **Contexto**: `tasks.md`, `ESTADO.md`.
