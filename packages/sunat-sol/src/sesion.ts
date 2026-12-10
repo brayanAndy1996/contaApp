@@ -18,7 +18,7 @@ import {
 } from "./diagnostico.js";
 import { inventarioSeguro } from "./inventario.js";
 import { fueAbortadaPorGuarda, instalarGuardas, urlPermitida, type EventoGuarda } from "./guardas.js";
-import { conTopeNavegador, MS_OPERACION_NAVEGADOR, type PoolNavegador } from "./navegador.js";
+import { conTopeNavegador, MS_OPERACION_NAVEGADOR, paginaMuerta, type PoolNavegador } from "./navegador.js";
 import { botonExacto, detectarPantalla, esIntermedia, resolverIntermedia, type NombrePantalla } from "./pantallas.js";
 import {
   DATOS_CONTACTO,
@@ -299,12 +299,12 @@ function traducir(e: unknown, page: Page, tipo: "navegacion" | "accion", presupu
     return error;
   };
   if (e instanceof ErrorSunat) return avisar("error_sunat", e);
-  if (page.isClosed() || page.context().browser()?.isConnected() === false) {
+  if (paginaMuerta(page)) {
     return avisar("navegador_cerrado", new ErrorTransitorioSol("navegador"));
   }
   if (/net::ERR_BLOCKED_BY_CLIENT/.test(texto)) return avisar("bloqueado_por_cliente", new ErrorPortalSol("pantalla_desconocida"));
   if (/net::ERR_/.test(texto)) return avisar("net_err", new ErrorTransitorioSol("red"));
-  if (/Target .*closed|has been closed|disconnected/i.test(texto)) return avisar("destino_cerrado", new ErrorTransitorioSol("navegador"));
+  if (/Target crashed|Target .*closed|has been closed|disconnected/i.test(texto)) return avisar("destino_cerrado", new ErrorTransitorioSol("navegador"));
   if (e instanceof errors.TimeoutError) {
     return avisar(
       "timeout",
@@ -349,6 +349,11 @@ async function entrar(
     throw fallar("nueva_pagina", e, new ErrorTransitorioSol("navegador"));
   }
   paginaDiag = page;
+  // T14-6: ninguna otra página vive en el contexto (el flujo nunca usa ventanas nuevas; el script de arranque ya anula
+  // `window.open`): un popup (`target=_blank`, formulario) se cierra apenas aparece, para que un bucle no tumbe el renderer.
+  ctx.on("page", (p) => {
+    if (p !== page) void p.close().catch(() => undefined);
+  });
   const obs = observar(page, diag);
 
   /** Solo con diagnóstico: un evento `inventario` por frame (con tope propio, `INVENTARIO.ms`). Nunca lanza. */
@@ -376,7 +381,7 @@ async function entrar(
     const fin = Date.now() + p.ms;
     let ultima: NombrePantalla | null = null;
     for (;;) {
-      if (page.isClosed() || ctx.browser()?.isConnected() === false) throw new ErrorTransitorioSol("navegador");
+      if (paginaMuerta(page)) throw new ErrorTransitorioSol("navegador");
       const actual = await detectarPantalla(page);
       if (actual !== null && (actual !== excluir || obs.documento !== docExcluido)) return actual;
       ultima = actual;
@@ -428,7 +433,7 @@ async function entrar(
   const menuEstable = async (): Promise<boolean> => {
     const fin = Date.now() + Math.min(MS_MENU_ESTABLE, Math.max(0, restante()));
     for (;;) {
-      if (page.isClosed() || ctx.browser()?.isConnected() === false) throw new ErrorTransitorioSol("navegador");
+      if (paginaMuerta(page)) throw new ErrorTransitorioSol("navegador");
       if ((await detectarPantalla(page)) !== "menu") return false;
       if (Date.now() >= fin) return true;
       await dormir(Math.min(MS_SONDEO, Math.max(0, fin - Date.now())));
@@ -456,7 +461,7 @@ async function entrar(
   const esperarErrorLogin = async (): Promise<boolean> => {
     const fin = Date.now() + Math.min(op.msPorPaso, Math.max(0, restante()));
     for (;;) {
-      if (page.isClosed() || ctx.browser()?.isConnected() === false) throw new ErrorTransitorioSol("navegador");
+      if (paginaMuerta(page)) throw new ErrorTransitorioSol("navegador");
       const actual = await detectarPantalla(page);
       if (actual === "error_login") return true;
       if (actual !== null && actual !== "login") return false;
@@ -542,7 +547,7 @@ async function frameDelBoton(page: Page, pantalla: NombrePantalla): Promise<Fram
 
 /** Intermedia que se ve ahora (o null). Nunca lanza. */
 async function intermediaVisible(page: Page): Promise<NombrePantalla | null> {
-  if (page.isClosed()) return null;
+  if (paginaMuerta(page)) return null;
   const p = await detectarPantalla(page);
   return p !== null && esIntermedia(p) ? p : null;
 }
@@ -552,7 +557,7 @@ async function intermediaVisible(page: Page): Promise<NombrePantalla | null> {
  * enlace que pulsar; lanza si el clic falló.
  */
 async function salir(page: Page, ms: number): Promise<boolean> {
-  if (page.isClosed()) return false;
+  if (paginaMuerta(page)) return false;
   // Un solo plazo para todo «Salir» (clic, pedido, respuesta y vuelta al login): así cabe en el tope de `cerrarInterno`
   // (2·msPorPaso + margen) y nunca se mata un navegador compartido por una salida lenta (T12, O-1).
   const fin = Date.now() + ms;
@@ -578,7 +583,7 @@ async function salir(page: Page, ms: number): Promise<boolean> {
   ]).finally(() => clearTimeout(reloj));
   // ¿Llegó de verdad al login? (T11: en SOL real el clic recarga el menú y luego vuelve al login por OAuth.)
   salidas.set(page, "sin_confirmar");
-  while (Date.now() < fin && !page.isClosed()) {
+  while (Date.now() < fin && !paginaMuerta(page)) {
     if ((await detectarPantalla(page)) === "login") {
       salidas.set(page, "confirmada");
       break;

@@ -149,6 +149,7 @@ Paralelismo: T1 ∥ T3 ∥ T4; T5 ∥ T6; T8 ∥ T7; T9 ∥ T7. T13 (a) puede co
 - **Hecho cuando**: veredicto y observaciones en `spec.md` § «Revisión».
 - **Hecho (T14)**: **aprobada con observaciones** (`spec.md` § «Revisión T14»); suites, typecheck, lint y `db:migrate` ×2 verdes. Defectos para antes de producción: T14-1 (media, «Abrir» en bandejas de más de 500 mensajes da transitorio determinista), T14-2 (media, adjuntos invisibles en SOL real), T14-3/4/5 (bajas). T13 queda `[~]`: (c) y (a) de día favorables; faltan (a) de madrugada y (b) `puerta`, que no bloquean la fusión pero sí `SOL_PUERTA_BUZON`.
 - **Hecho (hallazgos T14)**: T14-1, T14-3, T14-4 y T14-5 corregidos (estado y evidencia en `spec.md` § «Revisión T14»); T14-2 abierto (decisión de adjuntos); T14-6 nuevo (renderer caído por `window.open` en la ventana: falla cerrado, sin fuga; rechazos sin manejar de Playwright; D4b en `skip`). Migración `0101_buzon_sol_motivo_marcado`.
+- **Hecho (T14-6)**: corregido en dos capas (`spec.md` § «Revisión T14»): `sunat-sol` contiene el renderer caído (rechazo inmediato `ErrorTransitorioSol("navegador")`, navegador retirado del pool, `window.open` anulado y popups cerrados al nacer); `apps/worker` registra y sobrevive a `unhandledRejection` (solo evento fijo + clase). D4b activa (×5 verde); `sunat-sol` 531 ×2, `worker` 877; build, typecheck y lint verdes.
 
 ## T15 · Cierre
 - **Contexto**: `tasks.md`, `ESTADO.md`.

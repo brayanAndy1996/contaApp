@@ -629,6 +629,19 @@ function neutralizarDescargas(): void {
   }
 }
 
+/**
+ * 046 T14-6 · Respaldo en el documento: `window.open` no abre nada (devuelve `null`). El flujo nunca usa ventanas nuevas, y
+ * un `window.open` en bucle puede tumbar el renderer. No es una barrera (un documento donde no corrió lo esquiva): los
+ * popups que aparezcan igual se cierran al nacer (`entrar`) y sus pedidos pasan por las mismas guardas.
+ */
+function neutralizarVentanas(): void {
+  try {
+    Object.defineProperty(window, "open", { value: () => null, writable: false, configurable: false });
+  } catch {
+    // Nunca rompe la página.
+  }
+}
+
 /** Cuerpo de un pedido como texto, o null (sin cuerpo o ilegible). */
 function cuerpoDe(r: Request): string | null {
   try {
@@ -672,6 +685,7 @@ export async function instalarGuardas(ctx: BrowserContext, op: OpcionesGuardas):
   }
   await ctx.addInitScript(neutralizarEspeculacion, { tipo: TIPO_SCRIPT_ESPECULACION, inerte: TIPO_SCRIPT_INERTE });
   await ctx.addInitScript(neutralizarDescargas);
+  await ctx.addInitScript(neutralizarVentanas);
   await ctx.route(
     () => true,
     async (route: Route) => {

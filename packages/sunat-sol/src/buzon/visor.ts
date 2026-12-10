@@ -12,6 +12,7 @@ import type { EventoDiagnosticoSol } from "../diagnostico.js";
 import { ErrorPortalSol, ErrorTransitorioSol } from "../errores.js";
 import { autorizarLectura, normalizarRuta, revocarLecturas } from "../guardas.js";
 import { inventarioSeguro } from "../inventario.js";
+import { esErrorDeDestino, paginaMuerta } from "../navegador.js";
 import { botonExacto } from "../pantallas.js";
 import { BANDEJA_INICIAL, BUZON, JSON_VISOR, MENU, MS_SONDEO, PARAMETROS_VISOR, RUTAS_VISOR } from "../selectores.js";
 import { leerListado, type PaginaVisor, type TipoMsj } from "./json.js";
@@ -236,13 +237,13 @@ export class Visor {
   }
 
   private vivo(): void {
-    if (this.page.isClosed() || this.page.context().browser()?.isConnected() === false) throw new ErrorTransitorioSol("navegador");
+    if (paginaMuerta(this.page)) throw new ErrorTransitorioSol("navegador");
   }
 
   /** Error de Playwright → error con `detalle` literal; nunca conserva el original. */
   private traducir(e: unknown): ErrorSunat {
     if (e instanceof ErrorSunat) return e;
-    if (this.page.isClosed() || this.page.context().browser()?.isConnected() === false) return new ErrorTransitorioSol("navegador");
+    if (paginaMuerta(this.page) || esErrorDeDestino(e)) return new ErrorTransitorioSol("navegador");
     if (e instanceof errors.TimeoutError && this.restante() <= 0) return new ErrorTransitorioSol("timeout");
     return new ErrorPortalSol("selector");
   }

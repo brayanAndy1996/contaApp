@@ -29,7 +29,7 @@ import { decidirLeido, type InfoMensaje } from "./buzon/leido.js";
 import { Visor, type Plazo } from "./buzon/visor.js";
 import { crearDiagnostico, nombreClase, type PasoLectura } from "./diagnostico.js";
 import { ErrorConfiguracionSol, ErrorMarcadoSol, ErrorPortalSol, ErrorTransitorioSol } from "./errores.js";
-import { exigirSinDebugPlaywright, type PoolNavegador } from "./navegador.js";
+import { exigirSinDebugPlaywright, vigilarMuerte, type PoolNavegador } from "./navegador.js";
 import { botonExacto, resolverIntermedia } from "./pantallas.js";
 import { abrirSesionSol, validarOpciones, type OpcionesSol, type SesionSol } from "./sesion.js";
 import {
@@ -70,6 +70,12 @@ class Trabajo {
   /** Códigos (canónicos) ya abiertos en esta sesión: una sola lectura por código (P-1). */
   readonly abiertos = new Set<string>();
   cerrado = false;
+  /** (T14-6) El renderer cayó, la página o el contexto se cerraron o el navegador se desconectó: la sesión no sirve más. */
+  muerta = false;
+  /** Se rechaza con `ErrorTransitorioSol("navegador")` cuando la sesión muere (siempre con `catch`: nunca queda huérfana). */
+  readonly caida: Promise<never>;
+  private morir: () => void = () => undefined;
+  private dejarDeVigilar: (() => void) | null = null;
   private cola: Promise<unknown> = Promise.resolve();
   private pendientes = 0;
   private reloj: NodeJS.Timeout | undefined;
@@ -79,7 +85,15 @@ class Trabajo {
     private readonly abrir: () => Promise<SesionSol>,
     private readonly preparar: (s: SesionSol, t: Trabajo, plazo: Plazo) => Promise<Visor>,
     private readonly alInactivo: (t: Trabajo) => void,
-  ) {}
+  ) {
+    this.caida = new Promise<never>((_r, rechazar) => {
+      this.morir = () => {
+        this.muerta = true;
+        rechazar(new ErrorTransitorioSol("navegador"));
+      };
+    });
+    this.caida.catch(() => undefined);
+  }
 
   /** Corre `fn` cuando terminen las llamadas anteriores de esta sesión. */
   encolar<T>(fn: () => Promise<T>): Promise<T> {
@@ -101,7 +115,8 @@ class Trabajo {
     if (this.cerrado) throw new ErrorTransitorioSol("navegador");
     this.sesion ??= this.abrir();
     const s = await this.sesion;
-    if (this.cerrado) throw new ErrorTransitorioSol("navegador");
+    this.dejarDeVigilar ??= vigilarMuerte(s.page, () => this.morir());
+    if (this.cerrado || this.muerta) throw new ErrorTransitorioSol("navegador");
     if (this.visor === null) this.visor = await this.preparar(s, this, plazo);
     else this.visor.fijarPlazo(plazo);
     return this.visor;
@@ -111,6 +126,7 @@ class Trabajo {
   cerrar(): Promise<void> {
     this.cerrado = true;
     clearTimeout(this.reloj);
+    this.dejarDeVigilar?.();
     this.visor?.revocarLecturas();
     return (this.cierre ??= (async () => {
       const s = await this.sesion?.catch(() => null);
@@ -231,17 +247,26 @@ export class PlaywrightSolPortal implements SolPortal {
       try {
         return await Promise.race([
           tarea,
+          // T14-6: si el renderer cae (o la página, el contexto o el navegador mueren), la llamada falla en ese momento.
+          t.caida,
           new Promise<never>((_r, rechazar) => {
             reloj = setTimeout(() => rechazar(new ErrorTransitorioSol("timeout")), this.op.msTotalCaptura);
           }),
         ]);
       } catch (e) {
         const limpio = e instanceof ErrorDatos || (e instanceof ErrorPortalSol && e.detalle === "no_leido");
-        if (!limpio) {
+        if (!limpio || t.muerta) {
           if (this.trabajos.get(cred) === t) this.trabajos.delete(cred);
-          await this.inventariarVisor(t, e);
+          if (!t.muerta) await this.inventariarVisor(t, e);
           await t.cerrar();
         }
+        // Con la sesión muerta, la navegación fallida del visor (`selector`/`pantalla_desconocida` por el renderer caído) es
+        // del navegador; un error con significado propio (marcado, no leído, datos) se conserva.
+        const deNavegacion =
+          !(e instanceof ErrorSunat) ||
+          e instanceof ErrorTransitorioSol ||
+          (e instanceof ErrorPortalSol && ["selector", "pantalla_desconocida"].includes(e.detalle));
+        if (t.muerta && deNavegacion) throw new ErrorTransitorioSol("navegador");
         throw e instanceof ErrorSunat ? e : new ErrorTransitorioSol("navegador");
       } finally {
         clearTimeout(reloj);

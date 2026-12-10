@@ -589,14 +589,15 @@ describe("adv 046 T13 · sin descarga de adjuntos: forzar un bajarArchivo en la 
     expect(s.lecturasDe(Y)).toEqual([]);
   });
 
-  // HALLAZGO T14-6 (robustez, sin fuga observada; queda para decisión). Con el disparador por la red, `window.open` en bucle
+  // HALLAZGO T14-6 (robustez, sin fuga observada; corregido: el script de arranque anula `window.open`, los popups se cierran
+  // al nacer, un renderer caído rechaza la llamada con `ErrorTransitorioSol("navegador")` y retira el navegador del pool
+  // (`buzon-renderer-caido.spec.ts`) y el worker registra y sobrevive a los rechazos sin manejar; antes `skip`). Con el disparador por la red, `window.open` en bucle
   // (abrir y cerrar a los 50 ms) durante la ventana de detalle/gendoc de X hace caer el renderer de la página en ~1 de cada 3
   // corridas (`page.$: Target crashed`): «Abrir» falla cerrado con `ErrorPortalSol("pantalla_desconocida")` tras el detalle y
   // antes del gendoc, y NADA de bajarArchivo (ni lecturas de Y) llega a SUNAT. Pero tras la caída Playwright 1.63 deja
   // rechazos sin manejar (`assert` en `CRSession._onMessage`), que en el worker (sin manejador de `unhandledRejection`)
-  // pueden tumbar el proceso. Es intermitente (no sirve `it.fails`) y sus rechazos ensucian la corrida, por eso queda en
-  // `skip`; mide solo lo que llega a SUNAT, pase lo que pase con la apertura.
-  it.skip("D4b · window.open en bucle hacia bajarArchivo de X e Y durante detalle/gendoc lentos: nada llega (hallazgo T14-6)", async () => {
+  // pueden tumbar el proceso. Mide solo lo que llega a SUNAT, pase lo que pase con la apertura.
+  it("D4b · window.open en bucle hacia bajarArchivo de X e Y durante detalle/gendoc lentos: nada llega (hallazgo T14-6)", async () => {
     const d = disparadorPorRed();
     const golpe = `var B = '/ol-ti-itvisornoti/visor/bajarArchivo';
       var n = 0;
