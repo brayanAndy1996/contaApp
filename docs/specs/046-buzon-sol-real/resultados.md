@@ -120,3 +120,8 @@ del detalle; 0 canarios en la salida, 0 marcados y 0 clics en filas en el falso.
 ### Verificación local (ajuste 4)
 
 `sunat-sol` ×2: 494/497 — en rojo **solo** 3 adversariales que fijan la descarga de adjuntos que 046 ya no hace (`buzon-p1-falso.adv` B2 espera `bajarArchivo: 1`; `buzon-p1-r2.adv` R10 espera tres `archivo:`; `buzon-p1.adv` A7 `archivo` espera un error por la redirección de `bajarArchivo`): no se editan desde backend; el adversario debe adaptarlos. `apps/worker` 873/873 (023/024 sin cambios; prueba nueva de adjuntos `descargable: false` y de `marcado_por_sunat`); build, typecheck y lint de `sunat`, `sunat-sol` y `worker`. Contrato `leer` contra el SOL falso (canarios en RUC, usuario, clave, asuntos, `msjMensaje`, gendoc, `codUsuario` y `nombUsuario`): normal → OK, `detalle=1 contenido=1 archivo=0`, `url_contenido=usable`, `updateLeido=false`; `updateLeido` forzado → `FALLO … marcado_por_sunat` + `ALERTA`, `contenido=0`; `url` de otro origen SUNAT → OK con `contenido=0` y `url_contenido=otro_origen_sunat`. 0 canarios en la salida, 0 marcados, 0 `bajarArchivo`, 0 clics en filas.
+
+## Corridas tras T13-H1/H2 (2026-12-10, con ventana, Edge)
+- `listar`: **OK** (Tests 1 passed). Login, menú y visor funcionan con la CSP `sandbox` sin descargas.
+- `leer`: **OK** (Tests 1 passed). Abortados por la guarda: 9 detalles automáticos del visor (`motivo=lectura`) y 19 `consultarAlertas`. CA-14 (c) favorable.
+- Pendiente: `listar` entre 00:00 y 06:00 y `puerta` (CA-14 b) con autorización escrita del titular.
