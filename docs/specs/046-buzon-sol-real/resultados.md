@@ -124,4 +124,5 @@ del detalle; 0 canarios en la salida, 0 marcados y 0 clics en filas en el falso.
 ## Corridas tras T13-H1/H2 (2026-12-10, con ventana, Edge)
 - `listar`: **OK** (Tests 1 passed). Login, menú y visor funcionan con la CSP `sandbox` sin descargas.
 - `leer`: **OK** (Tests 1 passed). Abortados por la guarda: 9 detalles automáticos del visor (`motivo=lectura`) y 19 `consultarAlertas`. CA-14 (c) favorable.
+- Después de ambas corridas, el usuario confirmó en SOL (sin abrir mensajes) que los contadores siguen en «Buzón Notificaciones (1)» y «Buzón Mensajes (9)».
 - Pendiente: `listar` entre 00:00 y 06:00 y `puerta` (CA-14 b) con autorización escrita del titular.
