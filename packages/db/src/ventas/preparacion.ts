@@ -5,6 +5,7 @@
 // Comparación (D16): fecha, moneda, tipo de cambio, tipo y número de documento y los 8 montos; nunca la razón social.
 // Los campos se llaman como los de `FilaVentaSire`. Montos con 2 decimales (ya los deja `validarFilaVenta`), tipo de
 // cambio con los 3 de NUMERIC(7,3) y cadena vacía si falta, y tipo de documento «0» si falta (es lo que se guarda).
+import type { DatosOficialesDb } from "../datos-oficiales";
 import type { FilaComplementable, ExistenteComplementable } from "../propuestas/complemento";
 import type { ExistenteVenta, MonedaVenta, VentaNueva } from "./tipos";
 
@@ -41,6 +42,11 @@ export interface FilaVentaLegible {
   readonly icbper: string;
   readonly otros: string;
   readonly total: string;
+  /**
+   * Spec 043: datos para SUNAT ya validados por quien lee el archivo (`validarDatosOficiales` de `sire-archivo`). Solo van a `datos`:
+   * la comparación con lo guardado (`campos`, D16) no los mira.
+   */
+  readonly datosOficiales?: DatosOficialesDb;
 }
 
 /** Una fila legible de ventas, con su `clave` (`claveNormalizada`), lista para comparar y guardar. */
@@ -82,6 +88,7 @@ export function prepararFilaVenta(f: FilaVentaLegible, clave: string): FilaCompl
       icbper: f.icbper,
       otros: f.otros,
       total: f.total,
+      ...(f.datosOficiales === undefined || Object.keys(f.datosOficiales).length === 0 ? {} : { datosOficiales: f.datosOficiales }),
     },
   };
 }

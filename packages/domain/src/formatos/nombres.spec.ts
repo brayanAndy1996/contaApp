@@ -3,10 +3,11 @@
 // `nombre()` de algún formato registrado (hoy: CONTAPP-PROVISIONAL-{RUC11}-{AAAAMM}-RCE.{txt|zip});
 // nunca lanza. `formato.nombre({ ruc, periodo })` valida los componentes ANTES de armar el nombre y
 // lanza NombreArchivoInvalidoError (RUC de 11 dígitos ASCII; periodo AAAAMM con mes 01-12).
+import { REGISTRO_PROVISIONAL } from "./registro";
 import { describe, expect, it } from "vitest";
 import { FormatosError, NombreArchivoInvalidoError, seleccionarFormato, validarNombreArchivo } from "../index";
 
-const F = seleccionarFormato("compras", "202610");
+const F = seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL);
 const RUC = "20700000002";
 const OK_TXT = `CONTAPP-PROVISIONAL-${RUC}-202610-RCE.txt`;
 const OK_ZIP = `CONTAPP-PROVISIONAL-${RUC}-202610-RCE.zip`;

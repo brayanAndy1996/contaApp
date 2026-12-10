@@ -95,7 +95,8 @@ function copiaDeNombres(nombres: unknown): NombresEmpaquetado | null {
   const { nombreTxt, nombreZip } = nombres as Record<string, unknown>;
   if (typeof nombreTxt !== "string" || typeof nombreZip !== "string") return null;
   if (!validarNombreArchivo(nombreTxt) || !validarNombreArchivo(nombreZip)) return null;
-  if (!nombreTxt.endsWith(".txt") || nombreZip !== `${nombreTxt.slice(0, -4)}.zip`) return null;
+  // Spec 043: el TXT oficial (`LE…2.TXT`, Anexos 3 y 11) va en mayúsculas; el provisional, en minúsculas. El ZIP es siempre `.zip`.
+  if (!/\.(txt|TXT)$/.test(nombreTxt) || nombreZip !== `${nombreTxt.slice(0, -4)}.zip`) return null;
   return { nombreTxt, nombreZip };
 }
 

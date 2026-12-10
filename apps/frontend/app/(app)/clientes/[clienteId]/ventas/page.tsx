@@ -41,6 +41,7 @@ import {
 import { DescargaVentas } from "../../../../../components/ventas/descarga-ventas";
 import { DiferenciasVentas } from "../../../../../components/ventas/diferencias-ventas";
 import { EstadoPeriodoVentas } from "../../../../../components/ventas/estado-periodo-ventas";
+import { EditarDatosSunatVenta } from "../../../../../components/ventas/editar-datos-sunat-venta";
 import { ExcluirVenta } from "../../../../../components/ventas/excluir-venta";
 import { GrillaVentas } from "../../../../../components/ventas/grilla-ventas";
 import { JustificarSalto } from "../../../../../components/ventas/justificar-salto";
@@ -53,6 +54,7 @@ import {
   tiene,
 } from "../../../../../lib/acceso";
 import { obtenerCliente, type ClienteDto } from "../../../../../lib/clientes";
+import { MENSAJES_DATOS_SUNAT } from "../../../../../lib/datos-sunat";
 import {
   MENSAJES_COMPRAS,
   PERMISO_APROBAR_GENERAR,
@@ -148,6 +150,8 @@ function Ventas() {
     autor: EstadoPeriodoRespuesta["autor"];
   } | null>(null);
   const [exclusion, setExclusion] = useState<AccionExclusion | null>(null);
+  /** «Editar datos para SUNAT» (spec 043, T8b): la venta cuyos datos se editan. */
+  const [edicionDatos, setEdicionDatos] = useState<VentaDto | null>(null);
   /** Ventas con un error `excluible` según el último previo que vio el panel (D12). */
   const [excluibles, setExcluibles] = useState<ReadonlySet<string>>(new Set());
   const [resaltada, setResaltada] = useState<string | null>(null);
@@ -479,6 +483,23 @@ function Ventas() {
     setFormulario(null);
     setConfirmacion(null);
     setExclusion(a);
+  }
+
+  function pedirEdicionDatos(v: VentaDto) {
+    setAviso(null);
+    setErrorAccion(null);
+    setFormulario(null);
+    setConfirmacion(null);
+    setExclusion(null);
+    setEdicionDatos(v);
+  }
+
+  /** Guardados los datos para SUNAT: la fila se refresca con la `VentaDto` de la respuesta y el previo del archivo se vuelve a pedir. */
+  function alEditarDatosGuardados(v: VentaDto) {
+    setEdicionDatos(null);
+    setAviso(MENSAJES_DATOS_SUNAT.guardados);
+    setDatosPagina((p) => (p === null ? p : { ...p, filas: p.filas.map((f) => (f.id === v.id ? v : f)) }));
+    void cargarResumen().catch(() => setErrorGeneral(MENSAJES.errorGeneral));
   }
 
   /** Para el diálogo de excluir del panel: la clave sale de la grilla si la venta está en la página cargada. */
@@ -898,6 +919,7 @@ function Ventas() {
                       })
                   : undefined
               }
+              alEditarDatos={puedeClasificar ? pedirEdicionDatos : undefined}
               alQuitar={
                 puedeClasificar
                   ? (v: VentaDto) =>
@@ -1003,6 +1025,21 @@ function Ventas() {
               alCancelar={() => setExclusion(null)}
             />
           )}
+        </div>
+      )}
+
+      {/* Datos para SUNAT de una venta (043, T8b): diálogo sobre todo lo demás; mismo permiso y estado que el alta manual. */}
+      {puedeClasificar && escribible && edicionDatos !== null && (
+        <div className={`${velo} flex items-center justify-center p-4`}>
+          <EditarDatosSunatVenta
+            key={`d|${edicionDatos.id}`}
+            clienteId={clienteId}
+            periodo={periodo}
+            venta={edicionDatos}
+            alTerminar={alEditarDatosGuardados}
+            alCancelar={() => setEdicionDatos(null)}
+            alFallar={() => recargarTrasExclusion()}
+          />
         </div>
       )}
     </main>

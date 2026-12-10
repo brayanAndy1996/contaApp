@@ -139,5 +139,7 @@ export function aVentaDto(f: VentaFila): VentaDto {
     cuadra: cuadraVenta(f, f.moneda),
     // 012b D12: la exclusión vigente (motivo, quién y cuándo) o null.
     exclusion: f.exclusion === null ? null : { motivo: f.exclusion.motivo, por: f.exclusion.por, en: f.exclusion.en.toISOString() },
+    // Spec 043: datos para SUNAT; la propiedad no existe si la venta no tiene ninguno (el DTO es el de siempre, CA-12).
+    ...(f.datosOficiales === undefined ? {} : { datosOficiales: f.datosOficiales }),
   };
 }

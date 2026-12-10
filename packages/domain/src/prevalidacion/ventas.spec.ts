@@ -5,13 +5,14 @@
 //    DUPLICADO (tipo, serie y número normalizados) y SIN_FILAS. Sin `reglas`: pasarlas lanza. Filas del otro libro lanzan.
 //  - Una fila `excluida` no se prevalida (ni en el TXT) y, si todas lo están, es SIN_FILAS.
 // Las pruebas de compras de 012 no se tocan. Todo lo de ventas falla hoy porque prevalidar solo acepta compras.
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import { EntradaPrevalidacionInvalidaError, prevalidar } from "../index";
 import type { ErrorPrevalidacion, FilaReemplazoVenta, ResultadoPrevalidacion } from "../index";
 import { CABECERA, filaReemplazo } from "../../tests/ayudas/filas-reemplazo";
 import { CABECERA_VENTAS, comoExcluida, filaVenta, filasFixtureVentas, ventaNum } from "../../tests/ayudas/filas-venta";
 
-const prev = (filas: FilaReemplazoVenta[]): ResultadoPrevalidacion => prevalidar(filas, { cabecera: CABECERA_VENTAS });
+const prev = (filas: FilaReemplazoVenta[]): ResultadoPrevalidacion => prevalidar(filas, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA_VENTAS });
 const resumen = (r: ResultadoPrevalidacion) => r.errores.map((e) => [e.filaId, e.codigo, e.campo]);
 const unico = (r: ResultadoPrevalidacion, codigo: string): ErrorPrevalidacion => {
   const l = r.errores.filter((e) => e.codigo === codigo);
@@ -221,8 +222,8 @@ describe("ventas · entrada imposible lanza (no es un dato corregible)", () => {
 
   it("filas de compras con cabecera de ventas lanzan, y filas de ventas con cabecera de compras también", () => {
     expect(prev([filaVenta()]).apto).toBe(true);
-    expect(() => prevalidar([filaReemplazo()] as never, { cabecera: CABECERA_VENTAS })).toThrow(EntradaPrevalidacionInvalidaError);
-    expect(() => prevalidar([filaVenta()] as never, { cabecera: CABECERA })).toThrow(EntradaPrevalidacionInvalidaError);
+    expect(() => prevalidar([filaReemplazo()] as never, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA_VENTAS })).toThrow(EntradaPrevalidacionInvalidaError);
+    expect(() => prevalidar([filaVenta()] as never, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA })).toThrow(EntradaPrevalidacionInvalidaError);
   });
 
   it("un id repetido, un estado `modificada` o un monto en otra moneda que el total lanzan", () => {

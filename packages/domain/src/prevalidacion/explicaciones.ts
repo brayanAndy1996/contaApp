@@ -58,3 +58,28 @@ export const duplicado = (otros: readonly string[], resto: Entero): string =>
   `El comprobante se repite en las filas ${otros.join(", ")}${resto > 0 ? ` y ${resto} más` : ""}`;
 
 export const SIN_FILAS = "No hay filas para generar: la lista está vacía o todas las filas están excluidas";
+
+// ---------------------------------------------------------------- 043: formatos oficiales (R-4)
+export const FALTA_VENCIMIENTO =
+  "El campo fechaVencimiento es obligatorio en este tipo de comprobante (fecha de vencimiento o de pago)";
+
+export const faltaDocModificado = (campo: string): string =>
+  `El campo ${campo} es obligatorio: una nota de crédito o débito debe indicar el documento que modifica`;
+
+export const DAM_ANIO_INVALIDO =
+  "El campo damAnio debe ser el año de la DAM o DSI: mayor que 1981 y no posterior al año del periodo";
+
+export const FALTA_NOMBRE_CLIENTE =
+  "El campo nombreContraparte es obligatorio en este comprobante (facturas y boletas de 700.00 o más)";
+
+/** Fecha de un dato oficial posterior al último día del periodo `limite` (AAAAMM). */
+export const fechaPosteriorEn = (campo: string, limite: string): string =>
+  `El campo ${campo} es posterior al último día del periodo ${limite}`;
+
+/** Fecha de un dato oficial que no es AAAA-MM-DD de calendario (H-043-4). */
+export const fechaInvalidaEn = (campo: string): string =>
+  `El campo ${campo} no es una fecha válida con la forma AAAA-MM-DD`;
+
+/** NC de periodo anterior (R-5) con base o IGV positivo: el descuento del RVIE (campos 16 y 18) es negativo (H-043-8). */
+export const descuentoPositivo = (campo: string): string =>
+  `El campo ${campo} debe ser negativo: una nota de crédito de un periodo anterior descuenta la base y el IGV`;

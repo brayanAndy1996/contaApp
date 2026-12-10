@@ -10,6 +10,28 @@ import type { ContextoReglas, DocProveedor, Hallazgo, IdComprobante, ResumenXml 
 
 export type EstadoFila = "original" | "modificada" | "agregada" | "excluida";
 
+/** Documento que modifica una NC o ND (043): fecha AAAA-MM-DD; `dam` es el código de aduana (solo compras). */
+export interface DocumentoModificado {
+  readonly fecha: string;
+  readonly tipo: string;
+  readonly serie: string;
+  readonly numero: string;
+  readonly dam?: string;
+}
+
+/**
+ * Datos que pide el formato oficial (043, Contratos), opcionales en las dos filas. Fechas AAAA-MM-DD y el
+ * año de la DAM como texto (sin `number`). Un dato vacío («») cuenta como ausente. `car` y `damAnio` solo
+ * se usan en compras; `nombreContraparte`, solo en ventas.
+ */
+export interface DatosOficiales {
+  readonly car?: string;
+  readonly fechaVencimiento?: string;
+  readonly damAnio?: string;
+  readonly modificado?: DocumentoModificado;
+  readonly nombreContraparte?: string;
+}
+
 /** Fila del periodo a generar (D3). La moneda es la de `montos`. */
 export interface FilaReemplazo {
   /** ^[A-Za-z0-9_-]{1,64}$, único en la llamada. */
@@ -25,6 +47,8 @@ export interface FilaReemplazo {
   /** Solo en filas PEN que vienen de un comprobante en USD. */
   readonly origenUsd: { readonly montos: MontosComprobante; readonly tipoCambio: string } | null;
   readonly xml?: ResumenXml;
+  /** Datos del formato oficial (043). */
+  readonly datosOficiales?: DatosOficiales;
 }
 
 export type CodigoError =
@@ -41,7 +65,12 @@ export type CodigoError =
   | "TC_INVALIDO"
   | "CONVERSION_USD"
   | "DUPLICADO"
-  | "SIN_FILAS";
+  | "SIN_FILAS"
+  // 043 (R-4): condicionales de los formatos oficiales.
+  | "FALTA_VENCIMIENTO"
+  | "FALTA_DOC_MODIFICADO"
+  | "DAM_ANIO"
+  | "FALTA_NOMBRE_CLIENTE";
 
 export interface ErrorPrevalidacion {
   readonly filaId: string | null;
@@ -104,6 +133,8 @@ export interface FilaReemplazoVenta {
   readonly montos: Readonly<Record<ColumnaVenta, Money>>;
   /** Obligatorio si la fila es USD; `null` si es PEN. */
   readonly tipoCambio: string | null;
+  /** Datos del formato oficial (043): vencimiento, documento modificado y nombre del cliente. */
+  readonly datosOficiales?: DatosOficiales;
 }
 
 /** Contexto de prevalidar con ventas: sin `reglas` (pasarlas lanza). */

@@ -1,5 +1,6 @@
 // Spec 012 (T9): bordes de generarTxt que no fijan los specs de T4 (TC entero, opciones, campos sin
 // valor conocido y nombres que devuelve el formato). Solo API pública.
+import { REGISTRO_PROVISIONAL } from "./registro";
 import { describe, expect, it } from "vitest";
 import {
   DefinicionFormatoInvalidaError,
@@ -13,14 +14,14 @@ import {
 import type { FormatoTxt } from "../index";
 import { CABECERA, filaReemplazo, latin1, lineasCrlf } from "../../tests/ayudas/filas-reemplazo";
 
-const provisional = seleccionarFormato("compras", "202610");
+const provisional = seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL);
 const registroCon = (cambios: Partial<FormatoTxt>) =>
   RegistroFormatos.desde([{ ...provisional, oficial: true, version: "1", ...cambios }]);
 
 describe("valores de la línea", () => {
   it("un TC sin decimales sale con tres (3 → 3.000)", () => {
     const f = filaReemplazo({ biDg: "1.00", igvDg: "0.18" }, { moneda: "USD", tipoCambio: "3" });
-    expect(latin1(generarTxt([f], CABECERA, { permitirProvisional: true }).bytes)).toContain("|USD|3.000|");
+    expect(latin1(generarTxt([f], CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL }).bytes)).toContain("|USD|3.000|");
   });
 
   it("ordena por el tipo de documento del proveedor a igual comprobante", () => {
@@ -28,7 +29,7 @@ describe("valores de la línea", () => {
       filaReemplazo(undefined, { id: "a", proveedor: { tipo: "7", numero: "20100070970" } }),
       filaReemplazo(undefined, { id: "b", proveedor: { tipo: "6", numero: "20100070970" } }),
     ];
-    const lineas = lineasCrlf(generarTxt(filas, CABECERA, { permitirProvisional: true }).bytes);
+    const lineas = lineasCrlf(generarTxt(filas, CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL }).bytes);
     expect(lineas.map((l) => l.split("|")[5])).toEqual(["6", "7"]);
   });
 
@@ -37,7 +38,7 @@ describe("valores de la línea", () => {
       filaReemplazo(undefined, { id: "a", comprobante: { tipo: "01", serie: "F001", numero: "0010" } }),
       filaReemplazo(undefined, { id: "b", comprobante: { tipo: "01", serie: "F001", numero: "9" } }),
     ];
-    const lineas = lineasCrlf(generarTxt(filas, CABECERA, { permitirProvisional: true }).bytes);
+    const lineas = lineasCrlf(generarTxt(filas, CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL }).bytes);
     expect(lineas.map((l) => l.split("|")[3])).toEqual(["9", "0010"]);
   });
 

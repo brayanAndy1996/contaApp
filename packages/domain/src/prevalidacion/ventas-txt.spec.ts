@@ -5,13 +5,14 @@
 //    va con tipo de documento vacío y documento «-»; nombres CONTAPP-PROVISIONAL-{ruc}-{periodo}-RVIE.{txt,zip}.
 //  - Sin permitirProvisional lanza FormatoProvisionalError; una fila con error, ArchivoNoPrevalidadoError; una excluida
 //    no se prevalida ni sale en el TXT.
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import { ArchivoNoPrevalidadoError, FormatoProvisionalError, generarTxt } from "../index";
 import type { FilaReemplazoVenta } from "../index";
 import { lineasCrlf } from "../../tests/ayudas/filas-reemplazo";
 import { CABECERA_VENTAS, comoExcluida, filaVenta, filasFixtureVentas, ventaNum } from "../../tests/ayudas/filas-venta";
 
-const PROV = { permitirProvisional: true } as const;
+const PROV = { permitirProvisional: true, registro: REGISTRO_PROVISIONAL } as const;
 const gen = (filas: FilaReemplazoVenta[]) => generarTxt(filas, CABECERA_VENTAS, PROV);
 
 describe("generarTxt de ventas · líneas", () => {
@@ -105,7 +106,7 @@ describe("generarTxt de ventas · excluidas y errores (D12)", () => {
 
   it("sin permitirProvisional no se genera ventas (el formato es no oficial)", () => {
     expect(gen([ok]).lineas).toBe(1);
-    expect(() => generarTxt([ok], CABECERA_VENTAS)).toThrow(FormatoProvisionalError);
-    expect(() => generarTxt([ok], CABECERA_VENTAS, { permitirProvisional: false })).toThrow(FormatoProvisionalError);
+    expect(() => generarTxt([ok], CABECERA_VENTAS, { registro: REGISTRO_PROVISIONAL })).toThrow(FormatoProvisionalError);
+    expect(() => generarTxt([ok], CABECERA_VENTAS, { permitirProvisional: false, registro: REGISTRO_PROVISIONAL })).toThrow(FormatoProvisionalError);
   });
 });

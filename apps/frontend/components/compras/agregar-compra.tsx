@@ -20,10 +20,17 @@ import {
   vistaPreviaDesdeXml,
   type VistaPreviaDesdeXml,
 } from "../../lib/lupa-compras";
+import {
+  VALORES_DATOS_VACIOS,
+  armarAlta,
+  type CampoDatos,
+  type ValoresDatosSunat,
+} from "../../lib/datos-sunat";
 import { conMiles, sumar, validarMonto } from "../../lib/montos-compras";
 import { cn } from "../../lib/utils";
 import type { AlAvisar } from "./accion-compras";
 import { AgregarDesdeXml } from "./agregar-desde-xml";
+import { SeccionDatosSunat } from "../datos-sunat/seccion-datos-sunat";
 import { SelectorXml } from "../lupa/selector-xml";
 import { Alert, AlertDescription, Button, Input, Label, Select, anilloFoco, cifra, panelDialogo } from "../ui";
 
@@ -104,6 +111,7 @@ export function AgregarCompra({
   alAvisar?: AlAvisar;
 }) {
   const [v, setV] = useState<Valores>(inicial);
+  const [datos, setDatos] = useState<ValoresDatosSunat>(VALORES_DATOS_VACIOS);
   const [error, setError] = useState<string | null>(null);
   const [duplicada, setDuplicada] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -168,6 +176,10 @@ export function AgregarCompra({
     setV((previos) => ({ ...previos, [campo]: valor }));
     setDuplicada(null);
   };
+  const ponerDato = (campo: CampoDatos, valor: string) => {
+    setDatos((previos) => ({ ...previos, [campo]: valor }));
+    setDuplicada(null);
+  };
 
   // Cada columna se valida con `validarMonto`; el total en vivo solo existe si todas son válidas.
   const revisadas = COLUMNAS_MONTO_COMPRA.map((c) => ({
@@ -195,6 +207,12 @@ export function AgregarCompra({
     }
     const montos: Record<string, string> = {};
     for (const r of revisadas) if (r.resultado.ok) montos[r.columna] = r.resultado.valor;
+    // Spec 043: «Datos para SUNAT» solo con los campos que pide el tipo; los vacíos no viajan.
+    const oficiales = armarAlta("compras", v.tipo, datos);
+    if (!oficiales.ok) {
+      setError(oficiales.mensaje);
+      return;
+    }
     const analisis = agregarCompraSchema.safeParse({
       tipo: v.tipo.trim(),
       serie: v.serie.trim().toUpperCase(),
@@ -208,6 +226,7 @@ export function AgregarCompra({
       moneda: v.moneda,
       ...(v.moneda === "USD" ? { tipoCambio: v.tipoCambio.trim() } : {}),
       montos,
+      ...(oficiales.datos !== undefined ? { datosOficiales: oficiales.datos } : {}),
     });
     if (!analisis.success) {
       const campos = [
@@ -366,6 +385,8 @@ export function AgregarCompra({
           </output>
         </div>
       </div>
+
+      <SeccionDatosSunat libro="compras" tipo={v.tipo} valores={datos} alCambiar={ponerDato} />
 
       {error && (
         <Alert tono="error">

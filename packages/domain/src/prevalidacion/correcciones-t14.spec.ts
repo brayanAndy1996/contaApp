@@ -1,6 +1,7 @@
 // Spec 012 · T14: casos de las rutas nuevas de la corrección de la ronda 1 (D19, D20, H-012-1 a
 // H-012-30). Las variantes adversariales están en ronda1a/ronda1b; aquí, el caso feliz y el de
 // error de cada comportamiento nuevo. Solo API pública.
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import {
   EntradaPrevalidacionInvalidaError,
@@ -14,9 +15,9 @@ import type { CampoTxt, FilaReemplazo } from "../index";
 import { CABECERA, ctxBase, filaReemplazo } from "../../tests/ayudas/filas-reemplazo";
 
 const prev = (filas: readonly FilaReemplazo[], extra: Record<string, unknown> = {}) =>
-  prevalidar(filas, { cabecera: CABECERA, ...extra } as Parameters<typeof prevalidar>[1]);
+  prevalidar(filas, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA, ...extra } as Parameters<typeof prevalidar>[1]);
 
-const PROVISIONAL = seleccionarFormato("compras", "202610");
+const PROVISIONAL = seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL);
 
 /** Registro «oficial» derivado del provisional con un campo cambiado. */
 function registroCon(cambiar: (c: CampoTxt) => CampoTxt): RegistroFormatos {
@@ -141,7 +142,7 @@ describe("IGV sin base o de signo contrario (H-012-1, D18)", () => {
   });
 
   it("el TXT de una fila válida no cambia por validar los campos no textuales", () => {
-    const r = generarTxt([filaReemplazo()], CABECERA, { permitirProvisional: true });
+    const r = generarTxt([filaReemplazo()], CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL });
     expect(r.lineas).toBe(1);
   });
 });

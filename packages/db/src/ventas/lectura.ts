@@ -1,5 +1,6 @@
 // Lectura de ventas (spec 013, D10, D16). SQL estático y parametrizado dentro de withTenant: filtros, orden y
 // paginación en el servidor; los montos del rango se comparan como NUMERIC en SQL, nunca como `number`.
+import { COLUMNAS_DATOS_VENTA, datosDeFilaVenta } from "../datos-oficiales";
 import { consultar, VentasRepoError, type Fila, type TxConsulta } from "./errores";
 import type {
   ExistenteVenta,
@@ -15,7 +16,8 @@ export const TOPE_TODAS = 5000;
 export const COLUMNAS_VENTA = `id, cliente_id, periodo, propuesta_id, origen, clave, tipo, serie, numero, numero_n,
   to_char(fecha, 'YYYY-MM-DD') as fecha, tipo_doc_contraparte, doc_contraparte, moneda, tipo_cambio::text as tipo_cambio,
   base_gravada::text as base_gravada, igv::text as igv, exonerada::text as exonerada, inafecta::text as inafecta,
-  isc::text as isc, icbper::text as icbper, otros::text as otros, total::text as total, creada_por, creada_en`;
+  isc::text as isc, icbper::text as icbper, otros::text as otros, total::text as total, creada_por, creada_en,
+  ${COLUMNAS_DATOS_VENTA}`;
 
 // Orden de la grilla (D10): tipo, serie, número numérico y, al final de la serie, los no evaluables por su texto.
 const ORDEN = `order by tipo, serie, numero_n nulls last, numero, id`;
@@ -46,6 +48,7 @@ export const aVenta = (f: Fila): VentaFila => ({
   total: f.total,
   creadaPor: f.creada_por,
   creadaEn: f.creada_en,
+  ...datosDeFilaVenta(f),
   // Las columnas `exclusion_*` solo vienen en las lecturas que unen la exclusión vigente (no en el RETURNING de las escrituras).
   exclusion:
     f.exclusion_motivo == null

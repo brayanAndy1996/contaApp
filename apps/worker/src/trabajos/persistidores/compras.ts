@@ -8,6 +8,7 @@
 import {
   insertarCompras,
   leerEstadoPeriodo,
+  completarDatosCompras,
   leerExistentesCompras,
   leerProveedoresConocidos,
   leerReglasMotor,
@@ -72,6 +73,9 @@ function prepararFila(cruda: unknown): FilaPreparada<CompraNueva> {
       moneda: f.moneda,
       tipoCambio: tc,
       montos,
+      // Spec 043: CAR, vencimiento, DAM y documento modificado (ya validados) van solo a `datos`: `campos` (la comparación con lo
+      // guardado, D-18) no los mira, así que descargar de nuevo la misma propuesta no genera «distintas».
+      ...(f.datosOficiales === undefined ? {} : { datosOficiales: f.datosOficiales }),
     },
   };
 }
@@ -89,6 +93,14 @@ export const persistidorCompras: PersistidorLibro<CompraNueva> = {
     });
     if (estado.estado === "generado") throw new ErrorDatos();
     return leerExistentesCompras(tx, ctx.clienteId, ctx.periodo);
+  },
+
+  async completar(tx, ctx, iguales) {
+    await completarDatosCompras(
+      tx,
+      ctx,
+      iguales.map((f) => ({ clave: f.clave, ...(f.datos.datosOficiales === undefined ? {} : { datosOficiales: f.datos.datosOficiales }) })),
+    );
   },
 
   async insertar(tx, ctx, propuestaId, nuevas) {

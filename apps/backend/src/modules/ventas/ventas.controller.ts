@@ -179,6 +179,24 @@ export class VentasController {
     return this.servicio.revertir(sesion, ...accesoDe(req), clienteId, periodo, justificacionId);
   }
 
+  /**
+   * Spec 043 (R-8): 200 `VentaDto` con los «Datos para SUNAT» editados (nombre del cliente, vencimiento, documento modificado; mezcla
+   * por dato, `null` borra). Mismo permiso y alcance que el alta; los montos no se editan.
+   */
+  @Permiso("sire.clasificar")
+  @Post(":ventaId/datos-sunat")
+  @HttpCode(200)
+  editarDatosSunat(
+    @Sesion() sesion: SesionResuelta,
+    @Req() req: PeticionAcceso,
+    @Param("clienteId") clienteId: string,
+    @Param("periodo") periodo: string,
+    @Param("ventaId") ventaId: string,
+    @Body() cuerpo: unknown,
+  ): Promise<VentaDto> {
+    return this.servicio.editarDatosSunat(sesion, ...accesoDe(req), clienteId, periodo, ventaId, cuerpo);
+  }
+
   /** 204: solo una venta `manual`; la del SIRE es inmutable (409). */
   @Permiso("sire.clasificar")
   @Delete(":ventaId")

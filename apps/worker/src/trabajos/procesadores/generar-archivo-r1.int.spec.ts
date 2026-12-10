@@ -12,6 +12,7 @@ import {
   ventaFactura,
   versionesDe,
   type ParametrosGenerar,
+  REGISTRO_PROVISIONAL,
 } from "../../../test/archivos.js";
 import { limpiarCompras, RUC_FIXTURE } from "../../../test/compras.js";
 import { arrancar007b, esperarTerminal } from "../../../test/procesadores-007b.js";
@@ -126,7 +127,7 @@ describe("H-012b-2 · el desborde del impacto en IGV es un error de datos en el 
     const m = await mundoDesbordado();
     const almacen = new AlmacenEspia();
     const id = await encolarGenerar(admin, backend, redis, prefijo, m, PARAMETROS);
-    const proceso = generarArchivo({ db: dbWorker, storage: almacen });
+    const proceso = generarArchivo({ db: dbWorker, storage: almacen, registro: REGISTRO_PROVISIONAL });
 
     const error = await proceso(ctxDe(m, id, PARAMETROS)).then(
       () => undefined,

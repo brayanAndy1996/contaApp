@@ -41,7 +41,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 029-cuenta-segura | A | hecha | — | Rama spec/029-cuenta-segura sin mergear (desde main). Migraciones 0078–0081 (siguiente libre: 0082). 2 riesgos bajos aceptados. Detalle: `029-*/cierre.md` |
 | 030-roles-personalizados | A | hecha | — | Rama sin mergear (sobre 029). Migraciones 0082–0087 (siguiente libre: 0088). Ronda 1: 2 altos, 3 medios, 4 bajos; ronda 2: 1 alto, 1 medio, 1 bajo; todos resueltos. Detalle: `030-*/cierre.md` |
 | 031-auditoria-consulta | B | hecha | — | Mergeada en `main` (4bb0a50, PR #7). CI verde con la suite completa. Migración 0088 (siguiente libre: 0089). Detalle: `031-*/cierre.md` |
-| 032-envio-sire-ticket | A | bloqueada | — | RF-104 · HU-27. Aprobada 2026-11-24 (P-1 a P-10 con la recomendación). Bloqueada hasta la spec del formato oficial de importación (P-1). Depende de 041, ya verificada (2026-11-28). |
+| 032-envio-sire-ticket | A | aprobada | — | RF-104 · HU-27. Aprobada 2026-11-24 (P-1 a P-10 con la recomendación). Desbloqueada 2026-12-07: P-1 resuelta por la 043 (nombre `LE{RUC}{AAAAMM}00{080400\|140400}02{O}{I}{M}2`, formatos validados con el PVSIRE). P-2 y el codLibro de la subida TUS (080000/140000) se confirman en el piloto. Rama desde `main` tras mergear la 043. Depende de 041, ya verificada (2026-11-28). |
 | 033-catalogo-global-icb | A | hecha | — | Mergeada en `main` junto con 035 y 036 (PR único). Migraciones 0090–0093. 2 rondas ADV; H-1, H-7, H-9 aceptados. Detalle: `033-*/cierre.md` |
 | 034-lupa-ventas | C | hecha | — | Mergeada en `main` (24e62ba, PR #10). Sin migraciones (siguiente libre: 0089). CI verde con E2E (cobertura packages/* con 1 re-run por ruido de runner). Detalle: `034-*/cierre.md` |
 | 035-cruce-emitidos-sol | B | hecha | — | Mergeada en `main` junto con 033 y 036 (PR único). Migración 0089 (siguiente libre: 0095). E2E validado en el CI del PR. Detalle: `035-*/cierre.md` |
@@ -54,6 +54,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 042-acelerar-desarrollo | D | hecha | — | Merge b3255e5 (PR #2). CI completo 2 h 46 min → 27–31 min; nivel 1 en spec/* 6–7 min; cobertura única por app; ESTADO liviano. Detalle: `042-acelerar-desarrollo/cierre.md` |
 | 045-sol-base | A | hecha | — | SOL base + SolAuth real. Cerrada 2026-12-08: CA-1 a CA-10 (contrato real favorable, `resultados.md`), revisión T12 aprobada con observaciones (deuda para 046 en `spec.md`). P-7: navegador con ventana (SOL corta el headless). Cierre: `cierre.md` |
 | 046-buzon-sol-real | A | pendiente | — | Buzón SOL real (`listarMensajes`, `obtenerMensaje`). Ventana 00:00–06:00 configurable (2026-12-05). Modo híbrido JSON y puerta de producción con un no leído real (2026-12-06). Depende de 045 (hecha); hereda su deuda O-2 a O-7 |
+| 043-formatos-importacion-sire | A | hecha | — | Rama `spec/043-formatos-importacion-sire` sin mergear. Desbloquea 032 (P-1). RCE/RVIE oficiales, validados en el PVSIRE. Migraciones 0100–0101 (siguiente libre: 0102). Detalle: `043-*/cierre.md` |
 | 044-importar-archivo-sire | A | hecha | — | Mergeada en `main` (6586a1e, PR #15). Paquete `sire-archivo`; importar TXT/ZIP real en ventas y compras. Migraciones 0098–0099 (siguiente libre: 0100). Detalle: `044-*/cierre.md` |
 
 ## Hallazgos adversariales abiertos
@@ -165,3 +166,6 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [035] El mock de SOL repite la clave normalizada B001-291/B001-00000291: la lista del cruce puede mostrar una fila duplicada → `035-*/cierre.md`
 - [033] El historial del catálogo muestra claves crudas en snake_case (`razon_social`) → `033-*/cierre.md`
 - [037] Rendimiento: `gnd_ciiu_guardar` busca en `compra.doc_numero` (sin índice) cuando el estudio tiene eliminaciones y el RUC no está en caché. Proponer índice `compra(tenant_id, doc_numero)` si hace falta; no urgente. → `037-*/cierre.md`
+- [043/5.37] Excluidos del RCE (5.37): encabezado de 80 columnas y filas de 41 celdas; una spec que los use debe aceptar filas cortas y fijar plazo máximo. → `043-*/cierre.md`
+- [043/export] Una columna opcional renombrada queda vacía en silencio (aceptado 2026-12-07): candidata a aviso de «columna opcional ausente». → `043-*/cierre.md`
+- [043/oficial] Sin confirmar en el PVSIRE: puntos [B] 6 (boleta USD sin cliente) y 9 (valores reales del export, con la prueba de contrato de 041). → `043-*/cierre.md`

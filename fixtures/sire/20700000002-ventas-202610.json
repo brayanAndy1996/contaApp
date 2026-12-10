@@ -49,7 +49,10 @@
       "isc": "0.00",
       "icbper": "0.00",
       "otros": "0.00",
-      "total": "236.00"
+      "total": "236.00",
+      "datosOficiales": {
+        "nombreContraparte": "PRUEBA PROVEEDOR ISC S.A.C."
+      }
     },
     {
       "tipo": "01",
@@ -66,7 +69,10 @@
       "isc": "0.00",
       "icbper": "0.00",
       "otros": "0.00",
-      "total": "354.00"
+      "total": "354.00",
+      "datosOficiales": {
+        "nombreContraparte": "PRUEBA PROVEEDOR MIXTO S.A.C."
+      }
     },
     {
       "tipo": "01",
@@ -83,7 +89,10 @@
       "isc": "0.00",
       "icbper": "0.00",
       "otros": "0.00",
-      "total": "150.00"
+      "total": "150.00",
+      "datosOficiales": {
+        "nombreContraparte": "PRUEBA PROVEEDOR BOLSAS S.A.C."
+      }
     },
     {
       "tipo": "07",
@@ -100,7 +109,16 @@
       "isc": "0.00",
       "icbper": "0.00",
       "otros": "0.00",
-      "total": "-59.00"
+      "total": "-59.00",
+      "datosOficiales": {
+        "nombreContraparte": "PRUEBA PROVEEDOR ISC S.A.C.",
+        "modificado": {
+          "fecha": "2026-10-01",
+          "tipo": "01",
+          "serie": "F001",
+          "numero": "10"
+        }
+      }
     },
     {
       "tipo": "01",
@@ -118,7 +136,10 @@
       "isc": "0.00",
       "icbper": "0.00",
       "otros": "0.00",
-      "total": "236.00"
+      "total": "236.00",
+      "datosOficiales": {
+        "nombreContraparte": "PRUEBA PROVEEDOR USD S.A.C."
+      }
     },
     {
       "tipo": "01",
@@ -135,7 +156,10 @@
       "isc": "0.00",
       "icbper": "0.00",
       "otros": "0.00",
-      "total": "118.00"
+      "total": "118.00",
+      "datosOficiales": {
+        "nombreContraparte": "PRUEBA PROVEEDOR CALZADO S.A.C."
+      }
     },
     {
       "tipo": "03",

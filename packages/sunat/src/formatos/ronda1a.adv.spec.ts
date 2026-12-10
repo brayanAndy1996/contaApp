@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { MontosComprobante, generarTxt } from "@contapp/domain";
+import { MontosComprobante, REGISTRO_PROVISIONAL, generarTxt } from "@contapp/domain";
 import type { CabeceraTxt, FilaReemplazo } from "@contapp/domain";
 import { EmpaquetadoInvalidoError, empaquetar } from "./index.js";
 
@@ -54,7 +54,7 @@ describe("R1a · empaquetar", () => {
 
   it("de punta a punta: 1.000 filas (USD, ñ, excluidas) → ZIP; cualquier permutación da el mismo ZIP y hashes", () => {
     const filas = Array.from({ length: 1000 }, (_, i) => fila(i + 1, i % 2 === 0));
-    const g = generarTxt(filas, CABECERA, { permitirProvisional: true });
+    const g = generarTxt(filas, CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL });
     expect(g.lineas).toBe(1000 - Math.floor(1000 / 7));
     const a = empaquetar(g.bytes, { nombreTxt: g.nombreTxt, nombreZip: g.nombreZip }, FECHA);
     const entradas = unzipSync(a.zip);
@@ -63,7 +63,7 @@ describe("R1a · empaquetar", () => {
     expect(a.sha256Txt).toBe(sha256(g.bytes));
     expect(a.sha256Zip).toBe(sha256(a.zip));
     for (const s of [3, 11, 2026]) {
-      const g2 = generarTxt(barajar(filas, s), CABECERA, { permitirProvisional: true });
+      const g2 = generarTxt(barajar(filas, s), CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL });
       const b = empaquetar(g2.bytes, { nombreTxt: g2.nombreTxt, nombreZip: g2.nombreZip }, FECHA);
       expect(b.sha256Zip, `semilla ${s}`).toBe(a.sha256Zip);
       expect(b.sha256Txt).toBe(a.sha256Txt);

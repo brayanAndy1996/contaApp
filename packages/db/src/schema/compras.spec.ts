@@ -175,6 +175,15 @@ describe("esquema 014: compra_version", () => {
         "operacion_id",
         "usuario_id",
         "creada_en",
+        // Spec 043 (0100): datos del formato oficial.
+        "car",
+        "fecha_vencimiento",
+        "dam_anio",
+        "mod_fecha",
+        "mod_tipo",
+        "mod_serie",
+        "mod_numero",
+        "mod_dam",
       ].sort(),
     );
     expect(c.columns.filter((x) => /_at$/.test(x.name))).toEqual([]);
@@ -188,7 +197,22 @@ describe("esquema 014: compra_version", () => {
   });
 
   it("solo motivo, operacion_id y usuario_id son opcionales; motivo es varchar(200); n integer", () => {
-    expect(opcionales(c)).toEqual(["motivo", "operacion_id", "usuario_id"]);
+    // Spec 043: los 8 datos del formato oficial también son opcionales (NULL = la versión no los trae).
+    expect(opcionales(c)).toEqual(
+      [
+        "car",
+        "dam_anio",
+        "fecha_vencimiento",
+        "mod_dam",
+        "mod_fecha",
+        "mod_numero",
+        "mod_serie",
+        "mod_tipo",
+        "motivo",
+        "operacion_id",
+        "usuario_id",
+      ].sort(),
+    );
     expect(col("motivo").getSQLType()).toBe("varchar(200)");
     expect(col("n").getSQLType()).toBe("integer");
   });

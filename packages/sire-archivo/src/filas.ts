@@ -1,6 +1,20 @@
 /** Filas de la propuesta del SIRE que produce el lector del archivo (movidas de `sunat/src/puertos.ts`, 044 T1). */
 
 /**
+ * Datos para SUNAT que trae una fila de la propuesta (spec 043, CA-7; mismo tipo que `DatosOficiales` del dominio). Fechas
+ * AAAA-MM-DD y el año de la DAM como TEXTO (nunca `number`). Solo existe si la fila trae alguno (nunca `{}`). En compras: CAR,
+ * vencimiento o pago, año de la DAM y documento modificado (con `dam`); en ventas: vencimiento, documento modificado (sin `dam`) y
+ * nombre del cliente. Un dato que falta del documento modificado queda en «».
+ */
+export type DatosOficialesSire = {
+  car?: string;
+  fechaVencimiento?: string;
+  damAnio?: string;
+  modificado?: { fecha: string; tipo: string; serie: string; numero: string; dam?: string };
+  nombreContraparte?: string;
+};
+
+/**
  * Fila de la propuesta del SIRE. Montos como cadenas decimales. En ventas solo se usan `biDg`, `igvDg`,
  * `noGravado`, `isc`, `icbper`, `otros` y `total`.
  */
@@ -28,6 +42,8 @@ export interface FilaPropuestaSire {
   icbper: string;
   otros: string;
   total: string;
+  /** Spec 043: CAR, vencimiento, DAM y documento modificado cuando el export los trae. */
+  datosOficiales?: DatosOficialesSire;
 }
 
 /**
@@ -54,4 +70,6 @@ export interface FilaVentaSire {
   icbper: string;
   otros: string;
   total: string;
+  /** Spec 043: nombre del cliente, vencimiento y documento modificado cuando el export los trae. */
+  datosOficiales?: DatosOficialesSire;
 }

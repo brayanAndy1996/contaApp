@@ -156,7 +156,8 @@ test("excluir la venta descuadrada con motivo deja generar las ventas sin ella",
   await panel.getByRole("button", { name: "Descargar la versión 1" }).click();
   const ruta = testInfo.outputPath("ventas.zip");
   await (await descarga).saveAs(ruta);
-  const txt = execFileSync("unzip", ["-p", ruta, "*.txt"]).toString("utf8");
+  // 043 CA-12 (c): el TXT oficial se llama `LE….TXT` (en mayúsculas).
+  const txt = execFileSync("unzip", ["-p", ruta, "*.TXT"]).toString("utf8");
   const lineas = txt.split(/\r?\n/).filter((l) => l !== "");
   expect(lineas).toHaveLength(2);
   expect(txt).toContain("290");

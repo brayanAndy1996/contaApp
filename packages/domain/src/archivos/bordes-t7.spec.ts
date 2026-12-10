@@ -1,5 +1,6 @@
 // Spec 012b (T7, backend): bordes de forma de archivos/ y de erroresDeFilaVenta que las pruebas de T1 no
 // recorren (cobertura ≥ 90 % por archivo). Un caso feliz y uno de error por cada comportamiento.
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import { EntradaPrevalidacionInvalidaError, canonHuella, erroresDeFilaVenta, prepararArchivo } from "../index";
 import type { EntradaCanonHuella } from "../index";
@@ -10,8 +11,8 @@ const FORMATO = { id: "RCE-REEMPLAZO", version: "0-provisional", oficial: false 
 
 describe("erroresDeFilaVenta · cabecera", () => {
   it("con la cabecera de ventas responde; con la de compras lanza", () => {
-    expect(erroresDeFilaVenta(CABECERA_VENTAS, filaVenta())).toEqual([]);
-    expect(() => erroresDeFilaVenta(CABECERA, filaVenta())).toThrow(EntradaPrevalidacionInvalidaError);
+    expect(erroresDeFilaVenta(CABECERA_VENTAS, filaVenta(), REGISTRO_PROVISIONAL)).toEqual([]);
+    expect(() => erroresDeFilaVenta(CABECERA, filaVenta(), REGISTRO_PROVISIONAL)).toThrow(EntradaPrevalidacionInvalidaError);
   });
 });
 
@@ -44,6 +45,7 @@ describe("canonHuella · formato y origenUsd", () => {
 describe("prepararArchivo · forma de la entrada", () => {
   const ventas = (saltos: unknown) =>
     prepararArchivo({
+      registro: REGISTRO_PROVISIONAL,
       libro: "ventas",
       cabecera: CABECERA_VENTAS,
       original: [ventaNum("03", "B001", "1"), ventaNum("03", "B001", "3")],
@@ -55,6 +57,7 @@ describe("prepararArchivo · forma de la entrada", () => {
   it("un salto justificado sin comentario también quita el aviso; un rango sin justificar lo nombra entero", () => {
     expect(ventas([{ tipo: "03", serie: "B001", desde: 2, hasta: 2 }]).avisos).toEqual([]);
     const rango = prepararArchivo({
+      registro: REGISTRO_PROVISIONAL,
       libro: "ventas",
       cabecera: CABECERA_VENTAS,
       original: [ventaNum("03", "B001", "1"), ventaNum("03", "B001", "5")],
@@ -73,7 +76,7 @@ describe("prepararArchivo · forma de la entrada", () => {
 
   it("compras con `reglas: null` o con `saltos`, o sin `permitirProvisional` booleano, lanzan", () => {
     const sj = filaSanJuan();
-    const base = { libro: "compras", cabecera: CABECERA, original: [sj], vigente: [sj], permitirProvisional: true } as const;
+    const base = { registro: REGISTRO_PROVISIONAL, libro: "compras", cabecera: CABECERA, original: [sj], vigente: [sj], permitirProvisional: true } as const;
     expect(prepararArchivo(base).generable).toBe(true);
     expect(() => prepararArchivo({ ...base, reglas: null } as never)).toThrow(EntradaPrevalidacionInvalidaError);
     expect(() => prepararArchivo({ ...base, saltos: [] } as never)).toThrow(EntradaPrevalidacionInvalidaError);

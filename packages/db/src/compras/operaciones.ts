@@ -5,6 +5,7 @@
 //
 // ORDEN DE BLOQUEO (el mismo en todas, para no dar interbloqueos): [advisory y `compra_periodo`: los toma quien llama] ->
 // `compra_operacion` (las `deshecha` del usuario, o la operación que se deshace) -> `compra` por id ascendente.
+import { COLUMNAS_DATOS_COMPRA, datosDeFilaCompra } from "../datos-oficiales";
 import {
   consultar,
   ComprasReglaError,
@@ -247,7 +248,7 @@ const SQL_ULTIMA_DESHECHA = `select id from compra_operacion
 const COLUMNAS_VERSION = `v.compra_id, v.n, v.excluida, v.motivo, v.clasificada, v.bi_dg::text as bi_dg,
   v.igv_dg::text as igv_dg, v.bi_dgng::text as bi_dgng, v.igv_dgng::text as igv_dgng, v.bi_dng::text as bi_dng,
   v.igv_dng::text as igv_dng, v.no_gravado::text as no_gravado, v.isc::text as isc, v.icbper::text as icbper,
-  v.otros_tributos::text as otros_tributos, v.total::text as total`;
+  v.otros_tributos::text as otros_tributos, v.total::text as total, ${COLUMNAS_DATOS_COMPRA}`;
 
 // Lo que escribió la operación y la versión inmediatamente anterior de cada fila (la que existía antes de ella).
 const SQL_VERSIONES_DE_OPERACION = `select ${COLUMNAS_VERSION} from compra_version v where v.operacion_id = $1 order by v.compra_id`;
@@ -266,6 +267,8 @@ const aDatos = (f: Fila): DatosVersion => ({
   excluida: f.excluida,
   motivo: f.motivo,
   clasificada: f.clasificada,
+  // Spec 043: deshacer y rehacer devuelven también los datos para SUNAT de esa versión (y los comparan por valor).
+  ...datosDeFilaCompra(f),
 });
 
 type Sentido = "deshacer" | "rehacer";

@@ -11,6 +11,7 @@ import {
   previoDe,
   versionesDe,
   type ParametrosGenerar,
+  REGISTRO_PROVISIONAL,
 } from "../../../test/archivos.js";
 import {
   RUC_AMBOS,
@@ -362,7 +363,7 @@ describe("CA-3 · el previo del archivo (`archivo.generar`) lee las marcas", () 
     expect(previo.resultado.apto, "el periodo sembrado debe ser apto").toBe(true);
     const p: ParametrosGenerar = { periodo: PERIODO, libro: "compras", estadoVisto: "abierto", huella: previo.huella };
     const id = await encolarGenerar(admin, backend, redis, prefijo, m, p);
-    const proc = generarArchivo({ db: dbWorker, storage: almacen, ...(logger === undefined ? {} : { logger: logger as never }) });
+    const proc = generarArchivo({ db: dbWorker, storage: almacen, registro: REGISTRO_PROVISIONAL, ...(logger === undefined ? {} : { logger: logger as never }) });
     const resultado = (await proc(ctxDe(m, id, p))) as ResultadoGenerarArchivo;
     const [v] = await versionesDe(admin, m.c.id);
     return { resultado, v: v! };
@@ -475,7 +476,7 @@ describe("D-8 · CA-8: ni logs ni `resultado` llevan el RUC del catálogo, la ra
     const previo = await previoDe(admin, m, "compras");
     const p: ParametrosGenerar = { periodo: PERIODO, libro: "compras", estadoVisto: "abierto", huella: previo.huella };
     const idArchivo = await encolarGenerar(admin, backend, redis, prefijo, m, p);
-    const archivo = (await generarArchivo({ db: dbWorker, storage: new AlmacenEspia(), logger: logger as never })(
+    const archivo = (await generarArchivo({ db: dbWorker, storage: new AlmacenEspia(), registro: REGISTRO_PROVISIONAL, logger: logger as never })(
       ctxDe(m, idArchivo, p),
     )) as ResultadoGenerarArchivo;
 
