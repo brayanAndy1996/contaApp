@@ -47,7 +47,11 @@ export const CATEGORIAS_BUZON_BD = [
   "otro",
 ] as const;
 export const MOTIVOS_CRITICO_BUZON_BD = ["codigo", "asunto", "duda"] as const;
-export const MOTIVOS_OMITIDO_BUZON_BD = ["mime", "tamano", "tope_mensaje"] as const;
+/**
+ * Motivos de `buzon_adjunto.omitido`. `no_descargable` (0102, spec 046 T14-2): el portal real solo da nombre y tamaño declarado;
+ * ContApp no lo descarga nunca (se abre en SOL). Es el único omitido que puede llevar `tamano` (el declarado, en bytes).
+ */
+export const MOTIVOS_OMITIDO_BUZON_BD = ["mime", "tamano", "tope_mensaje", "no_descargable"] as const;
 
 const lista = (valores: readonly string[]) => sql.raw(valores.map((v) => `'${v}'`).join(", "));
 
@@ -191,7 +195,7 @@ export const buzonAdjunto = pgTable(
     check("buzon_adjunto_omitido_valido", sql`${t.omitido} IN (${lista(MOTIVOS_OMITIDO_BUZON_BD)})`),
     check(
       "buzon_adjunto_guardado_u_omitido",
-      sql`(${t.omitido} IS NULL AND ${t.ruta} IS NOT NULL AND ${t.mime} IS NOT NULL AND ${t.tamano} IS NOT NULL AND ${t.sha256} IS NOT NULL) OR (${t.omitido} IS NOT NULL AND ${t.ruta} IS NULL AND ${t.mime} IS NULL AND ${t.tamano} IS NULL AND ${t.sha256} IS NULL)`,
+      sql`(${t.omitido} IS NULL AND ${t.ruta} IS NOT NULL AND ${t.mime} IS NOT NULL AND ${t.tamano} IS NOT NULL AND ${t.sha256} IS NOT NULL) OR (${t.omitido} = 'no_descargable' AND ${t.ruta} IS NULL AND ${t.mime} IS NULL AND ${t.sha256} IS NULL) OR (${t.omitido} IS NOT NULL AND ${t.omitido} <> 'no_descargable' AND ${t.ruta} IS NULL AND ${t.mime} IS NULL AND ${t.tamano} IS NULL AND ${t.sha256} IS NULL)`,
     ),
     check("buzon_adjunto_tamano_no_negativo", sql`${t.tamano} >= 0`),
     check("buzon_adjunto_sha256_largo", sql`octet_length(${t.sha256}) = 32`),

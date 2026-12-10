@@ -125,6 +125,9 @@ export function ListaMensajes({
                   >
                     {m.asunto}
                   </Link>
+                  {m.adjuntosDeclarados > 0 && (
+                    <span className="ml-2 whitespace-nowrap text-tinta-suave">{M.conteoAdjuntos(m.adjuntosDeclarados)}</span>
+                  )}
                 </TableCell>
                 <TableCell data-etiqueta={M.columnas.numeroDocumento} className={cn(CELDA, "break-all md:whitespace-nowrap")}>
                   {m.numeroDocumento ?? M.sinNumeroDocumento}

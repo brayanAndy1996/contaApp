@@ -475,6 +475,7 @@ describe("detalle: contenido en texto plano y adjuntos", () => {
     const por = new Map((r.body.adjuntos as any[]).map((a) => [a.id, a]));
     expect(por.size).toBe(2);
     expect(Object.keys(por.get(ok.id)).sort()).toEqual([
+      "descargable", // 046 T14-2
       "id",
       "mime",
       "nombre",
@@ -487,11 +488,13 @@ describe("detalle: contenido en texto plano y adjuntos", () => {
       mime: "application/pdf",
       tamano: bytes.length,
       omitido: null,
+      descargable: true,
     });
     expect(por.get(omitido.id)).toMatchObject({
       id: omitido.id,
       nombre: "grande.zip",
       omitido: "tamano",
+      descargable: false,
     });
     for (const interno of [E.tenantId, c.id, "buzon/", ok.sha256!])
       expect(r.text).not.toContain(interno);

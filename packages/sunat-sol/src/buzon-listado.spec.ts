@@ -59,6 +59,7 @@ describe("listado de una página (CA-2)", () => {
         codigoTipo: null, // P-4: sin mapear los códigos reales
         leidoEnSunat: e.leido,
         adjuntos: [], // el listado no trae los nombres: vienen con el detalle (P-1), que no se pide
+        adjuntosDeclarados: e.adjuntos.length, // T14-2: `cantidadArchAdj`, sin nombres
       });
       expect(m.fecha).toMatch(ISO_CON_ZONA);
       expect(m.fecha.endsWith("-05:00")).toBe(true);

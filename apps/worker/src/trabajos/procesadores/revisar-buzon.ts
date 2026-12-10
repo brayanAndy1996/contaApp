@@ -78,6 +78,19 @@ const LARGO_CODIGO_TIPO = 32;
 const cortar = (texto: string, largo: number): string =>
   Array.from(texto).slice(0, largo).join("");
 
+/** Tope de `buzon_mensaje.adjuntos_declarados` (`smallint`). */
+const MAX_ADJUNTOS_DECLARADOS = 32_767;
+
+/**
+ * (046 T14-2) Adjuntos declarados: el conteo del portal (SOL real lo da sin nombres) si es un entero posible; si no, o si falta,
+ * los adjuntos con nombre del listado. Nunca menos que los que traen nombre.
+ */
+function adjuntosDeclaradosDe(m: { adjuntos: readonly unknown[]; adjuntosDeclarados?: number }): number {
+  const n = m.adjuntosDeclarados;
+  const declarado = Number.isSafeInteger(n) && n !== undefined && n >= 0 && n <= MAX_ADJUNTOS_DECLARADOS ? n : 0;
+  return Math.min(Math.max(declarado, m.adjuntos.length), MAX_ADJUNTOS_DECLARADOS);
+}
+
 function codigoTipoDe(c: string | null): string | null {
   if (c === null) return null;
   const v = c.trim();
@@ -163,7 +176,7 @@ export function revisarBuzon(d: DepsRevisarBuzon): Procesador {
               versionCatalogo: c.versionCatalogo,
               avisado,
               leidoEnSunat: m.leidoEnSunat,
-              adjuntosDeclarados: m.adjuntos.length,
+              adjuntosDeclarados: adjuntosDeclaradosDe(m),
               numeroDocumento: extraerNumeroDocumento(m.asunto),
             });
             return {

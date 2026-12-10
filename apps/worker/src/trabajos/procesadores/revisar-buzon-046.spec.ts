@@ -208,3 +208,42 @@ describe("046 · CA-11 · numeroDocumento al guardar", () => {
     expect(guardado("m2")).toHaveProperty("numeroDocumento", null);
   });
 });
+
+describe("046 T14-2 · adjuntos declarados del listado", () => {
+  const guardado = (id: string) =>
+    h.insertar.mock.calls.map((c) => c[1] as { idSunat: string; adjuntosDeclarados: number }).find((m) => m.idSunat === id);
+
+  it("el conteo declarado por el portal (sin nombres) se guarda; sin él, vale el número de adjuntos con nombre", async () => {
+    const { proc } = armar([
+      {
+        mensajes: [
+          msg("m1", { adjuntos: [], adjuntosDeclarados: 2 }),
+          msg("m2", { adjuntos: [{ idSunat: "A1", nombre: "a.pdf" }] }),
+          msg("m3", { adjuntos: [] }),
+        ],
+        siguiente: null,
+      },
+    ]);
+    await proc(ctx({}) as never);
+    expect(guardado("m1")).toHaveProperty("adjuntosDeclarados", 2);
+    expect(guardado("m2")).toHaveProperty("adjuntosDeclarados", 1);
+    expect(guardado("m3")).toHaveProperty("adjuntosDeclarados", 0);
+  });
+
+  it("un conteo imposible (negativo, no entero o fuera de smallint) no se guarda: queda el de los nombres", async () => {
+    const { proc } = armar([
+      {
+        mensajes: [
+          msg("m1", { adjuntosDeclarados: -1 }),
+          msg("m2", { adjuntosDeclarados: 1.5 }),
+          msg("m3", { adjuntosDeclarados: 40_000, adjuntos: [{ idSunat: "A1", nombre: "a.pdf" }] }),
+        ],
+        siguiente: null,
+      },
+    ]);
+    await proc(ctx({}) as never);
+    expect(guardado("m1")).toHaveProperty("adjuntosDeclarados", 0);
+    expect(guardado("m2")).toHaveProperty("adjuntosDeclarados", 0);
+    expect(guardado("m3")).toHaveProperty("adjuntosDeclarados", 1);
+  });
+});

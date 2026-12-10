@@ -58,6 +58,11 @@ export interface MetadatosMensajeSol {
   codigoTipo: string | null;
   leidoEnSunat: boolean;
   adjuntos: { idSunat: string; nombre: string }[];
+  /**
+   * (046 T14-2) Cuántos adjuntos declara el portal en el listado cuando no da sus nombres (SOL real: `cantidadArchAdj`; los
+   * nombres solo vienen al abrir el mensaje). Si falta, vale `adjuntos.length`. Nunca se inventan nombres a partir de él.
+   */
+  adjuntosDeclarados?: number;
 }
 
 export interface PaginaMensajesSol {

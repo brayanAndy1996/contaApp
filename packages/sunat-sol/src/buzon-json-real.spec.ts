@@ -42,10 +42,13 @@ describe("listNotiMenPag con la forma de SOL real", () => {
   it("lee rows: código numérico → texto canónico, asunto, remitente (codUsremisor), fecha de fecPublica en ISO -05:00", () => {
     const p = leer(cuerpoReal([filaReal(7000099, 0), filaReal(7000098, 37, NO_LEIDO)]));
     expect(p.filas.map((f) => f.meta)).toEqual([
-      { idSunat: "7000099", asunto: "Asunto sintético 7000099", remitente: "SINTETICO", fecha: "2026-12-08T17:00:00-05:00", codigoTipo: null, leidoEnSunat: true, adjuntos: [] },
-      { idSunat: "7000098", asunto: "Asunto sintético 7000098", remitente: "SINTETICO", fecha: "2026-12-08T16:23:00-05:00", codigoTipo: null, leidoEnSunat: false, adjuntos: [] },
+      { idSunat: "7000099", asunto: "Asunto sintético 7000099", remitente: "SINTETICO", fecha: "2026-12-08T17:00:00-05:00", codigoTipo: null, leidoEnSunat: true, adjuntos: [], adjuntosDeclarados: 2 },
+      { idSunat: "7000098", asunto: "Asunto sintético 7000098", remitente: "SINTETICO", fecha: "2026-12-08T16:23:00-05:00", codigoTipo: null, leidoEnSunat: false, adjuntos: [], adjuntosDeclarados: 2 },
     ]);
     expect(p.filas.map((f) => f.adjuntos)).toEqual([2, 2]); // cantidadArchAdj
+    // T14-2: el conteo declarado llega al puerto sin inventar nombres (los nombres solo vienen con el detalle).
+    const cero = leer(cuerpoReal([{ ...filaReal(7000099, 0), cantidadArchAdj: 0 }]));
+    expect(cero.filas[0]!.meta).toMatchObject({ adjuntos: [], adjuntosDeclarados: 0 });
     expect(p).toMatchObject({ pagina: 1, totalPaginas: 2, ultima: false });
   });
 

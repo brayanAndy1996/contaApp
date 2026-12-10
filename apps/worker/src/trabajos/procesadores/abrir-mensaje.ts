@@ -15,7 +15,8 @@
 //      como leído en SUNAT (RF-126, H-023-1-3).
 // Un adjunto con id de SUNAT inválido (vacío, NUL o más de 64 caracteres) se descarta sin contarlo; con ids repetidos queda uno
 // por id (el guardado antes que el omitido). `resultado` = {adjuntos, omitidos, marcoLeido}: solo conteos de lo que se guardó en
-// BD (D-10, H-023-1-2).
+// BD (D-10, H-023-1-2). 046 T14-2: un adjunto `descargable: false` (SOL real) se guarda como `no_descargable` (nombre y tamaño
+// declarado; sin `numId`, id interno `sin-id-N`) y cuenta como omitido; nunca se pide su archivo.
 import { createHash, randomUUID } from "node:crypto";
 import {
   guardarContenidoBuzon,
@@ -30,6 +31,7 @@ import {
   htmlATextoPlano,
   idSunatValido,
   prepararAdjuntos,
+  sanearNombreAdjunto,
 } from "@contapp/domain";
 import { SOL_BUZON_ABRIR } from "@contapp/queue";
 import { rutaBuzon, type StorageProvider } from "@contapp/storage";
@@ -56,6 +58,23 @@ const EXT_CONTENIDO = "txt";
 
 const sha256 = (b: Uint8Array): Buffer =>
   createHash("sha256").update(b).digest();
+
+/** (046 T14-2) ¿Adjunto solo de metadatos (el portal no da sus bytes)? */
+const aSoloMetadatos = (a: AdjuntoSol): a is Extract<AdjuntoSol, { descargable: false }> => "descargable" in a;
+
+/** Prefijo del id interno de un adjunto no descargable sin `numId` (los de SUNAT son numéricos: no chocan). */
+const PREFIJO_SIN_ID = "sin-id-";
+
+/** El `numId` de SUNAT o, si no lo da, un id interno por su posición (1, 2…): la BD exige un id por adjunto del mensaje. */
+const idNoDescargable = (idSunat: string, posicion: number): string =>
+  idSunat === "" ? `${PREFIJO_SIN_ID}${posicion + 1}` : idSunat;
+
+/** Tamaño declarado por SUNAT (KB) en bytes; `null` si no lo da o no es un tamaño posible. */
+function bytesDeclarados(kb: number | null): number | null {
+  if (kb === null || !Number.isFinite(kb) || kb < 0) return null;
+  const bytes = Math.round(kb * 1024);
+  return Number.isSafeInteger(bytes) ? bytes : null;
+}
 
 /** Error de datos de PostgreSQL (clase 22, excepción de datos; clase 23, violación de restricción). */
 const esErrorDatosPg = (e: unknown): boolean =>
@@ -112,10 +131,14 @@ export function abrirMensaje(d: DepsAbrirMensaje): Procesador {
           : recibido.contenido.cuerpo;
       const bytesTexto = Buffer.from(texto, "utf8");
       // H-023-1-3: el id que la BD no admite se descarta antes de preparar (no cuenta ni consume el tope del mensaje).
-      // 046 T13: un adjunto solo de metadatos (`descargable: false`: el portal real no lo descarga) no tiene bytes ni un
-      // motivo de omisión de 023; no se guarda ni se cuenta (pendiente de 046: ver `resultados.md`).
-      const recibidos = recibido.adjuntos.filter(
-        (a): a is Exclude<AdjuntoSol, { descargable: false }> => !("descargable" in a) && idSunatValido(a.idSunat),
+      // 046 T14-2 (decisión del usuario, opción a): un adjunto solo de metadatos (`descargable: false`: el portal real no lo
+      // descarga nunca) se guarda como `no_descargable`, con nombre saneado y tamaño declarado; sin bytes, storage ni tope.
+      const conId = recibido.adjuntos.map((a, i) => (aSoloMetadatos(a) ? { ...a, idSunat: idNoDescargable(a.idSunat, i) } : a));
+      const recibidos = conId.filter(
+        (a): a is Exclude<AdjuntoSol, { descargable: false }> => !aSoloMetadatos(a) && idSunatValido(a.idSunat),
+      );
+      const noDescargables = conId.filter(
+        (a): a is Extract<AdjuntoSol, { descargable: false }> => aSoloMetadatos(a) && idSunatValido(a.idSunat),
       );
       const { guardar, omitidos } = prepararAdjuntos(recibidos);
 
@@ -157,8 +180,19 @@ export function abrirMensaje(d: DepsAbrirMensaje): Procesador {
             ruta: null,
             omitido: a.motivo,
           });
+        for (const a of noDescargables)
+          if (!porId.has(a.idSunat))
+            porId.set(a.idSunat, {
+              idSunat: a.idSunat,
+              nombre: sanearNombreAdjunto(a.nombre),
+              mime: null,
+              tamano: bytesDeclarados(a.tamanoKb),
+              sha256: null,
+              ruta: null,
+              omitido: "no_descargable",
+            });
         // En el orden en que llegaron.
-        adjuntos = [...new Set(recibidos.map((a) => a.idSunat))].flatMap(
+        adjuntos = [...new Set(conId.map((a) => a.idSunat))].flatMap(
           (id) => porId.get(id) ?? [],
         );
         enTransaccion = true;

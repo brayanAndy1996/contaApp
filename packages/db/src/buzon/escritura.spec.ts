@@ -198,6 +198,23 @@ describe("guardarContenidoBuzon", () => {
     expect(llamadas[iUpdate]!.texto).toMatch(/leido_sunat/);
   });
 
+  it("046 T14-2: un adjunto no_descargable viaja con su tamaño declarado y sin ruta, tipo ni hash (como parámetros)", async () => {
+    const nd = {
+      idSunat: "4321",
+      nombre: "anexo-sintetico.pdf",
+      mime: null,
+      tamano: 87_040,
+      sha256: null,
+      ruta: null,
+      omitido: "no_descargable" as const,
+    };
+    const { tx, llamadas } = txFalso({ rows: [], rowCount: 1 });
+    await guardarContenidoBuzon(tx, { ...base, adjuntos: [nd] });
+    const insert = llamadas.find((l) => /insert into buzon_adjunto/i.test(l.texto))!;
+    expect(insert.valores).toEqual(expect.arrayContaining(["4321", "anexo-sintetico.pdf", 87_040, "no_descargable"]));
+    expect(insert.texto).not.toContain("anexo-sintetico.pdf");
+  });
+
   it("la ruta, el nombre y los hashes viajan como parametros, nunca en el texto", async () => {
     const { tx, llamadas } = txFalso({ rows: [], rowCount: 1 });
     await guardarContenidoBuzon(tx, { ...base, adjuntos: [adjunto(1)] });

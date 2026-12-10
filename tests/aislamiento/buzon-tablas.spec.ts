@@ -698,6 +698,29 @@ describe("integridad de mensaje, adjunto y estado (D-3, D-4)", () => {
     r.forEach((x, i) => expect(x.ok, `omitido ${i}`).toBe(true));
   });
 
+  it("046 T14-2 (0102): no_descargable lleva el tamaño declarado o NULL, nunca ruta, tipo ni hash; los otros omitidos siguen sin tamaño", async () => {
+    const r = await enAdmin(async (c) => {
+      const m = await insertarMensaje(c, X, cx1.id);
+      const nd = { omitido: "no_descargable", ruta: null, mime: null, sha256: null };
+      const casos = [
+        sqlAdjuntoCrudo(X, cx1.id, m, { ...nd, tamano: 87_040 }),
+        sqlAdjuntoCrudo(X, cx1.id, m, { ...nd, tamano: null }),
+        sqlAdjuntoCrudo(X, cx1.id, m, { ...nd, tamano: 10, ruta: rutaBuzon(X, cx1.id, "pdf") }),
+        sqlAdjuntoCrudo(X, cx1.id, m, { ...nd, tamano: 10, mime: "application/pdf" }),
+        sqlAdjuntoCrudo(X, cx1.id, m, { ...nd, tamano: 10, sha256: Buffer.alloc(32, 7) }),
+        sqlAdjuntoCrudo(X, cx1.id, m, { ...nd, tamano: -1 }),
+        sqlAdjuntoCrudo(X, cx1.id, m, { omitido: "mime", ruta: null, mime: null, sha256: null, tamano: 10 }),
+        sqlAdjuntoCrudo(X, cx1.id, m, { omitido: "otro", ruta: null, mime: null, sha256: null, tamano: null }),
+      ];
+      const salida = [];
+      for (const k of casos) salida.push(await probar(c, k.text, k.values));
+      return salida;
+    });
+    expect(r[0]!.ok).toBe(true);
+    expect(r[1]!.ok).toBe(true);
+    r.slice(2).forEach((x) => rechazo(x, "23514"));
+  });
+
   it("estado: cursor_pendiente <= 200 (23514), clave (tenant, cliente) unica (23505) y cliente ajeno (23503)", async () => {
     const insertar = `insert into buzon_estado_cliente (tenant_id, cliente_id, cursor_pendiente) values ($1, $2, $3)`;
     const r = await enAdmin(async (c) => {

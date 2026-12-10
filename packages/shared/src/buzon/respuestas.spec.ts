@@ -16,7 +16,8 @@ import * as raiz from "../index.js";
 //  - mensajeBuzonFilaSchema = {id: uuid, asunto: string ≤ 500, remitente: string ≤ 200, fecha: ISO, categoria: CATEGORIAS_BUZON,
 //    critico: boolean, motivoCritico: codigo|asunto|duda|null, leidoEnSunat: boolean, contenidoObtenido: boolean,
 //    adjuntosDeclarados: entero ≥ 0}. Claves desconocidas descartadas: idSunat, tenantId, clienteId, contenidoRuta no salen.
-//  - adjuntoVistaSchema = {id: uuid, nombre: string 1..120, mime: string|null, tamano: entero ≥ 0, omitido: mime|tamano|tope_mensaje|null}.
+//  - adjuntoVistaSchema = {id: uuid, nombre: string 1..120, mime: string|null, tamano: entero ≥ 0, omitido: mime|tamano|tope_mensaje|
+//    no_descargable|null, descargable: boolean (046 T14-2)}.
 //    Nunca la ruta de storage ni el sha256.
 //  - detalleMensajeSchema = {mensaje: fila, contenido: string | null, adjuntos: AdjuntoVista[]}; contenido null = aún no obtenido.
 //    (024 suma `atencion` e `historial`, obligatorios; ver bandeja-024.spec.ts.)
@@ -61,6 +62,7 @@ const adjunto = (o: Record<string, unknown> = {}) => ({
   mime: "application/pdf",
   tamano: 20480,
   omitido: null,
+  descargable: true,
   ...o,
 });
 const estado = (o: Record<string, unknown> = {}) => ({
@@ -159,7 +161,14 @@ describe("adjuntoVistaSchema", () => {
     expect(datos(adjuntoVistaSchema, a)).toEqual(a);
   });
   it.each(["mime", "tamano", "tope_mensaje"])("acepta un adjunto omitido por %s (sin MIME confiable)", (omitido) => {
-    expect(ok(adjuntoVistaSchema, adjunto({ omitido, mime: null }))).toBe(true);
+    expect(ok(adjuntoVistaSchema, adjunto({ omitido, mime: null, descargable: false }))).toBe(true);
+  });
+  it("046 T14-2: acepta un no_descargable con nombre y tamaño declarado y lo devuelve igual", () => {
+    const a = adjunto({ omitido: "no_descargable", mime: null, tamano: 87_040, descargable: false });
+    expect(datos(adjuntoVistaSchema, a)).toEqual(a);
+  });
+  it.each([undefined, null, "false", 0])("046 T14-2: rechaza descargable = %j (obligatorio y booleano)", (descargable) => {
+    expect(ok(adjuntoVistaSchema, adjunto({ descargable }))).toBe(false);
   });
   it.each(["otro", "", 1, undefined])("rechaza el motivo de omisión %j", (omitido) => {
     expect(ok(adjuntoVistaSchema, adjunto({ omitido }))).toBe(false);

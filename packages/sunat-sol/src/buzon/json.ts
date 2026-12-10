@@ -163,6 +163,8 @@ function fila(v: unknown): FilaVisor {
       codigoTipo: null,
       leidoEnSunat: leido,
       adjuntos: [],
+      // T14-2: el conteo declarado llega al puerto (los nombres solo vienen con el detalle, P-1: no se inventan).
+      adjuntosDeclarados: adjuntos,
     },
     ms: fecha?.ms ?? null,
     adjuntos,

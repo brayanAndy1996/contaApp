@@ -68,6 +68,8 @@ export const MENSAJES_BUZON = {
   listaVacia: "No hay mensajes en el buzón.",
   leidoEnSunat: "Leído en SUNAT",
   noLeidoEnSunat: "No leído en SUNAT",
+  /** 046 T14-2: adjuntos que declara SUNAT para el mensaje (sus nombres solo se ven al abrirlo). */
+  conteoAdjuntos: (n: number) => (n === 1 ? "1 adjunto" : `${n} adjuntos`),
   // Detalle
   abrirEnSunat: "Abrir en SUNAT",
   sinContenido: "El contenido aún no se obtuvo.",
@@ -83,6 +85,8 @@ export const MENSAJES_BUZON = {
     mime: "Tipo de archivo no permitido",
     tamano: "Supera los 20 MB",
     tope_mensaje: "Superó el tope de 50 MB del mensaje",
+    // 046 T14-2 (decisión del usuario, opción a): SOL real solo da nombre y tamaño; ContApp no lo descarga nunca.
+    no_descargable: "No descargable desde ContApp: ábrelo en SOL",
   },
   // Notificación y panel de trabajos
   tipoRevisar: "Revisión de buzón SOL",

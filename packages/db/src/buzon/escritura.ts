@@ -31,7 +31,7 @@ export interface AdjuntoGuardarBuzon {
   tamano: number | null;
   sha256: Uint8Array | null;
   ruta: string | null;
-  omitido: "mime" | "tamano" | "tope_mensaje" | null;
+  omitido: "mime" | "tamano" | "tope_mensaje" | "no_descargable" | null;
 }
 
 export type AccionAuditoriaBuzon =

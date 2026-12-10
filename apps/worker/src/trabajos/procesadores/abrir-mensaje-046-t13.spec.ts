@@ -55,7 +55,7 @@ beforeEach(() => {
 });
 
 describe("046 T13 · adjuntos solo de metadatos y alerta del portal", () => {
-  it("un adjunto descargable: false no se guarda ni se cuenta; el contenido y los adjuntos con bytes siguen como en 023", async () => {
+  it("T14-2 (decisión del usuario, opción a): un adjunto descargable: false se guarda como no_descargable (nombre y tamaño declarado, sin archivo)", async () => {
     const { proc, st } = armar({
       idSunat: "7000020",
       contenido: { formato: "html", cuerpo: "<p>Hola</p>" },
@@ -66,10 +66,19 @@ describe("046 T13 · adjuntos solo de metadatos y alerta del portal", () => {
       marcaLeido: false,
     });
     const r = await proc(ctx as never);
-    expect(r).toEqual({ adjuntos: 1, omitidos: 0, marcoLeido: false });
-    expect(st.guardar).toHaveBeenCalledTimes(2); // contenido + el adjunto con bytes
-    const guardado = h.guardar.mock.calls[0]![1] as { adjuntos: { idSunat: string }[] };
-    expect(guardado.adjuntos.map((a) => a.idSunat)).toEqual(["A1"]);
+    expect(r).toEqual({ adjuntos: 1, omitidos: 1, marcoLeido: false });
+    expect(st.guardar).toHaveBeenCalledTimes(2); // contenido + el adjunto con bytes: el no descargable no escribe nada
+    const guardado = h.guardar.mock.calls[0]![1] as { adjuntos: Record<string, unknown>[] };
+    expect(guardado.adjuntos.map((a) => a.idSunat)).toEqual(["4321", "A1"]); // en el orden en que llegaron
+    expect(guardado.adjuntos[0]).toEqual({
+      idSunat: "4321",
+      nombre: "anexo.pdf",
+      mime: null,
+      tamano: 85 * 1024,
+      sha256: null,
+      ruta: null,
+      omitido: "no_descargable",
+    });
   });
 
   it("el portal lanza marcado_por_sunat: el error sigue, nada se guarda y la sesión se cierra", async () => {
