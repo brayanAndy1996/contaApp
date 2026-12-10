@@ -251,14 +251,11 @@ export const BANDEJA_INICIAL = BANDEJAS[0];
 export const RUTAS_VISOR = {
   /** Cualquier ruta que contenga alguno de estos segmentos (sin distinguir mayúsculas) está bajo la lista blanca. */
   ambitos: ["ol-ti-itvisornoti", "cl-ti-iagenerador"],
-  /** Lista blanca exacta (solo GET): todo lo demás del ámbito se aborta. */
-  permitidas: [
-    "/ol-ti-itvisornoti/visor/master",
-    "/ol-ti-itvisornoti/visor/listNotiMenPag",
-    "/ol-ti-itvisornoti/visor/ajax/listarCarpetas",
-    "/ol-ti-itvisornoti/estaticos/visor.js",
-    "/ol-ti-itvisornoti/estaticos/visor.css",
-  ],
+  /**
+   * Lista blanca exacta (solo GET): todo lo demás del ámbito se aborta. Solo rutas de SOL real (T14-4): los estáticos del
+   * SOL falso viven fuera del ámbito (`/sintetico/…`); `listar` y `leer` fueron favorables en SOL real sin ellos.
+   */
+  permitidas: ["/ol-ti-itvisornoti/visor/master", "/ol-ti-itvisornoti/visor/listNotiMenPag", "/ol-ti-itvisornoti/visor/ajax/listarCarpetas"],
   /** Métodos permitidos en la lista blanca. */
   metodos: ["GET"],
   /** Listado paginado (JSON): la única fuente de los metadatos. */

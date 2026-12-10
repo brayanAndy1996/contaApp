@@ -6,10 +6,11 @@
 // T11: un código visto con leídos (o bandejas) distintos en la sesión queda no leído en ella (H2); antes de abrir se vuelve
 // a pedir su página para confirmar el leído en el JSON vigente (H3), y ningún permiso de lectura sobrevive a la llamada (H1).
 // T11 r2: el código tiene una sola forma (canónica, R2-H1) y, antes de abrir, se recorren TODAS las páginas de las dos
-// bandejas con la misma regla del listado (`decidirLeido`, R2-H2): nunca se decide con la primera aparición.
+// bandejas con la misma regla del listado (`decidirLeido`, R2-H2): nunca se decide con la primera aparición. Si una bandeja
+// pasa del tope de páginas, `buzon_demasiado_grande` sin reintento (T14-1).
 // T13 (corrida `leer` del 2026-12-10): el contenido sale del detalle real (`msjMensaje` + gendoc de su `url` si es usable);
 // los adjuntos, solo como metadatos (`descargable: false`: `bajarArchivo` no se pide en 046); `updateLeido: true` en el
-// detalle → `ErrorPortalSol("marcado_por_sunat")` (ALERTA). `codUsuario`/`nombUsuario` del detalle nunca se leen.
+// detalle → `ErrorMarcadoSol` (ALERTA, motivo propio `marcado_por_sunat`: T14-3). `codUsuario`/`nombUsuario` del detalle nunca se leen.
 import {
   ErrorDatos,
   ErrorSunat,
@@ -27,7 +28,7 @@ import { canonizarCodigo, clasificarUrlContenido, esCodigoCanonico, leerDetalle,
 import { decidirLeido, type InfoMensaje } from "./buzon/leido.js";
 import { Visor, type Plazo } from "./buzon/visor.js";
 import { crearDiagnostico, nombreClase, type PasoLectura } from "./diagnostico.js";
-import { ErrorConfiguracionSol, ErrorPortalSol, ErrorTransitorioSol } from "./errores.js";
+import { ErrorConfiguracionSol, ErrorMarcadoSol, ErrorPortalSol, ErrorTransitorioSol } from "./errores.js";
 import { exigirSinDebugPlaywright, type PoolNavegador } from "./navegador.js";
 import { botonExacto, resolverIntermedia } from "./pantallas.js";
 import { abrirSesionSol, validarOpciones, type OpcionesSol, type SesionSol } from "./sesion.js";
@@ -469,8 +470,8 @@ export class PlaywrightSolPortal implements SolPortal {
     paso.actual = "parseo_detalle";
     const detalle = leerDetalle(det.texto, idSunat);
     // T13 · ALERTA: SUNAT dice que este detalle acaba de marcar el mensaje leído (la regla de leído falló). No se lee nada
-    // más ni se reintenta (clase `portal`); `fallo_lectura` y el contrato lo muestran.
-    if (detalle.updateLeido) throw new ErrorPortalSol("marcado_por_sunat");
+    // más ni se reintenta (T14-3: clase `marcado`, motivo propio `marcado_por_sunat`); `fallo_lectura` y el contrato lo muestran.
+    if (detalle.updateLeido) throw new ErrorMarcadoSol();
     // T13: el contenido es `msjMensaje` y, si su `url` es usable (gendoc del mismo origen, ese código), ese documento.
     paso.actual = "contenido";
     const partes = detalle.mensaje === "" ? [] : [detalle.mensaje];
@@ -513,8 +514,9 @@ export class PlaywrightSolPortal implements SolPortal {
   /**
    * (R2-H2) Recorre TODAS las páginas de las dos bandejas (desde su pestaña: JSON nuevo), con el tope de páginas por
    * bandeja y el plazo de la llamada, y devuelve el leído del código según la regla de la sesión (`registrar`, la misma del
-   * listado), o `undefined` si no aparece. Nunca se detiene en la primera aparición: si el recorrido no termina dentro de
-   * los topes, error transitorio y nada se abre.
+   * listado), o `undefined` si no aparece. Nunca se detiene en la primera aparición: si una bandeja tiene más páginas que
+   * el tope, `ErrorPortalSol("buzon_demasiado_grande")` (T14-1: determinista, sin reintento ni otro login) y nada se abre.
+   * Si se acaba el plazo de la llamada, el `Visor` lanza su error transitorio, como siempre.
    */
   private async recorrer(v: Visor, t: Trabajo, idSunat: string): Promise<InfoMensaje | undefined> {
     for (const tipo of BANDEJAS) {
@@ -526,7 +528,7 @@ export class PlaywrightSolPortal implements SolPortal {
           break;
         }
       }
-      if (!completa) throw new ErrorTransitorioSol("timeout");
+      if (!completa) throw new ErrorPortalSol("buzon_demasiado_grande");
     }
     return t.vistos.get(idSunat);
   }

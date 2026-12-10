@@ -105,6 +105,7 @@ const DETALLES_CONOCIDOS = [
   "no_leido",
   "perfil_insuficiente",
   "marcado_por_sunat",
+  "buzon_demasiado_grande",
 ] as const;
 
 /** Presupuesto del login (P-6) + «Salir» + lanzar el navegador. */

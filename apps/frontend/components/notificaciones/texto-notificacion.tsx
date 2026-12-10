@@ -29,6 +29,7 @@ const MOTIVOS: Record<string, string> = {
   acceso_retirado: "se retiró el acceso",
   cancelado_usuario: "lo canceló un usuario",
   error_interno: "ocurrió un error interno",
+  marcado_por_sunat: "SUNAT marcó el mensaje como leído al abrirlo; no se volverá a intentar. Revisa el buzón en SOL",
 };
 
 const RECURSOS: Record<string, string> = {

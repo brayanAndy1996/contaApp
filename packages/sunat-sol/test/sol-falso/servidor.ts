@@ -200,6 +200,16 @@ export async function crearSolFalso(op: OpcionesSolFalso = {}): Promise<SolFalso
     if (ruta === "/favicon.ico") return enviar(204, "text/plain", "");
     if (ruta.startsWith("/recaptcha/") || ruta.startsWith("/hcaptcha/")) return html("<html><body>desafio</body></html>");
 
+    // Estáticos del visor sintético (T14-4): fuera del ámbito del visor, para que la lista blanca tenga solo rutas reales.
+    if (ruta === "/sintetico/estaticos/visor.js") {
+      contadores.estaticosVisor++;
+      return enviar(200, "application/javascript; charset=utf-8", JS_VISOR);
+    }
+    if (ruta === "/sintetico/estaticos/visor.css") {
+      contadores.estaticosVisor++;
+      return enviar(200, "text/css; charset=utf-8", CSS_VISOR);
+    }
+
     // ── Visor del buzón (046). Cuenta cada pedido; marca leído al recibir detalle, `gendoc` o `bajarArchivo`.
     const esVisor = ruta.startsWith("/ol-ti-itvisornoti/");
     const esGenerador = ruta.startsWith("/cl-ti-iagenerador/");
@@ -238,14 +248,6 @@ export async function crearSolFalso(op: OpcionesSolFalso = {}): Promise<SolFalso
         contadores.visorMaster++;
         if (e.base === "visor_desconocido") return html(paginaVisorDesconocido(`${ses?.ruc ?? ""} ${ses?.usuario ?? ""} ${ses?.clave ?? ""}`));
         return html(paginaVisor());
-      }
-      if (sub === "estaticos/visor.js") {
-        contadores.estaticosVisor++;
-        return enviar(200, "application/javascript; charset=utf-8", JS_VISOR);
-      }
-      if (sub === "estaticos/visor.css") {
-        contadores.estaticosVisor++;
-        return enviar(200, "text/css; charset=utf-8", CSS_VISOR);
       }
       if (sub === "visor/listNotiMenPag" && metodo === "GET") {
         contadores.listNotiMenPag++;

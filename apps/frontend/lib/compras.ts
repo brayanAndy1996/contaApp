@@ -154,6 +154,7 @@ export const MENSAJES_COMPRAS = {
     acceso_retirado: "Acceso retirado",
     cancelado_usuario: "Cancelado por el usuario",
     error_interno: "Error interno",
+    marcado_por_sunat: "SUNAT marcó el mensaje como leído al abrirlo (no se reintenta)",
   },
   tituloDiferencias: "Diferencias de la última descarga",
   sinDiferencias: "La última descarga no trajo diferencias.",

@@ -59,6 +59,7 @@ describe("catalogos de estados, motivos y prioridades", () => {
       "acceso_retirado",
       "cancelado_usuario",
       "error_interno",
+      "marcado_por_sunat", // 046 T14-3: la alerta del buzón SOL, con motivo propio
     ]);
     for (const m of MOTIVOS_TRABAJO) expect(m).toMatch(/^[a-z_]+$/);
   });

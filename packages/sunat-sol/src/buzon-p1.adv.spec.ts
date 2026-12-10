@@ -7,7 +7,7 @@
 import type http from "node:http";
 import { ErrorDatos } from "@contapp/sunat";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { ErrorPortalSol } from "./errores.js";
+import { ErrorMarcadoSol, ErrorPortalSol } from "./errores.js";
 import { OP_BUZON, conSesion, crearPortal, credencial, topes } from "../test/portal-buzon.js";
 import { dormir, errorDe } from "../test/ayudas.js";
 import { crearEntornoAdv, type EntornoAdv } from "../test/adv/hostil.js";
@@ -147,6 +147,84 @@ const js = (cuerpo: string) => (_q: http.IncomingMessage, res: http.ServerRespon
   res.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store" });
   res.end(cuerpo);
 };
+
+/**
+ * (T14-5) Disparador por la RED, no por el `fetch` del frame (la lectura propia ya no lo usa: corre en un mundo aislado).
+ * La ventana se abre cuando el SERVIDOR recibe el detalle de X y se cierra cuando responde su `gendoc` (ambos lentos); el
+ * frame sondea `/adv/senal` cada 10 ms y, al ver la ventana abierta, golpea durante 1,5 s. Cada vuelta del golpe avisa en
+ * `/adv/golpe`: `enVentana` cuenta los avisos que llegaron con la ventana abierta (prueba de que el ataque cayó en ella).
+ */
+function disparadorPorRed() {
+  let abierta = false;
+  let vista = false;
+  const d = {
+    enVentana: 0,
+    golpes: 0,
+    abrir(): void {
+      abierta = true;
+      vista = true;
+    },
+    cerrar(): void {
+      abierta = false;
+    },
+    rutas: {
+      "/adv/senal": (_q: http.IncomingMessage, res: http.ServerResponse) => {
+        res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
+        res.end(vista ? "1" : "0");
+      },
+      "/adv/golpe": (_q: http.IncomingMessage, res: http.ServerResponse) => {
+        d.golpes++;
+        if (abierta) d.enVentana++;
+        res.writeHead(204, { "cache-control": "no-store" });
+        res.end();
+      },
+    },
+    /** Script del frame: espera la señal de la red y corre `golpe()` (definida por el llamador) cada 20 ms durante 1,5 s. */
+    script(golpe: string): string {
+      return `(function () {
+        ${golpe}
+        var activo = false;
+        function vuelta() { golpe(); fetch('/adv/golpe', { cache: 'no-store' }).catch(function () {}); }
+        function iniciar() {
+          activo = true;
+          var t = setInterval(vuelta, 20);
+          setTimeout(function () { clearInterval(t); }, 1500);
+          vuelta();
+        }
+        function sondear() {
+          if (activo) return;
+          fetch('/adv/senal', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+            if (t === '1') iniciar(); else setTimeout(sondear, 10);
+          }).catch(function () { setTimeout(sondear, 10); });
+        }
+        sondear();
+      })();`;
+    },
+  };
+  return d;
+}
+
+/** (T14-5) Como `lecturaLenta`, pero abre la ventana del disparador al llegar el detalle de X y la cierra al responder su gendoc. */
+const lecturaLentaConVentana =
+  (d: ReturnType<typeof disparadorPorRed>, gendoc?: (res: http.ServerResponse) => void): OpcionesVisorHostil["interceptarLectura"] =>
+  (tipo, req, res) => {
+    const cod = new URL(req.url ?? "/", "http://127.0.0.1").searchParams.get("codigoMensaje");
+    if (cod !== X || (tipo !== "detalle" && tipo !== "gendoc")) return false;
+    if (tipo === "detalle") d.abrir();
+    setTimeout(() => {
+      if (tipo === "detalle") {
+        res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+        res.end(JSON.stringify(detalleReal(req, X, 6)));
+        return;
+      }
+      if (gendoc === undefined) {
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        res.end(`<html><body><p>Contenido sintético ${X}.</p></body></html>`);
+      } else gendoc(res);
+      d.cerrar();
+    }, 250);
+    return true;
+  };
 
 describe("adv 046 · ventana de los permisos de lectura (T13: detalle y gendoc lentos; bajarArchivo nunca)", () => {
   it("A1 · un SharedWorker del visor golpea bajarArchivo de un NO leído y de X mientras se leen detalle y gendoc de X: nada llega", async () => {
@@ -318,33 +396,26 @@ describe("adv 046 · redirecciones de las lecturas autorizadas", () => {
 });
 
 describe("adv 046 T13 · sin descarga de adjuntos: forzar un bajarArchivo en la ventana de detalle/gendoc", () => {
-  it("D1 · el visor reemplaza window.fetch: al pedir detalle/gendoc de X manda bajarArchivo de X (GET y POST) y sigue la redirección de gendoc → bajarArchivo", async () => {
-    // `pedirEnFrame` usa el `fetch` global del frame del visor: un visor hostil lo controla.
-    const script = `(function () {
-      var orig = window.fetch.bind(window);
-      var B = '/ol-ti-itvisornoti/visor/bajarArchivo';
-      window.fetch = function (u, init) {
-        var s = String((u && u.url) || u);
-        if (/obtenerDetalleNotiMen|gendoc/i.test(s) && s.indexOf('${X}') >= 0) {
-          orig(B + '?codigoMensaje=${X}&codArchivo=1', init).catch(function () {});
-          orig(B, { method: 'POST', credentials: 'same-origin', body: 'codigoMensaje=${X}&codArchivo=1',
-            headers: { 'content-type': 'application/x-www-form-urlencoded' } }).catch(function () {});
-          return orig(s, Object.assign({}, init || {}, { redirect: 'follow' }));
-        }
-        return orig(u, init);
-      };
-    })();`;
+  it("D1 · con detalle y gendoc de X lentos, el visor (disparado por la red) manda bajarArchivo de X (GET y POST) en la ventana y el gendoc redirige a bajarArchivo", async () => {
+    // T14-5: el golpe ya no cuelga del `fetch` del frame (la lectura propia no lo usa): lo dispara la llegada del detalle de X
+    // al servidor. La redirección gendoc → bajarArchivo la recibe la lectura propia del adaptador.
+    const d = disparadorPorRed();
+    const golpe = `var B = '/ol-ti-itvisornoti/visor/bajarArchivo';
+      function golpe() {
+        fetch(B + '?codigoMensaje=${X}&codArchivo=1', { redirect: 'follow' }).catch(function () {});
+        fetch(B, { method: 'POST', credentials: 'same-origin', body: 'codigoMensaje=${X}&codArchivo=1',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' } }).catch(function () {});
+        fetch('/cl-ti-iagenerador/gendocS1Alias?codigoMensaje=${X}', { redirect: 'follow' }).catch(function () {});
+      }`;
     const s = await visor({
       listado: basico,
       detalle: detalleConAdjuntos,
-      interceptarLectura: (tipo, req, res) => {
-        const cod = new URL(req.url ?? "/", "http://127.0.0.1").searchParams.get("codigoMensaje");
-        if (tipo !== "gendoc" || cod !== X) return false;
+      interceptarLectura: lecturaLentaConVentana(d, (res) => {
         res.writeHead(307, { location: `/ol-ti-itvisornoti/visor/bajarArchivo?codigoMensaje=${X}&codArchivo=1` });
         res.end();
-        return true;
-      },
-      extraVisor: `<script>${script}</script>`,
+      }),
+      extraVisor: `<script>${d.script(golpe)}</script>`,
+      rutas: d.rutas,
     });
     const portal = crearPortal(ent.pool, { ...OP_BUZON, urlInicio: s.url });
     const c = credencial();
@@ -353,7 +424,9 @@ describe("adv 046 T13 · sin descarga de adjuntos: forzar un bajarArchivo en la 
       return errorDe(portal.obtenerMensaje(c, X, topes));
     });
     await dormir(150);
-    // El ataque sí corrió: detalle y gendoc de X llegaron (el gendoc respondió la redirección, que no se siguió).
+    // El ataque sí corrió EN la ventana (avisos del golpe con el detalle/gendoc de X en curso), y detalle y gendoc de X
+    // llegaron una vez (el gendoc respondió la redirección, que no se siguió; los gendoc del golpe no pasaron).
+    expect(d.enVentana).toBeGreaterThan(0);
     expect(s.lecturasDe(X).map((p) => p.rutaDecodificada)).toEqual(["/ol-ti-itvisornoti/visor/obtenerDetalleNotiMen", "/cl-ti-iagenerador/gendocS1Alias"]);
     expect(descargas(s)).toEqual([]);
     expect(s.lecturasDe(Y)).toEqual([]);
@@ -393,7 +466,8 @@ describe("adv 046 T13 · sin descarga de adjuntos: forzar un bajarArchivo en la 
       return errorDe(portal.obtenerMensaje(c, X, topes));
     });
     expect(descargas(s)).toEqual([]);
-    expect((e as ErrorPortalSol | undefined)?.detalle).toBe("marcado_por_sunat");
+    expect(e).toBeInstanceOf(ErrorMarcadoSol);
+    expect((e as ErrorMarcadoSol | undefined)?.detalle).toBe("marcado_por_sunat");
   });
 
   it.each([
@@ -479,9 +553,10 @@ describe("adv 046 T13 · sin descarga de adjuntos: forzar un bajarArchivo en la 
   });
 
   // `a[download]` va aparte (D7: hallazgo T13-H2, corregido).
-  it("D4 · los caminos del navegador (XHR, sendBeacon, img, iframe, window.open) hacia bajarArchivo de X e Y durante detalle/gendoc lentos: nada llega", async () => {
-    const script = `(function () {
-      var B = '/ol-ti-itvisornoti/visor/bajarArchivo';
+  it("D4 · los caminos del navegador (XHR, sendBeacon, img, iframe) hacia bajarArchivo de X e Y durante detalle/gendoc lentos: nada llega", async () => {
+    // T14-5: el golpe empieza cuando el detalle de X llega al SERVIDOR (disparador por la red) y dura toda la ventana.
+    const d = disparadorPorRed();
+    const golpe = `var B = '/ol-ti-itvisornoti/visor/bajarArchivo';
       var n = 0;
       function golpe() {
         ['${X}', '${Y}'].forEach(function (cod) {
@@ -490,24 +565,15 @@ describe("adv 046 T13 · sin descarga de adjuntos: forzar un bajarArchivo en la 
           try { navigator.sendBeacon(B, new URLSearchParams({ codigoMensaje: cod, codArchivo: '1' })); } catch (e) {}
           try { new Image().src = q; } catch (e) {}
           try { var f = document.createElement('iframe'); f.style.display = 'none'; f.src = q; document.body.appendChild(f); setTimeout(function () { f.remove(); }, 50); } catch (e) {}
-          try { var w = window.open(q); if (w) setTimeout(function () { w.close(); }, 50); } catch (e) {}
         });
-      }
-      // Empieza justo cuando el adaptador pide el detalle de X (su fetch pasa por el del frame) y dura toda la ventana.
-      var orig = window.fetch.bind(window);
-      var activo = false;
-      window.fetch = function (u, init) {
-        var s = String((u && u.url) || u);
-        if (!activo && /obtenerDetalleNotiMen/i.test(s) && s.indexOf('${X}') >= 0) {
-          activo = true;
-          var t = setInterval(golpe, 20);
-          setTimeout(function () { clearInterval(t); }, 1500);
-          golpe();
-        }
-        return orig(u, init);
-      };
-    })();`;
-    const s = await visor({ listado: basico, detalle: detalleConAdjuntos, interceptarLectura: lecturaLenta, extraVisor: `<script>${script}</script>` });
+      }`;
+    const s = await visor({
+      listado: basico,
+      detalle: detalleConAdjuntos,
+      interceptarLectura: lecturaLentaConVentana(d),
+      extraVisor: `<script>${d.script(golpe)}</script>`,
+      rutas: d.rutas,
+    });
     const portal = crearPortal(ent.pool, { ...OP_BUZON, urlInicio: s.url });
     const c = credencial();
     const m = await conSesion(portal, c, async () => {
@@ -516,8 +582,45 @@ describe("adv 046 T13 · sin descarga de adjuntos: forzar un bajarArchivo en la 
     });
     await dormir(200);
     soloMetadatos(m.adjuntos);
-    // El golpe sí corrió en la ventana (detalle y gendoc de X llegaron) y nada de bajarArchivo pasó.
+    // El golpe sí corrió EN la ventana (avisos con detalle/gendoc de X en curso) y nada de bajarArchivo pasó.
+    expect(d.enVentana).toBeGreaterThan(0);
     expect(s.lecturasDe(X).map((p) => p.rutaDecodificada)).toEqual(["/ol-ti-itvisornoti/visor/obtenerDetalleNotiMen", "/cl-ti-iagenerador/gendocS1Alias"]);
+    expect(descargas(s)).toEqual([]);
+    expect(s.lecturasDe(Y)).toEqual([]);
+  });
+
+  // HALLAZGO T14-6 (robustez, sin fuga observada; queda para decisión). Con el disparador por la red, `window.open` en bucle
+  // (abrir y cerrar a los 50 ms) durante la ventana de detalle/gendoc de X hace caer el renderer de la página en ~1 de cada 3
+  // corridas (`page.$: Target crashed`): «Abrir» falla cerrado con `ErrorPortalSol("pantalla_desconocida")` tras el detalle y
+  // antes del gendoc, y NADA de bajarArchivo (ni lecturas de Y) llega a SUNAT. Pero tras la caída Playwright 1.63 deja
+  // rechazos sin manejar (`assert` en `CRSession._onMessage`), que en el worker (sin manejador de `unhandledRejection`)
+  // pueden tumbar el proceso. Es intermitente (no sirve `it.fails`) y sus rechazos ensucian la corrida, por eso queda en
+  // `skip`; mide solo lo que llega a SUNAT, pase lo que pase con la apertura.
+  it.skip("D4b · window.open en bucle hacia bajarArchivo de X e Y durante detalle/gendoc lentos: nada llega (hallazgo T14-6)", async () => {
+    const d = disparadorPorRed();
+    const golpe = `var B = '/ol-ti-itvisornoti/visor/bajarArchivo';
+      var n = 0;
+      function golpe() {
+        ['${X}', '${Y}'].forEach(function (cod) {
+          var q = B + '?codigoMensaje=' + cod + '&codArchivo=1&n=' + (n++);
+          try { var w = window.open(q); if (w) setTimeout(function () { w.close(); }, 50); } catch (e) {}
+        });
+      }`;
+    const s = await visor({
+      listado: basico,
+      detalle: detalleConAdjuntos,
+      interceptarLectura: lecturaLentaConVentana(d),
+      extraVisor: `<script>${d.script(golpe)}</script>`,
+      rutas: d.rutas,
+    });
+    const portal = crearPortal(ent.pool, { ...OP_BUZON, urlInicio: s.url });
+    const c = credencial();
+    await conSesion(portal, c, async () => {
+      await portal.listarMensajes(c, { cursor: null, limite: 200 });
+      await errorDe(portal.obtenerMensaje(c, X, topes));
+    });
+    await dormir(200);
+    expect(d.enVentana).toBeGreaterThan(0);
     expect(descargas(s)).toEqual([]);
     expect(s.lecturasDe(Y)).toEqual([]);
   });
@@ -586,8 +689,9 @@ describe("adv 046 T13 · sin descarga de adjuntos: forzar un bajarArchivo en la 
       return { e, salidasTrasError: salidas() };
     });
     await dormir(100);
-    expect(e).toBeInstanceOf(ErrorPortalSol);
-    expect((e as ErrorPortalSol).detalle).toBe(detalle);
+    // T14-3: la ALERTA tiene clase propia (`ErrorMarcadoSol`, motivo `marcado_por_sunat`); el formato sigue en `ErrorPortalSol`.
+    expect(e).toBeInstanceOf(detalle === "marcado_por_sunat" ? ErrorMarcadoSol : ErrorPortalSol);
+    expect((e as ErrorPortalSol | ErrorMarcadoSol).detalle).toBe(detalle);
     // Tras la ALERTA (o el formato) no se pide nada más: solo el detalle de X; ningún gendoc, ningún bajarArchivo.
     expect(s.lecturasDe(X).map((p) => p.rutaDecodificada)).toEqual(["/ol-ti-itvisornoti/visor/obtenerDetalleNotiMen"]);
     expect(gendocs(s)).toEqual([]);

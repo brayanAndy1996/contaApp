@@ -1,6 +1,7 @@
 // 045 · Paquete `sunat-sol`: el único que depende de Playwright. Solo lo importa `apps/worker`.
 export {
   ErrorPortalSol,
+  ErrorMarcadoSol,
   ErrorTransitorioSol,
   ErrorConfiguracionSol,
   type DetallePortalSol,

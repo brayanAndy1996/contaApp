@@ -6,7 +6,7 @@ import { clasificarError } from "@contapp/sunat";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { clasificarUrlContenido, leerDetalle } from "./buzon/json.js";
 import type { EventoDiagnosticoSol } from "./diagnostico.js";
-import { ErrorPortalSol } from "./errores.js";
+import { ErrorMarcadoSol, ErrorPortalSol } from "./errores.js";
 import { OP_BUZON, conSesion, crearPortal, esperarVisorLimpio, topes } from "../test/portal-buzon.js";
 import {
   CRED_CANARIO,
@@ -238,7 +238,7 @@ describe("obtenerMensaje con el detalle real (SOL falso)", () => {
     expect((e as ErrorPortalSol).detalle).toBe("formato");
   });
 
-  it("ALERTA: updateLeido true → ErrorPortalSol(marcado_por_sunat), sin reintento, nada más se pide y la sesión se cierra", async () => {
+  it("ALERTA: updateLeido true → ErrorMarcadoSol (motivo propio, T14-3), sin reintento, nada más se pide y la sesión se cierra", async () => {
     const { portal, eventos, buzonFalso, cred } = preparar({ ...BUZON, updateLeido: true });
     const c = cred();
     const objetivo = buzonFalso.mensajes(2).find((m) => m.leido)!;
@@ -251,12 +251,14 @@ describe("obtenerMensaje con el detalle real (SOL falso)", () => {
       escrito = espia.texto();
       espia.restaurar();
     }
-    expect(e).toBeInstanceOf(ErrorPortalSol);
-    expect((e as ErrorPortalSol).detalle).toBe("marcado_por_sunat");
-    expect(clasificarError(e)).toEqual({ clase: "portal", motivo: "portal_cambio" });
+    // T14-3: ya no es un cambio del portal (`portal_cambio`): clase y motivo propios, que 008 tampoco reintenta.
+    expect(e).toBeInstanceOf(ErrorMarcadoSol);
+    expect(e).not.toBeInstanceOf(ErrorPortalSol);
+    expect((e as ErrorMarcadoSol).detalle).toBe("marcado_por_sunat");
+    expect(clasificarError(e)).toEqual({ clase: "marcado", motivo: "marcado_por_sunat" });
     expect(sol.contadores.porMensaje[objetivo.codMensaje]).toEqual({ detalle: 1, gendoc: 0, bajarArchivo: 0 });
     expect(eventos.filter((x) => x.tipo === "fallo_lectura")).toEqual([
-      expect.objectContaining({ paso: "parseo_detalle", claseError: "ErrorPortalSol" }),
+      expect.objectContaining({ paso: "parseo_detalle", claseError: "ErrorMarcadoSol" }),
     ]);
     expect(sol.contadores).toMatchObject({ sesionesAbiertas: 0, postSalida: 1 });
     for (const [i, t] of superficies(e).entries()) sinTitular(t, `error ${i}`);

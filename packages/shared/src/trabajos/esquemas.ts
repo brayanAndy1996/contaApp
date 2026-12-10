@@ -17,6 +17,8 @@ export const MOTIVOS_TRABAJO = [
   "acceso_retirado",
   "cancelado_usuario",
   "error_interno",
+  // 046 (T14-3): ALERTA del buzón SOL: SUNAT marcó leído un mensaje al abrirlo. Solo `job_registro` (no reglas).
+  "marcado_por_sunat",
 ] as const;
 
 export const PRIORIDADES = ["interactivo", "programado"] as const;

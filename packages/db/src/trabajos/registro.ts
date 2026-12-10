@@ -25,7 +25,8 @@ export type MotivoTrabajo =
   | "interrumpido"
   | "acceso_retirado"
   | "cancelado_usuario"
-  | "error_interno";
+  | "error_interno"
+  | "marcado_por_sunat";
 
 /** Fila completa de job_registro en camelCase (Date para fechas, Buffer para bytea). */
 export interface TrabajoFila {

@@ -552,7 +552,7 @@ describe("SOL falso · buzón (046 T1)", () => {
     expect((await pedir(page, `${VISOR}/etiquetar`, { method: "POST", body: "x=1" })).estado).toBe(404);
     expect(sol!.contadores.rutasInesperadasVisor).toEqual([`GET ${VISOR}/otraCosa`, `POST ${VISOR}/etiquetar`]);
     expect(sol!.contadores.postsVisor).toBe(1);
-    expect((await pedir(page, `/ol-ti-itvisornoti/estaticos/visor.js`)).tipo).toContain("javascript");
+    expect((await pedir(page, `/sintetico/estaticos/visor.js`)).tipo).toContain("javascript");
   });
 
   it("sin sesión el listado y las carpetas responden 401 (y cuentan)", async () => {

@@ -182,7 +182,7 @@ export interface Contadores {
   listarCarpetas: number;
   /** `visor/consultarAlertas` (POST). */
   consultarAlertas: number;
-  /** Estáticos del visor (`/ol-ti-itvisornoti/estaticos/…`). */
+  /** Estáticos del visor sintético (`/sintetico/estaticos/…`, fuera del ámbito del visor: T14-4). */
   estaticosVisor: number;
   /** Cualquier POST a `ol-ti-itvisornoti` o `cl-ti-iagenerador` (incluye `bajarArchivo` y `consultarAlertas`). */
   postsVisor: number;

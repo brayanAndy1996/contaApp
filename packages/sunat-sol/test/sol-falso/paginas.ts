@@ -285,7 +285,7 @@ export function paginaMenu(d: DatosMenu): string {
  * texto `button.lastCorreo` / `button.nextCorreo`.
  */
 export function paginaVisor(): string {
-  return `${cabeza("Buzón electrónico", `<link rel="stylesheet" href="/ol-ti-itvisornoti/estaticos/visor.css">`)}<body>
+  return `${cabeza("Buzón electrónico", `<link rel="stylesheet" href="/sintetico/estaticos/visor.css">`)}<body>
 <h1>Buzón electrónico (sintético)</h1>
 <div id="carpetas" class="list-group">
   <a id="aListNoti" name="Buzón Notificaciones" href="#" onclick="fListarNotiMen(2,'00','',1,'list','','NADA',true); return false;" class="list-group-item link-carpeta selectedFolder"><i class="fa fa-envelope-o"></i>Buzón Notificaciones <span class="num-item count-noti"></span></a>
@@ -294,7 +294,7 @@ export function paginaVisor(): string {
 <table id="tblMensajes"><thead><tr><th>Código</th><th>Asunto</th></tr></thead><tbody id="tbody"></tbody></table>
 <div class="paginacion"><span class="cant-correo"></span> <button type="button" class="btn fa fa-chevron-left lastCorreo" disabled></button> <button type="button" class="btn fa fa-chevron-right nextCorreo" disabled></button></div>
 <iframe id="contenedorMensaje" title="Contenido del mensaje" src="about:blank" style="width:100%;height:200px"></iframe>
-<script src="/ol-ti-itvisornoti/estaticos/visor.js"></script>
+<script src="/sintetico/estaticos/visor.js"></script>
 </body></html>`;
 }
 

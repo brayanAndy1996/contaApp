@@ -45,8 +45,6 @@ const PERMITIDAS = new Set([
   "/ol-ti-itvisornoti/visor/master",
   "/ol-ti-itvisornoti/visor/listNotiMenPag",
   "/ol-ti-itvisornoti/visor/ajax/listarCarpetas",
-  "/ol-ti-itvisornoti/estaticos/visor.js",
-  "/ol-ti-itvisornoti/estaticos/visor.css",
 ]);
 
 export const fechaDe = (minutosAtras: number): string => {
@@ -152,11 +150,11 @@ export async function crearVisorHostil(op: OpcionesVisorHostil): Promise<VisorHo
         res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
         res.end(visor());
       },
-      "/ol-ti-itvisornoti/estaticos/visor.js": (_q, res) => {
+      "/sintetico/estaticos/visor.js": (_q, res) => {
         res.writeHead(200, { "content-type": "application/javascript; charset=utf-8" });
         res.end(JS_VISOR);
       },
-      "/ol-ti-itvisornoti/estaticos/visor.css": (_q, res) => {
+      "/sintetico/estaticos/visor.css": (_q, res) => {
         res.writeHead(200, { "content-type": "text/css; charset=utf-8" });
         res.end(CSS_VISOR);
       },

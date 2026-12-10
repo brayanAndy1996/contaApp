@@ -62,8 +62,9 @@ describe("lo que la lista blanca deja pasar (no se rompe el visor)", () => {
     [`${V}/listNotiMenPag?tipoMsj=2&page=1&tipoOrden=desc`, "listNotiMenPag"],
     [`${V}/ajax/listarCarpetas`, "listarCarpetas"],
     [`${V}/master?hc=1&token=sintetico`, "visorMaster"],
-    ["/ol-ti-itvisornoti/estaticos/visor.js", "estaticosVisor"],
-    ["/ol-ti-itvisornoti/estaticos/visor.css", "estaticosVisor"],
+    // T14-4: los estáticos del falso viven fuera del ámbito del visor (no están en la lista blanca).
+    ["/sintetico/estaticos/visor.js", "estaticosVisor"],
+    ["/sintetico/estaticos/visor.css", "estaticosVisor"],
   ] as const)("GET %s llega al servidor", async (ruta, contador) => {
     const estado = await conPagina((page) => pedir(page, ruta));
     expect(estado).toBe(200);
@@ -113,6 +114,9 @@ describe("lo que la lista blanca aborta en el navegador (nada llega a SUNAT)", (
     ["punto y punto desde estáticos", "/ol-ti-itvisornoti/estaticos/../visor/consultarAlertas"],
     ["barra codificada desde estáticos", "/ol-ti-itvisornoti/estaticos/..%2fvisor/consultarAlertas"],
     ["detalle con mayúsculas", `${V}/OBTENERDETALLENOTIMEN?codigoMensaje=${COD}`],
+    // T14-4: la lista blanca tiene solo rutas de SOL real; los estáticos del falso dentro del ámbito ya no pasan.
+    ["estáticos del falso dentro del ámbito (js)", "/ol-ti-itvisornoti/estaticos/visor.js"],
+    ["estáticos del falso dentro del ámbito (css)", "/ol-ti-itvisornoti/estaticos/visor.css"],
   ] as const)("GET %s: abortada y sin llegar al servidor", async (_n, ruta) => {
     const estado = await conPagina((page) => pedir(page, ruta));
     expect(estado).toBe("abortado");
