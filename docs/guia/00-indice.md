@@ -8,7 +8,7 @@ Si quieres entender **cómo está construido** por dentro (PostgreSQL, colas, ci
 
 > **Esta guía está al día con `main` (diciembre de 2026).** Refleja el diseño verde petróleo (spec 038) y las funciones nuevas: prorrata del IGV ([15](15-prorrata-igv.md)), gastos no deducibles ([16](16-gastos-no-deducibles.md)), verificación en dos pasos ([17](17-seguridad-de-tu-cuenta.md)), catálogo de proveedores ([18](18-catalogo-de-proveedores.md)), SIRE real ([19](19-sire-real.md)), roles propios ([03](03-equipo-roles-asignaciones.md)), eliminar un cliente ([05](05-clientes.md)), cruce de ventas con SOL y lupa de ventas ([07](07-ventas.md)) y consulta de auditoría y avisos por correo ([11](11-auditoria-y-notificaciones.md)).
 
-> **ContApp ya lee del SIRE real, pero lo demás sigue simulado.** Con `SIRE_CLIENT=http` descarga de SUNAT las propuestas reales de compras y ventas y el registro presentado ([módulo 19](19-sire-real.md)); por defecto sigue la simulación. El buzón SOL, la consulta RUC, los XML de los comprobantes, los emitidos de SOL y las declaraciones del PDT 621 **siguen simulados**, y ContApp **todavía no envía** el archivo a SUNAT (spec 032, pendiente).
+> **ContApp ya lee del SIRE real, pero lo demás sigue simulado.** Con `SIRE_CLIENT=http` descarga de SUNAT las propuestas reales de compras y ventas y el registro presentado ([módulo 19](19-sire-real.md)); por defecto sigue la simulación. El buzón SOL, la consulta RUC, los XML de los comprobantes, los emitidos de SOL y las declaraciones del PDT 621 **siguen simulados**, y ContApp **todavía no envía** el archivo a SUNAT (spec 032, desbloqueada pero pendiente). El archivo que genera ya está en el formato oficial de SUNAT ([módulo 10](10-generar-archivo.md)).
 
 > **No ingreses claves SOL ni credenciales SIRE reales en tu entorno de prueba.** En modo desarrollo las credenciales se cifran con una llave de pruebas cuya parte privada está guardada en el propio repositorio (`packages/crypto/fixtures/mock-kek/`). Quien tenga acceso al repositorio podría descifrarlas. Usa siempre los datos de prueba que trae el proyecto y una clave inventada, como `CLAVEPRUEBA1`. Las credenciales reales se podrán usar cuando existan la configuración de producción y la conexión real con SUNAT. Para usar el SIRE real sin ese riesgo, sigue el [módulo 19](19-sire-real.md), que explica cómo cambiar a una llave propia.
 
@@ -44,7 +44,7 @@ ContApp ayuda a un estudio contable a **revisar y corregir los registros de comp
 | 07 | [Ventas (RVIE)](07-ventas.md) | Descargar o importar las ventas del periodo, revisar el resumen y la correlatividad, y justificar faltantes. |
 | 08 | [Compras (RCE)](08-compras.md) | La grilla de compras: corregir, clasificar, aplicar sugerencias, excluir, agregar, deshacer y exportar. |
 | 09 | [La lupa y el XML](09-lupa-y-xml.md) | Ver el comprobante con su XML, comparar con el SIRE, subir un XML a mano y agregar una compra desde el XML. |
-| 10 | [Generar el archivo SIRE](10-generar-archivo.md) | Prevalidar el periodo, ver el resumen de cambios, generar el ZIP y descargar sus versiones. |
+| 10 | [Generar el archivo SIRE](10-generar-archivo.md) | Prevalidar el periodo, completar los datos para SUNAT, ver el resumen de cambios, generar el ZIP en el formato oficial y descargar sus versiones. |
 | 11 | [Auditoría y notificaciones](11-auditoria-y-notificaciones.md) | Quién hizo qué y cuándo, y los avisos que te llegan dentro de ContApp. |
 | 12 | [Un mes de trabajo de punta a punta](12-un-mes-de-punta-a-punta.md) | El cierre de un periodo completo con todos los módulos, lo que aún no hace y cómo resolver problemas comunes. |
 | 13 | [Reglas aprendidas](13-reglas-aprendidas.md) | Recordar la clasificación de un proveedor, compras «Según historial», importar el historial de un cliente nuevo, modo estándar (R-STD) y reglas del motor. |
@@ -104,6 +104,7 @@ ContApp ayuda a un estudio contable a **revisar y corregir los registros de comp
 | **Mensaje crítico** | Coactiva, resolución de determinación, resolución de multa o requerimiento de fiscalización. Sale en rojo y avisa en la campana. |
 | **Atendido** | Marca interna del estudio sobre un mensaje del buzón, con comentario. No cambia nada en SUNAT. |
 | **Histórico** | Mensaje de más de 30 días que llegó en la primera revisión del buzón de un cliente. No cuenta como nuevo. |
+| **Datos para SUNAT** | Datos de una compra o venta que no son montos y que el formato oficial del archivo pide: fecha de vencimiento o pago, año de la DAM, documento modificado, nombre del cliente (ventas) y CAR (compras). Se editan con «Editar datos para SUNAT» ([07](07-ventas.md), [08](08-compras.md)). |
 | **Previo** | La revisión del periodo antes de generar: errores que bloquean, avisos y resumen de cambios. |
 | **Trabajo** | Una tarea que corre en segundo plano (descargar, verificar credenciales, consultar RUC, generar, revisar un buzón, importar un historial). Se sigue en «Trabajos». |
 | **Versión del archivo** | Cada archivo generado queda guardado con número, fecha, autor y huella SHA-256. |

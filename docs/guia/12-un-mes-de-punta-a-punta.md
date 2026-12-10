@@ -72,8 +72,9 @@ El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
 ### Momento 4: cerrar el periodo
 
 16. Abre «Generar archivo». Ya no hay errores y «Generar» está habilitado. Púlsalo.
-17. En unos segundos aparece en «Versiones generadas»: «Versión 1 · Generado el <fecha> por Usuario A», `CONTAPP-PROVISIONAL-20700000002-202610-RCE.zip · 4 líneas`, la huella «SHA-256 del ZIP» completa y «Provisional: no subir a SUNAT». El estado del periodo pasa a «Generado» y «Acciones» de la grilla queda deshabilitado («El periodo ya está generado: reábrelo para modificarlo.»).
-18. Pulsa «Descargar» en la versión 1. El ZIP trae un TXT con 4 líneas (la zapatilla excluida no está), con F001-2056 como `8.97|1.61|…|12.51|…|23.09` y F001-1040 con 770.00 en la columna de ISC.
+17. En unos segundos aparece en «Versiones generadas»: «Versión 1 · Generado el <fecha> por Usuario A», `LE2070000000220261000080400021112.zip · 4 líneas`, la huella «SHA-256 del ZIP» completa y ninguna marca de «Provisional» (el archivo está en el formato oficial de SUNAT). El estado del periodo pasa a «Generado» y «Acciones» de la grilla queda deshabilitado («El periodo ya está generado: reábrelo para modificarlo.»).
+18. Pulsa «Descargar» en la versión 1. El ZIP trae `LE2070000000220261000080400021112.TXT` con 4 líneas de 37 campos separados por `|` (la zapatilla excluida no está), con F001-2056 con 8.97 de base gravada, 1.61 de IGV y 12.51 no gravados, y F001-1040 con 770.00 en la columna de ISC.
+<!-- VERIFICAR: confirmar con los datos de prueba que el TXT sale con 4 líneas y sin errores nuevos en el previo (vencimiento, nombre del cliente). -->
 
 **Para probar las versiones:**
 
@@ -111,8 +112,7 @@ El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
 
 | Falta | Qué significa para ti hoy | Cuándo |
 |---|---|---|
-| **Enviar el archivo a SUNAT** y seguir el ticket | Lo descargas y lo subes tú. Hoy el archivo es «Provisional: no subir a SUNAT». | Spec 032, bloqueada hasta que exista el formato oficial de importación |
-| Formato oficial del TXT | En producción, «Generar» queda deshabilitado (`formato_no_oficial`). | Cuando llegue el anexo oficial de SUNAT |
+| **Enviar el archivo a SUNAT** y seguir el ticket | Lo descargas y lo subes tú. El archivo ya está en el formato oficial (RCE de 37 campos y RVIE de 33), validado en el PVSIRE. | Spec 032, ya desbloqueada pero no hecha |
 | **Buzón SOL real** | El buzón es una simulación: ContApp no entra al portal de SUNAT. Tampoco responde ni sube documentos: solo lee. | Spec futura del portal SOL real |
 | **Consulta RUC real** | Los datos del contribuyente al crear un cliente salen de un simulador. | Spec futura |
 | **XML reales** | La lupa y las reglas que usan el XML (R-MIX, R-ISC, R-GP, R-ICB) leen XML simulados. Con propuestas reales no coinciden. | Spec futura: la fuente XML real la entrega el equipo |
@@ -168,7 +168,7 @@ Todo este módulo es el «Pruébalo»: los pasos 1 a 28 usan el contribuyente `2
 2. Porque las sugerencias mueven montos entre columnas (de base gravada a no gravado o a ISC) sin cambiar la suma. Es una reclasificación, como un asiento que debe y haber compensan.
 3. El `.env` del servidor: con `STORAGE=mock` el backend no encuentra los ZIP que guardó el worker (`archivo_alterado`). Hay que pasar a `STORAGE=local` con una ruta completa y volver a generar.
 4. No: las ventas llegan del SIRE tal como las emitió el cliente y se corrigen en su sistema de facturación. En ContApp la excluyes con un motivo para poder generar el periodo, y la restauras cuando llegue corregida.
-5. No: el formato es provisional («Provisional: no subir a SUNAT») y, además, enviar a SUNAT no existe todavía (spec 032, bloqueada hasta el formato oficial). Aunque la descarga del SIRE pueda ser real ([módulo 19](19-sire-real.md)), es solo lectura.
+5. No desde ContApp: el archivo ya está en el formato oficial, pero enviar a SUNAT no existe todavía (spec 032, desbloqueada y pendiente). Lo descargas y lo presentas tú. Aunque la descarga del SIRE pueda ser real ([módulo 19](19-sire-real.md)), es solo lectura.
 
 </details>
 

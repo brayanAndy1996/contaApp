@@ -36,7 +36,7 @@ Los permisos salen de `packages/shared/src/acceso/roles.ts`. Dueño y Administra
 |---|---|
 | `clientes.ver` | Abrir la pantalla, abrir la lupa de una venta, descargar su XML y ver el último cruce con SOL. |
 | `sire.descargar` | Botón «Descargar», enlace «Importar propuesta» y botón «Cruzar con SOL». |
-| `sire.clasificar` | «Justificar», «Revertir», «Agregar venta», «Agregar venta manual», «Agregar» (desde el cruce con SOL), «Subir XML» (en la lupa), «Quitar», «Excluir», «Restaurar» y «Marcar como revisado». |
+| `sire.clasificar` | «Justificar», «Revertir», «Agregar venta», «Agregar venta manual», «Agregar» (desde el cruce con SOL), «Subir XML» (en la lupa), «Quitar», «Excluir», «Restaurar», «Datos SUNAT» (editar los datos para SUNAT) y «Marcar como revisado». |
 | `sire.aprobar_generar` | «Reabrir», escribir en un periodo revisado y «Generar» (módulo 10). |
 
 Si un botón no aparece, casi siempre es por el rol. Ocultarlo es solo comodidad: el servidor vuelve a comprobar el permiso en cada acción.
@@ -161,9 +161,33 @@ La primera fila del formato provisional lleva estos nombres de columna (no impor
 
 **Resultado esperado:** «Periodo marcado como revisado.» o «Periodo reabierto.» y la insignia cambia.
 
+### Completar los datos para SUNAT de una venta
+
+El archivo oficial del RVIE pide datos que no son montos: el **nombre del cliente**, la **fecha de vencimiento** (comprobantes tipo 14) y, en las notas de crédito y débito, el **documento que modifica**. ContApp los guarda al descargar o importar la propuesta, cuando SUNAT los trae, y también los puedes escribir tú.
+
+1. En la grilla, en la fila de la venta, haz clic en «Datos SUNAT».
+2. Se abre «Datos para SUNAT de B001-290» (con la serie y el número de la venta). Dice: «Los pide el formato oficial de importación del SIRE según el tipo de comprobante. Si faltan, el previo del archivo lo advierte.»
+3. Completa lo que el tipo pida:
+   - «Nombre o razón social del cliente» (hasta 200 caracteres). En facturas y en boletas de S/ 700.00 o más lleva un `*` y dice «Obligatorio en facturas y en boletas de S/ 700.00 o más.».
+   - «Fecha de vencimiento o pago», solo en comprobantes tipo 14.
+   - «Documento que modifica»: «Fecha del documento modificado», «Tipo del documento modificado», «Serie del documento modificado» y «Número del documento modificado», solo en notas de crédito y débito (07, 08, 87, 88). Se piden los cuatro o ninguno: «Completa fecha, tipo, serie y número del documento modificado, o déjalos todos vacíos.»
+4. Haz clic en «Guardar». Si no cambiaste nada: «No hay cambios que guardar.»
+
+**Resultado esperado:** «Datos para SUNAT guardados.»; la fila se actualiza y el panel «Generar archivo» vuelve a revisar el periodo. Vaciar un dato lo borra de la venta («Vaciar un dato lo borra de la venta.»). Si el tipo no pide ningún dato, el diálogo lo dice: «Este tipo de comprobante no pide datos adicionales para SUNAT.»
+
+Reglas del nombre: no puede quedar solo en espacios ni llevar «|», «/» o «\», y se limita a letras, números y signos comunes. Si no cumple, lo ves junto al campo: «El nombre del cliente no es válido: no puede quedar solo en espacios ni llevar «|», «/» o «\», y se limita a letras, números y signos comunes (hasta 200 caracteres).»
+
+Quién puede: quien tiene `sire.clasificar` (Dueño, Administrador, Contador y Asistente). Sigue el estado del periodo: con el periodo **generado**, el botón está deshabilitado («El periodo ya está generado: reábrelo para modificar las ventas.»); con el periodo **revisado**, solo lo cambia quien tiene `sire.aprobar_generar`. El rol Lectura no ve el botón. Los **montos** de las ventas del SIRE siguen sin editarse. Cada cambio queda en la auditoría del periodo.
+
+Cuando descargas o importas de nuevo, ContApp **completa solo los datos que estaban vacíos** con lo que trae SUNAT: no pisa lo que ya tenías ni toca los montos. Si el mismo comprobante aparece varias veces con valores distintos para un dato, ese dato no se completa y lo pide el previo. Un dato que borraste a propósito puede volver en la siguiente descarga si SUNAT lo trae.
+
+Al agregar una venta a mano (formulario «Agregar venta»), también ves la sección «Datos para SUNAT» con los mismos campos.
+
+<!-- VERIFICAR: que «Cada cambio queda en la auditoría del periodo» se vea como un evento en el módulo 11 (nombre exacto del evento). -->
+
 ### Excluir y restaurar una venta del SIRE con error
 
-Una venta del SIRE que trae un error (por ejemplo, no cuadra o está en USD sin tipo de cambio) **bloquea la generación del archivo**. No puedes editarla: el error se corrige en el sistema de facturación del cliente y con una descarga nueva. Si necesitas generar ya, puedes **excluirla** con un motivo.
+Una venta del SIRE que trae un error (por ejemplo, no cuadra o está en USD sin tipo de cambio) **bloquea la generación del archivo**. No puedes editar sus montos (los «Datos para SUNAT» sí, ver arriba): el error se corrige en el sistema de facturación del cliente y con una descarga nueva. Si necesitas generar ya, puedes **excluirla** con un motivo.
 
 1. Haz clic en «Generar archivo» para abrir el panel lateral (módulo 10). En «Errores» verás la venta con su explicación.
 2. Haz clic en «Excluir», en el error del panel o en la fila de la grilla. El botón de la grilla aparece en las ventas marcadas «No cuadra» y en las que el panel ya mostró con error.
@@ -345,7 +369,7 @@ Con el periodo bloqueado, los botones siguen visibles pero deshabilitados; al pa
 | «El archivo tiene filas que no se pueden leer. No se importó nada.» | Un monto, una fecha o una moneda ilegibles. | Descarga el archivo de nuevo. |
 | «El archivo supera el tamaño permitido.» / «La propuesta supera las 20.000 filas permitidas.» | Límites de una importación: 8 MB, 16 MiB ya descomprimido y 20.000 filas. | Divide la propuesta o descárgala por «Descargar». |
 
-Otros límites: una descarga o importación admite hasta 20.000 filas; «todas» muestra como máximo 5.000. Las ventas no se editan: si algo está mal en una venta del SIRE, se corrige en origen.
+Otros límites: una descarga o importación admite hasta 20.000 filas; «todas» muestra como máximo 5.000. Los montos de las ventas no se editan: si algo está mal en una venta del SIRE, se corrige en origen. Lo único que editas en una venta del SIRE son sus «Datos para SUNAT».
 
 Sobre la lupa y el cruce:
 
@@ -506,6 +530,9 @@ En los tres casos no se guarda ninguna venta.
 | No veo «Excluir» en una venta con error. | Solo aparece en las ventas «No cuadra» o después de abrir el panel «Generar archivo». | Abre el panel y excluye desde el error. |
 | Una venta USD no aparece en el resumen. | No tiene tipo de cambio. | Corrígela en origen y descarga de nuevo, o exclúyela para generar. |
 | Volví a descargar y una venta sigue con el valor viejo. | La descarga complementaria nunca pisa lo existente. | Revisa «Diferencias de la última descarga» y decide. |
+| El botón «Datos SUNAT» está gris. | El periodo está generado, o revisado y no tienes `sire.aprobar_generar`. | Pasa el ratón para ver el motivo; reabre el periodo si corresponde. |
+| No veo «Datos SUNAT». | Tu rol no tiene `sire.clasificar` (Lectura). | Pide a un Asistente, Contador, Administrador o Dueño que lo complete. |
+| Volví a descargar y un dato para SUNAT que había borrado reapareció. | La descarga completa los datos vacíos con lo que trae SUNAT. | Vuelve a borrarlo, o corrígelo en origen. |
 | Al importar el TXT del portal sale «El archivo no corresponde a este cliente o a este periodo…». | El archivo es de otro RUC o de otro periodo que los de la pantalla (basta una fila). | Revisa el cliente y el periodo escritos y descarga del portal el archivo correcto. |
 | Importo y sale «Al archivo le faltan columnas…». | Se editó el archivo, o es el de compras. | Descárgalo de nuevo del portal y súbelo sin abrirlo. |
 | Importo y sale «El archivo trae importes en columnas que ContApp aún no maneja…». | La propuesta tiene exportaciones, IVAP, descuentos u operaciones gratuitas con monto. | Hoy no se puede importar ese periodo; el modelo aún no tiene esas columnas. |
@@ -529,6 +556,7 @@ En los tres casos no se guarda ninguna venta.
 6. Subiste a la lupa de la B001-292 el XML de la B001-290. ¿Qué pasa y por qué?
 7. El cruce con SOL lista la F001-5 (nota de crédito) y la F001-20 como anulada. ¿Qué puedes hacer con cada una?
 8. Cruzaste, agregaste la B001-291 y no volviste a cruzar. ¿Sigue en la lista de faltantes? ¿Con qué origen quedó la venta?
+9. El previo del archivo dice «Falta el nombre del cliente» en una factura. ¿Cómo lo corriges, y qué otro camino hay si el periodo es de antes del formato oficial?
 
 <details>
 <summary>Soluciones</summary>
@@ -536,11 +564,12 @@ En los tres casos no se guarda ninguna venta.
 1. No cambia. La descarga la cuenta en «difieren» y la lista en «Diferencias de la última descarga» con el «Valor del SIRE». Tú decides qué hacer.
 2. En «Falta B001-291», «Justificar» con un comentario como «Boleta anulada». Queda «Justificado» y deja de contar en «Saltos por revisar».
 3. Los botones están deshabilitados y ve «El periodo está revisado: solo quien puede aprobar y generar modifica las ventas.». Puede hacerlo quien tiene `sire.aprobar_generar` (Contador, Administrador o Dueño), o se reabre el periodo.
-4. No: las ventas del SIRE no se editan. La corrección real se hace en el sistema de facturación y con una descarga nueva. Para generar ya, puedes excluirla con un motivo y restaurarla después.
+4. No: los montos de las ventas del SIRE no se editan (solo sus «Datos para SUNAT»). La corrección real se hace en el sistema de facturación y con una descarga nueva. Para generar ya, puedes excluirla con un motivo y restaurarla después.
 5. Porque la F002-2 está en USD sin tipo de cambio: no se puede convertir a soles, así que no se suma y aparece el aviso.
 6. No se guarda. ContApp responde «El XML no corresponde a este comprobante…» y nombra el campo que no coincide, aquí el número. Solo acepta el XML con el mismo emisor, tipo, serie y número.
 7. La F001-5 tiene «Agregar»: abre el formulario prellenado, con los montos en negativo, y se guarda como venta «Manual». La F001-20 es solo informativa: SOL la marca como anulada y no se puede agregar.
 8. No, ya salió de la lista: el cruce se compara con las ventas actuales sin volver a cruzar. Quedó con origen «Manual», aunque el dato viniera de SOL.
+9. En la fila de la factura, «Datos SUNAT», escribe el «Nombre o razón social del cliente» y «Guardar». El otro camino es volver a descargar o importar la propuesta: ContApp completa los datos que estaban vacíos con lo que trae SUNAT.
 
 </details>
 
