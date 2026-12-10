@@ -205,16 +205,19 @@ export async function crearSolFalso(op: OpcionesSolFalso = {}): Promise<SolFalso
     const esGenerador = ruta.startsWith("/cl-ti-iagenerador/");
     if ((esVisor || esGenerador) && metodo === "POST") contadores.postsVisor++;
     const buzon = buzonDe(claveEsc);
-    const leer = (campo: "detalle" | "gendoc" | "bajarArchivo", cod: string): void => {
-      if (cod === "" || cod.length > 64) return;
+    /** Cuenta la lectura y marca leído; `true` si ESTE pedido lo marcó (era no leído). */
+    const leer = (campo: "detalle" | "gendoc" | "bajarArchivo", cod: string): boolean => {
+      if (cod === "" || cod.length > 64) return false;
       const reg = (contadores.porMensaje[cod] ??= { detalle: 0, gendoc: 0, bajarArchivo: 0 });
       reg[campo]++;
-      if (buzon.marcarLeido(cod)) contadores.marcadosLeido.push(cod);
+      if (!buzon.marcarLeido(cod)) return false;
+      contadores.marcadosLeido.push(cod);
+      return true;
     };
     if (ruta.includes("obtenerDetalleNotiMen")) {
       const cod = u.searchParams.get("codigoMensaje") ?? "";
-      leer("detalle", cod);
-      return enviar(200, "application/json", buzon.detalle(cod));
+      const recienLeido = leer("detalle", cod);
+      return enviar(200, "application/json", buzon.detalle(cod, { origen: `http://${req.headers.host ?? "127.0.0.1"}`, recienLeido }));
     }
     if (ruta.includes("/cl-ti-iagenerador/gendoc")) {
       const cod = u.searchParams.get("codigoMensaje") ?? "";

@@ -33,7 +33,7 @@ import {
 } from "@contapp/domain";
 import { SOL_BUZON_ABRIR } from "@contapp/queue";
 import { rutaBuzon, type StorageProvider } from "@contapp/storage";
-import { ErrorDatos, type SolPortal } from "@contapp/sunat";
+import { ErrorDatos, type AdjuntoSol, type SolPortal } from "@contapp/sunat";
 import type { ServicioCredenciales } from "../../credenciales/descifrar-credencial.js";
 import type { Procesador } from "../ejecutor.js";
 import { cerrarSesionSol, descifrarCredencialSol, ubicarCredencialSol } from "./credencial-sol.js";
@@ -112,7 +112,11 @@ export function abrirMensaje(d: DepsAbrirMensaje): Procesador {
           : recibido.contenido.cuerpo;
       const bytesTexto = Buffer.from(texto, "utf8");
       // H-023-1-3: el id que la BD no admite se descarta antes de preparar (no cuenta ni consume el tope del mensaje).
-      const recibidos = recibido.adjuntos.filter((a) => idSunatValido(a.idSunat));
+      // 046 T13: un adjunto solo de metadatos (`descargable: false`: el portal real no lo descarga) no tiene bytes ni un
+      // motivo de omisión de 023; no se guarda ni se cuenta (pendiente de 046: ver `resultados.md`).
+      const recibidos = recibido.adjuntos.filter(
+        (a): a is Exclude<AdjuntoSol, { descargable: false }> => !("descargable" in a) && idSunatValido(a.idSunat),
+      );
       const { guardar, omitidos } = prepararAdjuntos(recibidos);
 
       // (4) Storage y luego una transacción; si algo falla, se borra lo escrito salvo que la fila ya lo referencie.

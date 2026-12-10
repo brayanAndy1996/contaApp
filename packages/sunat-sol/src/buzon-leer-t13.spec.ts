@@ -80,7 +80,7 @@ describe("leer (P-1) solo con pestañas y flechas: la única lectura que llega e
     sinValores(eventos, [objetivo.codMensaje]);
   });
 
-  it("con adjunto, en una sesión nueva: solo su detalle, contenido y archivo; nada de los demás", async () => {
+  it("con adjunto, en una sesión nueva: solo su detalle y contenido (046 no pide bajarArchivo); nada de los demás", async () => {
     const { portal, buzonFalso, cred } = preparar();
     const c = cred();
     const objetivo = buzonFalso.mensajes(2).slice(1).find((m) => m.leido && m.adjuntos.length > 0)!;
@@ -88,7 +88,7 @@ describe("leer (P-1) solo con pestañas y flechas: la única lectura que llega e
     expect(m.adjuntos).toHaveLength(objetivo.adjuntos.length);
     expect(sol.contadores.clicFila).toBe(0);
     expect(Object.keys(sol.contadores.porMensaje)).toEqual([objetivo.codMensaje]);
-    expect(sol.contadores.porMensaje[objetivo.codMensaje]).toEqual({ detalle: 1, gendoc: 1, bajarArchivo: objetivo.adjuntos.length });
+    expect(sol.contadores.porMensaje[objetivo.codMensaje]).toEqual({ detalle: 1, gendoc: 1, bajarArchivo: 0 });
     expect(sol.contadores.marcadosLeido).toEqual([]);
   });
 });

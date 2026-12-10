@@ -194,6 +194,9 @@ export function fueraDeListaVisor(p: PedidoGuarda): boolean {
 // boleto, así que ninguna lectura suya sale. Chromium pasa cada pedido de página primero por `route` y luego por CDP; si
 // eso cambiara, la lectura propia se aborta (falla cerrado), nunca se abre de más.
 
+/** (046 T13) Descarga de adjuntos: nunca autorizable en 046. */
+const PATRON_ARCHIVO = /bajararchivo/i;
+
 /** Cabecera del boleto de paso entre las dos barreras (nunca sale a SUNAT: la barrera del navegador la quita). */
 export const CABECERA_BOLETO = "x-contapp-boleto-lectura";
 
@@ -249,6 +252,12 @@ export function autorizarLectura(ctx: BrowserContext, l: LecturaAutorizada): () 
   const barrera = browser === null ? undefined : barreras.get(browser);
   const url = hrefDe(l.url);
   if (permisos === undefined || barrera === undefined || url === null) throw new Error("guardas ausentes");
+  // 046 T13: la descarga de adjuntos (`bajarArchivo`) no se autoriza nunca en 046 (forma real del pedido desconocida).
+  const u = new URL(url);
+  const ruta = normalizarRuta(u);
+  if (ruta === null || PATRON_ARCHIVO.test(ruta) || PATRON_ARCHIVO.test(`${u.pathname}${u.search}`) || PATRON_ARCHIVO.test(l.cuerpo ?? "")) {
+    throw new Error("lectura no autorizable");
+  }
   const p: PermisoLectura = { url, metodo: l.metodo, cuerpo: l.cuerpo, frame: l.frame, usado: false, boleto: null };
   permisos.add(p);
   return () => retirar(permisos, barrera, p);

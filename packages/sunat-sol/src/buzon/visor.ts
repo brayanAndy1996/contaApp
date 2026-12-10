@@ -10,7 +10,7 @@ import { ErrorSunat } from "@contapp/sunat";
 import { errors, type Frame, type FrameLocator, type Locator, type Page, type Request, type Response } from "playwright";
 import type { EventoDiagnosticoSol } from "../diagnostico.js";
 import { ErrorPortalSol, ErrorTransitorioSol } from "../errores.js";
-import { autorizarLectura, revocarLecturas } from "../guardas.js";
+import { autorizarLectura, normalizarRuta, revocarLecturas } from "../guardas.js";
 import { inventarioSeguro } from "../inventario.js";
 import { botonExacto } from "../pantallas.js";
 import { BANDEJA_INICIAL, BUZON, JSON_VISOR, MENU, MS_SONDEO, PARAMETROS_VISOR, RUTAS_VISOR } from "../selectores.js";
@@ -43,6 +43,12 @@ const rutaDe = (url: string): string | null => {
 };
 
 const esListado = (url: string): boolean => rutaDe(url) === RUTAS_VISOR.listado;
+
+/** (T13) ¿Es (o nombra) una descarga de adjunto (`bajarArchivo`)? En 046 nunca se autoriza. Ruta ilegible = sí. */
+function esDescargaArchivo(u: URL): boolean {
+  const ruta = normalizarRuta(u);
+  return ruta === null || /bajararchivo/i.test(ruta) || /bajararchivo/i.test(`${u.pathname}${u.search}`);
+}
 
 /** Parámetros `tipoMsj` y `page` de la URL de un listado. */
 function parametrosListado(url: string): { tipo: string | null; pagina: string | null } {
@@ -382,12 +388,25 @@ export class Visor {
     }
   }
 
+  /** (P-1, T13) Origen del frame del visor (para validar la `url` del detalle). */
+  async origenVisor(): Promise<string> {
+    const frame = await this.frameVisor();
+    try {
+      return new URL(frame.url()).origin;
+    } catch {
+      throw new ErrorPortalSol("pantalla_desconocida");
+    }
+  }
+
   /**
    * (P-1) Lectura propia desde el frame del visor (mismas cookies y origen), con permiso de UNA sola vez para la URL,
-   * método y cuerpo exactos; el permiso se revoca al terminar, pase lo que pase.
+   * método y cuerpo exactos; el permiso se revoca al terminar, pase lo que pase. Con `absoluta` (T13: la `url` del detalle,
+   * ya clasificada `usable`), esa URL exacta, que debe ser del mismo origen que el visor. `bajarArchivo` nunca se autoriza en
+   * 046 (T13: la forma real de ese pedido no se conoce): `no_disponible` sin pedir nada.
    */
   async leerAutorizado(l: {
     ruta: string;
+    absoluta?: string;
     consulta?: Record<string, string>;
     cuerpo?: Record<string, string>;
     max: number;
@@ -400,8 +419,15 @@ export class Visor {
     } catch {
       throw new ErrorPortalSol("pantalla_desconocida");
     }
-    const u = new URL(l.ruta, origen);
+    let u: URL;
+    try {
+      u = new URL(l.absoluta ?? l.ruta, origen);
+    } catch {
+      throw new ErrorPortalSol("formato");
+    }
+    if (u.origin !== origen) throw new ErrorPortalSol("formato");
     for (const [k, v] of Object.entries(l.consulta ?? {})) u.searchParams.append(k, v);
+    if (esDescargaArchivo(u)) throw new ErrorPortalSol("no_disponible");
     const cuerpo = l.cuerpo === undefined ? null : new URLSearchParams(l.cuerpo).toString();
     const metodo = cuerpo === null ? "GET" : "POST";
     const ms = this.paso();

@@ -7,6 +7,9 @@
 // a pedir su página para confirmar el leído en el JSON vigente (H3), y ningún permiso de lectura sobrevive a la llamada (H1).
 // T11 r2: el código tiene una sola forma (canónica, R2-H1) y, antes de abrir, se recorren TODAS las páginas de las dos
 // bandejas con la misma regla del listado (`decidirLeido`, R2-H2): nunca se decide con la primera aparición.
+// T13 (corrida `leer` del 2026-12-10): el contenido sale del detalle real (`msjMensaje` + gendoc de su `url` si es usable);
+// los adjuntos, solo como metadatos (`descargable: false`: `bajarArchivo` no se pide en 046); `updateLeido: true` en el
+// detalle → `ErrorPortalSol("marcado_por_sunat")` (ALERTA). `codUsuario`/`nombUsuario` del detalle nunca se leen.
 import {
   ErrorDatos,
   ErrorSunat,
@@ -20,7 +23,7 @@ import {
 } from "@contapp/sunat";
 import type { Page } from "playwright";
 import { codificarCursor, decodificarCursor, posicionInicial, type PosicionBandeja, type PosicionCursor } from "./buzon/cursor.js";
-import { canonizarCodigo, esCodigoCanonico, leerDetalle, type FilaVisor, type PaginaVisor, type TipoMsj } from "./buzon/json.js";
+import { canonizarCodigo, clasificarUrlContenido, esCodigoCanonico, leerDetalle, type FilaVisor, type PaginaVisor, type TipoMsj } from "./buzon/json.js";
 import { decidirLeido, type InfoMensaje } from "./buzon/leido.js";
 import { Visor, type Plazo } from "./buzon/visor.js";
 import { crearDiagnostico, nombreClase, type PasoLectura } from "./diagnostico.js";
@@ -432,7 +435,7 @@ export class PlaywrightSolPortal implements SolPortal {
     t: Trabajo,
     v: Visor,
     idSunat: string,
-    { maxBytesAdjunto, maxBytesMensaje }: { maxBytesAdjunto: number; maxBytesMensaje: number },
+    _topes: { maxBytesAdjunto: number; maxBytesMensaje: number },
     paso: { actual: PasoLectura },
   ): Promise<MensajeSol> {
     paso.actual = "validar";
@@ -465,36 +468,30 @@ export class PlaywrightSolPortal implements SolPortal {
     if (det.excedido || !("texto" in det)) throw formato();
     paso.actual = "parseo_detalle";
     const detalle = leerDetalle(det.texto, idSunat);
+    // T13 · ALERTA: SUNAT dice que este detalle acaba de marcar el mensaje leído (la regla de leído falló). No se lee nada
+    // más ni se reintenta (clase `portal`); `fallo_lectura` y el contrato lo muestran.
+    if (detalle.updateLeido) throw new ErrorPortalSol("marcado_por_sunat");
+    // T13: el contenido es `msjMensaje` y, si su `url` es usable (gendoc del mismo origen, ese código), ese documento.
     paso.actual = "contenido";
-    const cont = await v.leerAutorizado({
-      ruta: RUTAS_VISOR.contenido,
-      consulta: { [PARAMETROS_VISOR.codigo]: idSunat },
-      max: MAX_BYTES_CONTENIDO,
-      binario: false,
-    });
-    if (cont.excedido || !("texto" in cont)) throw formato();
-    paso.actual = "archivo";
-    const adjuntos: AdjuntoSol[] = [];
-    let acumulado = 0;
-    for (const a of detalle.adjuntos) {
-      const max = Math.min(maxBytesAdjunto, maxBytesMensaje - acumulado);
-      const r =
-        max <= 0
-          ? ({ excedido: true } as const)
-          : await v.leerAutorizado({
-              ruta: RUTAS_VISOR.archivo,
-              cuerpo: { [PARAMETROS_VISOR.codigo]: idSunat, [PARAMETROS_VISOR.archivo]: a.codArchivo },
-              max,
-              binario: true,
-            });
-      if (r.excedido || !("bytes" in r)) {
-        adjuntos.push({ idSunat: a.codArchivo, nombre: a.nombre, omitido: "tamano" });
-        continue;
-      }
-      acumulado += r.bytes.byteLength;
-      adjuntos.push({ idSunat: a.codArchivo, nombre: a.nombre, bytes: r.bytes });
+    const partes = detalle.mensaje === "" ? [] : [detalle.mensaje];
+    const usados = Buffer.byteLength(detalle.mensaje, "utf8");
+    if (usados > MAX_BYTES_CONTENIDO) throw formato();
+    const url = clasificarUrlContenido(detalle.url, await v.origenVisor(), idSunat);
+    if (url.href !== null) {
+      const cont = await v.leerAutorizado({
+        ruta: RUTAS_VISOR.contenido,
+        absoluta: url.href,
+        max: MAX_BYTES_CONTENIDO - usados,
+        binario: false,
+      });
+      if (cont.excedido || !("texto" in cont)) throw formato();
+      if (cont.texto !== "") partes.push(cont.texto);
     }
-    return { idSunat, contenido: { formato: "html", cuerpo: cont.texto }, adjuntos, marcaLeido: false };
+    if (partes.length === 0) throw formato();
+    // T13: los adjuntos salen solo como metadatos (`descargable: false`): `bajarArchivo` no se pide en 046 (su forma real no
+    // se conoce; `maxBytesAdjunto`/`maxBytesMensaje` se validan igual, por el puerto).
+    const adjuntos: AdjuntoSol[] = detalle.adjuntos.map((a) => ({ idSunat: a.id, nombre: a.nombre, descargable: false, tamanoKb: a.tamanoKb }));
+    return { idSunat, contenido: { formato: "html", cuerpo: partes.join("\n") }, adjuntos, marcaLeido: false };
   }
 
   /**

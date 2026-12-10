@@ -88,7 +88,8 @@ describe("un mensaje leído en SUNAT (CA-8)", () => {
     expect(sol.contadores.postsVisor).toBe(0);
   });
 
-  it("con adjunto: baja el archivo (una vez) con id, nombre y bytes", async () => {
+  // T13: en 046 los adjuntos salen solo como metadatos del detalle real (`listAttach`); `bajarArchivo` nunca se pide.
+  it("con adjunto: solo sus metadatos (descargable false, tamaño de SUNAT), sin pedir bajarArchivo", async () => {
     const { portal, buzon, cred } = preparar();
     const c = cred();
     const { leidoCon } = elegir(buzon);
@@ -98,11 +99,9 @@ describe("un mensaje leído en SUNAT (CA-8)", () => {
       return portal.obtenerMensaje(c, leidoCon.codMensaje, topes);
     });
     expect(m.marcaLeido).toBe(false);
-    expect(m.adjuntos).toHaveLength(1);
-    const a = m.adjuntos[0]!;
-    expect(a).toMatchObject({ idSunat: adj.codArchivo, nombre: adj.nombre });
-    expect("bytes" in a && Buffer.from(a.bytes).toString("latin1")).toBe(`%PDF-1.4 sintetico ${leidoCon.codMensaje} ${adj.codArchivo}`);
-    expect(sol.contadores.porMensaje[leidoCon.codMensaje]).toEqual({ detalle: 1, gendoc: 1, bajarArchivo: 1 });
+    expect(m.adjuntos).toEqual([{ idSunat: expect.stringMatching(/^[0-9]+$/), nombre: adj.nombre, descargable: false, tamanoKb: 123 }]);
+    expect(sol.contadores.porMensaje[leidoCon.codMensaje]).toEqual({ detalle: 1, gendoc: 1, bajarArchivo: 0 });
+    expect(sol.contadores.bajarArchivo).toBe(0);
     expect(Object.keys(sol.contadores.porMensaje)).toEqual([leidoCon.codMensaje]);
     expect(sol.contadores.marcadosLeido).toEqual([]);
   });
@@ -110,7 +109,7 @@ describe("un mensaje leído en SUNAT (CA-8)", () => {
   it.each([
     ["maxBytesAdjunto", { maxBytesAdjunto: 5, maxBytesMensaje: 5_000_000 }],
     ["maxBytesMensaje", { maxBytesAdjunto: 1_000_000, maxBytesMensaje: 5 }],
-  ] as const)("topes de 023 (%s): el adjunto que no cabe sale como omitido por tamaño, sin bytes", async (_n, limites) => {
+  ] as const)("topes de 023 (%s): sin descarga no cambian nada (el adjunto sale como metadatos)", async (_n, limites) => {
     const { portal, buzon, cred } = preparar();
     const c = cred();
     const { leidoCon } = elegir(buzon);
@@ -118,7 +117,8 @@ describe("un mensaje leído en SUNAT (CA-8)", () => {
       await portal.listarMensajes(c, { cursor: null, limite: 200 });
       return portal.obtenerMensaje(c, leidoCon.codMensaje, limites);
     });
-    expect(m.adjuntos).toEqual([{ idSunat: leidoCon.adjuntos[0]!.codArchivo, nombre: leidoCon.adjuntos[0]!.nombre, omitido: "tamano" }]);
+    expect(m.adjuntos).toEqual([expect.objectContaining({ nombre: leidoCon.adjuntos[0]!.nombre, descargable: false })]);
+    expect(sol.contadores.bajarArchivo).toBe(0);
     expect(m.marcaLeido).toBe(false);
     expect(sol.contadores.marcadosLeido).toEqual([]);
   });
@@ -177,7 +177,7 @@ describe("el permiso vale para ese codMensaje y una sola vez (CA-8)", () => {
       await portal.obtenerMensaje(c, leidoCon.codMensaje, topes);
     });
     expect(sol.contadores.porMensaje[leidoSin.codMensaje]).toEqual({ detalle: 1, gendoc: 1, bajarArchivo: 0 });
-    expect(sol.contadores.porMensaje[leidoCon.codMensaje]).toEqual({ detalle: 1, gendoc: 1, bajarArchivo: 1 });
+    expect(sol.contadores.porMensaje[leidoCon.codMensaje]).toEqual({ detalle: 1, gendoc: 1, bajarArchivo: 0 });
     expect(Object.keys(sol.contadores.porMensaje).sort()).toEqual([leidoSin.codMensaje, leidoCon.codMensaje].sort());
     expect(sol.contadores.marcadosLeido).toEqual([]);
   });

@@ -13,7 +13,12 @@ export type DetallePortalSol =
   /** 046 (P-1) · El mensaje no está leído en SUNAT: no se abre (abrirlo lo marcaría). */
   | "no_leido"
   /** 046 (P-6) · El usuario SOL no tiene la opción del buzón en su menú. */
-  | "perfil_insuficiente";
+  | "perfil_insuficiente"
+  /**
+   * 046 (T13) · ALERTA: el detalle de un mensaje que el JSON daba por leído llegó con `updateLeido: true` (SUNAT lo acaba de
+   * marcar leído). La regla de leído falló: no se sigue leyendo nada y no se reintenta.
+   */
+  | "marcado_por_sunat";
 
 /** El portal SOL mostró algo que el robot no debe o no sabe resolver; no se reintenta. */
 export class ErrorPortalSol extends ErrorPortal {

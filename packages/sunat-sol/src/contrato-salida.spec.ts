@@ -83,3 +83,21 @@ describe("filtro de salida del contrato: no sobrecoincide (corrida 1 de T13)", (
     expect(f.contiene("ruta /ruta/7000126")).toBe(true);
   });
 });
+
+describe("filtro de salida del contrato: datos del titular del detalle (T13)", () => {
+  it("codUsuario y nombUsuario, una vez vistos, se tratan como credenciales (también si son parte de un texto público)", () => {
+    const f = new FiltroSalida(CRED);
+    f.agregarSecreto(20123456789);
+    f.agregarSecreto("  Canario Titular SAC ");
+    expect(f.contiene("forma x 20123456789")).toBe(true);
+    expect(f.aplicar("nombre=CANARIO TITULAR SAC")).toBe(LINEA_OMITIDA);
+    f.agregarSecreto("sunat");
+    expect(f.contiene(LINEA_DIAG)).toBe(true);
+  });
+
+  it("valores vacíos, cortos (< 3) o de otro tipo no se registran", () => {
+    const f = new FiltroSalida(CRED);
+    for (const v of [null, undefined, "", "  ", "ab", { x: 1 }, ["abc"], true]) f.agregarSecreto(v);
+    expect(f.contiene("linea ab con abc true")).toBe(false);
+  });
+});

@@ -323,13 +323,29 @@ export const JSON_VISOR = {
     adjuntos: "cantidadArchAdj",
   },
   /**
+   * Campos del detalle (`obtenerDetalleNotiMen`, GET `tipoMsj`+`codigoMensaje`). Forma confirmada T13 (corrida `leer` del
+   * 2026-12-10, ver `test/sol-falso/FORMAS.md`): `msjMensaje` (contenido), `url` (gendoc), `updateLeido` (booleano),
+   * `listAttach[]` (`nomArchivo`, `cntTamarch`, `numId`…; uno casi vacío), `codMensaje: null`. `codUsuario`/`nombUsuario`
+   * son el RUC y el nombre del titular: nunca se leen.
+   */
+  detalle: {
+    codigo: "codMensaje",
+    mensaje: "msjMensaje",
+    url: "url",
+    actualizaLeido: "updateLeido",
+    adjuntos: "listAttach",
+    nombreAdjunto: "nomArchivo",
+    tamanoAdjunto: "cntTamarch",
+    idAdjunto: "numId",
+  },
+  /** Campos del detalle con datos del titular (RUC, nombre): nunca se leen, guardan, devuelven ni imprimen. */
+  camposSensiblesDetalle: ["codUsuario", "nombUsuario"],
+  /**
    * `codMensaje`: entero positivo (SOL real lo manda como NÚMERO) o texto de solo dígitos. [I] Su identidad es la forma
    * canónica (texto sin ceros a la izquierda, T11 r2, R2-H1): `7000099`, `"7000099"` y `"07000099"` son el mismo mensaje
    * (ver `canonizarCodigo`).
    */
   patronCodigo: /^[0-9]{1,20}$/,
-  /** `codArchivo`. [I] */
-  patronArchivo: /^[A-Za-z0-9_-]{1,64}$/,
   /** Fecha del visor: `dd/MM/yyyy HH:mm:ss`, hora de Lima. [I] */
   patronFecha: /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})$/,
   /** Desfase de Lima (sin horario de verano). */

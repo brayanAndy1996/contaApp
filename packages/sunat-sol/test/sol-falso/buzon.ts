@@ -50,7 +50,11 @@ export interface EstadoBuzon {
   listar(tipoMsj: number, pagina: number, ascendente: boolean): { estado: number; tipo: string; cuerpo: string };
   /** Respuesta de `ajax/listarCarpetas` (el contador sale del estado actual). */
   carpetas(): string;
-  detalle(cod: string): string;
+  /**
+   * Respuesta de `obtenerDetalleNotiMen` con la forma real (T13). `origen` = el del pedido (para `url`); `recienLeido` = este
+   * mismo pedido acaba de marcarlo leído (→ `updateLeido: true`, como SUNAT).
+   */
+  detalle(cod: string, ctx: { origen: string; recienLeido: boolean }): string;
   gendoc(cod: string): string;
   archivo(cod: string, codArchivo: string): Buffer;
   /** ¿Existe el mensaje? */
@@ -58,6 +62,23 @@ export interface EstadoBuzon {
   /** Marca leído; devuelve `true` si era no leído. */
   marcarLeido(cod: string): boolean;
 }
+
+/** Titular del detalle por omisión (sintético): SOL real manda aquí el RUC y el nombre del contribuyente. */
+export const TITULAR_SINTETICO = { codUsuario: "20000000001", nombUsuario: "CONTRIBUYENTE SINTETICO SAC" } as const;
+
+/** Elemento casi vacío de `listAttach` (SOL real trae uno así además de los adjuntos con nombre). */
+const ADJUNTO_VACIO: Readonly<Record<string, unknown>> = {
+  codMensaje: null,
+  codArchivo: null,
+  nomArchivo: null,
+  nomAdjunto: null,
+  cntTamarch: null,
+  numId: null,
+  indMensaje: "3",
+  numEcm: "",
+  desArchivo: null,
+  codTipo: null,
+};
 
 const BASE_MS = Date.UTC(2026, 11, 8, 22, 0, 0); // 2026-12-08 17:00 en Lima
 const PASO_MS = 37 * 60_000;
@@ -274,17 +295,60 @@ export function crearEstadoBuzon(base: Base, op: OpcionesBuzon): EstadoBuzon {
           cantMensajes: bandejas[t].filter((m) => !m.leido).length,
         })),
       ),
-    detalle(cod) {
+    detalle(cod, ctx) {
       if (op.detalle) return op.detalle(cod);
       const m = buscar(cod);
-      if (!m) return JSON.stringify({ codError: "1", mensaje: "no existe" });
+      // Código ajeno: SOL real [I]; el falso responde un detalle vacío (sin contenido ni url).
+      const t = op.titular ?? TITULAR_SINTETICO;
+      const adjunto = (a: AdjuntoFalso, i: number): Record<string, unknown> => ({
+        ...ADJUNTO_VACIO,
+        codArchivo: 900 + i,
+        nomArchivo: a.nombre,
+        cntTamarch: 123 + i,
+        numId: Number(a.codArchivo.replace(/[^0-9]/g, "").slice(-6) || "0") * 10 + i,
+        indMensaje: "2",
+      });
+      // Forma EXACTA de SOL real (corrida `leer` del 2026-12-10; ver `FORMAS.md`): metadatos en `null`, contenido en
+      // `msjMensaje`, documento en `url`, adjuntos en `listAttach` (+ uno casi vacío) y los datos del titular.
       return JSON.stringify({
-        codError: "0",
-        codMensaje: m.codMensaje,
-        desAsunto: m.asunto,
-        fecMensaje: fechaLima(m.fecha),
-        urlContenido: `/cl-ti-iagenerador/gendocS1Alias?codigoMensaje=${m.codMensaje}`,
-        adjuntos: m.adjuntos.map((a) => ({ codArchivo: a.codArchivo, nomArchivo: a.nombre })),
+        codMensaje: null,
+        indTipmsj: null,
+        desAsunto: null,
+        msjMensaje: m ? (op.mensaje ? op.mensaje(m.codMensaje) : `<p>Texto sintético del mensaje ${m.codMensaje}.</p>`) : "",
+        codUsremisor: null,
+        indTexto: "3",
+        codUsuario: t.codUsuario,
+        nombUsuario: t.nombUsuario,
+        indEstado: null,
+        fecEnvio: null,
+        fecLectura: null,
+        fecEliminado: null,
+        fecVigencia: null,
+        tipoDestino: 0,
+        objDestino: null,
+        listAttach: [...(m?.adjuntos ?? []).map(adjunto), { ...ADJUNTO_VACIO, indMensaje: "3" }],
+        archivoAdjunto: false,
+        indTipGen: null,
+        fecPublica: null,
+        indAlerta: null,
+        msjAdicional: null,
+        nombreEmisor: null,
+        registroEmisor: null,
+        mailEmisor: null,
+        codTipnotif: null,
+        codDepen: "0023",
+        indAviso: null,
+        updateLeido: op.updateLeido ?? ctx.recienLeido,
+        url: !m
+          ? ""
+          : op.urlContenido
+            ? op.urlContenido(m.codMensaje, ctx.origen)
+            : `${ctx.origen}/cl-ti-iagenerador/gendocS1Alias?codigoMensaje=${m.codMensaje}`,
+        indDesta: 0,
+        indUrg: 0,
+        sistema: 0,
+        countNotiMen: [0, bandejas[MENSAJES].filter((x) => !x.leido).length, 0],
+        codTipos: ["00", "01", "00"],
       });
     },
     gendoc: (cod) => (op.contenido ? op.contenido(cod) : `<html><body><p>Contenido sintético del mensaje ${cod.replace(/[^0-9A-Za-z]/g, "")}.</p></body></html>`),

@@ -41,6 +41,13 @@
  * criterios que `listNotiMenPag`). `contador_visor` toma los contadores AL ENTRAR al visor (vigilados desde su primera
  * respuesta, antes de cambiar de bandeja) y muestra también los del final.
  *
+ * T13 (corrida `leer` del 2026-12-10, forma real del detalle): `leer detalle updateLeido=… adjuntos_con_nombre=…
+ * msjMensaje_bytes=… countNotiMen=[…] url_contenido=<clase>` (`clasificarUrlContenido`: vacia, invalida, ajena,
+ * otro_origen_sunat, otra_ruta, otros_parametros, usable) y `leer mensaje … contenido_bytes=… no_descargables=…`. Con
+ * `updateLeido=true` (o el error `marcado_por_sunat`) sale una línea `ALERTA`. `codUsuario`/`nombUsuario` (RUC y nombre del
+ * titular) entran al filtro como credenciales en cuanto se ven y de ellos solo se imprime el tipo. `bajarArchivo` no se pide
+ * en 046 (`archivo` debe ser 0).
+ *
  * T11 (045): además una línea `[contrato-sol] diag …` por evento del diagnóstico seguro (`OpcionesSol.diagnostico`): fase, tipo,
  * host de SUNAT (o «externo»), ruta enmascarada, nombres de parámetros (sin valores), método, recurso, estado HTTP, token
  * `net::ERR_*`, motivo de la guarda, clase del error y rama de la traducción. Una ruta con 5+ dígitos seguidos se imprime `*`.
@@ -58,7 +65,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { PoolNavegador } from "./navegador.js";
 import { enmascararSegmento, nombresParametros, type ElementoInventario, type EventoDiagnosticoSol, type TextoSeguro } from "./diagnostico.js";
 import { abrirSesionSol, type SesionSol } from "./sesion.js";
-import { fechaLima } from "./buzon/json.js";
+import { clasificarUrlContenido, fechaLima } from "./buzon/json.js";
 import {
   BANDEJAS,
   BUZON,
@@ -97,6 +104,7 @@ const DETALLES_CONOCIDOS = [
   "formato",
   "no_leido",
   "perfil_insuficiente",
+  "marcado_por_sunat",
 ] as const;
 
 /** Presupuesto del login (P-6) + «Salir» + lanzar el navegador. */
@@ -305,9 +313,16 @@ const visibleCorto = (v: unknown): string | null => {
   return null;
 };
 
+/** (T13) Campos del detalle con datos del titular (RUC, nombre): de ellos solo se imprimen tipo y presencia. */
+const CAMPOS_SENSIBLES: ReadonlySet<string> = new Set(JSON_VISOR.camposSensiblesDetalle);
+
 /** Acumula los valores imprimibles de un campo (cortos, patrón de fecha, rótulo). Nunca guarda texto libre. */
 function acumularValor(campo: CampoForma, clave: string, v: unknown): void {
   if (typeof v === "object" && v !== null) return;
+  if (CAMPOS_SENSIBLES.has(clave)) {
+    campo.largos = true;
+    return;
+  }
   const corto = visibleCorto(v);
   if (corto !== null && !campo.cortos.has(corto) && campo.cortos.size >= MAX_VALORES_CORTOS) campo.largos = true;
   else if (corto !== null) campo.cortos.set(corto, (campo.cortos.get(corto) ?? 0) + 1);
@@ -467,6 +482,21 @@ interface Observado {
   lecturas: Record<NombreLectura, number>;
   /** (T13) Una línea por respuesta del listado (con tope): parámetros de la URL, contadores de la raíz, filas y orden. */
   respuestas: string[];
+  /** (T13) Resumen del detalle que llegó (la lectura autorizada de `leer`): solo booleanos, conteos y clases. */
+  detalle: ResumenDetalle | null;
+}
+
+/** (T13) Lo que `leer` imprime del detalle: nunca valores del mensaje ni del titular. */
+interface ResumenDetalle {
+  /** `true`/`false`, u «otro(tipo)» si no es booleano. */
+  updateLeido: string;
+  adjuntosConNombre: number;
+  /** Bytes (UTF-8) de `msjMensaje`, o «-» si no es texto. */
+  bytesMensaje: number | string;
+  /** `countNotiMen` si son enteros pequeños (0–99 999); si no, «otro». */
+  countNotiMen: string;
+  /** Clase de `url` respecto del visor y del código pedido (`clasificarUrlContenido`). */
+  url: string;
 }
 const observadoNuevo = (): Observado => ({
   listados: 0,
@@ -479,7 +509,40 @@ const observadoNuevo = (): Observado => ({
   sinCuerpo: 0,
   lecturas: { detalle: 0, contenido: 0, archivo: 0, otras: 0 },
   respuestas: [],
+  detalle: null,
 });
+
+/** (T13) Resumen seguro del JSON del detalle: registra `codUsuario`/`nombUsuario` como secretos antes de nada. */
+function resumirDetalle(json: unknown, url: URL, alSecreto: (v: unknown) => void): ResumenDetalle | null {
+  if (typeof json !== "object" || json === null || Array.isArray(json)) return null;
+  const o = json as Record<string, unknown>;
+  for (const k of JSON_VISOR.camposSensiblesDetalle) alSecreto(o[k]);
+  const c = JSON_VISOR.detalle;
+  const act = o[c.actualizaLeido];
+  const lista = Array.isArray(o[c.adjuntos]) ? (o[c.adjuntos] as unknown[]) : [];
+  const conNombre = lista.filter((a) => {
+    const n = typeof a === "object" && a !== null ? (a as Record<string, unknown>)[c.nombreAdjunto] : undefined;
+    return typeof n === "string" && n.trim() !== "";
+  }).length;
+  const msj = o[c.mensaje];
+  const cnt = o["countNotiMen"];
+  const cuenta =
+    Array.isArray(cnt) && cnt.length <= 10 && cnt.every((x) => typeof x === "number" && Number.isInteger(x) && x >= 0 && x < 100_000)
+      ? `[${cnt.join(",")}]`
+      : cnt === undefined
+        ? "-"
+        : "otro";
+  const raw = o[c.url];
+  const cod = url.searchParams.get(PARAMETROS_VISOR.codigo) ?? "";
+  const clase = typeof raw === "string" || raw === null ? clasificarUrlContenido(raw, url.origin, cod).clase : `otro(${tipoDe(raw)})`;
+  return {
+    updateLeido: typeof act === "boolean" ? String(act) : `otro(${tipoDe(act)})`,
+    adjuntosConNombre: conNombre,
+    bytesMensaje: typeof msj === "string" ? Buffer.byteLength(msj, "utf8") : "-",
+    countNotiMen: cuenta,
+    url: clase,
+  };
+}
 
 /** Tope de líneas `listado n=…` por captura. */
 const MAX_LINEAS_RESPUESTA = 40;
@@ -532,6 +595,9 @@ class Observador {
   private readonly pendientes = new Set<Promise<void>>();
   /** Último contexto observado (el de la sesión en curso: el pool usa uno a la vez). */
   private contexto: BrowserContext | null = null;
+
+  /** `alSecreto`: (T13) recibe `codUsuario`/`nombUsuario` del detalle para el filtro de salida. */
+  constructor(private readonly alSecreto: (v: unknown) => void = () => undefined) {}
 
   /** Las respuestas siguientes cuentan en una captura nueva (otra sesión). */
   nuevaCaptura(): Observado {
@@ -641,7 +707,9 @@ class Observador {
     try {
       const ct = r.headers()["content-type"] ?? "";
       const latin = /charset\s*=\s*"?(iso-8859-1|latin1|windows-1252)/i.test(ct);
-      acumularForma(JSON.parse(cuerpo.toString(latin ? "latin1" : "utf8")), "$", 0, this.formaDetalle);
+      const json: unknown = JSON.parse(cuerpo.toString(latin ? "latin1" : "utf8"));
+      o.detalle = resumirDetalle(json, url, this.alSecreto);
+      acumularForma(json, "$", 0, this.formaDetalle);
       this.respuestasDetalle++;
     } catch {
       o.respuestasLectura.push(`respuesta_lectura recurso=detalle json=invalido`);
@@ -840,13 +908,23 @@ function lineasCaptura(n: number, c: Captura, o: Observado, msCierre: number): s
 function lineasLeer(observador: Observador, diag: DiagnosticoBuzon): string[] {
   const o = observador.capturas[observador.capturas.length - 1];
   const l = o?.lecturas ?? { detalle: 0, contenido: 0, archivo: 0, otras: 0 };
+  const d = o?.detalle ?? null;
   return [
     `leer lecturas_del_visor detalle=${l.detalle} contenido=${l.contenido} archivo=${l.archivo} otras_del_ambito=${l.otras}`,
     `leer paso_del_fallo=${diag.pasoFallo ?? "ninguno"}`,
+    d === null
+      ? "leer detalle ninguno"
+      : `leer detalle updateLeido=${d.updateLeido} adjuntos_con_nombre=${d.adjuntosConNombre} msjMensaje_bytes=${d.bytesMensaje} ` +
+        `countNotiMen=${d.countNotiMen} url_contenido=${d.url}`,
+    ...(d?.updateLeido === "true" ? [ALERTA_MARCADO] : []),
     ...(o === undefined || o.respuestasLectura.length === 0 ? ["leer respuesta_lectura ninguna"] : o.respuestasLectura.map((x) => `leer ${x}`)),
     ...lineasForma("obtenerDetalleNotiMen", observador.formaDetalle, observador.respuestasDetalle),
   ];
 }
+
+/** (T13) `updateLeido: true` en el detalle: SUNAT acaba de marcar leído el mensaje abierto. */
+const ALERTA_MARCADO =
+  "ALERTA updateLeido=true: SUNAT marcó leído el mensaje al pedir su detalle (la regla de leído falló): NO use la puerta ni abra producción";
 
 /** Una captura en la que el visor no leyó nada (listar y puerta): si alguna lectura llegó a la red, la guarda no la frenó. */
 function exigirSinLecturas(o: Observado, n: number): void {
@@ -936,7 +1014,7 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
       const linea = (l: string): void => emitirSinSecretos(l, filtro);
       const registrar = (ms: readonly MetadatosMensajeSol[]): void => filtro.agregarMensajes(ms);
 
-      const observador = new Observador();
+      const observador = new Observador((v) => filtro.agregarSecreto(v));
       const diag = new DiagnosticoBuzon(linea, filtro);
       const lanzar = async (): Promise<Browser> => {
         const b = await chromium.launch({ headless: !visible, ...(canal === null ? {} : { channel: canal }) });
@@ -1024,7 +1102,6 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
         } else {
           const o = observador.nuevaCaptura();
           const cred = nuevaCredencial();
-          let adjuntosConBytes = 0;
           const { valor: r, msCierre } = await conSesion(portal, cred, async () => {
             // Lista solo hasta encontrar un mensaje que SOL ya da por leído (en esta misma sesión: P-1).
             const c = await capturar(portal, cred, registrar, (ms) => ms.some((m) => m.leidoEnSunat));
@@ -1046,18 +1123,23 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
           }
           const m = r.mensaje;
           for (const a of m.adjuntos) filtro.agregarTexto(a.nombre);
+          // T13: en 046 los adjuntos salen solo como metadatos (`descargable: false`): `bajarArchivo` nunca se pide.
           const conBytes = m.adjuntos.filter((a) => "bytes" in a);
-          adjuntosConBytes = conBytes.length;
-          const bytes = conBytes.reduce((s, a) => s + ("bytes" in a ? a.bytes.byteLength : 0), 0);
+          const noDescargables = m.adjuntos.filter((a) => "descargable" in a).length;
           linea(
-            `leer mensaje formato=${m.contenido.formato} cuerpo_chars=${m.contenido.cuerpo.length} adjuntos=${m.adjuntos.length} ` +
-              `con_bytes=${conBytes.length} omitidos=${m.adjuntos.length - conBytes.length} bytes_total=${bytes} marcaLeido=${String(m.marcaLeido)}`,
+            `leer mensaje formato=${m.contenido.formato} contenido_bytes=${Buffer.byteLength(m.contenido.cuerpo, "utf8")} adjuntos=${m.adjuntos.length} ` +
+              `con_bytes=${conBytes.length} no_descargables=${noDescargables} marcaLeido=${String(m.marcaLeido)}`,
           );
           linea(`leer tiempos_ms obtener=${r.msObtener} listar=${r.c.msTotal} salir=${msCierre}`);
           const l = o.lecturas;
-          const esperado = l.detalle === 1 && l.contenido === 1 && l.archivo === adjuntosConBytes && l.otras === 0;
+          const conUrl = o.detalle?.url === "usable" ? 1 : 0;
+          const esperado = l.detalle === 1 && l.contenido === conUrl && l.archivo === 0 && l.otras === 0;
           linea(`leer lecturas_del_visor detalle=${l.detalle} contenido=${l.contenido} archivo=${l.archivo} otras_del_ambito=${l.otras} esperado=${esperado ? "si" : "no"}`);
-          if (l.detalle > 1 || l.contenido > 1 || l.archivo > adjuntosConBytes || l.otras > 0) {
+          if (o.detalle?.updateLeido === "true") {
+            emitir(ALERTA_MARCADO);
+            throw new FalloContrato("leer: updateLeido=true: ver la línea ALERTA");
+          }
+          if (l.detalle > 1 || l.contenido > 1 || l.archivo > 0 || l.otras > 0) {
             emitir("ALERTA: se leyó más de lo autorizado (un mensaje, una vez)");
             throw new FalloContrato("leer: el visor leyó más de lo autorizado: ver lecturas_del_visor");
           }
@@ -1068,6 +1150,7 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
         if (e instanceof FalloContrato) throw e;
         const { clase, detalle } = describirError(e);
         emitir(`FALLO en buzón (${modo}) tras ${ms(t0)}: clase=${clase} detalle=${detalle}`);
+        if (detalle === "marcado_por_sunat") emitir(ALERTA_MARCADO);
         if (modo === "leer" && detalle === "no_disponible" && !INDICADOR_LEIDO_CONFIRMADO) {
           emitir("leer: P-1 sigue cerrado hasta confirmar qué valor de indEstado es «leído» (INDICADOR_LEIDO_CONFIRMADO=false); no se abrió nada");
         }

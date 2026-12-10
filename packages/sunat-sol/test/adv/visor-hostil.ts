@@ -93,6 +93,35 @@ function codigosDe(p: Pedido): string[] {
   return r;
 }
 
+/**
+ * (T13) Las pruebas fijan el detalle con la forma abstracta de T10 (`{ codError, codMensaje, adjuntos: [{ codArchivo,
+ * nomArchivo }] }`): sale con la forma REAL de SOL (`msjMensaje`, `url` al gendoc de ese código, `updateLeido: false`,
+ * `listAttach` con un elemento casi vacío). Cualquier otra forma sale tal cual (para atacar el parser).
+ */
+function formaReal(v: unknown, cod: string, req: http.IncomingMessage): unknown {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return v;
+  const o = v as Record<string, unknown>;
+  if (!("codError" in o) || "msjMensaje" in o) return v;
+  const codigo = typeof o.codMensaje === "string" ? o.codMensaje : cod;
+  const adjuntos = Array.isArray(o.adjuntos) ? (o.adjuntos as { codArchivo?: unknown; nomArchivo?: unknown }[]) : [];
+  return {
+    codMensaje: null,
+    msjMensaje: `<p>Texto sintético ${codigo}.</p>`,
+    indTexto: "3",
+    codUsuario: "20000000001",
+    nombUsuario: "CONTRIBUYENTE SINTETICO SAC",
+    listAttach: [
+      ...adjuntos.map((a, i) => ({ codMensaje: null, codArchivo: 900 + i, nomArchivo: a.nomArchivo ?? null, cntTamarch: 10, numId: i + 1, indMensaje: "2", numEcm: "" })),
+      { codMensaje: null, codArchivo: null, nomArchivo: null, cntTamarch: null, numId: null, indMensaje: "3", numEcm: "" },
+    ],
+    archivoAdjunto: false,
+    updateLeido: false,
+    url: `http://${req.headers.host ?? "127.0.0.1"}/cl-ti-iagenerador/gendocS1Alias?codigoMensaje=${encodeURIComponent(codigo)}`,
+    countNotiMen: [0, 0, 0],
+    codTipos: ["00", "01", "00"],
+  };
+}
+
 export async function crearVisorHostil(op: OpcionesVisorHostil): Promise<VisorHostil> {
   const json = (res: http.ServerResponse, v: unknown, estado = 200): void => {
     res.writeHead(estado, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -104,7 +133,7 @@ export async function crearVisorHostil(op: OpcionesVisorHostil): Promise<VisorHo
       if (op.interceptarLectura?.(tipo, req, res, cuerpo) === true) return;
       const u = new URL(req.url ?? "/", "http://127.0.0.1");
       const cod = u.searchParams.get("codigoMensaje") ?? new URLSearchParams(cuerpo).get("codigoMensaje") ?? "";
-      if (tipo === "detalle") return json(res, op.detalle?.(cod) ?? { codError: "0", codMensaje: cod, adjuntos: [] });
+      if (tipo === "detalle") return json(res, formaReal(op.detalle?.(cod) ?? { codError: "0", codMensaje: cod, adjuntos: [] }, cod, req));
       if (tipo === "gendoc") {
         res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
         return void res.end(`<html><body><p>Contenido sintético ${cod}.</p></body></html>`);

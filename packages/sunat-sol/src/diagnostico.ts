@@ -44,7 +44,8 @@ export type TipoEventoDiagnosticoSol =
  * (046 T13) Paso de `obtenerMensaje` en el que se lanzó el error: `sesion` (login y entrada al visor), `validar` (lo ya
  * sabido en la sesión), `buscar` (recorrido de las dos bandejas, R2-H2), `confirmar` (página fresca, H3), `autorizar`
  * (quietud y permiso), `detalle` (pedido de `obtenerDetalleNotiMen`), `parseo_detalle` (validación de su JSON),
- * `contenido` (`gendoc`) y `archivo` (`bajarArchivo`).
+ * `contenido` (`gendoc`) y `archivo` (`bajarArchivo`; sin uso desde T13: 046 no descarga adjuntos). `updateLeido: true`
+ * (`marcado_por_sunat`) se lanza en `parseo_detalle`.
  */
 export type PasoLectura = "sesion" | "validar" | "buscar" | "confirmar" | "autorizar" | "detalle" | "parseo_detalle" | "contenido" | "archivo";
 

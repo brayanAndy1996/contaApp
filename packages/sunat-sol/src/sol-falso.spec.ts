@@ -525,6 +525,27 @@ describe("SOL falso · buzón (046 T1)", () => {
     expect(sol!.buzon().noLeidos()).not.toContain(noLeido.codMensaje);
   });
 
+  it("(T13) el detalle tiene la forma exacta de SOL real: titular, listAttach con un vacío y updateLeido true solo si ESE pedido lo marcó", async () => {
+    const titular = { codUsuario: "20777777771", nombUsuario: "CANARIO-TITULAR SAC" };
+    const page = await menuListo({ buzon: { titular, mensaje: (c) => `<p>CANARIO-MSJ ${c}</p>` } });
+    const ms = sol!.buzon().mensajes();
+    const noLeido = ms[0]!;
+    const conAdjunto = ms.find((m) => m.leido && m.adjuntos.length > 0)!;
+    const d1 = JSON.parse((await pedir(page, `${VISOR}/obtenerDetalleNotiMen?codigoMensaje=${noLeido.codMensaje}&tipoMsj=2`)).texto) as Record<string, unknown>;
+    expect(d1).toMatchObject({ codMensaje: null, desAsunto: null, indTexto: "3", ...titular, updateLeido: true, archivoAdjunto: false, countNotiMen: [0, 0, 0] });
+    expect(d1["msjMensaje"]).toBe(`<p>CANARIO-MSJ ${noLeido.codMensaje}</p>`);
+    expect(String(d1["url"])).toMatch(new RegExp(`^http://127\\.0\\.0\\.1:[0-9]+/cl-ti-iagenerador/gendocS1Alias\\?codigoMensaje=${noLeido.codMensaje}$`));
+    // Una segunda vez ya está leído: false.
+    const d2 = JSON.parse((await pedir(page, `${VISOR}/obtenerDetalleNotiMen?codigoMensaje=${noLeido.codMensaje}&tipoMsj=2`)).texto) as Record<string, unknown>;
+    expect(d2["updateLeido"]).toBe(false);
+    const d3 = JSON.parse((await pedir(page, `${VISOR}/obtenerDetalleNotiMen?codigoMensaje=${conAdjunto.codMensaje}&tipoMsj=2`)).texto) as Record<string, unknown>;
+    expect(d3["updateLeido"]).toBe(false);
+    const lista = d3["listAttach"] as Record<string, unknown>[];
+    expect(lista).toHaveLength(conAdjunto.adjuntos.length + 1);
+    expect(lista[0]).toMatchObject({ nomArchivo: conAdjunto.adjuntos[0]!.nombre, cntTamarch: 123, indMensaje: "2" });
+    expect(lista[lista.length - 1]).toMatchObject({ nomArchivo: null, numId: null, cntTamarch: null, indMensaje: "3" });
+  });
+
   it("solo la lista blanca del visor responde; lo demás se cuenta como ruta inesperada y un POST cuenta en postsVisor", async () => {
     const page = await menuListo("ok");
     expect((await pedir(page, `${VISOR}/otraCosa`)).estado).toBe(404);

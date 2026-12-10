@@ -72,6 +72,14 @@ export interface OpcionesBuzon {
   contenido?: (codMensaje: string) => string;
   /** (T13) JSON que devuelve `obtenerDetalleNotiMen` en lugar del sintético (otra forma: diagnóstico del parseo). */
   detalle?: (codMensaje: string) => string;
+  /** (T13) `msjMensaje` del detalle (para canarios). Por omisión, un párrafo sintético. */
+  mensaje?: (codMensaje: string) => string;
+  /** (T13) `codUsuario` (RUC) y `nombUsuario` del detalle (canarios: nunca deben salir). Por omisión, sintéticos. */
+  titular?: { codUsuario: string; nombUsuario: string };
+  /** (T13) Fuerza `updateLeido` del detalle (por omisión: `true` solo si ESE pedido acaba de marcarlo leído). */
+  updateLeido?: boolean;
+  /** (T13) `url` del detalle (por omisión: `gendocS1Alias?codigoMensaje=<cod>` en el origen del pedido). */
+  urlContenido?: (codMensaje: string, origen: string) => string | null;
 }
 
 export type Escenario =

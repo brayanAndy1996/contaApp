@@ -4,7 +4,8 @@
 // T13: forma real de SOL (`rows`, `codMensaje` numérico, `indEstado`, `fecPublica`, `cantidadArchAdj`; ver `JSON_VISOR.campos`).
 import type { MetadatosMensajeSol } from "@contapp/sunat";
 import { ErrorPortalSol } from "../errores.js";
-import { INDICADOR_LEIDO, JSON_VISOR } from "../selectores.js";
+import { parametrosConsulta, urlPermitida } from "../guardas.js";
+import { HOST_PRUEBAS, INDICADOR_LEIDO, JSON_VISOR, PARAMETROS_VISOR, PATRON_LECTURAS, RUTAS_VISOR } from "../selectores.js";
 
 export type TipoMsj = 1 | 2;
 
@@ -27,9 +28,29 @@ export interface PaginaVisor {
   ultima: boolean;
 }
 
-/** Detalle de un mensaje (P-1), ya validado. */
+/** Un adjunto con nombre del detalle (P-1): solo metadatos (046 no descarga archivos, T13). */
+export interface AdjuntoDetalle {
+  /** `numId` como texto, o vacío si SUNAT no lo da. */
+  id: string;
+  nombre: string;
+  /** `cntTamarch` (KB, según SUNAT [I]) o `null`. */
+  tamanoKb: number | null;
+}
+
+/**
+ * Detalle de un mensaje (P-1), ya validado. Forma real de `obtenerDetalleNotiMen` (T13, corrida `leer` del 2026-12-10): el
+ * contenido es `msjMensaje` (texto/HTML no confiable: nunca se ejecuta) y, si aplica, el documento de `url` (gendoc). Los
+ * metadatos (asunto, fecha, remitente) vienen del listado: en el detalle son `null`. `codUsuario` y `nombUsuario` (RUC y
+ * nombre del titular) NUNCA se leen ni se guardan.
+ */
 export interface DetalleVisor {
-  adjuntos: { codArchivo: string; nombre: string }[];
+  /** `msjMensaje` (vacío si vino `null`). */
+  mensaje: string;
+  /** `url` tal como vino (sin validar: ver `clasificarUrlContenido`), o `null`. */
+  url: string | null;
+  /** `updateLeido`: `true` = SUNAT lo acaba de marcar leído (ALERTA en P-1). */
+  updateLeido: boolean;
+  adjuntos: AdjuntoDetalle[];
 }
 
 const formato = (): ErrorPortalSol => new ErrorPortalSol("formato");
@@ -77,12 +98,6 @@ function texto(v: unknown, max: number): string {
 function entero(v: unknown, min: number, max: number): number {
   if (typeof v !== "number" || !Number.isInteger(v) || v < min || v > max) throw formato();
   return v;
-}
-
-/** `codError` del visor: «0» (texto o número) es éxito; cualquier otra cosa, formato. */
-function exigirSinError(o: Objeto): void {
-  const c = propio(o, "codError");
-  if (c !== "0" && c !== 0) throw formato();
 }
 
 const pad = (n: number): string => String(n).padStart(2, "0");
@@ -194,23 +209,89 @@ export function leerListado(texto_: string, esperado: { tipoMsj: TipoMsj; pagina
   return { tipoMsj: esperado.tipoMsj, pagina, totalPaginas, filas, ultima: filas.length === 0 || pagina >= totalPaginas };
 }
 
-/** (P-1) Valida el detalle de `codMensaje`: el mismo código y adjuntos con forma. */
+/** Tope de largo de `url` del detalle. */
+const MAX_URL_DETALLE = 4096;
+/** Tope de elementos de `listAttach` (con nombre o vacíos). */
+const MAX_LIST_ATTACH = 2 * JSON_VISOR.maxAdjuntos;
+
+/** Un elemento de `listAttach`: con `nomArchivo` no vacío es un adjunto; si no, se ignora (SOL real trae uno casi vacío). */
+function adjuntoDetalle(a: unknown): AdjuntoDetalle | null {
+  const c = JSON_VISOR.detalle;
+  if (!esObjeto(a)) throw formato();
+  const nom = propio(a, c.nombreAdjunto);
+  if (nom === undefined || nom === null) return null;
+  if (typeof nom !== "string") throw formato();
+  if (nom.trim() === "") return null;
+  const nombre = texto(nom, JSON_VISOR.maxTexto);
+  const tam = propio(a, c.tamanoAdjunto);
+  if (tam !== undefined && tam !== null && (typeof tam !== "number" || !Number.isFinite(tam) || tam < 0)) throw formato();
+  const num = propio(a, c.idAdjunto);
+  if (num !== undefined && num !== null && (typeof num !== "number" || !Number.isSafeInteger(num) || num < 0)) throw formato();
+  return { id: typeof num === "number" ? String(num) : "", nombre, tamanoKb: typeof tam === "number" ? tam : null };
+}
+
+/**
+ * (P-1) Valida el detalle de `codMensaje` con la forma real (T13). Falla cerrado (`formato`) si falta `updateLeido` (o no es
+ * booleano), si `msjMensaje` o `url` no son texto/`null`, si `listAttach` no es arreglo/`null` o algún adjunto con nombre no
+ * tiene forma, o si `codMensaje` viene y no es el pedido. Lo demás (`codUsuario`, `nombUsuario`, `countNotiMen`…) no se lee.
+ */
 export function leerDetalle(texto_: string, codMensaje: string): DetalleVisor {
+  const c = JSON_VISOR.detalle;
   const v = parsearJson(texto_);
   if (!esObjeto(v)) throw formato();
-  exigirSinError(v);
-  // El detalle es [I]: el código puede venir como texto (exacto) o como número (T13: canónico igual al pedido).
-  const cod = propio(v, "codMensaje");
-  if (typeof cod === "number" ? canonizarCodigo(cod) !== codMensaje : cod !== codMensaje) throw formato();
-  const lista = propio(v, "adjuntos") ?? [];
-  if (!Array.isArray(lista) || lista.length > JSON_VISOR.maxAdjuntos) throw formato();
-  const vistos = new Set<string>();
-  const adjuntos = lista.map((a) => {
-    if (!esObjeto(a)) throw formato();
-    const cod = propio(a, "codArchivo");
-    if (typeof cod !== "string" || !JSON_VISOR.patronArchivo.test(cod) || vistos.has(cod)) throw formato();
-    vistos.add(cod);
-    return { codArchivo: cod, nombre: texto(propio(a, "nomArchivo"), JSON_VISOR.maxTexto) };
-  });
-  return { adjuntos };
+  // SOL real manda `codMensaje: null`; si alguna vez viene, debe ser el pedido (forma canónica, R2-H1).
+  const cod = propio(v, c.codigo);
+  if (cod !== undefined && cod !== null && canonizarCodigo(cod) !== codMensaje) throw formato();
+  const actualiza = propio(v, c.actualizaLeido);
+  if (typeof actualiza !== "boolean") throw formato();
+  const msj = propio(v, c.mensaje);
+  if (msj !== undefined && msj !== null && (typeof msj !== "string" || msj.includes("\u0000"))) throw formato();
+  const url = propio(v, c.url);
+  if (url !== undefined && url !== null && (typeof url !== "string" || url.length > MAX_URL_DETALLE)) throw formato();
+  const lista = propio(v, c.adjuntos) ?? [];
+  if (!Array.isArray(lista) || lista.length > MAX_LIST_ATTACH) throw formato();
+  const adjuntos = lista.map(adjuntoDetalle).filter((a): a is AdjuntoDetalle => a !== null);
+  if (adjuntos.length > JSON_VISOR.maxAdjuntos) throw formato();
+  return {
+    mensaje: typeof msj === "string" ? msj : "",
+    url: typeof url === "string" && url.trim() !== "" ? url : null,
+    updateLeido: actualiza,
+    adjuntos,
+  };
+}
+
+/**
+ * Clase de la `url` del detalle respecto del visor (`origenVisor`) y del mensaje pedido. Solo `usable` se pide (gendoc, con
+ * el permiso de una sola vez): mismo origen que el visor (así viajan sus cookies), host de SUNAT por HTTPS (o 127.0.0.1 si el
+ * visor es el de pruebas), ruta exacta `RUTAS_VISOR.contenido` y un solo `codigoMensaje`, igual al pedido; ningún parámetro
+ * que nombre otra lectura. Lo demás no se pide (el contenido queda en `msjMensaje`). Pura; el contrato imprime la clase.
+ */
+export type ClaseUrlContenido = "vacia" | "invalida" | "ajena" | "otro_origen_sunat" | "otra_ruta" | "otros_parametros" | "usable";
+
+export function clasificarUrlContenido(
+  url: string | null,
+  origenVisor: string,
+  codMensaje: string,
+): { clase: ClaseUrlContenido; href: string | null } {
+  if (url === null || url.trim() === "") return { clase: "vacia", href: null };
+  let base: URL;
+  let u: URL;
+  try {
+    base = new URL(origenVisor);
+    u = new URL(url, base);
+  } catch {
+    return { clase: "invalida", href: null };
+  }
+  const pruebas = base.hostname === HOST_PRUEBAS;
+  if (!urlPermitida(u.href, pruebas)) return { clase: "ajena", href: null };
+  if (u.origin !== base.origin) return { clase: "otro_origen_sunat", href: null };
+  if (u.pathname !== RUTAS_VISOR.contenido) return { clase: "otra_ruta", href: null };
+  const parametros = parametrosConsulta(u);
+  if (parametros === null) return { clase: "otros_parametros", href: null };
+  const nombre = `${PARAMETROS_VISOR.codigo.toLowerCase()}=`;
+  const codigos = parametros.filter((p) => p.startsWith(nombre)).map((p) => p.slice(nombre.length));
+  const otraLectura = parametros.some((p) => PATRON_LECTURAS.test(p));
+  if (codigos.length !== 1 || codigos[0] !== codMensaje || otraLectura) return { clase: "otros_parametros", href: null };
+  u.hash = "";
+  return { clase: "usable", href: u.href };
 }

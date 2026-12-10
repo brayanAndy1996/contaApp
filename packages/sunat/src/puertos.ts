@@ -68,7 +68,12 @@ export interface PaginaMensajesSol {
 
 export type AdjuntoSol =
   | { idSunat: string; nombre: string; bytes: Uint8Array }
-  | { idSunat: string; nombre: string; omitido: "tamano" };
+  | { idSunat: string; nombre: string; omitido: "tamano" }
+  /**
+   * (046 T13) Solo metadatos: el adaptador no descarga el archivo (la forma real del pedido de descarga de SOL no se conoce).
+   * `idSunat` es `numId` de SUNAT (vacío si no lo da); `tamanoKb` es el tamaño que declara SUNAT (o `null`). No hay bytes.
+   */
+  | { idSunat: string; nombre: string; descargable: false; tamanoKb: number | null };
 
 export interface MensajeSol {
   idSunat: string;
