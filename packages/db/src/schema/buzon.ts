@@ -48,7 +48,7 @@ export const CATEGORIAS_BUZON_BD = [
 ] as const;
 export const MOTIVOS_CRITICO_BUZON_BD = ["codigo", "asunto", "duda"] as const;
 /**
- * Motivos de `buzon_adjunto.omitido`. `no_descargable` (0102, spec 046 T14-2): el portal real solo da nombre y tamaño declarado;
+ * Motivos de `buzon_adjunto.omitido`. `no_descargable` (0104, spec 046 T14-2): el portal real solo da nombre y tamaño declarado;
  * ContApp no lo descarga nunca (se abre en SOL). Es el único omitido que puede llevar `tamano` (el declarado, en bytes).
  */
 export const MOTIVOS_OMITIDO_BUZON_BD = ["mime", "tamano", "tope_mensaje", "no_descargable"] as const;
@@ -111,7 +111,7 @@ export const buzonMensaje = pgTable(
     historico: boolean("historico").notNull().default(false),
     atendidoEn: timestamp("atendido_en", { withTimezone: true }),
     atendidoPor: uuid("atendido_por").references(() => usuario.id),
-    // 0100 (spec 046, CA-11): número de documento del asunto (`extraerNumeroDocumento`); el worker lo escribe al insertar.
+    // 0102 (spec 046, CA-11): número de documento del asunto (`extraerNumeroDocumento`); el worker lo escribe al insertar.
     numeroDocumento: text("numero_documento"),
   },
   (t) => [
@@ -134,7 +134,7 @@ export const buzonMensaje = pgTable(
     index("buzon_mensaje_cliente_pendiente_idx")
       .on(t.tenantId, t.clienteId, t.fecha.desc().nullsFirst(), t.id.desc().nullsFirst())
       .where(sql`${t.atendidoEn} IS NULL AND NOT ${t.historico}`),
-    // 0100: filtro exacto por número (tres formas de la bandeja); parciales: la mayoría de los asuntos no traen número.
+    // 0102: filtro exacto por número (tres formas de la bandeja); parciales: la mayoría de los asuntos no traen número.
     index("buzon_mensaje_numero_idx")
       .on(t.tenantId, t.clienteId, t.numeroDocumento, t.fecha.desc().nullsFirst(), t.id.desc().nullsFirst())
       .where(sql`${t.numeroDocumento} IS NOT NULL`),
@@ -251,7 +251,7 @@ export const buzonProgramacion = pgTable(
     cicloHasta: timestamp("ciclo_hasta", { withTimezone: true }),
     ultimoCicloInicio: timestamp("ultimo_ciclo_inicio", { withTimezone: true }),
     ultimoCicloFin: timestamp("ultimo_ciclo_fin", { withTimezone: true }),
-    // 0100 (spec 046, CA-10): ventana de captura en hora de Lima; cambia con un UPDATE, sin reiniciar el worker.
+    // 0102 (spec 046, CA-10): ventana de captura en hora de Lima; cambia con un UPDATE, sin reiniciar el worker.
     ventanaInicioMin: integer("ventana_inicio_min").notNull().default(0),
     ventanaDuracionMin: integer("ventana_duracion_min").notNull().default(360),
   },

@@ -263,6 +263,7 @@ export {
 export type { FilaVentaLegible } from "./ventas/preparacion";
 export { leerExistentes, leerFilasVentas, leerFilaVenta, listarVentas, TOPE_TODAS } from "./ventas/lectura";
 export { crearVentaManual, insertarVentas, quitarVentaManual } from "./ventas/escritura";
+export { completarDatosCompras, completarDatosVentas, editarDatosVenta, type FilaDatosSunat } from "./datos-sunat";
 export { justificar, listarJustificados, revertirJustificacion } from "./ventas/justificados";
 export { VentasRepoError } from "./ventas/errores";
 export type {
@@ -332,6 +333,9 @@ export type {
   VistaListado as VistaListadoCompras,
 } from "./compras/lectura";
 export { COLUMNAS_MONTO as COLUMNAS_MONTO_COMPRA } from "./compras/tipos";
+// Spec 043: datos para SUNAT (CAR, vencimiento, DAM, documento modificado, nombre del cliente) de una versión de compra o de una venta.
+export type { DatosOficialesDb, DocumentoModificadoDb } from "./datos-oficiales";
+export { columnasDeVenta } from "./datos-oficiales";
 export type {
   ColumnaMontoCompra,
   CompraLeida,

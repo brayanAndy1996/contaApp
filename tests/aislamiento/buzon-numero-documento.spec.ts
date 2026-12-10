@@ -1,8 +1,8 @@
-// Spec 046 (T3, rojo): migración 0100, parte del número de documento (CA-11). `buzon_mensaje.numero_documento` con su CHECK, su índice,
+// Spec 046 (T3, rojo): migración 0102, parte del número de documento (CA-11). `buzon_mensaje.numero_documento` con su CHECK, su índice,
 // el relleno de las filas existentes desde el asunto (la misma regla que `extraerNumeroDocumento` de `packages/domain`) y el
-// aislamiento por estudio. Falla hoy porque 0100 no existe.
+// aislamiento por estudio. Falla hoy porque 0102 no existe.
 //
-// CONTRATO DE BD que fijan estas pruebas (lo implementa T6 en `packages/db/migrations/0100_buzon_sol_real.sql`):
+// CONTRATO DE BD que fijan estas pruebas (lo implementa T6 en `packages/db/migrations/0102_buzon_sol_real.sql`):
 //   buzon_mensaje.numero_documento   text NULL, CHECK char_length <= 40 (23514), sin cambiar las demás columnas ni los permisos:
 //                                    el worker lo escribe al insertar (INSERT de tabla) pero no lo actualiza (sin UPDATE de columna);
 //                                    el backend solo lo lee (SELECT de tabla). RLS FORCE y política tenant_isolation (de 0054) intactas.
@@ -31,7 +31,7 @@ import {
 import { columnasConPriv } from "./notificaciones-soporte";
 
 const MIGRACION = fileURLToPath(
-  new URL("../../packages/db/migrations/0100_buzon_sol_real.sql", import.meta.url),
+  new URL("../../packages/db/migrations/0102_buzon_sol_real.sql", import.meta.url),
 );
 
 let admin: Pool;
@@ -65,7 +65,7 @@ const INSERT_WORKER = `insert into buzon_mensaje
   values ($1::uuid, $2::text, 'Asunto', 'SUNAT', now() - interval '2 days', 'otro', false, 1, false, false, 0, $3::text)
   returning id`;
 
-describe("columna, CHECK e índice (0100)", () => {
+describe("columna, CHECK e índice (0102)", () => {
   it("numero_documento es text y admite NULL", async () => {
     const r = await admin.query(
       `select data_type, is_nullable from information_schema.columns
@@ -99,7 +99,7 @@ describe("columna, CHECK e índice (0100)", () => {
   });
 });
 
-describe("permisos y RLS del número (0100)", () => {
+describe("permisos y RLS del número (0102)", () => {
   it("el worker puede insertar el número y el backend no inserta nada", async () => {
     const w = await comoRol(admin, "contapp_worker", X, (c) =>
       probar(c, INSERT_WORKER, [cx.id, "W-1", "0123-2026"]),
@@ -187,7 +187,7 @@ describe("interno.buzon_numero_documento: la misma regla que el dominio (tabla c
   });
 });
 
-describe("relleno de la migración 0100 (filas existentes)", () => {
+describe("relleno de la migración 0102 (filas existentes)", () => {
   /** La sentencia UPDATE de relleno, tal como está en el archivo (sin comentarios de línea). */
   function sentenciaRelleno(): string {
     const sentencias = readFileSync(MIGRACION, "utf8")

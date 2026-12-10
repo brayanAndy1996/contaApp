@@ -698,7 +698,7 @@ describe("integridad de mensaje, adjunto y estado (D-3, D-4)", () => {
     r.forEach((x, i) => expect(x.ok, `omitido ${i}`).toBe(true));
   });
 
-  it("046 T14-2 (0102): no_descargable lleva el tamaño declarado o NULL, nunca ruta, tipo ni hash; los otros omitidos siguen sin tamaño", async () => {
+  it("046 T14-2 (0104): no_descargable lleva el tamaño declarado o NULL, nunca ruta, tipo ni hash; los otros omitidos siguen sin tamaño", async () => {
     const r = await enAdmin(async (c) => {
       const m = await insertarMensaje(c, X, cx1.id);
       const nd = { omitido: "no_descargable", ruta: null, mime: null, sha256: null };

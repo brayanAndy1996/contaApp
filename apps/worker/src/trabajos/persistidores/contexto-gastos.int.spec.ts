@@ -11,6 +11,7 @@ import {
   previoDe,
   sembrarComprasBase,
   type ParametrosGenerar,
+  REGISTRO_PROVISIONAL,
 } from "../../../test/archivos.js";
 import {
   PERIODO,
@@ -345,7 +346,7 @@ describe("CA-13: 012b arma el contexto del estudio y R-GP nunca bloquea la gener
     const espia = espiarSentencias((dbWorker as unknown as { pool: unknown }).pool);
     let resultado: unknown;
     try {
-      resultado = await generarArchivo({ db: dbWorker, storage: almacen })(ctxDe(m, id, parametros));
+      resultado = await generarArchivo({ db: dbWorker, storage: almacen, registro: REGISTRO_PROVISIONAL })(ctxDe(m, id, parametros));
     } finally {
       espia.restaurar();
     }

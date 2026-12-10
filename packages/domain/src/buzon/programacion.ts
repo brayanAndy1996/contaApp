@@ -14,7 +14,7 @@ const DESFASE_LIMA_MS = 5 * 60 * MINUTO_MS;
 
 /**
  * Spec 046 (CA-10): ventana de captura en hora de Lima, parámetro de las franjas (sin valor por
- * omisión escondido en el módulo). Los rangos son los de los CHECK de la migración 0100.
+ * omisión escondido en el módulo). Los rangos son los de los CHECK de la migración 0102.
  */
 export interface VentanaBuzon {
   /** Minuto del día de Lima en que abre la ventana (0..1439). */

@@ -32,6 +32,11 @@ export function PrevioArchivo({
   bloqueo?: string | null;
 }) {
   const { resumen } = previo;
+  // Spec 043 (R-3): el aviso `SIN_FILAS` (archivo vacío) se muestra aparte y con su texto; el resto va en la lista de avisos.
+  const sinFilas = previo.avisos.find((a) => a.codigo === "SIN_FILAS");
+  const avisos = previo.avisos.filter((a) => a.codigo !== "SIN_FILAS");
+  // Spec 043 (R-4): errores de los datos que pide el formato oficial; una explicación por código y el aviso de filas viejas.
+  const codigosOficiales = Object.keys(M.ayudaDatosOficiales).filter((c) => previo.errores.some((e) => e.codigo === c));
   const impacto = resumen.impactoIgv;
   return (
     <div className="flex flex-col gap-4">
@@ -56,8 +61,25 @@ export function PrevioArchivo({
         </p>
       </div>
 
+      {sinFilas !== undefined && (
+        <Alert tono="aviso" role="note" aria-label={M.codigosPrevio.SIN_FILAS}>
+          {sinFilas.explicacion.trim() === "" ? M.sinOperaciones : sinFilas.explicacion}
+        </Alert>
+      )}
+
       <section aria-label={M.tituloErrores} className="flex flex-col gap-2">
         <h4 className="m-0 font-titulo text-[15px] font-bold">{M.tituloErrores}</h4>
+        {codigosOficiales.length > 0 && (
+          <Alert tono="aviso" role="note" className="flex-col gap-1.5">
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+              {codigosOficiales.map((c) => (
+                <li key={c}>{M.ayudaDatosOficiales[c]}</li>
+              ))}
+            </ul>
+            <p className="m-0 font-semibold">{M.filasViejasAviso}</p>
+            <p className="m-0">{M.filasViejasEditar}</p>
+          </Alert>
+        )}
         {libro === "ventas" && previo.errores.length > 0 && (
           <Alert tono="aviso" role="note">
             {M.erroresVentasAyuda}
@@ -119,11 +141,11 @@ export function PrevioArchivo({
         )}
       </section>
 
-      {(previo.avisos.length > 0 || previo.avisosOmitidos > 0) && (
+      {(avisos.length > 0 || previo.avisosOmitidos > 0) && (
         <section aria-label={M.tituloAvisos} className="flex flex-col gap-2">
           <h4 className="m-0 font-titulo text-[15px] font-bold">{M.tituloAvisos}</h4>
           <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
-            {previo.avisos.map((a, i) => (
+            {avisos.map((a, i) => (
               <li
                 key={`${a.filaId ?? "periodo"}|${a.codigo}|${i}`}
                 className="rounded-control border border-aviso-borde bg-aviso-fondo px-3 py-2 text-aviso"

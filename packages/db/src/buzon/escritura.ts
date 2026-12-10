@@ -18,7 +18,7 @@ export interface EntradaMensajeBuzon {
   leidoEnSunat: boolean;
   adjuntosDeclarados: number;
   /**
-   * Spec 046 (CA-11): `numero_documento` (0100); lo calcula el worker con `extraerNumeroDocumento` (`null` si no hay). Omitido
+   * Spec 046 (CA-11): `numero_documento` (0102); lo calcula el worker con `extraerNumeroDocumento` (`null` si no hay). Omitido
    * o `undefined` escribe NULL (contrato de T3: las pruebas de 023 no lo pasan), nunca `undefined` al driver.
    */
   numeroDocumento?: string | null;

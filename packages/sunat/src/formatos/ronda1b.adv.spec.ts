@@ -3,7 +3,7 @@
 // Las pruebas que fallan son hallazgos H-012-n (ver tasks.md, T13b); las que pasan quedan como
 // regresión. Solo API pública.
 import { createHash } from "node:crypto";
-import { MontosComprobante, generarTxt } from "@contapp/domain";
+import { MontosComprobante, REGISTRO_PROVISIONAL, generarTxt } from "@contapp/domain";
 import type { FilaReemplazo } from "@contapp/domain";
 import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
@@ -144,6 +144,7 @@ describe("ronda 1b · generarTxt → empaquetar", () => {
     };
     const txt = generarTxt([fila], { rucDeclarante: "20700000002", periodo: "202610", libro: "compras" }, {
       permitirProvisional: true,
+      registro: REGISTRO_PROVISIONAL,
     });
     const r = empaquetar(txt.bytes, { nombreTxt: txt.nombreTxt, nombreZip: txt.nombreZip }, FECHA);
     const entradas = unzipSync(r.zip);

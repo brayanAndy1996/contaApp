@@ -2,6 +2,8 @@
 // dominio calcula (reglas, edición, mapeo a `FilaReemplazo`) entra como función inyectada y estos tipos son solo cadenas,
 // booleanos y enteros. Todo monto y tipo de cambio viaja como cadena NUMERIC exacta; nunca como doble precisión.
 
+import type { DatosOficialesDb } from "../datos-oficiales";
+
 export const COLUMNAS_MONTO = [
   "biDg",
   "igvDg",
@@ -25,6 +27,11 @@ export interface DatosVersion {
   excluida: boolean;
   motivo: string | null;
   clasificada: boolean;
+  /**
+   * Spec 043: datos para SUNAT de esta versión (CAR, vencimiento, DAM, documento modificado). Una versión es una foto completa: lo que
+   * trae es lo que queda (ausente = ninguno). Nunca `{}`.
+   */
+  datosOficiales?: DatosOficialesDb;
 }
 
 /** Lo que identifica a una compra y no cambia (el trigger de identidad de 0032 lo garantiza). */
@@ -44,7 +51,7 @@ export interface IdentidadCompra {
 }
 
 /** Una compra de un periodo para insertar (descarga o alta manual). */
-export type CompraNueva = IdentidadCompra & { montos: MontosCompra };
+export type CompraNueva = IdentidadCompra & { montos: MontosCompra; datosOficiales?: DatosOficialesDb };
 
 /** Compra con su identidad y los datos de una versión (la vigente, salvo que se lea la 1). */
 export interface CompraLeida extends IdentidadCompra {
@@ -59,6 +66,8 @@ export interface CompraLeida extends IdentidadCompra {
   motivo: string | null;
   clasificada: boolean;
   montos: MontosCompra;
+  /** Spec 043: los datos para SUNAT de la versión leída; la propiedad no existe si todos son NULL (CA-12). */
+  datosOficiales?: DatosOficialesDb;
 }
 
 export interface VersionFila extends DatosVersion {

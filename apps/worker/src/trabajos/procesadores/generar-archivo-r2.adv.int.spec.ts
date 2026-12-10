@@ -25,7 +25,10 @@ import {
   versionesDe,
   type Libro,
   type ParametrosGenerar,
+  REGISTRO_FORMATOS,
+  REGISTRO_PROVISIONAL,
 } from "../../../test/archivos.js";
+import type { RegistroFormatos } from "@contapp/domain";
 import { RUC_FIXTURE, limpiarCompras, nuevaVersion } from "../../../test/compras.js";
 import { arrancar007b, esperarTerminal } from "../../../test/procesadores-007b.js";
 import {
@@ -139,8 +142,10 @@ class AlmacenCompuerta extends AlmacenEspia {
   }
 }
 
-async function parametros(m: MundoVentas, libro: Libro, periodo = PERIODO): Promise<ParametrosGenerar> {
-  return { periodo, libro, estadoVisto: "abierto", huella: await huellaDe(admin, m, libro, periodo) };
+// Spec 043 (CA-12 a): el previo de estas pruebas es el del formato provisional; solo la cola (el worker real, `iniciar.ts`) genera con el
+// registro de producción, y ahí la huella es la de ese registro.
+async function parametros(m: MundoVentas, libro: Libro, periodo = PERIODO, registro?: RegistroFormatos): Promise<ParametrosGenerar> {
+  return { periodo, libro, estadoVisto: "abierto", huella: await huellaDe(admin, m, libro, periodo, registro) };
 }
 
 async function correr(
@@ -152,7 +157,7 @@ async function correr(
 ): Promise<{ id: string; resultado?: ResultadoGenerarArchivo; error?: Error }> {
   const id = trabajoId ?? (await encolarGenerar(admin, backend, redis, prefijo, m, p));
   try {
-    return { id, resultado: (await generarArchivo({ db, storage: almacen })(ctxDe(m, id, p))) as ResultadoGenerarArchivo };
+    return { id, resultado: (await generarArchivo({ db, storage: almacen, registro: REGISTRO_PROVISIONAL })(ctxDe(m, id, p))) as ResultadoGenerarArchivo };
   } catch (error) {
     return { id, error: error as Error };
   }
@@ -444,9 +449,9 @@ describe("cola `archivos` · un estudio con muchos trabajos frente a otro", () =
     try {
       const idsA: string[] = [];
       for (const periodo of periodosA)
-        idsA.push(await encolarGenerar(admin, backend, redis, prefijo, a, await parametros(a, "compras", periodo), { liberar: false }));
+        idsA.push(await encolarGenerar(admin, backend, redis, prefijo, a, await parametros(a, "compras", periodo, REGISTRO_FORMATOS), { liberar: false }));
       await almacen.esperarDentro();
-      const idB = await encolarGenerar(admin, backend, redis, prefijo, b, await parametros(b, "compras"), { liberar: false });
+      const idB = await encolarGenerar(admin, backend, redis, prefijo, b, await parametros(b, "compras", PERIODO, REGISTRO_FORMATOS), { liberar: false });
 
       const filaB = await esperarTerminal(e, idB, 30_000);
       expect(filaB.estado).toBe("completado");

@@ -43,7 +43,7 @@ describe("tomarCiclo", () => {
           intervalo_min: 15,
           reserva_interactiva: "50",
           lote_estudio: 1000,
-          // 046 (T3, CA-10): la ventana sale de la misma fila que la configuración del ciclo (0100).
+          // 046 (T3, CA-10): la ventana sale de la misma fila que la configuración del ciclo (0102).
           ventana_inicio_min: 0,
           ventana_duracion_min: "360",
         },

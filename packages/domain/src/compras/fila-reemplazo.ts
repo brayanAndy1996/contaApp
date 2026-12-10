@@ -1,6 +1,6 @@
 // Mapeo de una compra a la FilaReemplazo de 012 (spec 014, D-10, nota [012b]).
 import type { MontosComprobante } from "../comprobante/index";
-import type { FilaReemplazo } from "../prevalidacion/index";
+import type { DatosOficiales, FilaReemplazo } from "../prevalidacion/index";
 import type { EstadoFila } from "../prevalidacion/index";
 import type { IdComprobante } from "../reglas/index";
 import type { Entero } from "../texto/entero";
@@ -20,6 +20,8 @@ export interface CompraParaReemplazo {
   readonly excluida: boolean;
   /** Los montos de esa versión. */
   readonly montos: MontosComprobante;
+  /** Datos del formato oficial de esa versión (043): CAR, vencimiento, DAM y documento modificado. */
+  readonly datosOficiales?: DatosOficiales;
 }
 
 /**
@@ -42,6 +44,7 @@ export function aFilaReemplazo(compra: CompraParaReemplazo): FilaReemplazo {
     montos: compra.montos,
     tipoCambio: compra.montos.moneda === "PEN" ? null : compra.tipoCambio,
     origenUsd: null,
+    ...(compra.datosOficiales === undefined ? {} : { datosOficiales: compra.datosOficiales }),
   };
 }
 

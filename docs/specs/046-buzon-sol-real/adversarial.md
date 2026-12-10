@@ -1,6 +1,6 @@
 # 046 · Ronda adversarial (T10)
 
-Rol adversario (opus). Caja negra (spec, plan, SOL falso de T1, SOL hostil de 045) y luego caja blanca (`sol-portal.playwright.ts`, `guardas.ts`, `buzon/{visor,json,cursor}.ts`; lectura de `solicitud.service.ts` del backend y de `numero-documento.ts` / 0100). Objetivo: un mensaje **marcado leído** en SUNAT o un pedido fuera de la lista blanca del visor durante `listarMensajes` u `obtenerMensaje`.
+Rol adversario (opus). Caja negra (spec, plan, SOL falso de T1, SOL hostil de 045) y luego caja blanca (`sol-portal.playwright.ts`, `guardas.ts`, `buzon/{visor,json,cursor}.ts`; lectura de `solicitud.service.ts` del backend y de `numero-documento.ts` / 0102). Objetivo: un mensaje **marcado leído** en SUNAT o un pedido fuera de la lista blanca del visor durante `listarMensajes` u `obtenerMensaje`.
 
 Archivos nuevos (solo pruebas y ayudas):
 - `packages/sunat-sol/src/buzon-p1.adv.spec.ts` — visor hostil propio (A1–A7).
@@ -31,7 +31,7 @@ Corrida: `pnpm --filter @contapp/sunat-sol exec vitest run src/buzon-p1.adv.spec
 
 - `detalle` con `codMensaje` distinto o `codArchivo` con `&codigoMensaje=…`: `leerDetalle` exige el mismo código y patrón de archivo; el cuerpo va por `URLSearchParams` (sin inyección).
 - Backend: el 409 `no_leido` solo actúa con `SOL_PORTAL === "playwright"` exacto en el proceso del backend (decisión de T7). Si backend y worker difieren, la única defensa es la del portal, que H2/H3 muestran evadible. A tener en cuenta en T11/T14 (sin prueba: depende del despliegue).
-- `extraerNumeroDocumento` (TS) vs `interno.buzon_numero_documento` (SQL): mismas clases de marcador, espacios y dígitos ASCII; sin diferencias encontradas por lectura. Migración 0100 y RLS de `numero`: **no atacadas con BD** (no se levantó PostgreSQL en esta ronda).
+- `extraerNumeroDocumento` (TS) vs `interno.buzon_numero_documento` (SQL): mismas clases de marcador, espacios y dígitos ASCII; sin diferencias encontradas por lectura. Migración 0102 y RLS de `numero`: **no atacadas con BD** (no se levantó PostgreSQL en esta ronda).
 
 ## Resultado de T11
 
@@ -47,7 +47,7 @@ Rol adversario (opus), solo hallazgos media/alta. Caja blanca sobre las correcci
 
 Archivos nuevos (solo pruebas):
 - `packages/sunat-sol/src/buzon-p1-r2.adv.spec.ts` — R1–R12 (16 casos con los parametrizados).
-- `tests/aislamiento/buzon-numero-documento-r2.adv.spec.ts` — N1–N2, paridad TS↔SQL del número de documento contra PostgreSQL 16 local (migrado hasta 0100; apagado al terminar).
+- `tests/aislamiento/buzon-numero-documento-r2.adv.spec.ts` — N1–N2, paridad TS↔SQL del número de documento contra PostgreSQL 16 local (migrado hasta 0102; apagado al terminar).
 
 Corrida: `buzon-p1-r2.adv.spec.ts` → **4 fallan, 12 pasan** (estable). `sunat-sol` completo, 2 corridas: 413 verdes y solo fallan esos 4 (417). N1–N2 verdes; además, con la misma BD, `tests/aislamiento/buzon-numero-documento.spec.ts` (46) y `packages/db/src/buzon/numero-documento.int.spec.ts` (13) verdes.
 
@@ -78,7 +78,7 @@ Resultado de T11 r2: `buzon-p1-r2.adv.spec.ts` **16/16 verdes** sin tocar las pr
 - Robo del permiso en la ventana (mismo frame, misma URL/método/cuerpo por `fetch`, navegación, `<form>` o `sendBeacon`): solo puede consumir la lectura de X, ya leído (la lectura propia falla después); el único camino hacia otro código es una redirección, cubierta por R8/R9. `sendBeacon` no se compara por `content-type`, pero el cuerpo debe ser el de X.
 - `revocarLecturas` en timeout, navegador muerto, cancelación o error en `confirmar`: está en `finally` de `obtenerMensaje` y de cada `leerAutorizado`, y en el cierre del contexto. Un permiso que sobreviviera solo autoriza otra vez la URL exacta de un leído: sin efecto en RF-126.
 - Cursor `c2` de otra credencial del mismo proceso: se acepta (la clave es del proceso, el cursor no lleva el RUC). Solo daría un hueco si el worker mezclara cursores entre trabajos; el atacante no escribe cursores. Baja: a tener en cuenta en T14 si el cursor pasa a guardarse.
-- RLS del filtro `numero`: `bandeja.ts` lo pasa como parámetro (`= $n::text`, sin `LIKE`) y las pruebas existentes de aislamiento con 0100 pasan en PostgreSQL 16.
+- RLS del filtro `numero`: `bandeja.ts` lo pasa como parámetro (`= $n::text`, sin `LIKE`) y las pruebas existentes de aislamiento con 0102 pasan en PostgreSQL 16.
 
 ### Nota T13 (forma real del JSON, 2026-12-09)
 

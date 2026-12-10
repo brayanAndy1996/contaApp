@@ -4,6 +4,7 @@
 // (H-012-23), mayúsculas en la clave de duplicados (D20), campos sin serializador (D21) y rango del
 // impacto (D22). Solo spec, plan y API pública. Una prueba que falla es un hallazgo H-012-40 y
 // siguientes (ver tasks.md, T15a); las que pasan quedan como regresión.
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import {
   ArchivoNoPrevalidadoError,
@@ -33,11 +34,11 @@ import {
 } from "../../tests/ayudas/filas-reemplazo";
 
 const prev = (filas: readonly FilaReemplazo[], extra: Record<string, unknown> = {}): ResultadoPrevalidacion =>
-  prevalidar(filas, { cabecera: CABECERA, ...extra } as Parameters<typeof prevalidar>[1]);
+  prevalidar(filas, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA, ...extra } as Parameters<typeof prevalidar>[1]);
 const errDe = (es: readonly ErrorPrevalidacion[], id: string | null) => es.filter((e) => e.filaId === id);
 const claves = (es: readonly ErrorPrevalidacion[]) => es.map((e) => `${e.filaId}:${e.codigo}:${e.campo}`);
 
-const PROVISIONAL = seleccionarFormato("compras", "202610");
+const PROVISIONAL = seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL);
 
 /** Copia plana de los campos del provisional, con cambios por nombre. */
 function campos(cambios: Record<string, Partial<CampoTxt> | "sin-patron"> = {}): CampoTxt[] {

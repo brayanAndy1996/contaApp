@@ -4,7 +4,7 @@
 //    exactamente X (sin prefijos ni subcadenas), con el mismo permiso y alcance que 024; cada fila lleva `numeroDocumento` (texto o null).
 //  - 400 `solicitud_invalida` si no cumple `^[0-9-]{6,30}$`.
 //  - Nunca se ven filas de otro estudio con el mismo número, ni de clientes fuera del alcance del actor (el SQL aplica el alcance).
-// La siembra escribe `buzon_mensaje.numero_documento` (columna de la migración 0100, T6) por la conexión de migraciones. Rojo: la columna
+// La siembra escribe `buzon_mensaje.numero_documento` (columna de la migración 0102, T6) por la conexión de migraciones. Rojo: la columna
 // no existe (la siembra falla) y la ruta no conoce `numero` (400).
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {

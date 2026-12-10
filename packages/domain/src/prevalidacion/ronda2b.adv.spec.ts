@@ -4,6 +4,7 @@
 // textuales y del periodo, `valorDeCampo` al registrar, `impactoEnRango` y la clave de duplicados
 // con caracteres no ASCII. Las pruebas que fallan son H-012-60 y H-012-61, más H-012-40 de T15a (ver
 // tasks.md, T15b); las que pasan quedan como regresión. Solo API pública.
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import {
   DefinicionFormatoInvalidaError,
@@ -26,9 +27,9 @@ import {
 
 type Contexto = Parameters<typeof prevalidar>[1];
 const prev = (filas: readonly FilaReemplazo[], extra: Record<string, unknown> = {}): ResultadoPrevalidacion =>
-  prevalidar(filas, { cabecera: CABECERA, ...extra } as Contexto);
+  prevalidar(filas, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA, ...extra } as Contexto);
 
-const PROVISIONAL = seleccionarFormato("compras", "202610");
+const PROVISIONAL = seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL);
 
 /** Copia plana de los campos del provisional (el patrón de la copia registrada es un getter). */
 function camposProvisional(): CampoTxt[] {

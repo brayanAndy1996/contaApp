@@ -3,6 +3,8 @@
 export * from "./errores.js";
 export { detectarFormato, esSireEnOtraCodificacion, type FormatoArchivoSire } from "./detectar.js";
 export * from "./filas.js";
+// Spec 043: validación de los datos para SUNAT de una fila de la propuesta (mapeo, fila de compras y persistidor de ventas).
+export { validarDatosOficiales, type LibroDatosOficiales } from "./datos-oficiales.js";
 export { indicesPorEncabezado, mismoEncabezado, normalizarEncabezado } from "./txt/encabezados.js";
 export { leerTxt, type TxtLeido } from "./txt/leer-txt.js";
 // Spec 044 (H-044-1-1): el tope de filas de la importación, antes de leer.

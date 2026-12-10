@@ -17,5 +17,6 @@ Opción «Buzón Electrónico» en la cabecera (`a#aOpcionBuzon`); bandejas `a#a
 3. Spec de despliegue: Xvfb, imagen del worker `sol`, prueba de contrato diaria.
 
 ## Decisiones técnicas del cierre
+- Migraciones 0102–0104 (`0102_buzon_sol_real`, `0103_buzon_sol_motivo_marcado`, `0104_buzon_adjunto_no_descargable`): renumeradas desde 0100–0102 al integrar 043 (0100–0101 de `main`), con los snapshots regenerados por drizzle-kit y el mismo SQL. Siguiente libre: 0105.
 - `no_descargable` (como `no_leido`) se comunica por el código del cuerpo de la respuesta 409; no se agrega a `CODIGOS_ERROR_BUZON`.
 - Deuda diferida: cursor HMAC con clave en memoria (válido mientras se encadene en un mismo trabajo), `maxContextos` fijo, O-3, R2-1.

@@ -1,6 +1,6 @@
 # Plan 032 · Enviar a SUNAT y seguir el ticket
 
-Supone P-1 a P-10 con la recomendación de la spec; si el usuario elige otra opción, el arquitecto ajusta este plan antes de T1. Migraciones desde la **siguiente libre al implementar** (hoy 0069; 027/028 corren en paralelo: confirmar con `ls packages/db/migrations` y el diario).
+Supone P-1 a P-10 con la recomendación de la spec; si el usuario elige otra opción, el arquitecto ajusta este plan antes de T1. Migraciones desde la **siguiente libre al implementar** (hoy 0102: la 043 usó 0100 y 0101; confirmar con `ls packages/db/migrations` y el diario).
 
 ## Archivos
 | Acción | Ruta | Para qué |
@@ -23,6 +23,7 @@ Supone P-1 a P-10 con la recomendación de la spec; si el usuario elige otra opc
 ## Contratos
 ```ts
 // @contapp/sunat — separado de SireApiClient para que la lectura nunca escriba
+// nombreArchivo: el `nombreZip` de archivo_generado, oficial de la 043: LE{RUC}{AAAAMM}00{080400|140400}02{O}{I}{M}2.zip (TXT interno `…2.TXT`)
 export interface SolicitudReemplazo { ruc: string; periodo: string; libro: LibroSire; nombreArchivo: string; zip: Uint8Array }
 export interface TicketSire { numTicket: string }
 export type EstadoTicketSire =
@@ -59,9 +60,10 @@ Tabla `envio_sire`: `id`, `tenant_id`, `cliente_id`, `periodo`, `libro`, `operac
 - El worker relee el ZIP del almacenamiento (`packages/storage`) y compara SHA-256 con `archivo_generado` y con la confirmación.
 - Reporte de errores: con los límites de `zip-seguro` (041); el archivo va al almacenamiento del estudio; se muestran hasta 200 errores.
 - Interruptor doble (P-6): el backend lo mira en `preparar` y `confirmar`; el worker, al empezar y justo antes del `POST` TUS.
+- Nombre y libro (P-1, resuelta por la 043): el nombre se toma de `archivo_generado` tal como lo generó el formato oficial (`LE{RUC}{AAAAMM}00{080400|140400}02{O}{I}{M}2.zip`, libro `080400` RCE y `140400` RVIE); 032 no lo vuelve a armar. Un periodo sin operaciones es un TXT de 0 bytes con `I=0` (043 R-3); el ZIP no pesa 0 KB. El `codLibro` de los metadatos sigue P-2 hasta el piloto.
 
 ## Riesgos
 - Primer envío real sin entorno de pruebas → piloto supervisado (P-4); toda la suite corre contra mock y servidores falsos.
-- Formato de importación aún no oficial → 032 bloqueada por P-1; la guarda `formato_no_oficial` lo impide aunque se active el interruptor.
+- Formato de importación: oficial desde la 043 (PVSIRE válido el 2026-12-06), P-1 resuelta. La guarda `formato_no_oficial` se mantiene para versiones viejas provisionales. El PVSIRE no valida lo que SUNAT cruza al recibir (propuesta, CAR, estado de los comprobantes): se ve recién en el piloto (P-4).
 - Manual contradictorio (P-2) → 422 detiene y se ajusta a mano; no hay prueba automática de valores alternativos.
 - Envío duplicado por doble clic o reintento → índice único parcial, `confirmacionId` de un solo uso y R-3.

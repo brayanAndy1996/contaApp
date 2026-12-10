@@ -3,15 +3,35 @@
 // periodo más reciente. La marca privada (`#formatos in o`) sigue el patrón de 010.
 import { esEnteroPositivo } from "../texto/entero";
 import { DefinicionFormatoInvalidaError, FormatoNoVigenteError } from "./errores";
+import { FORMATO_OFICIAL_RCE } from "./oficial-rce";
+import { FORMATO_OFICIAL_RVIE } from "./oficial-rve";
 import { FORMATO_PROVISIONAL_RCE } from "./provisional-rce";
 import { FORMATO_PROVISIONAL_RVIE } from "./provisional-rve";
 import { TIPOS_FIJOS, valorDeCampo } from "./valores";
-import type { CampoTxt, Codificacion, FinDeLinea, FormatoTxt, FuncionNombre, Libro, TipoCampo } from "./tipos";
+import type {
+  CampoTxt,
+  Codificacion,
+  CodigoLibro,
+  FinDeLinea,
+  FormaNegativo,
+  FormatoTxt,
+  FuncionNombre,
+  Libro,
+  ModoCar,
+  TipoCampo,
+} from "./tipos";
 
 const PERIODO = /^[0-9]{4}(0[1-9]|1[0-2])$/;
 const LIBROS: readonly string[] = Object.freeze(["compras", "ventas"] satisfies Libro[]);
-/** Único campo de texto de la fila que puede ser `ruc`: el documento de la contraparte (012 D23, 013 D13). */
-const DOCUMENTOS_CONTRAPARTE: readonly string[] = Object.freeze(["numeroDocProveedor", "docContraparte"]);
+/**
+ * Únicos campos que pueden ser `ruc`: el documento de la contraparte (012 D23, 013 D13) y el RUC del declarante
+ * de los formatos oficiales (043, campo 1).
+ */
+const CAMPOS_RUC: readonly string[] = Object.freeze(["numeroDocProveedor", "docContraparte", "rucDeclarante"]);
+const NEGATIVOS: readonly string[] = Object.freeze(["pegado", "con-espacio"] satisfies FormaNegativo[]);
+const MODOS_CAR: readonly string[] = Object.freeze(["vacio", "propuesta"] satisfies ModoCar[]);
+/** Código de libro del nombre oficial que corresponde a cada libro (043): nunca cruzado. */
+const CODIGOS_LIBRO: Readonly<Record<Libro, CodigoLibro>> = Object.freeze({ compras: "080400", ventas: "140400" });
 const CODIFICACIONES: readonly string[] = Object.freeze(["ascii", "latin1", "utf8"] satisfies Codificacion[]);
 const FINES_DE_LINEA: readonly string[] = Object.freeze(["\r\n", "\n"] satisfies FinDeLinea[]);
 const TIPOS: readonly string[] = Object.freeze(
@@ -67,8 +87,17 @@ export class RegistroFormatos {
 Object.freeze(RegistroFormatos);
 Object.freeze(RegistroFormatos.prototype);
 
-/** Hoy los provisionales RCE (compras) y RVIE (ventas), ambos `oficial: false` y vigentes desde 202601. */
-export const REGISTRO_FORMATOS: RegistroFormatos = RegistroFormatos.desde([FORMATO_PROVISIONAL_RCE, FORMATO_PROVISIONAL_RVIE]);
+/**
+ * Los formatos oficiales RCE (Anexo 11) y RVIE (Anexo 3), vigentes desde 202301 (043 D-1). `oficial: true`
+ * desde que el PVSIRE los validó el 2026-12-06 (T10, R-1).
+ */
+export const REGISTRO_FORMATOS: RegistroFormatos = RegistroFormatos.desde([FORMATO_OFICIAL_RCE, FORMATO_OFICIAL_RVIE]);
+
+/**
+ * Los provisionales RCE (compras) y RVIE (ventas) de 012 y 013, `oficial: false` y vigentes desde 202601. Se
+ * conservan para pruebas y para leer versiones viejas de archivos (043 D-1); producción no los elige.
+ */
+export const REGISTRO_PROVISIONAL: RegistroFormatos = RegistroFormatos.desde([FORMATO_PROVISIONAL_RCE, FORMATO_PROVISIONAL_RVIE]);
 
 /**
  * Versión de `libro` con `vigenteDesde` <= `periodo` más reciente (D5). Lanza FormatoNoVigenteError
@@ -104,6 +133,11 @@ function copiarFormato(entrada: unknown): FormatoTxt {
   const campos = f.campos;
   const incluyeExcluidas = f.incluyeExcluidas;
   const nombre = f.nombre;
+  const codigoLibro = f.codigoLibro;
+  const palotFinal = f.palotFinal;
+  const negativo = f.negativo;
+  const car = f.car;
+  const permiteVacio = f.permiteVacio;
   if (
     !esTextoNoVacio(id) ||
     !esTextoNoVacio(version) ||
@@ -117,11 +151,17 @@ function copiarFormato(entrada: unknown): FormatoTxt {
     !esUno(finDeLinea, FINES_DE_LINEA) ||
     typeof separador !== "string" ||
     !SEPARADOR.test(separador) ||
-    SEPARADOR_PROHIBIDO.test(separador)
+    SEPARADOR_PROHIBIDO.test(separador) ||
+    typeof palotFinal !== "boolean" ||
+    typeof permiteVacio !== "boolean" ||
+    !esUno(negativo, NEGATIVOS) ||
+    !esUno(car, MODOS_CAR) ||
+    (codigoLibro !== undefined && codigoLibro !== CODIGOS_LIBRO[libro as Libro])
   ) {
     throw new DefinicionFormatoInvalidaError();
   }
   return Object.freeze({
+    ...(codigoLibro === undefined ? {} : { codigoLibro: codigoLibro as CodigoLibro }),
     id,
     libro: libro as Libro,
     version,
@@ -133,6 +173,10 @@ function copiarFormato(entrada: unknown): FormatoTxt {
     campos: copiarCampos(campos, separador, libro as Libro),
     incluyeExcluidas,
     nombre: nombre as FuncionNombre,
+    palotFinal,
+    negativo: negativo as FormaNegativo,
+    car: car as ModoCar,
+    permiteVacio,
   });
 }
 
@@ -169,9 +213,9 @@ function copiarCampo(entrada: unknown, separador: string, libro: Libro): CampoTx
   }
   // Solo campos que generarTxt sabe escribir: así «apto» siempre quiere decir «genera» (D21, H-012-24).
   valorDeCampo(nombre, libro);
-  // Solo el documento de la contraparte puede ser `ruc`: en la serie, el número o la razón social haría
-  // fallar toda fila con un error que nadie puede corregir (012 D23, 013 D13).
-  if (tipo === "ruc" && !DOCUMENTOS_CONTRAPARTE.includes(nombre)) throw new DefinicionFormatoInvalidaError();
+  // Solo el documento de la contraparte (y el RUC del declarante) puede ser `ruc`: en la serie, el número o la
+  // razón social haría fallar toda fila con un error que nadie puede corregir (012 D23, 013 D13).
+  if (tipo === "ruc" && !CAMPOS_RUC.includes(nombre)) throw new DefinicionFormatoInvalidaError();
   // Un campo de valor fijo solo admite el tipo de ese valor (H-012-61).
   const fijo = TIPOS_FIJOS.get(nombre);
   if (fijo !== undefined && fijo !== tipo) throw new DefinicionFormatoInvalidaError();

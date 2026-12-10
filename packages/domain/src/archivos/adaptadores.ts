@@ -50,11 +50,20 @@ export function compraLeidaAFila(c: CompraLeidaPlana): { fila: FilaReemplazo; av
       otrosTributos: m.otrosTributos,
       total: m.total as string,
     }),
+    ...(c.datosOficiales === undefined ? {} : { datosOficiales: c.datosOficiales }),
   });
   const avisos: AvisoArchivo[] = recortada
     ? [Object.freeze({ codigo: "RAZON_SOCIAL_RECORTADA", filaId: c.id, explicacion: RAZON_RECORTADA })]
     : [];
   return { fila, avisos };
+}
+
+/**
+ * El consumidor final va sin tipo de documento: viene vacío o, como lo guarda 013 (`TIPO_DOC_AUSENTE`), «0» con documento «-». Un «0» con
+ * un documento real es el tipo «sin RUC» del catálogo 06 y se conserva (043: el campo 11 del RVIE no acepta «0» como ausencia).
+ */
+function sinTipoDoc(v: VentaLeidaPlana): boolean {
+  return v.tipoDocContraparte === "" || (v.tipoDocContraparte === "0" && v.docContraparte === "-");
 }
 
 /** Venta de 013 → fila de ventas: `excluida` → `excluida`; `manual` → `agregada`; `sire` → `original`. */
@@ -68,9 +77,10 @@ export function ventaAFila(v: VentaLeidaPlana): FilaReemplazoVenta {
     id: v.id,
     estado,
     comprobante: { tipo: v.tipo, serie: v.serie, numero: v.numero },
-    contraparte: v.tipoDocContraparte === "" ? { numero: v.docContraparte } : { tipo: v.tipoDocContraparte, numero: v.docContraparte },
+    contraparte: sinTipoDoc(v) ? { numero: v.docContraparte } : { tipo: v.tipoDocContraparte, numero: v.docContraparte },
     fechaEmision: v.fecha,
     montos,
     tipoCambio: v.moneda === "PEN" ? null : v.tipoCambio,
+    ...(v.datosOficiales === undefined ? {} : { datosOficiales: v.datosOficiales }),
   };
 }

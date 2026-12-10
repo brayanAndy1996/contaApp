@@ -6,6 +6,7 @@
 //  - Una forma imposible lanza EntradaPrevalidacionInvalidaError (codigo ENTRADA_INVALIDA, mensaje fijo).
 //  - Un periodo anterior a toda versión propaga FormatoNoVigenteError.
 //  - Cada campo de la entrada se lee una sola vez (contra getters y mutación posterior).
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
@@ -28,7 +29,7 @@ import {
 } from "../../tests/ayudas/filas-reemplazo";
 
 const prev = (filas: readonly FilaReemplazo[], extra: Record<string, unknown> = {}): ResultadoPrevalidacion =>
-  prevalidar(filas, { cabecera: CABECERA, ...extra } as Parameters<typeof prevalidar>[1]);
+  prevalidar(filas, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA, ...extra } as Parameters<typeof prevalidar>[1]);
 const mala = (id: string, over: Partial<FilaReemplazo> = {}): FilaReemplazo =>
   filaReemplazo({ biDg: "100.00", igvDg: "20.00" }, { id, comprobante: { tipo: "01", serie: "F001", numero: id }, ...over });
 const buena = (id: string): FilaReemplazo =>
@@ -226,10 +227,10 @@ describe("errores frente a excepciones (D3, plan)", () => {
 });
 
 describe("formato (D5, CA-9)", () => {
-  const provisional = seleccionarFormato("compras", "202610");
+  const provisional = seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL);
 
   it("un periodo anterior a toda versión propaga FormatoNoVigenteError", () => {
-    expect(() => prevalidar([buena("1")], { cabecera: { ...CABECERA, periodo: "202512" } })).toThrow(FormatoNoVigenteError);
+    expect(() => prevalidar([buena("1")], { registro: REGISTRO_PROVISIONAL, cabecera: { ...CABECERA, periodo: "202512" } })).toThrow(FormatoNoVigenteError);
   });
 
   it("usa el registro del contexto y nombra la versión elegida y su marca de oficial", () => {
@@ -363,7 +364,7 @@ describe("orden estable de errores y avisos", () => {
   });
 
   it("los errores sin fila (filaId null) van primero (T6)", () => {
-    const r = prevalidar([mala("1")], { cabecera: { ...CABECERA, rucDeclarante: "20700000003" } });
+    const r = prevalidar([mala("1")], { registro: REGISTRO_PROVISIONAL, cabecera: { ...CABECERA, rucDeclarante: "20700000003" } });
     expect(r.errores.map((e) => [e.filaId, e.codigo])).toEqual([
       [null, "RUC_INVALIDO"],
       ["1", "IGV"],

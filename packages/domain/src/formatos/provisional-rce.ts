@@ -25,6 +25,11 @@ export const FORMATO_PROVISIONAL_RCE: FormatoTxt = {
   separador: "|",
   finDeLinea: "\r\n",
   incluyeExcluidas: false,
+  // Parámetros de 043 (R-2, R-3, R-6): el provisional conserva su comportamiento de siempre.
+  palotFinal: false,
+  negativo: "pegado",
+  car: "vacio",
+  permiteVacio: false,
   campos: [
     campo("periodo", true, 6, "codigo"),
     campo("tipoComprobante", true, 2, "codigo", /^[0-9]{2}$/),

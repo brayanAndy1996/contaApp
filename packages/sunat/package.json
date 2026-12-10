@@ -11,7 +11,8 @@
     "test": "vitest run --passWithNoTests",
     "test:int": "vitest run --mode int --passWithNoTests",
     "test:contrato": "vitest run --mode contrato --passWithNoTests",
-    "test:cobertura": "vitest run --config vitest.cobertura.config.mts --coverage --passWithNoTests"
+    "test:cobertura": "vitest run --config vitest.cobertura.config.mts --coverage --passWithNoTests",
+    "pvsire:sintetico": "pnpm --filter @contapp/shared build && pnpm --filter @contapp/domain build && pnpm --filter @contapp/sire-archivo build && tsc -p tsconfig.build.json && node dist/pvsire/cli.js"
   },
   "dependencies": {
     "@contapp/domain": "workspace:*",

@@ -1,6 +1,6 @@
 {
-  "id": "2db38a74-b1d4-40ae-ac90-8f7d5fb31e79",
-  "prevId": "7be30d33-e3fd-4f20-b085-13aab1e0959e",
+  "id": "1fd46365-8a5c-41b6-8719-64b2f29a1ef4",
+  "prevId": "4256338e-8187-4edd-aa92-bf31bf8b545e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1706,7 +1706,7 @@
         },
         "job_registro_motivo_valido": {
           "name": "job_registro_motivo_valido",
-          "value": "\"job_registro\".\"motivo\" IS NULL OR \"job_registro\".\"motivo\" IN ('sunat_no_responde', 'credencial_invalida', 'datos_invalidos', 'portal_cambio', 'interrumpido', 'acceso_retirado', 'cancelado_usuario', 'error_interno', 'marcado_por_sunat')"
+          "value": "\"job_registro\".\"motivo\" IS NULL OR \"job_registro\".\"motivo\" IN ('sunat_no_responde', 'credencial_invalida', 'datos_invalidos', 'portal_cambio', 'interrumpido', 'acceso_retirado', 'cancelado_usuario', 'error_interno')"
         },
         "job_registro_ruc_11_digitos": {
           "name": "job_registro_ruc_11_digitos",
@@ -2557,6 +2557,42 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "fecha_vencimiento": {
+          "name": "fecha_vencimiento",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_fecha": {
+          "name": "mod_fecha",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_tipo": {
+          "name": "mod_tipo",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_serie": {
+          "name": "mod_serie",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_numero": {
+          "name": "mod_numero",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nombre_contraparte": {
+          "name": "nombre_contraparte",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -4608,6 +4644,54 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "car": {
+          "name": "car",
+          "type": "varchar(27)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fecha_vencimiento": {
+          "name": "fecha_vencimiento",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dam_anio": {
+          "name": "dam_anio",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_fecha": {
+          "name": "mod_fecha",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_tipo": {
+          "name": "mod_tipo",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_serie": {
+          "name": "mod_serie",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_numero": {
+          "name": "mod_numero",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_dam": {
+          "name": "mod_dam",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -4711,6 +4795,14 @@
         "compra_version_n_positivo": {
           "name": "compra_version_n_positivo",
           "value": "\"compra_version\".\"n\" >= 1"
+        },
+        "compra_version_car_formato": {
+          "name": "compra_version_car_formato",
+          "value": "\"compra_version\".\"car\" IS NULL OR \"compra_version\".\"car\" ~ '^[0-9A-Z]{1,27}$'"
+        },
+        "compra_version_dam_anio_valido": {
+          "name": "compra_version_dam_anio_valido",
+          "value": "\"compra_version\".\"dam_anio\" IS NULL OR \"compra_version\".\"dam_anio\" > 1981"
         }
       },
       "isRLSEnabled": false
@@ -5316,7 +5408,7 @@
         },
         "archivo_generado_nombre_txt_formato": {
           "name": "archivo_generado_nombre_txt_formato",
-          "value": "\"archivo_generado\".\"nombre_txt\" ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}\\.txt$' AND position('..' in \"archivo_generado\".\"nombre_txt\") = 0"
+          "value": "(\"archivo_generado\".\"nombre_txt\" ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}\\.txt$' OR \"archivo_generado\".\"nombre_txt\" ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,91}\\.TXT$') AND position('..' in \"archivo_generado\".\"nombre_txt\") = 0"
         },
         "archivo_generado_nombre_zip_formato": {
           "name": "archivo_generado_nombre_zip_formato",
@@ -5569,7 +5661,7 @@
         },
         "auditoria_accion_valida": {
           "name": "auditoria_accion_valida",
-          "value": "\"auditoria\".\"accion\" IN ('sesion.ingreso', 'invitacion.creada', 'invitacion.revocada', 'invitacion.modificada', 'miembro.alta', 'miembro.rol_cambiado', 'miembro.desactivado', 'miembro.reactivado', 'miembro.eliminado', 'asignacion.agregada', 'asignacion.quitada', 'asignacion.tipo_cambiado', 'cliente.creado', 'cliente.editado', 'cliente.archivado', 'cliente.reactivado', 'cliente.eliminado', 'credencial.guardada', 'credencial.verificada', 'credencial.invalidada', 'credencial.descifrada', 'propuesta.cargada', 'compra.operacion', 'venta.agregada', 'venta.excluida', 'venta.restaurada', 'venta.salto_justificado', 'xml.subido', 'periodo.estado_cambiado', 'archivo.generado', 'sunat.envio', 'regla.creada', 'regla.editada', 'regla.activada', 'regla.desactivada', 'regla.eliminada', 'estudio.regla_motor', 'estudio.aporte_catalogo', 'compra.historial', 'buzon.captura_solicitada', 'buzon.apertura_solicitada', 'buzon.contenido_visto', 'buzon.adjunto_descargado', 'buzon.contenido_obtenido', 'buzon.atendido', 'buzon.atencion_deshecha', 'regla.historial_importado', 'regla.candidata_descartada', 'prorrata.declaraciones_obtenidas', 'prorrata.mes_manual_guardado', 'prorrata.mes_manual_eliminado', 'prorrata.usada_guardada', 'gnd.palabra_agregada', 'gnd.palabra_desactivada', 'gnd.palabra_reactivada', 'gnd.palabra_aprendida', 'gnd.global_desactivada', 'gnd.global_reactivada', 'gnd.umbral_cambiado', 'gnd.categorias_cliente', 'correo.preferencia_cambiada', 'rol.creado', 'rol.editado', 'rol.eliminado', 'ventas.cruce_solicitado', 'ventas.cruce_ejecutado', 'plataforma.suscripcion_asignada', 'plataforma.plan_editado', 'cliente.eliminacion_solicitada', 'cliente.eliminacion_cancelada', 'compras.propuesta_importada')"
+          "value": "\"auditoria\".\"accion\" IN ('sesion.ingreso', 'invitacion.creada', 'invitacion.revocada', 'invitacion.modificada', 'miembro.alta', 'miembro.rol_cambiado', 'miembro.desactivado', 'miembro.reactivado', 'miembro.eliminado', 'asignacion.agregada', 'asignacion.quitada', 'asignacion.tipo_cambiado', 'cliente.creado', 'cliente.editado', 'cliente.archivado', 'cliente.reactivado', 'cliente.eliminado', 'credencial.guardada', 'credencial.verificada', 'credencial.invalidada', 'credencial.descifrada', 'propuesta.cargada', 'compra.operacion', 'venta.agregada', 'venta.excluida', 'venta.restaurada', 'venta.salto_justificado', 'xml.subido', 'periodo.estado_cambiado', 'archivo.generado', 'sunat.envio', 'regla.creada', 'regla.editada', 'regla.activada', 'regla.desactivada', 'regla.eliminada', 'estudio.regla_motor', 'estudio.aporte_catalogo', 'compra.historial', 'buzon.captura_solicitada', 'buzon.apertura_solicitada', 'buzon.contenido_visto', 'buzon.adjunto_descargado', 'buzon.contenido_obtenido', 'buzon.atendido', 'buzon.atencion_deshecha', 'regla.historial_importado', 'regla.candidata_descartada', 'prorrata.declaraciones_obtenidas', 'prorrata.mes_manual_guardado', 'prorrata.mes_manual_eliminado', 'prorrata.usada_guardada', 'gnd.palabra_agregada', 'gnd.palabra_desactivada', 'gnd.palabra_reactivada', 'gnd.palabra_aprendida', 'gnd.global_desactivada', 'gnd.global_reactivada', 'gnd.umbral_cambiado', 'gnd.categorias_cliente', 'correo.preferencia_cambiada', 'rol.creado', 'rol.editado', 'rol.eliminado', 'ventas.cruce_solicitado', 'ventas.cruce_ejecutado', 'plataforma.suscripcion_asignada', 'plataforma.plan_editado', 'cliente.eliminacion_solicitada', 'cliente.eliminacion_cancelada', 'compras.propuesta_importada', 'venta.datos_sunat_editados')"
         },
         "auditoria_entidad_formato": {
           "name": "auditoria_entidad_formato",
@@ -7242,11 +7334,11 @@
         },
         "buzon_adjunto_omitido_valido": {
           "name": "buzon_adjunto_omitido_valido",
-          "value": "\"buzon_adjunto\".\"omitido\" IN ('mime', 'tamano', 'tope_mensaje', 'no_descargable')"
+          "value": "\"buzon_adjunto\".\"omitido\" IN ('mime', 'tamano', 'tope_mensaje')"
         },
         "buzon_adjunto_guardado_u_omitido": {
           "name": "buzon_adjunto_guardado_u_omitido",
-          "value": "(\"buzon_adjunto\".\"omitido\" IS NULL AND \"buzon_adjunto\".\"ruta\" IS NOT NULL AND \"buzon_adjunto\".\"mime\" IS NOT NULL AND \"buzon_adjunto\".\"tamano\" IS NOT NULL AND \"buzon_adjunto\".\"sha256\" IS NOT NULL) OR (\"buzon_adjunto\".\"omitido\" = 'no_descargable' AND \"buzon_adjunto\".\"ruta\" IS NULL AND \"buzon_adjunto\".\"mime\" IS NULL AND \"buzon_adjunto\".\"sha256\" IS NULL) OR (\"buzon_adjunto\".\"omitido\" IS NOT NULL AND \"buzon_adjunto\".\"omitido\" <> 'no_descargable' AND \"buzon_adjunto\".\"ruta\" IS NULL AND \"buzon_adjunto\".\"mime\" IS NULL AND \"buzon_adjunto\".\"tamano\" IS NULL AND \"buzon_adjunto\".\"sha256\" IS NULL)"
+          "value": "(\"buzon_adjunto\".\"omitido\" IS NULL AND \"buzon_adjunto\".\"ruta\" IS NOT NULL AND \"buzon_adjunto\".\"mime\" IS NOT NULL AND \"buzon_adjunto\".\"tamano\" IS NOT NULL AND \"buzon_adjunto\".\"sha256\" IS NOT NULL) OR (\"buzon_adjunto\".\"omitido\" IS NOT NULL AND \"buzon_adjunto\".\"ruta\" IS NULL AND \"buzon_adjunto\".\"mime\" IS NULL AND \"buzon_adjunto\".\"tamano\" IS NULL AND \"buzon_adjunto\".\"sha256\" IS NULL)"
         },
         "buzon_adjunto_tamano_no_negativo": {
           "name": "buzon_adjunto_tamano_no_negativo",

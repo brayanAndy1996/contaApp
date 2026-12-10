@@ -705,22 +705,36 @@
     {
       "idx": 100,
       "version": "7",
-      "when": 1796780759887,
-      "tag": "0100_buzon_sol_real",
+      "when": 1796512430405,
+      "tag": "0100_formato_oficial",
       "breakpoints": true
     },
     {
       "idx": 101,
       "version": "7",
-      "when": 1796873530197,
-      "tag": "0101_buzon_sol_motivo_marcado",
+      "when": 1796519940849,
+      "tag": "0101_datos_sunat_completar",
       "breakpoints": true
     },
     {
       "idx": 102,
       "version": "7",
-      "when": 1796878896702,
-      "tag": "0102_buzon_adjunto_no_descargable",
+      "when": 1796914029993,
+      "tag": "0102_buzon_sol_real",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796914036900,
+      "tag": "0103_buzon_sol_motivo_marcado",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796914038492,
+      "tag": "0104_buzon_adjunto_no_descargable",
       "breakpoints": true
     }
   ]

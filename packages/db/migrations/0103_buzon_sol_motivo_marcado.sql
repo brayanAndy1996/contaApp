@@ -1,4 +1,4 @@
--- 0101_buzon_sol_motivo_marcado (spec 046 · revisión T14-3). Generada por drizzle-kit: `job_registro.motivo` admite
+-- 0103_buzon_sol_motivo_marcado (spec 046 · revisión T14-3). Generada por drizzle-kit: `job_registro.motivo` admite
 -- `marcado_por_sunat`, la ALERTA del buzón SOL (SUNAT marcó leído un mensaje al abrirlo; no se reintenta). Solo `job_registro`:
 -- la importación de reglas (`regla_importacion`, `reglas_importacion_fallar`) nunca termina con ese motivo y no cambia.
 ALTER TABLE "job_registro" DROP CONSTRAINT "job_registro_motivo_valido";--> statement-breakpoint

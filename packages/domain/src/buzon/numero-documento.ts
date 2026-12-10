@@ -1,6 +1,6 @@
 // Spec 046 (CA-11): número de documento de un asunto del buzón (p. ej. «Resolución de Multa N° 0123-2026»).
 //
-// La misma regla está en SQL (`interno.buzon_numero_documento`, migración 0100, que rellena las filas existentes) y
+// La misma regla está en SQL (`interno.buzon_numero_documento`, migración 0102, que rellena las filas existentes) y
 // ambas se prueban con la tabla común `numero-documento.casos.ts`: si cambia una, cambia la otra.
 //
 // Regla: se busca el primer marcador (N°, Nº, N.°, Nro, Nro., número/numero; sin distinguir mayúsculas ni tildes)

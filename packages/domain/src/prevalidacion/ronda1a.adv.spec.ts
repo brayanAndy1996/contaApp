@@ -1,6 +1,7 @@
 // Spec 012 · T13a · ronda adversarial 1a (caja negra). Solo la spec, los contratos del plan y la
 // API pública de @contapp/domain. Una prueba que falla es un hallazgo H-012-n (ver tasks.md).
 // Ataques: spec «Ataques obligatorios» y 04 §2.3 («Dinero / reglas / prevalidación», «Formatos TXT/ZIP»).
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import {
   ArchivoNoPrevalidadoError,
@@ -30,9 +31,9 @@ import {
 import type { CabeceraTxt, CampoTxt, ErrorPrevalidacion, FilaReemplazo, FormatoTxt } from "../index";
 import { CABECERA, filaReemplazo, latin1, lineasCrlf, montosDe } from "../../tests/ayudas/filas-reemplazo";
 
-const PERMITIR = { permitirProvisional: true } as const;
-const F = seleccionarFormato("compras", "202610");
-const ctx = (cabecera: CabeceraTxt = CABECERA) => ({ cabecera });
+const PERMITIR = { permitirProvisional: true, registro: REGISTRO_PROVISIONAL } as const;
+const F = seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL);
+const ctx = (cabecera: CabeceraTxt = CABECERA) => ({ cabecera, registro: REGISTRO_PROVISIONAL });
 const errDe = (errores: readonly ErrorPrevalidacion[], id: string) => errores.filter((e) => e.filaId === id);
 const codigosDe = (errores: readonly ErrorPrevalidacion[], id: string) => errDe(errores, id).map((e) => e.codigo);
 

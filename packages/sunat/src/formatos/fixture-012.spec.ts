@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   DICCIONARIO_GLOSAS_BASE,
   MontosComprobante,
+  REGISTRO_PROVISIONAL,
   generarTxt,
   prevalidar,
   type FilaReemplazo,
@@ -52,7 +53,7 @@ const REGLAS = {
   proveedoresIsc: [],
   diccionario: DICCIONARIO_GLOSAS_BASE,
 };
-const prev = (l: readonly FilaReemplazo[]) => prevalidar(l, { cabecera: CABECERA, reglas: REGLAS });
+const prev = (l: readonly FilaReemplazo[]) => prevalidar(l, { cabecera: CABECERA, reglas: REGLAS, registro: REGISTRO_PROVISIONAL });
 
 describe("fixture 009 de compras 202610", () => {
   it("es el que esperan las pruebas: periodo 202610 y las cinco facturas F001", () => {
@@ -101,8 +102,8 @@ describe("CA-2 · con las correcciones de 011 (JSON real)", () => {
   });
 
   it("generarTxt produce 5 líneas (formato provisional) y es determinista", () => {
-    const a = generarTxt(corregidas, CABECERA, { permitirProvisional: true });
-    const b = generarTxt([...corregidas].reverse(), CABECERA, { permitirProvisional: true });
+    const a = generarTxt(corregidas, CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL });
+    const b = generarTxt([...corregidas].reverse(), CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL });
     expect(a.lineas).toBe(5);
     expect(a.provisional).toBe(true);
     expect(Array.from(a.bytes)).toEqual(Array.from(b.bytes));

@@ -1,5 +1,5 @@
 {
-  "id": "51088ffd-8d30-4a4d-b952-4552d1368b91",
+  "id": "fbb242de-9f52-4b58-bb50-45fb837da6a8",
   "prevId": "b0f68b65-51ec-4af5-bb0b-d6dbad231482",
   "version": "7",
   "dialect": "postgresql",
@@ -2557,6 +2557,42 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "fecha_vencimiento": {
+          "name": "fecha_vencimiento",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_fecha": {
+          "name": "mod_fecha",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_tipo": {
+          "name": "mod_tipo",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_serie": {
+          "name": "mod_serie",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_numero": {
+          "name": "mod_numero",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nombre_contraparte": {
+          "name": "nombre_contraparte",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -4608,6 +4644,54 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "car": {
+          "name": "car",
+          "type": "varchar(27)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fecha_vencimiento": {
+          "name": "fecha_vencimiento",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dam_anio": {
+          "name": "dam_anio",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_fecha": {
+          "name": "mod_fecha",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_tipo": {
+          "name": "mod_tipo",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_serie": {
+          "name": "mod_serie",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_numero": {
+          "name": "mod_numero",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mod_dam": {
+          "name": "mod_dam",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -4711,6 +4795,14 @@
         "compra_version_n_positivo": {
           "name": "compra_version_n_positivo",
           "value": "\"compra_version\".\"n\" >= 1"
+        },
+        "compra_version_car_formato": {
+          "name": "compra_version_car_formato",
+          "value": "\"compra_version\".\"car\" IS NULL OR \"compra_version\".\"car\" ~ '^[0-9A-Z]{1,27}$'"
+        },
+        "compra_version_dam_anio_valido": {
+          "name": "compra_version_dam_anio_valido",
+          "value": "\"compra_version\".\"dam_anio\" IS NULL OR \"compra_version\".\"dam_anio\" > 1981"
         }
       },
       "isRLSEnabled": false
@@ -5316,7 +5408,7 @@
         },
         "archivo_generado_nombre_txt_formato": {
           "name": "archivo_generado_nombre_txt_formato",
-          "value": "\"archivo_generado\".\"nombre_txt\" ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}\\.txt$' AND position('..' in \"archivo_generado\".\"nombre_txt\") = 0"
+          "value": "(\"archivo_generado\".\"nombre_txt\" ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}\\.txt$' OR \"archivo_generado\".\"nombre_txt\" ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,91}\\.TXT$') AND position('..' in \"archivo_generado\".\"nombre_txt\") = 0"
         },
         "archivo_generado_nombre_zip_formato": {
           "name": "archivo_generado_nombre_zip_formato",
@@ -7661,12 +7753,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "numero_documento": {
-          "name": "numero_documento",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -7819,80 +7905,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "buzon_mensaje_numero_idx": {
-          "name": "buzon_mensaje_numero_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "cliente_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "numero_documento",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "fecha",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "first"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "first"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"buzon_mensaje\".\"numero_documento\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "buzon_mensaje_numero_global_idx": {
-          "name": "buzon_mensaje_numero_global_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "numero_documento",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "fecha",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "first"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "first"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"buzon_mensaje\".\"numero_documento\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -7961,10 +7973,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "buzon_mensaje_numero_largo": {
-          "name": "buzon_mensaje_numero_largo",
-          "value": "char_length(\"buzon_mensaje\".\"numero_documento\") <= 40"
-        },
         "buzon_mensaje_atendido_coherente": {
           "name": "buzon_mensaje_atendido_coherente",
           "value": "(\"buzon_mensaje\".\"atendido_en\" IS NULL) = (\"buzon_mensaje\".\"atendido_por\" IS NULL)"
@@ -8071,20 +8079,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "ventana_inicio_min": {
-          "name": "ventana_inicio_min",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "ventana_duracion_min": {
-          "name": "ventana_duracion_min",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 360
         }
       },
       "indexes": {},
@@ -8093,14 +8087,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "buzon_programacion_ventana_inicio": {
-          "name": "buzon_programacion_ventana_inicio",
-          "value": "\"buzon_programacion\".\"ventana_inicio_min\" BETWEEN 0 AND 1439"
-        },
-        "buzon_programacion_ventana_duracion": {
-          "name": "buzon_programacion_ventana_duracion",
-          "value": "\"buzon_programacion\".\"ventana_duracion_min\" BETWEEN 60 AND 720"
-        },
         "buzon_programacion_fila_unica": {
           "name": "buzon_programacion_fila_unica",
           "value": "\"buzon_programacion\".\"id\" = 1"

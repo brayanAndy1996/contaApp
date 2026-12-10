@@ -1,6 +1,7 @@
 import {
   estadoPeriodoRespuestaSchema,
   exclusionVentaSchema,
+  type DatosOficialesVentaEdicion,
   type EstadoPeriodoRespuesta,
   type ExcluirVentaInput,
   type ReabrirPeriodo,
@@ -550,6 +551,37 @@ export const restaurarVenta = (
     method: "POST",
     body: {},
   });
+
+/** Lo mínimo que se comprueba de la venta devuelta al editar sus datos para SUNAT; la grilla la pinta tal cual. */
+const esquemaVentaDto: EsquemaVentas<VentaDto> = {
+  safeParse(valor) {
+    const v = valor as Partial<Record<keyof VentaDto, unknown>> | null;
+    const ok =
+      typeof v?.id === "string" && v.id !== "" &&
+      typeof v.tipo === "string" && typeof v.serie === "string" && typeof v.numero === "string";
+    return ok ? { success: true, data: valor as VentaDto } : { success: false };
+  },
+};
+
+/**
+ * `POST …/ventas/:ventaId/datos-sunat {datosOficiales}` (spec 043, T8b; R-8; mismo permiso que el alta manual): mezcla por dato
+ * (`null` borra, nunca `{}`). Responde la `VentaDto` actualizada. Un 400 sin código se explica como solicitud inválida.
+ */
+export async function editarDatosSunatVenta(
+  clienteId: string,
+  periodo: string,
+  ventaId: string,
+  datosOficiales: DatosOficialesVentaEdicion,
+): Promise<ResultadoVentas<VentaDto>> {
+  const r = await pedirVentas(`${base(clienteId, periodo)}/${encodeURIComponent(ventaId)}/datos-sunat`, esquemaVentaDto, {
+    method: "POST",
+    body: { datosOficiales },
+  });
+  if (!r.ok && r.status === 400 && r.mensaje === MENSAJES.errorGeneral) {
+    return { ...r, mensaje: MENSAJES_VENTAS.errores.solicitud_invalida! };
+  }
+  return r;
+}
 
 /**
  * Motivo legible por el que las escrituras de ventas están bloqueadas por el estado del periodo, o `null` si no lo

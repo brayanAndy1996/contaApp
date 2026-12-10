@@ -1,4 +1,4 @@
--- 0102_buzon_adjunto_no_descargable (spec 046 · revisión T14-2, decisión del usuario 2026-12-10: opción a). Generada por drizzle-kit.
+-- 0104_buzon_adjunto_no_descargable (spec 046 · revisión T14-2, decisión del usuario 2026-12-10: opción a). Generada por drizzle-kit.
 -- `buzon_adjunto.omitido` admite `no_descargable`: un adjunto del buzón SOL real del que solo se conocen nombre y tamaño declarado
 -- (ContApp nunca lo descarga: se abre en SOL). Sin ruta, MIME ni hash; es el único omitido que puede llevar `tamano` (el declarado,
 -- en bytes, o NULL). Sin tablas ni columnas nuevas: RLS (tenant_isolation, FORCE) y permisos de 0054 no cambian.

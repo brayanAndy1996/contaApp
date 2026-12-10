@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { autorSchema } from "../autor.js";
+import { datosOficialesCompraEdicionSchema, datosOficialesCompraSchema } from "../datos-oficiales.js";
 
 // Spec 014 (plan, Contratos: HTTP). Cuerpos de las acciones de compras. Los montos viajan siempre como
 // cadenas decimales de NUMERIC(14,2): ningún esquema acepta un `number` para dinero. `z.object` descarta
@@ -76,9 +77,12 @@ export type ClasificarCompra = z.infer<typeof clasificarCompraSchema>;
  * DU-18: editar exige al menos una columna. Las claves que no son columna (total incluido) se descartan al analizar, así que
  * `{ total }` o `{ desconocida }` quedan vacíos y también se rechazan. `calcular` sigue aceptando `{}`: no escribe nada.
  */
-const cambiosEdicionSchema = montosColumnasSchema.refine((c) => Object.values(c).some((v) => v !== undefined), {
-  message: "cambios debe traer al menos una columna",
-});
+const cambiosEdicionSchema = montosColumnasSchema
+  // Spec 043: además de las columnas de monto, `datosOficiales` (CAR, vencimiento, DAM, documento modificado) con mezcla por dato.
+  .extend({ datosOficiales: datosOficialesCompraEdicionSchema.optional() })
+  .refine((c) => Object.values(c).some((v) => v !== undefined), {
+    message: "cambios debe traer al menos una columna o un dato para SUNAT",
+  });
 export const editarCompraSchema = z.object({ versionBase: versionBaseSchema, cambios: cambiosEdicionSchema });
 export type EditarCompra = z.infer<typeof editarCompraSchema>;
 
@@ -142,6 +146,8 @@ export const agregarCompraSchema = identidadCompraSchema
     moneda: z.enum(MONEDAS_COMPRA),
     tipoCambio: tipoCambioSchema.optional(),
     montos: montosColumnasSchema,
+    /** Spec 043: datos para SUNAT de la versión 1 (CAR, vencimiento, DAM, documento modificado). */
+    datosOficiales: datosOficialesCompraSchema.optional(),
   })
   .superRefine((v, ctx) => {
     if (v.moneda === "PEN") {

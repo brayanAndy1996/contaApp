@@ -32,13 +32,15 @@ describe("esquema 013: venta", () => {
   const c = getTableConfig(venta);
   const col = (n: string) => c.columns.find((x) => x.name === n)!;
 
-  it("se llama venta y tiene las 26 columnas del plan", () => {
+  it("se llama venta y tiene las 32 columnas del plan", () => {
     expect(getTableName(venta)).toBe("venta");
     expect(c.columns.map((x) => x.name).sort()).toEqual(
       [
         "id", "tenant_id", "cliente_id", "periodo", "propuesta_id", "origen", "clave", "tipo", "serie", "numero",
         "numero_n", "fecha", "tipo_doc_contraparte", "doc_contraparte", "moneda", "tipo_cambio", "base_gravada", "igv",
         "exonerada", "inafecta", "isc", "icbper", "otros", "total", "creada_por", "creada_en",
+        // Spec 043 (0100): datos del formato oficial.
+        "fecha_vencimiento", "mod_fecha", "mod_tipo", "mod_serie", "mod_numero", "nombre_contraparte",
       ].sort(),
     );
   });
@@ -49,7 +51,13 @@ describe("esquema 013: venta", () => {
         .filter((x) => !x.notNull)
         .map((x) => x.name)
         .sort(),
-    ).toEqual(["creada_por", "numero_n", "propuesta_id", "tipo_cambio"]);
+    ).toEqual(
+      // Spec 043: los 6 datos del formato oficial también son opcionales.
+      [
+        "creada_por", "fecha_vencimiento", "mod_fecha", "mod_numero", "mod_serie", "mod_tipo", "nombre_contraparte", "numero_n",
+        "propuesta_id", "tipo_cambio",
+      ],
+    );
   });
 
   it("los ocho montos son numeric(14, 2): nunca doble precisión ni entero", () => {

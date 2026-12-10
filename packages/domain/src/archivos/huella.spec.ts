@@ -1,5 +1,5 @@
 // Spec 012b (T1, rojo): `canonHuella` (P-2, D4, D12). Contrato que fija la prueba (T7):
-//  - `canonHuella({ cabecera, formato, original, vigente }) → string`: texto canónico versionado «h1» (la huella es
+//  - `canonHuella({ cabecera, formato, original, vigente }) → string`: texto canónico versionado «h2» (la huella es
 //    sha256Hex del texto, fuera del dominio). Determinista y sin depender del orden de entrada (las filas van por id).
 //  - Cambia con cualquier dato que vaya al TXT o al resumen: cabecera, formato (id y versión), cada fila de las dos
 //    listas con su id, estado y todos sus campos y montos, y las listas mismas. Excluir o restaurar una venta lo cambia
@@ -33,12 +33,12 @@ const ventas = (over: Partial<EntradaCanonHuella> = {}): EntradaCanonHuella => (
 const canon = (e: EntradaCanonHuella): string => canonHuella(e);
 
 describe("canonHuella · forma y determinismo", () => {
-  it("es un texto «h1» no vacío, igual en dos llamadas y sin mutar la entrada", () => {
+  it("es un texto «h2» no vacío, igual en dos llamadas y sin mutar la entrada", () => {
     const e = compras();
     const copia = JSON.stringify(e.vigente);
     const c = canon(e);
     expect(typeof c).toBe("string");
-    expect(c).toMatch(/^h1/);
+    expect(c).toMatch(/^h2/);
     expect(c.length).toBeGreaterThan(0);
     expect(canon(compras())).toBe(c);
     expect(JSON.stringify(e.vigente)).toBe(copia);

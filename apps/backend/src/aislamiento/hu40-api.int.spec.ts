@@ -3122,6 +3122,26 @@ const CASOS: Caso[] = [
     extra: sinXmlNiTrabajosEnB,
   },
   {
+    // 043 (T8): editar los datos para SUNAT de una venta (`sire.clasificar`). Con un cliente de B (o un id de otra cosa de B) desde A
+    // da el mismo 404 antes de leer la venta: ningún nombre escrito ni auditoría `venta.datos_sunat_editados` en B.
+    ruta: "POST /clientes/:clienteId/periodos/:periodo/ventas/:ventaId/datos-sunat",
+    esperado: E404,
+    construir: (c) =>
+      idsDeCliente(c.ajeno).map((id) => ({
+        metodo: "POST" as const,
+        ruta: `/clientes/${id}/periodos/202610/ventas/${randomUUID()}/datos-sunat`,
+        cuerpo: { datosOficiales: { nombreContraparte: "INTRUSO HU40" } },
+      })),
+    extra: async (c) => {
+      const f = await h.sql(
+        `select (select count(*)::int from venta where cliente_id = any($1::uuid[]) and nombre_contraparte = 'INTRUSO HU40') as ventas,
+                (select count(*)::int from auditoria where tenant_id = $2 and accion = 'venta.datos_sunat_editados') as auditoria`,
+        [c.ajeno.clientes, c.ajeno.tenantId],
+      );
+      expect(f[0]).toEqual({ ventas: 0, auditoria: 0 });
+    },
+  },
+  {
     // 035 (T13): solicitar el cruce con SOL (`sire.descargar`, 202 `{ trabajoId }` en el estudio propio). Con un cliente de B (o un
     // id de otra cosa de B) desde A da el mismo 404 antes de encolar: ningún cruce, emitido ni trabajo en B.
     ruta: "POST /clientes/:clienteId/periodos/:periodo/ventas/cruce-sol",

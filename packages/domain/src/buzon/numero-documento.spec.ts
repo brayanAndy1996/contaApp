@@ -1,6 +1,6 @@
 // Spec 046, T3 (CA-11): número de documento de un asunto del buzón. Rojo: sin implementación (T6).
 //
-// CONTRATO que fijan estas pruebas (lo implementa T6 en `numero-documento.ts`; la migración 0100 rellena las filas existentes con
+// CONTRATO que fijan estas pruebas (lo implementa T6 en `numero-documento.ts`; la migración 0102 rellena las filas existentes con
 // una función SQL que debe dar lo mismo, ver tests/aislamiento/buzon-numero-documento.spec.ts):
 //   extraerNumeroDocumento(asunto: string): string | null
 //   - Reconoce un marcador pegado al número: «N°», «Nº», «N.°», «Nro», «Nro.» o «número»/«numero» (sin distinguir mayúsculas ni

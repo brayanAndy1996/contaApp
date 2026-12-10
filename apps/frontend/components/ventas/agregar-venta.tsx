@@ -8,6 +8,15 @@ import {
   agregarVenta,
   mensajeDeErrorVentas,
 } from "../../lib/ventas";
+import {
+  MENSAJES_DATOS_SUNAT as D,
+  armarAlta,
+  exigeNombreCliente,
+  valoresDesde,
+  type CampoDatos,
+  type ValoresDatosSunat,
+} from "../../lib/datos-sunat";
+import { SeccionDatosSunat } from "../datos-sunat/seccion-datos-sunat";
 import { Alert, Button, Input, Label, Select } from "../ui";
 import type { SaltoElegido } from "./correlatividad-ventas";
 
@@ -103,7 +112,7 @@ function inicial(
 }
 
 /** Arma el cuerpo del POST con las cadenas escritas; lo no aplicable (tipo de cambio en PEN, tipo de documento vacío) no viaja. */
-function cuerpoDe(v: Valores): unknown {
+function cuerpoDe(v: Valores): Record<string, unknown> {
   const t = (c: Campo) => v[c].trim();
   return {
     tipo: t("tipo"),
@@ -146,7 +155,9 @@ export function AgregarVenta({
   const [valores, setValores] = useState<Valores>(() =>
     inicial(salto, prellenado),
   );
+  const [datosSunat, setDatosSunat] = useState<ValoresDatosSunat>(() => valoresDesde(prellenado?.datosOficiales));
   const [error, setError] = useState<string | null>(null);
+  const [errorNombre, setErrorNombre] = useState<string | undefined>(undefined);
   const [ocupado, setOcupado] = useState(false);
   const primero = useRef<HTMLInputElement>(null);
 
@@ -156,11 +167,29 @@ export function AgregarVenta({
 
   const poner = (campo: Campo) => (valor: string) =>
     setValores((previos) => ({ ...previos, [campo]: valor }));
+  const ponerDato = (campo: CampoDatos, valor: string) => {
+    setDatosSunat((previos) => ({ ...previos, [campo]: valor }));
+    if (campo === "nombreContraparte") setErrorNombre(undefined);
+  };
+  const nombreObligatorio = exigeNombreCliente(valores.tipo, valores.moneda, valores.total);
 
   async function enviar(evento: FormEvent<HTMLFormElement>): Promise<void> {
     evento.preventDefault();
     if (ocupado) return;
-    const analisis = ventaAgregarSchema.safeParse(cuerpoDe(valores));
+    // Spec 043: «Datos para SUNAT» solo con los campos que pide el tipo; el nombre del cliente se marca obligatorio en facturas y boletas de S/ 700.00 o más; no bloquea el alta (el previo del archivo lo exige, CA-5).
+    const oficiales = armarAlta("ventas", valores.tipo, datosSunat);
+    if (!oficiales.ok) {
+      // Misma regla del nombre que la edición (esquema de shared): el error va junto al campo.
+      const soloNombre = oficiales.campos?.length === 1 && oficiales.campos[0] === "nombreContraparte";
+      setErrorNombre(oficiales.campos?.includes("nombreContraparte") ? D.nombreClienteInvalido : undefined);
+      setError(soloNombre ? null : oficiales.mensaje);
+      return;
+    }
+    setErrorNombre(undefined);
+    const analisis = ventaAgregarSchema.safeParse({
+      ...cuerpoDe(valores),
+      ...(oficiales.datos !== undefined ? { datosOficiales: oficiales.datos } : {}),
+    });
     if (!analisis.success) {
       setError(M.datosInvalidos);
       return;
@@ -249,6 +278,14 @@ export function AgregarVenta({
           <span key={m}>{texto(m, { ancho: "w-32", modo: "decimal" })}</span>
         ))}
       </div>
+      <SeccionDatosSunat
+        libro="ventas"
+        tipo={valores.tipo}
+        valores={datosSunat}
+        alCambiar={ponerDato}
+        nombreObligatorio={nombreObligatorio}
+        errorNombre={errorNombre}
+      />
       {error && <Alert tono="error">{error}</Alert>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={ocupado} className="max-lg:h-11">

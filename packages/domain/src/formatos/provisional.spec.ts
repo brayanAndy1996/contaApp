@@ -1,10 +1,11 @@
 // Spec 012 (T3, rojo): formato provisional RCE de compras (D10, D14; plan, «Formato provisional RCE»).
 // Es una herramienta de prueba del motor, no la estructura de SUNAT: oficial=false, congelado,
 // con nombres inconfundibles con uno oficial.
+import { REGISTRO_PROVISIONAL } from "./registro";
 import { describe, expect, it } from "vitest";
-import { COLUMNAS_COMPRA, REGISTRO_FORMATOS, seleccionarFormato, validarCampo, validarNombreArchivo } from "../index";
+import { COLUMNAS_COMPRA, seleccionarFormato, validarCampo, validarNombreArchivo } from "../index";
 
-const F = seleccionarFormato("compras", "202610");
+const F = seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL);
 
 describe("formato provisional RCE", () => {
   it("identidad: id, versión, libro, vigencia y marca de no oficial", () => {
@@ -24,7 +25,7 @@ describe("formato provisional RCE", () => {
 
   it("es el único formato del registro por defecto: todos los periodos desde 202601 lo eligen", () => {
     for (const p of ["202601", "202612", "203001", "209912"]) {
-      expect(seleccionarFormato("compras", p, REGISTRO_FORMATOS)).toBe(F);
+      expect(seleccionarFormato("compras", p, REGISTRO_PROVISIONAL)).toBe(F);
     }
   });
 

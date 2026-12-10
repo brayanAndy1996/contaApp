@@ -3,16 +3,18 @@
 // cubren la razón social de compras; aquí se ataca ventas, que no tiene razón social pero sí texto del SIRE (013 D3: la venta
 // llega como el SIRE la manda). Invariante: si `prepararArchivo` dice «apto», el TXT tiene una línea por venta no excluida, con
 // exactamente 17 campos y sin saltos dentro; si no, la venta trae su error con `filaId` y `erroresDeFilaVenta` la hace excluible.
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import { erroresDeFilaVenta, generarTxt, prepararArchivo } from "../index";
 import type { FilaReemplazoVenta } from "../index";
 import { lineasCrlf } from "../../tests/ayudas/filas-reemplazo";
 import { CABECERA_VENTAS, comoExcluida, ventaNum } from "../../tests/ayudas/filas-venta";
 
-const PROV = { permitirProvisional: true } as const;
+const PROV = { permitirProvisional: true, registro: REGISTRO_PROVISIONAL } as const;
 const CAMPOS_RVIE = 17;
 const preparar = (vigente: FilaReemplazoVenta[]) =>
   prepararArchivo({
+    registro: REGISTRO_PROVISIONAL,
     libro: "ventas",
     cabecera: CABECERA_VENTAS,
     original: vigente.filter((f) => f.estado !== "agregada").map((f) => ({ ...f, estado: "original" as const })),
@@ -46,7 +48,7 @@ describe("ADV-012b-d · texto hostil del SIRE en ventas nunca rompe la línea de
         for (const l of lineas) expect(l.split("|"), JSON.stringify(h)).toHaveLength(CAMPOS_RVIE);
       } else {
         expect(p.resultado.errores.some((e) => e.filaId === hostil.id), JSON.stringify(h)).toBe(true);
-        expect(erroresDeFilaVenta(CABECERA_VENTAS, hostil).length, `excluible con ${JSON.stringify(h)}`).toBeGreaterThan(0);
+        expect(erroresDeFilaVenta(CABECERA_VENTAS, hostil, REGISTRO_PROVISIONAL).length, `excluible con ${JSON.stringify(h)}`).toBeGreaterThan(0);
         // Excluida no se prevalida ni sale en el TXT: el periodo genera con la otra venta.
         const sin = preparar([limpia, comoExcluida(hostil)]);
         expect(sin.resultado.apto, JSON.stringify(h)).toBe(true);

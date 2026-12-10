@@ -7,10 +7,10 @@
 //     empieza por «RVIE», seleccionable con `seleccionarFormato("ventas", periodo)`;
 //   - sus campos incluyen los de una venta (periodo, comprobante, fecha, moneda, tipo de cambio y los ocho montos de D14b);
 //   - su nombre de archivo es inconfundible con uno oficial (CONTAPP-PROVISIONAL-…) y pasa `validarNombreArchivo`.
+import { REGISTRO_PROVISIONAL } from "./registro";
 import { describe, expect, it } from "vitest";
 import {
   FormatoNoVigenteError,
-  REGISTRO_FORMATOS,
   RegistroFormatos,
   generarTxt,
   seleccionarFormato,
@@ -20,7 +20,7 @@ import type { FormatoTxt, Libro } from "../index";
 import { formatoDePrueba } from "../../tests/ayudas/formatos";
 import { CABECERA, filasValidas } from "../../tests/ayudas/filas-reemplazo";
 
-const rve = (periodo = "202610"): FormatoTxt => seleccionarFormato("ventas", periodo);
+const rve = (periodo = "202610"): FormatoTxt => seleccionarFormato("ventas", periodo, REGISTRO_PROVISIONAL);
 const MONTOS = ["baseGravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros", "total"];
 
 describe("Libro incluye «ventas»", () => {
@@ -63,15 +63,15 @@ describe("formato RVIE provisional · identidad y registro", () => {
 
   it("todos los periodos desde su vigencia lo eligen, y es el único de ventas", () => {
     const f = rve();
-    for (const p of ["202610", "202612", "203001", "209912"]) expect(seleccionarFormato("ventas", p, REGISTRO_FORMATOS)).toBe(f);
+    for (const p of ["202610", "202612", "203001", "209912"]) expect(seleccionarFormato("ventas", p, REGISTRO_PROVISIONAL)).toBe(f);
   });
 
   it("antes de su vigencia no hay formato de ventas (FormatoNoVigenteError)", () => {
-    expect(() => seleccionarFormato("ventas", "200001")).toThrow(FormatoNoVigenteError);
+    expect(() => seleccionarFormato("ventas", "200001", REGISTRO_PROVISIONAL)).toThrow(FormatoNoVigenteError);
   });
 
   it("el RCE de compras no cambia: mismo id, versión, vigencia y no oficial", () => {
-    const c = seleccionarFormato("compras", "202610");
+    const c = seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL);
     expect(c.id).toBe("RCE-REEMPLAZO");
     expect(c.version).toBe("0-provisional");
     expect(c.vigenteDesde).toBe("202601");
@@ -80,7 +80,7 @@ describe("formato RVIE provisional · identidad y registro", () => {
   });
 
   it("se puede volver a registrar tal como está (la definición pasa su propia validación)", () => {
-    expect(() => RegistroFormatos.desde([seleccionarFormato("compras", "202610"), rve()])).not.toThrow();
+    expect(() => RegistroFormatos.desde([seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL), rve()])).not.toThrow();
   });
 
   it("está congelado: formato, campos y cada campo; no se puede marcar como oficial", () => {
@@ -141,7 +141,7 @@ describe("formato RVIE provisional · nombre de archivo", () => {
     const n = nombre();
     expect(n.nombreTxt).toMatch(/^CONTAPP-PROVISIONAL-20700000002-202610-[A-Z]+\.txt$/);
     expect(n.nombreZip).toBe(n.nombreTxt.replace(/\.txt$/, ".zip"));
-    const c = seleccionarFormato("compras", "202610").nombre({ ruc: "20700000002", periodo: "202610" });
+    const c = seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL).nombre({ ruc: "20700000002", periodo: "202610" });
     expect(n.nombreTxt).not.toBe(c.nombreTxt);
     expect(n.nombreZip).not.toBe(c.nombreZip);
   });
@@ -169,7 +169,7 @@ describe("formato RVIE provisional · nombre de archivo", () => {
 describe("formato RVIE provisional · no genera nada en 013 (P-8)", () => {
   it("generarTxt con libro «ventas» y sin permitirProvisional no produce bytes (lanza)", () => {
     expect(() => generarTxt(filasValidas(2), { ...CABECERA, libro: "ventas" })).toThrow();
-    expect(() => generarTxt(filasValidas(2), { ...CABECERA, libro: "ventas" }, {})).toThrow();
+    expect(() => generarTxt(filasValidas(2), { ...CABECERA, libro: "ventas" }, { registro: REGISTRO_PROVISIONAL })).toThrow();
   });
 
   it("el formato es `oficial: false`: en producción solo se genera con permitirProvisional, que el servicio nunca activa", () => {

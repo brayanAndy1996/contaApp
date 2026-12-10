@@ -1,8 +1,8 @@
-// Spec 046 (T3, rojo): migración 0100, parte de la ventana de captura (CA-10; D-5 de 023). `buzon_programacion` gana
+// Spec 046 (T3, rojo): migración 0102, parte de la ventana de captura (CA-10; D-5 de 023). `buzon_programacion` gana
 // `ventana_inicio_min` y `ventana_duracion_min`, que `sistema.buzon_ciclo_tomar` entrega junto con el resto de la configuración del
-// ciclo: cambiar la fila cambia el resultado del ciclo siguiente, sin reiniciar el worker. Falla hoy porque 0100 no existe.
+// ciclo: cambiar la fila cambia el resultado del ciclo siguiente, sin reiniciar el worker. Falla hoy porque 0102 no existe.
 //
-// CONTRATO DE BD que fijan estas pruebas (lo implementa T6 en `packages/db/migrations/0100_buzon_sol_real.sql`):
+// CONTRATO DE BD que fijan estas pruebas (lo implementa T6 en `packages/db/migrations/0102_buzon_sol_real.sql`):
 //   buzon_programacion.ventana_inicio_min   integer NOT NULL DEFAULT 0     CHECK 0..1439   (minuto de Lima en que abre la ventana)
 //   buzon_programacion.ventana_duracion_min integer NOT NULL DEFAULT 360   CHECK 60..720   (la fila única existente queda en 0 y 360)
 //   sistema.buzon_ciclo_tomar(text) RETURNS TABLE (ahora, intervalo_min, reserva_interactiva, lote_estudio, ventana_inicio_min,
@@ -25,7 +25,7 @@ afterAll(async () => {
 const enTx = <T>(fn: (c: PoolClient) => Promise<T>) =>
   comoRol(admin, null, null, fn);
 
-describe("columnas y CHECK de la ventana (0100)", () => {
+describe("columnas y CHECK de la ventana (0102)", () => {
   it("son integer NOT NULL con defaults 0 y 360, y la fila única los tiene", async () => {
     const r = await admin.query(
       `select column_name, data_type, is_nullable, column_default

@@ -1,5 +1,5 @@
--- 0100_buzon_sol_real (spec 046 · T6; CA-10, CA-11). Parte generada por drizzle-kit (columnas, CHECK e índices); lo que sigue es
--- repetible (DROP ... IF EXISTS, CREATE OR REPLACE, ALTER/REVOKE/GRANT) o idempotente (el relleno). 0001–0099 no se editan; 0101–0102
+-- 0102_buzon_sol_real (spec 046 · T6; CA-10, CA-11). Parte generada por drizzle-kit (columnas, CHECK e índices); lo que sigue es
+-- repetible (DROP ... IF EXISTS, CREATE OR REPLACE, ALTER/REVOKE/GRANT) o idempotente (el relleno). 0001–0101 no se editan; 0103–0104
 -- quedan reservadas a las rondas de la spec.
 --   buzon_programacion.ventana_inicio_min / ventana_duracion_min   Ventana de captura en hora de Lima (D-5 de 023, ahora dato): abre
 --                       en el minuto `ventana_inicio_min` (0..1439) y dura `ventana_duracion_min` (60..720). Defaults 0 y 360 (00:00 a

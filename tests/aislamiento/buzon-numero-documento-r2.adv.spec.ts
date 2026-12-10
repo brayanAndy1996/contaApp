@@ -1,5 +1,5 @@
 // Spec 046 · T10 ronda 2 (adversario): paridad de `extraerNumeroDocumento` (dominio, TS) con `interno.buzon_numero_documento`
-// (SQL de 0100, que rellena las filas existentes) con asuntos raros: Unicode que cambia de largo al pasar a minúsculas, tildes
+// (SQL de 0102, que rellena las filas existentes) con asuntos raros: Unicode que cambia de largo al pasar a minúsculas, tildes
 // compuestas y descompuestas, espacios que no son de la regla, dígitos de otros alfabetos, marcadores repetidos o solapados, y
 // miles de asuntos pseudoaleatorios con esas piezas. Solo lee (una SELECT del superusuario); no escribe nada.
 import type { Pool } from "pg";

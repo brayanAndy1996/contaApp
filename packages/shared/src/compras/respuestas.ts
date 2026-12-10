@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { autorSchema } from "../autor.js";
+import { datosOficialesCompraSchema } from "../datos-oficiales.js";
 import {
   COLUMNAS_MONTO_COMPRA,
   columnaMontoCompraSchema,
@@ -160,6 +161,8 @@ export const filaCompraVistaSchema = z.object({
   /** Spec 021: la versión vigente viene de una regla aprendida; solo viaja su id. Filas de antes de 021 → null. */
   segunHistorial: z.object({ reglaId: z.uuid() }).nullable().default(null),
   hallazgos: z.array(hallazgoVistaSchema),
+  /** Spec 043: datos para SUNAT de la versión vigente; la propiedad no existe si la compra no tiene ninguno. */
+  datosOficiales: datosOficialesCompraSchema.optional(),
 });
 export type FilaCompraVista = z.infer<typeof filaCompraVistaSchema>;
 

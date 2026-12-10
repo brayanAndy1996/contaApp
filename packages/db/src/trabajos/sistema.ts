@@ -81,7 +81,7 @@ export interface CicloBuzon {
   intervaloMin: number;
   reservaInteractiva: number;
   loteEstudio: number;
-  /** Spec 046 (CA-10): ventana de captura vigente (hora de Lima), leída de `buzon_programacion` en cada ciclo (0100). */
+  /** Spec 046 (CA-10): ventana de captura vigente (hora de Lima), leída de `buzon_programacion` en cada ciclo (0102). */
   ventana: { inicioMin: number; duracionMin: number };
 }
 

@@ -67,6 +67,11 @@ export interface PersistidorLibro<D = unknown> {
     nuevas: readonly FilaPreparada<D>[],
   ): Promise<void | ResultadoInsertar>;
   /**
+   * Opcional (043, R-8). En la misma transacción, después de `insertar`, con las filas «iguales» a lo guardado: completa los datos para
+   * SUNAT que están en NULL (sin pisar, sin tocar montos; en compras sobre la versión vigente, sin versión nueva).
+   */
+  completar?(tx: TxPersistidor, ctx: ContextoPersistidor, iguales: readonly FilaPreparada<D>[]): Promise<void>;
+  /**
    * Opcional (016). La descarga lo llama UNA vez, DESPUÉS del commit, con la propuesta creada. Su fallo no hace fallar la
    * descarga ni cambia su `resultado`: el procesador solo registra un código. Compras encola ahí los lotes de XML.
    */

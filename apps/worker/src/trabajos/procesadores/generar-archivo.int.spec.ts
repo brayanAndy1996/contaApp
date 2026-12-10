@@ -36,6 +36,8 @@ import {
   volcarTablasArchivos,
   type Libro,
   type ParametrosGenerar,
+  REGISTRO_FORMATOS,
+  REGISTRO_PROVISIONAL,
 } from "../../../test/archivos.js";
 import {
   limpiarCompras,
@@ -180,7 +182,7 @@ async function intentar(
   const id = o.trabajoId ?? (await encolarGenerar(admin, backend, redis, prefijo, m, p));
   const deps = { ...o };
   delete deps.trabajoId;
-  const proc = generarArchivo({ db: dbWorker, storage: almacen, ...deps });
+  const proc = generarArchivo({ db: dbWorker, storage: almacen, registro: REGISTRO_PROVISIONAL, ...deps });
   try {
     return { id, resultado: (await proc(ctxDe(m, id, p))) as ResultadoGenerarArchivo };
   } catch (error) {
@@ -617,6 +619,18 @@ describe("CA-4: NODE_ENV=production con solo formatos provisionales", () => {
     expect(ok.error).toBeUndefined();
     expect(ok.resultado).toMatchObject({ version: 1, nueva: true, provisional: true });
   });
+
+  it("043 CA-14 (R-9): sin NODE_ENV (ausente) falla como en producción: formato_no_oficial y sin rastro", async () => {
+    const m = await mundo();
+    const almacen = new AlmacenEspia();
+    await sembrarComprasBase(admin, m);
+    await fijarEstado(admin, "compras", m, "revisado");
+    const p = await parametros(m, "compras", "revisado");
+    const antes = await estadoDe(admin, "compras", m.c.id);
+    const r = await intentar(m, almacen, p, { nodeEnv: undefined } as OpcionesIntento);
+    esRechazo(r, "formato_no_oficial");
+    await sinRastro(m, "compras", almacen, antes);
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -967,7 +981,7 @@ async function generacionDe20000(libro: Libro): Promise<number> {
   }
   const p = await parametros(m, libro);
   const id = await encolarGenerar(admin, backend, redis, prefijo, m, p);
-  const proc = generarArchivo({ db: dbWorker, storage: almacen });
+  const proc = generarArchivo({ db: dbWorker, storage: almacen, registro: REGISTRO_PROVISIONAL });
 
   const t0 = performance.now();
   const resultado = (await proc(ctxDe(m, id, p))) as ResultadoGenerarArchivo;
@@ -1041,7 +1055,9 @@ describe("por la cola `archivos`", () => {
       }),
       { origen: "agregada" },
     );
-    const p = await parametros(m, "compras");
+    // Spec 043 (CA-12 a): el worker de la cola (`iniciar.ts`) genera con el registro de producción (el oficial, `oficial: true` desde
+    // T11; no hay inyección en la cola), así que la huella del trabajo es la de ese registro. Lo demás del contrato no cambia.
+    const p = { ...(await parametros(m, "compras")), huella: await huellaDe(admin, m, "compras", PERIODO, REGISTRO_FORMATOS) };
     const { logger, llamadas } = loggerEspia();
     const w = await arrancar007b({ prefijo, storage: almacen, logger: logger as never } as Parameters<typeof arrancar007b>[0]);
     try {
@@ -1051,7 +1067,7 @@ describe("por la cola `archivos`", () => {
       expect(fila.estado).toBe("completado");
       const [v] = await versionesDe(admin, m.c.id);
       expect(v).toBeDefined();
-      expect(fila.resultado).toEqual({ archivoId: v!.id, version: 1, nueva: true, lineas: 6, provisional: true });
+      expect(fila.resultado).toEqual({ archivoId: v!.id, version: 1, nueva: true, lineas: 6, provisional: false });
       expect(JSON.stringify(fila.resultado).length).toBeLessThan(4096);
       expect(almacen.rutas()).toEqual([v!.ruta]);
       const afuera = [await e.volcarJobs(), volcado(llamadas), await volcarTablasArchivos(admin, [m.T])].join("\n");

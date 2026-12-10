@@ -1,6 +1,7 @@
 // Spec 012 · T16: rutas nuevas tras la ronda adversarial 2 (H-012-40, H-012-41, H-012-60 y H-012-61).
 // Las variantes adversariales están en ronda2a y ronda2b; aquí, el caso feliz y el de error de cada
 // comportamiento. Solo API pública.
+import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { describe, expect, it } from "vitest";
 import { DefinicionFormatoInvalidaError, EntradaReglasInvalidaError, RegistroFormatos, prevalidar, seleccionarFormato } from "../index";
 import type { CampoTxt, ContextoReglas, FilaReemplazo, TipoCampo } from "../index";
@@ -8,9 +9,9 @@ import { CABECERA, ctxBase, filaReemplazo, filaSanJuan } from "../../tests/ayuda
 
 type Contexto = Parameters<typeof prevalidar>[1];
 const prev = (filas: readonly FilaReemplazo[], extra: Record<string, unknown> = {}) =>
-  prevalidar(filas, { cabecera: CABECERA, ...extra } as Contexto);
+  prevalidar(filas, { registro: REGISTRO_PROVISIONAL, cabecera: CABECERA, ...extra } as Contexto);
 
-const PROVISIONAL = seleccionarFormato("compras", "202610");
+const PROVISIONAL = seleccionarFormato("compras", "202610", REGISTRO_PROVISIONAL);
 /** Campos del provisional con `cambio` en `nombre`; `sinPatron` quita su patrón. */
 function camposCon(nombre: string, cambio: Partial<CampoTxt>, sinPatron = false): CampoTxt[] {
   return PROVISIONAL.campos.map((c) => {

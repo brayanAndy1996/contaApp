@@ -1,6 +1,6 @@
 # Spec 032 · Enviar a SUNAT y seguir el ticket
 
-Estado: **aprobada** (2026-11-24), **bloqueada** por P-1 (formato oficial de importación). P-1 a P-10 resueltas por el usuario: todas con la recomendación (al final). Plan: `plan.md` · tareas: `tasks.md`.
+Estado: **aprobada** (2026-11-24). P-1 a P-10 resueltas por el usuario: todas con la recomendación (al final). **Desbloqueada el 2026-12-07**: P-1 la resuelve la 043 (formatos oficiales RCE Anexo 11 y RVIE Anexo 3, validados con el PVSIRE el 2026-12-06). Plan: `plan.md` · tareas: `tasks.md`.
 Nivel de riesgo: **A**. Por 04 §2.1: (1) sí: reemplaza el registro real del contribuyente ante SUNAT; un archivo equivocado es una declaración equivocada; (2) sí: usa credenciales del cliente y un envío cruzado entre estudios o clientes escribiría en el RUC de otro; (3) sí: el contador no ve qué llegó a SUNAT sin entrar al portal; (4) sí: estados de ticket, reintentos, cortes de red a mitad de la subida y doble clic. **No existe entorno de pruebas de SUNAT: toda escritura afecta datos reales.**
 Cubre: RF-104 · HU-27. Base: 041 (token, ticket, descarga), 012b (archivo generado), 017 (auditoría y notificaciones).
 
@@ -8,7 +8,7 @@ Cubre: RF-104 · HU-27. Base: 041 (token, ticket, descarga), 012b (archivo gener
 Que el contador envíe desde ContApp el archivo de reemplazo ya generado y vea el ticket avanzar solo hasta «Procesado» o «Procesado con errores», con los errores de SUNAT, sin entrar al portal; y que sea muy difícil enviar algo por error.
 
 ## Alcance
-- **Reemplazar propuesta** (compras 5.3, ventas 5.3): subida TUS del ZIP de la versión vigente de `archivo_generado` a `…/rvierce/receptorpropuesta/web/propuesta/upload` con metadatos en base64 (`filename`, `filetype=application/zip`, `numRuc`, `perTributario`, `codOrigenEnvio`, `codProceso`, `codTipoCorrelativo=01`, `nomArchivoImportacion`, `codLibro`) → `numTicket`.
+- **Reemplazar propuesta** (compras 5.3, ventas 5.3): subida TUS del ZIP (nombre oficial de la 043: `LE{RUC}{AAAAMM}00{080400|140400}02{O}{I}{M}2.TXT` dentro de `LE{RUC}{AAAAMM}00{080400|140400}02{O}{I}{M}2.zip`; libro `080400` RCE, `140400` RVIE; `O=1`, `M=1`, `I` = 1 con filas y 0 sin operaciones) de la versión vigente de `archivo_generado` a `…/rvierce/receptorpropuesta/web/propuesta/upload` con metadatos en base64 (`filename`, `filetype=application/zip`, `numRuc`, `perTributario`, `codOrigenEnvio`, `codProceso`, `codTipoCorrelativo=01`, `nomArchivoImportacion`, `codLibro`) → `numTicket`.
 - **Seguimiento del ticket** (`sire.ticket.consultar`, 5.31/5.16): re-encolado diferido hasta estado final; con errores (03), descarga y muestra del reporte (P-8).
 - **Aceptar propuesta** y **registrar preliminar** como acciones separadas (P-7).
 - Puerto nuevo `SireEscritura` (separado de `SireApiClient`) con mock y adaptador http; interruptor de apagado (P-6).
@@ -16,7 +16,7 @@ Que el contador envíe desde ContApp el archivo de reemplazo ya generado y vea e
 - Pantalla: «Enviar a SUNAT» en la pantalla del archivo de 012b, modal de confirmación, estado del envío con ticket, historial de envíos del periodo y errores.
 
 ## Fuera de alcance
-- Formato oficial de **importación** (RS 112-2021/SUNAT, anexos y tabla 6 de nombres): prerrequisito (P-1); hoy `packages/domain/src/formatos/` solo tiene los provisionales `oficial: false`. El layout de **exportación** que lee 041 es otro.
+- Formato oficial de **importación**: lo entrega la 043 (prerrequisito P-1, resuelto). `REGISTRO_FORMATOS` tiene `RCE-ANEXO11` y `RVIE-ANEXO3` con `oficial: true`; los provisionales quedan en `REGISTRO_PROVISIONAL` (solo versiones viejas y pruebas). El layout de **exportación** que lee 041 es otro.
 - No domiciliados (5.5), ajustes posteriores, complementar, importar nuevos CP, incluir/excluir, eliminar preliminar, generar el registro final (se hace en el portal), envío masivo o programado.
 
 ## Reglas
@@ -47,14 +47,14 @@ Que el contador envíe desde ContApp el archivo de reemplazo ya generado y vea e
 - [ ] Casos reales aplicables: ninguno nuevo (032 envía los bytes que generó 012b, donde ya se prueban; CA-4 comprueba que son idénticos).
 
 ## Dependencias
-- Specs: **041** (hecha), **formatos oficiales de importación** (P-1), 012b, 017, 008.
-- Externas: anexos de la RS 112-2021/SUNAT (estructura y tabla 6); un RUC y periodo piloto del usuario (P-4).
+- Specs: **041** (hecha), **043** formatos oficiales de importación (P-1, resuelta; validada con el PVSIRE el 2026-12-06), 012b, 017, 008.
+- Externas: un RUC y periodo piloto del usuario (P-4). La estructura y el nombre (anexos de las RS 112-2021 y 040-2022) ya los fija la 043.
 
 ## Preguntas abiertas (recomendación entre corchetes)
 
 **Decisión del usuario (2026-11-24): se aprueban P-1 a P-10 con la recomendación indicada. Por P-1, 032 queda bloqueada hasta que exista la spec del formato oficial de importación (anexo RS 112-2021/SUNAT).**
-- **P-1 · Formato oficial de importación**: no está en el repo y es distinto al de exportación (041). ¿Quién entrega el anexo y dónde se implementa? [Spec aparte de nivel A «formatos oficiales RCE/RVIE de importación» antes de 032, con el anexo que entregue el equipo; 032 queda bloqueada mientras el formato vigente sea `oficial: false`. Nombre según los ejemplos del manual: `LE{RUC}{AAAAMM}00{libro}02{OIM}2.zip`, a confirmar con la tabla 6: el ejemplo de compras del manual trae un nombre y `codLibro` de ventas.]
-- **P-2 · Metadatos contradictorios del manual**: compras dice `codProceso` 61 pero el ejemplo usa 87; ventas usa 3; `codOrigenEnvio` dice 2 pero los ejemplos usan 1; el ejemplo de compras trae `codLibro` 140000. [Usar lo de las tablas: compras 61, ventas 3, `codOrigenEnvio` 2, `codLibro` 080000/140000; confirmarlo en el piloto; ante 422 1026/1139 detener, nunca probar otros valores solo.]
+- **P-1 · Formato oficial de importación** — **RESUELTA por la 043 (2026-12-07)**: formatos oficiales validados con el PVSIRE el 2026-12-06; nombre `LE{RUC}{AAAAMM}00{080400|140400}02{O}{I}{M}2.TXT` dentro de `LE{RUC}{AAAAMM}00{080400|140400}02{O}{I}{M}2.zip`; código de libro del nombre `080400` (RCE, Tabla 13 del Anexo 1 de la RS 040-2022) y `140400` (RVIE): el ejemplo de compras del manual traía `140400` por error. Texto original: no está en el repo y es distinto al de exportación (041). ¿Quién entrega el anexo y dónde se implementa? [Spec aparte de nivel A «formatos oficiales RCE/RVIE de importación» antes de 032, con el anexo que entregue el equipo; 032 queda bloqueada mientras el formato vigente sea `oficial: false`. Nombre según los ejemplos del manual: `LE{RUC}{AAAAMM}00{libro}02{OIM}2.zip`, a confirmar con la tabla 6: el ejemplo de compras del manual trae un nombre y `codLibro` de ventas.]
+- **P-2 · Metadatos contradictorios del manual**: compras dice `codProceso` 61 pero el ejemplo usa 87; ventas usa 3; `codOrigenEnvio` dice 2 pero los ejemplos usan 1; el ejemplo de compras trae `codLibro` 140000. [Usar lo de las tablas: compras 61, ventas 3, `codOrigenEnvio` 2, `codLibro` 080000/140000; confirmarlo en el piloto; ante 422 1026/1139 detener, nunca probar otros valores solo.] Nota 043 (2026-12-07): la 043 no leyó los manuales de la API (eran opcionales) ni el PVSIRE valida metadatos, así que P-2 sigue como está y se confirma en el piloto (T22). El `codLibro` de los metadatos (`080000`/`140000` según P-2) no es el código de libro del nombre (`080400`/`140400`, 043); cuál va en el metadato es pregunta abierta para el usuario.
 - **P-3 · Cliente TUS**: el manual pide Java (`tus-java-client` 0.5.0). Opciones: (a) `tus-js-client` en Node; (b) cliente TUS 1.0 mínimo propio sobre `fetch` (creación + un `PATCH` + `HEAD`); (c) servicio Java aparte. [(b): el ZIP es chico, no suma dependencia ni JVM y se prueba contra un servidor TUS falso con las mismas cabeceras que el cliente Java.]
 - **P-4 · Primer envío real**: no hay entorno de pruebas. [Piloto supervisado: interruptor encendido solo para el estudio del usuario, su propio RUC y un periodo cuyo reemplazo sea el que de todos modos quiere presentar; tarea manual con el usuario presente; recién después se habilita a otros estudios.]
 - **P-5 · Permiso**: nuevo `sire.enviar` o reutilizar `sire.aprobar_generar`. [Nuevo `sire.enviar`, por defecto solo en el rol titular; asignable a otros roles.]

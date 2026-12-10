@@ -1,6 +1,6 @@
 // Spec 046, T3 (CA-11): tabla de asuntos y su número de documento, común a las dos implementaciones de la misma regla:
 //   - `numero-documento.spec.ts` (TypeScript: `extraerNumeroDocumento`),
-//   - `tests/aislamiento/buzon-numero-documento.spec.ts` (SQL: `interno.buzon_numero_documento`, que usa la migración 0100 para rellenar).
+//   - `tests/aislamiento/buzon-numero-documento.spec.ts` (SQL: `interno.buzon_numero_documento`, que usa la migración 0102 para rellenar).
 // Una sola tabla: si cambia la regla, cambian las dos a la vez. Sin datos reales.
 
 /** [descripción, asunto, número esperado]. */

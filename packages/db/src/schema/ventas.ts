@@ -63,6 +63,15 @@ export const venta = pgTable(
     total: monto("total"),
     creadaPor: uuid("creada_por"),
     creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+    // Spec 043 (0100_formato_oficial): datos del formato oficial de importación RVIE (Anexo 3). Todos opcionales (NULL = sin dato);
+    // la fila es inmutable, así que se escriben solo al insertar.
+    fechaVencimiento: date("fecha_vencimiento", { mode: "string" }),
+    modFecha: date("mod_fecha", { mode: "string" }),
+    modTipo: char("mod_tipo", { length: 2 }),
+    modSerie: varchar("mod_serie", { length: 20 }),
+    modNumero: varchar("mod_numero", { length: 20 }),
+    // Nombre del cliente (campo 13 del RVIE). El de las compras ya existe: `compra.razon_social`.
+    nombreContraparte: varchar("nombre_contraparte", { length: 200 }),
   },
   (t) => [
     unique("venta_cliente_periodo_clave_unique").on(t.tenantId, t.clienteId, t.periodo, t.clave),

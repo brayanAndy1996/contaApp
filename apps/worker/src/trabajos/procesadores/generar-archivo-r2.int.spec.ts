@@ -26,6 +26,7 @@ import {
   versionesDe,
   type Libro,
   type ParametrosGenerar,
+  REGISTRO_PROVISIONAL,
 } from "../../../test/archivos.js";
 import {
   RUC_FIXTURE,
@@ -146,7 +147,7 @@ async function correr(
   try {
     return {
       id,
-      resultado: (await generarArchivo({ db, storage: almacen })(
+      resultado: (await generarArchivo({ db, storage: almacen, registro: REGISTRO_PROVISIONAL })(
         ctxDe(m, id, p),
       )) as ResultadoGenerarArchivo,
     };

@@ -2,7 +2,7 @@
 
 Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario` · `devops` | modelo `opus` · `sonnet` · `haiku` | `TDD` pruebas primero | `ADV` ronda adversarial | `∥` puede ir en paralelo (no comparten archivos) | estado `[ ]` pendiente · `[~]` en curso · `[x]` hecha
 
-Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **después** de 041 hecha y de la spec de formatos oficiales (P-1). Requiere P-1 a P-10 resueltas. Todo contra mock y servidores falsos; el único contacto real con SUNAT es T22 (piloto con el usuario).
+Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **después** de 041 hecha y de la 043 mergeada (P-1 resuelta: nombre `LE{RUC}{AAAAMM}00{080400|140400}02{O}{I}{M}2.TXT` / `.zip`, formatos `oficial: true`). Requiere P-1 a P-10 resueltas. Todo contra mock y servidores falsos; el único contacto real con SUNAT es T22 (piloto con el usuario).
 
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 |---|---|---|---|---|---|---|---|
@@ -44,7 +44,7 @@ Reglas comunes:
 
 ## T1 · Puerto, mock, TUS y http, rojo (tester · sonnet)
 - **Contexto (leer solo esto)**: `spec.md` (R-1, R-3, R-6, R-8; CA-4 a CA-7, CA-9, CA-11), `plan.md` (Contratos, Decisiones TUS), `packages/sunat/src/http/pruebas/servidor-sire-falso.ts` (041, modelo), `packages/sunat/src/errores.ts`.
-- **Hacer**: `servidor-tus-falso.ts` y `packages/sunat/src/{mock/sire-escritura.mock,http/tus,http/sire-escritura.http}.spec.ts`: cabeceras y metadatos exactos (base64, orden, valores de P-2), cuerpo idéntico al ZIP, corte tras la creación → `ErrorEnvioIncierto`, `Location` de otro host, 422 con lista de errores, estados de ticket, «no domiciliados».
+- **Hacer**: `servidor-tus-falso.ts` y `packages/sunat/src/{mock/sire-escritura.mock,http/tus,http/sire-escritura.http}.spec.ts`: cabeceras y metadatos exactos (base64, orden, valores de P-2; `nomArchivoImportacion`/`filename` con el nombre oficial de la 043, libro `080400` RCE y `140400` RVIE), cuerpo idéntico al ZIP, corte tras la creación → `ErrorEnvioIncierto`, `Location` de otro host, 422 con lista de errores, estados de ticket, «no domiciliados».
 - **Hecho cuando**: fallan por módulo ausente; `sunat` existente verde. Commit `test(032): puerto de escritura SIRE en rojo`.
 
 ## T2 · BD, rojo (tester · sonnet)

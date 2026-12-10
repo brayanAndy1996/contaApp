@@ -1,5 +1,6 @@
 // Escritura de ventas (spec 013, D3, D9, D16). SQL estático y parametrizado dentro de withTenant. Las filas del SIRE se
 // insertan y nunca se actualizan (trigger `venta_inmutable` de 0030); las agregadas a mano son lo único que se quita.
+import { columnasDeVenta } from "../datos-oficiales";
 import { consultar, type TxConsulta } from "./errores";
 import { aVenta, COLUMNAS_VENTA } from "./lectura";
 import type { ContextoInsercionVentas, VentaFila, VentaNueva } from "./tipos";
@@ -9,23 +10,25 @@ import type { ContextoInsercionVentas, VentaFila, VentaNueva } from "./tipos";
 // truncamiento. 20.000 filas no caben en un solo INSERT parametrizado (65.535 parámetros): se parte en lotes.
 const SQL_INSERTAR = `insert into venta (cliente_id, periodo, propuesta_id, origen, clave, tipo, serie, numero, numero_n,
     fecha, tipo_doc_contraparte, doc_contraparte, moneda, tipo_cambio, base_gravada, igv, exonerada, inafecta, isc,
-    icbper, otros, total)
+    icbper, otros, total, fecha_vencimiento, mod_fecha, mod_tipo, mod_serie, mod_numero, nombre_contraparte)
   select $1::uuid, $2, $3::uuid, 'sire', x.clave, x.tipo, x.serie, x.numero,
          case when x.numero ~ '^[0-9]{1,8}$' then x.numero::integer end,
          x.fecha::date, x.tipo_doc_contraparte, x.doc_contraparte, x.moneda, x.tipo_cambio::numeric,
          x.base_gravada::numeric, x.igv::numeric, x.exonerada::numeric, x.inafecta::numeric, x.isc::numeric,
-         x.icbper::numeric, x.otros::numeric, x.total::numeric
+         x.icbper::numeric, x.otros::numeric, x.total::numeric,
+         x.fecha_vencimiento::date, x.mod_fecha::date, x.mod_tipo, x.mod_serie, x.mod_numero, x.nombre_contraparte
     from jsonb_to_recordset($4::jsonb) as x(clave text, tipo text, serie text, numero text, fecha text,
       tipo_doc_contraparte text, doc_contraparte text, moneda text, tipo_cambio text, base_gravada text, igv text,
-      exonerada text, inafecta text, isc text, icbper text, otros text, total text)`;
+      exonerada text, inafecta text, isc text, icbper text, otros text, total text, fecha_vencimiento text, mod_fecha text,
+      mod_tipo text, mod_serie text, mod_numero text, nombre_contraparte text)`;
 
 // numero_n se deriva igual que en el lote: entero si `numero` tiene de 1 a 8 dígitos (D7).
 const SQL_CREAR_MANUAL = `insert into venta (cliente_id, periodo, propuesta_id, origen, clave, tipo, serie, numero,
     numero_n, fecha, tipo_doc_contraparte, doc_contraparte, moneda, tipo_cambio, base_gravada, igv, exonerada, inafecta,
-    isc, icbper, otros, total, creada_por)
+    isc, icbper, otros, total, creada_por, fecha_vencimiento, mod_fecha, mod_tipo, mod_serie, mod_numero, nombre_contraparte)
   values ($1, $2, null, 'manual', $3, $4, $5, $6::text,
     case when $6::text ~ '^[0-9]{1,8}$' then $6::text::integer end,
-    $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+    $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21::date, $22::date, $23, $24, $25, $26)
   returning ${COLUMNAS_VENTA}`;
 
 // Solo borra una fila `manual`: la del SIRE no entra al DELETE (el trigger la rechazaría con error).
@@ -62,6 +65,7 @@ export async function insertarVentas(
       icbper: v.icbper,
       otros: v.otros,
       total: v.total,
+      ...columnasDeVenta(v.datosOficiales),
     }));
     await consultar(tx, SQL_INSERTAR, [ctx.clienteId, ctx.periodo, ctx.propuestaId, JSON.stringify(lote)]);
   }
@@ -93,6 +97,10 @@ export async function crearVentaManual(
     nueva.otros,
     nueva.total,
     nueva.creadaPor,
+    ...(() => {
+      const d = columnasDeVenta(nueva.datosOficiales);
+      return [d.fecha_vencimiento, d.mod_fecha, d.mod_tipo, d.mod_serie, d.mod_numero, d.nombre_contraparte];
+    })(),
   ]);
   return aVenta(r.rows[0]!);
 }

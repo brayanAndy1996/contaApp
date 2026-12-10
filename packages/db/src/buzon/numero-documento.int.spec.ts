@@ -1,6 +1,6 @@
 // Spec 046 (T3, rojo): filtro y campo del número de documento en la bandeja y escritura del worker, contra la BD real (CA-11, RLS de
-// 0100). Estudios sembrados con `sembrarEstudio` (soporte-prueba.ts); el número se pone con el superusuario y se lee con los roles de
-// la app. Necesita DATABASE_URL y MIGRATIONS_DATABASE_URL (si faltan, FALLA) y la migración 0100: falla hoy porque no existe.
+// 0102). Estudios sembrados con `sembrarEstudio` (soporte-prueba.ts); el número se pone con el superusuario y se lee con los roles de
+// la app. Necesita DATABASE_URL y MIGRATIONS_DATABASE_URL (si faltan, FALLA) y la migración 0102: falla hoy porque no existe.
 // Contrato (ver también numero-documento.spec.ts): `filtros.numero` = igualdad exacta con `buzon_mensaje.numero_documento`;
 // `FilaBandejaBuzon.numeroDocumento` = esa columna (string | null); el alcance, la RLS y el resto de filtros no cambian.
 import { randomUUID } from "node:crypto";

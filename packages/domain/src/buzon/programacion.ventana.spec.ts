@@ -2,7 +2,7 @@
 // `{ inicioMin, duracionMin }` en hora de Lima (UTC−5). Rojo: sin implementación (T6).
 //
 // CONTRATO que fijan estas pruebas (lo implementa T6 en `programacion.ts`; todo puro, sin estado de módulo ni reloj):
-//   VentanaBuzon = { inicioMin: entero 0..1439; duracionMin: entero 60..720 }   (los mismos rangos que los CHECK de 0100)
+//   VentanaBuzon = { inicioMin: entero 0..1439; duracionMin: entero 60..720 }   (los mismos rangos que los CHECK de 0102)
 //   desfaseCliente(clienteId, duracionMin)      FNV-1a de 32 bits sobre el uuid en minúsculas, módulo `duracionMin`: 0..duracionMin−1.
 //                                               `duracionMin` entero ≥ 1, si no RangeError (/duracionMin/).
 //   primeraFranja(ahora, clienteId, ventana)    ancla del día de Lima de `ahora`: 00:00 de ese día + inicioMin + desfaseCliente.
