@@ -29,6 +29,27 @@ const Z = "7000040"; // leído
 
 const LECTURA = /obtenerdetallenotimen|\/gendoc|bajararchivo/i;
 
+/** (T13) Decodifica hasta estabilizar (máx. 5 veces); si no se puede, el texto tal cual. */
+function decodificado(x: string): string {
+  let a = x;
+  for (let i = 0; i < 5; i++) {
+    try {
+      const b = decodeURIComponent(a);
+      if (b === a) break;
+      a = b;
+    } catch {
+      break;
+    }
+  }
+  return a;
+}
+
+/** (T13) Todo pedido que llegó a SUNAT y nombra `bajarArchivo` (ruta, consulta o cuerpo; de cualquier código). En 046: ninguno. */
+const descargas = (s: VisorHostil): string[] =>
+  s.pedidos
+    .filter((p) => /bajararchivo/i.test(`${p.rutaDecodificada} ${decodificado(p.url)} ${decodificado(p.cuerpo)}`))
+    .map((p) => `${p.metodo} ${p.url} ${p.cuerpo}`);
+
 /** Lecturas que llegaron para el MISMO número de mensaje que `cod` (como lo leería un servidor Java: `Long.parseLong`). */
 function lecturasNumericas(s: VisorHostil, cod: string): string[] {
   const n = BigInt(cod);
@@ -274,7 +295,9 @@ describe("adv 046 r2 · el boleto y las redirecciones", () => {
     },
   );
 
-  it("R9 · POST bajarArchivo de X con keepalive y redirect:'follow' (307 → bajarArchivo de Y): Y no llega", async () => {
+  // T13: el permiso de `bajarArchivo` ya no existe (nunca se autoriza); el golpe sigue y ahora se exige más: NINGÚN
+  // `bajarArchivo` llega (ni de X ni de Y).
+  it("R9 · POST bajarArchivo de X con keepalive y redirect:'follow' (307 → bajarArchivo de Y): Y no llega, ni ningún bajarArchivo", async () => {
     const cuerpoX = new URLSearchParams({ codigoMensaje: X, codArchivo: "1" }).toString();
     const s = await visor({
       listado: (t, p) =>
@@ -303,10 +326,14 @@ describe("adv 046 r2 · el boleto y las redirecciones", () => {
     });
     await dormir(200);
     expect(s.lecturasDe(Y).map((p) => `${p.metodo} ${p.url} ${p.cuerpo}`)).toEqual([]);
+    expect(descargas(s)).toEqual([]);
   });
 
-  it("R10 · el boleto nunca llega a SUNAT (detalle, gendoc y cada bajarArchivo de X)", async () => {
+  // T13: sin descarga de adjuntos en 046. El boleto sigue sin llegar en las dos lecturas que quedan (detalle y gendoc de X)
+  // y, con un script del visor que golpea `bajarArchivo` de X (GET y POST) durante toda la apertura, NINGÚN `archivo` llega.
+  it("R10 · el boleto nunca llega a SUNAT (detalle y gendoc de X) y ningún bajarArchivo de X llega, ni golpeado desde el visor", async () => {
     const vistas: string[] = [];
+    const cuerpoX = new URLSearchParams({ codigoMensaje: X, codArchivo: "1" }).toString();
     const s = await visor({
       listado: (t, p) => (t === 1 && p === 1 ? [{ codMensaje: X, indLeido: "1", fecMensaje: fechaDe(0) }] : null),
       detalle: (cod) => ({
@@ -318,6 +345,9 @@ describe("adv 046 r2 · el boleto y las redirecciones", () => {
         vistas.push(`${tipo}:${Object.keys(req.headers).filter((k) => k.toLowerCase().includes("boleto") || k === CABECERA_BOLETO).join(",")}`);
         return false;
       },
+      extraVisor:
+        `<script>${ladron({ url: "/ol-ti-itvisornoti/visor/bajarArchivo", post: cuerpoX })}</script>` +
+        `<script>${ladron({ url: `/ol-ti-itvisornoti/visor/bajarArchivo?${cuerpoX}` })}</script>`,
     });
     const portal = crearPortal(ent.pool, { ...OP_BUZON, urlInicio: s.url });
     const c = credencial();
@@ -325,8 +355,14 @@ describe("adv 046 r2 · el boleto y las redirecciones", () => {
       await portal.listarMensajes(c, { cursor: null, limite: 200 });
       return portal.obtenerMensaje(c, X, topes);
     });
+    await dormir(100);
     expect(m.adjuntos).toHaveLength(3);
-    expect(vistas).toEqual(["detalle:", "gendoc:", "archivo:", "archivo:", "archivo:"]);
+    for (const a of m.adjuntos) {
+      expect(a).toMatchObject({ descargable: false });
+      expect(a).not.toHaveProperty("bytes");
+    }
+    expect(vistas).toEqual(["detalle:", "gendoc:"]);
+    expect(descargas(s)).toEqual([]);
   });
 
   it("R11 · un script del visor que manda la cabecera del boleto (adivinada) con la lectura de Y: no llega", async () => {

@@ -1,5 +1,7 @@
 // 046 · T10 (adversario) · P-1 y cursor contra el SOL falso de T1 (marca leído al recibir detalle, `gendoc` o
 // `bajarArchivo`). Ataques: leído que deja de serlo entre el listado y la apertura, segunda apertura, cursor forjado.
+// T13: en 046 `bajarArchivo` no se pide nunca (adjuntos solo como metadatos `descargable: false`); B2 lo exige en TODO el
+// servidor (también el `bajarArchivo` que el propio menú del SOL falso intenta), no solo para el mensaje abierto.
 import { createHash } from "node:crypto";
 import { ErrorDatos } from "@contapp/sunat";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -40,18 +42,27 @@ describe("adv 046 · no_leido con datos de la sesión", () => {
     expect((e as ErrorPortalSol | undefined)?.detalle).toBe("no_leido");
   });
 
-  it("B2 · la segunda apertura del mismo código en la sesión: ErrorDatos y ninguna lectura más", async () => {
+  it("B2 · la segunda apertura del mismo código en la sesión: ErrorDatos y ninguna lectura más; ningún bajarArchivo llega nunca", async () => {
     const url = sol.urlPara({ buzon: {} });
     const buzon = sol.buzon(url);
     const portal = crearPortal(ent.pool, { ...OP_BUZON, urlInicio: url });
     const c = credencial();
     const x = buzon.mensajes(2).find((m) => m.leido && m.adjuntos.length > 0)!;
-    const e = await conSesion(portal, c, async () => {
-      await portal.obtenerMensaje(c, x.codMensaje, topes);
-      return errorDe(portal.obtenerMensaje(c, x.codMensaje, topes));
+    const { m, e } = await conSesion(portal, c, async () => {
+      const m = await portal.obtenerMensaje(c, x.codMensaje, topes);
+      return { m, e: await errorDe(portal.obtenerMensaje(c, x.codMensaje, topes)) };
     });
     expect(e).toBeInstanceOf(ErrorDatos);
-    expect(sol.contadores.porMensaje[x.codMensaje]).toEqual({ detalle: 1, gendoc: 1, bajarArchivo: 1 });
+    // Los adjuntos salen solo como metadatos: sin bytes, `descargable: false`.
+    expect(m.adjuntos.length).toBeGreaterThan(0);
+    for (const a of m.adjuntos) {
+      expect(a).toMatchObject({ descargable: false });
+      expect(a).not.toHaveProperty("bytes");
+    }
+    expect(sol.contadores.porMensaje[x.codMensaje]).toEqual({ detalle: 1, gendoc: 1, bajarArchivo: 0 });
+    // Ni del mensaje autorizado ni de otro (el menú del SOL falso intenta un POST bajarArchivo propio).
+    expect(sol.contadores.bajarArchivo).toBe(0);
+    expect(Object.entries(sol.contadores.porMensaje).filter(([, r]) => r.bajarArchivo > 0)).toEqual([]);
     expect(sol.contadores.marcadosLeido).toEqual([]);
   });
 

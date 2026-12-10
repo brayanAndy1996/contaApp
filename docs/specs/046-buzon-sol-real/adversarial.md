@@ -84,3 +84,36 @@ Resultado de T11 r2: `buzon-p1-r2.adv.spec.ts` **16/16 verdes** sin tocar las pr
 
 SOL real manda `codMensaje` como **número** (corrida `listar` del usuario). La variante «número en vez de texto» de **R3** ya no puede exigir `formato`: rechazaría todo el buzón real. Se cambió para exigir la misma regla de H2/R2-H1 con el número: `canonizarCodigo(7000099)` = `"7000099"` (entero positivo seguro; `0`, negativos, decimales y ≥ 2^53 → `formato`), así `7000099` leído junto a `"7000099"` no leído es **el mismo mensaje**, queda no leído en la sesión, `obtenerMensaje` da `no_leido` y **ninguna lectura** llega a SUNAT (`buzon-p1-r2.adv.spec.ts`, R3 «número»). Las otras tres variantes (espacio inicial/final, `+`) siguen dando `formato` sin cambios. El leído pasa a `indEstado` y **falla cerrado**: solo el número exacto `INDICADOR_LEIDO` es leído; cualquier otro valor o tipo es no leído; sin el campo, `formato`. Mientras ese valor no esté confirmado contra SOL real (`INDICADOR_LEIDO_CONFIRMADO=false`), `obtenerMensaje` responde `no_disponible` sin login ni pedidos; las pruebas de P-1 (incluidas las `*.adv.spec.ts` de P-1) lo prueban como quedará confirmado, con `vi.mock` de esa sola bandera. El SOL falso y el visor hostil (`test/adv/visor-hostil.ts`) emiten la forma real; las aserciones de seguridad (lecturas 0, marcados 0, guardas) no cambiaron.
 
+
+## Ronda T13 · sin descarga de adjuntos (2026-12-10)
+
+Decisión del orquestador (T13, commit `a8621800`): en 046 `bajarArchivo` **no se autoriza nunca**; los adjuntos salen solo como metadatos (`descargable: false`). Las tres pruebas que esperaban descargas se reescribieron con un invariante **más fuerte**: ningún `bajarArchivo` llega a SUNAT (ni del mensaje autorizado ni de otro; por redirección, SharedWorker, otro contexto o script del visor) y `marcadosLeido` sigue vacío. Solo pruebas; sin tocar producción.
+
+| Prueba | Antes | Ahora |
+|---|---|---|
+| B2 (`buzon-p1-falso.adv.spec.ts`) | `porMensaje` = `{1,1,bajarArchivo:1}` | `{1,1,bajarArchivo:0}`, `contadores.bajarArchivo` = 0 en TODO el SOL falso (incluido el POST propio de su menú), adjuntos `descargable:false` sin `bytes`, 0 marcados |
+| R10 (`buzon-p1-r2.adv.spec.ts`) | boleto ausente en detalle, gendoc y 3 `archivo` | boleto ausente en detalle y gendoc; con un script del visor que golpea `bajarArchivo` de X (GET y POST) toda la apertura, `vistas` = solo `detalle`, `gendoc` y 0 pedidos `bajarArchivo` |
+| A7 «archivo» (`buzon-p1.adv.spec.ts`) | 307 del `bajarArchivo` autorizado de X → Y | reemplazada: el **detalle** o el **gendoc** autorizado de X redirige (302/307) a `bajarArchivo` de X o de Y; no se sigue, 0 `bajarArchivo` |
+| A1–A3 | ventana = `bajarArchivo` lento | ventana = detalle y gendoc de X lentos (~250 ms c/u); golpe de `bajarArchivo` de Y **y de X**; además 0 `bajarArchivo` |
+| R9 | Y no llega | además 0 `bajarArchivo` |
+
+Nuevas (`buzon-p1.adv.spec.ts`, describe «T13 · sin descarga de adjuntos»):
+
+| ID | Ataque | Resultado |
+|---|---|---|
+| D1 | El visor reemplaza `window.fetch`: al pedir detalle/gendoc de X manda `bajarArchivo` de X (GET y POST) y sigue con `redirect:'follow'` la redirección gendoc → `bajarArchivo` | resiste |
+| D2 ×10 | `url` del detalle de X hacia `bajarArchivo`: directa, parámetro que lo nombra (plano, `%62`, `%2562`), `;matriz`, `..%2F` codificado, `../` normalizado, relativa, otro host, `javascript:` | resiste (no se pide; contenido de `msjMensaje`) |
+| D3 | `gendoc` y `msjMensaje` con meta refresh, img, iframe, script, form y `a[download]` hacia `bajarArchivo` de X e Y | resiste (no se renderiza) |
+| D4 | XHR, `sendBeacon`, img, iframe y `window.open` hacia `bajarArchivo` de X e Y durante detalle/gendoc lentos | resiste |
+| D5 ×6 | Detalle hostil con `updateLeido: true`, clave repetida (`false` y luego `true`), `"true"`, `1`, `null`, ausente | resiste: `marcado_por_sunat` (las dos primeras) o `formato`; solo el detalle de X llega (ni gendoc ni `bajarArchivo`) y la sesión hace «Salir» sola |
+| D6 | El visor reemplaza `window.fetch` y entrega al adaptador `updateLeido:false` cuando SUNAT respondió `true` | **falla** → T13-H1 (`it.fails`) |
+| D7 ×3 | El visor pulsa `<a download>` dos veces seguidas hacia `bajarArchivo` o el **detalle** del NO leído (solo listando) o hacia `bajarArchivo` de X al abrir X | **falla** → T13-H2 (`it.fails`) |
+
+| ID | Hallazgo | Severidad | Prueba | Estado |
+|---|---|---|---|---|
+| T13-H2 | **`<a download>` evade las dos barreras.** Dos `a[download].click()` seguidos desde el frame del visor: el primero sale por el gestor de descargas de Chromium, que no pasa por `route` ni por la barrera CDP (`acceptDownloads:false` solo cancela después de que el pedido salió). Llegan a SUNAT `bajarArchivo` **y `obtenerDetalleNotiMen` del NO leído** solo con `listarMensajes` (sin ventana de permiso): marcaría leído (RF-126, P-1). Determinista (3/3). Reproducción mínima en D7. | alta | D7 ×3 | abierto (`it.fails`: al corregir, cambiar a `it.each`) |
+| T13-H1 | **Las lecturas autorizadas usan el `fetch` del visor.** `pedirEnFrame` llama al `fetch` global del frame, que un script del visor puede reemplazar: reescribe la respuesta (tapa la ALERTA `updateLeido:true`, falsea el contenido) o cambia `redirect`. No abre lecturas nuevas (permiso y boleto atados a la URL exacta; D1 resiste), pero la única alarma de «la regla de leído falló» queda a merced de la página. | media | D6 | abierto (`it.fails`: al corregir, cambiar a `it`) |
+
+Las dos pruebas `it.fails` quedan verdes mientras el fallo exista y se ponen rojas cuando se corrija (entonces se pasan a `it`).
+
+Corrida: los tres archivos 50 verdes + 4 «expected fail»; `sunat-sol` completo ×2: 518 verdes + 4 «expected fail» (522), 34 archivos; typecheck y lint de los archivos tocados verdes.
