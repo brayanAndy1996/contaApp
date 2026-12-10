@@ -3,12 +3,16 @@
 //  1. `route` del contexto (cubre iframes, popups y workers dedicados);
 //  2. `Fetch` de CDP a nivel de navegador (T9: ve cada salto de una redirección, los SharedWorker y todo lo que `route` no ve);
 //  3. un script de arranque en cada documento que neutraliza las speculation rules (prefetch/prerender), que ningún
-//     interceptor de red ve (T9, H5).
+//     interceptor de red ve (T9, H5);
+//  4. (046 T13-H2) cada documento se entrega con una CSP `sandbox` sin `allow-downloads`: Chromium bloquea en el renderer
+//     las descargas (`<a download>`), que salen por el gestor de descargas sin pasar por `route` ni por `Fetch`; y un
+//     script de arranque que cancela la activación de las anclas `download` como respaldo.
 import { randomBytes } from "node:crypto";
-import type { Browser, BrowserContext, Frame, Request, Route } from "playwright";
+import type { Browser, BrowserContext, CDPSession, Frame, Request, Route } from "playwright";
 import type { MotivoGuarda } from "./diagnostico.js";
 import {
   CABECERA_ESPECULACION,
+  CSP_SIN_DESCARGAS,
   DOMINIO_SUNAT,
   HOST_PRUEBAS,
   MAX_DECODIFICACIONES_RUTA,
@@ -332,6 +336,40 @@ function avisar(oyentes: Iterable<(ev: EventoGuarda) => void>, ev: EventoGuarda)
 
 const barreras = new WeakMap<Browser, BarreraNavegador>();
 
+type CabeceraCdp = { name: string; value: string };
+
+/** ¿Respuesta de redirección que el navegador va a seguir (3xx con `Location`)? No se renderiza. */
+function esRedireccion(codigo: number, cabeceras: readonly CabeceraCdp[]): boolean {
+  return codigo >= 300 && codigo < 400 && cabeceras.some((c) => c.name.toLowerCase() === "location");
+}
+
+/** Cabeceras que dejan de valer al reentregar el cuerpo ya decodificado (`Fetch.getResponseBody`). */
+const CABECERAS_DEL_CUERPO = new Set(["content-encoding", "content-length", "transfer-encoding"]);
+
+/**
+ * 046 T13-H2 · Entrega un documento con `CSP_SIN_DESCARGAS`, para que Chromium bloquee en el renderer toda descarga que
+ * inicie (un `<a download>` sale por el gestor de descargas, que no pasa por `route` ni por `Fetch`). Debe ser
+ * `Fetch.fulfillRequest`: con `Fetch.continueResponse` Chromium ignora la CSP agregada (las cabeceras ya se analizaron en
+ * el servicio de red; comprobado en Chromium 1243). Si el cuerpo no se puede leer, lanza (y el documento no carga).
+ */
+async function entregarSinDescargas(
+  cdp: CDPSession,
+  requestId: string,
+  codigo: number,
+  cabeceras: readonly CabeceraCdp[],
+): Promise<void> {
+  const cuerpo = await cdp.send("Fetch.getResponseBody", { requestId });
+  await cdp.send("Fetch.fulfillRequest", {
+    requestId,
+    responseCode: codigo,
+    responseHeaders: [
+      ...cabeceras.filter((c) => !CABECERAS_DEL_CUERPO.has(c.name.toLowerCase())),
+      { name: "Content-Security-Policy", value: CSP_SIN_DESCARGAS },
+    ],
+    body: cuerpo.base64Encoded ? cuerpo.body : Buffer.from(cuerpo.body, "utf8").toString("base64"),
+  });
+}
+
 /**
  * Intercepta en CDP (sesión del navegador) cada pedido de cada destino: páginas, iframes, workers dedicados y
  * compartidos, y cada salto de una redirección (H1, H2, H4). Aplica `decidirPedido` igual que `route`. A los documentos
@@ -349,14 +387,14 @@ export async function instalarBarreraNavegador(browser: Browser): Promise<void> 
         if (etapa === "respuesta") {
           const cabeceras = ev.responseHeaders ?? [];
           const sinEspeculacion = cabeceras.filter((c) => c.name.toLowerCase() !== CABECERA_ESPECULACION);
-          if (ev.responseStatusCode !== undefined && sinEspeculacion.length !== cabeceras.length) {
-            await cdp.send("Fetch.continueResponse", {
-              requestId: ev.requestId,
-              responseCode: ev.responseStatusCode,
-              responseHeaders: sinEspeculacion,
-            });
-          } else {
+          const codigo = ev.responseStatusCode;
+          if (codigo === undefined) {
             await continuar(ev.requestId);
+          } else if (esRedireccion(codigo, cabeceras)) {
+            // No se renderiza: basta con quitar la cabecera de especulación.
+            await cdp.send("Fetch.continueResponse", { requestId: ev.requestId, responseCode: codigo, responseHeaders: sinEspeculacion });
+          } else {
+            await entregarSinDescargas(cdp, ev.requestId, codigo, sinEspeculacion);
           }
           return;
         }
@@ -384,7 +422,9 @@ export async function instalarBarreraNavegador(browser: Browser): Promise<void> 
           );
         } else await continuar(ev.requestId);
       } catch {
-        // El pedido ya terminó o el navegador se cerró.
+        // El pedido ya terminó o el navegador se cerró. Si sigue pausado, no sale (falla cerrado: p. ej. un documento
+        // cuyo cuerpo no se pudo leer para entregarlo sin permiso de descarga).
+        await cdp.send("Fetch.failRequest", { requestId: ev.requestId, errorReason: "BlockedByClient" }).catch(() => undefined);
         if (barrera.oyentes.size > 0) {
           avisar(barrera.oyentes, {
             tipo: "fallo_barrera",
@@ -551,6 +591,44 @@ function neutralizarEspeculacion(d: { tipo: string; inerte: string }): void {
   }
 }
 
+/**
+ * 046 T13-H2 · Respaldo en el documento (la barrera principal es `CSP_SIN_DESCARGAS`, que Chromium aplica en el renderer).
+ * Corre en cada documento antes que sus scripts (autocontenida): un oyente de `click` en la fase de captura de `window`,
+ * registrado antes que cualquiera de la página (que no tiene cómo quitarlo), cancela (`preventDefault`) la activación de
+ * todo `<a>`/`<area>` con atributo `download` del camino del evento (`click()`, `dispatchEvent`, teclado). No se quita el
+ * atributo: sin él, el ancla navegaría el frame del visor (lo destruiría). Un script de la página puede esquivar este
+ * respaldo (p. ej. desde un documento donde no corrió): por eso no es la barrera principal.
+ */
+function neutralizarDescargas(): void {
+  try {
+    const gNombreLocal = Object.getOwnPropertyDescriptor(Element.prototype, "localName")?.get;
+    const tieneAttr = Element.prototype.hasAttribute;
+    const camino = Event.prototype.composedPath;
+    const cancelar = Event.prototype.preventDefault;
+    const esDescarga = (n: unknown): boolean => {
+      try {
+        const nombre = gNombreLocal?.call(n);
+        return (nombre === "a" || nombre === "area") && tieneAttr.call(n as Element, "download");
+      } catch {
+        return false;
+      }
+    };
+    window.addEventListener(
+      "click",
+      (ev) => {
+        try {
+          if (camino.call(ev).some(esDescarga)) cancelar.call(ev);
+        } catch {
+          cancelar.call(ev);
+        }
+      },
+      true,
+    );
+  } catch {
+    // Nunca rompe la página: la CSP sin descargas y las barreras de red siguen.
+  }
+}
+
 /** Cuerpo de un pedido como texto, o null (sin cuerpo o ilegible). */
 function cuerpoDe(r: Request): string | null {
   try {
@@ -593,6 +671,7 @@ export async function instalarGuardas(ctx: BrowserContext, op: OpcionesGuardas):
     });
   }
   await ctx.addInitScript(neutralizarEspeculacion, { tipo: TIPO_SCRIPT_ESPECULACION, inerte: TIPO_SCRIPT_INERTE });
+  await ctx.addInitScript(neutralizarDescargas);
   await ctx.route(
     () => true,
     async (route: Route) => {

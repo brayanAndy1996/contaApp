@@ -31,6 +31,16 @@ export const MAX_DECODIFICACIONES_RUTA = 5;
 /** Speculation rules (prefetch/prerender): el `type` del `<script>` y la cabecera HTTP que las declaran (H5). */
 export const TIPO_SCRIPT_ESPECULACION = "speculationrules";
 export const CABECERA_ESPECULACION = "speculation-rules";
+/**
+ * (046 T13-H2) CSP que la barrera del navegador agrega a cada documento: `sandbox` con todos los permisos salvo
+ * `allow-downloads` (y sin `allow-popups-to-escape-sandbox`, para que las ventanas nuevas lo hereden). Chromium bloquea en el
+ * renderer, ANTES de pedir nada, toda descarga iniciada desde un documento así (`<a download>`), que no pasa por `route`
+ * ni por `Fetch` de CDP. Los frames hijos (también `about:blank`, `srcdoc`, `data:`) heredan el sandbox del padre.
+ */
+export const CSP_SIN_DESCARGAS =
+  "sandbox allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-presentation " +
+  "allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation " +
+  "allow-top-navigation-by-user-activation";
 /** `type` inerte con que se neutraliza un `<script type="speculationrules">`. */
 export const TIPO_SCRIPT_INERTE = "text/plain";
 

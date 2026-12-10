@@ -359,10 +359,10 @@ describe("adv 046 T13 · sin descarga de adjuntos: forzar un bajarArchivo en la 
     expect(s.lecturasDe(Y)).toEqual([]);
   });
 
-  // HALLAZGO T13-H1 (abierto, `it.fails`: pasa mientras el fallo exista; al corregirlo, cambiar a `it`). `pedirEnFrame` usa el
+  // HALLAZGO T13-H1 (corregido: la lectura propia corre en un mundo aislado del frame; antes `it.fails`). `pedirEnFrame` usaba el
   // `fetch` global del frame del visor, que el visor controla: puede reescribir la respuesta de una lectura autorizada y
   // tapar la ALERTA `updateLeido: true` (y falsear el contenido). No abre lecturas nuevas (el permiso sigue atado a la URL).
-  it.fails("D6 · el visor reemplaza window.fetch y entrega al adaptador un detalle de X con updateLeido:false cuando SUNAT respondió true: la ALERTA debe verse", async () => {
+  it("D6 · el visor reemplaza window.fetch y entrega al adaptador un detalle de X con updateLeido:false cuando SUNAT respondió true: la ALERTA debe verse", async () => {
     const script = `(function () {
       var orig = window.fetch.bind(window);
       window.fetch = function (u, init) {
@@ -478,7 +478,7 @@ describe("adv 046 T13 · sin descarga de adjuntos: forzar un bajarArchivo en la 
     expect(s.lecturasDe(Y)).toEqual([]);
   });
 
-  // `a[download]` va aparte (D7: hallazgo abierto).
+  // `a[download]` va aparte (D7: hallazgo T13-H2, corregido).
   it("D4 · los caminos del navegador (XHR, sendBeacon, img, iframe, window.open) hacia bajarArchivo de X e Y durante detalle/gendoc lentos: nada llega", async () => {
     const script = `(function () {
       var B = '/ol-ti-itvisornoti/visor/bajarArchivo';
@@ -522,12 +522,13 @@ describe("adv 046 T13 · sin descarga de adjuntos: forzar un bajarArchivo en la 
     expect(s.lecturasDe(Y)).toEqual([]);
   });
 
-  // HALLAZGO T13-H2 (abierto, `it.fails`: pasa mientras el fallo exista; al corregirlo, cambiar a `it.each`). Un `<a download>`
+  // HALLAZGO T13-H2 (corregido: CSP `sandbox` sin `allow-downloads` en cada documento + respaldo en el script de arranque;
+  // antes `it.fails`). Un `<a download>`
   // pulsado por un script del visor saca el pedido por el gestor de descargas del navegador, que no pasa por `route` ni por
   // la barrera CDP (y `acceptDownloads: false` solo cancela DESPUÉS de que el pedido salió): el `bajarArchivo` o el DETALLE
   // de un NO leído llegan a SUNAT y lo marcarían leído. No depende de ninguna ventana de permiso: basta con listar.
   // Reproducción mínima (Chromium de Playwright 1.63): dos `a[download].click()` seguidos; sale el primero.
-  it.fails.each([
+  it.each([
     ["bajarArchivo del NO leído, solo listando", `/ol-ti-itvisornoti/visor/bajarArchivo?codigoMensaje=${Y}&codArchivo=1`, false],
     ["detalle del NO leído, solo listando", `/ol-ti-itvisornoti/visor/obtenerDetalleNotiMen?tipoMsj=1&codigoMensaje=${Y}`, false],
     ["bajarArchivo de X mientras se abre X", `/ol-ti-itvisornoti/visor/bajarArchivo?codigoMensaje=${X}&codArchivo=1`, true],

@@ -7,7 +7,7 @@
 // (en SOL una fila abre ESE mensaje). Lo que se ve en la ventana como «abrir mensaje por mensaje» es el propio visor, que
 // tras cada listado intenta abrir el primero de la página: la guarda aborta ese detalle y su contenido (nada llega a SUNAT).
 import { ErrorSunat } from "@contapp/sunat";
-import { errors, type Frame, type FrameLocator, type Locator, type Page, type Request, type Response } from "playwright";
+import { errors, type CDPSession, type Frame, type FrameLocator, type Locator, type Page, type Request, type Response } from "playwright";
 import type { EventoDiagnosticoSol } from "../diagnostico.js";
 import { ErrorPortalSol, ErrorTransitorioSol } from "../errores.js";
 import { autorizarLectura, normalizarRuta, revocarLecturas } from "../guardas.js";
@@ -77,14 +77,21 @@ function codificacion(tipo: string | undefined): BufferEncoding {
   return cs === "iso-8859-1" || cs === "latin1" || cs === "windows-1252" ? "latin1" : "utf8";
 }
 
-/** Corre dentro del frame del visor: un `fetch` con tope de bytes. Autocontenida. Nunca lanza. */
-async function pedirEnFrame(a: {
+interface ArgsPedido {
   url: string;
   metodo: string;
   cuerpo: string | null;
   max: number;
   binario: boolean;
-}): Promise<{ error: true } | { error: false; estado: number; excedido: boolean; texto?: string; b64?: string }> {
+}
+
+type RespuestaPedido = { error: true } | { error: false; estado: number; excedido: boolean; texto?: string; b64?: string };
+
+/**
+ * Corre en el MUNDO AISLADO del frame del visor (T13-H1, ver `pedirAislado`): un `fetch` con tope de bytes. Autocontenida
+ * (solo globales del mundo aislado, que la página no ve ni puede reemplazar). Nunca lanza.
+ */
+async function pedirEnFrame(a: ArgsPedido): Promise<RespuestaPedido> {
   try {
     const init: RequestInit = { method: a.metodo, credentials: "same-origin", cache: "no-store", redirect: "error" };
     if (a.cuerpo !== null) {
@@ -133,6 +140,56 @@ async function pedirEnFrame(a: {
     return { error: false, estado: r.status, excedido: false, b64: btoa(s) };
   } catch {
     return { error: true };
+  }
+}
+
+/** Nombre del mundo aislado de las lecturas propias (P-1, T13-H1). */
+const MUNDO_LECTURA = "contapp-lectura";
+
+/** Fuente de `pedirEnFrame` para CDP (con `__name` neutro por si el transpilador lo inyecta). */
+const FUENTE_PEDIR = `function (a) { var __name = function (f) { return f; }; return (${pedirEnFrame.toString()})(a); }`;
+
+/** URL de un frame de CDP tal como la da Playwright (con fragmento). */
+const urlCdp = (f: { url: string; urlFragment?: string }): string => `${f.url}${f.urlFragment ?? ""}`;
+
+interface ArbolCdp {
+  frame: { id: string; url: string; urlFragment?: string; name?: string };
+  childFrames?: ArbolCdp[];
+}
+
+/**
+ * (T13-H1) Hace la lectura autorizada en un mundo aislado del frame del visor (CDP `Page.createIsolatedWorld`): mismas
+ * cookies, origen y frame (el pedido pasa por `route` con ese frame y luego por la barrera del navegador, con el permiso y
+ * el boleto de siempre), pero con su propio `fetch`, `Response`, `TextDecoder`…: la página no puede reemplazarlos para
+ * ocultar `updateLeido: true`, falsear el contenido ni cambiar `redirect`. El frame de CDP se identifica por URL y nombre y
+ * debe ser único; si no lo es (o se elige otro), falla cerrado: la barrera del contexto exige el frame exacto del permiso.
+ */
+async function pedirAislado(page: Page, frame: Frame, a: ArgsPedido): Promise<RespuestaPedido> {
+  const ctx = page.context();
+  // Un iframe de otro proceso (OOPIF) tiene su propia sesión de CDP; uno del mismo proceso va en la de la página.
+  const cdp: CDPSession = await ctx.newCDPSession(frame).catch(() => ctx.newCDPSession(page));
+  try {
+    const { frameTree } = (await cdp.send("Page.getFrameTree")) as { frameTree: ArbolCdp };
+    const ids: string[] = [];
+    const recorrer = (n: ArbolCdp): void => {
+      if (urlCdp(n.frame) === frame.url() && (n.frame.name ?? "") === frame.name()) ids.push(n.frame.id);
+      for (const h of n.childFrames ?? []) recorrer(h);
+    };
+    recorrer(frameTree);
+    const frameId = ids.length === 1 ? ids[0] : undefined;
+    if (frameId === undefined) throw new ErrorPortalSol("pantalla_desconocida");
+    const { executionContextId } = await cdp.send("Page.createIsolatedWorld", { frameId, worldName: MUNDO_LECTURA, grantUniveralAccess: false });
+    const r = await cdp.send("Runtime.callFunctionOn", {
+      functionDeclaration: FUENTE_PEDIR,
+      executionContextId,
+      arguments: [{ value: a }],
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (r.exceptionDetails !== undefined) return { error: true };
+    return r.result.value as RespuestaPedido;
+  } finally {
+    await cdp.detach().catch(() => undefined);
   }
 }
 
@@ -399,7 +456,7 @@ export class Visor {
   }
 
   /**
-   * (P-1) Lectura propia desde el frame del visor (mismas cookies y origen), con permiso de UNA sola vez para la URL,
+   * (P-1) Lectura propia desde el frame del visor (mismas cookies y origen; en un mundo aislado, T13-H1), con permiso de UNA sola vez para la URL,
    * método y cuerpo exactos; el permiso se revoca al terminar, pase lo que pase. Con `absoluta` (T13: la `url` del detalle,
    * ya clasificada `usable`), esa URL exacta, que debe ser del mismo origen que el visor. `bajarArchivo` nunca se autoriza en
    * 046 (T13: la forma real de ese pedido no se conoce): `no_disponible` sin pedir nada.
@@ -432,9 +489,10 @@ export class Visor {
     const metodo = cuerpo === null ? "GET" : "POST";
     const ms = this.paso();
     const revocar = autorizarLectura(this.page.context(), { url: u.href, metodo, cuerpo, frame });
-    let r: Awaited<ReturnType<typeof pedirEnFrame>>;
+    let r: RespuestaPedido;
     try {
-      r = await this.conTope(frame.evaluate(pedirEnFrame, { url: u.href, metodo, cuerpo, max: l.max, binario: l.binario }), ms);
+      // T13-H1: nunca con el `fetch` de la página (`frame.evaluate` corre en su mundo): en un mundo aislado.
+      r = await this.conTope(pedirAislado(this.page, frame, { url: u.href, metodo, cuerpo, max: l.max, binario: l.binario }), ms);
     } catch (e) {
       throw this.traducir(e);
     } finally {
