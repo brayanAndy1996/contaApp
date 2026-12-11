@@ -17,6 +17,7 @@ import { contextoDe } from "../clientes/contexto.js";
 import { Encolador } from "../trabajos/encolador.js";
 import { esperaDeEnfriamiento, exigirCliente, exigirCredencialSol, idDe } from "./apoyo.js";
 import { BuzonError } from "./errores.js";
+import { soloAbrirLeidosEnSunat } from "../../config/buzon-real.js";
 
 const REVISAR = "sol.buzon.revisar";
 const ABRIR = "sol.buzon.abrir";
@@ -27,8 +28,8 @@ export interface Solicitud {
   nuevo: boolean;
 }
 
-/** 046: el portal real (`SOL_PORTAL=playwright`) solo abre mensajes que SUNAT ya da por leídos. Se lee en cada pedido (nada de SUNAT se toca aquí). */
-const soloLeidos = (): boolean => process.env.SOL_PORTAL === "playwright";
+/** 046: con el buzón real solo se abren mensajes que SUNAT ya da por leídos (ver `config/buzon-real`). */
+const soloLeidos = (): boolean => soloAbrirLeidosEnSunat();
 
 /** Señal interna: el contenido del mensaje ya se obtuvo; no hay nada que encolar (200 `{ trabajo: null }`). */
 class ContenidoYaObtenido extends Error {}
