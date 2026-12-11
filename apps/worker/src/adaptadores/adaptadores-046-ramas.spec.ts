@@ -48,3 +48,27 @@ describe("046 · selección SOL con playwright, sin pool propio", () => {
     }
   });
 });
+
+describe("SOL_NAVEGADOR_CANAL", () => {
+  it("ausente o vacío → Chromium de Playwright; msedge y chrome se aceptan", async () => {
+    const { canalNavegadorSol } = await import("./adaptadores.module.js");
+    expect(canalNavegadorSol({})).toBeUndefined();
+    expect(canalNavegadorSol({ SOL_NAVEGADOR_CANAL: "" })).toBeUndefined();
+    expect(canalNavegadorSol({ SOL_NAVEGADOR_CANAL: "msedge" })).toBe("msedge");
+    expect(canalNavegadorSol({ SOL_NAVEGADOR_CANAL: "chrome" })).toBe("chrome");
+    expect(solAuthDesdeEntorno({ SOL_PORTAL: "playwright", SOL_NAVEGADOR_CANAL: "msedge" })).toBeInstanceOf(PlaywrightSolAuth);
+  });
+
+  it("otro valor falla al arrancar, nombra la variable y no imprime el valor", async () => {
+    const { canalNavegadorSol } = await import("./adaptadores.module.js");
+    let error: unknown;
+    try {
+      canalNavegadorSol({ SOL_NAVEGADOR_CANAL: "firefox-raro" });
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(ConfiguracionAdaptadoresError);
+    expect((error as ConfiguracionAdaptadoresError).variable).toBe("SOL_NAVEGADOR_CANAL");
+    expect((error as Error).message).not.toContain("firefox-raro");
+  });
+});

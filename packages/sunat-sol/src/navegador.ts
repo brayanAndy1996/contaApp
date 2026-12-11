@@ -16,6 +16,11 @@ export interface OpcionesPool {
    * headless. Por omisión `false` (pruebas contra el SOL falso). Se ignora si se pasa `lanzar`.
    */
   conVentana?: boolean;
+  /**
+   * Navegador instalado a usar en vez del Chromium de Playwright (`msedge` o `chrome`), p. ej. en una PC donde no se puede
+   * descargar Chromium. Se ignora si se pasa `lanzar`. Las guardas y la barrera CDP son las mismas (ambos son Chromium).
+   */
+  canal?: "msedge" | "chrome";
 }
 
 /** Sin capturas, trazas ni videos; sin service workers ni descargas. */
@@ -233,7 +238,8 @@ export class PoolNavegador {
     this.maxContextos = op.maxContextos;
     this.reciclarCada = op.reciclarCada;
     const headless = op.conVentana !== true;
-    this.lanzar = op.lanzar ?? (() => chromium.launch({ headless }));
+    const canal = op.canal;
+    this.lanzar = op.lanzar ?? (() => chromium.launch({ headless, ...(canal === undefined ? {} : { channel: canal }) }));
   }
 
   /** Ejecuta `fn` con un contexto nuevo y lo cierra siempre (también si `fn` lanza). Propaga lo que lance `fn`. */

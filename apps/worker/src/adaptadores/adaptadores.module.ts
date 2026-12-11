@@ -142,14 +142,27 @@ export function navegadorConVentana(env: Entorno): boolean {
   throw new ConfiguracionAdaptadoresError("SOL_NAVEGADOR: valor no reconocido (con_ventana | sin_ventana)", "SOL_NAVEGADOR");
 }
 
+/**
+ * `SOL_NAVEGADOR_CANAL`: navegador instalado (`msedge` o `chrome`) en vez del Chromium de Playwright; ausente o vacío = Chromium.
+ * Otro valor es un error de arranque que nombra la variable sin imprimir el valor.
+ */
+export function canalNavegadorSol(env: Entorno): "msedge" | "chrome" | undefined {
+  const v = env.SOL_NAVEGADOR_CANAL;
+  if (v === undefined || v === "") return undefined;
+  if (v === "msedge" || v === "chrome") return v;
+  throw new ConfiguracionAdaptadoresError("SOL_NAVEGADOR_CANAL: valor no reconocido (msedge | chrome)", "SOL_NAVEGADOR_CANAL");
+}
+
 /** Pool de navegador de 045 (perezoso: no lanza Chromium hasta el primer contexto). Un error de configuración no arrastra detalles. */
 function crearPoolSol(env: Entorno = process.env): PoolNavegador {
   const conVentana = navegadorConVentana(env);
+  const canal = canalNavegadorSol(env);
   try {
     return new PoolNavegador({
       maxContextos: SOL_MAX_CONTEXTOS,
       reciclarCada: SOL_RECICLAR_CADA,
       conVentana,
+      ...(canal === undefined ? {} : { canal }),
     });
   } catch (e) {
     if (e instanceof ErrorConfiguracionSol)
