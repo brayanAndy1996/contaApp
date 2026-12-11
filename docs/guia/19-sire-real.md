@@ -197,12 +197,12 @@ La conexión real cubre **solo** las descargas del SIRE. Todo lo demás sigue en
 | Verificar la clave SOL, declaraciones PDT 621 de la prorrata y emitidos de «Cruzar con SOL» | Simulados (`SOL_PORTAL=mock`) | Spec futura del portal SOL real |
 | Consulta de RUC al crear un cliente | Simulada (`RUC_CLIENT=mock`) | Spec futura |
 | XML de los comprobantes y la lupa ([módulo 09](09-lupa-y-xml.md)) | Simulados (`XML_PROVIDER=mock`) | Spec futura (la fuente XML real la entrega el equipo) |
-| **Enviar el archivo a SUNAT** y seguir su ticket | No existe | Spec 032, bloqueada hasta tener el formato oficial |
+| **Enviar el archivo a SUNAT** y seguir su ticket | No existe | Spec 032, desbloqueada (el formato oficial ya existe) pero no hecha |
 
 Dos consecuencias prácticas:
 
 - Con propuestas reales y XML simulados, la lupa **no coincide** con el comprobante real. No te fíes de «Comparación SIRE y XML» ni de las reglas que usan el XML (R-MIX, R-ISC, R-GP).
-- El archivo generado sigue siendo «Provisional: no subir a SUNAT» ([módulo 10](10-generar-archivo.md)).
+- El archivo generado ya está en el formato oficial de SUNAT ([módulo 10](10-generar-archivo.md)), pero ContApp no lo envía: lo presentas tú.
 
 Si pones `NODE_ENV=production` y algún adaptador sigue en `mock`, el worker no arranca, salvo con `PERMITIR_ADAPTADORES_MOCK=1` (solo registra un aviso). `SIRE_CLIENT=http` no cuenta como `mock`.
 
