@@ -1,0 +1,23 @@
+{
+  "name": "@contapp/sunat-sol",
+  "version": "0.0.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint . --max-warnings=0",
+    "test": "vitest run --passWithNoTests",
+    "test:int": "vitest run --mode int --passWithNoTests",
+    "test:contrato": "vitest run --mode contrato --passWithNoTests"
+  },
+  "dependencies": {
+    "@contapp/sunat": "workspace:*",
+    "playwright": "1.63.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "vitest": "5.0.5"
+  }
+}

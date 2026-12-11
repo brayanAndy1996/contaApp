@@ -95,6 +95,7 @@ export class TrabajosService
       consultaRuc: adaptadores.consultaRuc,
       solAuth: adaptadores.solAuth,
       solPortal: adaptadores.solPortal,
+      ...(adaptadores.pool === undefined ? {} : { pool: adaptadores.pool }),
       xmlProvider: adaptadores.xmlProvider,
       correo: this.correo ?? correoDesdeEntorno(env),
       appOrigin: this.appOrigin ?? appOriginDesdeEntorno(env),

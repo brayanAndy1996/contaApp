@@ -53,6 +53,23 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Chromium de las pruebas de @contapp/sunat-sol (spec 045, P-5): misma versión exacta y misma caché que el job e2e.
+      - name: Versión de Playwright de sunat-sol (exacta, de packages/sunat-sol/package.json)
+        id: playwright-sol
+        run: |
+          V="$(node -p "require('./packages/sunat-sol/package.json').dependencies.playwright")"
+          echo "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::playwright de @contapp/sunat-sol debe fijarse en versión exacta"; exit 1; }
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+      - name: Caché de Chromium (por versión de Playwright)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ steps.playwright-sol.outputs.version }}-chromium
+
+      - name: Instalar Chromium y sus dependencias del sistema (sunat-sol)
+        run: pnpm --filter @contapp/sunat-sol exec playwright install --with-deps chromium
+
       # Unitarias del monorepo (nivel 1). Sin @contapp/db: sus pruebas necesitan PostgreSQL y corren
       # completas en `cobertura:db` (job cobertura-paquetes). En serie: en paralelo, pruebas de foco y de
       # tiempo del frontend y del backend fallan por carga.
@@ -436,11 +453,11 @@ jobs:
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
 
-      # ci:cierre construye storage, correo, queue y worker; el worker compilado necesita además estos cinco.
-      - name: Build de @contapp/shared, db, crypto, domain y sunat
+      # ci:cierre construye storage, correo, queue y worker; el worker compilado necesita además estos (045: sunat-sol).
+      - name: Build de @contapp/shared, db, crypto, domain, sunat y sunat-sol
         run: >-
           pnpm --filter "@contapp/db..." --filter "@contapp/crypto..."
-          --filter "@contapp/domain..." --filter "@contapp/sunat..." build
+          --filter "@contapp/domain..." --filter "@contapp/sunat-sol..." build
 
       - name: Migraciones y seed (la BD de este job empieza vacía)
         run: pnpm db:migrate && pnpm db:seed

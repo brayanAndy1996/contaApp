@@ -1,0 +1,426 @@
+// 045 · Guardas del navegador (CA-6): lista blanca de hosts, sin imágenes/fuentes/medios, sin lecturas que marquen un
+// mensaje como leído y sin envío del formulario de datos de contacto. Tres barreras con la misma decisión (`decidirPedido`):
+//  1. `route` del contexto (cubre iframes, popups y workers dedicados);
+//  2. `Fetch` de CDP a nivel de navegador (T9: ve cada salto de una redirección, los SharedWorker y todo lo que `route` no ve);
+//  3. un script de arranque en cada documento que neutraliza las speculation rules (prefetch/prerender), que ningún
+//     interceptor de red ve (T9, H5).
+import type { Browser, BrowserContext, Frame, Request, Route } from "playwright";
+import type { MotivoGuarda } from "./diagnostico.js";
+import {
+  CABECERA_ESPECULACION,
+  DOMINIO_SUNAT,
+  HOST_PRUEBAS,
+  MAX_DECODIFICACIONES_RUTA,
+  METODOS_LECTURA,
+  PATRON_ENVIO_DATOS_CONTACTO,
+  PATRON_LECTURAS,
+  PATRON_REGISTRO_DATOS_CONTACTO,
+  PROTOCOLO_SUNAT,
+  PROTOCOLOS_PRUEBAS,
+  RECURSOS_BLOQUEADOS,
+  TIPO_SCRIPT_ESPECULACION,
+  TIPO_SCRIPT_INERTE,
+} from "./selectores.js";
+
+export interface OpcionesGuardas {
+  /** Permite además `127.0.0.1` (solo cuando `urlInicio` es de 127.0.0.1). */
+  permitirPruebas: boolean;
+  /**
+   * Diagnóstico (T11): cada aborto de una guarda y cada falla de la barrera del navegador. Recibe la URL cruda: quien lo
+   * use debe enmascararla (`describirUrl`). La barrera es del navegador: con varios contextos, ve los pedidos de todos.
+   */
+  alEvento?: (ev: EventoGuarda) => void;
+}
+
+/** Evento interno de las guardas (con la URL cruda; nunca sale del paquete así). */
+export type EventoGuarda =
+  | {
+      tipo: "abortado";
+      barrera: "contexto" | "navegador";
+      url: string;
+      metodo: string;
+      tipoRecurso: string;
+      motivo: MotivoGuarda;
+      /** Solo la barrera del contexto: frame del pedido (null si no tiene, p. ej. un worker). */
+      frame?: Frame | null;
+    }
+  | { tipo: "fallo_barrera"; url: string; metodo: string; tipoRecurso: string; etapa: "pedido" | "respuesta" };
+
+export interface PedidoGuarda {
+  url: string;
+  metodo: string;
+  tipoRecurso: string;
+}
+
+const abortadas = new WeakSet<Request>();
+
+/** ¿La guarda abortó este pedido? (para no confundirlo con una falla de red). */
+export function fueAbortadaPorGuarda(r: Request): boolean {
+  return abortadas.has(r);
+}
+
+/** Host de SUNAT por HTTPS, o 127.0.0.1 si se permiten las pruebas. Sin usuario ni clave en la URL. */
+export function urlPermitida(url: string, permitirPruebas: boolean): boolean {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return false;
+  }
+  if (u.username !== "" || u.password !== "") return false;
+  const host = u.hostname.toLowerCase();
+  if (u.protocol === PROTOCOLO_SUNAT && (host === DOMINIO_SUNAT || host.endsWith(`.${DOMINIO_SUNAT}`))) return true;
+  return permitirPruebas && host === HOST_PRUEBAS && PROTOCOLOS_PRUEBAS.includes(u.protocol);
+}
+
+/** Decodifica `%XX` hasta que no cambie. `null` si está mal codificada o no se estabiliza (falla cerrado). */
+function decodificarHastaEstable(texto: string): string | null {
+  let actual = texto;
+  for (let i = 0; i < MAX_DECODIFICACIONES_RUTA; i++) {
+    let siguiente: string;
+    try {
+      siguiente = decodeURIComponent(actual);
+    } catch {
+      return null;
+    }
+    if (siguiente === actual) return actual;
+    actual = siguiente;
+  }
+  return null;
+}
+
+/**
+ * Parámetros de la consulta como los lee un servidor Java (R2-6): cada `nombre=valor` por separado (`&` o `;`), con `+`
+ * como espacio y `%XX` decodificado hasta estable. `null` si alguno está mal codificado: se aborta (falla cerrado), porque
+ * el servidor saltaría solo ese y procesaría los demás.
+ */
+export function parametrosConsulta(u: URL): string[] | null {
+  const consulta = u.search.replace(/^\?/, "");
+  if (consulta === "") return [];
+  const r: string[] = [];
+  for (const par of consulta.split(/[&;]/)) {
+    const decodificado = decodificarHastaEstable(par.replace(/\+/g, " "));
+    if (decodificado === null) return null;
+    r.push(decodificado.toLowerCase());
+  }
+  return r;
+}
+
+/**
+ * Ruta como la ve un servidor Java (H3): `%XX` decodificado hasta estable, sin parámetros de ruta (`;jsessionid=…`) y en
+ * minúsculas, seguida de la consulta decodificada. `null` = ruta o consulta mal codificada: se aborta (R2-6).
+ */
+export function normalizarRuta(u: URL): string | null {
+  const ruta = decodificarHastaEstable(u.pathname);
+  if (ruta === null) return null;
+  const consulta = decodificarHastaEstable(u.search);
+  if (consulta === null) return null;
+  return `${ruta.replace(/;[^/]*/g, "")}${consulta}`.toLowerCase();
+}
+
+/**
+ * Motivo por el que la guarda aborta un pedido, o `null` si sale (T11: lo usa el diagnóstico). Falla cerrado: lo que no
+ * se puede leer se aborta (`mal_codificada`).
+ */
+export function motivoAborto(p: PedidoGuarda, op: OpcionesGuardas): MotivoGuarda | null {
+  if (RECURSOS_BLOQUEADOS.includes(p.tipoRecurso.toLowerCase())) return "recurso";
+  if (!urlPermitida(p.url, op.permitirPruebas)) return "host";
+  let ruta: string | null;
+  let parametros: string[] | null;
+  try {
+    const u = new URL(p.url);
+    ruta = normalizarRuta(u);
+    parametros = parametrosConsulta(u);
+    if (ruta === null || parametros === null) return "mal_codificada";
+    // También la forma cruda: un patrón que solo aparezca sin decodificar sigue contando.
+    if (PATRON_LECTURAS.test(`${u.pathname}${u.search}`)) return "lectura";
+  } catch {
+    return "mal_codificada";
+  }
+  if (PATRON_LECTURAS.test(ruta) || parametros.some((x) => PATRON_LECTURAS.test(x))) return "lectura";
+  if (PATRON_REGISTRO_DATOS_CONTACTO.test(ruta) || parametros.some((x) => PATRON_REGISTRO_DATOS_CONTACTO.test(x))) {
+    return "datos_contacto";
+  }
+  const envio = PATRON_ENVIO_DATOS_CONTACTO.test(ruta) || parametros.some((x) => PATRON_ENVIO_DATOS_CONTACTO.test(x));
+  if (envio && !METODOS_LECTURA.includes(p.metodo.toUpperCase())) return "datos_contacto";
+  return null;
+}
+
+/** Decide si un pedido sale. Falla cerrado: lo que no se puede leer se aborta. */
+export function decidirPedido(p: PedidoGuarda, op: OpcionesGuardas): "continuar" | "abortar" {
+  return motivoAborto(p, op) === null ? "continuar" : "abortar";
+}
+
+// ── Barrera 2: Fetch de CDP en el navegador ──────────────────────────────────────────────────────────────────────
+
+interface BarreraNavegador {
+  /** Contextos vivos que permiten 127.0.0.1 (solo pruebas). La barrera lo permite si hay alguno. */
+  pruebas: number;
+  /** Oyentes de diagnóstico de los contextos vivos (T11). */
+  oyentes: Set<(ev: EventoGuarda) => void>;
+}
+
+function avisar(oyentes: Iterable<(ev: EventoGuarda) => void>, ev: EventoGuarda): void {
+  for (const o of oyentes) {
+    try {
+      o(ev);
+    } catch {
+      // el diagnóstico nunca cambia la decisión
+    }
+  }
+}
+
+const barreras = new WeakMap<Browser, BarreraNavegador>();
+
+/**
+ * Intercepta en CDP (sesión del navegador) cada pedido de cada destino: páginas, iframes, workers dedicados y
+ * compartidos, y cada salto de una redirección (H1, H2, H4). Aplica `decidirPedido` igual que `route`. A los documentos
+ * les quita la cabecera `Speculation-Rules` (H5). Lo llama el pool al lanzar; si falla, el navegador no se usa.
+ */
+export async function instalarBarreraNavegador(browser: Browser): Promise<void> {
+  const cdp = await browser.newBrowserCDPSession();
+  const barrera: BarreraNavegador = { pruebas: 0, oyentes: new Set() };
+  const continuar = (requestId: string): Promise<unknown> => cdp.send("Fetch.continueRequest", { requestId });
+  cdp.on("Fetch.requestPaused", (ev) => {
+    const etapa = ev.responseStatusCode !== undefined || ev.responseErrorReason !== undefined ? "respuesta" : "pedido";
+    void (async () => {
+      try {
+        if (etapa === "respuesta") {
+          const cabeceras = ev.responseHeaders ?? [];
+          const sinEspeculacion = cabeceras.filter((c) => c.name.toLowerCase() !== CABECERA_ESPECULACION);
+          if (ev.responseStatusCode !== undefined && sinEspeculacion.length !== cabeceras.length) {
+            await cdp.send("Fetch.continueResponse", {
+              requestId: ev.requestId,
+              responseCode: ev.responseStatusCode,
+              responseHeaders: sinEspeculacion,
+            });
+          } else {
+            await continuar(ev.requestId);
+          }
+          return;
+        }
+        const pedido = { url: ev.request.url, metodo: ev.request.method, tipoRecurso: ev.resourceType };
+        const motivo = motivoAborto(pedido, { permitirPruebas: barrera.pruebas > 0 });
+        if (motivo !== null) {
+          if (barrera.oyentes.size > 0) avisar(barrera.oyentes, { tipo: "abortado", barrera: "navegador", ...pedido, motivo });
+          await cdp.send("Fetch.failRequest", { requestId: ev.requestId, errorReason: "BlockedByClient" });
+        } else await continuar(ev.requestId);
+      } catch {
+        // El pedido ya terminó o el navegador se cerró.
+        if (barrera.oyentes.size > 0) {
+          avisar(barrera.oyentes, {
+            tipo: "fallo_barrera",
+            url: ev.request.url,
+            metodo: ev.request.method,
+            tipoRecurso: ev.resourceType,
+            etapa,
+          });
+        }
+      }
+    })();
+  });
+  await cdp.send("Fetch.enable", {
+    patterns: [
+      { urlPattern: "*", requestStage: "Request" },
+      { urlPattern: "*", resourceType: "Document", requestStage: "Response" },
+    ],
+  });
+  barreras.set(browser, barrera);
+}
+
+// ── Barrera 3: speculation rules ────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Corre en cada documento antes que sus scripts (debe ser autocontenida). Ningún interceptor de red ve los prefetch de
+ * las speculation rules (T9 ronda 2: tampoco `Network.setBlockedURLs`, `Page.setPrerenderingAllowed`, CSP ni
+ * `--disable-features`/`--disable-blink-features` en Chromium 1243), así que se impide que se declaren:
+ *  - todo `<script>` cuyo `type` sea `speculationrules` pasa a un tipo inerte, por cualquier vía conocida (propiedad,
+ *    atributo, `Attr`, `setAttributeNode`, fragmento o `document.write`, aun en trozos);
+ *  - respaldo genérico (R2-1): un `MutationObserver` saca del documento todo `<script>` de especulación que aparezca,
+ *    venga de donde venga (otro realm, `cloneNode`, el parser). Blink registra las reglas al insertar el script pero
+ *    actualiza los candidatos en una microtarea posterior al aviso del observador, así que al quitarlo antes no sale
+ *    ningún prefetch.
+ * Las comprobaciones de tipo no usan `instanceof` (falla entre realms): leen los getters nativos capturados al inicio.
+ */
+function neutralizarEspeculacion(d: { tipo: string; inerte: string }): void {
+  try {
+    const prohibido = (v: unknown): boolean => String(v).replace(/\s+/g, "").toLowerCase() === d.tipo;
+    const esType = (n: unknown): boolean => String(n).toLowerCase().split(":").pop() === "type";
+    const getter = (proto: object, prop: string): ((this: unknown) => unknown) | undefined =>
+      Object.getOwnPropertyDescriptor(proto, prop)?.get as ((this: unknown) => unknown) | undefined;
+    const leer = (g: ((this: unknown) => unknown) | undefined, o: unknown): unknown => {
+      try {
+        return g === undefined ? undefined : g.call(o);
+      } catch {
+        return undefined;
+      }
+    };
+    const Ep = Element.prototype;
+    const gNombreLocal = getter(Ep, "localName");
+    const gNombreAttr = getter(Attr.prototype, "name");
+    const gTipoNodo = getter(Node.prototype, "nodeType");
+    const gConectado = getter(Node.prototype, "isConnected");
+    const setAttr = Ep.setAttribute;
+    const getAttr = Ep.getAttribute;
+    const quitar = Ep.remove;
+    const qsaElemento = Ep.querySelectorAll;
+    const qsaDocumento = Document.prototype.querySelectorAll;
+    const qsaFragmento = DocumentFragment.prototype.querySelectorAll;
+    /** `<script>` de cualquier realm (sin `instanceof`). */
+    const esScript = (el: unknown): boolean => leer(gNombreLocal, el) === "script";
+    /** Nombre de un `Attr` de cualquier realm, o null si no es un `Attr`. */
+    const nombreAttr = (a: unknown): string | null => {
+      const n = leer(gNombreAttr, a);
+      return typeof n === "string" ? n : null;
+    };
+    const anular = (s: Element): void => {
+      try {
+        if (!prohibido(getAttr.call(s, "type") ?? "")) return;
+        setAttr.call(s, "type", d.inerte);
+        if (leer(gConectado, s) === true) quitar.call(s);
+      } catch {
+        // sigue con el resto
+      }
+    };
+    const neutralizar = (raiz: unknown): void => {
+      const tipo = leer(gTipoNodo, raiz);
+      if (esScript(raiz)) anular(raiz as Element);
+      const qsa = tipo === 1 ? qsaElemento : tipo === 9 ? qsaDocumento : tipo === 11 ? qsaFragmento : undefined;
+      if (qsa === undefined) return;
+      try {
+        for (const s of Array.from(qsa.call(raiz as Element, "script"))) anular(s);
+      } catch {
+        // nodo de otro tipo
+      }
+    };
+    const envolverSetter = <T extends object>(proto: T, prop: string, filtro: (el: unknown, v: unknown) => unknown): void => {
+      const desc = Object.getOwnPropertyDescriptor(proto, prop);
+      const set = desc?.set;
+      if (!desc || !set) return;
+      Object.defineProperty(proto, prop, {
+        ...desc,
+        set(this: unknown, v: unknown) {
+          set.call(this, filtro(this, v));
+        },
+      });
+    };
+    envolverSetter(HTMLScriptElement.prototype, "type", (_el, v) => (prohibido(v) ? d.inerte : v));
+    const deAttr = (el: unknown, v: unknown): unknown => {
+      const n = nombreAttr(el);
+      return n !== null && esType(n) && prohibido(v) ? d.inerte : v;
+    };
+    envolverSetter(Attr.prototype, "value", deAttr);
+    envolverSetter(Node.prototype, "nodeValue", deAttr);
+    envolverSetter(Node.prototype, "textContent", deAttr);
+    const filtrarValor = (el: unknown, n: unknown, v: unknown): unknown => (esScript(el) && esType(n) && prohibido(v) ? d.inerte : v);
+    Ep.setAttribute = function (this: Element, n: string, v: string): void {
+      setAttr.call(this, n, filtrarValor(this, n, v) as string);
+    };
+    const setAttrNS = Ep.setAttributeNS;
+    Ep.setAttributeNS = function (this: Element, ns: string | null, n: string, v: string): void {
+      setAttrNS.call(this, ns, n, filtrarValor(this, n, v) as string);
+    };
+    // R2-1: un `Attr` de otro elemento (o clonado) trae su valor sin pasar por ningún setter.
+    const gValorAttr = getter(Attr.prototype, "value");
+    const sValorAttr = Object.getOwnPropertyDescriptor(Attr.prototype, "value")?.set;
+    for (const metodo of ["setAttributeNode", "setAttributeNodeNS"] as const) {
+      const original = Ep[metodo];
+      Ep[metodo] = function (this: Element, a: Attr): Attr | null {
+        const n = nombreAttr(a);
+        if (n !== null && esScript(this) && esType(n) && prohibido(leer(gValorAttr, a))) sValorAttr?.call(a, d.inerte);
+        return original.call(this, a);
+      };
+    }
+    const soporta = HTMLScriptElement.supports.bind(HTMLScriptElement);
+    HTMLScriptElement.supports = (t: string): boolean => !prohibido(t) && soporta(t);
+    const fragmento = Range.prototype.createContextualFragment;
+    Range.prototype.createContextualFragment = function (this: Range, html: string): DocumentFragment {
+      const f = fragmento.call(this, html);
+      neutralizar(f);
+      return f;
+    };
+    const declara = (html: string): boolean => {
+      const t = document.createElement("textarea");
+      t.innerHTML = html;
+      return [html, t.value].some((x) => x.toLowerCase().replace(/\s+/g, "").includes(d.tipo));
+    };
+    // R2-1: `document.write` en trozos. Se mira lo escrito desde el último `open` (con tope), no cada llamada sola.
+    const MAX_ESCRITO = 65_536;
+    const escritos = new WeakMap<Document, string>();
+    const abrir = Document.prototype.open;
+    Document.prototype.open = function (this: Document, ...a: unknown[]): Document {
+      escritos.delete(this);
+      return (abrir as (...x: unknown[]) => Document).apply(this, a);
+    } as typeof Document.prototype.open;
+    for (const metodo of ["write", "writeln"] as const) {
+      const original = Document.prototype[metodo];
+      Document.prototype[metodo] = function (this: Document, ...partes: string[]): void {
+        const acumulado = `${escritos.get(this) ?? ""}${partes.join("")}`.slice(-MAX_ESCRITO);
+        escritos.set(this, acumulado);
+        if (declara(acumulado)) return;
+        original.apply(this, partes);
+      };
+    }
+    // Respaldo genérico: cualquier `<script>` de especulación que llegue al documento (o se re-tipe) sale de él.
+    new MutationObserver((registros) => {
+      for (const r of registros) {
+        if (r.type === "attributes") neutralizar(r.target);
+        for (const n of Array.from(r.addedNodes)) neutralizar(n);
+      }
+    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["type"] });
+  } catch {
+    // Nunca rompe la página: las barreras de red siguen.
+  }
+}
+
+/** Frame de un pedido, o null (los de un worker no tienen). */
+function frameDe(r: Request): Frame | null {
+  try {
+    return r.frame();
+  } catch {
+    return null;
+  }
+}
+
+/** Instala las guardas en el contexto antes de abrir cualquier página. Exige la barrera del navegador (falla cerrado). */
+export async function instalarGuardas(ctx: BrowserContext, op: OpcionesGuardas): Promise<void> {
+  const browser = ctx.browser();
+  const barrera = browser === null ? undefined : barreras.get(browser);
+  if (barrera === undefined) throw new Error("barrera del navegador ausente");
+  if (op.permitirPruebas) {
+    barrera.pruebas++;
+    ctx.once("close", () => {
+      barrera.pruebas--;
+    });
+  }
+  const alEvento = op.alEvento;
+  if (alEvento !== undefined) {
+    barrera.oyentes.add(alEvento);
+    ctx.once("close", () => {
+      barrera.oyentes.delete(alEvento);
+    });
+  }
+  await ctx.addInitScript(neutralizarEspeculacion, { tipo: TIPO_SCRIPT_ESPECULACION, inerte: TIPO_SCRIPT_INERTE });
+  await ctx.route(
+    () => true,
+    async (route: Route) => {
+      const r = route.request();
+      const pedido = { url: r.url(), metodo: r.method(), tipoRecurso: r.resourceType() };
+      const motivo = motivoAborto(pedido, op);
+      if (motivo !== null) {
+        abortadas.add(r);
+        if (alEvento !== undefined) avisar([alEvento], { tipo: "abortado", barrera: "contexto", ...pedido, motivo, frame: frameDe(r) });
+        await route.abort("blockedbyclient").catch(() => undefined);
+      } else {
+        await route.continue().catch(() => undefined);
+      }
+    },
+  );
+  // WebSockets: ninguno sale (no se conecta al servidor).
+  await ctx.routeWebSocket(
+    () => true,
+    (ws) => {
+      void ws.close().catch(() => undefined);
+    },
+  );
+}
