@@ -240,6 +240,7 @@ const MOTIVOS: Record<string, string> = {
   acceso_retirado: "Se retiró el acceso",
   cancelado_usuario: "Lo canceló un usuario",
   error_interno: "Error interno",
+  marcado_por_sunat: "SUNAT marcó el mensaje como leído al abrirlo",
 };
 
 const CAMPOS_CLIENTE: Record<string, string> = {

@@ -22,12 +22,17 @@ export const mensajeBuzonFilaSchema = z.object({
 });
 export type MensajeBuzonFila = z.infer<typeof mensajeBuzonFilaSchema>;
 
+/**
+ * `descargable` (046 T14-2): `true` solo si ContApp guardó el archivo (se baja por id). Un `no_descargable` lleva su nombre y el
+ * tamaño que declara SUNAT (`tamano` 0 si no lo declara) y se abre en SOL; los demás omitidos, `tamano` 0.
+ */
 export const adjuntoVistaSchema = z.object({
   id: z.uuid(),
   nombre: z.string().min(1).max(120),
   mime: z.string().nullable(),
   tamano: entero,
   omitido: z.enum(MOTIVOS_OMITIDO_BUZON).nullable(),
+  descargable: z.boolean(),
 });
 export type AdjuntoVista = z.infer<typeof adjuntoVistaSchema>;
 

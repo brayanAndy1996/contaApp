@@ -114,7 +114,7 @@ export const jobRegistro = pgTable(
     ),
     check(
       "job_registro_motivo_valido",
-      sql`${t.motivo} IS NULL OR ${t.motivo} IN ('sunat_no_responde', 'credencial_invalida', 'datos_invalidos', 'portal_cambio', 'interrumpido', 'acceso_retirado', 'cancelado_usuario', 'error_interno')`,
+      sql`${t.motivo} IS NULL OR ${t.motivo} IN ('sunat_no_responde', 'credencial_invalida', 'datos_invalidos', 'portal_cambio', 'interrumpido', 'acceso_retirado', 'cancelado_usuario', 'error_interno', 'marcado_por_sunat')`,
     ),
     check("job_registro_ruc_11_digitos", sql`${t.ruc} ~ '^[0-9]{11}$'`),
     check(

@@ -3,11 +3,16 @@
 //  1. `route` del contexto (cubre iframes, popups y workers dedicados);
 //  2. `Fetch` de CDP a nivel de navegador (T9: ve cada salto de una redirección, los SharedWorker y todo lo que `route` no ve);
 //  3. un script de arranque en cada documento que neutraliza las speculation rules (prefetch/prerender), que ningún
-//     interceptor de red ve (T9, H5).
-import type { Browser, BrowserContext, Frame, Request, Route } from "playwright";
+//     interceptor de red ve (T9, H5);
+//  4. (046 T13-H2) cada documento se entrega con una CSP `sandbox` sin `allow-downloads`: Chromium bloquea en el renderer
+//     las descargas (`<a download>`), que salen por el gestor de descargas sin pasar por `route` ni por `Fetch`; y un
+//     script de arranque que cancela la activación de las anclas `download` como respaldo.
+import { randomBytes } from "node:crypto";
+import type { Browser, BrowserContext, CDPSession, Frame, Request, Route } from "playwright";
 import type { MotivoGuarda } from "./diagnostico.js";
 import {
   CABECERA_ESPECULACION,
+  CSP_SIN_DESCARGAS,
   DOMINIO_SUNAT,
   HOST_PRUEBAS,
   MAX_DECODIFICACIONES_RUTA,
@@ -18,6 +23,7 @@ import {
   PROTOCOLO_SUNAT,
   PROTOCOLOS_PRUEBAS,
   RECURSOS_BLOQUEADOS,
+  RUTAS_VISOR,
   TIPO_SCRIPT_ESPECULACION,
   TIPO_SCRIPT_INERTE,
 } from "./selectores.js";
@@ -30,6 +36,12 @@ export interface OpcionesGuardas {
    * use debe enmascararla (`describirUrl`). La barrera es del navegador: con varios contextos, ve los pedidos de todos.
    */
   alEvento?: (ev: EventoGuarda) => void;
+  /**
+   * 046 (P-1): ¿este pedido es una lectura autorizada? Solo lo usan las barreras (con los permisos del contexto o del
+   * navegador); se consulta solo para pedidos de SUNAT bien codificados, antes de la regla de lecturas y la lista blanca
+   * del visor.
+   */
+  autorizado?: (p: PedidoGuarda) => boolean;
 }
 
 /** Evento interno de las guardas (con la URL cruda; nunca sale del paquete así). */
@@ -50,6 +62,8 @@ export interface PedidoGuarda {
   url: string;
   metodo: string;
   tipoRecurso: string;
+  /** Cuerpo del pedido, si se conoce (solo lo miran los permisos de lectura, P-1). */
+  cuerpo?: string | null;
 }
 
 const abortadas = new WeakSet<Request>();
@@ -123,6 +137,9 @@ export function normalizarRuta(u: URL): string | null {
  * se puede leer se aborta (`mal_codificada`).
  */
 export function motivoAborto(p: PedidoGuarda, op: OpcionesGuardas): MotivoGuarda | null {
+  // El permiso se consulta (y se consume) a lo sumo una vez por decisión.
+  let decision: boolean | undefined;
+  const autorizado = (): boolean => (decision ??= op.autorizado?.(p) === true);
   if (RECURSOS_BLOQUEADOS.includes(p.tipoRecurso.toLowerCase())) return "recurso";
   if (!urlPermitida(p.url, op.permitirPruebas)) return "host";
   let ruta: string | null;
@@ -133,17 +150,162 @@ export function motivoAborto(p: PedidoGuarda, op: OpcionesGuardas): MotivoGuarda
     parametros = parametrosConsulta(u);
     if (ruta === null || parametros === null) return "mal_codificada";
     // También la forma cruda: un patrón que solo aparezca sin decodificar sigue contando.
-    if (PATRON_LECTURAS.test(`${u.pathname}${u.search}`)) return "lectura";
+    if (PATRON_LECTURAS.test(`${u.pathname}${u.search}`) && !autorizado()) return "lectura";
   } catch {
     return "mal_codificada";
   }
+  // 046 (P-1): una lectura autorizada (URL, método y cuerpo exactos, una sola vez) pasa; nada más.
+  if (autorizado()) return null;
   if (PATRON_LECTURAS.test(ruta) || parametros.some((x) => PATRON_LECTURAS.test(x))) return "lectura";
+  if (fueraDeListaVisor(p)) return "visor";
   if (PATRON_REGISTRO_DATOS_CONTACTO.test(ruta) || parametros.some((x) => PATRON_REGISTRO_DATOS_CONTACTO.test(x))) {
     return "datos_contacto";
   }
   const envio = PATRON_ENVIO_DATOS_CONTACTO.test(ruta) || parametros.some((x) => PATRON_ENVIO_DATOS_CONTACTO.test(x));
   if (envio && !METODOS_LECTURA.includes(p.metodo.toUpperCase())) return "datos_contacto";
   return null;
+}
+
+/**
+ * 046 · Lista blanca del visor del buzón: toda ruta cuyo texto decodificado (sin distinguir mayúsculas) toque el ámbito
+ * del visor o del generador debe ser, decodificada, exactamente una de `RUTAS_VISOR.permitidas` (mayúsculas incluidas,
+ * sin `;`, `\\` ni `..`) y con un método permitido. Falla cerrado: ruta ilegible = fuera de la lista.
+ */
+export function fueraDeListaVisor(p: PedidoGuarda): boolean {
+  let u: URL;
+  try {
+    u = new URL(p.url);
+  } catch {
+    return true;
+  }
+  const ruta = decodificarHastaEstable(u.pathname);
+  if (ruta === null) return true;
+  const minusculas = ruta.toLowerCase();
+  if (!RUTAS_VISOR.ambitos.some((a) => minusculas.includes(a))) return false;
+  if (!(RUTAS_VISOR.metodos as readonly string[]).includes(p.metodo.toUpperCase())) return true;
+  return !(RUTAS_VISOR.permitidas as readonly string[]).includes(ruta);
+}
+
+// ── 046 (P-1) · Permisos de una sola lectura ───────────────────────────────────────────────────────────────────
+//
+// T11 (H1): el permiso es del CONTEXTO y del FRAME que lo pidió, no del navegador. Cadena de dos llaves:
+//  1. la barrera del contexto (`route`, que solo ve los pedidos de su contexto) consume el permiso una sola vez si el
+//     pedido viene del frame autorizado con URL, método y cuerpo exactos, y lo deja seguir con un boleto aleatorio de un
+//     solo uso en la cabecera `CABECERA_BOLETO` (lo pone Node al continuar: ningún script de ninguna página lo ve);
+//  2. la barrera del navegador (CDP) solo deja pasar una lectura que trae un boleto vivo cuyo permiso coincide otra vez
+//     en URL, método y cuerpo (`request.postData`); consume el boleto y quita la cabecera antes de que salga.
+// Un pedido que `route` no ve (SharedWorker, ServiceWorker, otro contexto, cualquier destino sin página) nunca tiene
+// boleto, así que ninguna lectura suya sale. Chromium pasa cada pedido de página primero por `route` y luego por CDP; si
+// eso cambiara, la lectura propia se aborta (falla cerrado), nunca se abre de más.
+
+/** (046 T13) Descarga de adjuntos: nunca autorizable en 046. */
+const PATRON_ARCHIVO = /bajararchivo/i;
+
+/** Cabecera del boleto de paso entre las dos barreras (nunca sale a SUNAT: la barrera del navegador la quita). */
+export const CABECERA_BOLETO = "x-contapp-boleto-lectura";
+
+/** Una lectura que el adaptador va a hacer él mismo: URL absoluta, método y cuerpo exactos, desde `frame`. */
+export interface LecturaAutorizada {
+  url: string;
+  metodo: "GET" | "POST";
+  /** Cuerpo exacto (POST) o `null` (GET). */
+  cuerpo: string | null;
+  /** Único frame desde el que vale (el del visor). */
+  frame: Frame;
+}
+
+interface PermisoLectura {
+  url: string;
+  metodo: string;
+  cuerpo: string | null;
+  frame: Frame;
+  /** Ya lo consumió la barrera del contexto (o se revocó). */
+  usado: boolean;
+  /** Boleto emitido al consumirlo (vivo hasta que lo use la barrera del navegador o se revoque). */
+  boleto: string | null;
+}
+
+/** Permisos vivos de cada contexto (los consume la barrera del contexto). */
+const permisosContexto = new WeakMap<BrowserContext, Set<PermisoLectura>>();
+
+const hrefDe = (url: string): string | null => {
+  try {
+    return new URL(url).href;
+  } catch {
+    return null;
+  }
+};
+
+/** Quita el permiso de las dos barreras (su boleto incluido). */
+function retirar(permisos: Set<PermisoLectura>, barrera: BarreraNavegador, p: PermisoLectura): void {
+  permisos.delete(p);
+  if (p.boleto !== null) barrera.boletos.delete(p.boleto);
+  p.usado = true;
+  p.boleto = null;
+}
+
+/**
+ * Autoriza UNA vez el pedido exacto `l` desde el frame `l.frame` del contexto `ctx` (P-1): la barrera del contexto lo deja
+ * pasar una sola vez (frame, URL, método y cuerpo idénticos) con un boleto, y la del navegador solo con ese boleto (URL,
+ * método y cuerpo idénticos otra vez). Nada más cambia: cualquier otra lectura sigue abortada. Devuelve la revocación
+ * (idempotente); revocar al terminar es obligatorio (también `revocarLecturas`).
+ */
+export function autorizarLectura(ctx: BrowserContext, l: LecturaAutorizada): () => void {
+  const permisos = permisosContexto.get(ctx);
+  const browser = ctx.browser();
+  const barrera = browser === null ? undefined : barreras.get(browser);
+  const url = hrefDe(l.url);
+  if (permisos === undefined || barrera === undefined || url === null) throw new Error("guardas ausentes");
+  // 046 T13: la descarga de adjuntos (`bajarArchivo`) no se autoriza nunca en 046 (forma real del pedido desconocida).
+  const u = new URL(url);
+  const ruta = normalizarRuta(u);
+  if (ruta === null || PATRON_ARCHIVO.test(ruta) || PATRON_ARCHIVO.test(`${u.pathname}${u.search}`) || PATRON_ARCHIVO.test(l.cuerpo ?? "")) {
+    throw new Error("lectura no autorizable");
+  }
+  const p: PermisoLectura = { url, metodo: l.metodo, cuerpo: l.cuerpo, frame: l.frame, usado: false, boleto: null };
+  permisos.add(p);
+  return () => retirar(permisos, barrera, p);
+}
+
+/** Revoca TODOS los permisos de lectura vivos del contexto (fin de `obtenerMensaje`, error o cierre). Nunca lanza. */
+export function revocarLecturas(ctx: BrowserContext): void {
+  const permisos = permisosContexto.get(ctx);
+  if (permisos === undefined) return;
+  const browser = ctx.browser();
+  const barrera = browser === null ? undefined : barreras.get(browser);
+  for (const p of [...permisos]) {
+    if (barrera !== undefined) retirar(permisos, barrera, p);
+    else permisos.delete(p);
+  }
+}
+
+/** ¿Coincide con el permiso? URL, método y cuerpo exactos (sin cuerpo conocido, solo vale un permiso sin cuerpo). */
+function coincide(x: PermisoLectura, p: PedidoGuarda): boolean {
+  if (x.metodo !== p.metodo.toUpperCase() || x.url !== hrefDe(p.url)) return false;
+  return x.cuerpo === (p.cuerpo ?? null);
+}
+
+/** Barrera del contexto: consume el permiso del frame (una sola vez) y emite su boleto; `null` si no hay permiso. */
+function consumirPermiso(permisos: Set<PermisoLectura>, barrera: BarreraNavegador, p: PedidoGuarda, frame: Frame | null): string | null {
+  if (frame === null) return null;
+  for (const x of permisos) {
+    if (!x.usado && x.frame === frame && coincide(x, p)) {
+      x.usado = true;
+      x.boleto = randomBytes(24).toString("base64url");
+      barrera.boletos.set(x.boleto, x);
+      return x.boleto;
+    }
+  }
+  return null;
+}
+
+/** Barrera del navegador: consume el boleto (un solo uso, coincida o no) y exige que su permiso coincida otra vez. */
+function consumirBoleto(barrera: BarreraNavegador, boleto: string, p: PedidoGuarda): boolean {
+  const x = barrera.boletos.get(boleto);
+  if (x === undefined) return false;
+  barrera.boletos.delete(boleto);
+  x.boleto = null;
+  return coincide(x, p);
 }
 
 /** Decide si un pedido sale. Falla cerrado: lo que no se puede leer se aborta. */
@@ -156,6 +318,8 @@ export function decidirPedido(p: PedidoGuarda, op: OpcionesGuardas): "continuar"
 interface BarreraNavegador {
   /** Contextos vivos que permiten 127.0.0.1 (solo pruebas). La barrera lo permite si hay alguno. */
   pruebas: number;
+  /** 046 (P-1, T11): boletos vivos que emitió la barrera de cada contexto (un solo uso cada uno). */
+  boletos: Map<string, PermisoLectura>;
   /** Oyentes de diagnóstico de los contextos vivos (T11). */
   oyentes: Set<(ev: EventoGuarda) => void>;
 }
@@ -172,6 +336,40 @@ function avisar(oyentes: Iterable<(ev: EventoGuarda) => void>, ev: EventoGuarda)
 
 const barreras = new WeakMap<Browser, BarreraNavegador>();
 
+type CabeceraCdp = { name: string; value: string };
+
+/** ¿Respuesta de redirección que el navegador va a seguir (3xx con `Location`)? No se renderiza. */
+function esRedireccion(codigo: number, cabeceras: readonly CabeceraCdp[]): boolean {
+  return codigo >= 300 && codigo < 400 && cabeceras.some((c) => c.name.toLowerCase() === "location");
+}
+
+/** Cabeceras que dejan de valer al reentregar el cuerpo ya decodificado (`Fetch.getResponseBody`). */
+const CABECERAS_DEL_CUERPO = new Set(["content-encoding", "content-length", "transfer-encoding"]);
+
+/**
+ * 046 T13-H2 · Entrega un documento con `CSP_SIN_DESCARGAS`, para que Chromium bloquee en el renderer toda descarga que
+ * inicie (un `<a download>` sale por el gestor de descargas, que no pasa por `route` ni por `Fetch`). Debe ser
+ * `Fetch.fulfillRequest`: con `Fetch.continueResponse` Chromium ignora la CSP agregada (las cabeceras ya se analizaron en
+ * el servicio de red; comprobado en Chromium 1243). Si el cuerpo no se puede leer, lanza (y el documento no carga).
+ */
+async function entregarSinDescargas(
+  cdp: CDPSession,
+  requestId: string,
+  codigo: number,
+  cabeceras: readonly CabeceraCdp[],
+): Promise<void> {
+  const cuerpo = await cdp.send("Fetch.getResponseBody", { requestId });
+  await cdp.send("Fetch.fulfillRequest", {
+    requestId,
+    responseCode: codigo,
+    responseHeaders: [
+      ...cabeceras.filter((c) => !CABECERAS_DEL_CUERPO.has(c.name.toLowerCase())),
+      { name: "Content-Security-Policy", value: CSP_SIN_DESCARGAS },
+    ],
+    body: cuerpo.base64Encoded ? cuerpo.body : Buffer.from(cuerpo.body, "utf8").toString("base64"),
+  });
+}
+
 /**
  * Intercepta en CDP (sesión del navegador) cada pedido de cada destino: páginas, iframes, workers dedicados y
  * compartidos, y cada salto de una redirección (H1, H2, H4). Aplica `decidirPedido` igual que `route`. A los documentos
@@ -179,8 +377,9 @@ const barreras = new WeakMap<Browser, BarreraNavegador>();
  */
 export async function instalarBarreraNavegador(browser: Browser): Promise<void> {
   const cdp = await browser.newBrowserCDPSession();
-  const barrera: BarreraNavegador = { pruebas: 0, oyentes: new Set() };
-  const continuar = (requestId: string): Promise<unknown> => cdp.send("Fetch.continueRequest", { requestId });
+  const barrera: BarreraNavegador = { pruebas: 0, oyentes: new Set(), boletos: new Map() };
+  const continuar = (requestId: string, headers?: { name: string; value: string }[]): Promise<unknown> =>
+    cdp.send("Fetch.continueRequest", headers === undefined ? { requestId } : { requestId, headers });
   cdp.on("Fetch.requestPaused", (ev) => {
     const etapa = ev.responseStatusCode !== undefined || ev.responseErrorReason !== undefined ? "respuesta" : "pedido";
     void (async () => {
@@ -188,25 +387,44 @@ export async function instalarBarreraNavegador(browser: Browser): Promise<void> 
         if (etapa === "respuesta") {
           const cabeceras = ev.responseHeaders ?? [];
           const sinEspeculacion = cabeceras.filter((c) => c.name.toLowerCase() !== CABECERA_ESPECULACION);
-          if (ev.responseStatusCode !== undefined && sinEspeculacion.length !== cabeceras.length) {
-            await cdp.send("Fetch.continueResponse", {
-              requestId: ev.requestId,
-              responseCode: ev.responseStatusCode,
-              responseHeaders: sinEspeculacion,
-            });
-          } else {
+          const codigo = ev.responseStatusCode;
+          if (codigo === undefined) {
             await continuar(ev.requestId);
+          } else if (esRedireccion(codigo, cabeceras)) {
+            // No se renderiza: basta con quitar la cabecera de especulación.
+            await cdp.send("Fetch.continueResponse", { requestId: ev.requestId, responseCode: codigo, responseHeaders: sinEspeculacion });
+          } else {
+            await entregarSinDescargas(cdp, ev.requestId, codigo, sinEspeculacion);
           }
           return;
         }
         const pedido = { url: ev.request.url, metodo: ev.request.method, tipoRecurso: ev.resourceType };
-        const motivo = motivoAborto(pedido, { permitirPruebas: barrera.pruebas > 0 });
+        // 046 (T11, H1): el boleto (si lo hay) siempre se quita: nunca sale del navegador, venga de donde venga.
+        const cabeceras = Object.entries(ev.request.headers ?? {});
+        const conBoleto = cabeceras.filter(([k]) => k.toLowerCase() === CABECERA_BOLETO);
+        const boleto = conBoleto.length === 1 ? String(conBoleto[0]?.[1] ?? "") : null;
+        // Cuerpo exacto que ve el navegador; si hay cuerpo pero no se puede leer (partes, archivo, grande), no hay permiso.
+        const cuerpo = ev.request.hasPostData === true ? ev.request.postData : null;
+        const motivo = motivoAborto(pedido, {
+          permitirPruebas: barrera.pruebas > 0,
+          ...(boleto === null || cuerpo === undefined
+            ? {}
+            : { autorizado: (p: PedidoGuarda): boolean => consumirBoleto(barrera, boleto, { ...p, cuerpo }) }),
+        });
         if (motivo !== null) {
           if (barrera.oyentes.size > 0) avisar(barrera.oyentes, { tipo: "abortado", barrera: "navegador", ...pedido, motivo });
           await cdp.send("Fetch.failRequest", { requestId: ev.requestId, errorReason: "BlockedByClient" });
+        } else if (conBoleto.length > 0) {
+          const sinBoleto = cabeceras.filter(([k]) => k.toLowerCase() !== CABECERA_BOLETO);
+          await continuar(
+            ev.requestId,
+            sinBoleto.map(([name, value]) => ({ name, value: String(value) })),
+          );
         } else await continuar(ev.requestId);
       } catch {
-        // El pedido ya terminó o el navegador se cerró.
+        // El pedido ya terminó o el navegador se cerró. Si sigue pausado, no sale (falla cerrado: p. ej. un documento
+        // cuyo cuerpo no se pudo leer para entregarlo sin permiso de descarga).
+        await cdp.send("Fetch.failRequest", { requestId: ev.requestId, errorReason: "BlockedByClient" }).catch(() => undefined);
         if (barrera.oyentes.size > 0) {
           avisar(barrera.oyentes, {
             tipo: "fallo_barrera",
@@ -373,6 +591,66 @@ function neutralizarEspeculacion(d: { tipo: string; inerte: string }): void {
   }
 }
 
+/**
+ * 046 T13-H2 · Respaldo en el documento (la barrera principal es `CSP_SIN_DESCARGAS`, que Chromium aplica en el renderer).
+ * Corre en cada documento antes que sus scripts (autocontenida): un oyente de `click` en la fase de captura de `window`,
+ * registrado antes que cualquiera de la página (que no tiene cómo quitarlo), cancela (`preventDefault`) la activación de
+ * todo `<a>`/`<area>` con atributo `download` del camino del evento (`click()`, `dispatchEvent`, teclado). No se quita el
+ * atributo: sin él, el ancla navegaría el frame del visor (lo destruiría). Un script de la página puede esquivar este
+ * respaldo (p. ej. desde un documento donde no corrió): por eso no es la barrera principal.
+ */
+function neutralizarDescargas(): void {
+  try {
+    const gNombreLocal = Object.getOwnPropertyDescriptor(Element.prototype, "localName")?.get;
+    const tieneAttr = Element.prototype.hasAttribute;
+    const camino = Event.prototype.composedPath;
+    const cancelar = Event.prototype.preventDefault;
+    const esDescarga = (n: unknown): boolean => {
+      try {
+        const nombre = gNombreLocal?.call(n);
+        return (nombre === "a" || nombre === "area") && tieneAttr.call(n as Element, "download");
+      } catch {
+        return false;
+      }
+    };
+    window.addEventListener(
+      "click",
+      (ev) => {
+        try {
+          if (camino.call(ev).some(esDescarga)) cancelar.call(ev);
+        } catch {
+          cancelar.call(ev);
+        }
+      },
+      true,
+    );
+  } catch {
+    // Nunca rompe la página: la CSP sin descargas y las barreras de red siguen.
+  }
+}
+
+/**
+ * 046 T14-6 · Respaldo en el documento: `window.open` no abre nada (devuelve `null`). El flujo nunca usa ventanas nuevas, y
+ * un `window.open` en bucle puede tumbar el renderer. No es una barrera (un documento donde no corrió lo esquiva): los
+ * popups que aparezcan igual se cierran al nacer (`entrar`) y sus pedidos pasan por las mismas guardas.
+ */
+function neutralizarVentanas(): void {
+  try {
+    Object.defineProperty(window, "open", { value: () => null, writable: false, configurable: false });
+  } catch {
+    // Nunca rompe la página.
+  }
+}
+
+/** Cuerpo de un pedido como texto, o null (sin cuerpo o ilegible). */
+function cuerpoDe(r: Request): string | null {
+  try {
+    return r.postData();
+  } catch {
+    return null;
+  }
+}
+
 /** Frame de un pedido, o null (los de un worker no tienen). */
 function frameDe(r: Request): Frame | null {
   try {
@@ -393,6 +671,11 @@ export async function instalarGuardas(ctx: BrowserContext, op: OpcionesGuardas):
       barrera.pruebas--;
     });
   }
+  const permisos = new Set<PermisoLectura>();
+  permisosContexto.set(ctx, permisos);
+  ctx.once("close", () => {
+    for (const p of [...permisos]) retirar(permisos, barrera, p);
+  });
   const alEvento = op.alEvento;
   if (alEvento !== undefined) {
     barrera.oyentes.add(alEvento);
@@ -401,16 +684,30 @@ export async function instalarGuardas(ctx: BrowserContext, op: OpcionesGuardas):
     });
   }
   await ctx.addInitScript(neutralizarEspeculacion, { tipo: TIPO_SCRIPT_ESPECULACION, inerte: TIPO_SCRIPT_INERTE });
+  await ctx.addInitScript(neutralizarDescargas);
+  await ctx.addInitScript(neutralizarVentanas);
   await ctx.route(
     () => true,
     async (route: Route) => {
       const r = route.request();
-      const pedido = { url: r.url(), metodo: r.method(), tipoRecurso: r.resourceType() };
-      const motivo = motivoAborto(pedido, op);
+      const pedido: PedidoGuarda = { url: r.url(), metodo: r.method(), tipoRecurso: r.resourceType(), cuerpo: cuerpoDe(r) };
+      // 046 (T11, H1): una lectura autorizada sale de aquí con su boleto para la barrera del navegador.
+      let boleto = null as string | null;
+      const autorizado = (p: PedidoGuarda): boolean => {
+        boleto = consumirPermiso(permisos, barrera, p, frameDe(r));
+        return boleto !== null;
+      };
+      const motivo = motivoAborto(pedido, { ...op, ...(permisos.size === 0 ? {} : { autorizado }) });
       if (motivo !== null) {
         abortadas.add(r);
-        if (alEvento !== undefined) avisar([alEvento], { tipo: "abortado", barrera: "contexto", ...pedido, motivo, frame: frameDe(r) });
+        if (alEvento !== undefined) {
+          const forma = { url: pedido.url, metodo: pedido.metodo, tipoRecurso: pedido.tipoRecurso };
+          avisar([alEvento], { tipo: "abortado", barrera: "contexto", ...forma, motivo, frame: frameDe(r) });
+        }
         await route.abort("blockedbyclient").catch(() => undefined);
+      } else if (boleto !== null) {
+        const cabeceras = Object.entries(r.headers()).filter(([k]) => k.toLowerCase() !== CABECERA_BOLETO);
+        await route.continue({ headers: { ...Object.fromEntries(cabeceras), [CABECERA_BOLETO]: boleto } }).catch(() => undefined);
       } else {
         await route.continue().catch(() => undefined);
       }

@@ -715,6 +715,27 @@
       "when": 1796519940849,
       "tag": "0101_datos_sunat_completar",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796914029993,
+      "tag": "0102_buzon_sol_real",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796914036900,
+      "tag": "0103_buzon_sol_motivo_marcado",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796914038492,
+      "tag": "0104_buzon_adjunto_no_descargable",
+      "breakpoints": true
     }
   ]
 }

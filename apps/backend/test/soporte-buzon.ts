@@ -75,7 +75,9 @@ export interface OpcionesAdjunto {
   bytes?: Uint8Array;
   mime?: string;
   ext?: string;
-  omitido?: "mime" | "tamano" | "tope_mensaje";
+  omitido?: "mime" | "tamano" | "tope_mensaje" | "no_descargable";
+  /** Solo con `omitido: "no_descargable"` (046 T14-2): tamaño declarado en bytes (o null). */
+  tamanoDeclarado?: number | null;
 }
 export interface AdjuntoSembrado {
   id: string;
@@ -262,7 +264,7 @@ export async function abrirBancoBuzon(): Promise<BancoBuzon> {
         await conReplica((c) =>
           c.query(
             `insert into buzon_adjunto (id, tenant_id, cliente_id, mensaje_id, id_sunat, nombre, mime, tamano, sha256, ruta, omitido, creado_en)
-             values ($1, $2, $3, $4, $5, $6, null, null, null, null, $7, now())`,
+             values ($1, $2, $3, $4, $5, $6, null, $8, null, null, $7, now())`,
             [
               id,
               tenantId,
@@ -271,6 +273,7 @@ export async function abrirBancoBuzon(): Promise<BancoBuzon> {
               o.idSunat ?? `A-${randomUUID().slice(0, 12)}`,
               o.nombre ?? "omitido.bin",
               omitido,
+              omitido === "no_descargable" ? (o.tamanoDeclarado ?? null) : null,
             ],
           ),
         );

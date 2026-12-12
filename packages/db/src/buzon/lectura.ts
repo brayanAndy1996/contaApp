@@ -38,7 +38,7 @@ export interface AdjuntoBuzon {
   /** SHA-256 en hexadecimal. */
   sha256: string | null;
   ruta: string | null;
-  omitido: "mime" | "tamano" | "tope_mensaje" | null;
+  omitido: "mime" | "tamano" | "tope_mensaje" | "no_descargable" | null;
 }
 
 export interface DetalleMensajeBuzon extends MensajeBuzonFila {

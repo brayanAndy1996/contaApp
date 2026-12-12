@@ -260,6 +260,7 @@ describe("045 · CA-1 · SolEmitidos según SOL_PORTAL", () => {
 
   it("SOL_PORTAL=playwright: listarComprobantesEmitidos rechaza con ErrorPortal no_disponible, sin filtrar la credencial", async () => {
     vi.stubEnv("SOL_PORTAL", "playwright");
+    vi.stubEnv("DISPLAY", ":99"); // 046 (O-2): con ventana y `sol` consumida, el arranque exige pantalla
     const en = await iniciarTrabajos(deps().d);
     const puerto = h.cruzar.deps!.solEmitidos as {
       listarComprobantesEmitidos(
@@ -285,6 +286,7 @@ describe("045 · CA-1 · SolEmitidos según SOL_PORTAL", () => {
 
   it("un solEmitidos inyectado se respeta aun con SOL_PORTAL=playwright", async () => {
     vi.stubEnv("SOL_PORTAL", "playwright");
+    vi.stubEnv("DISPLAY", ":99"); // 046 (O-2)
     const solEmitidos = { listarComprobantesEmitidos: vi.fn() };
     const en = await iniciarTrabajos(deps({ solEmitidos }).d);
     expect(h.cruzar.deps?.solEmitidos).toBe(solEmitidos);

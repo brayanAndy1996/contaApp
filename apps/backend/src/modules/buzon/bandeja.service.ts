@@ -109,7 +109,7 @@ export class BandejaBuzonService {
 
 /** Lo que forma la huella en las dos rutas (el valor por omisión de `atencion` ya viene aplicado por el esquema). */
 function huellaBase(q: FiltrosBandejaCliente): HuellaFiltros {
-  return { atencion: q.atencion, categoria: q.categoria, leido: q.leido, desde: q.desde, hasta: q.hasta };
+  return { atencion: q.atencion, categoria: q.categoria, leido: q.leido, desde: q.desde, hasta: q.hasta, numero: q.numero };
 }
 
 /** Del texto de la query a los filtros del repositorio (`leido=si|no` → booleano). */
@@ -120,5 +120,6 @@ function filtrosComunes(q: FiltrosBandejaCliente): FiltrosBandejaBuzon {
     ...(q.leido === undefined ? {} : { leido: q.leido === "si" }),
     ...(q.desde === undefined ? {} : { desde: q.desde }),
     ...(q.hasta === undefined ? {} : { hasta: q.hasta }),
+    ...(q.numero === undefined ? {} : { numero: q.numero }),
   };
 }

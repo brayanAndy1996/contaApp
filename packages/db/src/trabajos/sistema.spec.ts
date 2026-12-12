@@ -137,6 +137,9 @@ describe("tomarCiclo", () => {
     intervalo_min: "5",
     reserva_interactiva: "2",
     lote_estudio: 10,
+    // 046 (T3, CA-10): ventana de captura (0102); el valor de 023 es 02:00 y 180 min.
+    ventana_inicio_min: "120",
+    ventana_duracion_min: 180,
   });
 
   it("con la fila devuelta toma el ciclo: dueno como parametro y numeros normalizados", async () => {
@@ -148,6 +151,7 @@ describe("tomarCiclo", () => {
       intervaloMin: 5,
       reservaInteractiva: 2,
       loteEstudio: 10,
+      ventana: { inicioMin: 120, duracionMin: 180 },
     });
     expect(c!.ahora).toBe(reloj);
     expect(llamadas[0]!.texto).toMatch(/sistema\.buzon_ciclo_tomar/);

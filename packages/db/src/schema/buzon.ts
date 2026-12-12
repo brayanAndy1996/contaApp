@@ -47,7 +47,11 @@ export const CATEGORIAS_BUZON_BD = [
   "otro",
 ] as const;
 export const MOTIVOS_CRITICO_BUZON_BD = ["codigo", "asunto", "duda"] as const;
-export const MOTIVOS_OMITIDO_BUZON_BD = ["mime", "tamano", "tope_mensaje"] as const;
+/**
+ * Motivos de `buzon_adjunto.omitido`. `no_descargable` (0104, spec 046 T14-2): el portal real solo da nombre y tamaño declarado;
+ * ContApp no lo descarga nunca (se abre en SOL). Es el único omitido que puede llevar `tamano` (el declarado, en bytes).
+ */
+export const MOTIVOS_OMITIDO_BUZON_BD = ["mime", "tamano", "tope_mensaje", "no_descargable"] as const;
 
 const lista = (valores: readonly string[]) => sql.raw(valores.map((v) => `'${v}'`).join(", "));
 
@@ -107,6 +111,8 @@ export const buzonMensaje = pgTable(
     historico: boolean("historico").notNull().default(false),
     atendidoEn: timestamp("atendido_en", { withTimezone: true }),
     atendidoPor: uuid("atendido_por").references(() => usuario.id),
+    // 0102 (spec 046, CA-11): número de documento del asunto (`extraerNumeroDocumento`); el worker lo escribe al insertar.
+    numeroDocumento: text("numero_documento"),
   },
   (t) => [
     unique("buzon_mensaje_id_sunat_unique").on(t.tenantId, t.clienteId, t.idSunat),
@@ -128,6 +134,14 @@ export const buzonMensaje = pgTable(
     index("buzon_mensaje_cliente_pendiente_idx")
       .on(t.tenantId, t.clienteId, t.fecha.desc().nullsFirst(), t.id.desc().nullsFirst())
       .where(sql`${t.atendidoEn} IS NULL AND NOT ${t.historico}`),
+    // 0102: filtro exacto por número (tres formas de la bandeja); parciales: la mayoría de los asuntos no traen número.
+    index("buzon_mensaje_numero_idx")
+      .on(t.tenantId, t.clienteId, t.numeroDocumento, t.fecha.desc().nullsFirst(), t.id.desc().nullsFirst())
+      .where(sql`${t.numeroDocumento} IS NOT NULL`),
+    index("buzon_mensaje_numero_global_idx")
+      .on(t.tenantId, t.numeroDocumento, t.fecha.desc().nullsFirst(), t.id.desc().nullsFirst())
+      .where(sql`${t.numeroDocumento} IS NOT NULL`),
+    check("buzon_mensaje_numero_largo", sql`char_length(${t.numeroDocumento}) <= 40`),
     check("buzon_mensaje_atendido_coherente", sql`(${t.atendidoEn} IS NULL) = (${t.atendidoPor} IS NULL)`),
     check("buzon_mensaje_id_sunat_largo", sql`char_length(${t.idSunat}) BETWEEN 1 AND 64`),
     check("buzon_mensaje_asunto_largo", sql`char_length(${t.asunto}) <= 500`),
@@ -181,7 +195,7 @@ export const buzonAdjunto = pgTable(
     check("buzon_adjunto_omitido_valido", sql`${t.omitido} IN (${lista(MOTIVOS_OMITIDO_BUZON_BD)})`),
     check(
       "buzon_adjunto_guardado_u_omitido",
-      sql`(${t.omitido} IS NULL AND ${t.ruta} IS NOT NULL AND ${t.mime} IS NOT NULL AND ${t.tamano} IS NOT NULL AND ${t.sha256} IS NOT NULL) OR (${t.omitido} IS NOT NULL AND ${t.ruta} IS NULL AND ${t.mime} IS NULL AND ${t.tamano} IS NULL AND ${t.sha256} IS NULL)`,
+      sql`(${t.omitido} IS NULL AND ${t.ruta} IS NOT NULL AND ${t.mime} IS NOT NULL AND ${t.tamano} IS NOT NULL AND ${t.sha256} IS NOT NULL) OR (${t.omitido} = 'no_descargable' AND ${t.ruta} IS NULL AND ${t.mime} IS NULL AND ${t.sha256} IS NULL) OR (${t.omitido} IS NOT NULL AND ${t.omitido} <> 'no_descargable' AND ${t.ruta} IS NULL AND ${t.mime} IS NULL AND ${t.tamano} IS NULL AND ${t.sha256} IS NULL)`,
     ),
     check("buzon_adjunto_tamano_no_negativo", sql`${t.tamano} >= 0`),
     check("buzon_adjunto_sha256_largo", sql`octet_length(${t.sha256}) = 32`),
@@ -237,8 +251,13 @@ export const buzonProgramacion = pgTable(
     cicloHasta: timestamp("ciclo_hasta", { withTimezone: true }),
     ultimoCicloInicio: timestamp("ultimo_ciclo_inicio", { withTimezone: true }),
     ultimoCicloFin: timestamp("ultimo_ciclo_fin", { withTimezone: true }),
+    // 0102 (spec 046, CA-10): ventana de captura en hora de Lima; cambia con un UPDATE, sin reiniciar el worker.
+    ventanaInicioMin: integer("ventana_inicio_min").notNull().default(0),
+    ventanaDuracionMin: integer("ventana_duracion_min").notNull().default(360),
   },
   (t) => [
+    check("buzon_programacion_ventana_inicio", sql`${t.ventanaInicioMin} BETWEEN 0 AND 1439`),
+    check("buzon_programacion_ventana_duracion", sql`${t.ventanaDuracionMin} BETWEEN 60 AND 720`),
     check("buzon_programacion_fila_unica", sql`${t.id} = 1`),
     check("buzon_programacion_intervalo", sql`${t.intervaloMin} BETWEEN 5 AND 120`),
     check("buzon_programacion_reserva", sql`${t.reservaInteractiva} >= 0`),

@@ -1,7 +1,7 @@
 // Spec 045 · T4 (rojo). CA-1 en `adaptadores.module.ts` (plan 045, Archivos y Contratos):
 //  - `SOL_PORTAL` ausente o `mock` -> `MockSolAuth` y `MockSolPortal` como hoy, sin pool de navegador;
 //  - `SOL_PORTAL=playwright` -> `solAuth` es `PlaywrightSolAuth` (de `@contapp/sunat-sol`) y `solPortal` rechaza sus tres operaciones con
-//    `ErrorPortal` de `detalle: "no_disponible"` (el buzón y el PDT 621 llegan en 046); `Adaptadores.pool` es el `PoolNavegador` del proceso;
+//    `ErrorPortal` de `detalle: "no_disponible"` para el PDT 621 (046: el buzón pasa a `PlaywrightSolPortal`, ver `adaptadores-046.spec.ts`); `Adaptadores.pool` es el `PoolNavegador` del proceso;
 //  - cualquier otro valor (`Playwright`, `chromium`...) -> `ConfiguracionAdaptadoresError` que nombra `SOL_PORTAL` y nunca imprime el valor;
 //  - con `NODE_ENV=production`, `playwright` es un adaptador real: no cuenta en `variablesEnMock` ni en la guarda (D15);
 //  - crear los adaptadores con `playwright` NO lanza Chromium: el navegador es perezoso (lo abre el primer contexto). Aquí se comprueba con
@@ -112,16 +112,6 @@ describe("045 · CA-1 · SOL_PORTAL=playwright", () => {
 
   it.each([
     [
-      "listarMensajes",
-      (p: ReturnType<typeof crearAdaptadores>["solPortal"]) =>
-        p.listarMensajes(cred, { cursor: null, limite: 10 }),
-    ],
-    [
-      "obtenerMensaje",
-      (p: ReturnType<typeof crearAdaptadores>["solPortal"]) =>
-        p.obtenerMensaje(cred, "123", { maxBytesAdjunto: 1, maxBytesMensaje: 1 }),
-    ],
-    [
       "obtenerDeclaraciones621",
       (p: ReturnType<typeof crearAdaptadores>["solPortal"]) =>
         p.obtenerDeclaraciones621(cred, { periodo: "202401" }),
@@ -207,6 +197,7 @@ describe("045 · CA-1 · guarda de producción (D15): playwright no cuenta como 
       {
         NODE_ENV: "production",
         SOL_PORTAL: "playwright",
+        SOL_PUERTA_BUZON: "2026-12-09", // 046: sin la puerta habría un segundo aviso (el de la puerta)
         PERMITIR_ADAPTADORES_MOCK: "1",
         APP_ORIGIN: "https://app.example.pe",
       },

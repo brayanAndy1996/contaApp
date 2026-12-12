@@ -1,7 +1,7 @@
 // 045 · T3 · Errores (plan «Contratos»): `ErrorPortalSol` y `ErrorTransitorioSol` con `detalle` literal y mensaje fijo.
 import { ErrorCredencial, ErrorPortal, ErrorSunat, ErrorTransitorio, clasificarError } from "@contapp/sunat";
 import { describe, expect, it } from "vitest";
-import { ErrorPortalSol, ErrorTransitorioSol } from "./errores.js";
+import { ErrorMarcadoSol, ErrorPortalSol, ErrorTransitorioSol } from "./errores.js";
 
 const DETALLES_PORTAL = ["captcha", "mfa_obligatorio", "pantalla_desconocida", "no_disponible", "selector"] as const;
 const DETALLES_TRANSITORIO = ["timeout", "red", "retorno_oauth", "navegador"] as const;
@@ -63,5 +63,26 @@ describe("ErrorTransitorioSol", () => {
       expect(e.message).toBe(fijo);
       expect((e as { cause?: unknown }).cause).toBeUndefined();
     }
+  });
+});
+
+describe("ErrorMarcadoSol (046 T14-3)", () => {
+  it("es la ALERTA con clase y motivo propios: ni portal_cambio, ni transitorio, ni credencial", () => {
+    const e = new ErrorMarcadoSol();
+    expect(e).toBeInstanceOf(ErrorSunat);
+    expect(e).not.toBeInstanceOf(ErrorPortal);
+    expect(e).not.toBeInstanceOf(ErrorTransitorio);
+    expect(e).not.toBeInstanceOf(ErrorCredencial);
+    expect(e.detalle).toBe("marcado_por_sunat");
+    expect(e.name).toBe("ErrorMarcadoSol");
+    expect(clasificarError(e)).toEqual({ clase: "marcado", motivo: "marcado_por_sunat" });
+  });
+
+  it("mensaje fijo en español, sin causa; serializado solo lleva literales", () => {
+    const e = new ErrorMarcadoSol();
+    expect(e.message).toBe("SUNAT marcó el mensaje como leído al abrirlo");
+    expect((e as { cause?: unknown }).cause).toBeUndefined();
+    const json = JSON.parse(JSON.stringify(e)) as Record<string, unknown>;
+    for (const v of Object.values(json)) expect(typeof v).toBe("string");
   });
 });

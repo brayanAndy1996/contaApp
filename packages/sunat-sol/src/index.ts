@@ -1,6 +1,7 @@
 // 045 · Paquete `sunat-sol`: el único que depende de Playwright. Solo lo importa `apps/worker`.
 export {
   ErrorPortalSol,
+  ErrorMarcadoSol,
   ErrorTransitorioSol,
   ErrorConfiguracionSol,
   type DetallePortalSol,
@@ -13,6 +14,7 @@ export type {
   EventoDiagnosticoSol,
   FaseDiagnosticoSol,
   MotivoGuarda,
+  PasoLectura,
   PistaError,
   RamaTraduccion,
   TipoEventoDiagnosticoSol,
@@ -20,3 +22,11 @@ export type {
 export type { NombrePantalla } from "./pantallas.js";
 export { PlaywrightSolAuth, MS_POR_PASO_SOL, MS_TOTAL_SOL } from "./sol-auth.playwright.js";
 export { SolPortalNoDisponible, SolEmitidosNoDisponible } from "./no-disponible.js";
+export {
+  PlaywrightSolPortal,
+  MS_TOTAL_CAPTURA_SOL,
+  MAX_PAGINAS_PORTAL_SOL,
+  MAX_MENSAJES_POR_LLAMADA,
+  MS_INACTIVIDAD_SESION_SOL,
+  type OpcionesPortalSol,
+} from "./sol-portal.playwright.js";

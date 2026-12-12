@@ -39,6 +39,7 @@ export function aFilaBandeja(f: FilaBandejaBuzon): FilaBandeja {
     leidoEnSunat: f.leidoEnSunat,
     contenidoObtenido: f.contenidoObtenido,
     adjuntosDeclarados: f.adjuntosDeclarados,
+    numeroDocumento: f.numeroDocumento,
     cliente: { id: f.cliente.id, razonSocial: f.cliente.razonSocial, archivado: f.cliente.archivado },
     atencion: aAtencionFila(f.atencion),
   };

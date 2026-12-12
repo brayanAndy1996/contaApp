@@ -1,6 +1,7 @@
 import {
   CATEGORIAS_BUZON,
   FILTROS_ATENCION,
+  PATRON_NUMERO_DOCUMENTO,
   LOTE_MAX_ATENCION,
   abrirMensajeRespuestaSchema,
   detalleMensajeSchema,
@@ -67,6 +68,8 @@ export const MENSAJES_BUZON = {
   listaVacia: "No hay mensajes en el buzón.",
   leidoEnSunat: "Leído en SUNAT",
   noLeidoEnSunat: "No leído en SUNAT",
+  /** 046 T14-2: adjuntos que declara SUNAT para el mensaje (sus nombres solo se ven al abrirlo). */
+  conteoAdjuntos: (n: number) => (n === 1 ? "1 adjunto" : `${n} adjuntos`),
   // Detalle
   abrirEnSunat: "Abrir en SUNAT",
   sinContenido: "El contenido aún no se obtuvo.",
@@ -82,6 +85,8 @@ export const MENSAJES_BUZON = {
     mime: "Tipo de archivo no permitido",
     tamano: "Supera los 20 MB",
     tope_mensaje: "Superó el tope de 50 MB del mensaje",
+    // 046 T14-2 (decisión del usuario, opción a): SOL real solo da nombre y tamaño; ContApp no lo descarga nunca.
+    no_descargable: "No descargable desde ContApp: ábrelo en SOL",
   },
   // Notificación y panel de trabajos
   tipoRevisar: "Revisión de buzón SOL",
@@ -98,7 +103,16 @@ export const MENSAJES_BUZON = {
   ultimaCaptura: (fecha: string) => `Última revisión: ${fecha}`,
   nuncaRevisado: "Este buzón aún no se revisó.",
   tablaMensajes: "Mensajes del buzón SOL",
-  columnas: { asunto: "Asunto", categoria: "Categoría", fecha: "Fecha", lectura: "Lectura en SUNAT" },
+  columnas: {
+    asunto: "Asunto",
+    numeroDocumento: "N.° de documento",
+    categoria: "Categoría",
+    fecha: "Fecha",
+    lectura: "Lectura en SUNAT",
+  },
+  sinNumeroDocumento: "—",
+  /** 046 P-1 (b): solo se abre en ContApp lo que SUNAT ya da por leído; un no leído se abre antes en SOL. */
+  noLeidoEnSol: "Este mensaje aún no está leído en SUNAT. Ábrelo primero en SOL para no marcarlo desde ContApp.",
   remitente: "Remitente",
   adjuntos: "Adjuntos",
   tituloAbrir: "¿Abrir este mensaje en SUNAT?",
@@ -115,6 +129,9 @@ export const MENSAJES_BANDEJA = {
   filtroLeido: "Leído en SUNAT",
   filtroDesde: "Desde",
   filtroHasta: "Hasta",
+  filtroNumero: "N.° de documento",
+  placeholderNumero: "Ej. 0150140012345",
+  numeroInvalido: "El número de documento solo lleva dígitos y guiones (de 6 a 30 caracteres).",
   filtroCliente: "Cliente",
   filtroResponsable: "Solo donde soy responsable",
   filtroArchivados: "Incluir archivados",
@@ -183,6 +200,8 @@ export function textoConflictoBuzon(codigo: unknown): string | null {
       return MENSAJES_BUZON.sinCredencial;
     case "credencial_invalida":
       return MENSAJES_BUZON.credencialInvalida;
+    case "no_leido":
+      return MENSAJES_BUZON.noLeidoEnSol;
     default:
       return null;
   }
@@ -276,6 +295,8 @@ export interface ValoresFiltros {
   /** AAAA-MM-DD, día de Lima. */
   desde: string;
   hasta: string;
+  /** N.° de documento (046): vacío o con el patrón de la API (dígitos y guiones, 6 a 30). */
+  numero: string;
   responsable: boolean;
   archivados: boolean;
 }
@@ -287,9 +308,13 @@ export const FILTROS_INICIALES: ValoresFiltros = {
   leido: "",
   desde: "",
   hasta: "",
+  numero: "",
   responsable: false,
   archivados: false,
 };
+
+/** `true` si el texto (ya recortado) es un filtro de número aceptable para la API. */
+export const esNumeroDocumento = (texto: string): boolean => PATRON_NUMERO_DOCUMENTO.test(texto);
 
 /** Categorías que ofrece el filtro: «Críticos» (las cuatro críticas) y cada categoría. */
 export const OPCIONES_CATEGORIA: readonly FiltroCategoriaBandeja[] = ["", "criticos", ...CATEGORIAS_BUZON];
@@ -321,6 +346,7 @@ export function valoresDeParametros(
   if (!esFechaDia(desde)) desde = "";
   if (!esFechaDia(hasta)) hasta = "";
   if (desde && hasta && desde > hasta) desde = "";
+  const numero = (params.get("numero") ?? "").trim();
   return {
     atencion: (FILTROS_ATENCION as readonly string[]).includes(atencion ?? "")
       ? (atencion as FiltroAtencion)
@@ -331,6 +357,7 @@ export function valoresDeParametros(
     leido: leido === "si" || leido === "no" ? leido : "",
     desde,
     hasta,
+    numero: esNumeroDocumento(numero) ? numero : "",
     responsable: !fijada && params.get("responsable") === "yo",
     archivados: !fijada && params.get("archivados") === "1",
   };
@@ -344,6 +371,7 @@ export function parametrosDeValores(v: ValoresFiltros): URLSearchParams {
   if (v.leido) q.set("leido", v.leido);
   if (v.desde) q.set("desde", v.desde);
   if (v.hasta) q.set("hasta", v.hasta);
+  if (v.numero) q.set("numero", v.numero);
   if (v.responsable) q.set("responsable", "yo");
   if (v.archivados) q.set("archivados", "1");
   return q;

@@ -33,9 +33,11 @@ const SIN_REINTENTO: Readonly<Record<string, MotivoTrabajo>> = {
   credencial: "credencial_invalida",
   datos: "datos_invalidos",
   portal: "portal_cambio",
+  // 046 (T14-3): la alerta del buzón SOL (SUNAT marcó leído un mensaje al abrirlo) tiene motivo propio.
+  marcado: "marcado_por_sunat",
 };
 
-/** Credencial, datos y portal terminan siempre; el resto (transitorio o no clasificado) reintenta hasta el tope. */
+/** Credencial, datos, portal y marcado terminan siempre; el resto (transitorio o no clasificado) reintenta hasta el tope. */
 export function decidirTrasError(
   clasificacion: Clasificacion,
   ctx: ContextoReintento,

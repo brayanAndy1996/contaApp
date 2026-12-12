@@ -96,6 +96,7 @@ describe("decidirTrasError", () => {
     [{ clase: "credencial", motivo: "credencial_invalida" }],
     [{ clase: "datos", motivo: "datos_invalidos" }],
     [{ clase: "portal", motivo: "portal_cambio" }],
+    [{ clase: "marcado", motivo: "marcado_por_sunat" }], // 046 T14-3
   ] as const)("%o no se reintenta aunque queden intentos", (clasificacion) => {
     for (const intentos of [0, 1, 2]) {
       expect(decidirTrasError(clasificacion, ctx(intentos))).toEqual({

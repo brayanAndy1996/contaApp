@@ -44,6 +44,7 @@ import { randomUUID } from "node:crypto";
 import type { Redis } from "ioredis";
 import {
   ConfiguracionAdaptadoresError,
+  navegadorConVentana,
   solEmitidosDesdeEntorno,
 } from "../adaptadores/adaptadores.module.js";
 import { crearServicioCredenciales } from "../credenciales/descifrar-credencial.js";
@@ -183,6 +184,27 @@ function colasDelProceso(
   return new Set(nombres);
 }
 
+/**
+ * 046 O-2: un proceso que consume `sol` con `SOL_PORTAL=playwright` y navegador con ventana (por omisión) necesita pantalla (`DISPLAY`,
+ * Xvfb en el servidor); sin ella Chromium no arranca y cada trabajo terminaría en `ErrorTransitorioSol` con reintentos. Error de
+ * arranque que nombra la variable, sin valores. No aplica con `sin_ventana`, con `mock` ni si el proceso no consume `sol`.
+ */
+export function verificarPantallaSol(
+  colasConsumidas: ReadonlySet<string>,
+  env: Record<string, string | undefined>,
+  plataforma: NodeJS.Platform = process.platform,
+): void {
+  if (!colasConsumidas.has("sol") || env.SOL_PORTAL !== "playwright") return;
+  // Solo Linux necesita DISPLAY (Xvfb en el servidor); Windows y macOS tienen pantalla propia.
+  if (plataforma !== "linux") return;
+  if (!navegadorConVentana(env)) return;
+  if (env.DISPLAY === undefined || env.DISPLAY.trim() === "")
+    throw new ConfiguracionAdaptadoresError(
+      "DISPLAY ausente: el navegador con ventana de SOL_PORTAL=playwright necesita pantalla (Xvfb) o SOL_NAVEGADOR=sin_ventana",
+      "DISPLAY",
+    );
+}
+
 /** Procesador de `prueba.eco` (solo NODE_ENV=test): no hace nada y termina bien. */
 const eco: Procesador = async () => ({ ok: true });
 
@@ -289,6 +311,7 @@ export async function iniciarTrabajos(
   const inicial = await db.withSistema((tx) => leerConfig(tx));
   // 045: configuración de arranque validada antes de crear nada (workers, repetibles, adaptadores).
   const colasConsumidas = colasDelProceso(inicial, process.env.WORKER_COLAS);
+  verificarPantallaSol(colasConsumidas, process.env);
   const solEmitidos = deps.solEmitidos ?? solEmitidosDesdeEntorno(process.env);
 
   // Servicio auditado de descifrado (003): solo existe si el worker tiene la KEK.

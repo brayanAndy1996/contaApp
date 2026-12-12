@@ -27,10 +27,11 @@ interface ValoresPrueba {
   leido: "" | "si" | "no";
   desde: string;
   hasta: string;
+  numero: string;
   responsable: boolean;
   archivados: boolean;
 }
-const INICIALES: ValoresPrueba = { atencion: "pendientes", categoria: "", leido: "", desde: "", hasta: "", responsable: false, archivados: false };
+const INICIALES: ValoresPrueba = { atencion: "pendientes", categoria: "", leido: "", desde: "", hasta: "", numero: "", responsable: false, archivados: false };
 const CLIENTES = [
   { id: CLIENTE_A, razonSocial: NOMBRE_A },
   { id: CLIENTE_B, razonSocial: NOMBRE_B },
@@ -108,6 +109,23 @@ describe("<FiltrosBandeja /> · escritorio (D-3)", () => {
     expect(alCambiar).toHaveBeenLastCalledWith({ ...INICIALES, desde: "2026-11-05" });
     fireEvent.change(screen.getByLabelText(B.filtroHasta), { target: { value: "2026-11-09" } });
     expect(alCambiar).toHaveBeenLastCalledWith({ ...INICIALES, hasta: "2026-11-09" });
+  });
+
+  it("046 · el número de documento se entrega con todos los valores cuando cumple el patrón", () => {
+    const { alCambiar } = montar({ desde: "2026-11-01" });
+    fireEvent.change(screen.getByLabelText(B.filtroNumero), { target: { value: " 0001-123456 " } });
+    expect(alCambiar).toHaveBeenCalledTimes(1);
+    expect(alCambiar).toHaveBeenCalledWith({ ...INICIALES, desde: "2026-11-01", numero: "0001-123456" });
+  });
+
+  it("046 · un número fuera del patrón avisa en español y no se entrega (la API daría 400)", () => {
+    const { alCambiar } = montar();
+    const campo = screen.getByLabelText(B.filtroNumero) as HTMLInputElement;
+    fireEvent.change(campo, { target: { value: "abc-12" } });
+    expect(screen.getByText(/solo lleva dígitos y guiones/i)).toBeTruthy();
+    expect(campo.value).toBe("abc-12");
+    fireEvent.change(campo, { target: { value: "123" } });
+    expect(alCambiar).not.toHaveBeenCalled();
   });
 
   it("«Desde» posterior a «Hasta»: avisa y no entrega ese par", () => {

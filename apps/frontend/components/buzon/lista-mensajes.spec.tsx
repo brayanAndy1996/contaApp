@@ -72,6 +72,14 @@ describe("<ListaMensajes /> · filas", () => {
     expect(cuerpo[1]!.textContent).toContain(B.asunto);
   });
 
+  it("046 · la columna «N.° de documento» muestra el número de cada fila y un guion si no tiene", () => {
+    const sin = filaBuzon({ id: uuidDe(23, 14), asunto: "Comunicado sin número", numeroDocumento: null });
+    render(<ListaMensajes mensajes={[A, sin]} />);
+    expect(screen.getByRole("columnheader", { name: "N.° de documento" })).toBeTruthy();
+    expect(within(fila(A.asunto)).getByText("0150140012345")).toBeTruthy();
+    expect(within(fila("Comunicado sin número")).getByText("—")).toBeTruthy();
+  });
+
   it("el crítico dice «Crítico · Coactiva» como texto, no solo como color", () => {
     render(<ListaMensajes mensajes={[A, B]} />);
     expect(within(fila(A.asunto)).getByText(`Crítico · ${C.coactiva}`)).toBeTruthy();

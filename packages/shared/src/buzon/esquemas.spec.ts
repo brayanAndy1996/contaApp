@@ -16,7 +16,7 @@ import * as raiz from "../index.js";
 //    (las cuatro críticas de RF-122 y «otro»); CATEGORIAS_CRITICAS_BUZON = las cuatro primeras, sin «otro».
 //  - categoriaBuzonSchema = z.enum(CATEGORIAS_BUZON).
 //  - MOTIVOS_CRITICO_BUZON = [codigo, asunto, duda] (los de `buzon_mensaje.motivo_critico`);
-//    MOTIVOS_OMITIDO_BUZON = [mime, tamano, tope_mensaje] (los de `buzon_adjunto.omitido`).
+//    MOTIVOS_OMITIDO_BUZON = [mime, tamano, tope_mensaje, no_descargable] (los de `buzon_adjunto.omitido`; el último, 046 T14-2).
 //  - LIMITE_MAX_MENSAJES_BUZON = 100.
 //  - listarMensajesQuery = query string de GET …/buzon/mensajes: {cursor?: string 1..512 opaco, limite?: entero 1..100 que
 //    llega como texto ("25") o número y sale como number}. Todo opcional; las claves desconocidas (clienteId, tenantId) se descartan.
@@ -63,8 +63,8 @@ describe("motivos", () => {
   it("MOTIVOS_CRITICO_BUZON = codigo, asunto, duda", () => {
     expect([...MOTIVOS_CRITICO_BUZON]).toEqual(["codigo", "asunto", "duda"]);
   });
-  it("MOTIVOS_OMITIDO_BUZON = mime, tamano, tope_mensaje", () => {
-    expect([...MOTIVOS_OMITIDO_BUZON]).toEqual(["mime", "tamano", "tope_mensaje"]);
+  it("MOTIVOS_OMITIDO_BUZON = mime, tamano, tope_mensaje y no_descargable (046 T14-2)", () => {
+    expect([...MOTIVOS_OMITIDO_BUZON]).toEqual(["mime", "tamano", "tope_mensaje", "no_descargable"]);
   });
 });
 

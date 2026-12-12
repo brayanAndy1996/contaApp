@@ -25,6 +25,8 @@ export interface FiltrosBandejaBuzon {
   desde?: string;
   hasta?: string;
   archivados?: boolean;
+  /** Spec 046 (CA-11): coincidencia exacta con `numero_documento` (ya normalizado por quien llama), en las tres formas de la consulta. */
+  numero?: string;
 }
 
 export interface PosicionBandeja {
@@ -42,6 +44,8 @@ export interface FilaBandejaBuzon extends MensajeBuzonFila {
   fechaTexto: string;
   cliente: { id: string; razonSocial: string; archivado: boolean };
   atencion: AtencionVigente;
+  /** Spec 046 (CA-11): `numero_documento` del mensaje (`null` si el asunto no traía uno reconocible). */
+  numeroDocumento: string | null;
 }
 
 export interface EventoAtencionBuzon {
@@ -62,10 +66,11 @@ const FECHA_TEXTO = `to_char(m.fecha at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:S
 
 /** Columnas del mensaje que necesita la fila (alias `m`); el contenido y su ruta nunca salen. */
 const COLUMNAS_M = `m.id, m.cliente_id, m.asunto, m.remitente, m.fecha, m.categoria, m.critico, m.motivo_critico, m.leido_sunat,
-  m.contenido_ruta is not null as contenido_obtenido, m.adjuntos_declarados, m.historico, m.atendido_en, m.atendido_por`;
+  m.contenido_ruta is not null as contenido_obtenido, m.adjuntos_declarados, m.historico, m.atendido_en, m.atendido_por,
+  m.numero_documento`;
 /** Columnas finales de la fila (alias `m` del mensaje o de la subconsulta, `c` del cliente y `u` de quien atendió). */
 const COLUMNAS_FILA = `m.id, m.asunto, m.remitente, m.fecha, ${FECHA_TEXTO} as fecha_texto, m.categoria, m.critico, m.motivo_critico,
-  m.leido_sunat, m.contenido_obtenido, m.adjuntos_declarados, m.historico, m.atendido_en, m.atendido_por,
+  m.leido_sunat, m.contenido_obtenido, m.adjuntos_declarados, m.historico, m.atendido_en, m.atendido_por, m.numero_documento,
   u.nombre as atendido_por_nombre, c.id as cliente_id, c.razon_social, c.archivado_at is not null as cliente_archivado`;
 
 /** Parámetros posicionales: cada valor se agrega una vez y devuelve su `$n`. */
@@ -87,6 +92,7 @@ function condicionesMensaje(
   if (f.categoria === "criticos") c.push("m.critico");
   else if (f.categoria !== undefined) c.push(`m.categoria = ${p.agregar(f.categoria, "text")}`);
   if (f.leido !== undefined) c.push(`m.leido_sunat = ${p.agregar(f.leido, "boolean")}`);
+  if (f.numero !== undefined) c.push(`m.numero_documento = ${p.agregar(f.numero, "text")}`);
   switch (f.atencion ?? "todos") {
     case "pendientes":
       c.push("m.atendido_en is null and not m.historico");
@@ -248,6 +254,7 @@ function aFila(f: FilaBuzon): FilaBandejaBuzon {
     leidoEnSunat: f.leido_sunat === true,
     contenidoObtenido: f.contenido_obtenido === true,
     adjuntosDeclarados: Number(f.adjuntos_declarados),
+    numeroDocumento: texto(f.numero_documento),
     cliente: {
       id: String(f.cliente_id),
       razonSocial: String(f.razon_social),

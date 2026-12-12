@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
     ahora: new Date("2026-11-17T15:00:00Z"),
     reservaInteractiva: 0,
     loteEstudio: 10,
+    ventana: { inicioMin: 0, duracionMin: 360 }, // 046: la ventana llega con el ciclo
   } as unknown,
   estudios: [] as { tenantId: string; frecuenciaMin: number }[],
   config: new Map<string, { maxPendientesTenant: number }>(),

@@ -70,6 +70,7 @@ const atencionAtendida = {
 };
 const filaBandeja = (o: Record<string, unknown> = {}) => ({
   ...fila(),
+  numeroDocumento: null, // 046: obligatorio en la fila de bandeja
   cliente: { id: U2, razonSocial: "San Juan SAC", archivado: false },
   atencion: atencionPendiente,
   ...o,
@@ -360,7 +361,7 @@ describe("paginaMensajesBuzonSchema (ruta del cliente) con filas de bandeja", ()
 });
 
 describe("detalleMensajeSchema con atención e historial", () => {
-  const adjunto = { id: randomUUID(), nombre: "resolucion.pdf", mime: "application/pdf", tamano: 20480, omitido: null };
+  const adjunto = { id: randomUUID(), nombre: "resolucion.pdf", mime: "application/pdf", tamano: 20480, omitido: null, descargable: true };
   const detalle = (o: Record<string, unknown> = {}) => ({
     mensaje: fila({ contenidoObtenido: true }),
     contenido: "Se le notifica la Resolución Coactiva…",

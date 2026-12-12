@@ -1,6 +1,6 @@
 // 045 · Pool de navegador (P-6, CA-8): un `Browser` perezoso por proceso, contextos con tope (cola FIFO), contexto cerrado
 // siempre, reciclado tras `reciclarCada` trabajos y relanzamiento si el navegador murió.
-import { chromium, type Browser, type BrowserContext, type BrowserContextOptions } from "playwright";
+import { chromium, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from "playwright";
 import { ErrorConfiguracionSol, ErrorTransitorioSol } from "./errores.js";
 import { instalarBarreraNavegador } from "./guardas.js";
 
@@ -16,6 +16,11 @@ export interface OpcionesPool {
    * headless. Por omisión `false` (pruebas contra el SOL falso). Se ignora si se pasa `lanzar`.
    */
   conVentana?: boolean;
+  /**
+   * Navegador instalado a usar en vez del Chromium de Playwright (`msedge` o `chrome`), p. ej. en una PC donde no se puede
+   * descargar Chromium. Se ignora si se pasa `lanzar`. Las guardas y la barrera CDP son las mismas (ambos son Chromium).
+   */
+  canal?: "msedge" | "chrome";
 }
 
 /** Sin capturas, trazas ni videos; sin service workers ni descargas. */
@@ -144,6 +149,61 @@ export function conTopeNavegador<T>(p: Promise<T>, t: Tope): Promise<T> {
   });
 }
 
+/** Páginas cuyo renderer cayó (`crash`, T14-6). Una página caída no se cierra sola: `isClosed()` sigue en `false`. */
+const caidas = new WeakSet<Page>();
+
+/** ¿Cayó el renderer de `page`? */
+export function paginaCaida(page: Page): boolean {
+  return caidas.has(page);
+}
+
+/** La página ya no sirve: cerrada, con el renderer caído o con el navegador desconectado (T14-6). */
+export function paginaMuerta(page: Page): boolean {
+  return page.isClosed() || caidas.has(page) || page.context().browser()?.isConnected() === false;
+}
+
+/** ¿El error de Playwright dice que el destino cayó o se cerró? Solo se mira el texto; nunca se conserva. */
+export function esErrorDeDestino(e: unknown): boolean {
+  try {
+    return e instanceof Error && /Target crashed|Target .*closed|has been closed|disconnected/i.test(e.message);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * (T14-6) Llama a `alMorir` (una vez) si el renderer de `page` cae, la página o su contexto se cierran o el navegador se
+ * desconecta; si ya está muerta, en la próxima vuelta. Devuelve la función que deja de vigilar (quita el oyente del
+ * navegador, que es compartido). Nunca lanza.
+ */
+export function vigilarMuerte(page: Page, alMorir: () => void): () => void {
+  let activo = true;
+  const ctx = page.context();
+  const browser = ctx.browser();
+  const morir = (): void => {
+    if (!activo) return;
+    soltar();
+    alMorir();
+  };
+  const alCaer = (): void => {
+    caidas.add(page);
+    morir();
+  };
+  const soltar = (): void => {
+    activo = false;
+    page.off("crash", alCaer);
+    page.off("close", morir);
+    ctx.off("close", morir);
+    browser?.off("disconnected", morir);
+  };
+  page.on("crash", alCaer);
+  page.on("close", morir);
+  ctx.on("close", morir);
+  browser?.on("disconnected", morir);
+  if (paginaMuerta(page)) queueMicrotask(morir);
+  return soltar;
+}
+
 /** Navegadores retirados (muertos o reciclados) que un mismo trabajo tolera antes de rendirse (H10). */
 const MAX_RELANZAMIENTOS = 2;
 
@@ -178,7 +238,8 @@ export class PoolNavegador {
     this.maxContextos = op.maxContextos;
     this.reciclarCada = op.reciclarCada;
     const headless = op.conVentana !== true;
-    this.lanzar = op.lanzar ?? (() => chromium.launch({ headless }));
+    const canal = op.canal;
+    this.lanzar = op.lanzar ?? (() => chromium.launch({ headless, ...(canal === undefined ? {} : { channel: canal }) }));
   }
 
   /** Ejecuta `fn` con un contexto nuevo y lo cierra siempre (también si `fn` lanza). Propaga lo que lance `fn`. */
@@ -193,6 +254,14 @@ export class PoolNavegador {
         } catch {
           throw new ErrorTransitorioSol("navegador");
         }
+        // T14-6: si un renderer de este contexto cae, el navegador queda bajo sospecha: se retira (se cierra al quedar sin
+        // trabajos) y el siguiente trabajo usa otro.
+        ctx.on("page", (p) => {
+          p.once("crash", () => {
+            caidas.add(p);
+            this.marcarInestable(nav);
+          });
+        });
         try {
           return await fn(ctx);
         } finally {
@@ -302,6 +371,15 @@ export class PoolNavegador {
       nav.retirado = true;
     }
     if (nav.retirado && nav.activos === 0) await this.cerrarNavegador(nav);
+  }
+
+  /** (T14-6) Deja de asignarlo; se cierra en `soltar` cuando no le quedan trabajos. */
+  private marcarInestable(nav: Navegador): void {
+    if (this.navActual === nav) {
+      this.actual = null;
+      this.navActual = null;
+    }
+    nav.retirado = true;
   }
 
   /** Lo marca como retirado y lo cierra cuando no le quedan trabajos. */
