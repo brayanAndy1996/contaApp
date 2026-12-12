@@ -107,6 +107,35 @@ Todo eso hay que probarlo con Postman antes de la spec.
    - **Pero no es «declarado vigente»**: con rectificatorias o sustitutorias trae la original. No puede ocupar el origen «declarado» de 026 (R-5). Es un origen **«SIRE»** más fiable que el registro de ventas solo, y deja el coeficiente como **provisional**, con la advertencia de revisar los meses rectificados.
    - Lo **vigente** (bases rectificadas y prorrata usada 173) solo sale del **PDT 621**: manual (026 R-5 y R-8) o por navegador (opción B).
 
+8. **Contraste con versiones anteriores de los manuales (2026-12-05)** [V, manual]. El usuario subió *SIRE Compras v22* (05/03/2024), *SIRE Ventas v25* (05/06/2025) y *Consulta Integrada de CPE v2.0.1*. Son **más antiguas** que las del punto 6 (v28 y v30/v32), o equivalentes (Consulta Integrada v2.0): la fuente para las specs siguen siendo las nuevas, y estas sirven solo de contraste. Se leyeron los servicios de envío, ticket, descarga, los anexos y el cliente TUS de ejemplo, y completo el de Consulta Integrada; no las ~260 páginas de los dos del SIRE. Los números de sección de este punto son los de v22 y v25.
+
+   **Confirman lo que ya hace 041:**
+   - Estados del ticket (Ventas, anexo III): 01 cargado, 02 validando, 03 procesado con errores, 04 procesado sin errores, 05 en proceso, 06 terminado. Coincide con `ticket.ts`.
+   - Descargar archivo (Ventas 5.17): la v25 agregó `codLibro`, `perTributario`, `codProceso` y `numTicket`. El adaptador ya los envía.
+   - El `cod` 1070 figura en las listas de errores 422 como «No se ha encontrado información…»: es el «sin datos» que ya se trata así.
+
+   **Para la 032 (enviar a SUNAT, bloqueada por el formato oficial):**
+   - `codOrigenEnvio` (P-2): el control de cambios de Compras v22 dice que el parámetro pasó «del valor 1 al valor 2 (indicador de servicio api)». Los ejemplos con 1 quedaron viejos; vale la tabla (2).
+   - `codProceso` de compras (P-2): los metadatos del ejemplo de Compras 5.3, decodificados de base64, traen `codProceso` 87, `codLibro` 140000 y un nombre de archivo con `140400`. En el anexo I, 87 es «Importar CP en Ajustes Posteriores RVIE»: es un ejemplo de ventas pegado en el manual de compras. El mismo anexo lista **3** y **61** como «Reemplazo de la Propuesta», lo que respalda ventas 3 y compras 61. El `Demo.java` usa `codOrigenEnvio` 3 y `codProceso` 1: tampoco es referencia.
+   - Nombre del archivo de ventas: 5.3 lo escribe literal, `LERRRRRRRRRRRAAAAMM0014040002OIM2.txt`, igual que `formatos-importacion-sire.md` §3.
+   - Metadatos: la tabla de Ventas 5.3 no lista `numRuc`, pero su ejemplo sí lo envía (la tabla de Compras lo lista como obligatorio).
+   - Ticket de la subida TUS: el cliente Java de ejemplo (`TusUploaderCustom.finishConnection`) lo lee del **cuerpo de la respuesta del último `PATCH`**. El plan de 032 decía «cuerpo o cabecera según el piloto»; esto apunta al cuerpo, a confirmar en el piloto [I]. El mismo cliente trata 401/403 y 422 tanto en el `POST` de creación como en el `PATCH`, y envía `Content-Type: application/offset+octet-stream` y `Expect: 100-continue`.
+   - Errores para CA-9:
+     - Registrar preliminar de ventas (5.9): 2293 sigue en etapa propuesta, 2294 ya está en preliminar registrado, 2295 ya generó el registro desde el portal.
+     - Registrar preliminar de compras (5.4): 1008 ya está en el módulo de preliminar, 1009 ya fue generado.
+     - Aceptar propuesta de compras con no domiciliados devuelve «Debe completar con el envío de los Comprobantes de pago no domiciliados»: es el estado `requiere_no_domiciliados`.
+
+   **Servicios de lectura que aún no se usan** (candidatos; cada uno necesita Postman y su spec):
+   - **Inconsistencias por comprobante** (Ventas 5.25; Compras 5.43 por montos totales y 5.44 por comprobante): lo que SUNAT observa de cada comprobante, por ticket. Podría alimentar los hallazgos del motor de correcciones [I].
+   - **Consultar preliminares registrados** (Ventas 5.37, nuevo en v25): GET `rvierce/gestionlibro/web/registroslibros/consultapreliminaresregistro?page=…&perPage=…&perIni=…&perFin=…`. Dice si un periodo ya tiene preliminar; serviría para «Verificar en SUNAT» de 032 [I].
+   - **RVIE por periodo** (Ventas 5.27): GET `rvierce/gestionlibro/web/registroslibros/descarga?perTributario=…&codOrigenEnvio=2&codTipoArchivo=0&codProceso=…&codLibro=140000` → ticket. Es el equivalente en ventas del registro presentado; el adaptador solo tiene el de compras (5.51). El ejemplo usa `codProceso` 23 y el anexo I tiene 74 «Descarga RVIE»: hay que probarlo, como pasó con el 70 de compras.
+
+   **Consulta Integrada de CPE v2.0.1:** misma API que la v2.0 (§3.1 D y §3.4 C). Detalles que no estaban anotados:
+   - Las observaciones avisan cuando el receptor del comprobante no es el RUC que consulta («Receptor del comprobante de pago NO corresponde con el número de RUC que invoca al servicio web») y cuando la fecha de emisión no coincide.
+   - `monto` es obligatorio solo para comprobantes electrónicos.
+   - `estadoCp`: 0 no existe, 1 aceptado, 2 anulado, 3 autorizado, 4 no autorizado. Tipos: 01, 03, 04, 07, 08, R1 y R7.
+   - Posible uso: marcar compras anuladas o de proveedores no habidos, y confirmar un hueco de correlatividad [I]. Va de uno en uno, usa credenciales propias y el host `api.sunat.gob.pe`, que no está en `HOSTS_PERMITIDOS` del adaptador: necesitaría puerto y spec propios.
+
 ## 3. Por puerto
 
 ### 3.1 `ConsultaRuc.consultar` (RUC_CLIENT; specs 007a y 027)
@@ -372,6 +401,8 @@ Respuestas del 2026-12-05 sobre P-2, P-3, P-4, P-5, P-9 y P-10 (todas con la rec
 - Si la «Consulta de comprobantes» de SOL permite al receptor descargar el XML y si lista o solo busca uno por uno.
 - Los términos de uso de la pantalla de login de SOL.
 - Precios y cupos de los proveedores de RUC.
+- El `codProceso` que acepta Ventas 5.27 (RVIE por periodo) y el formato con datos de los reportes de inconsistencias (§2.8).
+- Si el ticket de la subida TUS llega en el cuerpo del último `PATCH`, como hace el cliente Java de ejemplo (§2.8): se confirma en el piloto de 032.
 
 ## 8. Fuentes
 **Abiertas [V]** (2026-11-30):
@@ -386,7 +417,7 @@ Respuestas del 2026-12-05 sobre P-2, P-3, P-4, P-5, P-9 y P-10 (todas con la rec
 - RS 109-2000/SUNAT (art. 6): https://www.sunat.gob.pe/legislacion/superin/2000/109.htm
 - Consulta RUC (respuesta 403 con desafío de Cloudflare): https://e-consultaruc.sunat.gob.pe/cl-ti-itmrconsruc/FrameCriterioBusquedaWeb.jsp
 
-**Manuales entregados por el usuario [V]** (PDF locales, no se suben al repo): *Manual de servicios Web API – SIRE Compras v28.0* (§5.13, 5.14, 5.37, 5.41, 5.57) y *Manual del servicio API del Registro de Ventas e Información Electrónica v30* (§5.19, 5.20, 5.23 y anexo V de casillas).
+**Manuales entregados por el usuario [V]** (PDF locales, no se suben al repo): *Manual de servicios Web API – SIRE Compras v28.0* (§5.13, 5.14, 5.37, 5.41, 5.57) y *Manual del servicio API del Registro de Ventas e Información Electrónica v30* (§5.19, 5.20, 5.23 y anexo V de casillas). Versiones anteriores, usadas solo de contraste en §2.8: *SIRE Compras v22*, *SIRE Ventas v25* y *Consulta Integrada de CPE v2.0.1*.
 
 **Solo buscador o terceros [B]** (confirmar antes de la spec):
 - Manual de servicios GRE (token `clientessol`, `grant_type=password`): https://cpe.sunat.gob.pe/sites/default/files/inline-files/Manual_Servicios_GRE%20(1).pdf
