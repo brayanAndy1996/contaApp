@@ -9,6 +9,15 @@
 import type { TrabajoFila } from "@contapp/db";
 import { CorreoNoEnviadoError } from "@contapp/correo";
 import { ErrorCredencial, ErrorTransitorio } from "@contapp/sunat";
+import {
+  ConfiguracionKeyProviderError,
+  ContextoAadInvalidoError,
+  IntegridadError,
+  KekDesconocidaError,
+  KeyProviderError,
+  SobreInvalidoError,
+} from "@contapp/crypto/descifrado";
+import { PersistenciaCredencialError } from "../credenciales/errores.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
@@ -719,5 +728,54 @@ describe("Ejecutor: alTerminarConError (044)", () => {
     await expect(ex.ejecutar("sire", payload(f))).resolves.toBeUndefined();
     expect(db.filas.get(f.id)).toMatchObject({ estado: "error" });
     expect(eventos()).toContain("trabajo_limpieza_fallida");
+  });
+});
+
+// Spec 047: una credencial guardada que no se puede descifrar termina al primer intento con `credencial_ilegible`
+// (antes reintentaba y terminaba como `sunat_no_responde`); la llave del worker ausente termina en `error_interno`.
+describe("Ejecutor: credencial ilegible (047)", () => {
+  const lanza = (e: Error) => ({ "unit.eco": async () => Promise.reject(e) });
+
+  it.each([
+    ["kek_desconocida", new KekDesconocidaError()],
+    ["sobre_invalido", new SobreInvalidoError()],
+    ["contexto_invalido", new ContextoAadInvalidoError()],
+    ["integridad", new IntegridadError()],
+  ])("CA-1/CA-2: %s → error/credencial_ilegible sin reintento, sin marcar la credencial", async (_c, error) => {
+    const f = fila();
+    const { ex, logs } = ejecutor({ procesadores: lanza(error) });
+    await ex.ejecutar("sire", payload(f));
+    expect(db.filas.get(f.id)).toMatchObject({ estado: "error", motivo: "credencial_ilegible" });
+    expect(logs.filter((l) => l.e.evento === "trabajo_reintento")).toEqual([]);
+    expect(logs.filter((l) => l.e.evento === "trabajo_error").map((l) => l.e.codigo)).toEqual(["credencial_ilegible"]);
+    const { marcarCredencialInvalida } = await import("@contapp/db");
+    expect(marcarCredencialInvalida).not.toHaveBeenCalled(); // CA-6
+    // CA-9: ningún log lleva el mensaje del error original.
+    expect(JSON.stringify(logs)).not.toContain(error.message);
+  });
+
+  it.each([
+    ["key_provider", new KeyProviderError()],
+    ["configuracion", new ConfiguracionKeyProviderError()],
+  ])("CA-3: %s → error/error_interno sin reintento", async (_c, error) => {
+    const f = fila();
+    const { ex, logs } = ejecutor({ procesadores: lanza(error) });
+    await ex.ejecutar("sire", payload(f));
+    expect(db.filas.get(f.id)).toMatchObject({ estado: "error", motivo: "error_interno" });
+    expect(logs.filter((l) => l.e.evento === "trabajo_reintento")).toEqual([]);
+  });
+
+  it("CA-4: un fallo de BD al leer la credencial sigue reintentando", async () => {
+    const f = fila();
+    const { ex } = ejecutor({ procesadores: lanza(new PersistenciaCredencialError()) });
+    await ex.ejecutar("sire", payload(f));
+    expect(db.filas.get(f.id)).toMatchObject({ estado: "en_cola", intentos: 1 });
+  });
+
+  it("CA-5: un ErrorTransitorio de SUNAT agotado sigue terminando en sunat_no_responde", async () => {
+    const f = fila({ intentos: 2 });
+    const { ex } = ejecutor({ procesadores: lanza(new ErrorTransitorio()) });
+    await ex.ejecutar("sire", payload(f));
+    expect(db.filas.get(f.id)).toMatchObject({ estado: "error", motivo: "sunat_no_responde" });
   });
 });

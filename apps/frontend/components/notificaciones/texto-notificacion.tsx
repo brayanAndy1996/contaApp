@@ -30,6 +30,7 @@ const MOTIVOS: Record<string, string> = {
   cancelado_usuario: "lo canceló un usuario",
   error_interno: "ocurrió un error interno",
   marcado_por_sunat: "SUNAT marcó el mensaje como leído al abrirlo; no se volverá a intentar. Revisa el buzón en SOL",
+  credencial_ilegible: "no se pudo leer la credencial guardada. Vuelve a ingresarla en el cliente",
 };
 
 const RECURSOS: Record<string, string> = {

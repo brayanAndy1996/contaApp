@@ -231,6 +231,7 @@ export const MENSAJES_VENTAS = {
     cancelado_usuario: "Cancelado por el usuario",
     error_interno: "Error interno",
     marcado_por_sunat: "SUNAT marcó el mensaje como leído al abrirlo (no se reintenta)",
+    credencial_ilegible: "No se pudo leer la credencial guardada. Vuelve a ingresarla en el cliente.",
   },
 } as const;
 

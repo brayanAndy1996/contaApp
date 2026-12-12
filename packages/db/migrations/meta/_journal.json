@@ -736,6 +736,13 @@
       "when": 1796914038492,
       "tag": "0104_buzon_adjunto_no_descargable",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1797099619444,
+      "tag": "0105_motivo_credencial_ilegible",
+      "breakpoints": true
     }
   ]
 }

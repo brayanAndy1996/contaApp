@@ -1,0 +1,4 @@
+-- 0105_motivo_credencial_ilegible (spec 047). Generada por drizzle-kit: `job_registro.motivo` admite `credencial_ilegible`
+-- (el worker no pudo descifrar la credencial guardada; no se reintenta). Solo `job_registro`.
+ALTER TABLE "job_registro" DROP CONSTRAINT "job_registro_motivo_valido";--> statement-breakpoint
+ALTER TABLE "job_registro" ADD CONSTRAINT "job_registro_motivo_valido" CHECK ("job_registro"."motivo" IS NULL OR "job_registro"."motivo" IN ('sunat_no_responde', 'credencial_invalida', 'datos_invalidos', 'portal_cambio', 'interrumpido', 'acceso_retirado', 'cancelado_usuario', 'error_interno', 'marcado_por_sunat', 'credencial_ilegible'));
