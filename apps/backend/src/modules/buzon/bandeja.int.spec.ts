@@ -648,7 +648,7 @@ describe("D-10 · la ruta del cliente es la bandeja fijada", () => {
       expect(Object.keys(f).sort()).toEqual(
         [
           "adjuntosDeclarados", "asunto", "atencion", "categoria", "cliente", "contenidoObtenido", "critico", "fecha", "id",
-          "leidoEnSunat", "motivoCritico", "remitente",
+          "leidoEnSunat", "motivoCritico", "numeroDocumento", "remitente",
         ].sort(),
       );
       expect(f.cliente).toEqual({ id: c.id, razonSocial: c.razonSocial, archivado: false });

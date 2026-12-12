@@ -4,7 +4,7 @@
 //  (2) Arriendo `ejec:{jobId}`: un solo ejecutor por trabajo; si ya lo tiene otro, termina.
 //  (3) Procesador SIN transacción abierta (D6), con latido que renueva ejec, cupos y lock del RUC.
 //  (4) withTenant corto con el resultado (`ejecutando → …`, ganador único): completado | reintento (`en_cola`,
-//      intentos + 1, backoff) | error con motivo. Clasificación con `clasificarError` (sunat) y decisión con
+//      intentos + 1, backoff) | error con motivo. Clasificación con `clasificarFallo` (047: descifrado → ilegible/interno; el resto, `clasificarError` de sunat) y decisión con
 //      `decidirTrasError` (queue) usando la `config_sistema` VIGENTE. Con `ErrorCredencial`, en la misma transacción,
 //      `marcarCredencialInvalida`.
 //  (5) Tras el commit: avisa al Notificador (017: solo a los destinatarios de las notificaciones que guardó la propia
@@ -44,7 +44,8 @@ import {
   type PayloadTrabajo,
   type Reloj,
 } from "@contapp/queue";
-import { clasificarError, ErrorEnvioIncierto } from "@contapp/sunat";
+import { ErrorEnvioIncierto } from "@contapp/sunat";
+import { clasificarFallo } from "./clasificar-fallo.js";
 import { randomUUID } from "node:crypto";
 import {
   camposTrabajo,
@@ -398,12 +399,12 @@ export class Ejecutor {
       return { hacia: "completado", resultado };
     } catch (e) {
       // 032 (R-3, D-20): la escritura ante SUNAT pudo salir; como máximo una vez, así que nunca se reintenta (el envío ya quedó
-      // `incierto` y se resuelve con «Verificar»). Es transitorio para `clasificarError`, pero aquí es final.
+      // `incierto` y se resuelve con «Verificar»). Es transitorio para `clasificarFallo`, pero aquí es final.
       if (e instanceof ErrorEnvioIncierto)
         return { hacia: "error", motivo: "sunat_no_responde" };
       if (e instanceof ErrorFinalInterno) return { hacia: "error", motivo: "error_interno" };
       // Solo la clase del error cuenta; el error (y su mensaje, causa o propiedades) se descarta aquí (CA-16).
-      return { hacia: "fallo", clase: clasificarError(e).clase };
+      return { hacia: "fallo", clase: clasificarFallo(e) };
     }
   }
 

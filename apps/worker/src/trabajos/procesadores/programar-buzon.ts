@@ -91,6 +91,7 @@ export function programarBuzon(
           ahora: ciclo.ahora,
           frecuenciaMin: estudio.frecuenciaMin,
           cupo,
+          ventana: ciclo.ventana,
         });
         const salida: TrabajoFila[] = [];
         for (const id of await encolarBuzonProgramados(tx, ids)) {

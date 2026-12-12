@@ -16,8 +16,11 @@ export const categoriaBuzonSchema = z.enum(CATEGORIAS_BUZON);
 /** Valores de `buzon_mensaje.motivo_critico`. */
 export const MOTIVOS_CRITICO_BUZON = ["codigo", "asunto", "duda"] as const;
 export type MotivoCriticoBuzon = (typeof MOTIVOS_CRITICO_BUZON)[number];
-/** Valores de `buzon_adjunto.omitido`. */
-export const MOTIVOS_OMITIDO_BUZON = ["mime", "tamano", "tope_mensaje"] as const;
+/**
+ * Valores de `buzon_adjunto.omitido`. `no_descargable` (046 T14-2): SOL real solo da nombre y tamaño declarado; ContApp nunca lo
+ * descarga (se abre en SOL).
+ */
+export const MOTIVOS_OMITIDO_BUZON = ["mime", "tamano", "tope_mensaje", "no_descargable"] as const;
 export type MotivoOmitidoBuzon = (typeof MOTIVOS_OMITIDO_BUZON)[number];
 
 export const LIMITE_MAX_MENSAJES_BUZON = 100;

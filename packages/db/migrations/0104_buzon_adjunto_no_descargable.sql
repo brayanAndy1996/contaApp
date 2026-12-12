@@ -1,0 +1,8 @@
+-- 0104_buzon_adjunto_no_descargable (spec 046 · revisión T14-2, decisión del usuario 2026-12-10: opción a). Generada por drizzle-kit.
+-- `buzon_adjunto.omitido` admite `no_descargable`: un adjunto del buzón SOL real del que solo se conocen nombre y tamaño declarado
+-- (ContApp nunca lo descarga: se abre en SOL). Sin ruta, MIME ni hash; es el único omitido que puede llevar `tamano` (el declarado,
+-- en bytes, o NULL). Sin tablas ni columnas nuevas: RLS (tenant_isolation, FORCE) y permisos de 0054 no cambian.
+ALTER TABLE "buzon_adjunto" DROP CONSTRAINT "buzon_adjunto_omitido_valido";--> statement-breakpoint
+ALTER TABLE "buzon_adjunto" DROP CONSTRAINT "buzon_adjunto_guardado_u_omitido";--> statement-breakpoint
+ALTER TABLE "buzon_adjunto" ADD CONSTRAINT "buzon_adjunto_omitido_valido" CHECK ("buzon_adjunto"."omitido" IN ('mime', 'tamano', 'tope_mensaje', 'no_descargable'));--> statement-breakpoint
+ALTER TABLE "buzon_adjunto" ADD CONSTRAINT "buzon_adjunto_guardado_u_omitido" CHECK (("buzon_adjunto"."omitido" IS NULL AND "buzon_adjunto"."ruta" IS NOT NULL AND "buzon_adjunto"."mime" IS NOT NULL AND "buzon_adjunto"."tamano" IS NOT NULL AND "buzon_adjunto"."sha256" IS NOT NULL) OR ("buzon_adjunto"."omitido" = 'no_descargable' AND "buzon_adjunto"."ruta" IS NULL AND "buzon_adjunto"."mime" IS NULL AND "buzon_adjunto"."sha256" IS NULL) OR ("buzon_adjunto"."omitido" IS NOT NULL AND "buzon_adjunto"."omitido" <> 'no_descargable' AND "buzon_adjunto"."ruta" IS NULL AND "buzon_adjunto"."mime" IS NULL AND "buzon_adjunto"."tamano" IS NULL AND "buzon_adjunto"."sha256" IS NULL));

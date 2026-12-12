@@ -1,5 +1,5 @@
 {
-  "id": "ead38c06-309f-4102-a67e-a88c8b84a162",
+  "id": "1fd46365-8a5c-41b6-8719-64b2f29a1ef4",
   "prevId": "4256338e-8187-4edd-aa92-bf31bf8b545e",
   "version": "7",
   "dialect": "postgresql",
@@ -877,7 +877,7 @@
       "checkConstraints": {
         "rol_permiso_catalogo": {
           "name": "rol_permiso_catalogo",
-          "value": "\"rol_permiso\".\"permiso\" IN ('estudio.configurar', 'usuarios.ver', 'usuarios.gestionar', 'roles.gestionar', 'clientes.ver', 'clientes.crear', 'clientes.editar', 'clientes.archivar', 'clientes.asignar', 'credenciales.editar', 'sire.descargar', 'sire.clasificar', 'sire.aprobar_generar', 'sire.enviar', 'ajustes.crear', 'ajustes.generar', 'buzon.ver', 'buzon.marcar_leido', 'buzon.atender', 'reglas.ver', 'reglas.gestionar', 'prorrata.ver', 'prorrata.gestionar', 'auditoria.ver')"
+          "value": "\"rol_permiso\".\"permiso\" IN ('estudio.configurar', 'usuarios.ver', 'usuarios.gestionar', 'roles.gestionar', 'clientes.ver', 'clientes.crear', 'clientes.editar', 'clientes.archivar', 'clientes.asignar', 'credenciales.editar', 'sire.descargar', 'sire.clasificar', 'sire.aprobar_generar', 'ajustes.crear', 'ajustes.generar', 'buzon.ver', 'buzon.marcar_leido', 'buzon.atender', 'reglas.ver', 'reglas.gestionar', 'prorrata.ver', 'prorrata.gestionar', 'auditoria.ver')"
         }
       },
       "isRLSEnabled": false
@@ -918,13 +918,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "escritura_sire": {
-          "name": "escritura_sire",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {},
@@ -3448,7 +3441,7 @@
         },
         "venta_periodo_estado_valido": {
           "name": "venta_periodo_estado_valido",
-          "value": "\"venta_periodo\".\"estado\" IN ('abierto', 'revisado', 'generado', 'enviado')"
+          "value": "\"venta_periodo\".\"estado\" IN ('abierto', 'revisado', 'generado')"
         }
       },
       "isRLSEnabled": false
@@ -4506,7 +4499,7 @@
         },
         "compra_periodo_estado_valido": {
           "name": "compra_periodo_estado_valido",
-          "value": "\"compra_periodo\".\"estado\" IN ('abierto', 'revisado', 'generado', 'enviado')"
+          "value": "\"compra_periodo\".\"estado\" IN ('abierto', 'revisado', 'generado')"
         }
       },
       "isRLSEnabled": false
@@ -5668,7 +5661,7 @@
         },
         "auditoria_accion_valida": {
           "name": "auditoria_accion_valida",
-          "value": "\"auditoria\".\"accion\" IN ('sesion.ingreso', 'invitacion.creada', 'invitacion.revocada', 'invitacion.modificada', 'miembro.alta', 'miembro.rol_cambiado', 'miembro.desactivado', 'miembro.reactivado', 'miembro.eliminado', 'asignacion.agregada', 'asignacion.quitada', 'asignacion.tipo_cambiado', 'cliente.creado', 'cliente.editado', 'cliente.archivado', 'cliente.reactivado', 'cliente.eliminado', 'credencial.guardada', 'credencial.verificada', 'credencial.invalidada', 'credencial.descifrada', 'propuesta.cargada', 'compra.operacion', 'venta.agregada', 'venta.excluida', 'venta.restaurada', 'venta.salto_justificado', 'xml.subido', 'periodo.estado_cambiado', 'archivo.generado', 'sunat.envio', 'regla.creada', 'regla.editada', 'regla.activada', 'regla.desactivada', 'regla.eliminada', 'estudio.regla_motor', 'estudio.aporte_catalogo', 'compra.historial', 'buzon.captura_solicitada', 'buzon.apertura_solicitada', 'buzon.contenido_visto', 'buzon.adjunto_descargado', 'buzon.contenido_obtenido', 'buzon.atendido', 'buzon.atencion_deshecha', 'regla.historial_importado', 'regla.candidata_descartada', 'prorrata.declaraciones_obtenidas', 'prorrata.mes_manual_guardado', 'prorrata.mes_manual_eliminado', 'prorrata.usada_guardada', 'gnd.palabra_agregada', 'gnd.palabra_desactivada', 'gnd.palabra_reactivada', 'gnd.palabra_aprendida', 'gnd.global_desactivada', 'gnd.global_reactivada', 'gnd.umbral_cambiado', 'gnd.categorias_cliente', 'correo.preferencia_cambiada', 'rol.creado', 'rol.editado', 'rol.eliminado', 'ventas.cruce_solicitado', 'ventas.cruce_ejecutado', 'plataforma.suscripcion_asignada', 'plataforma.plan_editado', 'cliente.eliminacion_solicitada', 'cliente.eliminacion_cancelada', 'compras.propuesta_importada', 'venta.datos_sunat_editados', 'envio.preparado', 'envio.confirmado', 'envio.ticket_recibido', 'envio.finalizado', 'envio.incierto', 'envio.verificado', 'envio.propuesta_aceptada', 'envio.preliminar_registrado', 'plataforma.escritura_cambiada')"
+          "value": "\"auditoria\".\"accion\" IN ('sesion.ingreso', 'invitacion.creada', 'invitacion.revocada', 'invitacion.modificada', 'miembro.alta', 'miembro.rol_cambiado', 'miembro.desactivado', 'miembro.reactivado', 'miembro.eliminado', 'asignacion.agregada', 'asignacion.quitada', 'asignacion.tipo_cambiado', 'cliente.creado', 'cliente.editado', 'cliente.archivado', 'cliente.reactivado', 'cliente.eliminado', 'credencial.guardada', 'credencial.verificada', 'credencial.invalidada', 'credencial.descifrada', 'propuesta.cargada', 'compra.operacion', 'venta.agregada', 'venta.excluida', 'venta.restaurada', 'venta.salto_justificado', 'xml.subido', 'periodo.estado_cambiado', 'archivo.generado', 'sunat.envio', 'regla.creada', 'regla.editada', 'regla.activada', 'regla.desactivada', 'regla.eliminada', 'estudio.regla_motor', 'estudio.aporte_catalogo', 'compra.historial', 'buzon.captura_solicitada', 'buzon.apertura_solicitada', 'buzon.contenido_visto', 'buzon.adjunto_descargado', 'buzon.contenido_obtenido', 'buzon.atendido', 'buzon.atencion_deshecha', 'regla.historial_importado', 'regla.candidata_descartada', 'prorrata.declaraciones_obtenidas', 'prorrata.mes_manual_guardado', 'prorrata.mes_manual_eliminado', 'prorrata.usada_guardada', 'gnd.palabra_agregada', 'gnd.palabra_desactivada', 'gnd.palabra_reactivada', 'gnd.palabra_aprendida', 'gnd.global_desactivada', 'gnd.global_reactivada', 'gnd.umbral_cambiado', 'gnd.categorias_cliente', 'correo.preferencia_cambiada', 'rol.creado', 'rol.editado', 'rol.eliminado', 'ventas.cruce_solicitado', 'ventas.cruce_ejecutado', 'plataforma.suscripcion_asignada', 'plataforma.plan_editado', 'cliente.eliminacion_solicitada', 'cliente.eliminacion_cancelada', 'compras.propuesta_importada', 'venta.datos_sunat_editados')"
         },
         "auditoria_entidad_formato": {
           "name": "auditoria_entidad_formato",
@@ -7760,6 +7753,12 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "numero_documento": {
+          "name": "numero_documento",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -7912,6 +7911,80 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "buzon_mensaje_numero_idx": {
+          "name": "buzon_mensaje_numero_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cliente_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "numero_documento",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fecha",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"buzon_mensaje\".\"numero_documento\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "buzon_mensaje_numero_global_idx": {
+          "name": "buzon_mensaje_numero_global_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "numero_documento",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fecha",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"buzon_mensaje\".\"numero_documento\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -7980,6 +8053,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "buzon_mensaje_numero_largo": {
+          "name": "buzon_mensaje_numero_largo",
+          "value": "char_length(\"buzon_mensaje\".\"numero_documento\") <= 40"
+        },
         "buzon_mensaje_atendido_coherente": {
           "name": "buzon_mensaje_atendido_coherente",
           "value": "(\"buzon_mensaje\".\"atendido_en\" IS NULL) = (\"buzon_mensaje\".\"atendido_por\" IS NULL)"
@@ -8086,6 +8163,20 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "ventana_inicio_min": {
+          "name": "ventana_inicio_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "ventana_duracion_min": {
+          "name": "ventana_duracion_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 360
         }
       },
       "indexes": {},
@@ -8094,6 +8185,14 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "buzon_programacion_ventana_inicio": {
+          "name": "buzon_programacion_ventana_inicio",
+          "value": "\"buzon_programacion\".\"ventana_inicio_min\" BETWEEN 0 AND 1439"
+        },
+        "buzon_programacion_ventana_duracion": {
+          "name": "buzon_programacion_ventana_duracion",
+          "value": "\"buzon_programacion\".\"ventana_duracion_min\" BETWEEN 60 AND 720"
+        },
         "buzon_programacion_fila_unica": {
           "name": "buzon_programacion_fila_unica",
           "value": "\"buzon_programacion\".\"id\" = 1"
@@ -10721,654 +10820,6 @@
         "cliente_eliminacion_archivos_tras_purga": {
           "name": "cliente_eliminacion_archivos_tras_purga",
           "value": "\"cliente_eliminacion\".\"archivos_purgados_en\" is null or \"cliente_eliminacion\".\"purgada_en\" is not null"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.envio_confirmacion": {
-      "name": "envio_confirmacion",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuid_v7()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "nullif(current_setting('app.tenant_id', true), '')::uuid"
-        },
-        "cliente_id": {
-          "name": "cliente_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "periodo": {
-          "name": "periodo",
-          "type": "char(6)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "libro": {
-          "name": "libro",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "operacion": {
-          "name": "operacion",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "archivo_id": {
-          "name": "archivo_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sha256_zip": {
-          "name": "sha256_zip",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "usuario_id": {
-          "name": "usuario_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "creada_en": {
-          "name": "creada_en",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "expira_en": {
-          "name": "expira_en",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "usada_en": {
-          "name": "usada_en",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "envio_id": {
-          "name": "envio_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "envio_confirmacion_cliente_idx": {
-          "name": "envio_confirmacion_cliente_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "cliente_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "periodo",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "libro",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "envio_confirmacion_tenant_id_tenant_id_fk": {
-          "name": "envio_confirmacion_tenant_id_tenant_id_fk",
-          "tableFrom": "envio_confirmacion",
-          "tableTo": "tenant",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "envio_confirmacion_cliente_fk": {
-          "name": "envio_confirmacion_cliente_fk",
-          "tableFrom": "envio_confirmacion",
-          "tableTo": "cliente",
-          "columnsFrom": [
-            "tenant_id",
-            "cliente_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "envio_confirmacion_usuario_fk": {
-          "name": "envio_confirmacion_usuario_fk",
-          "tableFrom": "envio_confirmacion",
-          "tableTo": "membresia",
-          "columnsFrom": [
-            "tenant_id",
-            "usuario_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "usuario_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "envio_confirmacion_archivo_fk": {
-          "name": "envio_confirmacion_archivo_fk",
-          "tableFrom": "envio_confirmacion",
-          "tableTo": "archivo_generado",
-          "columnsFrom": [
-            "archivo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "envio_confirmacion_envio_fk": {
-          "name": "envio_confirmacion_envio_fk",
-          "tableFrom": "envio_confirmacion",
-          "tableTo": "envio_sire",
-          "columnsFrom": [
-            "tenant_id",
-            "envio_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "envio_confirmacion_libro_valido": {
-          "name": "envio_confirmacion_libro_valido",
-          "value": "\"envio_confirmacion\".\"libro\" IN ('compras', 'ventas')"
-        },
-        "envio_confirmacion_periodo_formato": {
-          "name": "envio_confirmacion_periodo_formato",
-          "value": "\"envio_confirmacion\".\"periodo\" ~ '^[0-9]{4}(0[1-9]|1[0-2])$'"
-        },
-        "envio_confirmacion_operacion_valida": {
-          "name": "envio_confirmacion_operacion_valida",
-          "value": "\"envio_confirmacion\".\"operacion\" IN ('reemplazar', 'aceptar', 'preliminar')"
-        },
-        "envio_confirmacion_sha256_zip_largo": {
-          "name": "envio_confirmacion_sha256_zip_largo",
-          "value": "\"envio_confirmacion\".\"sha256_zip\" IS NULL OR octet_length(\"envio_confirmacion\".\"sha256_zip\") = 32"
-        },
-        "envio_confirmacion_reemplazar_completa": {
-          "name": "envio_confirmacion_reemplazar_completa",
-          "value": "\"envio_confirmacion\".\"operacion\" <> 'reemplazar' OR (\"envio_confirmacion\".\"archivo_id\" IS NOT NULL AND \"envio_confirmacion\".\"sha256_zip\" IS NOT NULL)"
-        },
-        "envio_confirmacion_plazo": {
-          "name": "envio_confirmacion_plazo",
-          "value": "\"envio_confirmacion\".\"expira_en\" > \"envio_confirmacion\".\"creada_en\""
-        },
-        "envio_confirmacion_uso_coherente": {
-          "name": "envio_confirmacion_uso_coherente",
-          "value": "(\"envio_confirmacion\".\"usada_en\" IS NULL) = (\"envio_confirmacion\".\"envio_id\" IS NULL)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.envio_sire": {
-      "name": "envio_sire",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuid_v7()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "nullif(current_setting('app.tenant_id', true), '')::uuid"
-        },
-        "cliente_id": {
-          "name": "cliente_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "periodo": {
-          "name": "periodo",
-          "type": "char(6)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "libro": {
-          "name": "libro",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "operacion": {
-          "name": "operacion",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "archivo_id": {
-          "name": "archivo_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sha256_zip": {
-          "name": "sha256_zip",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nom_archivo": {
-          "name": "nom_archivo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "estado": {
-          "name": "estado",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pendiente'"
-        },
-        "num_ticket": {
-          "name": "num_ticket",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cod_estado_sunat": {
-          "name": "cod_estado_sunat",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "proxima_consulta": {
-          "name": "proxima_consulta",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sin_coincidencia_en": {
-          "name": "sin_coincidencia_en",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "creado_por": {
-          "name": "creado_por",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "creado_en": {
-          "name": "creado_en",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "actualizado_en": {
-          "name": "actualizado_en",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "envio_sire_en_curso_unique": {
-          "name": "envio_sire_en_curso_unique",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "cliente_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "periodo",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "libro",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"envio_sire\".\"estado\" IN ('pendiente', 'subiendo', 'en_proceso', 'incierto', 'sin_respuesta', 'estado_desconocido')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "envio_sire_cliente_idx": {
-          "name": "envio_sire_cliente_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "cliente_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "periodo",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "libro",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "creado_en",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "envio_sire_tenant_id_tenant_id_fk": {
-          "name": "envio_sire_tenant_id_tenant_id_fk",
-          "tableFrom": "envio_sire",
-          "tableTo": "tenant",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "envio_sire_cliente_fk": {
-          "name": "envio_sire_cliente_fk",
-          "tableFrom": "envio_sire",
-          "tableTo": "cliente",
-          "columnsFrom": [
-            "tenant_id",
-            "cliente_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "envio_sire_creado_por_fk": {
-          "name": "envio_sire_creado_por_fk",
-          "tableFrom": "envio_sire",
-          "tableTo": "membresia",
-          "columnsFrom": [
-            "tenant_id",
-            "creado_por"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "usuario_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "envio_sire_archivo_fk": {
-          "name": "envio_sire_archivo_fk",
-          "tableFrom": "envio_sire",
-          "tableTo": "archivo_generado",
-          "columnsFrom": [
-            "archivo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "envio_sire_tenant_id_unique": {
-          "name": "envio_sire_tenant_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "envio_sire_libro_valido": {
-          "name": "envio_sire_libro_valido",
-          "value": "\"envio_sire\".\"libro\" IN ('compras', 'ventas')"
-        },
-        "envio_sire_periodo_formato": {
-          "name": "envio_sire_periodo_formato",
-          "value": "\"envio_sire\".\"periodo\" ~ '^[0-9]{4}(0[1-9]|1[0-2])$'"
-        },
-        "envio_sire_operacion_valida": {
-          "name": "envio_sire_operacion_valida",
-          "value": "\"envio_sire\".\"operacion\" IN ('reemplazar', 'aceptar', 'preliminar')"
-        },
-        "envio_sire_estado_valido": {
-          "name": "envio_sire_estado_valido",
-          "value": "\"envio_sire\".\"estado\" IN ('pendiente', 'subiendo', 'en_proceso', 'incierto', 'sin_respuesta', 'estado_desconocido', 'con_errores', 'sin_errores', 'rechazado', 'cancelado', 'requiere_no_domiciliados')"
-        },
-        "envio_sire_sha256_zip_largo": {
-          "name": "envio_sire_sha256_zip_largo",
-          "value": "\"envio_sire\".\"sha256_zip\" IS NULL OR octet_length(\"envio_sire\".\"sha256_zip\") = 32"
-        },
-        "envio_sire_operacion_reemplazar_completa": {
-          "name": "envio_sire_operacion_reemplazar_completa",
-          "value": "\"envio_sire\".\"operacion\" <> 'reemplazar' OR (\"envio_sire\".\"archivo_id\" IS NOT NULL AND \"envio_sire\".\"sha256_zip\" IS NOT NULL AND \"envio_sire\".\"nom_archivo\" IS NOT NULL)"
-        },
-        "envio_sire_nom_archivo_formato": {
-          "name": "envio_sire_nom_archivo_formato",
-          "value": "\"envio_sire\".\"nom_archivo\" IS NULL OR (\"envio_sire\".\"nom_archivo\" ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}\\.zip$' AND position('..' in \"envio_sire\".\"nom_archivo\") = 0)"
-        },
-        "envio_sire_num_ticket_formato": {
-          "name": "envio_sire_num_ticket_formato",
-          "value": "\"envio_sire\".\"num_ticket\" IS NULL OR \"envio_sire\".\"num_ticket\" ~ '^[0-9A-Za-z-]{1,64}$'"
-        },
-        "envio_sire_cod_estado_formato": {
-          "name": "envio_sire_cod_estado_formato",
-          "value": "\"envio_sire\".\"cod_estado_sunat\" IS NULL OR \"envio_sire\".\"cod_estado_sunat\" ~ '^[0-9A-Za-z]{1,8}$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.envio_sire_error": {
-      "name": "envio_sire_error",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuid_v7()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "nullif(current_setting('app.tenant_id', true), '')::uuid"
-        },
-        "envio_id": {
-          "name": "envio_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cod": {
-          "name": "cod",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mensaje": {
-          "name": "mensaje",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "linea": {
-          "name": "linea",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "creado_en": {
-          "name": "creado_en",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "envio_sire_error_envio_idx": {
-          "name": "envio_sire_error_envio_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "envio_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "envio_sire_error_tenant_id_tenant_id_fk": {
-          "name": "envio_sire_error_tenant_id_tenant_id_fk",
-          "tableFrom": "envio_sire_error",
-          "tableTo": "tenant",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "envio_sire_error_envio_fk": {
-          "name": "envio_sire_error_envio_fk",
-          "tableFrom": "envio_sire_error",
-          "tableTo": "envio_sire",
-          "columnsFrom": [
-            "tenant_id",
-            "envio_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "envio_sire_error_cod_largo": {
-          "name": "envio_sire_error_cod_largo",
-          "value": "char_length(\"envio_sire_error\".\"cod\") BETWEEN 1 AND 32"
-        },
-        "envio_sire_error_mensaje_largo": {
-          "name": "envio_sire_error_mensaje_largo",
-          "value": "char_length(\"envio_sire_error\".\"mensaje\") BETWEEN 1 AND 500"
-        },
-        "envio_sire_error_linea_valida": {
-          "name": "envio_sire_error_linea_valida",
-          "value": "\"envio_sire_error\".\"linea\" IS NULL OR \"envio_sire_error\".\"linea\" >= 0"
         }
       },
       "isRLSEnabled": false

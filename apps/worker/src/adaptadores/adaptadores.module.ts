@@ -1,7 +1,10 @@
 // Selección de adaptadores por entorno (spec 009, D8/D15). Cada puerto de `@contapp/sunat` se crea según su variable
 // (`SIRE_CLIENT`, `SOL_PORTAL`, `RUC_CLIENT`, `XML_PROVIDER`; ausente = `mock`). Hoy solo existe `mock`: cualquier otro
 // valor es un error de arranque que nombra la variable y nunca imprime valores. 041: `SIRE_CLIENT=http` crea los adaptadores reales
-// del SIRE (`HttpSireAuth` + `HttpSireApiClient`, URL fijas de SUNAT; ninguna variable las cambia); los otros tres siguen solo en `mock`. Con `NODE_ENV=production` y algún
+// del SIRE (`HttpSireAuth` + `HttpSireApiClient`, URL fijas de SUNAT; ninguna variable las cambia). 045: `SOL_PORTAL=playwright` crea
+// `PlaywrightSolAuth` (login real en SOL) y un `PoolNavegador` perezoso; el PDT 621 y los emitidos rechazan con `no_disponible`. 046: el buzón es
+// `PlaywrightSolPortal` (en producción solo con la puerta `SOL_PUERTA_BUZON`; sin ella, `no_disponible` y un aviso).
+// RUC y XML siguen solo en `mock`. Con `NODE_ENV=production` y algún
 // adaptador en `mock`, el arranque falla salvo `PERMITIR_ADAPTADORES_MOCK=1` (entonces avisa con un `warn`).
 import {
   Global,
@@ -25,6 +28,7 @@ import {
   MockSireAuth,
   MockSireEscritura,
   MockSolAuth,
+  MockSolEmitidos,
   MockSolPortal,
   MockXmlProvider,
   type ConsultaRuc,
@@ -32,10 +36,21 @@ import {
   type SireApiClient,
   type SireAuth,
   type SireEscritura,
+  type CredencialSol,
   type SolAuth,
+  type SolEmitidos,
   type SolPortal,
   type XmlProvider,
 } from "@contapp/sunat";
+import {
+  ErrorConfiguracionSol,
+  ErrorPortalSol,
+  PlaywrightSolAuth,
+  PlaywrightSolPortal,
+  PoolNavegador,
+  SolEmitidosNoDisponible,
+  SolPortalNoDisponible,
+} from "@contapp/sunat-sol";
 import { AlmacenTicketsRedis } from "../trabajos/token-sire/almacen-tickets-redis.js";
 import { loggerConsola, registrar, type EventoLog, type LoggerTrabajos } from "../trabajos/registro.js";
 
@@ -95,7 +110,16 @@ export interface Adaptadores {
   xmlProvider: XmlProvider;
   /** 032: `undefined` con `SIRE_ESCRITURA=off` (por defecto): el worker no tiene con qué escribir ante SUNAT. */
   sireEscritura?: SireEscritura;
+  /** 045: pool de navegador del proceso (el `PoolNavegador`); solo existe con `SOL_PORTAL=playwright`. Lo cierra `iniciarTrabajos.detener`. */
+  pool?: { cerrar(): Promise<void> };
 }
+
+/**
+ * 045: contextos simultáneos del pool = concurrencia de la cola `sol` en el seed de `config_sistema` (2); el pool se crea antes de
+ * leer la BD. Cada navegador se recicla tras `SOL_RECICLAR_CADA` contextos (P-6).
+ */
+export const SOL_MAX_CONTEXTOS = 2;
+export const SOL_RECICLAR_CADA = 50;
 
 /** Lo mínimo del log que usa la guarda (el `Logger` de Nest lo cumple). */
 export interface LoggerAdaptadores {
@@ -108,6 +132,54 @@ function modoSire(env: Entorno): "mock" | "http" {
   if (valor !== "mock" && valor !== "http")
     throw new ConfiguracionAdaptadoresError("SIRE_CLIENT no soportado", "SIRE_CLIENT");
   return valor;
+}
+
+/** `SOL_PORTAL`: `mock` (por defecto) o `playwright` (045, comparación exacta); cualquier otro valor falla nombrando la variable, nunca el valor. */
+function modoSol(env: Entorno): "mock" | "playwright" {
+  const valor = env.SOL_PORTAL ?? "mock";
+  if (valor !== "mock" && valor !== "playwright")
+    throw new ConfiguracionAdaptadoresError("SOL_PORTAL no soportado", "SOL_PORTAL");
+  return valor;
+}
+
+/**
+ * 045 P-7: `SOL_NAVEGADOR=con_ventana` (por omisión) o `sin_ventana`. SOL real corta la conexión al modo headless, así que
+ * en el servidor el worker `sol` corre con pantalla virtual (Xvfb). Otro valor es un error de arranque sin imprimir el valor.
+ */
+export function navegadorConVentana(env: Entorno): boolean {
+  const v = env.SOL_NAVEGADOR;
+  if (v === undefined || v === "" || v === "con_ventana") return true;
+  if (v === "sin_ventana") return false;
+  throw new ConfiguracionAdaptadoresError("SOL_NAVEGADOR: valor no reconocido (con_ventana | sin_ventana)", "SOL_NAVEGADOR");
+}
+
+/**
+ * `SOL_NAVEGADOR_CANAL`: navegador instalado (`msedge` o `chrome`) en vez del Chromium de Playwright; ausente o vacío = Chromium.
+ * Otro valor es un error de arranque que nombra la variable sin imprimir el valor.
+ */
+export function canalNavegadorSol(env: Entorno): "msedge" | "chrome" | undefined {
+  const v = env.SOL_NAVEGADOR_CANAL;
+  if (v === undefined || v === "") return undefined;
+  if (v === "msedge" || v === "chrome") return v;
+  throw new ConfiguracionAdaptadoresError("SOL_NAVEGADOR_CANAL: valor no reconocido (msedge | chrome)", "SOL_NAVEGADOR_CANAL");
+}
+
+/** Pool de navegador de 045 (perezoso: no lanza Chromium hasta el primer contexto). Un error de configuración no arrastra detalles. */
+function crearPoolSol(env: Entorno = process.env): PoolNavegador {
+  const conVentana = navegadorConVentana(env);
+  const canal = canalNavegadorSol(env);
+  try {
+    return new PoolNavegador({
+      maxContextos: SOL_MAX_CONTEXTOS,
+      reciclarCada: SOL_RECICLAR_CADA,
+      conVentana,
+      ...(canal === undefined ? {} : { canal }),
+    });
+  } catch (e) {
+    if (e instanceof ErrorConfiguracionSol)
+      throw new ConfiguracionAdaptadoresError("SOL_PORTAL: configuración del navegador inválida", "SOL_PORTAL");
+    throw e;
+  }
 }
 
 function soloMock(env: Entorno, variable: VariableAdaptador): void {
@@ -184,18 +256,125 @@ export function consultaRucDesdeEntorno(env: Entorno): ConsultaRuc {
   return new MockConsultaRuc();
 }
 
-/** Solo existe el adaptador `mock` (SOL_PORTAL=mock, 007b). */
-export function solAuthDesdeEntorno(env: Entorno): SolAuth {
-  soloMock(env, "SOL_PORTAL");
-  return new MockSolAuth();
+/**
+ * Seguro de desarrollo (046, prueba de punta a punta): con `SOL_PORTAL=playwright` y `NODE_ENV=development`, el worker solo entra a
+ * SOL con los RUC de `SOL_RUCS_PERMITIDOS` (lista separada por comas de RUC de 11 dígitos). Así los clientes del seed (RUC de
+ * empresas reales con claves inventadas) nunca generan logins fallidos en SUNAT. Cualquier otro RUC responde `ErrorPortal`
+ * `no_disponible` sin abrir el navegador. Ausente o inválida → error de arranque que nombra la variable, sin imprimir valores.
+ * En `production` y en pruebas no aplica.
+ */
+export function rucsPermitidosSol(env: Entorno): ReadonlySet<string> | null {
+  if (modoSol(env) !== "playwright" || env.NODE_ENV !== "development") return null;
+  const v = env.SOL_RUCS_PERMITIDOS?.trim() ?? "";
+  const rucs = v === "" ? [] : v.split(",").map((r) => r.trim());
+  if (rucs.length === 0 || rucs.some((r) => !/^\d{11}$/.test(r)))
+    throw new ConfiguracionAdaptadoresError(
+      "SOL_RUCS_PERMITIDOS: obligatoria en desarrollo con SOL_PORTAL=playwright (RUC de 11 dígitos separados por comas)",
+      "SOL_RUCS_PERMITIDOS",
+    );
+  return new Set(rucs);
+}
+
+const rechazarRuc = (): Promise<never> => Promise.reject(new ErrorPortalSol("no_disponible"));
+
+/** `SolAuth` que solo deja pasar los RUC permitidos (seguro de desarrollo). */
+export class SolAuthLimitada implements SolAuth {
+  constructor(
+    private readonly interno: SolAuth,
+    private readonly permitidos: ReadonlySet<string>,
+  ) {}
+  verificar(c: CredencialSol): Promise<void> {
+    return this.permitidos.has(c.ruc) ? this.interno.verificar(c) : rechazarRuc();
+  }
+}
+
+/** `SolPortal` que solo deja pasar los RUC permitidos (seguro de desarrollo). */
+export class SolPortalLimitado implements SolPortal {
+  constructor(
+    private readonly interno: SolPortal,
+    private readonly permitidos: ReadonlySet<string>,
+  ) {}
+  listarMensajes(c: CredencialSol, o: Parameters<SolPortal["listarMensajes"]>[1]): ReturnType<SolPortal["listarMensajes"]> {
+    return this.permitidos.has(c.ruc) ? this.interno.listarMensajes(c, o) : rechazarRuc();
+  }
+  obtenerMensaje(
+    c: CredencialSol,
+    id: string,
+    o: Parameters<SolPortal["obtenerMensaje"]>[2],
+  ): ReturnType<SolPortal["obtenerMensaje"]> {
+    return this.permitidos.has(c.ruc) ? this.interno.obtenerMensaje(c, id, o) : rechazarRuc();
+  }
+  obtenerDeclaraciones621(
+    c: CredencialSol,
+    o: Parameters<SolPortal["obtenerDeclaraciones621"]>[1],
+  ): ReturnType<SolPortal["obtenerDeclaraciones621"]> {
+    return this.permitidos.has(c.ruc) ? this.interno.obtenerDeclaraciones621(c, o) : rechazarRuc();
+  }
+  async cerrarSesion(c: CredencialSol): Promise<void> {
+    await this.interno.cerrarSesion?.(c);
+  }
 }
 
 /**
- * Buzón SOL (spec 023, D-2); comparte `SOL_PORTAL` con `SolAuth`. Solo `mock`, con `SOL_MOCK_LATENCIA_MS` opcional
- * (entero de ms). Un valor inválido falla nombrando la variable y sin imprimir el valor.
+ * `SOL_PORTAL=mock` (007b, por defecto) o `playwright` (045: `PlaywrightSolAuth` sobre `pool`; sin `pool` crea uno propio, perezoso).
  */
-export function solPortalDesdeEntorno(env: Entorno): SolPortal {
-  soloMock(env, "SOL_PORTAL");
+export function solAuthDesdeEntorno(env: Entorno, pool?: PoolNavegador): SolAuth {
+  if (modoSol(env) === "mock") return new MockSolAuth();
+  const permitidos = rucsPermitidosSol(env);
+  try {
+    const real = new PlaywrightSolAuth(pool ?? crearPoolSol(env));
+    return permitidos === null ? real : new SolAuthLimitada(real, permitidos);
+  } catch (e) {
+    if (e instanceof ErrorConfiguracionSol)
+      throw new ConfiguracionAdaptadoresError("SOL_PORTAL: configuración del navegador inválida", "SOL_PORTAL");
+    throw e;
+  }
+}
+
+/** `SolEmitidos` (035) según `SOL_PORTAL`: `mock` o, con `playwright`, un puerto que rechaza `no_disponible` hasta su spec. */
+export function solEmitidosDesdeEntorno(env: Entorno): SolEmitidos {
+  return modoSol(env) === "mock" ? new MockSolEmitidos() : new SolEmitidosNoDisponible();
+}
+
+/** 046 (P-5): `SOL_PUERTA_BUZON` = fecha real `AAAA-MM-DD` (exacta, sin recortar) del acta de la prueba de la puerta en `resultados.md`. */
+function puertaBuzonAbierta(env: Entorno): boolean {
+  const v = env.SOL_PUERTA_BUZON;
+  const m = v === undefined ? null : /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  if (m === null) return false;
+  const [anio, mes, dia] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const f = new Date(Date.UTC(anio, mes - 1, dia));
+  return f.getUTCFullYear() === anio && f.getUTCMonth() === mes - 1 && f.getUTCDate() === dia;
+}
+
+/**
+ * Buzón SOL (spec 023, D-2); comparte `SOL_PORTAL` con `SolAuth`. `mock` (por omisión), con `SOL_MOCK_LATENCIA_MS` opcional (entero de
+ * ms; un valor inválido falla nombrando la variable y sin imprimir el valor), o `playwright` (046): `PlaywrightSolPortal` sobre el `pool`
+ * del proceso (sin `pool` crea uno propio, perezoso). Con `NODE_ENV=production` el buzón real exige la puerta `SOL_PUERTA_BUZON`
+ * (P-5; decisión del usuario: bloquea SOLO el buzón): sin ella (ausente o inválida) el portal es `SolPortalNoDisponible`, se avisa con
+ * un `warn` que nombra la variable (nunca su valor) y el arranque y `SolAuth` siguen. Fuera de producción no hace falta.
+ */
+export function solPortalDesdeEntorno(
+  env: Entorno,
+  pool?: PoolNavegador,
+  logger?: LoggerAdaptadores,
+): SolPortal {
+  if (modoSol(env) === "playwright") {
+    if (env.NODE_ENV === "production" && !puertaBuzonAbierta(env)) {
+      logger?.warn(
+        "SOL_PORTAL=playwright en producción sin SOL_PUERTA_BUZON válida (AAAA-MM-DD): el buzón SOL responde no_disponible",
+      );
+      return new SolPortalNoDisponible();
+    }
+    const permitidos = rucsPermitidosSol(env);
+    try {
+      const real = new PlaywrightSolPortal(pool ?? crearPoolSol(env));
+      return permitidos === null ? real : new SolPortalLimitado(real, permitidos);
+    } catch (e) {
+      if (e instanceof ErrorConfiguracionSol)
+        throw new ConfiguracionAdaptadoresError("SOL_PORTAL: configuración del navegador inválida", "SOL_PORTAL");
+      throw e;
+    }
+  }
   const cruda = env.SOL_MOCK_LATENCIA_MS?.trim();
   let latenciaMs: number | undefined;
   if (cruda !== undefined && cruda !== "") {
@@ -341,13 +520,15 @@ export function crearAdaptadores(
   logger: LoggerAdaptadores = new Logger("Adaptadores"),
   opciones?: OpcionesSireHttp,
 ): Adaptadores {
+  const pool = modoSol(env) === "playwright" ? crearPoolSol(env) : undefined;
   const adaptadores: Adaptadores = {
     sireAuth: sireAuthDesdeEntorno(env),
     sireApiClient: sireApiClientDesdeEntorno(env, opciones),
-    solAuth: solAuthDesdeEntorno(env),
-    solPortal: solPortalDesdeEntorno(env),
+    solAuth: solAuthDesdeEntorno(env, pool),
+    solPortal: solPortalDesdeEntorno(env, pool, logger),
     consultaRuc: consultaRucDesdeEntorno(env),
     xmlProvider: xmlProviderDesdeEntorno(env),
+    ...(pool === undefined ? {} : { pool }),
   };
   const sireEscritura = sireEscrituraDesdeEntorno(env);
   verificarEscrituraConLectura(env);

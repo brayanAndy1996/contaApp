@@ -259,6 +259,28 @@ describe("CA-8 · adjunto omitido: no hay archivo que dar", () => {
   );
 });
 
+describe("046 T14-2 · adjunto no descargable (SOL real): visible con nombre y tamaño, sin descarga", () => {
+  it("el detalle lo da con descargable: false y su tamaño declarado; la descarga es 409 no_descargable sin auditoría", async () => {
+    const c = await nuevo();
+    const m = await b.sembrarMensaje(E.tenantId, c.id, { contenido: "Con anexo en SOL.", declarados: 1 });
+    const adj = await b.sembrarAdjunto(E.tenantId, c.id, m.id, {
+      nombre: "anexo-sintetico.pdf",
+      omitido: "no_descargable",
+      tamanoDeclarado: 87_040,
+    });
+    const r = await bajar(contador, c.id, m.id, adj.id);
+    expect(r.status).toBe(409);
+    expect(r.json).toEqual({ codigo: "no_descargable" });
+    expect(await auditoriaDescarga(adj.id)).toHaveLength(0);
+    const d = await b.llamar(contador, "GET", `/clientes/${c.id}/buzon/mensajes/${m.id}`);
+    expect(d.status, d.text).toBe(200);
+    expect(d.body.mensaje.adjuntosDeclarados).toBe(1);
+    expect(d.body.adjuntos).toEqual([
+      { id: adj.id, nombre: "anexo-sintetico.pdf", mime: null, tamano: 87_040, omitido: "no_descargable", descargable: false },
+    ]);
+  });
+});
+
 describe("CA-9 · aislamiento: el mismo 404 para ajeno, no asignado, cruzado o inexistente", () => {
   it("el contador no asignado y el Dueño de otro estudio no reciben bytes: 404 igual que un adjunto inexistente", async () => {
     const F = await b.estudio();

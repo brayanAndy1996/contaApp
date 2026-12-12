@@ -725,11 +725,12 @@ export default tseslint.config(
             {
               group: [
                 ...paquete("sunat"),
+                ...paquete("sunat-sol"),
                 ...app("worker"),
                 ...app("frontend"),
               ],
               message:
-                "apps/backend no puede importar packages/sunat ni otras apps (03-arquitectura §2).",
+                "apps/backend no puede importar packages/sunat, packages/sunat-sol ni otras apps (03-arquitectura §2; spec 045).",
             },
             {
               group: [

@@ -95,6 +95,7 @@ export class TrabajosService
       consultaRuc: adaptadores.consultaRuc,
       solAuth: adaptadores.solAuth,
       solPortal: adaptadores.solPortal,
+      ...(adaptadores.pool === undefined ? {} : { pool: adaptadores.pool }),
       xmlProvider: adaptadores.xmlProvider,
       // 032: `undefined` con SIRE_ESCRITURA=off (por defecto).
       sireEscritura: adaptadores.sireEscritura,

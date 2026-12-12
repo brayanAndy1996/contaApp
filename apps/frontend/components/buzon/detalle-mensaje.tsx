@@ -256,7 +256,7 @@ export function DetalleMensaje({
           <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
             {adjuntos.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                {a.omitido === null ? (
+                {a.descargable ? (
                   <a
                     href={hrefAdjunto(clienteId, mensajeId, a.id)}
                     className={cn(enlaceTactil, "break-all")}
@@ -272,11 +272,11 @@ export function DetalleMensaje({
                 ) : (
                   <span className="break-all">{a.nombre}</span>
                 )}
-                {a.omitido === null ? (
+                {(a.descargable || (a.omitido === "no_descargable" && a.tamano > 0)) && (
                   <span className="text-tinta-suave">{formatoTamano(a.tamano)}</span>
-                ) : (
-                  <span className="text-tinta-suave">{M.omitido[a.omitido]}</span>
                 )}
+                {/* 046 T14-2: un no descargable (SOL real) se ve con su nombre y tamaño declarado, sin descarga: se abre en SOL. */}
+                {!a.descargable && a.omitido !== null && <span className="text-tinta-suave">{M.omitido[a.omitido]}</span>}
               </li>
             ))}
           </ul>

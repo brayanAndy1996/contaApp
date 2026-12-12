@@ -31,10 +31,10 @@ describe("SolPortal en el módulo de adaptadores (023)", () => {
     expect(solPortalDesdeEntorno({ SOL_PORTAL: "mock" })).toBeInstanceOf(MockSolPortal);
   });
 
-  it("SOL_PORTAL=playwright falla al arrancar, nombra la variable y no imprime el valor", () => {
+  it("SOL_PORTAL desconocido (chromium) falla al arrancar, nombra la variable y no imprime el valor (045 lo reemplaza: playwright ya es válido)", () => {
     for (const fabrica of [
-      () => solPortalDesdeEntorno({ SOL_PORTAL: "playwright" }),
-      () => crearAdaptadores({ SOL_PORTAL: "playwright" }, logger()),
+      () => solPortalDesdeEntorno({ SOL_PORTAL: "chromium" }),
+      () => crearAdaptadores({ SOL_PORTAL: "chromium" }, logger()),
     ]) {
       let error: unknown;
       try {
@@ -46,7 +46,7 @@ describe("SolPortal en el módulo de adaptadores (023)", () => {
       const e = error as ConfiguracionAdaptadoresError;
       expect(e.variable).toBe("SOL_PORTAL");
       expect(e.message).toContain("SOL_PORTAL");
-      expect(e.message).not.toContain("playwright");
+      expect(e.message).not.toContain("chromium");
     }
   });
 

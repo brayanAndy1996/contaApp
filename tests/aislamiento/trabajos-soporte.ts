@@ -38,6 +38,7 @@ export const MOTIVOS = [
   "acceso_retirado",
   "cancelado_usuario",
   "error_interno",
+  "marcado_por_sunat", // 046 T14-3 (solo job_registro; la importación de reglas no lo admite)
 ] as const;
 
 export type Estado = (typeof ESTADOS)[number];

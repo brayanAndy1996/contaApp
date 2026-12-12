@@ -205,7 +205,7 @@ export async function sembrarEstudio(
          values ($1, $2, $3, '10.00', $4, 1000, '0', 0, 1440, $5::jsonb, true)`,
         [
           planId,
-          `t4_${marca}`,
+          `t4_${tenantId.replaceAll("-", "")}`, // único por estudio: con 3 bytes de `marca` chocaban (23505 en CI)
           `Plan T4 ${marca}`,
           o.maxRucs ?? 100_000,
           JSON.stringify(o.features ?? {}),

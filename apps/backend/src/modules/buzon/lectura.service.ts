@@ -17,6 +17,7 @@ import { DB } from "../auth/inyeccion.js";
 import { contextoDe } from "../clientes/contexto.js";
 import { STORAGE } from "../storage/storage.module.js";
 import { exigirCliente, idDe, rutaDelCliente } from "./apoyo.js";
+import { BuzonError } from "./errores.js";
 import { aAtencionDetalle, aEventos } from "./mapeo.js";
 
 /** Un adjunto listo para entregar: nombre saneado, MIME de la fila y los bytes guardados (verificados contra su SHA-256). */
@@ -73,13 +74,16 @@ export class LecturaBuzonService {
         mime: a.mime,
         tamano: a.tamano ?? 0,
         omitido: a.omitido,
+        // 046 T14-2: solo se baja lo que ContApp guardó; un `no_descargable` se abre en SOL.
+        descargable: a.omitido === null && a.ruta !== null,
       }));
       return { mensaje: aFila(m), contenido, adjuntos, atencion: aAtencionDetalle(atencion), historial: aEventos(atencion) };
     });
   }
 
   /**
-   * Los bytes tal como se guardaron. 404 si el adjunto no es de este cliente y mensaje, fue omitido (no hay archivo) o su archivo no
+   * Los bytes tal como se guardaron. 409 `no_descargable` si ContApp no lo descarga (046 T14-2: se abre en SOL). 404 si el adjunto
+   * no es de este cliente y mensaje, fue omitido (no hay archivo) o su archivo no
    * está; un archivo cuyo SHA-256 no coincide con la fila es un 500 (`ArchivoAlteradoError`) y nunca se entrega. Audita cada descarga.
    */
   async descargar(
@@ -95,6 +99,8 @@ export class LecturaBuzonService {
     return this.db.withTenant(ctx, async (tx) => {
       await exigirCliente(tx, clienteId, alcance, false);
       const a = await leerAdjuntoBuzon(tx, clienteId, mensajeId, adjuntoId);
+      // 046 T14-2: ContApp nunca tuvo su archivo (SOL real solo da nombre y tamaño): 409 claro, sin storage ni auditoría.
+      if (a !== null && a.omitido === "no_descargable") throw new BuzonError("no_descargable");
       if (a === null || a.omitido !== null || a.ruta === null || a.sha256 === null) throw new AccesoError("no_encontrado");
       if (!rutaDelCliente(a.ruta, ctx.tenantId, clienteId)) throw new AccesoError("no_encontrado");
       let bytes: Uint8Array;

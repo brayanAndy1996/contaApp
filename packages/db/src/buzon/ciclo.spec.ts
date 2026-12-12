@@ -43,6 +43,9 @@ describe("tomarCiclo", () => {
           intervalo_min: 15,
           reserva_interactiva: "50",
           lote_estudio: 1000,
+          // 046 (T3, CA-10): la ventana sale de la misma fila que la configuración del ciclo (0102).
+          ventana_inicio_min: 0,
+          ventana_duracion_min: "360",
         },
       ],
     });
@@ -51,6 +54,7 @@ describe("tomarCiclo", () => {
       intervaloMin: 15,
       reservaInteractiva: 50,
       loteEstudio: 1000,
+      ventana: { inicioMin: 0, duracionMin: 360 },
     });
     expect(llamadas[0]!.texto).toMatch(
       /sistema\.buzon_ciclo_tomar\(\$1::text\)/,
@@ -60,6 +64,54 @@ describe("tomarCiclo", () => {
 
   it("sin fila (otro worker lo tiene o no toca aun) devuelve null", async () => {
     expect(await tomarCiclo(txFalso({ rows: [] }).tx, "proceso-1")).toBeNull();
+  });
+
+  // 046 (T3, CA-10): cambiar la ventana en la BD cambia el resultado del ciclo siguiente, sin reiniciar el worker.
+  it("046: cada ciclo trae la ventana vigente de la fila; no la recuerda entre llamadas", async () => {
+    const fila = (inicio: number, duracion: number) => ({
+      ahora: new Date("2026-11-17T08:00:00Z"),
+      intervalo_min: 15,
+      reserva_interactiva: 50,
+      lote_estudio: 1000,
+      ventana_inicio_min: inicio,
+      ventana_duracion_min: duracion,
+    });
+    const { tx } = txFalso(
+      { rows: [fila(0, 360)] },
+      { rows: [fila(120, 180)] },
+      { rows: [fila(0, 360)] },
+    );
+    expect((await tomarCiclo(tx, "p"))!.ventana).toEqual({
+      inicioMin: 0,
+      duracionMin: 360,
+    });
+    expect((await tomarCiclo(tx, "p"))!.ventana).toEqual({
+      inicioMin: 120,
+      duracionMin: 180,
+    });
+    expect((await tomarCiclo(tx, "p"))!.ventana).toEqual({
+      inicioMin: 0,
+      duracionMin: 360,
+    });
+  });
+
+  it("046: la ventana son enteros (la BD puede entregarlos como texto)", async () => {
+    const { tx } = txFalso({
+      rows: [
+        {
+          ahora: new Date("2026-11-17T08:00:00Z"),
+          intervalo_min: 15,
+          reserva_interactiva: 50,
+          lote_estudio: 1000,
+          ventana_inicio_min: "300",
+          ventana_duracion_min: "120",
+        },
+      ],
+    });
+    const v = (await tomarCiclo(tx, "p"))!.ventana!;
+    expect(v).toEqual({ inicioMin: 300, duracionMin: 120 });
+    expect(typeof v.inicioMin).toBe("number");
+    expect(typeof v.duracionMin).toBe("number");
   });
 });
 

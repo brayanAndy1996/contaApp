@@ -8,9 +8,12 @@ export type MotivoSunat =
   | "sunat_no_responde"
   | "credencial_invalida"
   | "datos_invalidos"
-  | "portal_cambio";
+  | "portal_cambio"
+  /** 046 (T14-3) · ALERTA del buzón SOL: SUNAT marcó leído un mensaje al abrirlo (la regla de leído falló). */
+  | "marcado_por_sunat";
 
-export type ClaseError = "transitorio" | "credencial" | "datos" | "portal";
+/** `marcado` (046 T14-3): la alerta `marcado_por_sunat`; como `portal`, no se reintenta, pero con su propio motivo. */
+export type ClaseError = "transitorio" | "credencial" | "datos" | "portal" | "marcado";
 
 /**
  * Base de los errores del adaptador SUNAT. El `message` es fijo por clase: la causa (error crudo,

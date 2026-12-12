@@ -1,5 +1,6 @@
 import { getTableName } from "drizzle-orm";
 import { getTableConfig, PgDialect } from "drizzle-orm/pg-core";
+import { MOTIVOS_TRABAJO } from "@contapp/shared";
 import { describe, expect, it } from "vitest";
 import { configSistema, jobRegistro } from "./trabajos";
 
@@ -68,6 +69,9 @@ describe("job_registro", () => {
     expect(k.job_registro_cola_valida).toContain("'notificaciones'");
     expect(k.job_registro_estado_valido).toContain("'cancelado'");
     expect(k.job_registro_motivo_valido).toContain("'credencial_invalida'");
+    // 047 (CA-7): el CHECK admite exactamente los motivos de @contapp/shared (incluido `credencial_ilegible`).
+    const enCheck = [...k.job_registro_motivo_valido!.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    expect(enCheck.sort()).toEqual([...MOTIVOS_TRABAJO].sort());
     expect(k.job_registro_ruc_11_digitos).toContain("[0-9]{11}");
     expect(k.job_registro_clave_dedupe_32).toContain("= 32");
     expect(k.job_registro_parametros_tamano).toContain("4096");

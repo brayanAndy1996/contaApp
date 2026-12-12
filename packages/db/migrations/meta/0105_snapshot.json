@@ -1,6 +1,6 @@
 {
-  "id": "ed27c519-41f0-4c7b-aa0d-28ed43ab82c0",
-  "prevId": "9bcd2e8a-57e4-465f-aa28-66678d51d204",
+  "id": "345dd951-0589-49c2-964b-d7145d3959c2",
+  "prevId": "b184f9f1-ef1f-4916-a5d6-a96f162d4fd8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -73,10 +73,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"asignacion\".\"tipo\" = 'responsable'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "asignacion_tenant_usuario_idx": {
           "name": "asignacion_tenant_usuario_idx",
@@ -95,53 +95,53 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "asignacion_cliente_fk": {
           "name": "asignacion_cliente_fk",
           "tableFrom": "asignacion",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "asignacion_membresia_fk": {
           "name": "asignacion_membresia_fk",
           "tableFrom": "asignacion",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "usuario_id"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "asignacion_tenant_cliente_usuario_unique": {
           "name": "asignacion_tenant_cliente_usuario_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "cliente_id",
             "usuario_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -262,44 +262,44 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"cliente\".\"archivado_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "cliente_tenant_id_tenant_id_fk": {
           "name": "cliente_tenant_id_tenant_id_fk",
           "tableFrom": "cliente",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "cliente_tenant_ruc_unique": {
           "name": "cliente_tenant_ruc_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "ruc"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "cliente_tenant_id_unique": {
           "name": "cliente_tenant_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -434,10 +434,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"invitacion\".\"aceptada_en\" IS NULL AND \"invitacion\".\"revocada_en\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "invitacion_tenant_rol_idx": {
           "name": "invitacion_tenant_rol_idx",
@@ -456,64 +456,64 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "invitacion_aceptada_por_usuario_id_fk": {
           "name": "invitacion_aceptada_por_usuario_id_fk",
           "tableFrom": "invitacion",
+          "tableTo": "usuario",
           "columnsFrom": [
             "aceptada_por"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "invitacion_invitado_por_fk": {
           "name": "invitacion_invitado_por_fk",
           "tableFrom": "invitacion",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "invitado_por"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "invitacion_rol_fk": {
           "name": "invitacion_rol_fk",
           "tableFrom": "invitacion",
+          "tableTo": "rol",
           "columnsFrom": [
             "tenant_id",
             "rol_id"
           ],
-          "tableTo": "rol",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "invitacion_token_hash_unique": {
           "name": "invitacion_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -616,63 +616,63 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "membresia_tenant_id_tenant_id_fk": {
           "name": "membresia_tenant_id_tenant_id_fk",
           "tableFrom": "membresia",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "membresia_usuario_id_usuario_id_fk": {
           "name": "membresia_usuario_id_usuario_id_fk",
           "tableFrom": "membresia",
+          "tableTo": "usuario",
           "columnsFrom": [
             "usuario_id"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "membresia_rol_fk": {
           "name": "membresia_rol_fk",
           "tableFrom": "membresia",
+          "tableTo": "rol",
           "columnsFrom": [
             "tenant_id",
             "rol_id"
           ],
-          "tableTo": "rol",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "membresia_tenant_usuario_unique": {
           "name": "membresia_tenant_usuario_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "usuario_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -718,8 +718,8 @@
           "primaryKey": false,
           "notNull": true,
           "generated": {
-            "type": "stored",
-            "as": "lower(regexp_replace(normalize(btrim(regexp_replace(regexp_replace(nombre, '[\\u0001-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u3164\\ufe00-\\ufe0f\\ufeff\\uffa0\\ufff0-\\ufffb\\u0600-\\u0605\\u06dd\\u070f\\u0890\\u0891\\u08e2\\U000110bd\\U000110cd\\U00013430-\\U0001343f\\U0001bca0-\\U0001bca3\\U0001d173-\\U0001d17a\\U000e0000-\\U000e0fff]', '', 'g'), '[ \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]+', ' ', 'g')), NFD), '[\\u0300-\\u036f]', '', 'g'))"
+            "as": "lower(regexp_replace(normalize(btrim(regexp_replace(regexp_replace(nombre, '[\\u0001-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u3164\\ufe00-\\ufe0f\\ufeff\\uffa0\\ufff0-\\ufffb\\u0600-\\u0605\\u06dd\\u070f\\u0890\\u0891\\u08e2\\U000110bd\\U000110cd\\U00013430-\\U0001343f\\U0001bca0-\\U0001bca3\\U0001d173-\\U0001d17a\\U000e0000-\\U000e0fff]', '', 'g'), '[ \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]+', ' ', 'g')), NFD), '[\\u0300-\\u036f]', '', 'g'))",
+            "type": "stored"
           }
         },
         "alcance": {
@@ -748,34 +748,34 @@
         "rol_tenant_id_tenant_id_fk": {
           "name": "rol_tenant_id_tenant_id_fk",
           "tableFrom": "rol",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "rol_tenant_nombre_clave_unique": {
           "name": "rol_tenant_nombre_clave_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "nombre_clave"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "rol_tenant_id_unique": {
           "name": "rol_tenant_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -841,26 +841,26 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "rol_permiso_rol_fk": {
           "name": "rol_permiso_rol_fk",
           "tableFrom": "rol_permiso",
+          "tableTo": "rol",
           "columnsFrom": [
             "tenant_id",
             "rol_id"
           ],
-          "tableTo": "rol",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -877,7 +877,7 @@
       "checkConstraints": {
         "rol_permiso_catalogo": {
           "name": "rol_permiso_catalogo",
-          "value": "\"rol_permiso\".\"permiso\" IN ('estudio.configurar', 'usuarios.ver', 'usuarios.gestionar', 'roles.gestionar', 'clientes.ver', 'clientes.crear', 'clientes.editar', 'clientes.archivar', 'clientes.asignar', 'credenciales.editar', 'sire.descargar', 'sire.clasificar', 'sire.aprobar_generar', 'sire.enviar', 'ajustes.crear', 'ajustes.generar', 'buzon.ver', 'buzon.marcar_leido', 'buzon.atender', 'reglas.ver', 'reglas.gestionar', 'prorrata.ver', 'prorrata.gestionar', 'auditoria.ver')"
+          "value": "\"rol_permiso\".\"permiso\" IN ('estudio.configurar', 'usuarios.ver', 'usuarios.gestionar', 'roles.gestionar', 'clientes.ver', 'clientes.crear', 'clientes.editar', 'clientes.archivar', 'clientes.asignar', 'credenciales.editar', 'sire.descargar', 'sire.clasificar', 'sire.aprobar_generar', 'ajustes.crear', 'ajustes.generar', 'buzon.ver', 'buzon.marcar_leido', 'buzon.atender', 'reglas.ver', 'reglas.gestionar', 'prorrata.ver', 'prorrata.gestionar', 'auditoria.ver')"
         }
       },
       "isRLSEnabled": false
@@ -918,13 +918,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "escritura_sire": {
-          "name": "escritura_sire",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {},
@@ -984,10 +977,10 @@
       "uniqueConstraints": {
         "usuario_email_unique": {
           "name": "usuario_email_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "email"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1062,8 +1055,8 @@
             },
             {
               "expression": "auditoria_ms(\"created_at\") DESC NULLS LAST",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             },
             {
@@ -1074,9 +1067,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "auditoria_descifrado_cliente_idx": {
           "name": "auditoria_descifrado_cliente_idx",
@@ -1095,8 +1088,8 @@
             },
             {
               "expression": "auditoria_ms(\"created_at\") DESC NULLS LAST",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             },
             {
@@ -1107,24 +1100,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "auditoria_descifrado_tenant_id_tenant_id_fk": {
           "name": "auditoria_descifrado_tenant_id_tenant_id_fk",
           "tableFrom": "auditoria_descifrado",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1252,42 +1245,42 @@
         "credencial_tenant_id_tenant_id_fk": {
           "name": "credencial_tenant_id_tenant_id_fk",
           "tableFrom": "credencial",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "credencial_cliente_fk": {
           "name": "credencial_cliente_fk",
           "tableFrom": "credencial",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "credencial_tenant_cliente_tipo_unique": {
           "name": "credencial_tenant_cliente_tipo_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "cliente_id",
             "tipo"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1570,10 +1563,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"job_registro\".\"estado\" IN ('en_cola', 'ejecutando') AND (\"job_registro\".\"tipo\" <> 'compras.reevaluar' OR (\"job_registro\".\"estado\" = 'en_cola' AND \"job_registro\".\"intentos\" = 0))",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "job_registro_despacho_idx": {
           "name": "job_registro_despacho_idx",
@@ -1610,9 +1603,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "job_registro_cliente_idx": {
           "name": "job_registro_cliente_idx",
@@ -1637,54 +1630,54 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "job_registro_tenant_id_tenant_id_fk": {
           "name": "job_registro_tenant_id_tenant_id_fk",
           "tableFrom": "job_registro",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "job_registro_cliente_fk": {
           "name": "job_registro_cliente_fk",
           "tableFrom": "job_registro",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "job_registro_creado_por_fk": {
           "name": "job_registro_creado_por_fk",
           "tableFrom": "job_registro",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "creado_por"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1713,7 +1706,7 @@
         },
         "job_registro_motivo_valido": {
           "name": "job_registro_motivo_valido",
-          "value": "\"job_registro\".\"motivo\" IS NULL OR \"job_registro\".\"motivo\" IN ('sunat_no_responde', 'credencial_invalida', 'datos_invalidos', 'portal_cambio', 'interrumpido', 'acceso_retirado', 'cancelado_usuario', 'error_interno')"
+          "value": "\"job_registro\".\"motivo\" IS NULL OR \"job_registro\".\"motivo\" IN ('sunat_no_responde', 'credencial_invalida', 'datos_invalidos', 'portal_cambio', 'interrumpido', 'acceso_retirado', 'cancelado_usuario', 'error_interno', 'marcado_por_sunat', 'credencial_ilegible')"
         },
         "job_registro_ruc_11_digitos": {
           "name": "job_registro_ruc_11_digitos",
@@ -1769,15 +1762,15 @@
         "admin_plataforma_usuario_id_usuario_id_fk": {
           "name": "admin_plataforma_usuario_id_usuario_id_fk",
           "tableFrom": "admin_plataforma",
+          "tableTo": "usuario",
           "columnsFrom": [
             "usuario_id"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1888,10 +1881,10 @@
       "uniqueConstraints": {
         "plan_codigo_unique": {
           "name": "plan_codigo_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "codigo"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1994,38 +1987,38 @@
         "suscripcion_tenant_id_tenant_id_fk": {
           "name": "suscripcion_tenant_id_tenant_id_fk",
           "tableFrom": "suscripcion",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "suscripcion_plan_id_plan_id_fk": {
           "name": "suscripcion_plan_id_plan_id_fk",
           "tableFrom": "suscripcion",
+          "tableTo": "plan",
           "columnsFrom": [
             "plan_id"
           ],
-          "tableTo": "plan",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "suscripcion_tenant_unique": {
           "name": "suscripcion_tenant_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2167,65 +2160,65 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "propuesta_tenant_id_tenant_id_fk": {
           "name": "propuesta_tenant_id_tenant_id_fk",
           "tableFrom": "propuesta",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "propuesta_cliente_fk": {
           "name": "propuesta_cliente_fk",
           "tableFrom": "propuesta",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "propuesta_usuario_fk": {
           "name": "propuesta_usuario_fk",
           "tableFrom": "propuesta",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "usuario_id"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "propuesta_tenant_id_unique": {
           "name": "propuesta_tenant_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2348,39 +2341,39 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "propuesta_diferencia_tenant_id_tenant_id_fk": {
           "name": "propuesta_diferencia_tenant_id_tenant_id_fk",
           "tableFrom": "propuesta_diferencia",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "propuesta_diferencia_propuesta_fk": {
           "name": "propuesta_diferencia_propuesta_fk",
           "tableFrom": "propuesta_diferencia",
+          "tableTo": "propuesta",
           "columnsFrom": [
             "tenant_id",
             "propuesta_id"
           ],
-          "tableTo": "propuesta",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2638,9 +2631,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "venta_tenant_id_unique": {
           "name": "venta_tenant_id_unique",
@@ -2659,82 +2652,82 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "venta_tenant_id_tenant_id_fk": {
           "name": "venta_tenant_id_tenant_id_fk",
           "tableFrom": "venta",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_cliente_fk": {
           "name": "venta_cliente_fk",
           "tableFrom": "venta",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_propuesta_fk": {
           "name": "venta_propuesta_fk",
           "tableFrom": "venta",
+          "tableTo": "propuesta",
           "columnsFrom": [
             "tenant_id",
             "propuesta_id"
           ],
-          "tableTo": "propuesta",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_creada_por_fk": {
           "name": "venta_creada_por_fk",
           "tableFrom": "venta",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "creada_por"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "venta_cliente_periodo_clave_unique": {
           "name": "venta_cliente_periodo_clave_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "cliente_id",
             "periodo",
             "clave"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2858,50 +2851,50 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "venta_cruce_tenant_id_tenant_id_fk": {
           "name": "venta_cruce_tenant_id_tenant_id_fk",
           "tableFrom": "venta_cruce",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_cruce_cliente_fk": {
           "name": "venta_cruce_cliente_fk",
           "tableFrom": "venta_cruce",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "venta_cruce_tenant_id_unique": {
           "name": "venta_cruce_tenant_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -3080,39 +3073,39 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "venta_cruce_emitido_tenant_id_tenant_id_fk": {
           "name": "venta_cruce_emitido_tenant_id_tenant_id_fk",
           "tableFrom": "venta_cruce_emitido",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_cruce_emitido_cruce_fk": {
           "name": "venta_cruce_emitido_cruce_fk",
           "tableFrom": "venta_cruce_emitido",
+          "tableTo": "venta_cruce",
           "columnsFrom": [
             "tenant_id",
             "cruce_id"
           ],
-          "tableTo": "venta_cruce",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3220,10 +3213,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"venta_exclusion\".\"restaurada_en\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "venta_exclusion_cliente_periodo_idx": {
           "name": "venta_exclusion_cliente_periodo_idx",
@@ -3242,84 +3235,84 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "venta_exclusion_tenant_id_tenant_id_fk": {
           "name": "venta_exclusion_tenant_id_tenant_id_fk",
           "tableFrom": "venta_exclusion",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_exclusion_cliente_fk": {
           "name": "venta_exclusion_cliente_fk",
           "tableFrom": "venta_exclusion",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_exclusion_venta_fk": {
           "name": "venta_exclusion_venta_fk",
           "tableFrom": "venta_exclusion",
+          "tableTo": "venta",
           "columnsFrom": [
             "tenant_id",
             "venta_id"
           ],
-          "tableTo": "venta",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_exclusion_excluida_por_fk": {
           "name": "venta_exclusion_excluida_por_fk",
           "tableFrom": "venta_exclusion",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "excluida_por"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_exclusion_restaurada_por_fk": {
           "name": "venta_exclusion_restaurada_por_fk",
           "tableFrom": "venta_exclusion",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "restaurada_por"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3388,45 +3381,45 @@
         "venta_periodo_tenant_id_tenant_id_fk": {
           "name": "venta_periodo_tenant_id_tenant_id_fk",
           "tableFrom": "venta_periodo",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_periodo_cliente_fk": {
           "name": "venta_periodo_cliente_fk",
           "tableFrom": "venta_periodo",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_periodo_marcado_por_fk": {
           "name": "venta_periodo_marcado_por_fk",
           "tableFrom": "venta_periodo",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "marcado_por"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3448,7 +3441,7 @@
         },
         "venta_periodo_estado_valido": {
           "name": "venta_periodo_estado_valido",
-          "value": "\"venta_periodo\".\"estado\" IN ('abierto', 'revisado', 'generado', 'enviado')"
+          "value": "\"venta_periodo\".\"estado\" IN ('abierto', 'revisado', 'generado')"
         }
       },
       "isRLSEnabled": false
@@ -3587,70 +3580,70 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"venta_salto_justificado\".\"revertido_en\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "venta_salto_justificado_tenant_id_tenant_id_fk": {
           "name": "venta_salto_justificado_tenant_id_tenant_id_fk",
           "tableFrom": "venta_salto_justificado",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_salto_justificado_cliente_fk": {
           "name": "venta_salto_justificado_cliente_fk",
           "tableFrom": "venta_salto_justificado",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_salto_justificado_usuario_fk": {
           "name": "venta_salto_justificado_usuario_fk",
           "tableFrom": "venta_salto_justificado",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "usuario_id"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_salto_justificado_revertido_por_fk": {
           "name": "venta_salto_justificado_revertido_por_fk",
           "tableFrom": "venta_salto_justificado",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "revertido_por"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3828,10 +3821,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"compra\".\"descartada_en\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "compra_lectura_idx": {
           "name": "compra_lectura_idx",
@@ -3862,65 +3855,65 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "compra_tenant_id_tenant_id_fk": {
           "name": "compra_tenant_id_tenant_id_fk",
           "tableFrom": "compra",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "compra_cliente_fk": {
           "name": "compra_cliente_fk",
           "tableFrom": "compra",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "compra_propuesta_fk": {
           "name": "compra_propuesta_fk",
           "tableFrom": "compra",
+          "tableTo": "propuesta",
           "columnsFrom": [
             "tenant_id",
             "propuesta_id"
           ],
-          "tableTo": "propuesta",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "compra_tenant_id_unique": {
           "name": "compra_tenant_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -4011,60 +4004,60 @@
         "compra_evaluacion_tenant_id_tenant_id_fk": {
           "name": "compra_evaluacion_tenant_id_tenant_id_fk",
           "tableFrom": "compra_evaluacion",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "compra_evaluacion_version_fk": {
           "name": "compra_evaluacion_version_fk",
           "tableFrom": "compra_evaluacion",
+          "tableTo": "compra_version",
           "columnsFrom": [
             "tenant_id",
             "compra_id",
             "version_n"
           ],
-          "tableTo": "compra_version",
           "columnsTo": [
             "tenant_id",
             "compra_id",
             "n"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "compra_evaluacion_documento_xml_fk": {
           "name": "compra_evaluacion_documento_xml_fk",
           "tableFrom": "compra_evaluacion",
+          "tableTo": "documento_xml",
           "columnsFrom": [
             "tenant_id",
             "documento_xml_id"
           ],
-          "tableTo": "documento_xml",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "compra_evaluacion_version_n_unique": {
           "name": "compra_evaluacion_version_n_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "compra_id",
             "version_n",
             "n"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -4149,63 +4142,63 @@
         "compra_hallazgo_tenant_id_tenant_id_fk": {
           "name": "compra_hallazgo_tenant_id_tenant_id_fk",
           "tableFrom": "compra_hallazgo",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "compra_hallazgo_compra_fk": {
           "name": "compra_hallazgo_compra_fk",
           "tableFrom": "compra_hallazgo",
+          "tableTo": "compra",
           "columnsFrom": [
             "tenant_id",
             "compra_id"
           ],
-          "tableTo": "compra",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "compra_hallazgo_evaluacion_fk": {
           "name": "compra_hallazgo_evaluacion_fk",
           "tableFrom": "compra_hallazgo",
+          "tableTo": "compra_evaluacion",
           "columnsFrom": [
             "tenant_id",
             "compra_id",
             "version_n",
             "evaluacion_n"
           ],
-          "tableTo": "compra_evaluacion",
           "columnsTo": [
             "tenant_id",
             "compra_id",
             "version_n",
             "n"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "compra_hallazgo_evaluacion_regla_unique": {
           "name": "compra_hallazgo_evaluacion_regla_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "compra_id",
             "version_n",
             "evaluacion_n",
             "regla"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -4325,65 +4318,65 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "compra_operacion_tenant_id_tenant_id_fk": {
           "name": "compra_operacion_tenant_id_tenant_id_fk",
           "tableFrom": "compra_operacion",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "compra_operacion_cliente_fk": {
           "name": "compra_operacion_cliente_fk",
           "tableFrom": "compra_operacion",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "compra_operacion_usuario_fk": {
           "name": "compra_operacion_usuario_fk",
           "tableFrom": "compra_operacion",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "usuario_id"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "compra_operacion_tenant_id_unique": {
           "name": "compra_operacion_tenant_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -4446,45 +4439,45 @@
         "compra_periodo_tenant_id_tenant_id_fk": {
           "name": "compra_periodo_tenant_id_tenant_id_fk",
           "tableFrom": "compra_periodo",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "compra_periodo_cliente_fk": {
           "name": "compra_periodo_cliente_fk",
           "tableFrom": "compra_periodo",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "compra_periodo_marcado_por_fk": {
           "name": "compra_periodo_marcado_por_fk",
           "tableFrom": "compra_periodo",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "marcado_por"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -4506,7 +4499,7 @@
         },
         "compra_periodo_estado_valido": {
           "name": "compra_periodo_estado_valido",
-          "value": "\"compra_periodo\".\"estado\" IN ('abierto', 'revisado', 'generado', 'enviado')"
+          "value": "\"compra_periodo\".\"estado\" IN ('abierto', 'revisado', 'generado')"
         }
       },
       "isRLSEnabled": false
@@ -4719,82 +4712,82 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"compra_version\".\"operacion_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "compra_version_tenant_id_tenant_id_fk": {
           "name": "compra_version_tenant_id_tenant_id_fk",
           "tableFrom": "compra_version",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "compra_version_compra_fk": {
           "name": "compra_version_compra_fk",
           "tableFrom": "compra_version",
+          "tableTo": "compra",
           "columnsFrom": [
             "tenant_id",
             "compra_id"
           ],
-          "tableTo": "compra",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "compra_version_operacion_fk": {
           "name": "compra_version_operacion_fk",
           "tableFrom": "compra_version",
+          "tableTo": "compra_operacion",
           "columnsFrom": [
             "tenant_id",
             "operacion_id"
           ],
-          "tableTo": "compra_operacion",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "compra_version_usuario_fk": {
           "name": "compra_version_usuario_fk",
           "tableFrom": "compra_version",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "usuario_id"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "compra_version_compra_n_unique": {
           "name": "compra_version_compra_n_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "compra_id",
             "n"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -4917,59 +4910,60 @@
         "documento_xml_tenant_id_tenant_id_fk": {
           "name": "documento_xml_tenant_id_tenant_id_fk",
           "tableFrom": "documento_xml",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "documento_xml_cliente_fk": {
           "name": "documento_xml_cliente_fk",
           "tableFrom": "documento_xml",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "documento_xml_subido_por_fk": {
           "name": "documento_xml_subido_por_fk",
           "tableFrom": "documento_xml",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "subido_por"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "documento_xml_tenant_id_unique": {
           "name": "documento_xml_tenant_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "documento_xml_comprobante_n_unique": {
           "name": "documento_xml_comprobante_n_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "cliente_id",
@@ -4978,8 +4972,7 @@
             "serie",
             "numero",
             "n"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -5082,30 +5075,30 @@
         "documento_xml_obtencion_tenant_id_tenant_id_fk": {
           "name": "documento_xml_obtencion_tenant_id_tenant_id_fk",
           "tableFrom": "documento_xml_obtencion",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "documento_xml_obtencion_cliente_fk": {
           "name": "documento_xml_obtencion_cliente_fk",
           "tableFrom": "documento_xml_obtencion",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -5320,67 +5313,67 @@
         "archivo_generado_tenant_id_tenant_id_fk": {
           "name": "archivo_generado_tenant_id_tenant_id_fk",
           "tableFrom": "archivo_generado",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "archivo_generado_cliente_fk": {
           "name": "archivo_generado_cliente_fk",
           "tableFrom": "archivo_generado",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "archivo_generado_generado_por_fk": {
           "name": "archivo_generado_generado_por_fk",
           "tableFrom": "archivo_generado",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "generado_por"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "archivo_generado_version_unique": {
           "name": "archivo_generado_version_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "cliente_id",
             "periodo",
             "libro",
             "version"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "archivo_generado_trabajo_unique": {
           "name": "archivo_generado_trabajo_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "trabajo_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -5539,9 +5532,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "auditoria_cliente_idx": {
           "name": "auditoria_cliente_idx",
@@ -5572,9 +5565,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "auditoria_usuario_idx": {
           "name": "auditoria_usuario_idx",
@@ -5605,9 +5598,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "auditoria_accion_idx": {
           "name": "auditoria_accion_idx",
@@ -5638,24 +5631,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "auditoria_tenant_id_tenant_id_fk": {
           "name": "auditoria_tenant_id_tenant_id_fk",
           "tableFrom": "auditoria",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5668,7 +5661,7 @@
         },
         "auditoria_accion_valida": {
           "name": "auditoria_accion_valida",
-          "value": "\"auditoria\".\"accion\" IN ('sesion.ingreso', 'invitacion.creada', 'invitacion.revocada', 'invitacion.modificada', 'miembro.alta', 'miembro.rol_cambiado', 'miembro.desactivado', 'miembro.reactivado', 'miembro.eliminado', 'asignacion.agregada', 'asignacion.quitada', 'asignacion.tipo_cambiado', 'cliente.creado', 'cliente.editado', 'cliente.archivado', 'cliente.reactivado', 'cliente.eliminado', 'credencial.guardada', 'credencial.verificada', 'credencial.invalidada', 'credencial.descifrada', 'propuesta.cargada', 'compra.operacion', 'venta.agregada', 'venta.excluida', 'venta.restaurada', 'venta.salto_justificado', 'xml.subido', 'periodo.estado_cambiado', 'archivo.generado', 'sunat.envio', 'regla.creada', 'regla.editada', 'regla.activada', 'regla.desactivada', 'regla.eliminada', 'estudio.regla_motor', 'estudio.aporte_catalogo', 'compra.historial', 'buzon.captura_solicitada', 'buzon.apertura_solicitada', 'buzon.contenido_visto', 'buzon.adjunto_descargado', 'buzon.contenido_obtenido', 'buzon.atendido', 'buzon.atencion_deshecha', 'regla.historial_importado', 'regla.candidata_descartada', 'prorrata.declaraciones_obtenidas', 'prorrata.mes_manual_guardado', 'prorrata.mes_manual_eliminado', 'prorrata.usada_guardada', 'gnd.palabra_agregada', 'gnd.palabra_desactivada', 'gnd.palabra_reactivada', 'gnd.palabra_aprendida', 'gnd.global_desactivada', 'gnd.global_reactivada', 'gnd.umbral_cambiado', 'gnd.categorias_cliente', 'correo.preferencia_cambiada', 'rol.creado', 'rol.editado', 'rol.eliminado', 'ventas.cruce_solicitado', 'ventas.cruce_ejecutado', 'plataforma.suscripcion_asignada', 'plataforma.plan_editado', 'cliente.eliminacion_solicitada', 'cliente.eliminacion_cancelada', 'compras.propuesta_importada', 'venta.datos_sunat_editados', 'envio.preparado', 'envio.confirmado', 'envio.ticket_recibido', 'envio.finalizado', 'envio.incierto', 'envio.verificado', 'envio.propuesta_aceptada', 'envio.preliminar_registrado', 'plataforma.escritura_cambiada')"
+          "value": "\"auditoria\".\"accion\" IN ('sesion.ingreso', 'invitacion.creada', 'invitacion.revocada', 'invitacion.modificada', 'miembro.alta', 'miembro.rol_cambiado', 'miembro.desactivado', 'miembro.reactivado', 'miembro.eliminado', 'asignacion.agregada', 'asignacion.quitada', 'asignacion.tipo_cambiado', 'cliente.creado', 'cliente.editado', 'cliente.archivado', 'cliente.reactivado', 'cliente.eliminado', 'credencial.guardada', 'credencial.verificada', 'credencial.invalidada', 'credencial.descifrada', 'propuesta.cargada', 'compra.operacion', 'venta.agregada', 'venta.excluida', 'venta.restaurada', 'venta.salto_justificado', 'xml.subido', 'periodo.estado_cambiado', 'archivo.generado', 'sunat.envio', 'regla.creada', 'regla.editada', 'regla.activada', 'regla.desactivada', 'regla.eliminada', 'estudio.regla_motor', 'estudio.aporte_catalogo', 'compra.historial', 'buzon.captura_solicitada', 'buzon.apertura_solicitada', 'buzon.contenido_visto', 'buzon.adjunto_descargado', 'buzon.contenido_obtenido', 'buzon.atendido', 'buzon.atencion_deshecha', 'regla.historial_importado', 'regla.candidata_descartada', 'prorrata.declaraciones_obtenidas', 'prorrata.mes_manual_guardado', 'prorrata.mes_manual_eliminado', 'prorrata.usada_guardada', 'gnd.palabra_agregada', 'gnd.palabra_desactivada', 'gnd.palabra_reactivada', 'gnd.palabra_aprendida', 'gnd.global_desactivada', 'gnd.global_reactivada', 'gnd.umbral_cambiado', 'gnd.categorias_cliente', 'correo.preferencia_cambiada', 'rol.creado', 'rol.editado', 'rol.eliminado', 'ventas.cruce_solicitado', 'ventas.cruce_ejecutado', 'plataforma.suscripcion_asignada', 'plataforma.plan_editado', 'cliente.eliminacion_solicitada', 'cliente.eliminacion_cancelada', 'compras.propuesta_importada', 'venta.datos_sunat_editados')"
         },
         "auditoria_entidad_formato": {
           "name": "auditoria_entidad_formato",
@@ -5784,9 +5777,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "notificacion_purga_idx": {
           "name": "notificacion_purga_idx",
@@ -5805,51 +5798,51 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "notificacion_tenant_id_tenant_id_fk": {
           "name": "notificacion_tenant_id_tenant_id_fk",
           "tableFrom": "notificacion",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "notificacion_dedupe_unique": {
           "name": "notificacion_dedupe_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "usuario_id",
             "clave_dedupe"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "notificacion_tenant_id_unique": {
           "name": "notificacion_tenant_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
       "checkConstraints": {
         "notificacion_tipo_valido": {
           "name": "notificacion_tipo_valido",
-          "value": "\"notificacion\".\"tipo\" IN ('credencial_invalida', 'trabajo_terminado', 'plan_limite', 'buzon_critico', 'cliente_eliminacion', 'envio_finalizado')"
+          "value": "\"notificacion\".\"tipo\" IN ('credencial_invalida', 'trabajo_terminado', 'plan_limite', 'buzon_critico', 'cliente_eliminacion')"
         },
         "notificacion_params_objeto": {
           "name": "notificacion_params_objeto",
@@ -5908,15 +5901,15 @@
         "plan_aviso_tenant_id_tenant_id_fk": {
           "name": "plan_aviso_tenant_id_tenant_id_fk",
           "tableFrom": "plan_aviso",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -5990,15 +5983,15 @@
         "estudio_regla_motor_tenant_id_tenant_id_fk": {
           "name": "estudio_regla_motor_tenant_id_tenant_id_fk",
           "tableFrom": "estudio_regla_motor",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -6044,15 +6037,15 @@
         "estudio_reglas_config_tenant_id_tenant_id_fk": {
           "name": "estudio_reglas_config_tenant_id_tenant_id_fk",
           "tableFrom": "estudio_reglas_config",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6116,54 +6109,54 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "regla_aceptacion_tenant_id_tenant_id_fk": {
           "name": "regla_aceptacion_tenant_id_tenant_id_fk",
           "tableFrom": "regla_aceptacion",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "regla_aceptacion_aplicacion_fk": {
           "name": "regla_aceptacion_aplicacion_fk",
           "tableFrom": "regla_aceptacion",
+          "tableTo": "regla_aplicacion",
           "columnsFrom": [
             "tenant_id",
             "regla_aplicacion_id"
           ],
-          "tableTo": "regla_aplicacion",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "regla_aceptacion_regla_fk": {
           "name": "regla_aceptacion_regla_fk",
           "tableFrom": "regla_aceptacion",
+          "tableTo": "regla_aprendida",
           "columnsFrom": [
             "tenant_id",
             "regla_id"
           ],
-          "tableTo": "regla_aprendida",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6240,76 +6233,76 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "regla_aplicacion_tenant_id_tenant_id_fk": {
           "name": "regla_aplicacion_tenant_id_tenant_id_fk",
           "tableFrom": "regla_aplicacion",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "regla_aplicacion_regla_fk": {
           "name": "regla_aplicacion_regla_fk",
           "tableFrom": "regla_aplicacion",
+          "tableTo": "regla_aprendida",
           "columnsFrom": [
             "tenant_id",
             "regla_id"
           ],
-          "tableTo": "regla_aprendida",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "regla_aplicacion_version_fk": {
           "name": "regla_aplicacion_version_fk",
           "tableFrom": "regla_aplicacion",
+          "tableTo": "compra_version",
           "columnsFrom": [
             "tenant_id",
             "compra_id",
             "version_n"
           ],
-          "tableTo": "compra_version",
           "columnsTo": [
             "tenant_id",
             "compra_id",
             "n"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "regla_aplicacion_tenant_id_unique": {
           "name": "regla_aplicacion_tenant_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "regla_aplicacion_version_unique": {
           "name": "regla_aplicacion_version_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "compra_id",
             "version_n"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -6463,51 +6456,51 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"regla_aprendida\".\"eliminada_en\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "regla_aprendida_tenant_id_tenant_id_fk": {
           "name": "regla_aprendida_tenant_id_tenant_id_fk",
           "tableFrom": "regla_aprendida",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "regla_aprendida_cliente_fk": {
           "name": "regla_aprendida_cliente_fk",
           "tableFrom": "regla_aprendida",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "regla_aprendida_tenant_id_unique": {
           "name": "regla_aprendida_tenant_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -6701,82 +6694,82 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "regla_candidata_tenant_id_tenant_id_fk": {
           "name": "regla_candidata_tenant_id_tenant_id_fk",
           "tableFrom": "regla_candidata",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "regla_candidata_resuelta_por_usuario_id_fk": {
           "name": "regla_candidata_resuelta_por_usuario_id_fk",
           "tableFrom": "regla_candidata",
+          "tableTo": "usuario",
           "columnsFrom": [
             "resuelta_por"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "regla_candidata_importacion_fk": {
           "name": "regla_candidata_importacion_fk",
           "tableFrom": "regla_candidata",
+          "tableTo": "regla_importacion",
           "columnsFrom": [
             "tenant_id",
             "cliente_id",
             "importacion_id"
           ],
-          "tableTo": "regla_importacion",
           "columnsTo": [
             "tenant_id",
             "cliente_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "regla_candidata_regla_fk": {
           "name": "regla_candidata_regla_fk",
           "tableFrom": "regla_candidata",
+          "tableTo": "regla_aprendida",
           "columnsFrom": [
             "tenant_id",
             "regla_id"
           ],
-          "tableTo": "regla_aprendida",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "regla_candidata_documento_unique": {
           "name": "regla_candidata_documento_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "importacion_id",
             "doc_tipo",
             "doc_numero"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -6886,54 +6879,54 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "regla_confirmacion_tenant_id_tenant_id_fk": {
           "name": "regla_confirmacion_tenant_id_tenant_id_fk",
           "tableFrom": "regla_confirmacion",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "regla_confirmacion_regla_fk": {
           "name": "regla_confirmacion_regla_fk",
           "tableFrom": "regla_confirmacion",
+          "tableTo": "regla_aprendida",
           "columnsFrom": [
             "tenant_id",
             "regla_id"
           ],
-          "tableTo": "regla_aprendida",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "regla_confirmacion_cliente_fk": {
           "name": "regla_confirmacion_cliente_fk",
           "tableFrom": "regla_confirmacion",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -7072,10 +7065,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"regla_importacion\".\"estado\" = 'en_curso'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "regla_importacion_cliente_idx": {
           "name": "regla_importacion_cliente_idx",
@@ -7100,64 +7093,64 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "regla_importacion_tenant_id_tenant_id_fk": {
           "name": "regla_importacion_tenant_id_tenant_id_fk",
           "tableFrom": "regla_importacion",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "regla_importacion_solicitada_por_usuario_id_fk": {
           "name": "regla_importacion_solicitada_por_usuario_id_fk",
           "tableFrom": "regla_importacion",
+          "tableTo": "usuario",
           "columnsFrom": [
             "solicitada_por"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "regla_importacion_cliente_fk": {
           "name": "regla_importacion_cliente_fk",
           "tableFrom": "regla_importacion",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "regla_importacion_cliente_id_unique": {
           "name": "regla_importacion_cliente_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "cliente_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -7270,59 +7263,59 @@
         "buzon_adjunto_tenant_id_tenant_id_fk": {
           "name": "buzon_adjunto_tenant_id_tenant_id_fk",
           "tableFrom": "buzon_adjunto",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "buzon_adjunto_mensaje_fk": {
           "name": "buzon_adjunto_mensaje_fk",
           "tableFrom": "buzon_adjunto",
+          "tableTo": "buzon_mensaje",
           "columnsFrom": [
             "tenant_id",
             "cliente_id",
             "mensaje_id"
           ],
-          "tableTo": "buzon_mensaje",
           "columnsTo": [
             "tenant_id",
             "cliente_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "buzon_adjunto_cliente_fk": {
           "name": "buzon_adjunto_cliente_fk",
           "tableFrom": "buzon_adjunto",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "buzon_adjunto_id_sunat_unique": {
           "name": "buzon_adjunto_id_sunat_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "mensaje_id",
             "id_sunat"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -7341,11 +7334,11 @@
         },
         "buzon_adjunto_omitido_valido": {
           "name": "buzon_adjunto_omitido_valido",
-          "value": "\"buzon_adjunto\".\"omitido\" IN ('mime', 'tamano', 'tope_mensaje')"
+          "value": "\"buzon_adjunto\".\"omitido\" IN ('mime', 'tamano', 'tope_mensaje', 'no_descargable')"
         },
         "buzon_adjunto_guardado_u_omitido": {
           "name": "buzon_adjunto_guardado_u_omitido",
-          "value": "(\"buzon_adjunto\".\"omitido\" IS NULL AND \"buzon_adjunto\".\"ruta\" IS NOT NULL AND \"buzon_adjunto\".\"mime\" IS NOT NULL AND \"buzon_adjunto\".\"tamano\" IS NOT NULL AND \"buzon_adjunto\".\"sha256\" IS NOT NULL) OR (\"buzon_adjunto\".\"omitido\" IS NOT NULL AND \"buzon_adjunto\".\"ruta\" IS NULL AND \"buzon_adjunto\".\"mime\" IS NULL AND \"buzon_adjunto\".\"tamano\" IS NULL AND \"buzon_adjunto\".\"sha256\" IS NULL)"
+          "value": "(\"buzon_adjunto\".\"omitido\" IS NULL AND \"buzon_adjunto\".\"ruta\" IS NOT NULL AND \"buzon_adjunto\".\"mime\" IS NOT NULL AND \"buzon_adjunto\".\"tamano\" IS NOT NULL AND \"buzon_adjunto\".\"sha256\" IS NOT NULL) OR (\"buzon_adjunto\".\"omitido\" = 'no_descargable' AND \"buzon_adjunto\".\"ruta\" IS NULL AND \"buzon_adjunto\".\"mime\" IS NULL AND \"buzon_adjunto\".\"sha256\" IS NULL) OR (\"buzon_adjunto\".\"omitido\" IS NOT NULL AND \"buzon_adjunto\".\"omitido\" <> 'no_descargable' AND \"buzon_adjunto\".\"ruta\" IS NULL AND \"buzon_adjunto\".\"mime\" IS NULL AND \"buzon_adjunto\".\"tamano\" IS NULL AND \"buzon_adjunto\".\"sha256\" IS NULL)"
         },
         "buzon_adjunto_tamano_no_negativo": {
           "name": "buzon_adjunto_tamano_no_negativo",
@@ -7448,54 +7441,54 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "buzon_atencion_tenant_id_tenant_id_fk": {
           "name": "buzon_atencion_tenant_id_tenant_id_fk",
           "tableFrom": "buzon_atencion",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "buzon_atencion_usuario_id_usuario_id_fk": {
           "name": "buzon_atencion_usuario_id_usuario_id_fk",
           "tableFrom": "buzon_atencion",
+          "tableTo": "usuario",
           "columnsFrom": [
             "usuario_id"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "buzon_atencion_mensaje_fk": {
           "name": "buzon_atencion_mensaje_fk",
           "tableFrom": "buzon_atencion",
+          "tableTo": "buzon_mensaje",
           "columnsFrom": [
             "tenant_id",
             "cliente_id",
             "mensaje_id"
           ],
-          "tableTo": "buzon_mensaje",
           "columnsTo": [
             "tenant_id",
             "cliente_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -7566,30 +7559,30 @@
         "buzon_estado_cliente_tenant_id_tenant_id_fk": {
           "name": "buzon_estado_cliente_tenant_id_tenant_id_fk",
           "tableFrom": "buzon_estado_cliente",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "buzon_estado_cliente_cliente_fk": {
           "name": "buzon_estado_cliente_cliente_fk",
           "tableFrom": "buzon_estado_cliente",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -7760,6 +7753,12 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "numero_documento": {
+          "name": "numero_documento",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -7792,9 +7791,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "buzon_mensaje_bandeja_idx": {
           "name": "buzon_mensaje_bandeja_idx",
@@ -7819,9 +7818,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "buzon_mensaje_pendiente_idx": {
           "name": "buzon_mensaje_pendiente_idx",
@@ -7846,10 +7845,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"buzon_mensaje\".\"atendido_en\" IS NULL AND NOT \"buzon_mensaje\".\"historico\"",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "buzon_mensaje_critico_pendiente_idx": {
           "name": "buzon_mensaje_critico_pendiente_idx",
@@ -7874,10 +7873,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"buzon_mensaje\".\"critico\" AND \"buzon_mensaje\".\"atendido_en\" IS NULL AND NOT \"buzon_mensaje\".\"historico\"",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "buzon_mensaje_cliente_pendiente_idx": {
           "name": "buzon_mensaje_cliente_pendiente_idx",
@@ -7908,78 +7907,156 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"buzon_mensaje\".\"atendido_en\" IS NULL AND NOT \"buzon_mensaje\".\"historico\"",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "buzon_mensaje_numero_idx": {
+          "name": "buzon_mensaje_numero_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cliente_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "numero_documento",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fecha",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"buzon_mensaje\".\"numero_documento\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "buzon_mensaje_numero_global_idx": {
+          "name": "buzon_mensaje_numero_global_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "numero_documento",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fecha",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"buzon_mensaje\".\"numero_documento\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "buzon_mensaje_tenant_id_tenant_id_fk": {
           "name": "buzon_mensaje_tenant_id_tenant_id_fk",
           "tableFrom": "buzon_mensaje",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "buzon_mensaje_atendido_por_usuario_id_fk": {
           "name": "buzon_mensaje_atendido_por_usuario_id_fk",
           "tableFrom": "buzon_mensaje",
+          "tableTo": "usuario",
           "columnsFrom": [
             "atendido_por"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "buzon_mensaje_cliente_fk": {
           "name": "buzon_mensaje_cliente_fk",
           "tableFrom": "buzon_mensaje",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "buzon_mensaje_id_sunat_unique": {
           "name": "buzon_mensaje_id_sunat_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "cliente_id",
             "id_sunat"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "buzon_mensaje_cliente_id_unique": {
           "name": "buzon_mensaje_cliente_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "cliente_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
       "checkConstraints": {
+        "buzon_mensaje_numero_largo": {
+          "name": "buzon_mensaje_numero_largo",
+          "value": "char_length(\"buzon_mensaje\".\"numero_documento\") <= 40"
+        },
         "buzon_mensaje_atendido_coherente": {
           "name": "buzon_mensaje_atendido_coherente",
           "value": "(\"buzon_mensaje\".\"atendido_en\" IS NULL) = (\"buzon_mensaje\".\"atendido_por\" IS NULL)"
@@ -8086,6 +8163,20 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "ventana_inicio_min": {
+          "name": "ventana_inicio_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "ventana_duracion_min": {
+          "name": "ventana_duracion_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 360
         }
       },
       "indexes": {},
@@ -8094,6 +8185,14 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "buzon_programacion_ventana_inicio": {
+          "name": "buzon_programacion_ventana_inicio",
+          "value": "\"buzon_programacion\".\"ventana_inicio_min\" BETWEEN 0 AND 1439"
+        },
+        "buzon_programacion_ventana_duracion": {
+          "name": "buzon_programacion_ventana_duracion",
+          "value": "\"buzon_programacion\".\"ventana_duracion_min\" BETWEEN 60 AND 720"
+        },
         "buzon_programacion_fila_unica": {
           "name": "buzon_programacion_fila_unica",
           "value": "\"buzon_programacion\".\"id\" = 1"
@@ -8238,69 +8337,69 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "declaracion_mensual_tenant_id_tenant_id_fk": {
           "name": "declaracion_mensual_tenant_id_tenant_id_fk",
           "tableFrom": "declaracion_mensual",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "declaracion_mensual_cliente_fk": {
           "name": "declaracion_mensual_cliente_fk",
           "tableFrom": "declaracion_mensual",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "declaracion_mensual_obtencion_fk": {
           "name": "declaracion_mensual_obtencion_fk",
           "tableFrom": "declaracion_mensual",
+          "tableTo": "prorrata_obtencion",
           "columnsFrom": [
             "tenant_id",
             "cliente_id",
             "obtencion_id"
           ],
-          "tableTo": "prorrata_obtencion",
           "columnsTo": [
             "tenant_id",
             "cliente_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "declaracion_mensual_orden_unique": {
           "name": "declaracion_mensual_orden_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "cliente_id",
             "periodo",
             "numero_orden"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -8409,56 +8508,56 @@
         "prorrata_mes_manual_tenant_id_tenant_id_fk": {
           "name": "prorrata_mes_manual_tenant_id_tenant_id_fk",
           "tableFrom": "prorrata_mes_manual",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "prorrata_mes_manual_autor_usuario_id_fk": {
           "name": "prorrata_mes_manual_autor_usuario_id_fk",
           "tableFrom": "prorrata_mes_manual",
+          "tableTo": "usuario",
           "columnsFrom": [
             "autor"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "prorrata_mes_manual_cliente_fk": {
           "name": "prorrata_mes_manual_cliente_fk",
           "tableFrom": "prorrata_mes_manual",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "prorrata_mes_manual_version_unique": {
           "name": "prorrata_mes_manual_version_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "cliente_id",
             "periodo",
             "version"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -8580,51 +8679,51 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "prorrata_obtencion_tenant_id_tenant_id_fk": {
           "name": "prorrata_obtencion_tenant_id_tenant_id_fk",
           "tableFrom": "prorrata_obtencion",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "prorrata_obtencion_cliente_fk": {
           "name": "prorrata_obtencion_cliente_fk",
           "tableFrom": "prorrata_obtencion",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "prorrata_obtencion_cliente_id_unique": {
           "name": "prorrata_obtencion_cliente_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "cliente_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -8705,56 +8804,56 @@
         "prorrata_usada_manual_tenant_id_tenant_id_fk": {
           "name": "prorrata_usada_manual_tenant_id_tenant_id_fk",
           "tableFrom": "prorrata_usada_manual",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "prorrata_usada_manual_autor_usuario_id_fk": {
           "name": "prorrata_usada_manual_autor_usuario_id_fk",
           "tableFrom": "prorrata_usada_manual",
+          "tableTo": "usuario",
           "columnsFrom": [
             "autor"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "prorrata_usada_manual_cliente_fk": {
           "name": "prorrata_usada_manual_cliente_fk",
           "tableFrom": "prorrata_usada_manual",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "prorrata_usada_manual_version_unique": {
           "name": "prorrata_usada_manual_version_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "cliente_id",
             "periodo",
             "version"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -8810,15 +8909,15 @@
         "gnd_ciiu_tenant_id_tenant_id_fk": {
           "name": "gnd_ciiu_tenant_id_tenant_id_fk",
           "tableFrom": "gnd_ciiu",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -8887,30 +8986,30 @@
         "gnd_cliente_categorias_tenant_id_tenant_id_fk": {
           "name": "gnd_cliente_categorias_tenant_id_tenant_id_fk",
           "tableFrom": "gnd_cliente_categorias",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "gnd_cliente_categorias_cliente_fk": {
           "name": "gnd_cliente_categorias_cliente_fk",
           "tableFrom": "gnd_cliente_categorias",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -8965,15 +9064,15 @@
         "gnd_config_tenant_id_tenant_id_fk": {
           "name": "gnd_config_tenant_id_tenant_id_fk",
           "tableFrom": "gnd_config",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -9027,41 +9126,41 @@
         "gnd_global_desactivada_tenant_id_tenant_id_fk": {
           "name": "gnd_global_desactivada_tenant_id_tenant_id_fk",
           "tableFrom": "gnd_global_desactivada",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "gnd_global_desactivada_usuario_id_usuario_id_fk": {
           "name": "gnd_global_desactivada_usuario_id_usuario_id_fk",
           "tableFrom": "gnd_global_desactivada",
+          "tableTo": "usuario",
           "columnsFrom": [
             "usuario_id"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "gnd_global_desactivada_global_fk": {
           "name": "gnd_global_desactivada_global_fk",
           "tableFrom": "gnd_global_desactivada",
+          "tableTo": "gnd_palabra_global",
           "columnsFrom": [
             "palabra_global_id"
           ],
-          "tableTo": "gnd_palabra_global",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -9132,28 +9231,28 @@
         "gnd_global_historial_usuario_id_usuario_id_fk": {
           "name": "gnd_global_historial_usuario_id_usuario_id_fk",
           "tableFrom": "gnd_global_historial",
+          "tableTo": "usuario",
           "columnsFrom": [
             "usuario_id"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "gnd_global_historial_global_fk": {
           "name": "gnd_global_historial_global_fk",
           "tableFrom": "gnd_global_historial",
+          "tableTo": "gnd_palabra_global",
           "columnsFrom": [
             "palabra_global_id"
           ],
-          "tableTo": "gnd_palabra_global",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -9256,54 +9355,54 @@
         "gnd_palabra_estudio_tenant_id_tenant_id_fk": {
           "name": "gnd_palabra_estudio_tenant_id_tenant_id_fk",
           "tableFrom": "gnd_palabra_estudio",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "gnd_palabra_estudio_creado_por_usuario_id_fk": {
           "name": "gnd_palabra_estudio_creado_por_usuario_id_fk",
           "tableFrom": "gnd_palabra_estudio",
+          "tableTo": "usuario",
           "columnsFrom": [
             "creado_por"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "gnd_palabra_estudio_compra_fk": {
           "name": "gnd_palabra_estudio_compra_fk",
           "tableFrom": "gnd_palabra_estudio",
+          "tableTo": "compra",
           "columnsFrom": [
             "tenant_id",
             "compra_origen_id"
           ],
-          "tableTo": "compra",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "gnd_palabra_estudio_palabra_unique": {
           "name": "gnd_palabra_estudio_palabra_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "palabra"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -9393,10 +9492,10 @@
       "uniqueConstraints": {
         "gnd_palabra_global_palabra_unique": {
           "name": "gnd_palabra_global_palabra_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "palabra"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -9493,9 +9592,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "correo_baja_token_purga_idx": {
           "name": "correo_baja_token_purga_idx",
@@ -9514,54 +9613,54 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "correo_baja_token_tenant_id_tenant_id_fk": {
           "name": "correo_baja_token_tenant_id_tenant_id_fk",
           "tableFrom": "correo_baja_token",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "correo_baja_token_envio_fk": {
           "name": "correo_baja_token_envio_fk",
           "tableFrom": "correo_baja_token",
+          "tableTo": "correo_envio",
           "columnsFrom": [
             "tenant_id",
             "envio_id"
           ],
-          "tableTo": "correo_envio",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "correo_baja_token_membresia_fk": {
           "name": "correo_baja_token_membresia_fk",
           "tableFrom": "correo_baja_token",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "usuario_id"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -9711,10 +9810,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"correo_envio\".\"origen\" = 'aviso' AND \"correo_envio\".\"estado\" = 'pendiente' AND \"correo_envio\".\"tomado_en\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "correo_envio_usuario_idx": {
           "name": "correo_envio_usuario_idx",
@@ -9745,9 +9844,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "correo_envio_vencidos_idx": {
           "name": "correo_envio_vencidos_idx",
@@ -9766,10 +9865,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"correo_envio\".\"origen\" = 'aviso' AND \"correo_envio\".\"estado\" = 'pendiente' AND \"correo_envio\".\"tomado_en\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "correo_envio_purga_idx": {
           "name": "correo_envio_purga_idx",
@@ -9788,43 +9887,43 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "correo_envio_tenant_id_tenant_id_fk": {
           "name": "correo_envio_tenant_id_tenant_id_fk",
           "tableFrom": "correo_envio",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "correo_envio_clave_unique": {
           "name": "correo_envio_clave_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "clave"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "correo_envio_tenant_id_unique": {
           "name": "correo_envio_tenant_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -9968,9 +10067,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "correo_envio_aviso_diferido_idx": {
           "name": "correo_envio_aviso_diferido_idx",
@@ -9995,10 +10094,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"correo_envio_aviso\".\"envio_id\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "correo_envio_aviso_purga_idx": {
           "name": "correo_envio_aviso_purga_idx",
@@ -10017,54 +10116,54 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "correo_envio_aviso_tenant_id_tenant_id_fk": {
           "name": "correo_envio_aviso_tenant_id_tenant_id_fk",
           "tableFrom": "correo_envio_aviso",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "correo_envio_aviso_notificacion_fk": {
           "name": "correo_envio_aviso_notificacion_fk",
           "tableFrom": "correo_envio_aviso",
+          "tableTo": "notificacion",
           "columnsFrom": [
             "tenant_id",
             "notificacion_id"
           ],
-          "tableTo": "notificacion",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "correo_envio_aviso_envio_fk": {
           "name": "correo_envio_aviso_envio_fk",
           "tableFrom": "correo_envio_aviso",
+          "tableTo": "correo_envio",
           "columnsFrom": [
             "tenant_id",
             "envio_id"
           ],
-          "tableTo": "correo_envio",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -10151,30 +10250,30 @@
         "correo_preferencia_tenant_id_tenant_id_fk": {
           "name": "correo_preferencia_tenant_id_tenant_id_fk",
           "tableFrom": "correo_preferencia",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "correo_preferencia_membresia_fk": {
           "name": "correo_preferencia_membresia_fk",
           "tableFrom": "correo_preferencia",
+          "tableTo": "membresia",
           "columnsFrom": [
             "tenant_id",
             "usuario_id"
           ],
-          "tableTo": "membresia",
           "columnsTo": [
             "tenant_id",
             "usuario_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -10366,57 +10465,57 @@
         "correccion_confirmacion_tenant_id_tenant_id_fk": {
           "name": "correccion_confirmacion_tenant_id_tenant_id_fk",
           "tableFrom": "correccion_confirmacion",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "correccion_confirmacion_cliente_fk": {
           "name": "correccion_confirmacion_cliente_fk",
           "tableFrom": "correccion_confirmacion",
+          "tableTo": "cliente",
           "columnsFrom": [
             "tenant_id",
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "correccion_confirmacion_compra_fk": {
           "name": "correccion_confirmacion_compra_fk",
           "tableFrom": "correccion_confirmacion",
+          "tableTo": "compra",
           "columnsFrom": [
             "tenant_id",
             "compra_id"
           ],
-          "tableTo": "compra",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "correccion_confirmacion_compra_senal_unique": {
           "name": "correccion_confirmacion_compra_senal_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "compra_id",
             "senal"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -10569,15 +10668,15 @@
         "proveedor_global_historial_usuario_id_usuario_id_fk": {
           "name": "proveedor_global_historial_usuario_id_usuario_id_fk",
           "tableFrom": "proveedor_global_historial",
+          "tableTo": "usuario",
           "columnsFrom": [
             "usuario_id"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -10681,25 +10780,25 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"cliente_eliminacion\".\"cancelada_en\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "cliente_eliminacion_tenant_id_tenant_id_fk": {
           "name": "cliente_eliminacion_tenant_id_tenant_id_fk",
           "tableFrom": "cliente_eliminacion",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -10724,662 +10823,14 @@
         }
       },
       "isRLSEnabled": false
-    },
-    "public.envio_confirmacion": {
-      "name": "envio_confirmacion",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuid_v7()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "nullif(current_setting('app.tenant_id', true), '')::uuid"
-        },
-        "cliente_id": {
-          "name": "cliente_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "periodo": {
-          "name": "periodo",
-          "type": "char(6)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "libro": {
-          "name": "libro",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "operacion": {
-          "name": "operacion",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "archivo_id": {
-          "name": "archivo_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sha256_zip": {
-          "name": "sha256_zip",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "usuario_id": {
-          "name": "usuario_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "creada_en": {
-          "name": "creada_en",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "expira_en": {
-          "name": "expira_en",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "usada_en": {
-          "name": "usada_en",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "envio_id": {
-          "name": "envio_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "envio_confirmacion_cliente_idx": {
-          "name": "envio_confirmacion_cliente_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "cliente_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "periodo",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "libro",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "envio_confirmacion_tenant_id_tenant_id_fk": {
-          "name": "envio_confirmacion_tenant_id_tenant_id_fk",
-          "tableFrom": "envio_confirmacion",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "tableTo": "tenant",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "envio_confirmacion_cliente_fk": {
-          "name": "envio_confirmacion_cliente_fk",
-          "tableFrom": "envio_confirmacion",
-          "columnsFrom": [
-            "tenant_id",
-            "cliente_id"
-          ],
-          "tableTo": "cliente",
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "envio_confirmacion_usuario_fk": {
-          "name": "envio_confirmacion_usuario_fk",
-          "tableFrom": "envio_confirmacion",
-          "columnsFrom": [
-            "tenant_id",
-            "usuario_id"
-          ],
-          "tableTo": "membresia",
-          "columnsTo": [
-            "tenant_id",
-            "usuario_id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "envio_confirmacion_archivo_fk": {
-          "name": "envio_confirmacion_archivo_fk",
-          "tableFrom": "envio_confirmacion",
-          "columnsFrom": [
-            "archivo_id"
-          ],
-          "tableTo": "archivo_generado",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "envio_confirmacion_envio_fk": {
-          "name": "envio_confirmacion_envio_fk",
-          "tableFrom": "envio_confirmacion",
-          "columnsFrom": [
-            "tenant_id",
-            "envio_id"
-          ],
-          "tableTo": "envio_sire",
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "envio_confirmacion_libro_valido": {
-          "name": "envio_confirmacion_libro_valido",
-          "value": "\"envio_confirmacion\".\"libro\" IN ('compras', 'ventas')"
-        },
-        "envio_confirmacion_periodo_formato": {
-          "name": "envio_confirmacion_periodo_formato",
-          "value": "\"envio_confirmacion\".\"periodo\" ~ '^[0-9]{4}(0[1-9]|1[0-2])$'"
-        },
-        "envio_confirmacion_operacion_valida": {
-          "name": "envio_confirmacion_operacion_valida",
-          "value": "\"envio_confirmacion\".\"operacion\" IN ('reemplazar', 'aceptar', 'preliminar')"
-        },
-        "envio_confirmacion_sha256_zip_largo": {
-          "name": "envio_confirmacion_sha256_zip_largo",
-          "value": "\"envio_confirmacion\".\"sha256_zip\" IS NULL OR octet_length(\"envio_confirmacion\".\"sha256_zip\") = 32"
-        },
-        "envio_confirmacion_reemplazar_completa": {
-          "name": "envio_confirmacion_reemplazar_completa",
-          "value": "\"envio_confirmacion\".\"operacion\" <> 'reemplazar' OR (\"envio_confirmacion\".\"archivo_id\" IS NOT NULL AND \"envio_confirmacion\".\"sha256_zip\" IS NOT NULL)"
-        },
-        "envio_confirmacion_plazo": {
-          "name": "envio_confirmacion_plazo",
-          "value": "\"envio_confirmacion\".\"expira_en\" > \"envio_confirmacion\".\"creada_en\""
-        },
-        "envio_confirmacion_uso_coherente": {
-          "name": "envio_confirmacion_uso_coherente",
-          "value": "(\"envio_confirmacion\".\"usada_en\" IS NULL) = (\"envio_confirmacion\".\"envio_id\" IS NULL)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.envio_sire": {
-      "name": "envio_sire",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuid_v7()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "nullif(current_setting('app.tenant_id', true), '')::uuid"
-        },
-        "cliente_id": {
-          "name": "cliente_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "periodo": {
-          "name": "periodo",
-          "type": "char(6)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "libro": {
-          "name": "libro",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "operacion": {
-          "name": "operacion",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "archivo_id": {
-          "name": "archivo_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sha256_zip": {
-          "name": "sha256_zip",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nom_archivo": {
-          "name": "nom_archivo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "estado": {
-          "name": "estado",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pendiente'"
-        },
-        "num_ticket": {
-          "name": "num_ticket",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cod_estado_sunat": {
-          "name": "cod_estado_sunat",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "proxima_consulta": {
-          "name": "proxima_consulta",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sin_coincidencia_en": {
-          "name": "sin_coincidencia_en",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "creado_por": {
-          "name": "creado_por",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "creado_en": {
-          "name": "creado_en",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "actualizado_en": {
-          "name": "actualizado_en",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "envio_sire_en_curso_unique": {
-          "name": "envio_sire_en_curso_unique",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "cliente_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "periodo",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "libro",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "\"envio_sire\".\"estado\" IN ('pendiente', 'subiendo', 'en_proceso', 'incierto', 'sin_respuesta', 'estado_desconocido')",
-          "concurrently": false
-        },
-        "envio_sire_cliente_idx": {
-          "name": "envio_sire_cliente_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "cliente_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "periodo",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "libro",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "creado_en",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "envio_sire_tenant_id_tenant_id_fk": {
-          "name": "envio_sire_tenant_id_tenant_id_fk",
-          "tableFrom": "envio_sire",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "tableTo": "tenant",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "envio_sire_cliente_fk": {
-          "name": "envio_sire_cliente_fk",
-          "tableFrom": "envio_sire",
-          "columnsFrom": [
-            "tenant_id",
-            "cliente_id"
-          ],
-          "tableTo": "cliente",
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "envio_sire_creado_por_fk": {
-          "name": "envio_sire_creado_por_fk",
-          "tableFrom": "envio_sire",
-          "columnsFrom": [
-            "tenant_id",
-            "creado_por"
-          ],
-          "tableTo": "membresia",
-          "columnsTo": [
-            "tenant_id",
-            "usuario_id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "envio_sire_archivo_fk": {
-          "name": "envio_sire_archivo_fk",
-          "tableFrom": "envio_sire",
-          "columnsFrom": [
-            "archivo_id"
-          ],
-          "tableTo": "archivo_generado",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "envio_sire_tenant_id_unique": {
-          "name": "envio_sire_tenant_id_unique",
-          "columns": [
-            "tenant_id",
-            "id"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "envio_sire_libro_valido": {
-          "name": "envio_sire_libro_valido",
-          "value": "\"envio_sire\".\"libro\" IN ('compras', 'ventas')"
-        },
-        "envio_sire_periodo_formato": {
-          "name": "envio_sire_periodo_formato",
-          "value": "\"envio_sire\".\"periodo\" ~ '^[0-9]{4}(0[1-9]|1[0-2])$'"
-        },
-        "envio_sire_operacion_valida": {
-          "name": "envio_sire_operacion_valida",
-          "value": "\"envio_sire\".\"operacion\" IN ('reemplazar', 'aceptar', 'preliminar')"
-        },
-        "envio_sire_estado_valido": {
-          "name": "envio_sire_estado_valido",
-          "value": "\"envio_sire\".\"estado\" IN ('pendiente', 'subiendo', 'en_proceso', 'incierto', 'sin_respuesta', 'estado_desconocido', 'con_errores', 'sin_errores', 'rechazado', 'cancelado', 'requiere_no_domiciliados')"
-        },
-        "envio_sire_sha256_zip_largo": {
-          "name": "envio_sire_sha256_zip_largo",
-          "value": "\"envio_sire\".\"sha256_zip\" IS NULL OR octet_length(\"envio_sire\".\"sha256_zip\") = 32"
-        },
-        "envio_sire_operacion_reemplazar_completa": {
-          "name": "envio_sire_operacion_reemplazar_completa",
-          "value": "\"envio_sire\".\"operacion\" <> 'reemplazar' OR (\"envio_sire\".\"archivo_id\" IS NOT NULL AND \"envio_sire\".\"sha256_zip\" IS NOT NULL AND \"envio_sire\".\"nom_archivo\" IS NOT NULL)"
-        },
-        "envio_sire_nom_archivo_formato": {
-          "name": "envio_sire_nom_archivo_formato",
-          "value": "\"envio_sire\".\"nom_archivo\" IS NULL OR (\"envio_sire\".\"nom_archivo\" ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}\\.zip$' AND position('..' in \"envio_sire\".\"nom_archivo\") = 0)"
-        },
-        "envio_sire_num_ticket_formato": {
-          "name": "envio_sire_num_ticket_formato",
-          "value": "\"envio_sire\".\"num_ticket\" IS NULL OR \"envio_sire\".\"num_ticket\" ~ '^[0-9A-Za-z-]{1,64}$'"
-        },
-        "envio_sire_cod_estado_formato": {
-          "name": "envio_sire_cod_estado_formato",
-          "value": "\"envio_sire\".\"cod_estado_sunat\" IS NULL OR \"envio_sire\".\"cod_estado_sunat\" ~ '^[0-9A-Za-z]{1,8}$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.envio_sire_error": {
-      "name": "envio_sire_error",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuid_v7()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "nullif(current_setting('app.tenant_id', true), '')::uuid"
-        },
-        "envio_id": {
-          "name": "envio_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cod": {
-          "name": "cod",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mensaje": {
-          "name": "mensaje",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "linea": {
-          "name": "linea",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "creado_en": {
-          "name": "creado_en",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "envio_sire_error_envio_idx": {
-          "name": "envio_sire_error_envio_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "envio_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "envio_sire_error_tenant_id_tenant_id_fk": {
-          "name": "envio_sire_error_tenant_id_tenant_id_fk",
-          "tableFrom": "envio_sire_error",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "tableTo": "tenant",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "envio_sire_error_envio_fk": {
-          "name": "envio_sire_error_envio_fk",
-          "tableFrom": "envio_sire_error",
-          "columnsFrom": [
-            "tenant_id",
-            "envio_id"
-          ],
-          "tableTo": "envio_sire",
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "envio_sire_error_cod_largo": {
-          "name": "envio_sire_error_cod_largo",
-          "value": "char_length(\"envio_sire_error\".\"cod\") BETWEEN 1 AND 32"
-        },
-        "envio_sire_error_mensaje_largo": {
-          "name": "envio_sire_error_mensaje_largo",
-          "value": "char_length(\"envio_sire_error\".\"mensaje\") BETWEEN 1 AND 500"
-        },
-        "envio_sire_error_linea_valida": {
-          "name": "envio_sire_error_linea_valida",
-          "value": "\"envio_sire_error\".\"linea\" IS NULL OR \"envio_sire_error\".\"linea\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
     }
   },
   "enums": {},
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

@@ -58,6 +58,11 @@ export interface MetadatosMensajeSol {
   codigoTipo: string | null;
   leidoEnSunat: boolean;
   adjuntos: { idSunat: string; nombre: string }[];
+  /**
+   * (046 T14-2) Cuántos adjuntos declara el portal en el listado cuando no da sus nombres (SOL real: `cantidadArchAdj`; los
+   * nombres solo vienen al abrir el mensaje). Si falta, vale `adjuntos.length`. Nunca se inventan nombres a partir de él.
+   */
+  adjuntosDeclarados?: number;
 }
 
 export interface PaginaMensajesSol {
@@ -68,7 +73,12 @@ export interface PaginaMensajesSol {
 
 export type AdjuntoSol =
   | { idSunat: string; nombre: string; bytes: Uint8Array }
-  | { idSunat: string; nombre: string; omitido: "tamano" };
+  | { idSunat: string; nombre: string; omitido: "tamano" }
+  /**
+   * (046 T13) Solo metadatos: el adaptador no descarga el archivo (la forma real del pedido de descarga de SOL no se conoce).
+   * `idSunat` es `numId` de SUNAT (vacío si no lo da); `tamanoKb` es el tamaño que declara SUNAT (o `null`). No hay bytes.
+   */
+  | { idSunat: string; nombre: string; descargable: false; tamanoKb: number | null };
 
 export interface MensajeSol {
   idSunat: string;
@@ -121,6 +131,11 @@ export interface SolPortal {
     credencial: CredencialSol,
     opciones: { periodo: string },
   ): Promise<Declaracion621[]>;
+  /**
+   * Spec 046 · Opcional: cierra la sesión del portal abierta para ESTE objeto `credencial` (una sesión por trabajo: el
+   * procesador lo llama en `finally`). Idempotente y nunca lanza. El mock no lo implementa.
+   */
+  cerrarSesion?(credencial: CredencialSol): Promise<void>;
 }
 
 export type LibroSire = "compras" | "ventas";

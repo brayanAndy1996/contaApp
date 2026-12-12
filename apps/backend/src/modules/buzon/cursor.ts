@@ -18,6 +18,8 @@ export interface HuellaFiltros {
   leido?: string | undefined;
   desde?: string | undefined;
   hasta?: string | undefined;
+  /** 046: número de documento exacto (ya validado por `shared`). */
+  numero?: string | undefined;
   archivados?: boolean | undefined;
   responsable?: boolean | undefined;
 }
@@ -39,6 +41,8 @@ export function huellaDe(ruta: string, f: HuellaFiltros): string {
     f.hasta ?? null,
     f.archivados === true,
     f.responsable === true,
+    // 046: solo entra si hay número, así las huellas de las consultas sin él no cambian.
+    ...(f.numero === undefined ? [] : [f.numero]),
   ]);
   return createHash("sha256").update(canonico, "utf8").digest("hex").slice(0, 16);
 }

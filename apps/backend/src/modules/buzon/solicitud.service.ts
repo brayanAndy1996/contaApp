@@ -17,6 +17,7 @@ import { contextoDe } from "../clientes/contexto.js";
 import { Encolador } from "../trabajos/encolador.js";
 import { esperaDeEnfriamiento, exigirCliente, exigirCredencialSol, idDe } from "./apoyo.js";
 import { BuzonError } from "./errores.js";
+import { soloAbrirLeidosEnSunat } from "../../config/buzon-real.js";
 
 const REVISAR = "sol.buzon.revisar";
 const ABRIR = "sol.buzon.abrir";
@@ -26,6 +27,9 @@ export interface Solicitud {
   trabajo: TrabajoVista;
   nuevo: boolean;
 }
+
+/** 046: con el buzón real solo se abren mensajes que SUNAT ya da por leídos (ver `config/buzon-real`). */
+const soloLeidos = (): boolean => soloAbrirLeidosEnSunat();
 
 /** Señal interna: el contenido del mensaje ya se obtuvo; no hay nada que encolar (200 `{ trabajo: null }`). */
 class ContenidoYaObtenido extends Error {}
@@ -98,6 +102,9 @@ export class SolicitudBuzonService {
           const mensaje = await leerMensajeBuzon(tx, clienteId, mensajeId);
           if (mensaje === null) throw new AccesoError("no_encontrado");
           if (mensaje.contenidoRuta !== null) throw new ContenidoYaObtenido();
+          // 046 (RF-126): con el portal real un mensaje no leído en SUNAT no se abre (abrirlo lo marcaría): 409 sin encolar. El estado es el
+          // del último listado. Con `mock` (por omisión) sigue el comportamiento de 023: abrir un no leído es posible y `marcaLeido` es honesto.
+          if (soloLeidos() && !mensaje.leidoEnSunat) throw new BuzonError("no_leido");
           await exigirCredencialSol(tx, clienteId);
         },
         async (tx, resultado) => {
