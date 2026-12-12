@@ -32,6 +32,7 @@ import {
   type ConsultaRuc,
   type SireApiClient,
   type SireAuth,
+  type CredencialSol,
   type SolAuth,
   type SolEmitidos,
   type SolPortal,
@@ -39,6 +40,7 @@ import {
 } from "@contapp/sunat";
 import {
   ErrorConfiguracionSol,
+  ErrorPortalSol,
   PlaywrightSolAuth,
   PlaywrightSolPortal,
   PoolNavegador,
@@ -188,12 +190,73 @@ export function consultaRucDesdeEntorno(env: Entorno): ConsultaRuc {
 }
 
 /**
+ * Seguro de desarrollo (046, prueba de punta a punta): con `SOL_PORTAL=playwright` y `NODE_ENV=development`, el worker solo entra a
+ * SOL con los RUC de `SOL_RUCS_PERMITIDOS` (lista separada por comas de RUC de 11 dígitos). Así los clientes del seed (RUC de
+ * empresas reales con claves inventadas) nunca generan logins fallidos en SUNAT. Cualquier otro RUC responde `ErrorPortal`
+ * `no_disponible` sin abrir el navegador. Ausente o inválida → error de arranque que nombra la variable, sin imprimir valores.
+ * En `production` y en pruebas no aplica.
+ */
+export function rucsPermitidosSol(env: Entorno): ReadonlySet<string> | null {
+  if (modoSol(env) !== "playwright" || env.NODE_ENV !== "development") return null;
+  const v = env.SOL_RUCS_PERMITIDOS?.trim() ?? "";
+  const rucs = v === "" ? [] : v.split(",").map((r) => r.trim());
+  if (rucs.length === 0 || rucs.some((r) => !/^\d{11}$/.test(r)))
+    throw new ConfiguracionAdaptadoresError(
+      "SOL_RUCS_PERMITIDOS: obligatoria en desarrollo con SOL_PORTAL=playwright (RUC de 11 dígitos separados por comas)",
+      "SOL_RUCS_PERMITIDOS",
+    );
+  return new Set(rucs);
+}
+
+const rechazarRuc = (): Promise<never> => Promise.reject(new ErrorPortalSol("no_disponible"));
+
+/** `SolAuth` que solo deja pasar los RUC permitidos (seguro de desarrollo). */
+export class SolAuthLimitada implements SolAuth {
+  constructor(
+    private readonly interno: SolAuth,
+    private readonly permitidos: ReadonlySet<string>,
+  ) {}
+  verificar(c: CredencialSol): Promise<void> {
+    return this.permitidos.has(c.ruc) ? this.interno.verificar(c) : rechazarRuc();
+  }
+}
+
+/** `SolPortal` que solo deja pasar los RUC permitidos (seguro de desarrollo). */
+export class SolPortalLimitado implements SolPortal {
+  constructor(
+    private readonly interno: SolPortal,
+    private readonly permitidos: ReadonlySet<string>,
+  ) {}
+  listarMensajes(c: CredencialSol, o: Parameters<SolPortal["listarMensajes"]>[1]): ReturnType<SolPortal["listarMensajes"]> {
+    return this.permitidos.has(c.ruc) ? this.interno.listarMensajes(c, o) : rechazarRuc();
+  }
+  obtenerMensaje(
+    c: CredencialSol,
+    id: string,
+    o: Parameters<SolPortal["obtenerMensaje"]>[2],
+  ): ReturnType<SolPortal["obtenerMensaje"]> {
+    return this.permitidos.has(c.ruc) ? this.interno.obtenerMensaje(c, id, o) : rechazarRuc();
+  }
+  obtenerDeclaraciones621(
+    c: CredencialSol,
+    o: Parameters<SolPortal["obtenerDeclaraciones621"]>[1],
+  ): ReturnType<SolPortal["obtenerDeclaraciones621"]> {
+    return this.permitidos.has(c.ruc) ? this.interno.obtenerDeclaraciones621(c, o) : rechazarRuc();
+  }
+  async cerrarSesion(c: CredencialSol): Promise<void> {
+    await this.interno.cerrarSesion?.(c);
+  }
+}
+
+/**
  * `SOL_PORTAL=mock` (007b, por defecto) o `playwright` (045: `PlaywrightSolAuth` sobre `pool`; sin `pool` crea uno propio, perezoso).
  */
 export function solAuthDesdeEntorno(env: Entorno, pool?: PoolNavegador): SolAuth {
   if (modoSol(env) === "mock") return new MockSolAuth();
+  const permitidos = rucsPermitidosSol(env);
   try {
-    return new PlaywrightSolAuth(pool ?? crearPoolSol(env));
+    const real = new PlaywrightSolAuth(pool ?? crearPoolSol(env));
+    return permitidos === null ? real : new SolAuthLimitada(real, permitidos);
   } catch (e) {
     if (e instanceof ErrorConfiguracionSol)
       throw new ConfiguracionAdaptadoresError("SOL_PORTAL: configuración del navegador inválida", "SOL_PORTAL");
@@ -235,8 +298,10 @@ export function solPortalDesdeEntorno(
       );
       return new SolPortalNoDisponible();
     }
+    const permitidos = rucsPermitidosSol(env);
     try {
-      return new PlaywrightSolPortal(pool ?? crearPoolSol(env));
+      const real = new PlaywrightSolPortal(pool ?? crearPoolSol(env));
+      return permitidos === null ? real : new SolPortalLimitado(real, permitidos);
     } catch (e) {
       if (e instanceof ErrorConfiguracionSol)
         throw new ConfiguracionAdaptadoresError("SOL_PORTAL: configuración del navegador inválida", "SOL_PORTAL");

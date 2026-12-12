@@ -73,7 +73,8 @@ afterEach(() => {
 });
 
 describe("046 · CA-1 · playwright fuera de producción", () => {
-  it.each([{}, { NODE_ENV: "development" }, { NODE_ENV: "test" }])(
+  // NODE_ENV=development exige además SOL_RUCS_PERMITIDOS (seguro de desarrollo, ver adaptadores-046-rucs.spec.ts).
+  it.each([{}, { NODE_ENV: "test" }])(
     "%j: el buzón es PlaywrightSolPortal sobre el pool del proceso y SolAuth sigue real, sin puerta",
     (extra) => {
       const { a, avisosPuerta } = crear({ SOL_PORTAL: "playwright", ...extra });
@@ -86,6 +87,17 @@ describe("046 · CA-1 · playwright fuera de producción", () => {
       expect(h.lanzar).not.toHaveBeenCalled(); // el navegador sigue perezoso
     },
   );
+
+  it("development: buzón y SolAuth reales envueltos por la lista de RUC permitidos, sobre el pool del proceso", async () => {
+    const { SolAuthLimitada, SolPortalLimitado } = await import("./adaptadores.module.js");
+    const { a, avisosPuerta } = crear({ SOL_PORTAL: "playwright", NODE_ENV: "development", SOL_RUCS_PERMITIDOS: "20999999991" });
+    expect(a.solPortal).toBeInstanceOf(SolPortalLimitado);
+    expect(a.solAuth).toBeInstanceOf(SolAuthLimitada);
+    expect(h.portales).toHaveLength(1);
+    expect(h.portales[0]!.pool).toBe((a as { pool?: unknown }).pool);
+    expect(avisosPuerta).toEqual([]);
+    expect(h.lanzar).not.toHaveBeenCalled();
+  });
 
   it("un valor inválido de SOL_PUERTA_BUZON fuera de producción no cuenta: ni cambia el portal ni avisa", () => {
     const { a, avisosPuerta } = crear({ SOL_PORTAL: "playwright", SOL_PUERTA_BUZON: CANARIO });

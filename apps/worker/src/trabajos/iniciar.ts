@@ -189,11 +189,14 @@ function colasDelProceso(
  * Xvfb en el servidor); sin ella Chromium no arranca y cada trabajo terminaría en `ErrorTransitorioSol` con reintentos. Error de
  * arranque que nombra la variable, sin valores. No aplica con `sin_ventana`, con `mock` ni si el proceso no consume `sol`.
  */
-function verificarPantallaSol(
+export function verificarPantallaSol(
   colasConsumidas: ReadonlySet<string>,
   env: Record<string, string | undefined>,
+  plataforma: NodeJS.Platform = process.platform,
 ): void {
   if (!colasConsumidas.has("sol") || env.SOL_PORTAL !== "playwright") return;
+  // Solo Linux necesita DISPLAY (Xvfb en el servidor); Windows y macOS tienen pantalla propia.
+  if (plataforma !== "linux") return;
   if (!navegadorConVentana(env)) return;
   if (env.DISPLAY === undefined || env.DISPLAY.trim() === "")
     throw new ConfiguracionAdaptadoresError(
