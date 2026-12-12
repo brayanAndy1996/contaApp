@@ -4,12 +4,13 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const dist = join(__dirname, "../dist/index.js");
 
 const sonda = `
-const m = await import(${JSON.stringify(dist)});
+const m = await import(${JSON.stringify(pathToFileURL(dist).href)});
 let r;
 try { m.definicionDe("prueba.eco"); r = "registrado"; } catch (e) { r = e?.codigo ?? "otro"; }
 process.stdout.write(r);
