@@ -49,7 +49,7 @@ const PERIODO = sql.raw(`'^[0-9]{4}(0[1-9]|1[0-2])$'`);
 const NOMBRE_ZIP = sql.raw(`'^[A-Za-z0-9][A-Za-z0-9._-]{0,95}\\.zip$'`);
 
 // Spec 032 (plan «Tabla envio_sire», P-11, D-3, D-4): un envío a SUNAT (reemplazo, aceptar propuesta o registrar preliminar) de un
-// (cliente, periodo, libro). Ningún rol de la app escribe directo: las transiciones pasan por las funciones acotadas de 0102
+// (cliente, periodo, libro). Ningún rol de la app escribe directo: las transiciones pasan por las funciones acotadas de 0106
 // (`envio_sire_confirmar` crea el `pendiente`; `envio_sire_transicionar` es la única vía de `estado`). RLS ENABLE + FORCE
 // `tenant_isolation`; backend y worker solo SELECT. Sin secretos, cabeceras ni cuerpos crudos (R-8). Va aparte del índice del esquema.
 export const envioSire = pgTable(
@@ -123,7 +123,7 @@ export const envioSire = pgTable(
 );
 
 // Spec 032 (R-8): errores de SUNAT de un envío (422 del reemplazo o reporte de errores del ticket). Hasta 200 por envío (trigger de
-// 0102) y mensaje de 1 a 500. De solo inserción (D-5: la purga del cliente de 037 la borra por su envío).
+// 0106) y mensaje de 1 a 500. De solo inserción (D-5: la purga del cliente de 037 la borra por su envío).
 export const envioSireError = pgTable(
   "envio_sire_error",
   {

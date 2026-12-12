@@ -43,7 +43,7 @@ Escalamientos: T7, T8 y T10 nacen en `opus` (escritura ante SUNAT, RLS y funcion
 Reglas comunes:
 - **Ninguna tarea salvo T22 habla con SUNAT.** `SIRE_ESCRITURA` queda `off` en `.env.example`, CI y E2E usan `mock`. Ningún subagente enciende el interruptor real ni corre T22 sin que el usuario lo pida en ese momento.
 - Canarios en clave SOL, `client_secret` y token; se buscan en errores, logs, `resultado`, eventos, auditoría y `envio_sire`.
-- Migraciones: siguiente número libre al implementar (hoy 0102); nunca editar una aplicada. Funciones `SECURITY DEFINER` con el patrón de 026 y registradas en `tests/aislamiento/escalada.adv.spec.ts`.
+- Migraciones: siguiente número libre al implementar (hoy 0106); nunca editar una aplicada. Funciones `SECURITY DEFINER` con el patrón de 026 y registradas en `tests/aislamiento/escalada.adv.spec.ts`.
 - Un commit por tarea (`test(032)`, `feat(032)`, `fix(032)`, `chore(032)`), trailer del modelo, sin push del subagente, `git add` con rutas explícitas.
 - El tester no toca producción; backend y frontend no editan `*.spec.ts` ajenos; solo T13 y T16 crean `*.adv.spec.ts`. Checks: solo fallos u «OK» + conteo. Ambigüedad que cambie la spec: `requiere usuario`.
 
@@ -116,7 +116,7 @@ Reglas comunes:
 - E2E de 012b no corridos (T19).
 
 ## Desvíos de T10 / T10b (revisar en T13/T23)
-- D-22 y D-23 (plan) en la migración 0104: `envio_sire_encolar_consulta` (registrada en `escalada.adv.spec.ts`) y `envio_sire_transicionar` con el aviso `envio_finalizado`. La consulta encolada por el worker va sin creador.
+- D-22 y D-23 (plan) en la migración 0108: `envio_sire_encolar_consulta` (registrada en `escalada.adv.spec.ts`) y `envio_sire_transicionar` con el aviso `envio_finalizado`. La consulta encolada por el worker va sin creador.
 - Tipo de notificación nuevo `envio_finalizado` en BD y en `shared` (`notificacionSchema`); el frontend lo muestra con el texto genérico hasta que T12 agregue el suyo.
 - El aviso en vivo también sale del `cancelado` por escritura apagada (`marcarSubiendo`).
 - Las tres escrituras las encola el backend `interactivo`: el trigger de 017 avisa `trabajo_terminado` al terminar el trabajo de escritura (antes del final del envío). D-23 no lo cambia.

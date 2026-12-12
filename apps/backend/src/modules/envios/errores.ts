@@ -43,7 +43,7 @@ export class EnviosError extends HttpException {
 }
 
 /**
- * Traduce lo que lanzan las funciones acotadas de 0102 a HTTP: motivo fijo de CA409/CA422 → su código; 42501 → 403; P0002 → 404;
+ * Traduce lo que lanzan las funciones acotadas de 0106 a HTTP: motivo fijo de CA409/CA422 → su código; 42501 → 403; P0002 → 404;
  * 55000 (cliente archivado) → 409 `cliente_archivado`; 22023 → 400. Lo demás sigue como estaba (500 sin eco).
  */
 export function traducirEnvios(e: unknown): unknown {

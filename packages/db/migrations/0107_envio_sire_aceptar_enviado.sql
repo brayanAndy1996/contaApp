@@ -1,6 +1,6 @@
 -- Spec 032 · T8b (U-5, usuario 2026-12-08): el `sin_errores` de la operación `aceptar` (aceptar propuesta) también deja el periodo
 -- del libro en `enviado` (P-10: «con ticket sin errores»), como el de `reemplazar`. `preliminar` no lo toca. Solo cambia
--- public.envio_sire_transicionar (misma firma, mismo dueño, mismos permisos: EXECUTE solo contapp_worker). 0102 no se edita.
+-- public.envio_sire_transicionar (misma firma, mismo dueño, mismos permisos: EXECUTE solo contapp_worker). 0106 no se edita.
 -- ---- transicionar (worker): la única vía de `estado` (D-3) ----------------------------------------------------------------------
 -- Orden: 42501 sin estudio -> 22023 entradas (destino, ticket, código, errores; errores solo y siempre para con_errores|rechazado)
 -- -> P0002 envío -> [sin_errores de un reemplazo o de aceptar: periodo FOR UPDATE] -> envío FOR UPDATE -> CA409 transicion_invalida -> 22023

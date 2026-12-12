@@ -80,7 +80,7 @@ export function procesadorEscritura(d: DepsEnvio, op: OperacionEscritura): Proce
     const { envio } = leido;
     if (leido.fin === "estado") {
       if (envio.estado !== "subiendo") return { envioId, estado: envio.estado, motivo: "sin_cambios" };
-      // D-26: un fallo de BD aquí se propaga (008 reintenta o termina en error; el trigger de 0106 lo deja `incierto`).
+      // D-26: un fallo de BD aquí se propaga (008 reintenta o termina en error; el trigger de 0110 lo deja `incierto`).
       await aIncierto(d, t, envioId);
       throw new ErrorEnvioIncierto();
     }
@@ -142,7 +142,7 @@ export function procesadorEscritura(d: DepsEnvio, op: OperacionEscritura): Proce
         ));
       if (!recuperado) {
         // El ticket existe pero no se pudo guardar: se trata como incierto («Verificar» lo empareja por nombre). Si tampoco se
-        // puede guardar el `incierto`, el fallo se propaga (D-26: el trigger de 0106 lo deja `incierto` cuando el trabajo termina).
+        // puede guardar el `incierto`, el fallo se propaga (D-26: el trigger de 0110 lo deja `incierto` cuando el trabajo termina).
         await aIncierto(d, t, envioId);
         throw new ErrorEnvioIncierto();
       }
@@ -207,7 +207,7 @@ async function trasFallo(d: DepsEnvio, t: TrabajoEnCurso, envioId: string, e: un
   try {
     await aIncierto(d, t, envioId);
   } catch (bd) {
-    // D-26: no se descarta en silencio; el trabajo termina con este fallo y el trigger de 0106 deja el envío `incierto`.
+    // D-26: no se descarta en silencio; el trabajo termina con este fallo y el trigger de 0110 deja el envío `incierto`.
     log(d, "warn", t, { evento: "envio_incierto_no_guardado", codigo: "bd" });
     throw bd;
   }

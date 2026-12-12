@@ -112,7 +112,7 @@ describe("rol contapp_auth", () => {
     for (const t of ["usuario", "membresia", "cliente", "credencial", "asignacion"]) {
       expect(await tiene(t, "UPDATE"), `${t} UPDATE`).toBe(false);
     }
-    // Ajuste de 032 (T8, 0102, P-6): `auth.estudio_escritura_sire_fijar` (dueño contapp_auth) cambia la bandera del estudio: en `tenant`,
+    // Ajuste de 032 (T8, 0106, P-6): `auth.estudio_escritura_sire_fijar` (dueño contapp_auth) cambia la bandera del estudio: en `tenant`,
     // contapp_auth tiene UPDATE SOLO de la columna `escritura_sire` (sin UPDATE de tabla ni de otra columna).
     const upd = await consulta(
       `select has_table_privilege('contapp_auth', 'public.tenant', 'UPDATE') as tabla,

@@ -1,4 +1,4 @@
--- Spec 032 · T15 (plan D-24, D-25; hallazgos H-032-1-1 a H-032-1-4). 0102 a 0104 no se editan. Sin cambios de esquema de drizzle.
+-- Spec 032 · T15 (plan D-24, D-25; hallazgos H-032-1-1 a H-032-1-4). 0106 a 0108 no se editan. Sin cambios de esquema de drizzle.
 --   (1) D-24 · public.envio_sire_trabajo_terminado(): trigger AFTER UPDATE OF estado ON job_registro. Cuando un trabajo de escritura
 --       (`sire.reemplazo.enviar`, `sire.propuesta.aceptar`, `sire.preliminar.registrar`) llega a `cancelado` o `error` y su envío
 --       (`parametros.envioId`, mismo estudio, cliente y la operación de su tipo) sigue `pendiente`, en la MISMA transacción el envío pasa a

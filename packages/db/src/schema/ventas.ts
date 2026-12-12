@@ -202,7 +202,7 @@ export const ventaPeriodo = pgTable(
       foreignColumns: [membresia.tenantId, membresia.usuarioId],
     }),
     check("venta_periodo_periodo_formato", sql`${t.periodo} ~ '^[0-9]{4}(0[1-9]|1[0-2])$'`),
-    // Spec 032 (P-10, 0102): `enviado`, como en compra_periodo.
+    // Spec 032 (P-10, 0106): `enviado`, como en compra_periodo.
     check("venta_periodo_estado_valido", sql`${t.estado} IN ('abierto', 'revisado', 'generado', 'enviado')`),
   ],
 );

@@ -141,7 +141,7 @@ export class TrabajosService {
     @Inject(RedisTrabajos) private readonly redis: RedisTrabajos,
     // 044: para borrar el archivo temporal de un `sire.propuesta.importar` cancelado (opcional: los dobles de pruebas no lo pasan).
     @Optional() @Inject(STORAGE) private readonly storage?: Pick<StorageProvider, "eliminar">,
-    // 032 (D-24): cancelar un trabajo de escritura cierra su envío `pendiente` y avisa al creador (trigger de 0105): aviso en vivo.
+    // 032 (D-24): cancelar un trabajo de escritura cierra su envío `pendiente` y avisa al creador (trigger de 0109): aviso en vivo.
     @Optional() @Inject(NOTIFICADOR) private readonly notificador?: Notificador,
   ) {}
 

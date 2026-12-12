@@ -1,4 +1,4 @@
-// Acceso a BD del envío a SUNAT (spec 032) para backend y worker. Las escrituras pasan solo por las funciones acotadas de 0102.
+// Acceso a BD del envío a SUNAT (spec 032) para backend y worker. Las escrituras pasan solo por las funciones acotadas de 0106.
 export {
   ARGUMENTO_INVALIDO,
   EnviosRepoError,

@@ -1,4 +1,4 @@
-// Acceso a BD del envío a SUNAT (spec 032) para backend y worker. Escribe SOLO por las funciones acotadas de 0102
+// Acceso a BD del envío a SUNAT (spec 032) para backend y worker. Escribe SOLO por las funciones acotadas de 0106
 // (`envio_sire_preparar` y `_confirmar` del backend con usuario; `envio_sire_transicionar` del worker; el interruptor del super-admin
 // por `auth.estudio_escritura_sire_fijar`), que validan, bloquean y auditan (D-1). Lee con la RLS del estudio (`withTenant`).
 // SQL estático con parámetros posicionales; filas en camelCase; errores solo con SQLSTATE y motivo (EnviosRepoError).
@@ -210,7 +210,7 @@ export interface ConsultaTicketEncolada {
 
 /**
  * Worker (`withTenant` del estudio del trabajo; plan D-22): encola la siguiente consulta del ticket del envío (`programado`, con su
- * `disponibleDesde`) con la función acotada de 0104, que fija el resto y no duplica la que ya esté en cola. CA409 transicion_invalida
+ * `disponibleDesde`) con la función acotada de 0108, que fija el resto y no duplica la que ya esté en cola. CA409 transicion_invalida
  * si el envío ya es final; P0002 envío ajeno o inexistente; 22023 entrada inválida (sin ir a la BD); 42501 sin estudio.
  */
 export async function encolarConsultaTicket(

@@ -59,7 +59,7 @@ export interface ReporteDescargable {
 /**
  * Envío a SUNAT (spec 032): preparar, confirmar, verificar, historial, detalle y reporte. Toda consulta va dentro de `withTenant`. El
  * backend NUNCA llama a SUNAT ni toca la clave SOL ni el token: confirmar y verificar solo encolan (el trabajo y el cambio de estado
- * van en la MISMA transacción) y el worker hace el resto. Las escrituras de BD pasan solo por las funciones acotadas de 0102
+ * van en la MISMA transacción) y el worker hace el resto. Las escrituras de BD pasan solo por las funciones acotadas de 0106
  * (`@contapp/db/envios`), que validan R-1, R-2, R-4, R-5 y auditan (D-1). Los errores salen como códigos sin eco de la BD ni de SUNAT.
  */
 @Injectable()

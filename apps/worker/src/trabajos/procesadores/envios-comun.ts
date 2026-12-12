@@ -25,7 +25,7 @@ import { registrar, type LoggerTrabajos, type Notificador } from "../registro.js
 export const TIPO_CONSULTAR_TICKET = "sire.ticket.consultar";
 
 /**
- * Re-encolado diferido de `sire.ticket.consultar` (R-6): en producción, `crearEncoladoConsulta` (función acotada de 0104, D-22), que
+ * Re-encolado diferido de `sire.ticket.consultar` (R-6): en producción, `crearEncoladoConsulta` (función acotada de 0108, D-22), que
  * lo deja sin creador (seguimiento del sistema); `creadoPor` solo lo leen los dobles de prueba.
  */
 export interface EncoladoConsulta {
@@ -146,7 +146,7 @@ export async function estadoActual(d: DepsEnvio, t: TrabajoEnCurso, envioId: str
 /**
  * Encola la próxima consulta. Su fallo no deshace lo ya confirmado, pero no se traga (D-26, H-032-2-4): se registra con un código
  * y el trabajo termina en `error {error_interno}` sin reintento (`ErrorFinalInterno`; una escritura nunca se repite por esto, R-3).
- * El trigger de 0106 deja entonces el envío `en_proceso`/`estado_desconocido` sin consulta viva en `sin_respuesta` («Consultar de
+ * El trigger de 0110 deja entonces el envío `en_proceso`/`estado_desconocido` sin consulta viva en `sin_respuesta` («Consultar de
  * nuevo»).
  */
 export async function encolarConsulta(

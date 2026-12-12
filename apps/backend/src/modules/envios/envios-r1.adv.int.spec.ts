@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- cuerpos JSON y filas de BD dinámicos en pruebas */
 // Spec 032 · T13 · ADVERSARIO, ronda 1 (caja negra). Ataca por la interfaz pública: rutas HTTP de envíos, `/trabajos/:id/cancelar`,
-// `/clientes/:id/archivar`, `GET /acceso/escritura-sire`, las funciones SQL de 0102..0104 y el despachador de `@contapp/queue`
+// `/clientes/:id/archivar`, `GET /acceso/escritura-sire`, las funciones SQL de 0106..0108 y el despachador de `@contapp/queue`
 // (lo que hace el sistema con un trabajo encolado ANTES de ejecutarlo). Rojas = defecto real; verdes = el ataque no prosperó.
 //
 // Invariante que se ataca (R-2, R-7, D-21 «ningún envío queda en_proceso sin trabajo pendiente»): un envío NO final tiene siempre un

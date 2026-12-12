@@ -83,7 +83,7 @@ export class EstadoVentasService {
           if (desde.includes("enviado") && !confirmadoEnviado) throw new EnviosError("requiere_confirmacion_enviado");
         }
         for (const origen of desde) {
-          // `venta_periodo` ya admite `enviado` (0102); el tipo de `packages/db` para ventas aún no lo lista.
+          // `venta_periodo` ya admite `enviado` (0106); el tipo de `packages/db` para ventas aún no lo lista.
           const nuevo = await fijarEstadoPeriodoVentas(tx, clienteId, periodo, origen as EstadoPeriodoVentas, hacia, ctx.userId);
           if (nuevo !== null) return await aRespuestaEstado(tx, nuevo);
         }

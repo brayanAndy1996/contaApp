@@ -338,7 +338,7 @@ describe("D-26: SUNAT respondió pero el envío no se pudo guardar como `en_proc
     expect(r.error?.message).toBe("base no disponible (prueba)");
     expect(volcado(a.logs.llamadas)).toContain("envio_incierto_no_guardado");
     expect(volcado(a.logs.llamadas)).not.toContain("CANARIO-TEXTO-SUNAT");
-    // sigue `subiendo`: el trigger de 0106 lo deja `incierto` cuando el trabajo termina (D-26)
+    // sigue `subiendo`: el trigger de 0110 lo deja `incierto` cuando el trabajo termina (D-26)
     expect((await envioDe(admin, a.w.envioId)).estado).toBe("subiendo");
   });
 });

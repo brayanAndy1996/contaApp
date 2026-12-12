@@ -226,11 +226,11 @@ const SQL_REABRIR = (libro: Libro, hacia = "abierto") =>
     where cliente_id = $1 and periodo = $2`;
 
 // =================================================================================================
-describe("0102 · columnas y tipos de las tres tablas (R-2, R-5, R-8)", () => {
+describe("0106 · columnas y tipos de las tres tablas (R-2, R-5, R-8)", () => {
   it("envio_sire tiene las columnas del plan con sus tipos; los datos del ticket y del archivo son opcionales", async () => {
     const cols = await columnasDe(admin, "envio_sire");
     const por = Object.fromEntries(cols.map((c) => [c.column_name, c]));
-    expect(Object.keys(por), "falta la tabla envio_sire (migracion 0102)").not.toHaveLength(0);
+    expect(Object.keys(por), "falta la tabla envio_sire (migracion 0106)").not.toHaveLength(0);
     for (const n of [
       "id", "tenant_id", "cliente_id", "periodo", "libro", "operacion", "archivo_id", "sha256_zip", "nom_archivo",
       "estado", "num_ticket", "cod_estado_sunat", "proxima_consulta", "sin_coincidencia_en", "creado_por", "creado_en",
@@ -288,10 +288,10 @@ describe("0102 · columnas y tipos de las tres tablas (R-2, R-5, R-8)", () => {
 });
 
 // =================================================================================================
-describe("0102 · RLS ENABLE + FORCE, dueno y grants exactos (CA-12)", () => {
+describe("0106 · RLS ENABLE + FORCE, dueno y grants exactos (CA-12)", () => {
   it.each(TABLAS_ENVIO)("%s: RLS habilitada y forzada, tenant_isolation FOR ALL sobre app.tenant_id, dueno contapp_migrator", async (t) => {
     const { tabla, politicas } = await rlsDe(admin, t);
-    expect(tabla, `falta la tabla ${t} (0102)`).toBeDefined();
+    expect(tabla, `falta la tabla ${t} (0106)`).toBeDefined();
     expect(tabla).toMatchObject({ relrowsecurity: true, relforcerowsecurity: true, dueno: "contapp_migrator" });
     expect(politicas.map((p) => p.polname)).toEqual(["tenant_isolation"]);
     expect(politicas[0].polcmd).toBe("*");
@@ -335,7 +335,7 @@ describe("0102 · RLS ENABLE + FORCE, dueno y grants exactos (CA-12)", () => {
 });
 
 // =================================================================================================
-describe("0102 · llaves, unicas y CHECK (catalogo y datos)", () => {
+describe("0106 · llaves, unicas y CHECK (catalogo y datos)", () => {
   it("FK compuestas: cliente y membresia; el archivo apunta a archivo_generado; el error y la confirmacion a su envio y su usuario", async () => {
     const e = await fksDe(admin, "envio_sire");
     expect(e.length, "falta la tabla envio_sire").toBeGreaterThan(0);
@@ -468,7 +468,7 @@ describe("0102 · llaves, unicas y CHECK (catalogo y datos)", () => {
 });
 
 // =================================================================================================
-describe("0102 · bandera de escritura por estudio (P-6, R-4)", () => {
+describe("0106 · bandera de escritura por estudio (P-6, R-4)", () => {
   it("un estudio nuevo nace con la escritura apagada", async () => {
     const z = (await ec.estudio()).id;
     const r = await admin.query("select escritura_sire from tenant where id = $1", [z]);
@@ -530,7 +530,7 @@ describe("0102 · bandera de escritura por estudio (P-6, R-4)", () => {
 });
 
 // =================================================================================================
-describe("0102 · preparar: la confirmacion de la primera confirmacion (R-1, R-5; CA-2)", () => {
+describe("0106 · preparar: la confirmacion de la primera confirmacion (R-1, R-5; CA-2)", () => {
   it("version vigente y oficial, periodo generado, escritura encendida: crea una confirmacion ligada al usuario, la version y su SHA-256", async () => {
     const l = await listoX();
     const r = await preparar(l);
@@ -722,7 +722,7 @@ describe("0102 · preparar: la confirmacion de la primera confirmacion (R-1, R-5
 });
 
 // =================================================================================================
-describe("0102 · confirmar: de un solo uso, ligada a usuario, version y SHA-256 (R-5; CA-1, CA-2)", () => {
+describe("0106 · confirmar: de un solo uso, ligada a usuario, version y SHA-256 (R-5; CA-1, CA-2)", () => {
   it("crea el envio `pendiente` con los datos de la version y consume la confirmacion", async () => {
     const l = await listoX();
     const cid = await confirmable(l);
@@ -854,7 +854,7 @@ describe("0102 · confirmar: de un solo uso, ligada a usuario, version y SHA-256
 });
 
 // =================================================================================================
-describe("0102 · transicionar: la unica via de los estados (R-3, R-6, R-8; D-3)", () => {
+describe("0106 · transicionar: la unica via de los estados (R-3, R-6, R-8; D-3)", () => {
   const PERMITIDAS: [EstadoEnvio, EstadoEnvio][] = [
     ["pendiente", "subiendo"],
     ["pendiente", "cancelado"],
@@ -1097,7 +1097,7 @@ describe("0102 · transicionar: la unica via de los estados (R-3, R-6, R-8; D-3)
 });
 
 // =================================================================================================
-describe("0102 · periodo `enviado` (P-10) y R-7 en BD", () => {
+describe("0106 · periodo `enviado` (P-10) y R-7 en BD", () => {
   it.each(["compras", "ventas"] as const)("%s: el CHECK del periodo admite `enviado`", async (libro) => {
     const l = await listoX(libro);
     await ec.periodoDe(libro, X, l.c, l.archivo.periodo, "enviado" as never, ux);
@@ -1303,7 +1303,7 @@ async function enviosDe(clienteId: string): Promise<{ id: string; estado: Estado
 }
 const noFinalesDe = async (clienteId: string) => (await enviosDe(clienteId)).filter((f) => EN_CURSO.includes(f.estado));
 
-describe("0102 · reenviar desde `incierto` (P-11, D-4, R-2)", () => {
+describe("0106 · reenviar desde `incierto` (P-11, D-4, R-2)", () => {
   it("flujo completo: sin verificar bloquea; verificado sin coincidencia deja preparar; confirmar cancela el viejo y crea el nuevo `pendiente`", async () => {
     const l = await listoX();
     const viejo = await ec.envio(X, l.c, ux, { operacion: "reemplazar", archivoId: l.archivo.id, estado: "incierto" });
@@ -1405,7 +1405,7 @@ describe("0102 · reenviar desde `incierto` (P-11, D-4, R-2)", () => {
 });
 
 // =================================================================================================
-describe("0102 · concurrencia (CA-8, R-5, R-7)", () => {
+describe("0106 · concurrencia (CA-8, R-5, R-7)", () => {
   it("dos confirmar del mismo (cliente, periodo, libro) con confirmaciones distintas: un envio y un CA409 (nunca 23505 ni 40P01)", async () => {
     for (let i = 0; i < 3; i++) {
       const l = await listoX();
@@ -1457,7 +1457,7 @@ describe("0102 · concurrencia (CA-8, R-5, R-7)", () => {
 });
 
 // =================================================================================================
-describe("0102 · aislamiento entre estudios (CA-12)", () => {
+describe("0106 · aislamiento entre estudios (CA-12)", () => {
   it("un usuario de Y no ve envios, errores ni confirmaciones de X, con el rol del backend ni con el del worker", async () => {
     const l = await listoX();
     const id = await envioDe(l);
@@ -1522,7 +1522,7 @@ describe("0102 · aislamiento entre estudios (CA-12)", () => {
 });
 
 // =================================================================================================
-describe("0102 · auditoria dentro de las funciones (D-1, CA-10)", () => {
+describe("0106 · auditoria dentro de las funciones (D-1, CA-10)", () => {
   interface FilaAud {
     accion: string;
     actor_tipo: string;
@@ -1747,7 +1747,7 @@ describe("0102 · auditoria dentro de las funciones (D-1, CA-10)", () => {
 });
 
 // =================================================================================================
-describe("0102 · funciones: SECURITY DEFINER acotadas (patron de 026)", () => {
+describe("0106 · funciones: SECURITY DEFINER acotadas (patron de 026)", () => {
   const ESPERADO: Record<keyof typeof FIRMAS, { dueno: string; ejecuta: string }> = {
     preparar: { dueno: "contapp_migrator", ejecuta: "contapp_backend" },
     confirmar: { dueno: "contapp_migrator", ejecuta: "contapp_backend" },
@@ -1760,7 +1760,7 @@ describe("0102 · funciones: SECURITY DEFINER acotadas (patron de 026)", () => {
     "%s: SECURITY DEFINER del dueno esperado, search_path fijo, sin superusuario ni BYPASSRLS",
     async (clave, firma) => {
       const f = await infoFuncion(admin, firma).catch(() => undefined);
-      expect(f, `falta la funcion ${firma} (0102)`).toBeDefined();
+      expect(f, `falta la funcion ${firma} (0106)`).toBeDefined();
       expect(f?.secdef).toBe(true);
       expect(f?.dueno).toBe(ESPERADO[clave].dueno);
       expect(f?.duenoSuper).toBe(false);
@@ -1778,7 +1778,7 @@ describe("0102 · funciones: SECURITY DEFINER acotadas (patron de 026)", () => {
 });
 
 // =================================================================================================
-// T10b (plan D-22, migracion 0104): el worker encola la siguiente consulta del ticket con una funcion acotada (no tiene INSERT en
+// T10b (plan D-22, migracion 0108): el worker encola la siguiente consulta del ticket con una funcion acotada (no tiene INSERT en
 // job_registro, 0018). `sire.ticket.consultar {envioId}`, prioridad `programado` (D-23: sin avisos intermedios), su `disponible_desde`,
 // sin creador (seguimiento del sistema), solo para envios NO finales del estudio de la sesion. Dedupe: si ya hay una consulta en cola
 // del envio (la del backend o una anterior), la devuelve; la clave es la de 008 (`claveDedupe`) salvo que la ocupe un trabajo en curso
@@ -1806,7 +1806,7 @@ async function consultasDe(envioId: string): Promise<Record<string, any>[]> {
   ).rows;
 }
 
-describe("0104 · D-22: encolar la consulta del ticket desde el worker", () => {
+describe("0108 · D-22: encolar la consulta del ticket desde el worker", () => {
   it("envio `en_proceso`: un trabajo `sire.ticket.consultar` programado, en cola, con su disponible_desde, sin creador y la clave de 008", async () => {
     const c = await ec.cliente(X);
     const id = await ec.envio(X, c, ux2, { operacion: "aceptar", estado: "en_proceso", numTicket: TICKET });
@@ -1972,7 +1972,7 @@ describe("0104 · D-22: encolar la consulta del ticket desde el worker", () => {
 });
 
 // =================================================================================================
-// T10b (plan D-23, CA-10, migracion 0104): `envio_sire_transicionar` avisa al CREADOR del envio cuando el estado nuevo es final, en la
+// T10b (plan D-23, CA-10, migracion 0108): `envio_sire_transicionar` avisa al CREADOR del envio cuando el estado nuevo es final, en la
 // misma transaccion (como `notificacion_trabajo_terminado` de 017: solo si su membresia sigue activa, por `interno.notificar`). Tipo
 // `envio_finalizado`, `params` {operacion, libro, periodo, estado} (sin RUC, ticket, SHA-256 ni texto de SUNAT), cliente del envio, sin
 // trabajo, clave `envio_finalizado:<envioId>` (uno por envio).
@@ -1993,7 +1993,7 @@ async function avisosDelEstudio(tenantId: string): Promise<number> {
   );
 }
 
-describe("0104 · D-23 (CA-10): aviso al creador al llegar a un estado final", () => {
+describe("0108 · D-23 (CA-10): aviso al creador al llegar a un estado final", () => {
   const CAMINO: Record<string, { desde: EstadoEnvio; operacion: "aceptar" | "preliminar"; errores?: unknown }> = {
     con_errores: { desde: "en_proceso", operacion: "aceptar", errores: ERRORES_2 },
     sin_errores: { desde: "en_proceso", operacion: "aceptar" },
@@ -2086,7 +2086,7 @@ describe("0104 · D-23 (CA-10): aviso al creador al llegar a un estado final", (
 });
 
 // =================================================================================================
-// T15 (plan D-24, migracion 0105; H-032-1-1 a H-032-1-3): un envio `pendiente` nunca sobrevive a su trabajo de escritura. Cuando el
+// T15 (plan D-24, migracion 0109; H-032-1-1 a H-032-1-3): un envio `pendiente` nunca sobrevive a su trabajo de escritura. Cuando el
 // trabajo `sire.reemplazo.enviar` | `sire.propuesta.aceptar` | `sire.preliminar.registrar` llega a `cancelado` o `error` (lo cancele el
 // usuario por el backend, el despachador de 008 o lo termine el ejecutor), un trigger de la BD pasa el envio a `cancelado` en la misma
 // transaccion, audita `envio.finalizado {estado: cancelado, motivo}` y avisa al creador (D-23), salvo que lo cancelara el propio creador.
@@ -2147,7 +2147,7 @@ const terminarTrabajo = (
     [jobId, desde, hacia, motivo],
   );
 
-describe("0105 · D-24: el envio `pendiente` se cierra cuando su trabajo de escritura termina sin subir", () => {
+describe("0109 · D-24: el envio `pendiente` se cierra cuando su trabajo de escritura termina sin subir", () => {
   it.each(["reemplazar", "aceptar", "preliminar"] as const)(
     "%s: el Dueno cancela el trabajo en cola (backend) -> envio `cancelado`, envio.finalizado {motivo: trabajo_cancelado} y aviso al creador",
     async (operacion) => {
@@ -2194,7 +2194,7 @@ describe("0105 · D-24: el envio `pendiente` se cierra cuando su trabajo de escr
 
   it("acceso_retirado con el cliente archivado -> motivo cliente_archivado", async () => {
     const { c, envioId, jobId } = await envioConTrabajo();
-    // El cliente se archivo por fuera (p. ej. antes de 0105): se siembra sin disparar triggers.
+    // El cliente se archivo por fuera (p. ej. antes de 0109): se siembra sin disparar triggers.
     const k = await admin.connect();
     try {
       await k.query("SET session_replication_role = replica");
@@ -2206,7 +2206,7 @@ describe("0105 · D-24: el envio `pendiente` se cierra cuando su trabajo de escr
     expect((await finalizadosDe(envioId)).map((a) => a.datos)).toEqual([{ estado: "cancelado", motivo: "cliente_archivado" }]);
   });
 
-  // T18 (D-26, 0106): `subiendo` pasa a `incierto` y `en_proceso` sin consulta viva a `sin_respuesta` (antes, 0105 no los tocaba).
+  // T18 (D-26, 0110): `subiendo` pasa a `incierto` y `en_proceso` sin consulta viva a `sin_respuesta` (antes, 0109 no los tocaba).
   it("R-3: con el envio ya en `incierto`, el `error` del trabajo no lo toca (ni auditoria ni aviso)", async () => {
     const { envioId, jobId } = await envioConTrabajo({ estado: "incierto", trabajo: "ejecutando" });
     expect(veredicto(await terminarTrabajo(jobId, "ejecutando", "error", "sunat_no_responde"))).toBe("ok");
@@ -2269,7 +2269,7 @@ describe("0105 · D-24: el envio `pendiente` se cierra cuando su trabajo de escr
 });
 
 // =================================================================================================
-// T18 (plan D-26, migracion 0106; H-032-2-1, H-032-2-3, H-032-2-4): ningun envio no final sobrevive sin trabajo. El trigger de 0105 se
+// T18 (plan D-26, migracion 0110; H-032-2-1, H-032-2-3, H-032-2-4): ningun envio no final sobrevive sin trabajo. El trigger de 0109 se
 // recrea: (b) una escritura que termina `cancelado`/`error` con su envio `subiendo` lo deja `incierto` (R-3: «Verificar», nunca se
 // reintenta); (c) cualquiera de los 4 tipos que termina asi con el envio `en_proceso`/`estado_desconocido` y sin otra consulta viva del
 // mismo envio lo deja `sin_respuesta` («Consultar de nuevo»). Ambos auditados como `envio.incierto {operacion, estado, motivo}`, sin
@@ -2294,7 +2294,7 @@ async function envioConConsulta(
   return { c, envioId, jobId };
 }
 
-describe("0106 · D-26: ningun envio no final sobrevive sin trabajo", () => {
+describe("0110 · D-26: ningun envio no final sobrevive sin trabajo", () => {
   it.each([
     ["en_proceso", "en_cola", "cancelado", "credencial_invalida", "credencial_invalida"],
     ["en_proceso", "en_cola", "cancelado", "acceso_retirado", "sin_permiso"],
@@ -2414,7 +2414,7 @@ describe("0106 · D-26: ningun envio no final sobrevive sin trabajo", () => {
   });
 });
 
-describe("0105 · D-24: archivar el cliente con un envio que un trabajo lleva adelante", () => {
+describe("0109 · D-24: archivar el cliente con un envio que un trabajo lleva adelante", () => {
   const archivar = (clienteId: string) =>
     correr(backend, { tenantId: X, userId: ux }, "update cliente set archivado_at = now(), updated_at = now() where id = $1 and archivado_at is null", [
       clienteId,
@@ -2449,7 +2449,7 @@ describe("0105 · D-24: archivar el cliente con un envio que un trabajo lleva ad
   });
 });
 
-describe("0105 · D-25: sin aviso intermedio `trabajo_terminado` por los tipos de 032", () => {
+describe("0109 · D-25: sin aviso intermedio `trabajo_terminado` por los tipos de 032", () => {
   const avisosTrabajo = async (jobId: string) =>
     (await admin.query("select tipo from notificacion where tenant_id = $1 and trabajo_id = $2", [X, jobId])).rows;
 
@@ -2473,10 +2473,10 @@ describe("0105 · D-25: sin aviso intermedio `trabajo_terminado` por los tipos d
   });
 });
 
-describe("0105 · funciones de los triggers: SECURITY DEFINER acotadas, sin EXECUTE para la app", () => {
+describe("0109 · funciones de los triggers: SECURITY DEFINER acotadas, sin EXECUTE para la app", () => {
   it.each(["public.envio_sire_trabajo_terminado()", "public.envio_sire_cliente_archivar()"])("%s", async (firma) => {
     const f = await infoFuncion(admin, firma).catch(() => undefined);
-    expect(f, `falta la funcion ${firma} (0105)`).toBeDefined();
+    expect(f, `falta la funcion ${firma} (0109)`).toBeDefined();
     expect(f?.secdef).toBe(true);
     expect(f?.dueno).toBe("contapp_migrator");
     expect(f?.duenoSuper).toBe(false);

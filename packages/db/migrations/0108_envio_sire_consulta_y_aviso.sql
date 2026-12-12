@@ -1,4 +1,4 @@
--- Spec 032 · T10b (plan D-22, D-23). 0102 y 0103 no se editan.
+-- Spec 032 · T10b (plan D-22, D-23). 0106 y 0107 no se editan.
 --   (1) notificacion_tipo_valido suma `envio_finalizado` (generado por drizzle-kit desde `schema/notificaciones.ts`).
 --   (2) D-22 · public.envio_sire_encolar_consulta(p_envio uuid, p_disponible_desde timestamptz) -> (id, nuevo, estado, creado_en)
 --       El worker encola la siguiente consulta del ticket sin ganar INSERT en job_registro (0018; patrón de 0037 y de 026): SECURITY
@@ -17,7 +17,7 @@
 --       sha256(["sire.ticket.consultar", cliente, {"envioId": ...}, "seguimiento"]); así el seguimiento alterna entre las dos y nunca da
 --       23505; (c) con ambas ocupadas por trabajos en curso se devuelve uno de ellos (ya habrá quien encole la siguiente). No cambia el
 --       índice ni ningún ON CONFLICT existente. Mensajes fijos (nunca ids, RUC ni estado).
---   (3) D-23 · public.envio_sire_transicionar: la de 0103 más el aviso al creador del envío cuando el estado nuevo es final, en la misma
+--   (3) D-23 · public.envio_sire_transicionar: la de 0107 más el aviso al creador del envío cuando el estado nuevo es final, en la misma
 --       transacción, por interno.notificar (dueño contapp_registrador, EXECUTE de contapp_migrator, como los triggers de 017). Misma
 --       firma, dueño y permisos.
 ALTER TABLE "notificacion" DROP CONSTRAINT "notificacion_tipo_valido";--> statement-breakpoint
@@ -124,7 +124,7 @@ REVOKE ALL ON FUNCTION public.envio_sire_encolar_consulta(uuid, timestamptz)
        contapp_purgador;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.envio_sire_encolar_consulta(uuid, timestamptz) TO contapp_worker;--> statement-breakpoint
 
--- ---- D-23 · transicionar (worker): la de 0103 con el aviso al creador en los finales -----------------------------------------------
+-- ---- D-23 · transicionar (worker): la de 0107 con el aviso al creador en los finales -----------------------------------------------
 CREATE OR REPLACE FUNCTION public.envio_sire_transicionar(p_envio uuid, p_hacia text, p_cod text, p_ticket text,
                                                           p_proxima timestamptz, p_errores jsonb) RETURNS text
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp

@@ -743,6 +743,41 @@
       "when": 1797099619444,
       "tag": "0105_motivo_credencial_ilegible",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1797099620444,
+      "tag": "0106_envio_sire",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1797099621444,
+      "tag": "0107_envio_sire_aceptar_enviado",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1797099622444,
+      "tag": "0108_envio_sire_consulta_y_aviso",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1797099623444,
+      "tag": "0109_envio_sire_trabajo_terminado",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1797099624444,
+      "tag": "0110_envio_sire_sin_trabajo",
+      "breakpoints": true
     }
   ]
 }

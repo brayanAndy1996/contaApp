@@ -1,4 +1,4 @@
-// Spec 032 (T2, rojo): declaracion Drizzle de `envio_sire`, `envio_sire_error` y `envio_confirmacion` (0102), sin BD. Las restricciones
+// Spec 032 (T2, rojo): declaracion Drizzle de `envio_sire`, `envio_sire_error` y `envio_confirmacion` (0106), sin BD. Las restricciones
 // reales (RLS, grants, funciones, carreras) las prueban tests/aislamiento/envios-032.int.spec.ts. Hasta T8 falla porque `../schema/envios`
 // no existe. Nombres exportados (schema/envios.ts): envioSire, envioSireError, envioConfirmacion.
 import { getTableName } from "drizzle-orm";

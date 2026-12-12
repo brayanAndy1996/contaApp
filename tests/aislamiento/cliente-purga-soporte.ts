@@ -123,7 +123,7 @@ export const CLASIFICACION: Record<string, Clasificada> = {
   venta_exclusion: { destino: "purga", filtro: DEL_CLIENTE },
   venta_periodo: { destino: "purga", filtro: DEL_CLIENTE },
   venta_salto_justificado: { destino: "purga", filtro: DEL_CLIENTE },
-  // Spec 032 (T8, 0102, plan D-5): el envio a SUNAT y su confirmacion (con cliente_id y FK a cliente).
+  // Spec 032 (T8, 0106, plan D-5): el envio a SUNAT y su confirmacion (con cliente_id y FK a cliente).
   envio_sire: { destino: "purga", filtro: DEL_CLIENTE },
   envio_confirmacion: { destino: "purga", filtro: DEL_CLIENTE },
   // Con cliente_id sin FK (D-5: se borran sus notificaciones y avisos de correo).
@@ -139,7 +139,7 @@ export const CLASIFICACION: Record<string, Clasificada> = {
   regla_aceptacion: { destino: "purga", filtro: porPadre("regla_id", "regla_aprendida") },
   regla_aplicacion: { destino: "purga", filtro: porPadre("regla_id", "regla_aprendida") },
   venta_cruce_emitido: { destino: "purga", filtro: porPadre("cruce_id", "venta_cruce") },
-  // Spec 032 (T8, 0102, plan D-5): los errores de SUNAT de un envio, por su envio.
+  // Spec 032 (T8, 0106, plan D-5): los errores de SUNAT de un envio, por su envio.
   envio_sire_error: { destino: "purga", filtro: porPadre("envio_id", "envio_sire") },
   // Por la clave RUC (H-1, ronda 1): cache de CIIU del estudio por RUC (spec 027 R-14, ~30 dias); guarda el RUC del propio cliente.
   // Se borran las filas del MISMO estudio cuyo RUC es el del cliente purgado; la del mismo RUC en otro estudio queda.
@@ -188,7 +188,7 @@ export const SOLO_INSERCION: { tabla: string; update: boolean }[] = [
   { tabla: "buzon_atencion", update: true },
   { tabla: "archivo_generado", update: true },
   { tabla: "correccion_confirmacion", update: true },
-  // Spec 032 (T8, 0102, plan D-5): los errores de SUNAT de un envio (catorce desde 032).
+  // Spec 032 (T8, 0106, plan D-5): los errores de SUNAT de un envio (catorce desde 032).
   { tabla: "envio_sire_error", update: true },
 ];
 
@@ -218,7 +218,7 @@ export const ORDEN_PURGA = [
   "compra_periodo",
   "venta_periodo",
   "venta_salto_justificado",
-  // Spec 032 (T8, 0102, plan D-5): los envios antes de las versiones a las que apuntan (errores y confirmaciones antes que su envio).
+  // Spec 032 (T8, 0106, plan D-5): los envios antes de las versiones a las que apuntan (errores y confirmaciones antes que su envio).
   "envio_sire_error",
   "envio_confirmacion",
   "envio_sire",

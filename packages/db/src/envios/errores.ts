@@ -1,5 +1,5 @@
 // Error de los repositorios del envío a SUNAT (spec 032). De todo error de `pg` solo se conserva el SQLSTATE (42501, P0002, 55000,
-// 22023, CA409, CA422...) o "desconocido" y, para CA409/CA422, el MOTIVO fijo de las funciones de 0102 (`envio_sire: <motivo>`,
+// 22023, CA409, CA422...) o "desconocido" y, para CA409/CA422, el MOTIVO fijo de las funciones de 0106 (`envio_sire: <motivo>`,
 // p. ej. `escritura_apagada`, `envio_en_curso`, `sha256_distinto`), que el backend traduce a su 409/422. Nunca el mensaje original,
 // el detalle ni la tabla (pueden traer RUC, SHA-256 o el nombre del ZIP). El mensaje es fijo.
 import type { Tx } from "../with-tenant";
@@ -12,7 +12,7 @@ export const ARGUMENTO_INVALIDO = "22023";
 
 export type TxEnvios = Pick<Tx, "query">;
 
-/** Motivos de conflicto (CA409) y de dato distinto (CA422) que devuelven las funciones de 0102. */
+/** Motivos de conflicto (CA409) y de dato distinto (CA422) que devuelven las funciones de 0106. */
 export const MOTIVOS_ENVIO_SIRE = [
   "escritura_apagada",
   "envio_en_curso",

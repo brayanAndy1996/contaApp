@@ -735,7 +735,7 @@ export type {
   TipoCorreo,
 } from "./correo";
 
-// Spec 032 (T8): envío a SUNAT. Tablas (0102) y acceso para backend y worker: las escrituras solo por las funciones acotadas
+// Spec 032 (T8): envío a SUNAT. Tablas (0106) y acceso para backend y worker: las escrituras solo por las funciones acotadas
 // (`envio_sire_preparar`, `_confirmar`, `_transicionar` y `auth.estudio_escritura_sire_fijar`); errores con SQLSTATE y motivo.
 export {
   envioConfirmacion,

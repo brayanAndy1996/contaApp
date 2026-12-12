@@ -15,7 +15,7 @@
 //    aparece: `ErrorPortalSire`/`ErrorDatosSire` de `consultarTicket`) → `estado_desconocido` con alerta (R-6), nunca un error final
 //    con el envío `en_proceso`.
 //  - Un fallo del puerto (transitorio, credencial) se propaga sin cambiar el envío (008 reintenta: el tipo es idempotente). Si la
-//    consulta termina `error`/`cancelado` sin otra viva, el trigger de 0106 deja el envío en `sin_respuesta` (D-26). No poder encolar
+//    consulta termina `error`/`cancelado` sin otra viva, el trigger de 0110 deja el envío en `sin_respuesta` (D-26). No poder encolar
 //    la siguiente consulta termina el trabajo en error (`ErrorFinalInterno`, D-26).
 import {
   ESTADOS_ENVIO_SIRE_FINALES_BD,

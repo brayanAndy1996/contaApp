@@ -20,7 +20,7 @@ import { crearEncoladoConsulta } from "../encolar-consulta.js";
 import { consultarTicket } from "./consultar-ticket.js";
 
 // Spec 032 · T10b (plan D-22, D-23; integración con PostgreSQL y Redis, sin espías de la cola): el seguimiento del ticket encola de verdad
-// la siguiente consulta con `envio_sire_encolar_consulta` (0104) y deja su pista en Redis; y al llegar a un final la notificación al
+// la siguiente consulta con `envio_sire_encolar_consulta` (0108) y deja su pista en Redis; y al llegar a un final la notificación al
 // creador queda en la BD y se avisa en vivo. Datos sintéticos.
 
 let admin: ContappDb;

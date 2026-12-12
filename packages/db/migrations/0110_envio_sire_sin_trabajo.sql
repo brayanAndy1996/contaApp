@@ -1,5 +1,5 @@
--- Spec 032 · T18 (plan D-26; hallazgos H-032-2-1, H-032-2-3, H-032-2-4). 0102 a 0105 no se editan. Sin cambios de esquema de drizzle.
---   D-26 · Ningún envío no final sobrevive sin trabajo. Amplía D-24 (0105): `public.envio_sire_trabajo_terminado()` se recrea con la
+-- Spec 032 · T18 (plan D-26; hallazgos H-032-2-1, H-032-2-3, H-032-2-4). 0106 a 0109 no se editan. Sin cambios de esquema de drizzle.
+--   D-26 · Ningún envío no final sobrevive sin trabajo. Amplía D-24 (0109): `public.envio_sire_trabajo_terminado()` se recrea con la
 --   misma firma y el trigger `AFTER UPDATE OF estado ON job_registro` suma `sire.ticket.consultar`. Cuando un trabajo de 032 llega a
 --   `cancelado` o `error`, en la MISMA transacción y con el envío bloqueado (FOR UPDATE):
 --     (a) escritura con el envío `pendiente` → `cancelado` (D-24, sin cambios: auditado `envio.finalizado` y aviso D-23 al creador).
@@ -16,7 +16,7 @@
 --   trabajo (envioId mal formado o ajeno no cambia nada). Dos consultas que terminan a la vez: la segunda espera el candado del envío
 --   y, con instantánea nueva, ve a la primera ya terminada (la última en terminar lo pasa a `sin_respuesta`).
 --   SECURITY DEFINER de contapp_migrator (no superusuario ni BYPASSRLS: la RLS FORCE aplica con app.tenant_id fijado al estudio de la
---   fila y restaurado al salir, como 0043/0105), search_path fijo, sin EXECUTE para nadie.
+--   fila y restaurado al salir, como 0043/0109), search_path fijo, sin EXECUTE para nadie.
 
 CREATE OR REPLACE FUNCTION public.envio_sire_trabajo_terminado() RETURNS trigger
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
@@ -61,7 +61,7 @@ BEGIN
   END;
 
   IF NOT v_consulta AND v_e.estado = 'pendiente' THEN
-    -- (a) D-24 (0105), igual que antes.
+    -- (a) D-24 (0109), igual que antes.
     UPDATE public.envio_sire s SET estado = 'cancelado', proxima_consulta = NULL, actualizado_en = now()
      WHERE s.tenant_id = NEW.tenant_id AND s.id = v_e.id;
     PERFORM public.auditoria_registrar(NEW.tenant_id, 'envio.finalizado', v_e.cliente_id, 'envio_sire', v_e.id,

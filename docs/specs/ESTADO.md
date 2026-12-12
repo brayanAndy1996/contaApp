@@ -41,7 +41,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 029-cuenta-segura | A | hecha | — | Rama spec/029-cuenta-segura sin mergear (desde main). Migraciones 0078–0081 (siguiente libre: 0082). 2 riesgos bajos aceptados. Detalle: `029-*/cierre.md` |
 | 030-roles-personalizados | A | hecha | — | Rama sin mergear (sobre 029). Migraciones 0082–0087 (siguiente libre: 0088). Ronda 1: 2 altos, 3 medios, 4 bajos; ronda 2: 1 alto, 1 medio, 1 bajo; todos resueltos. Detalle: `030-*/cierre.md` |
 | 031-auditoria-consulta | B | hecha | — | Mergeada en `main` (4bb0a50, PR #7). CI verde con la suite completa. Migración 0088 (siguiente libre: 0089). Detalle: `031-*/cierre.md` |
-| 032-envio-sire-ticket | A | en curso | T22 (piloto del usuario) | RF-104 · HU-27. Aprobada 2026-11-24 (P-1 a P-10 con la recomendación). Desbloqueada 2026-12-07: P-1 resuelta por la 043 (nombre `LE{RUC}{AAAAMM}00{080400\|140400}02{O}{I}{M}2`, formatos validados con el PVSIRE). P-2 y el codLibro de la subida TUS (080000/140000) se confirman en el piloto. Rama desde `main` tras mergear la 043. Depende de 041, ya verificada (2026-11-28). |
+| 032-envio-sire-ticket | A | en curso | T22 (piloto del usuario) | RF-104 · HU-27. Aprobada 2026-11-24 (P-1 a P-10 con la recomendación). Desbloqueada 2026-12-07: P-1 resuelta por la 043 (nombre `LE{RUC}{AAAAMM}00{080400\|140400}02{O}{I}{M}2`, formatos validados con el PVSIRE). P-2 y el codLibro de la subida TUS (080000/140000) se confirman en el piloto. Rama desde `main` tras mergear la 043; `main` (045–047) mergeado en la rama el 2026-12-12. Migraciones 0106–0110 (siguiente libre: 0111). Depende de 041, ya verificada (2026-11-28). |
 | 033-catalogo-global-icb | A | hecha | — | Mergeada en `main` junto con 035 y 036 (PR único). Migraciones 0090–0093. 2 rondas ADV; H-1, H-7, H-9 aceptados. Detalle: `033-*/cierre.md` |
 | 034-lupa-ventas | C | hecha | — | Mergeada en `main` (24e62ba, PR #10). Sin migraciones (siguiente libre: 0089). CI verde con E2E (cobertura packages/* con 1 re-run por ruido de runner). Detalle: `034-*/cierre.md` |
 | 035-cruce-emitidos-sol | B | hecha | — | Mergeada en `main` junto con 033 y 036 (PR único). Migración 0089 (siguiente libre: 0095). E2E validado en el CI del PR. Detalle: `035-*/cierre.md` |
@@ -85,7 +85,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [despliegue] Riesgo bajo aceptado: Node 24 (Unicode 16) vs ICU de PostgreSQL: la BD puede rechazar letras muy nuevas. → `HALLAZGOS.md#notas-movidas`
 - [005] Riesgo bajo aceptado: se rechazan ZWJ/ZWNJ en nombres de invitación (persa, índicos, emojis); no afecta al español. → `005-*/cierre.md`
 - [005] Riesgo bajo aceptado: `invitacion_vigente` lee la membresía del invitador sin bloqueo. → `005-*/cierre.md`
-- [siguientes] Próxima migración libre: 0098 (ver fila de 037); rangos usados por cada spec hasta 021. → `HALLAZGOS.md#notas-movidas`
+- [siguientes] Próxima migración libre: 0111 (ver fila de 032); rangos usados por cada spec hasta 021. → `HALLAZGOS.md#notas-movidas`
 - [permisos] Si se separan `clientes.crear` y `clientes.asignar`, revisar `POST /clientes` con `responsableId` y el select de responsable. → `HALLAZGOS.md#notas-movidas`
 - [RF-005/006] Un plan asignado a un estudio en Prueba lo deja en `prueba` (decisión 2026-11-03): resolver antes de aplicar vencimientos. → `HALLAZGOS.md#notas-movidas`
 - [R3] El Dueño aún no cambia de plan por su cuenta (RF-005); lo hace el super-admin.

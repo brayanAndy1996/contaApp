@@ -1,6 +1,6 @@
 // Soporte de las pruebas de BD de la spec 032 (T2, rojo). No es una prueba (no termina en .spec.ts). Datos sinteticos.
 //
-// CONTRATO DE BD QUE FIJAN LAS PRUEBAS DE T2 (T8 lo implementa desde la migracion 0102 y en `packages/db/src/{schema/envios.ts,envios/}`).
+// CONTRATO DE BD QUE FIJAN LAS PRUEBAS DE T2 (T8 lo implementa desde la migracion 0106 y en `packages/db/src/{schema/envios.ts,envios/}`).
 // Plan 032 «Tabla envio_sire» + las decisiones de T2 marcadas [T2] (nombres de funciones y de SQLSTATE: el plan no los fija) + las
 // decisiones del 2026-12-08: spec P-5 y P-11; plan D-1 (auditoria dentro de las funciones), D-2 (R-7 en BD), D-3 (maquina de estados),
 // D-4 (reenviar desde `incierto`), D-5 (purga del cliente de 037) y «Contratos fijados por la oleada 1».
@@ -128,7 +128,7 @@ export const FIRMAS = {
   confirmar: "public.envio_sire_confirmar(uuid,bytea,character)",
   transicionar: "public.envio_sire_transicionar(uuid,text,text,text,timestamp with time zone,jsonb)",
   bandera: "auth.estudio_escritura_sire_fijar(bytea,uuid,boolean)",
-  // T10b (plan D-22, migracion 0104): el worker encola la siguiente consulta del ticket (programado, con su `disponible_desde`).
+  // T10b (plan D-22, migracion 0108): el worker encola la siguiente consulta del ticket (programado, con su `disponible_desde`).
   encolarConsulta: "public.envio_sire_encolar_consulta(uuid,timestamp with time zone)",
 } as const;
 

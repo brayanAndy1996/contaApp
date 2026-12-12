@@ -172,7 +172,7 @@ export class ClientesService {
 
   /**
    * Idempotente; libera cupo sin pedirlo (D4). Spec 032 (plan D-24): con un envío a SUNAT `pendiente`, `subiendo` o `en_proceso` el
-   * trigger de 0105 lo impide (CA409, el único que puede lanzar este UPDATE) → 409 `envio_en_curso`.
+   * trigger de 0109 lo impide (CA409, el único que puede lanzar este UPDATE) → 409 `envio_en_curso`.
    */
   async archivar(sesion: SesionResuelta, clienteId: string): Promise<ClienteDto> {
     try {

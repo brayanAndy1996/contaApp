@@ -133,7 +133,7 @@ export interface DepsTrabajos {
    */
   sireEscritura?: SireEscritura;
   /**
-   * Re-encolado diferido de `sire.ticket.consultar` (032, R-6). Por defecto, `crearEncoladoConsulta` con la función acotada de 0104
+   * Re-encolado diferido de `sire.ticket.consultar` (032, R-6). Por defecto, `crearEncoladoConsulta` con la función acotada de 0108
    * (D-22: el rol del worker no tiene INSERT en `job_registro`, 0018) y la pista en Redis.
    */
   encolarConsultaEnvio?: (e: EncoladoConsulta) => Promise<void>;

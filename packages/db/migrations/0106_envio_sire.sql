@@ -1,4 +1,4 @@
--- 0102_envio_sire (spec 032, T8; plan «Tabla envio_sire», D-1 a D-6; spec P-5, P-6, P-10, P-11, R-2, R-5, R-7). 0001–0101 no se
+-- 0106_envio_sire (spec 032, T8; plan «Tabla envio_sire», D-1 a D-6; spec P-5, P-6, P-10, P-11, R-2, R-5, R-7). 0001–0105 no se
 -- editan. DDL de drizzle-kit (tablas, FK, índices, CHECK de periodos, de permisos y de acciones, tenant.escritura_sire); el resto
 -- es a mano y repetible (CREATE OR REPLACE con la misma firma, DROP ... IF EXISTS antes de cada POLICY/TRIGGER, GRANT/REVOKE).
 --
