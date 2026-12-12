@@ -26,7 +26,8 @@ export type MotivoTrabajo =
   | "acceso_retirado"
   | "cancelado_usuario"
   | "error_interno"
-  | "marcado_por_sunat";
+  | "marcado_por_sunat"
+  | "credencial_ilegible";
 
 /** Fila completa de job_registro en camelCase (Date para fechas, Buffer para bytea). */
 export interface TrabajoFila {

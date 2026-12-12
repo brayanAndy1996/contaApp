@@ -35,9 +35,12 @@ const SIN_REINTENTO: Readonly<Record<string, MotivoTrabajo>> = {
   portal: "portal_cambio",
   // 046 (T14-3): la alerta del buzón SOL (SUNAT marcó leído un mensaje al abrirlo) tiene motivo propio.
   marcado: "marcado_por_sunat",
+  // 047: credencial guardada que el worker no puede descifrar, y worker sin llave configurada. Reintentar no cambia nada.
+  ilegible: "credencial_ilegible",
+  interno: "error_interno",
 };
 
-/** Credencial, datos, portal y marcado terminan siempre; el resto (transitorio o no clasificado) reintenta hasta el tope. */
+/** Credencial, datos, portal, marcado, ilegible e interno terminan siempre; el resto (transitorio o no clasificado) reintenta hasta el tope. */
 export function decidirTrasError(
   clasificacion: Clasificacion,
   ctx: ContextoReintento,

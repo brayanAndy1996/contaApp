@@ -241,6 +241,7 @@ const MOTIVOS: Record<string, string> = {
   cancelado_usuario: "Lo canceló un usuario",
   error_interno: "Error interno",
   marcado_por_sunat: "SUNAT marcó el mensaje como leído al abrirlo",
+  credencial_ilegible: "No se pudo leer la credencial guardada",
 };
 
 const CAMPOS_CLIENTE: Record<string, string> = {
