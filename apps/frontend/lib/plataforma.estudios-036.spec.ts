@@ -17,6 +17,7 @@ import {
 
 /** Rutas de claves del DTO tal como las devuelve `GET /plataforma/estudios` (ver estudios-036.cierre.int.spec.ts). */
 const RUTAS_DTO = [
+  "escrituraSire",
   "estado",
   "id",
   "nombre",

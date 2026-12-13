@@ -35,6 +35,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T22 | **Piloto real** supervisado con el usuario (P-4): un envío, su ticket y, si aplica, registrar preliminar; anotar P-2/P-8 | tester | sonnet | T21 + aprobación explícita del usuario | — | — | [~] |
 | T22b | Piloto: PATCH 422 con `errores: []`. Log `envio_rechazo_forma` (forma del cuerpo del 422 sin datos) y lector del 422 ampliado (`errors`, `errores`, `data`, `lista`, `listaErrores`, anidado un nivel, objeto plano; varios nombres de código y mensaje) (D-33) | backend | sonnet | T22 (primer intento) | ✓ | — | [x] |
 | T22c | Piloto: PATCH 422 `application/json` de 118 bytes con `json: false`. Decodificación tolerante de los cuerpos JSON de la escritura (422, ticket del POST, consulta de ticket): sin BOM, UTF-8 estricto, `charset` declarado o windows-1252 (D-34) | backend | sonnet | T22b | ✓ | — | [x] |
+| T22d | Piloto/producción: interruptor «Envío a SUNAT» por estudio en `/admin` (super-admin) con confirmación, CSRF y errores; `GET /plataforma/estudios` suma `escrituraSire` (migración 0111); `piloto.md` 3.3 y 3.9 usan la pantalla (D-35) | frontend | sonnet | T22c | ✓ | — | [x] |
 | T23 | Revisión final contra la spec | arquitecto | opus | T22 | — | — | [ ] |
 | T24 | Cierre: `tasks.md`, `spec.md`, commit (el orquestador actualiza `ESTADO.md`) | devops | haiku | T23 | — | — | [ ] |
 

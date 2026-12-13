@@ -22,11 +22,13 @@ import {
   TableHeader,
   TableRow,
 } from "../../../components/ui";
+import { InterruptorEnvioSunat } from "../../../components/plataforma/interruptor-envio-sunat";
 import { MENSAJES_CATALOGO } from "../../../lib/catalogo";
 import { MENSAJES_GASTOS } from "../../../lib/gastos";
 import {
   MENSAJES_PLATAFORMA,
   mensajeDeAsignacion,
+  mensajeDeEscrituraSire,
   mensajeGeneral,
   rucsExtraDe,
   textoRucs,
@@ -100,6 +102,28 @@ export default function AdminPlataforma() {
     }
   }
 
+  async function cambiarEnvio(estudio: EstudioPlataforma, habilitada: boolean) {
+    setAviso(null);
+    setError(null);
+    setOcupado(true);
+    try {
+      const r = await api<{ habilitada: boolean }>(`/plataforma/estudios/${estudio.id}/escritura-sire`, {
+        method: "PUT",
+        body: { habilitada },
+      });
+      if (!r.ok) {
+        if (r.status !== 401) setError(mensajeDeEscrituraSire(r.status, r.datos));
+        return;
+      }
+      setAviso(MENSAJES_PLATAFORMA.envioCambiado(r.datos?.habilitada ?? habilitada, estudio.nombre));
+      await cargarEstudios();
+    } catch {
+      setError(MENSAJES.errorGeneral);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
   if (acceso === undefined) return <main className="p-4 text-tinta-suave sm:p-6">Cargando…</main>;
   if (acceso !== "admin") {
     return (
@@ -155,6 +179,7 @@ export default function AdminPlataforma() {
               <TableHead>RUCs</TableHead>
               <TableHead>Usuarios</TableHead>
               <TableHead>Último uso</TableHead>
+              <TableHead>Envío a SUNAT</TableHead>
               <TableHead>Nuevo plan</TableHead>
               <TableHead>RUCs adicionales</TableHead>
               <TableHead>Acciones</TableHead>
@@ -168,10 +193,12 @@ export default function AdminPlataforma() {
                 planes={planes}
                 ocupado={ocupado}
                 onAsignar={asignar}
+                onCambiarEnvio={cambiarEnvio}
               />
             ))}
           </TableBody>
         </Table>
+        <p className="m-0 mt-3 text-sm text-tinta-suave">{MENSAJES_PLATAFORMA.notaServidor}</p>
       </Card>
     </main>
   );
@@ -186,6 +213,7 @@ interface FilaEstudioProps {
     planId: string,
     rucsExtra: string,
   ) => Promise<void>;
+  onCambiarEnvio: (estudio: EstudioPlataforma, habilitada: boolean) => Promise<void>;
 }
 
 /** Una fila por estudio. Solo se ofrecen planes activos; se preselecciona el plan actual por código. */
@@ -194,6 +222,7 @@ function FilaEstudio({
   planes,
   ocupado,
   onAsignar,
+  onCambiarEnvio,
 }: FilaEstudioProps) {
   const activos = planes.filter((p) => p.activo);
   const actual =
@@ -214,6 +243,9 @@ function FilaEstudio({
       <TableCell>{textoRucs(estudio)}</TableCell>
       <TableCell>{textoUsuarios(estudio)}</TableCell>
       <TableCell>{textoUltimoUso(estudio)}</TableCell>
+      <TableCell>
+        <InterruptorEnvioSunat estudio={estudio} ocupado={ocupado} onCambiar={onCambiarEnvio} />
+      </TableCell>
       <TableCell>
         <Select
           aria-label="Plan"

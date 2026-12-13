@@ -57,18 +57,17 @@ SIRE_ESCRITURA=http
 
 ### 3.3 Encender la bandera **solo de tu estudio** (super-admin)
 
-No hay pantalla para esto. Es la ruta `PUT /plataforma/estudios/:tenantId/escritura-sire` (D-12). Solo la puede usar el super-admin, con sesión y segundo factor verificado. Sin el factor responde 403, y también pide la cabecera CSRF. Hazlo desde la consola del navegador:
+Se enciende desde la pantalla «Administración de plataforma» (`/admin`, T22d, D-35). Solo la ve el super-admin, con sesión y segundo factor verificado; sin el factor el servidor responde 403 y la pantalla avisa «Verifica tu segundo factor para cambiar el envío a SUNAT».
 
 1. Abre una **ventana privada**, para no pisar la sesión del Dueño, y entra con el super-admin. Pasa la verificación en dos pasos.
-2. Abre las herramientas de desarrollo (F12) → «Console». Si Chrome bloquea el pegado, escribe `allow pasting`.
-3. Lista los estudios y copia el `id` del tuyo:
+2. Entra a `/admin`. En la tabla «Estudios», columna «Envío a SUNAT», ubica la fila de **tu** estudio: dice «Envío a SUNAT: Apagado».
+3. Pulsa el interruptor de esa fila. Confirma «¿Encender el envío real a SUNAT para {tu estudio}?» con «Encender». Debe salir «Envío a SUNAT encendido para {tu estudio}.» y la fila pasar a «Encendido». Debajo de la tabla, la nota recuerda que el envío real también necesita `SIRE_ESCRITURA=http` en el servidor (3.1).
+
+   *Alternativa por consola* (si la pantalla no está disponible): es la ruta `PUT /plataforma/estudios/:tenantId/escritura-sire` (D-12), con la cabecera CSRF. En «Console» (F12; si Chrome bloquea el pegado, escribe `allow pasting`):
    ```js
    const s = await (await fetch("/api/auth/sesion")).json();
    const estudios = await (await fetch("/api/plataforma/estudios")).json();
-   console.table(estudios.map((e) => ({ id: e.id, nombre: e.nombre })));
-   ```
-4. Enciende la bandera:
-   ```js
+   console.table(estudios.map((e) => ({ id: e.id, nombre: e.nombre, escrituraSire: e.escrituraSire })));
    const ESTUDIO = "<id de tu estudio>";
    const r = await fetch(`/api/plataforma/estudios/${ESTUDIO}/escritura-sire`, {
      method: "PUT",
@@ -78,6 +77,7 @@ No hay pantalla para esto. Es la ruta `PUT /plataforma/estudios/:tenantId/escrit
    console.log(r.status, await r.json());
    ```
    Debe responder `200 {habilitada: true}`. Si responde 403, falta el segundo factor o la cuenta no es super-admin. No imprimas `s` ni `s.csrf`.
+4. Si el interruptor de otro estudio se enciende por error, apágalo de inmediato (3.9). Enciende solo el tuyo.
 5. Deja esa ventana abierta: la usarás para apagar (3.9).
 6. En la ventana del Dueño, comprueba los **dos** interruptores (D-11 + D-30). En la consola:
    ```js
@@ -124,7 +124,7 @@ No hay pantalla para esto. Es la ruta `PUT /plataforma/estudios/:tenantId/escrit
 
 Espera a que el envío llegue a un estado final. Con `SIRE_ESCRITURA=off` el seguimiento deja de consultar a SUNAT (D-21): un envío `en_proceso` se queda esperando y, a las 24 h, pasa a `sin_respuesta`.
 
-1. **Bandera del estudio:** en la ventana del super-admin, repite el paso 4 de 3.3 con `habilitada: false`. Debe responder `200 {habilitada: false}`.
+1. **Bandera del estudio:** en la ventana del super-admin, en `/admin`, pulsa el interruptor de tu estudio y confirma «¿Apagar el envío real a SUNAT para {tu estudio}?» con «Apagar»: debe salir «Envío a SUNAT apagado…» y la fila decir «Apagado». (Alternativa por consola: repite la llamada de 3.3 con `habilitada: false`; responde `200 {habilitada: false}`.)
 2. **Variable:** en el `.env`, `SIRE_ESCRITURA=off` (escribe `off`: en PowerShell, borrar la línea no borra la variable ya cargada). Si no seguirás bajando datos reales, pon también `SIRE_CLIENT=mock`.
 3. Ctrl+C en la terminal 1, recarga el `.env`, comprueba con el `echo` de 3.2 y vuelve a arrancar.
 4. En la ventana del Dueño, el paso 6 de 3.3 debe dar `{habilitada: false}` y el botón «Enviar a SUNAT» ya no aparece.
@@ -199,7 +199,7 @@ PILOTO 032 · fecha (solo día) · libro: compras | ventas · operación: reempl
 | Credencial rechazada | La «Credencial SIRE» queda «Inválida» y ContApp no insiste. Si falló antes de subir, el envío queda «Envío cancelado»; si falló subiendo, queda incierto. Corrige el dato, «Guardar», «Verificar», y recién entonces «Verificar en SUNAT» si quedó incierto. **No repitas con la misma clave:** puede bloquear el acceso SOL. |
 | «El envío a SUNAT está apagado para este estudio.» | Falta un interruptor: revisa 3.2 y 3.3. |
 | El worker no arranca: «SIRE_ESCRITURA real requiere SIRE_CLIENT real…» | Pon `SIRE_CLIENT=http` (con la lectura real configurada) o baja `SIRE_ESCRITURA` a `off`. |
-| Algo raro y quieres **parar ya** | (1) Bandera en `false` (3.9 paso 1): corta toda escritura nueva sin reiniciar. (2) `SIRE_ESCRITURA=off` y reinicia la terminal 1. Si cortas el worker mientras está «Subiendo…», al volver queda incierto: luego «Verificar en SUNAT». |
+| Algo raro y quieres **parar ya** | (1) Bandera apagada en `/admin` (3.9 paso 1): corta toda escritura nueva sin reiniciar. (2) `SIRE_ESCRITURA=off` y reinicia la terminal 1. Si cortas el worker mientras está «Subiendo…», al volver queda incierto: luego «Verificar en SUNAT». |
 
 ## 6. Qué mandar de vuelta
 
