@@ -9,7 +9,7 @@ const sesion = { token: "t".repeat(43) } as never;
 const base: EstudioPlataforma = {
   id: "e1", nombre: "E", plan: { codigo: "pro", nombre: "Pro" }, estado: "activa", rucsUsados: 3, maxRucs: 10,
   maxRucsExtra: 2, rucsExtraContratados: 5, usuariosActivos: 2, maxUsuarios: 4,
-  ultimoUso: new Date("2026-11-20T10:00:00.000Z"), pruebaVenceEn: null,
+  ultimoUso: new Date("2026-11-20T10:00:00.000Z"), pruebaVenceEn: null, escrituraSire: false,
 };
 
 function armar(filas: EstudioPlataforma[]) {
@@ -27,9 +27,9 @@ describe("PlataformaService.listarEstudios (036)", () => {
       id: "e1", nombre: "E", plan: { codigo: "pro", nombre: "Pro" }, estado: "activa",
       rucs: { usados: 3, limite: 12, extraContratados: 5 },
       usuarios: { activos: 2, maximo: 4 },
-      ultimoUso: "2026-11-20T10:00:00.000Z", pruebaVenceEn: null,
+      ultimoUso: "2026-11-20T10:00:00.000Z", pruebaVenceEn: null, escrituraSire: false,
     });
-    expect(Object.keys(e!).sort()).toEqual(["estado", "id", "nombre", "plan", "pruebaVenceEn", "rucs", "ultimoUso", "usuarios"]);
+    expect(Object.keys(e!).sort()).toEqual(["escrituraSire", "estado", "id", "nombre", "plan", "pruebaVenceEn", "rucs", "ultimoUso", "usuarios"]);
   });
 
   it("un estudio sin suscripción deja límites y extra en null y conserva los conteos", async () => {

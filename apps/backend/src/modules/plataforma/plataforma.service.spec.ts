@@ -50,7 +50,7 @@ function armar(esAdmin = true) {
     estudiosListar: vi.fn(async () => [
       {
         id: TENANT, nombre: "E", plan: null, estado: null, rucsUsados: 0, maxRucs: null, maxRucsExtra: null,
-        rucsExtraContratados: null, usuariosActivos: 0, maxUsuarios: null, ultimoUso: null, pruebaVenceEn: null,
+        rucsExtraContratados: null, usuariosActivos: 0, maxUsuarios: null, ultimoUso: null, pruebaVenceEn: null, escrituraSire: false,
       },
     ]),
     suscripcionAsignar: vi.fn(async () => ({
@@ -88,7 +88,7 @@ describe("PlataformaService: operaciones con alta de plataforma", () => {
       {
         id: TENANT, nombre: "E", plan: null, estado: null,
         rucs: { usados: 0, limite: null, extraContratados: null },
-        usuarios: { activos: 0, maximo: null }, ultimoUso: null, pruebaVenceEn: null,
+        usuarios: { activos: 0, maximo: null }, ultimoUso: null, pruebaVenceEn: null, escrituraSire: false,
       },
     ]);
     expect(await servicio.asignarSuscripcion(sesion, TENANT, { planId: PLAN_ID, rucsExtraContratados: 2 })).toEqual({

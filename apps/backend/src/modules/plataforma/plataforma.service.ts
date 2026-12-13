@@ -140,6 +140,7 @@ export class PlataformaService {
         usuarios: { activos: e.usuariosActivos, maximo: e.maxUsuarios },
         ultimoUso: e.ultimoUso?.toISOString() ?? null,
         pruebaVenceEn: e.pruebaVenceEn?.toISOString() ?? null,
+        escrituraSire: e.escrituraSire,
       })),
     );
   }

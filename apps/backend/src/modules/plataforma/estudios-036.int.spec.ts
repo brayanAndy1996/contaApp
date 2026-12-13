@@ -17,7 +17,7 @@ afterAll(async () => {
 
 const listar = async (a: { cookie: string; csrf: string } = admin) => p.como(a, "GET", "/plataforma/estudios");
 const mio = (r: any, id: string) => r.body.find((x: any) => x.id === id);
-const CLAVES = ["estado", "id", "nombre", "plan", "pruebaVenceEn", "rucs", "ultimoUso", "usuarios"];
+const CLAVES = ["escrituraSire", "estado", "id", "nombre", "plan", "pruebaVenceEn", "rucs", "ultimoUso", "usuarios"];
 
 describe("036 · GET /plataforma/estudios", () => {
   it("CA-1, CA-2, CA-6: cuenta clientes y miembros activos, calcula el límite y devuelve solo las claves del DTO", async () => {
@@ -40,7 +40,7 @@ describe("036 · GET /plataforma/estudios", () => {
     expect(e).toMatchObject({
       plan: { codigo: plan.codigo }, estado: "prueba",
       rucs: { usados: 3, limite: 12, extraContratados: 5 },
-      usuarios: { activos: 2, maximo: 4 },
+      usuarios: { activos: 2, maximo: 4 }, escrituraSire: false,
     });
     expect(typeof e.pruebaVenceEn).toBe("string");
     for (const x of r.body) expect(Object.keys(x).sort()).toEqual(CLAVES);

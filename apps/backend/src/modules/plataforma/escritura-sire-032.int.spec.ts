@@ -121,3 +121,27 @@ describe("P-6 · bandera de escritura SIRE por estudio", () => {
     expect(await bandera(E.tenantId)).toBe(false);
   });
 });
+
+describe("D-35 · GET /plataforma/estudios expone el estado de la bandera", () => {
+  const listar = async () => p.como(admin, "GET", "/plataforma/estudios");
+  const mio = (r: { body: any }, id: string) => r.body.find((x: any) => x.id === id);
+
+  it("escrituraSire sigue al PUT: false al nacer, true al encender, false al apagar; solo ese booleano más", async () => {
+    const E = await p.estudio(await p.plan());
+    const antes = await listar();
+    expect(antes.status, antes.text).toBe(200);
+    expect(mio(antes, E.tenantId).escrituraSire).toBe(false);
+    await fijar(E.tenantId, { habilitada: true });
+    expect(mio(await listar(), E.tenantId).escrituraSire).toBe(true);
+    await fijar(E.tenantId, { habilitada: false });
+    expect(mio(await listar(), E.tenantId).escrituraSire).toBe(false);
+  });
+
+  it("es por estudio: encender uno no cambia la fila de otro", async () => {
+    const [a, b] = [await p.estudio(await p.plan()), await p.estudio(await p.plan())];
+    await fijar(a.tenantId, { habilitada: true });
+    const r = await listar();
+    expect(mio(r, a.tenantId).escrituraSire).toBe(true);
+    expect(mio(r, b.tenantId).escrituraSire).toBe(false);
+  });
+});

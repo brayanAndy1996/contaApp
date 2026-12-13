@@ -44,6 +44,7 @@ describe("036 · refuerzos de GET /plataforma/estudios (T6)", () => {
       usuarios: { activos: 1, maximo: null },
       ultimoUso: expect.any(String),
       pruebaVenceEn: null,
+      escrituraSire: false,
     });
     const uso = Date.parse(e.ultimoUso);
     expect(Number.isNaN(uso)).toBe(false);
@@ -64,7 +65,7 @@ describe("036 · refuerzos de GET /plataforma/estudios (T6)", () => {
     expect(rutasDeClaves(e).sort()).toEqual(
       [
         "id", "nombre", "plan", "plan.codigo", "plan.nombre", "estado", "rucs", "rucs.usados", "rucs.limite",
-        "rucs.extraContratados", "usuarios", "usuarios.activos", "usuarios.maximo", "ultimoUso", "pruebaVenceEn",
+        "rucs.extraContratados", "usuarios", "usuarios.activos", "usuarios.maximo", "ultimoUso", "pruebaVenceEn", "escrituraSire",
       ].sort(),
     );
     for (const x of r.body) {
