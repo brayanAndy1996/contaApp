@@ -1436,7 +1436,9 @@ describe("estudios_listar y suscripcion_asignar (D5, D6, D13, CA-1, CA-7)", () =
     const filas = exitosa(
       await llamar(app, SQL.estudios, [(await comoAdmin()).sesion]),
     );
+    // Ajuste de 032 (T22d, D-35): la bandera de escritura SIRE es un booleano, no un dato de personas, precios ni RUC.
     expect(Object.keys(filas[0]).sort()).toEqual([
+      "escritura_sire",
       "estado",
       "id",
       "max_rucs",
@@ -1466,6 +1468,7 @@ describe("estudios_listar y suscripcion_asignar (D5, D6, D13, CA-1, CA-7)", () =
       max_usuarios: 5,
       ultimo_uso: null,
       prueba_vence_en: expect.any(Date),
+      escritura_sire: false,
     });
     for (const t of [A(), B()])
       expect(

@@ -344,6 +344,7 @@ describe("D14 · suscripcion_asignar sobre un estudio sin suscripcion la crea (r
     const p = await ep.plan();
     const sin = await ep.ea.estudio();
     const antes = exitosa(await llamar(app, SQL.estudios, [(await comoAdmin()).sesion])).find((x) => x.id === sin.id);
+    // Ajuste de 032 (T22d, D-35): la bandera de escritura SIRE es un booleano, no un dato de personas, precios ni RUC.
     expect(antes).toEqual({
       id: sin.id,
       nombre: sin.nombre,
@@ -358,6 +359,7 @@ describe("D14 · suscripcion_asignar sobre un estudio sin suscripcion la crea (r
       max_usuarios: null,
       ultimo_uso: null,
       prueba_vence_en: null,
+      escritura_sire: false,
     });
     exitosa(await asignar(sin.id, p.id, 0));
     const despues = exitosa(await llamar(app, SQL.estudios, [(await comoAdmin()).sesion])).find((x) => x.id === sin.id);
