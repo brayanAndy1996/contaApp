@@ -34,6 +34,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T21b | Antes del piloto: arranque falla con `SIRE_ESCRITURA=http` y `SIRE_CLIENT`≠`http`; log sin datos de dónde llega el ticket y del código HTTP de aceptar/preliminar; guardar el código final 04/06 (D-32) | backend | opus | T21 | ✓ | — | [x] |
 | T22 | **Piloto real** supervisado con el usuario (P-4): un envío, su ticket y, si aplica, registrar preliminar; anotar P-2/P-8 | tester | sonnet | T21 + aprobación explícita del usuario | — | — | [ ] |
 | T22b | Piloto: PATCH 422 con `errores: []`. Log `envio_rechazo_forma` (forma del cuerpo del 422 sin datos) y lector del 422 ampliado (`errors`, `errores`, `data`, `lista`, `listaErrores`, anidado un nivel, objeto plano; varios nombres de código y mensaje) (D-33) | backend | sonnet | T22 (primer intento) | ✓ | — | [x] |
+| T22c | Piloto: PATCH 422 `application/json` de 118 bytes con `json: false`. Decodificación tolerante de los cuerpos JSON de la escritura (422, ticket del POST, consulta de ticket): sin BOM, UTF-8 estricto, `charset` declarado o windows-1252 (D-34) | backend | sonnet | T22b | ✓ | — | [x] |
 | T23 | Revisión final contra la spec | arquitecto | opus | T22 | — | — | [ ] |
 | T24 | Cierre: `tasks.md`, `spec.md`, commit (el orquestador actualiza `ESTADO.md`) | devops | haiku | T23 | — | — | [ ] |
 

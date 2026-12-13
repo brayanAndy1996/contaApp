@@ -29,7 +29,7 @@ function conFetch(manejar: Manejador) {
 }
 
 const bytes422 = (b: Uint8Array, tipo: string | null = "application/json") =>
-  new Response(b, { status: 422, headers: tipo === null ? {} : { "content-type": tipo } });
+  new Response(new Uint8Array(b), { status: 422, headers: tipo === null ? {} : { "content-type": tipo } });
 
 /** Servidor TUS falso: POST 200 con `Location` relativa y el PATCH que se pida. */
 const tus = (parche: () => Response): Manejador => (_u, init) =>
@@ -102,7 +102,7 @@ describe("T22c · cuerpo del 422 en otra codificación", () => {
 describe("T22c · cuerpos JSON del adaptador de escritura", () => {
   const NUM = "202610000001";
   const consulta = (b: Uint8Array, tipo = "application/json") =>
-    conFetch(() => new Response(b, { status: 200, headers: { "content-type": tipo } }));
+    conFetch(() => new Response(new Uint8Array(b), { status: 200, headers: { "content-type": tipo } }));
   const cuerpoTicket = (des: string) =>
     `{"registros":[{"numTicket":"${NUM}","codEstadoProceso":"06","codProceso":"61","desEstadoProceso":"${des}"}],"paginacion":{"totalRegistros":1}}`;
 

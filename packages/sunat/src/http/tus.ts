@@ -221,10 +221,11 @@ export async function errorDeEscritura(
  */
 async function rechazo(r: Response, token: string, alRechazo?: (forma: FormaCuerpoRechazo) => void): Promise<Error> {
   const bytes = await leerConTope(r, MAX_BYTES_JSON);
-  const cuerpo = parsearCuerpo(bytes);
+  const contentType = r.headers.get("content-type");
+  const cuerpo = parsearCuerpo(bytes, contentType);
   if (alRechazo !== undefined) {
     try {
-      alRechazo(formaCuerpo(r.headers.get("content-type"), bytes, cuerpo));
+      alRechazo(formaCuerpo(contentType, bytes, cuerpo));
     } catch {
       // el observador solo mira
     }

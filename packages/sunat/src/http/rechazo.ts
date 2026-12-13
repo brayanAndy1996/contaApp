@@ -7,6 +7,7 @@
  * cumplen `^[A-Za-z0-9]{1,10}$` (o enteros de hasta 10 dígitos) de los campos de código. Ni mensajes, ni textos, ni URL.
  */
 import { MAX_ERRORES_RECHAZO } from "../errores.js";
+import { jsonDeBytes } from "./texto-json.js";
 
 /** Forma del cuerpo de un 422 (sin la operación ni la fase, que pone el adaptador). */
 export interface FormaCuerpoRechazo {
@@ -34,14 +35,12 @@ const CODIGO_SEGURO = /^[A-Za-z0-9]{1,10}$/;
 const TOKEN_MIME = "[a-z0-9][a-z0-9!#$&^_.+-]{0,63}";
 const TIPO_SEGURO = new RegExp(`^${TOKEN_MIME}/${TOKEN_MIME}$`);
 
-/** JSON del cuerpo, o `undefined` si no es UTF-8 válido o no es JSON. */
-export function parsearCuerpo(bytes: Uint8Array | null): unknown {
-  if (bytes === null || bytes.byteLength === 0) return undefined;
-  try {
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown;
-  } catch {
-    return undefined;
-  }
+/**
+ * JSON del cuerpo, o `undefined` si no es JSON. T22c (D-34): sin BOM, UTF-8 estricto y, si no, el `charset` declarado o
+ * windows-1252 (`texto-json.ts`).
+ */
+export function parsearCuerpo(bytes: Uint8Array | null, contentType: string | null): unknown {
+  return jsonDeBytes(bytes, contentType);
 }
 
 /**

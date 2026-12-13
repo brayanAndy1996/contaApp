@@ -40,7 +40,8 @@ import {
   rutaAceptarPropuesta,
   rutaRegistrarPreliminar,
 } from "./endpoints.js";
-import { origenes, parsearJson, type OpcionesHttpSire } from "./sire-auth.http.js";
+import { origenes, type OpcionesHttpSire } from "./sire-auth.http.js";
+import { jsonDeBytes } from "./texto-json.js";
 import { pedir } from "./transporte.js";
 import type { FormaCuerpoRechazo } from "./rechazo.js";
 import { enviarEscritura, errorDeEscritura, esExito, leerConTope, subirTus } from "./tus.js";
@@ -165,7 +166,7 @@ export class HttpSireEscritura implements SireEscritura {
     });
     // P-4: el ticket sale del cuerpo JSON `{numTicket}` o, si no, de la cabecera `numTicket`. El ZIP ya salió: sin ticket
     // legible no hay nada que seguir → incierto.
-    const deCuerpo = ticketDeCuerpo(r.cuerpo);
+    const deCuerpo = ticketDeCuerpo(r.cuerpo, r.cabeceras["content-type"] ?? null);
     const numTicket = deCuerpo ?? ticketValido(r.cabeceras["numticket"]);
     forma.ticket = deCuerpo !== null ? "cuerpo" : numTicket !== null ? "cabecera" : "ninguno";
     if (numTicket === null) throw new ErrorEnvioIncierto();
@@ -291,7 +292,7 @@ export class HttpSireEscritura implements SireEscritura {
         throw await errorDeEscritura(r, t, "operacion", (x) => void rechazos.push({ operacion: paso, fase: paso, ...x }));
       }
       const cuerpo = await leerConTope(r, MAX_BYTES_JSON);
-      const numTicket = cuerpo === null ? null : ticketDeCuerpo(cuerpo);
+      const numTicket = cuerpo === null ? null : ticketDeCuerpo(cuerpo, r.headers.get("content-type"));
       if (numTicket === null) throw new ErrorEnvioIncierto();
       forma.ticket = "cuerpo";
       return { numTicket };
@@ -332,7 +333,10 @@ export class HttpSireEscritura implements SireEscritura {
       maxBytes: MAX_BYTES_JSON,
       ...(this.fetch === undefined ? {} : { fetch: this.fetch }),
     });
-    return parsearJson(r.cuerpo);
+    // T22c (D-34): BOM, UTF-8 estricto, `charset` declarado o windows-1252; lo que no es JSON es un cambio del portal.
+    const cuerpo = jsonDeBytes(r.cuerpo, r.cabeceras["content-type"] ?? null);
+    if (cuerpo === undefined) throw new ErrorPortalSire("respuesta_inesperada");
+    return cuerpo;
   }
 
   /** Registro del ticket por `numTicket` EXACTO (nunca `registros[0]`). */
@@ -428,15 +432,9 @@ function ticketValido(valor: unknown): string | null {
   return typeof valor === "string" && GRAMATICA_TICKET.test(valor) ? valor : null;
 }
 
-/** `numTicket` de un cuerpo JSON, o `null` si no lo hay o no es legible. */
-function ticketDeCuerpo(bytes: Uint8Array): string | null {
-  if (bytes.byteLength === 0) return null;
-  let cuerpo: unknown;
-  try {
-    cuerpo = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  } catch {
-    return null;
-  }
+/** `numTicket` de un cuerpo JSON (T22c: misma decodificación tolerante), o `null` si no lo hay o no es legible. */
+function ticketDeCuerpo(bytes: Uint8Array, contentType: string | null): string | null {
+  const cuerpo = jsonDeBytes(bytes, contentType);
   if (typeof cuerpo !== "object" || cuerpo === null) return null;
   return ticketValido((cuerpo as { numTicket?: unknown }).numTicket);
 }
