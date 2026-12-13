@@ -4,6 +4,7 @@
  * `transporte` (041). No reintenta nada por su cuenta (R-3), no conserva el token y nunca habla con el host de seguridad.
  * Sin logger: errores con mensaje fijo y `detalle` literal (CA-11). T21b (D-32): `observarForma` recibe UNA forma por escritura
  * (operación, código HTTP de cada paso y de dónde salió el ticket), solo enumerados y números; quien la registra es el worker.
+ * T22b (D-33): `observarRechazo` recibe, DESPUÉS de esa forma, la forma del cuerpo de cada 422 (`rechazo.ts`), sin valores.
  */
 import { z } from "zod";
 import { ErrorCredencial, ErrorDatos, ErrorDatosSire, ErrorEnvioIncierto, ErrorEnvioRechazado, ErrorPortalSire } from "../errores.js";
@@ -41,6 +42,7 @@ import {
 } from "./endpoints.js";
 import { origenes, parsearJson, type OpcionesHttpSire } from "./sire-auth.http.js";
 import { pedir } from "./transporte.js";
+import type { FormaCuerpoRechazo } from "./rechazo.js";
 import { enviarEscritura, errorDeEscritura, esExito, leerConTope, subirTus } from "./tus.js";
 
 export interface OpcionesHttpSireEscritura extends OpcionesHttpSire {
@@ -48,6 +50,8 @@ export interface OpcionesHttpSireEscritura extends OpcionesHttpSire {
   timeoutSubidaMs?: number;
   /** T21b (D-32): forma de cada escritura, para el log del piloto (P-4, CA-9). Un observador que lanza no cambia el resultado. */
   observarForma?: (forma: FormaEscrituraSire) => void;
+  /** T22b (D-33): forma del cuerpo de cada 422 de una escritura, sin valores. Un observador que lanza no cambia el resultado. */
+  observarRechazo?: (forma: FormaRechazoSire) => void;
 }
 
 /** Paso HTTP de una escritura: la creación y el `PATCH` de la subida TUS, o el `POST` de aceptar o de registrar el preliminar. */
@@ -61,6 +65,15 @@ export interface FormaEscrituraSire {
   operacion: "reemplazar" | "aceptar" | "preliminar";
   pasos: Array<{ paso: PasoEscrituraSire; http: number | null }>;
   ticket: "cuerpo" | "cabecera" | "ninguno";
+}
+
+/**
+ * Forma del cuerpo de UN 422 de una escritura (T22b, D-33): la operación, el paso que lo recibió y `FormaCuerpoRechazo` (tipo sin
+ * parámetros, bytes, si es JSON, nombres de claves y códigos). Por construcción no lleva mensajes, textos, URL, token, RUC ni archivo.
+ */
+export interface FormaRechazoSire extends FormaCuerpoRechazo {
+  operacion: FormaEscrituraSire["operacion"];
+  fase: PasoEscrituraSire;
 }
 
 /** Tope de páginas de `consultaestadotickets` al buscar un envío por nombre (20 registros por página). */
@@ -101,12 +114,14 @@ export class HttpSireEscritura implements SireEscritura {
   private readonly origen: string;
   private readonly timeoutSubidaMs: number;
   private readonly observarForma: ((forma: FormaEscrituraSire) => void) | undefined;
+  private readonly observarRechazo: ((forma: FormaRechazoSire) => void) | undefined;
 
   constructor(o: OpcionesHttpSireEscritura = {}) {
     this.fetch = o.fetch;
     this.origen = origenes(o).sire;
     this.timeoutSubidaMs = o.timeoutSubidaMs ?? TIMEOUT_SUBIDA_MS;
     this.observarForma = o.observarForma;
+    this.observarRechazo = o.observarRechazo;
   }
 
   async reemplazarPropuesta(token: TokenSire, s: SolicitudReemplazo): Promise<TicketSire> {
@@ -114,14 +129,20 @@ export class HttpSireEscritura implements SireEscritura {
     if (!(s.zip instanceof Uint8Array) || s.zip.byteLength === 0) throw new ErrorDatos();
     if (typeof s.nombreArchivo !== "string" || !nombreOficialCoherente(s)) throw new ErrorDatos();
     const forma: FormaEscrituraSire = { operacion: "reemplazar", pasos: [], ticket: "ninguno" };
+    const rechazos: FormaRechazoSire[] = [];
     try {
-      return await this.subir(token, s, forma);
+      return await this.subir(token, s, forma, rechazos);
     } finally {
-      this.emitir(forma);
+      this.emitir(forma, rechazos);
     }
   }
 
-  private async subir(token: TokenSire, s: SolicitudReemplazo, forma: FormaEscrituraSire): Promise<TicketSire> {
+  private async subir(
+    token: TokenSire,
+    s: SolicitudReemplazo,
+    forma: FormaEscrituraSire,
+    rechazos: FormaRechazoSire[],
+  ): Promise<TicketSire> {
     const r = await subirTus({
       urlCreacion: `${this.origen}${RUTA_UPLOAD_PROPUESTA}`,
       token: tokenDe(token),
@@ -139,6 +160,7 @@ export class HttpSireEscritura implements SireEscritura {
       cuerpo: s.zip,
       timeoutMs: this.timeoutSubidaMs,
       alResponder: (paso, http) => void forma.pasos.push({ paso, http }),
+      alRechazo: (fase, x) => void rechazos.push({ operacion: "reemplazar", fase, ...x }),
       ...(this.fetch === undefined ? {} : { fetch: this.fetch }),
     });
     // P-4: el ticket sale del cuerpo JSON `{numTicket}` o, si no, de la cabecera `numTicket`. El ZIP ya salió: sin ticket
@@ -250,6 +272,7 @@ export class HttpSireEscritura implements SireEscritura {
   private async operacion(token: TokenSire, ruta: string, paso: "aceptar" | "preliminar"): Promise<TicketSire> {
     const t = tokenDe(token);
     const forma: FormaEscrituraSire = { operacion: paso, pasos: [], ticket: "ninguno" };
+    const rechazos: FormaRechazoSire[] = [];
     try {
       let r: Response;
       try {
@@ -264,24 +287,38 @@ export class HttpSireEscritura implements SireEscritura {
         throw e;
       }
       forma.pasos.push({ paso, http: r.status });
-      if (!esExito(r.status)) throw await errorDeEscritura(r, t, "operacion");
+      if (!esExito(r.status)) {
+        throw await errorDeEscritura(r, t, "operacion", (x) => void rechazos.push({ operacion: paso, fase: paso, ...x }));
+      }
       const cuerpo = await leerConTope(r, MAX_BYTES_JSON);
       const numTicket = cuerpo === null ? null : ticketDeCuerpo(cuerpo);
       if (numTicket === null) throw new ErrorEnvioIncierto();
       forma.ticket = "cuerpo";
       return { numTicket };
     } finally {
-      this.emitir(forma);
+      this.emitir(forma, rechazos);
     }
   }
 
-  /** Entrega una copia de la forma al observador; su fallo no cambia el resultado de la escritura. */
-  private emitir(forma: FormaEscrituraSire): void {
-    if (this.observarForma === undefined) return;
-    try {
-      this.observarForma({ operacion: forma.operacion, pasos: forma.pasos.map((p) => ({ ...p })), ticket: forma.ticket });
-    } catch {
-      // el observador solo mira
+  /**
+   * Entrega una copia de la forma y, después, la de cada 422 (T22b) a sus observadores; su fallo no cambia el resultado de la
+   * escritura.
+   */
+  private emitir(forma: FormaEscrituraSire, rechazos: readonly FormaRechazoSire[]): void {
+    if (this.observarForma !== undefined) {
+      try {
+        this.observarForma({ operacion: forma.operacion, pasos: forma.pasos.map((p) => ({ ...p })), ticket: forma.ticket });
+      } catch {
+        // el observador solo mira
+      }
+    }
+    if (this.observarRechazo === undefined) return;
+    for (const x of rechazos) {
+      try {
+        this.observarRechazo({ ...x, claves: [...x.claves], clavesItem: [...x.clavesItem], codigos: [...x.codigos] });
+      } catch {
+        // el observador solo mira
+      }
     }
   }
 

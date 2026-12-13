@@ -155,6 +155,8 @@ PILOTO 032 · fecha (solo día) · libro: compras | ventas · operación: reempl
    - ¿la pantalla listó los errores?: sí, N filas | no (solo el botón de descarga)
    - códigos de error SUNAT (solo el código y cuántas veces): ___
 6. Rechazo (422) si hubo: códigos ___ (¿1026/1139 de metadatos?, ¿1024/1044?)
+   - log envio_rechazo_forma (worker), línea entera: ___
+     (fase · content_type · bytes · json · claves · claves_item · codigos)
 7. Registrar preliminar: no lo hice | estados ___ → final ___ · tiempo ___ · ¿«no domiciliados»?: ___
    - log envio_forma_http: http_preliminar ___ · ticket_origen ___ · codEstadoSunat final ___
 8. Aceptar propuesta: no aplica | estados ___ → final ___ · tiempo ___
@@ -173,7 +175,7 @@ PILOTO 032 · fecha (solo día) · libro: compras | ventas · operación: reempl
 - **Pantalla:** estados, errores, mensajes, campana.
 - **Detalle del envío** (F12 → Network → `envios/<id>`): `estado`, `codEstadoSunat` (en proceso: 01/02/05; al terminar, el código final), `hayReporte`, `erroresOmitidos`. No copies `numTicket` ni ids.
 - **Auditoría** (`/configuracion/auditoria`): «SUNAT recibió el archivo y dio un ticket», «Terminó el seguimiento de un envío a SUNAT», «Un envío a SUNAT quedó incierto», etc., con su hora.
-- **Logs del worker** (terminal 1): busca `evento` con `trabajo_iniciado`, `trabajo_completado`, `trabajo_reintento`, `trabajo_error` (y su `codigo`), `envio_incierto`, `envio_estado_desconocido`, `envio_cancelado`, `envio_verificacion_ambigua`, `envio_consulta_no_encolada`. Copia solo el nombre y el `codigo`, nunca `tenant_id`, `job_id` ni otra línea completa. La excepción es `envio_forma_http` (una por escritura: reemplazar, aceptar o preliminar): solo trae la operación, los códigos HTTP y `ticket_origen`, y se puede copiar entera. ContApp no registra tokens ni claves; si ves algo parecido a un token, no lo copies y avísalo.
+- **Logs del worker** (terminal 1): busca `evento` con `trabajo_iniciado`, `trabajo_completado`, `trabajo_reintento`, `trabajo_error` (y su `codigo`), `envio_incierto`, `envio_estado_desconocido`, `envio_cancelado`, `envio_verificacion_ambigua`, `envio_consulta_no_encolada`. Copia solo el nombre y el `codigo`, nunca `tenant_id`, `job_id` ni otra línea completa. La excepción es `envio_forma_http` (una por escritura: reemplazar, aceptar o preliminar): solo trae la operación, los códigos HTTP y `ticket_origen`, y se puede copiar entera. Lo mismo `envio_rechazo_forma` (T22b, una por cada 422 de una escritura, justo después de su `envio_forma_http`): solo trae la operación, la fase, el tipo de contenido sin parámetros, el tamaño, si es JSON, los NOMBRES de las claves (las que parecen datos salen como `?`) y los códigos de error; nunca mensajes ni textos. ContApp no registra tokens ni claves; si ves algo parecido a un token, no lo copies y avísalo.
 - **Opcional, solo lectura, en la BD local:**
   ```bash
   docker compose exec postgres psql -U postgres -d contapp -c "select operacion, libro, estado, cod_estado_sunat, creado_en, actualizado_en from envio_sire order by creado_en desc limit 5;"
@@ -183,6 +185,7 @@ PILOTO 032 · fecha (solo día) · libro: compras | ventas · operación: reempl
 **Nota (dónde ver lo que antes no se veía; T21b, D-32):**
 
 - **Ticket en el cuerpo o en la cabecera del `PATCH`** y **códigos HTTP** de la creación, el `PATCH`, aceptar y preliminar: línea `envio_forma_http` del worker (`ticket_origen`, `http_*`). No trae token, cuerpo, URL, RUC, ticket ni nombre de archivo.
+- **Forma del cuerpo de un 422** (T22b, D-33; el primer piloto dio `http_parche: 422` con `errores: []`): línea `envio_rechazo_forma`, p. ej. `{"evento":"envio_rechazo_forma","operacion":"reemplazar","fase":"parche","content_type":"application/json","bytes":187,"json":true,"claves":["status","message","errors"],"claves_item":["code","message"],"codigos":["1070"]}`. Con ella se ajusta el lector si SUNAT usa otra forma. Si `json` es `false`, anota también `content_type` y `bytes`.
 - **Código final (04 o 06)**: `codEstadoSunat` del detalle o `cod_estado_sunat` en la BD, una vez terminado el envío. Mientras está en proceso muestra el último 01/02/05. Si ves `null` o un 01/02/05 tras el final, anótalo: el adaptador no reconoció el código.
 
 ## 5. Si algo sale mal

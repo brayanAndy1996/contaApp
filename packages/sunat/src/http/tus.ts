@@ -14,10 +14,10 @@ import {
   ErrorEnvioIncierto,
   ErrorEnvioRechazado,
   ErrorPortalSire,
-  MAX_ERRORES_RECHAZO,
   TokenRechazadoError,
 } from "../errores.js";
 import { MAX_BYTES_JSON } from "./endpoints.js";
+import { erroresDeCuerpo, formaCuerpo, parsearCuerpo, type FormaCuerpoRechazo } from "./rechazo.js";
 import { pedir } from "./transporte.js";
 
 export const VERSION_TUS = "1.0.0";
@@ -56,6 +56,8 @@ export interface SolicitudSubidaTus {
    * y el número: nunca la URL, las cabeceras ni el cuerpo. Un observador que lanza no cambia la subida.
    */
   alResponder?: (paso: "creacion" | "parche", http: number | null) => void;
+  /** T22b (D-33): forma del cuerpo de un 422 de la creación o del `PATCH` (sin valores). Un observador que lanza no cambia nada. */
+  alRechazo?: (paso: "creacion" | "parche", forma: FormaCuerpoRechazo) => void;
 }
 
 export interface RespuestaSubidaTus {
@@ -102,7 +104,7 @@ export async function subirTus(s: SolicitudSubidaTus): Promise<RespuestaSubidaTu
     },
     s.timeoutMs,
   ));
-  if (!esExito(creacion.status)) throw await errorDeEscritura(creacion, s.token, "creacion");
+  if (!esExito(creacion.status)) throw await errorDeEscritura(creacion, s.token, "creacion", (x) => s.alRechazo?.("creacion", x));
   const location = creacion.headers.get("location");
   await descartar(creacion);
   const urlSubida = validarLocation(location, s.urlCreacion, origen);
@@ -122,7 +124,7 @@ export async function subirTus(s: SolicitudSubidaTus): Promise<RespuestaSubidaTu
     },
     s.timeoutMs,
   ));
-  if (!esExito(r.status)) throw await errorDeEscritura(r, s.token, "parche");
+  if (!esExito(r.status)) throw await errorDeEscritura(r, s.token, "parche", (x) => s.alRechazo?.("parche", x));
   const cabeceras = cabecerasDe(r);
   // D-29 (H-032-2-6): un 2xx cuyo `Upload-Offset` no es el largo del ZIP es una subida parcial (TUS 1.0): no se sigue su ticket.
   // Sin la cabecera se acepta (el servidor de SUNAT por confirmar en el piloto); ilegible o distinta → incierto.
@@ -199,8 +201,13 @@ export function esExito(estado: number): boolean {
 }
 
 /** Error de una respuesta no 2xx de una escritura (ver cabecera del archivo). */
-export async function errorDeEscritura(r: Response, token: string, fase: FaseEscritura): Promise<Error> {
-  if (r.status === 422) return new ErrorEnvioRechazado(await leerErroresSunat(r), [token]);
+export async function errorDeEscritura(
+  r: Response,
+  token: string,
+  fase: FaseEscritura,
+  alRechazo?: (forma: FormaCuerpoRechazo) => void,
+): Promise<Error> {
+  if (r.status === 422) return rechazo(r, token, alRechazo);
   await descartar(r);
   if (r.status === 401 && fase !== "parche") return new TokenRechazadoError();
   if (r.status === 403) return new ErrorCredencial();
@@ -208,35 +215,21 @@ export async function errorDeEscritura(r: Response, token: string, fase: FaseEsc
 }
 
 /**
- * Errores del cuerpo de un 422: `errors[].{cod, msg}` y luego el `{cod, msg}` plano. Solo se leen hasta 1 MiB; un cuerpo
- * ilegible, cortado o demasiado grande da `[]` (sigue siendo un rechazo). El resto del cuerpo se descarta; el saneado lo hace
- * `ErrorEnvioRechazado`.
+ * 422: lee el cuerpo hasta 1 MiB (cortado, ilegible o demasiado grande → lista `[]`: sigue siendo un rechazo), avisa su FORMA
+ * (T22b, sin valores; un observador que lanza no cambia nada) y arma `ErrorEnvioRechazado` con la lista que entiende
+ * `erroresDeCuerpo`. El saneado y el ocultar el token los hace `ErrorEnvioRechazado`.
  */
-async function leerErroresSunat(r: Response): Promise<Array<{ cod: unknown; mensaje: unknown }>> {
+async function rechazo(r: Response, token: string, alRechazo?: (forma: FormaCuerpoRechazo) => void): Promise<Error> {
   const bytes = await leerConTope(r, MAX_BYTES_JSON);
-  if (bytes === null) return [];
-  let cuerpo: unknown;
-  try {
-    cuerpo = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  } catch {
-    return [];
-  }
-  if (typeof cuerpo !== "object" || cuerpo === null) return [];
-  const r2: Array<{ cod: unknown; mensaje: unknown }> = [];
-  const lista = (cuerpo as { errors?: unknown }).errors;
-  if (Array.isArray(lista)) {
-    for (const e of lista) {
-      if (r2.length >= MAX_ERRORES_RECHAZO) break;
-      if (typeof e === "object" && e !== null) r2.push(aError(e));
+  const cuerpo = parsearCuerpo(bytes);
+  if (alRechazo !== undefined) {
+    try {
+      alRechazo(formaCuerpo(r.headers.get("content-type"), bytes, cuerpo));
+    } catch {
+      // el observador solo mira
     }
   }
-  if ((cuerpo as { cod?: unknown }).cod !== undefined && r2.length < MAX_ERRORES_RECHAZO) r2.push(aError(cuerpo));
-  return r2;
-}
-
-function aError(e: object): { cod: unknown; mensaje: unknown } {
-  const o = e as { cod?: unknown; msg?: unknown; mensaje?: unknown };
-  return { cod: o.cod, mensaje: o.msg ?? o.mensaje };
+  return new ErrorEnvioRechazado(erroresDeCuerpo(cuerpo), [token]);
 }
 
 /**

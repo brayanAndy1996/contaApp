@@ -16,6 +16,7 @@ export * from "./mock/sire-escritura.mock.js";
 export {
   HttpSireEscritura,
   type FormaEscrituraSire,
+  type FormaRechazoSire,
   type OpcionesHttpSireEscritura,
   type PasoEscrituraSire,
 } from "./http/sire-escritura.http.js";

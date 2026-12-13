@@ -108,7 +108,8 @@ describe("T21b (2) · línea `envio_forma_http` por escritura", () => {
     await s.aceptarPropuesta(TOKEN, { ruc: RUC, periodo: PERIODO, libro: "compras" });
     const s2 = escritura(() => json({ cod: "1136", msg: `no domiciliados ${RUC}` }, 422), l);
     await s2.registrarPreliminar(TOKEN, { ruc: RUC, periodo: PERIODO, libro: "ventas" });
-    expect(l.eventos).toEqual([
+    // T22b (D-33): el 422 deja además su `envio_rechazo_forma` (ver adaptadores-t22b.spec.ts).
+    expect(l.eventos.filter((e) => e.evento === "envio_forma_http")).toEqual([
       { evento: "envio_forma_http", operacion: "aceptar", http_aceptar: 200, ticket_origen: "cuerpo" },
       { evento: "envio_forma_http", operacion: "preliminar", http_preliminar: 422, ticket_origen: "ninguno" },
     ]);
