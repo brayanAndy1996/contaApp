@@ -148,3 +148,15 @@ Convención: `W` = `apps/worker/src/trabajos/procesadores/`, `B` = `apps/backend
 - **R-CI-1 · intermitente, ajena a la 032.** `apps/frontend/components/prorrata/t22a.spec.tsx` falló una vez en el run 48216070369 («no encontró `role="alert"`»); en local 8/8 y verde al repetir el job. Probable carrera de render bajo carga del runner; no toca envíos.
 - **R-CI-2 · intermitente, ajena a la 032.** `tests/aislamiento/compras-existentes-022.spec.ts` CA-7 falló una vez por el tope de tiempo relativo (ratio 5,77 y 7,09 contra un tope de 5); en local pasa. Es una comparación de tiempos sensible al ruido del runner; si reaparece, revisar el tope o la muestra, no la 032.
 - Si alguno vuelve a fallar en un PR de la 032, repetir el job una vez y, si persiste, abrir tarea aparte antes de culpar a los envíos.
+
+## T22 · Piloto real (usuario, 2026-12-12/13, Windows)
+
+Solo formas; sin RUC, razón social, montos ni números de ticket.
+
+| Intento | Periodo | Resultado | Formas observadas |
+|---|---|---|---|
+| 1 y 2 | periodo ya presentado | `rechazado` (correcto: no se reemplaza un periodo presentado) | `http_creacion` 200 (no 201), `http_parche` 422; cuerpo `application/json`, 118 bytes, no UTF-8 → T22b (forma del 422 en log) y T22c (latin1/windows-1252) |
+| 3 | periodo abierto | `incierto` → «Verificar en SUNAT» → `en_proceso` → `sin_errores` | `http_creacion` 200, `http_parche` 200, `ticket_origen` «ninguno» (antes de T22c); la verificación por `nomArchivoImportacion` encontró el ticket (14 dígitos, empieza con el año); `codEstadoSunat` final **04**; ~10 min de confirmar a final; aviso de la campana ok |
+
+Confirmado: metadatos de la subida aceptados (P-2: `codLibro` 080000 y demás valores), nombre oficial 080400, flujo TUS, consulta de tickets, verificación y emparejamiento por nombre (P-9, D-8), seguimiento R-6, código final 04, aviso D-23, R-3 (sin reintento ante la duda).
+Pendiente de confirmar: dónde viene el ticket en el `PATCH` (P-4; se verá en el próximo envío real con T22c en `ticket_origen`), formato del reporte de errores (P-8; no hubo errores) y rutas de aceptar/preliminar (CA-9; no se probaron).
