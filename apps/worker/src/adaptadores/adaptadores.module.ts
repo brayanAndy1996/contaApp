@@ -33,6 +33,7 @@ import {
   MockXmlProvider,
   type ConsultaRuc,
   type FormaEscrituraSire,
+  type FormaExitoSire,
   type FormaRechazoSire,
   type SireApiClient,
   type SireAuth,
@@ -232,6 +233,25 @@ export function eventoRechazoForma(f: FormaRechazoSire): EventoLog {
 }
 
 /**
+ * T23 (H-T23-1, D-36): UNA línea `envio_exito_forma` por cada 2xx de escritura HTTP que trae el ticket (el `PATCH` de reemplazar, el
+ * `POST` de aceptar o de registrar el preliminar), después de su `envio_forma_http`, para ver en el piloto dónde viene el ticket:
+ * `operacion`, `fase`, `content_type` (sin parámetros), `bytes`, `json`, `claves` (primer nivel, máx 20) y `cabeceras` (solo
+ * NOMBRES, máx 30). `FormaExitoSire` ya viene sin valores: nunca ticket, token, RUC ni archivo.
+ */
+export function eventoExitoForma(f: FormaExitoSire): EventoLog {
+  return {
+    evento: "envio_exito_forma",
+    operacion: f.operacion,
+    fase: f.fase,
+    content_type: f.contentType,
+    bytes: f.bytes,
+    json: f.json,
+    claves: [...f.claves],
+    cabeceras: [...f.cabeceras],
+  };
+}
+
+/**
  * Escritura ante SUNAT (032, P-6/R-4): variable propia `SIRE_ESCRITURA`, independiente de `SIRE_CLIENT`. Ausente u `off` →
  * `undefined` (no se construye el adaptador); `mock` → `MockSireEscritura`; `http` → `HttpSireEscritura` (URL fijas de SUNAT),
  * que deja en `logger` la forma de cada escritura (T21b). Otro valor falla nombrando la variable, nunca el valor.
@@ -245,6 +265,7 @@ export function sireEscrituraDesdeEntorno(env: Entorno, o: OpcionesSireEscritura
     return new HttpSireEscritura({
       observarForma: (f) => registrar(logger, "info", eventoFormaEscritura(f)),
       observarRechazo: (f) => registrar(logger, "info", eventoRechazoForma(f)),
+      observarExito: (f) => registrar(logger, "info", eventoExitoForma(f)),
       ...(o.fetch === undefined ? {} : { fetch: o.fetch }),
     });
   }

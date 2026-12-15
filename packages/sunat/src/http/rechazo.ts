@@ -104,6 +104,44 @@ export function formaCuerpo(contentType: string | null, bytes: Uint8Array | null
   };
 }
 
+/**
+ * T23 (H-T23-1, D-36): forma de la respuesta 2xx de una escritura (el `PATCH` de la subida o el `POST` de aceptar/preliminar),
+ * para ver en el piloto dónde viene el ticket. Solo el tipo sin parámetros, los bytes, si es JSON, los NOMBRES de las claves de
+ * primer nivel (las que parecen datos salen `?`) y los NOMBRES de las cabeceras (en minúsculas; las que parecen datos, `?`). Nunca
+ * valores: ni el ticket, ni textos, ni URL, ni token.
+ */
+export interface FormaCuerpoExito {
+  contentType: string | null;
+  bytes: number | null;
+  json: boolean;
+  claves: string[];
+  cabeceras: string[];
+}
+
+const MAX_CABECERAS_FORMA = 30;
+const CABECERA_SEGURA = /^[a-z][a-z0-9_-]{0,39}$/;
+
+/** Forma de un 2xx (ver `FormaCuerpoExito`). `cuerpo` es el JSON ya parseado (`undefined` si no lo es). */
+export function formaCuerpoExito(
+  contentType: string | null,
+  bytes: Uint8Array | null,
+  cuerpo: unknown,
+  nombresCabecera: readonly string[],
+): FormaCuerpoExito {
+  const claves = esObjeto(cuerpo) ? Object.keys(cuerpo).slice(0, MAX_ITEMS_FORMA).map(claveSegura) : [];
+  const cabeceras = nombresCabecera.slice(0, MAX_CABECERAS_FORMA).map((n) => {
+    const x = n.toLowerCase();
+    return CABECERA_SEGURA.test(x) && !DIGITOS_SEGUIDOS.test(x) ? x : "?";
+  });
+  return {
+    contentType: tipoSeguro(contentType),
+    bytes: bytes === null ? null : bytes.byteLength,
+    json: cuerpo !== undefined,
+    claves,
+    cabeceras,
+  };
+}
+
 function juntarCodigos(v: unknown, nivel: number, codigos: Set<string>): void {
   if (codigos.size >= MAX_ITEMS_FORMA) return;
   if (Array.isArray(v)) {

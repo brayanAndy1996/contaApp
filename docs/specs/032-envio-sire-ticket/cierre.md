@@ -74,16 +74,16 @@ Rango usado: 0106 a 0111, seis archivos en `packages/db/migrations/`. Siguiente 
 
 ### Confirmar en uso real (CA parciales)
 
-- **P-4 · origen del ticket (CA-4)**: en el próximo envío real, la línea `envio_forma_http` del worker debe mostrar `ticket_origen: cuerpo` o `cabecera`, y el envío debe pasar a `en_proceso` sin «Verificar». Si dice «ninguno», aplicar H-T23-1 antes de seguir.
+- **P-4 · origen del ticket (CA-4)**: en el próximo envío real, la línea `envio_forma_http` del worker debe mostrar `ticket_origen: cuerpo` o `cabecera`, y el envío debe pasar a `en_proceso` sin «Verificar». H-T23-1 ya está corregido (D-36): si aun así dice «ninguno», copiar la línea `envio_exito_forma` (forma del 2xx, sin valores) y ajustar el lector antes de seguir.
 - **P-8 · reporte de errores (CA-6)**: con el primer ticket `03` real, comprobar que el reporte se descarga, se guarda y la pantalla lista los errores (o muestra «no se pudo leer» con el adjunto). Anotar solo la forma: columnas y codificación.
 - **CA-9 · aceptar y registrar preliminar**: `http_aceptar` y `http_preliminar` deben responder 2xx con `ticket_origen: cuerpo`. Un 404 o 405 indica ruta equivocada: el envío queda `incierto` sin daño y se corrige `endpoints.ts`. Confirmar también el código 1136 («debe completar no domiciliados») y P-12.
 
-### Hallazgos bajos abiertos de T23
+### Hallazgos bajos de T23
 
 Ninguno de severidad media o alta. No bloquean el cierre.
 
-- **H-T23-1 (baja) · ticket del `PATCH`.** Si SUNAT entrega `numTicket` como número, anidado o en otra cabecera, el envío queda `incierto` (seguro por R-3; se recupera con «Verificar»). La línea de éxito no registra la forma del cuerpo 2xx. Recomendado antes del uso general: aceptar un `numTicket` numérico entero seguro y registrar esa forma. `packages/sunat/src/http/sire-escritura.http.ts:167-172, 431-440`.
-- **H-T23-2 (baja) · mock en producción en el backend.** El backend acepta `SIRE_ESCRITURA=mock` con `NODE_ENV=production`. El worker no arranca así, pero el botón aparecería con un worker mal configurado. `apps/backend/src/config/entorno.ts:137-141`.
+- **H-T23-1 (baja) · ticket del `PATCH`: corregido** (D-36). Ticket como número JSON, anidado un nivel, con otros nombres comunes o en cabeceras con esos nombres; ambiguo → `incierto`. Nueva línea `envio_exito_forma` con la forma del 2xx.
+- **H-T23-2 (baja) · mock en producción en el backend: corregido** (D-37). El backend no arranca con `SIRE_ESCRITURA=mock` y `NODE_ENV=production`.
 - **H-T23-3 (baja) · segundo factor en la BD.** `auth.estudio_escritura_sire_fijar` acepta sesiones `sin_factor`; el segundo factor lo exige solo el guard `@SoloPlataforma`. Defensa en profundidad. `packages/db/migrations/0106_envio_sire.sql:755`.
 - **H-T23-4 (baja) · dato de prueba real.** Un identificador de contribuyente de una empresa real se usa como dato de prueba válido (convención previa de `main`); 032 suma una prueba nueva con él. Tarea aparte: sustituirlo por datos sintéticos. `packages/queue/src/catalogo-032.spec.ts:116`.
 

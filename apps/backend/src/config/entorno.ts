@@ -133,9 +133,14 @@ function totp(env: EnvCrudo, produccion: boolean): Entorno["totp"] {
   return { actual, anterior };
 }
 
-/** `SIRE_ESCRITURA`: ausente u `off` -> off. Valores exactos como en el worker; otro valor no arranca y se nombra la variable, no el valor. */
-function escrituraSire(env: EnvCrudo): ModoEscrituraSire {
+/**
+ * `SIRE_ESCRITURA`: ausente u `off` -> off. Valores exactos como en el worker; otro valor no arranca y se nombra la variable, no el valor.
+ * T23 (H-T23-2, D-37): `mock` en producción no arranca, como el worker (`verificarEscrituraProduccion`), ni con
+ * `PERMITIR_ADAPTADORES_MOCK=1` (el worker tampoco la respeta para esta variable).
+ */
+function escrituraSire(env: EnvCrudo, produccion: boolean): ModoEscrituraSire {
   const valor = env.SIRE_ESCRITURA ?? "off";
+  if (valor === "mock" && produccion) throw new EntornoInvalidoError("SIRE_ESCRITURA");
   if (valor === "off" || valor === "mock" || valor === "http") return valor;
   throw new EntornoInvalidoError("SIRE_ESCRITURA");
 }
@@ -153,6 +158,6 @@ export function leerEntorno(env: EnvCrudo): Entorno {
     },
     correo: correo(env, produccion),
     totp: totp(env, produccion),
-    escrituraSire: escrituraSire(env),
+    escrituraSire: escrituraSire(env, produccion),
   };
 }

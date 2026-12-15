@@ -185,6 +185,12 @@ Pendiente de confirmar: dónde viene el ticket en el `PATCH` (P-4; se verá en e
 | H-T23-3 | baja | Defensa en profundidad: `auth.estudio_escritura_sire_fijar` acepta sesiones `sin_factor` (`factor <> 'pendiente'`, mismo patrón que 0078/0094); el segundo factor lo exige solo el guard `@SoloPlataforma` del backend | `packages/db/migrations/0106_envio_sire.sql:755` |
 | H-T23-4 | baja | RUC de una empresa real usado como dato de prueba válido (convención previa de `main`, en muchos archivos); la 032 lo suma en una prueba nueva. No viene del piloto. Conviene una tarea aparte para cambiarlo por RUC sintéticos | `packages/queue/src/catalogo-032.spec.ts:116` |
 
+### Corrección de H-T23-1 y H-T23-2 (backend, 2026-12-15)
+
+- **H-T23-1 · corregido** (D-36): el ticket del 2xx del `PATCH` y de aceptar/preliminar se lee como texto o número JSON entero seguro (normalizado a dígitos), en la raíz o un nivel abajo, con `numTicket|ticket|nroTicket|numeroTicket`, o de cabeceras con esos nombres sin distinguir mayúsculas; ausente o ambiguo → `incierto`. Nueva línea `envio_exito_forma` en `info` (sin valores; canarios de token, RUC, ticket, nombre de archivo y valores de cabecera en las pruebas). TDD: `escritura-t23.spec.ts` (86 casos) y `adaptadores-t23.spec.ts` (3) en rojo y luego en verde.
+- **H-T23-2 · corregido** (D-37): `SIRE_ESCRITURA=mock` con `NODE_ENV=production` impide arrancar el backend, también con `PERMITIR_ADAPTADORES_MOCK=1`; el error nombra la variable sin el valor. TDD: `entorno.escritura-sire-t23.spec.ts` (5).
+- Suites: `packages/sunat` 1513/1513; `apps/worker` unitarias 999/999 e int de envíos (7 archivos) 239/239; `apps/backend` unitarias 1820/1820; `pnpm -r typecheck` y lint de sunat, worker y backend en verde.
+
 ### Pendientes aceptados por el usuario (se confirman en uso real)
 
 - **P-4 · ticket del `PATCH`** (CA-4 parcial): en el próximo envío real, la línea `envio_forma_http` del worker debe decir `ticket_origen: cuerpo` o `cabecera` y el envío pasar a `en_proceso` sin «Verificar». Si vuelve a decir «ninguno», aplicar H-T23-1 antes de seguir.

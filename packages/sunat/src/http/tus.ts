@@ -17,7 +17,7 @@ import {
   TokenRechazadoError,
 } from "../errores.js";
 import { MAX_BYTES_JSON } from "./endpoints.js";
-import { erroresDeCuerpo, formaCuerpo, parsearCuerpo, type FormaCuerpoRechazo } from "./rechazo.js";
+import { erroresDeCuerpo, formaCuerpo, formaCuerpoExito, parsearCuerpo, type FormaCuerpoExito, type FormaCuerpoRechazo } from "./rechazo.js";
 import { pedir } from "./transporte.js";
 
 export const VERSION_TUS = "1.0.0";
@@ -58,6 +58,8 @@ export interface SolicitudSubidaTus {
   alResponder?: (paso: "creacion" | "parche", http: number | null) => void;
   /** T22b (D-33): forma del cuerpo de un 422 de la creación o del `PATCH` (sin valores). Un observador que lanza no cambia nada. */
   alRechazo?: (paso: "creacion" | "parche", forma: FormaCuerpoRechazo) => void;
+  /** T23 (D-36): forma de la respuesta 2xx del `PATCH` (sin valores). Un observador que lanza no cambia nada. */
+  alExito?: (forma: FormaCuerpoExito) => void;
 }
 
 export interface RespuestaSubidaTus {
@@ -129,11 +131,14 @@ export async function subirTus(s: SolicitudSubidaTus): Promise<RespuestaSubidaTu
   // D-29 (H-032-2-6): un 2xx cuyo `Upload-Offset` no es el largo del ZIP es una subida parcial (TUS 1.0): no se sigue su ticket.
   // Sin la cabecera se acepta (el servidor de SUNAT por confirmar en el piloto); ilegible o distinta → incierto.
   const offset = cabeceras["upload-offset"];
+  const contentType = r.headers.get("content-type");
   if (offset !== undefined && enteroTus(offset.trim()) !== s.cuerpo.byteLength) {
     await descartar(r);
+    avisarExito(s.alExito, formaCuerpoExito(contentType, null, undefined, Object.keys(cabeceras)));
     throw new ErrorEnvioIncierto();
   }
   const cuerpo = await leerConTope(r, MAX_BYTES_JSON);
+  avisarExito(s.alExito, formaCuerpoExito(contentType, cuerpo, parsearCuerpo(cuerpo, contentType), Object.keys(cabeceras)));
   if (cuerpo === null) throw new ErrorEnvioIncierto();
   return { urlSubida, estado: r.status, cabeceras, cuerpo };
 }
@@ -180,6 +185,15 @@ export async function consultarSubidaTus(c: {
   const longitud = enteroTus(crudo);
   if (longitud === null) throw new ErrorPortalSire("respuesta_inesperada");
   return { offset, longitud };
+}
+
+/** Entrega la forma de un 2xx a su observador; su fallo no cambia la escritura. */
+export function avisarExito(alExito: ((forma: FormaCuerpoExito) => void) | undefined, forma: FormaCuerpoExito): void {
+  try {
+    alExito?.(forma);
+  } catch {
+    // el observador solo mira
+  }
 }
 
 // ── Apoyo compartido con `sire-escritura.http.ts` ──────────────────────────────────────────────────────────────

@@ -5,6 +5,8 @@
  * Sin logger: errores con mensaje fijo y `detalle` literal (CA-11). T21b (D-32): `observarForma` recibe UNA forma por escritura
  * (operación, código HTTP de cada paso y de dónde salió el ticket), solo enumerados y números; quien la registra es el worker.
  * T22b (D-33): `observarRechazo` recibe, DESPUÉS de esa forma, la forma del cuerpo de cada 422 (`rechazo.ts`), sin valores.
+ * T23 (D-36): el ticket del 2xx se lee también como número JSON, anidado un nivel, con otro nombre común o de una cabecera con esos
+ * nombres (`ticketDeRespuesta`); `observarExito` recibe, al final, la forma de ese 2xx (sin valores).
  */
 import { z } from "zod";
 import { ErrorCredencial, ErrorDatos, ErrorDatosSire, ErrorEnvioIncierto, ErrorEnvioRechazado, ErrorPortalSire } from "../errores.js";
@@ -43,8 +45,8 @@ import {
 import { origenes, type OpcionesHttpSire } from "./sire-auth.http.js";
 import { jsonDeBytes } from "./texto-json.js";
 import { pedir } from "./transporte.js";
-import type { FormaCuerpoRechazo } from "./rechazo.js";
-import { enviarEscritura, errorDeEscritura, esExito, leerConTope, subirTus } from "./tus.js";
+import { formaCuerpoExito, type FormaCuerpoExito, type FormaCuerpoRechazo } from "./rechazo.js";
+import { avisarExito, cabecerasDe, enviarEscritura, errorDeEscritura, esExito, leerConTope, subirTus } from "./tus.js";
 
 export interface OpcionesHttpSireEscritura extends OpcionesHttpSire {
   /** Timeout de cada petición de la subida TUS (por defecto 120 s). */
@@ -53,6 +55,8 @@ export interface OpcionesHttpSireEscritura extends OpcionesHttpSire {
   observarForma?: (forma: FormaEscrituraSire) => void;
   /** T22b (D-33): forma del cuerpo de cada 422 de una escritura, sin valores. Un observador que lanza no cambia el resultado. */
   observarRechazo?: (forma: FormaRechazoSire) => void;
+  /** T23 (D-36): forma de la respuesta 2xx que trae el ticket, sin valores. Un observador que lanza no cambia el resultado. */
+  observarExito?: (forma: FormaExitoSire) => void;
 }
 
 /** Paso HTTP de una escritura: la creación y el `PATCH` de la subida TUS, o el `POST` de aceptar o de registrar el preliminar. */
@@ -75,6 +79,16 @@ export interface FormaEscrituraSire {
 export interface FormaRechazoSire extends FormaCuerpoRechazo {
   operacion: FormaEscrituraSire["operacion"];
   fase: PasoEscrituraSire;
+}
+
+/**
+ * Forma de la respuesta 2xx de una escritura (T23, D-36): la operación, el paso que la recibió (`parche`, `aceptar` o `preliminar`)
+ * y `FormaCuerpoExito` (tipo sin parámetros, bytes, si es JSON, nombres de claves de primer nivel y nombres de cabeceras). Por
+ * construcción no lleva valores: ni ticket, ni token, ni RUC, ni nombre de archivo.
+ */
+export interface FormaExitoSire extends FormaCuerpoExito {
+  operacion: FormaEscrituraSire["operacion"];
+  fase: Exclude<PasoEscrituraSire, "creacion">;
 }
 
 /** Tope de páginas de `consultaestadotickets` al buscar un envío por nombre (20 registros por página). */
@@ -116,6 +130,7 @@ export class HttpSireEscritura implements SireEscritura {
   private readonly timeoutSubidaMs: number;
   private readonly observarForma: ((forma: FormaEscrituraSire) => void) | undefined;
   private readonly observarRechazo: ((forma: FormaRechazoSire) => void) | undefined;
+  private readonly observarExito: ((forma: FormaExitoSire) => void) | undefined;
 
   constructor(o: OpcionesHttpSireEscritura = {}) {
     this.fetch = o.fetch;
@@ -123,6 +138,7 @@ export class HttpSireEscritura implements SireEscritura {
     this.timeoutSubidaMs = o.timeoutSubidaMs ?? TIMEOUT_SUBIDA_MS;
     this.observarForma = o.observarForma;
     this.observarRechazo = o.observarRechazo;
+    this.observarExito = o.observarExito;
   }
 
   async reemplazarPropuesta(token: TokenSire, s: SolicitudReemplazo): Promise<TicketSire> {
@@ -131,10 +147,11 @@ export class HttpSireEscritura implements SireEscritura {
     if (typeof s.nombreArchivo !== "string" || !nombreOficialCoherente(s)) throw new ErrorDatos();
     const forma: FormaEscrituraSire = { operacion: "reemplazar", pasos: [], ticket: "ninguno" };
     const rechazos: FormaRechazoSire[] = [];
+    const exitos: FormaExitoSire[] = [];
     try {
-      return await this.subir(token, s, forma, rechazos);
+      return await this.subir(token, s, forma, rechazos, exitos);
     } finally {
-      this.emitir(forma, rechazos);
+      this.emitir(forma, rechazos, exitos);
     }
   }
 
@@ -143,6 +160,7 @@ export class HttpSireEscritura implements SireEscritura {
     s: SolicitudReemplazo,
     forma: FormaEscrituraSire,
     rechazos: FormaRechazoSire[],
+    exitos: FormaExitoSire[],
   ): Promise<TicketSire> {
     const r = await subirTus({
       urlCreacion: `${this.origen}${RUTA_UPLOAD_PROPUESTA}`,
@@ -162,15 +180,15 @@ export class HttpSireEscritura implements SireEscritura {
       timeoutMs: this.timeoutSubidaMs,
       alResponder: (paso, http) => void forma.pasos.push({ paso, http }),
       alRechazo: (fase, x) => void rechazos.push({ operacion: "reemplazar", fase, ...x }),
+      alExito: (x) => void exitos.push({ operacion: "reemplazar", fase: "parche", ...x }),
       ...(this.fetch === undefined ? {} : { fetch: this.fetch }),
     });
-    // P-4: el ticket sale del cuerpo JSON `{numTicket}` o, si no, de la cabecera `numTicket`. El ZIP ya salió: sin ticket
-    // legible no hay nada que seguir → incierto.
-    const deCuerpo = ticketDeCuerpo(r.cuerpo, r.cabeceras["content-type"] ?? null);
-    const numTicket = deCuerpo ?? ticketValido(r.cabeceras["numticket"]);
-    forma.ticket = deCuerpo !== null ? "cuerpo" : numTicket !== null ? "cabecera" : "ninguno";
-    if (numTicket === null) throw new ErrorEnvioIncierto();
-    return { numTicket };
+    // P-4 (T23): el ticket sale del cuerpo JSON o de una cabecera (`ticketDeRespuesta`). El ZIP ya salió: sin ticket legible, o
+    // con dos distintos, no hay nada que seguir → incierto.
+    const t = ticketDeRespuesta(jsonDeBytes(r.cuerpo, r.cabeceras["content-type"] ?? null), r.cabeceras);
+    if (t === null) throw new ErrorEnvioIncierto();
+    forma.ticket = t.origen;
+    return { numTicket: t.numTicket };
   }
 
   async aceptarPropuesta(token: TokenSire, s: SolicitudOperacionSire): Promise<TicketSire> {
@@ -269,11 +287,15 @@ export class HttpSireEscritura implements SireEscritura {
 
   // ── Apoyo ───────────────────────────────────────────────────────────────────────────────────────────────
 
-  /** `POST` de aceptar o registrar el preliminar: UNA petición, sin reintento; el ticket sale del cuerpo. Deja UNA forma (D-32). */
+  /**
+   * `POST` de aceptar o registrar el preliminar: UNA petición, sin reintento; el ticket sale del cuerpo o de una cabecera (T23).
+   * Deja UNA forma (D-32) y, si fue 2xx, la forma de la respuesta (T23).
+   */
   private async operacion(token: TokenSire, ruta: string, paso: "aceptar" | "preliminar"): Promise<TicketSire> {
     const t = tokenDe(token);
     const forma: FormaEscrituraSire = { operacion: paso, pasos: [], ticket: "ninguno" };
     const rechazos: FormaRechazoSire[] = [];
+    const exitos: FormaExitoSire[] = [];
     try {
       let r: Response;
       try {
@@ -291,21 +313,26 @@ export class HttpSireEscritura implements SireEscritura {
       if (!esExito(r.status)) {
         throw await errorDeEscritura(r, t, "operacion", (x) => void rechazos.push({ operacion: paso, fase: paso, ...x }));
       }
+      const cabeceras = cabecerasDe(r);
+      const contentType = r.headers.get("content-type");
       const cuerpo = await leerConTope(r, MAX_BYTES_JSON);
-      const numTicket = cuerpo === null ? null : ticketDeCuerpo(cuerpo, r.headers.get("content-type"));
-      if (numTicket === null) throw new ErrorEnvioIncierto();
-      forma.ticket = "cuerpo";
-      return { numTicket };
+      const json = jsonDeBytes(cuerpo, contentType);
+      avisarExito((x) => void exitos.push({ operacion: paso, fase: paso, ...x }), formaCuerpoExito(contentType, cuerpo, json, Object.keys(cabeceras)));
+      // Un cuerpo que pasó del tope podría traer otro ticket: no se elige la cabecera a ciegas.
+      const ticket = cuerpo === null ? null : ticketDeRespuesta(json, cabeceras);
+      if (ticket === null) throw new ErrorEnvioIncierto();
+      forma.ticket = ticket.origen;
+      return { numTicket: ticket.numTicket };
     } finally {
-      this.emitir(forma, rechazos);
+      this.emitir(forma, rechazos, exitos);
     }
   }
 
   /**
-   * Entrega una copia de la forma y, después, la de cada 422 (T22b) a sus observadores; su fallo no cambia el resultado de la
-   * escritura.
+   * Entrega una copia de la forma y, después, la de cada 422 (T22b) y la de cada 2xx (T23) a sus observadores; su fallo no cambia
+   * el resultado de la escritura.
    */
-  private emitir(forma: FormaEscrituraSire, rechazos: readonly FormaRechazoSire[]): void {
+  private emitir(forma: FormaEscrituraSire, rechazos: readonly FormaRechazoSire[], exitos: readonly FormaExitoSire[]): void {
     if (this.observarForma !== undefined) {
       try {
         this.observarForma({ operacion: forma.operacion, pasos: forma.pasos.map((p) => ({ ...p })), ticket: forma.ticket });
@@ -313,10 +340,19 @@ export class HttpSireEscritura implements SireEscritura {
         // el observador solo mira
       }
     }
-    if (this.observarRechazo === undefined) return;
-    for (const x of rechazos) {
+    if (this.observarRechazo !== undefined) {
+      for (const x of rechazos) {
+        try {
+          this.observarRechazo({ ...x, claves: [...x.claves], clavesItem: [...x.clavesItem], codigos: [...x.codigos] });
+        } catch {
+          // el observador solo mira
+        }
+      }
+    }
+    if (this.observarExito === undefined) return;
+    for (const x of exitos) {
       try {
-        this.observarRechazo({ ...x, claves: [...x.claves], clavesItem: [...x.clavesItem], codigos: [...x.codigos] });
+        this.observarExito({ ...x, claves: [...x.claves], cabeceras: [...x.cabeceras] });
       } catch {
         // el observador solo mira
       }
@@ -428,15 +464,49 @@ function tokenDe(token: TokenSire): string {
   return t;
 }
 
+/** T23 (D-36): nombres del ticket en el cuerpo (raíz o un nivel abajo) y en las cabeceras, sin distinguir mayúsculas. */
+const NOMBRES_TICKET: ReadonlySet<string> = new Set(["numticket", "ticket", "nroticket", "numeroticket"]);
+
+/**
+ * Ticket legible: texto con `GRAMATICA_TICKET`, o número JSON entero seguro no negativo, normalizado a texto de solo dígitos (un
+ * número que pasó de 2^53 ya perdió dígitos al parsear: no se usa). Otra cosa → `null`.
+ */
 function ticketValido(valor: unknown): string | null {
+  if (typeof valor === "number") return Number.isSafeInteger(valor) && valor >= 0 ? String(valor) : null;
   return typeof valor === "string" && GRAMATICA_TICKET.test(valor) ? valor : null;
 }
 
-/** `numTicket` de un cuerpo JSON (T22c: misma decodificación tolerante), o `null` si no lo hay o no es legible. */
-function ticketDeCuerpo(bytes: Uint8Array, contentType: string | null): string | null {
-  const cuerpo = jsonDeBytes(bytes, contentType);
-  if (typeof cuerpo !== "object" || cuerpo === null) return null;
-  return ticketValido((cuerpo as { numTicket?: unknown }).numTicket);
+function ticketsDeObjeto(o: object, salida: Set<string>): void {
+  for (const [k, v] of Object.entries(o)) {
+    if (!NOMBRES_TICKET.has(k.toLowerCase())) continue;
+    const t = ticketValido(v);
+    if (t !== null) salida.add(t);
+  }
+}
+
+const esObjetoPlano = (v: unknown): v is object => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * T23 (H-T23-1, D-36): ticket de la respuesta 2xx de una escritura. Del cuerpo JSON (T22c: decodificación tolerante): claves
+ * `numTicket|ticket|nroTicket|numeroTicket` en la raíz o en un objeto de la raíz (`{data:{numTicket}}`); de las cabeceras con esos
+ * nombres. Dos valores distintos (en el cuerpo, en las cabeceras o entre ambos) → ambiguo (`null`); ninguno → `null`. Con valor en
+ * el cuerpo el origen es `cuerpo` (aunque la cabecera repita el mismo); si no, `cabecera`.
+ */
+function ticketDeRespuesta(
+  cuerpo: unknown,
+  cabeceras: Readonly<Record<string, string>>,
+): { numTicket: string; origen: "cuerpo" | "cabecera" } | null {
+  const deCuerpo = new Set<string>();
+  if (esObjetoPlano(cuerpo)) {
+    ticketsDeObjeto(cuerpo, deCuerpo);
+    for (const v of Object.values(cuerpo)) if (esObjetoPlano(v)) ticketsDeObjeto(v, deCuerpo);
+  }
+  const deCabecera = new Set<string>();
+  ticketsDeObjeto(cabeceras, deCabecera);
+  const todos = new Set([...deCuerpo, ...deCabecera]);
+  const [numTicket] = todos;
+  if (todos.size !== 1 || numTicket === undefined) return null;
+  return { numTicket, origen: deCuerpo.size > 0 ? "cuerpo" : "cabecera" };
 }
 
 /** `excluirTickets` opcional (D-8): arreglo de textos; otra cosa es un error de entrada (sin petición). */
