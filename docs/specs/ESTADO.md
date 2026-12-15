@@ -85,7 +85,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [despliegue] Riesgo bajo aceptado: Node 24 (Unicode 16) vs ICU de PostgreSQL: la BD puede rechazar letras muy nuevas. → `HALLAZGOS.md#notas-movidas`
 - [005] Riesgo bajo aceptado: se rechazan ZWJ/ZWNJ en nombres de invitación (persa, índicos, emojis); no afecta al español. → `005-*/cierre.md`
 - [005] Riesgo bajo aceptado: `invitacion_vigente` lee la membresía del invitador sin bloqueo. → `005-*/cierre.md`
-- [siguientes] Próxima migración libre: 0111 (ver fila de 032); rangos usados por cada spec hasta 021. → `HALLAZGOS.md#notas-movidas`
+- [siguientes] Próxima migración libre: 0112 (ver fila de 032); rangos usados por cada spec hasta 021. → `HALLAZGOS.md#notas-movidas`
 - [permisos] Si se separan `clientes.crear` y `clientes.asignar`, revisar `POST /clientes` con `responsableId` y el select de responsable. → `HALLAZGOS.md#notas-movidas`
 - [RF-005/006] Un plan asignado a un estudio en Prueba lo deja en `prueba` (decisión 2026-11-03): resolver antes de aplicar vencimientos. → `HALLAZGOS.md#notas-movidas`
 - [R3] El Dueño aún no cambia de plan por su cuenta (RF-005); lo hace el super-admin.
