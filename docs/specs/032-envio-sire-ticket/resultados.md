@@ -191,6 +191,10 @@ Pendiente de confirmar: dónde viene el ticket en el `PATCH` (P-4; se verá en e
 - **H-T23-2 · corregido** (D-37): `SIRE_ESCRITURA=mock` con `NODE_ENV=production` impide arrancar el backend, también con `PERMITIR_ADAPTADORES_MOCK=1`; el error nombra la variable sin el valor. TDD: `entorno.escritura-sire-t23.spec.ts` (5).
 - Suites: `packages/sunat` 1513/1513; `apps/worker` unitarias 999/999 e int de envíos (7 archivos) 239/239; `apps/backend` unitarias 1820/1820; `pnpm -r typecheck` y lint de sunat, worker y backend en verde.
 
+### Corrección de H-T23-3 (2026-12-15)
+
+- **H-T23-3 · corregido** (D-38): migración 0112, `auth.estudio_escritura_sire_fijar` exige `factor = 'verificado'`. TDD: el caso `sin_factor` de `envios-032.int.spec.ts` falla con la función de 0106 (`expected 'ok' to be '42501'`) y pasa con 0112; las demás llamadas de la prueba usan una sesión verificada. Local (PostgreSQL 16): `envios-032`, `auth`, `plataforma-estudios` y `escalada.adv` 576/576; backend int `escritura-sire-032` (plataforma y acceso) 33/33; migrar dos veces y seed OK.
+
 ### Pendientes aceptados por el usuario (se confirman en uso real)
 
 - **P-4 · ticket del `PATCH`** (CA-4 parcial): en el próximo envío real, la línea `envio_forma_http` del worker debe decir `ticket_origen: cuerpo` o `cabecera` y el envío pasar a `en_proceso` sin «Verificar». Si vuelve a decir «ninguno», aplicar H-T23-1 antes de seguir.

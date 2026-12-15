@@ -63,7 +63,7 @@
 //     `sin_errores` de una operacion `reemplazar` o `aceptar` (U-5) deja el periodo del libro en `enviado` en la MISMA transaccion
 //     (compra_periodo o venta_periodo). `preliminar` y los otros estados no lo tocan.
 //   auth.estudio_escritura_sire_fijar(p_token_hash bytea, p_tenant uuid, p_habilitada boolean) -> boolean (el valor nuevo)   [backend]
-//     SECURITY DEFINER de contapp_auth, como auth.estudios_listar (036): sesion viva con alta en admin_plataforma y factor <> 'pendiente'
+//     SECURITY DEFINER de contapp_auth, como auth.estudios_listar (036): sesion viva con alta en admin_plataforma y factor = 'verificado' (0112, H-T23-3)
 //     (si no, 42501); tenant inexistente P0002; argumentos nulos 22023.
 //
 // AUDITORIA (D-1): cada funcion audita con `public.auditoria_registrar` en la misma transaccion que el cambio (si falla o se revierte, no

@@ -38,6 +38,7 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T22d | Piloto/producción: interruptor «Envío a SUNAT» por estudio en `/admin` (super-admin) con confirmación, CSRF y errores; `GET /plataforma/estudios` suma `escrituraSire` (migración 0111); `piloto.md` 3.3 y 3.9 usan la pantalla (D-35) | frontend | sonnet | T22c | ✓ | — | [x] |
 | T23 | Revisión final contra la spec | arquitecto | opus | T22 | — | — | [x] |
 | T23b | Corregir H-T23-1 (ticket del 2xx como número, anidado, otros nombres o cabeceras; línea `envio_exito_forma`) y H-T23-2 (`SIRE_ESCRITURA=mock` no arranca el backend en producción) (D-36, D-37) | backend | sonnet | T23 | ✓ | — | [x] |
+| T23c | Corregir H-T23-3 (`auth.estudio_escritura_sire_fijar` exige `factor = 'verificado'`, migración 0112) (D-38) | backend | sonnet | T23 | ✓ | — | [x] |
 | T24 | Cierre: `tasks.md`, `spec.md`, commit (el orquestador actualiza `ESTADO.md`) | devops | haiku | T23 | — | — | [x] |
 
 Paralelismo: oleada 1 = T1 ∥ T2 ∥ T3; oleada 2 = T4 ∥ T5 ∥ T6 y T7 ∥ T8 ∥ T9; T9b después de la oleada 2; oleada 3 = T10 ∥ T11 ∥ T12. Rondas y correcciones en serie; T19 ∥ rondas. Si una ronda no deja fallos, sus dos tareas siguientes se marcan `[x]` «sin hallazgos».

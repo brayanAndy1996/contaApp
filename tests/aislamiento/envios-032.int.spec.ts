@@ -468,6 +468,13 @@ describe("0106 · llaves, unicas y CHECK (catalogo y datos)", () => {
 });
 
 // =================================================================================================
+// 0112 (H-T23-3): la función exige el segundo factor verificado, como `@SoloPlataforma` (029 U1).
+async function administradorVerificado(): Promise<Awaited<ReturnType<typeof ep.administrador>>> {
+  const a = await ep.administrador();
+  await admin.query("update auth.sesion set factor = 'verificado' where token_hash = $1", [a.sesion]);
+  return a;
+}
+
 describe("0106 · bandera de escritura por estudio (P-6, R-4)", () => {
   it("un estudio nuevo nace con la escritura apagada", async () => {
     const z = (await ec.estudio()).id;
@@ -476,7 +483,7 @@ describe("0106 · bandera de escritura por estudio (P-6, R-4)", () => {
   });
 
   it("el super-admin la enciende y la apaga; solo cambia la de ese estudio", async () => {
-    const a = await ep.administrador();
+    const a = await administradorVerificado();
     const z = (await ec.estudio()).id;
     const otro = (await ec.estudio()).id;
     const on = await llamar(app, SQL.bandera, [a.sesion, z, true]);
@@ -489,16 +496,17 @@ describe("0106 · bandera de escritura por estudio (P-6, R-4)", () => {
     expect(await f(z)).toBe(false);
   });
 
-  it("sin alta de super-admin, con factor pendiente o con una sesion inexistente: 42501 y no cambia", async () => {
+  it("sin alta de super-admin, con factor pendiente, sin factor (0112, H-T23-3) o con una sesion inexistente: 42501 y no cambia", async () => {
     const z = (await ec.estudio()).id;
     const miembro = await ep.ea.cuenta();
     const sesionMiembro = await ep.ea.esc.sesion(miembro.id, null);
-    const a = await ep.administrador();
+    const a = await administradorVerificado();
     await admin.query(
       "update auth.sesion set factor = 'pendiente', expira_absoluta = now() + interval '5 minutes' where token_hash = $1",
       [a.sesion],
     );
-    for (const token of [sesionMiembro, a.sesion, randomBytes(32)]) {
+    const sinFactor = await ep.administrador();
+    for (const token of [sesionMiembro, a.sesion, sinFactor.sesion, randomBytes(32)]) {
       const r = await llamar(app, SQL.bandera, [token, z, true]);
       expect(r.ok ? "ok" : r.code).toBe("42501");
     }
@@ -506,7 +514,7 @@ describe("0106 · bandera de escritura por estudio (P-6, R-4)", () => {
   });
 
   it("estudio inexistente P0002; argumentos nulos 22023", async () => {
-    const a = await ep.administrador();
+    const a = await administradorVerificado();
     const sinEstudio = await llamar(app, SQL.bandera, [a.sesion, randomUUID(), true]);
     expect(sinEstudio.ok ? "ok" : sinEstudio.code).toBe("P0002");
     const z = (await ec.estudio()).id;
@@ -1692,7 +1700,7 @@ describe("0106 · auditoria dentro de las funciones (D-1, CA-10)", () => {
   });
 
   it("estudio_escritura_sire_fijar deja plataforma.escritura_cambiada {habilitada} con el actor de la sesion, en ese estudio y sin secretos; la sesion invalida no deja fila", async () => {
-    const a = await ep.administrador();
+    const a = await administradorVerificado();
     const z = (await ec.estudio()).id;
     const otro = (await ec.estudio()).id;
     const filas = async (t: string): Promise<any[]> =>

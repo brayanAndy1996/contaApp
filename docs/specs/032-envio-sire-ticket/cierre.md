@@ -1,6 +1,6 @@
 # Cierre 032 · Enviar a SUNAT y seguir el ticket
 
-Cerrada el 2026-12-15, con pendientes a confirmar en uso real. Nivel A · RF-104 · HU-27. Base: 041 (token, ticket, descarga), 012b (archivo generado), 017 (auditoría y avisos), 008 (reintentos y credenciales). Merge: pendiente; la rama `spec/032-envio-sire-ticket` está en origin, sin PR.
+Cerrada el 2026-12-15, con pendientes a confirmar en uso real. Nivel A · RF-104 · HU-27. Base: 041 (token, ticket, descarga), 012b (archivo generado), 017 (auditoría y avisos), 008 (reintentos y credenciales). Merge: pendiente; la rama `spec/032-envio-sire-ticket` está en origin, PR #25.
 
 ## Resumen
 
@@ -61,7 +61,7 @@ Decisión de ejecución (no del usuario): en T11 el orquestador resolvió que un
 
 ## Migraciones
 
-Rango usado: 0106 a 0111, seis archivos en `packages/db/migrations/`. Siguiente número libre: **0112**.
+Rango usado: 0106 a 0112, siete archivos en `packages/db/migrations/`. Siguiente número libre: **0113**.
 
 - `0106_envio_sire.sql`: tablas de envío con RLS `ENABLE + FORCE` por estudio y bandera `tenant.escritura_sire` (por defecto `false`).
 - `0107_envio_sire_aceptar_enviado.sql`
@@ -69,6 +69,7 @@ Rango usado: 0106 a 0111, seis archivos en `packages/db/migrations/`. Siguiente 
 - `0109_envio_sire_trabajo_terminado.sql`
 - `0110_envio_sire_sin_trabajo.sql`: trigger de estados sin trabajo (`pendiente` → `cancelado`; `subiendo` → `incierto`; `en_proceso` y `estado_desconocido` sin consulta viva → `sin_respuesta`).
 - `0111_estudios_listar_escritura.sql`: `GET /plataforma/estudios` expone `escrituraSire`.
+- `0112_escritura_sire_factor.sql`: el interruptor exige el segundo factor verificado también en la BD (H-T23-3).
 
 ## Pendientes
 
@@ -84,7 +85,7 @@ Ninguno de severidad media o alta. No bloquean el cierre.
 
 - **H-T23-1 (baja) · ticket del `PATCH`: corregido** (D-36). Ticket como número JSON, anidado un nivel, con otros nombres comunes o en cabeceras con esos nombres; ambiguo → `incierto`. Nueva línea `envio_exito_forma` con la forma del 2xx.
 - **H-T23-2 (baja) · mock en producción en el backend: corregido** (D-37). El backend no arranca con `SIRE_ESCRITURA=mock` y `NODE_ENV=production`.
-- **H-T23-3 (baja) · segundo factor en la BD.** `auth.estudio_escritura_sire_fijar` acepta sesiones `sin_factor`; el segundo factor lo exige solo el guard `@SoloPlataforma`. Defensa en profundidad. `packages/db/migrations/0106_envio_sire.sql:755`.
+- **H-T23-3 (baja) · segundo factor en la BD: corregido** (D-38, migración 0112). `auth.estudio_escritura_sire_fijar` exige `factor = 'verificado'`, como el guard `@SoloPlataforma`.
 - **H-T23-4 (baja) · dato de prueba real.** Un identificador de contribuyente de una empresa real se usa como dato de prueba válido (convención previa de `main`); 032 suma una prueba nueva con él. Tarea aparte: sustituirlo por datos sintéticos. `packages/queue/src/catalogo-032.spec.ts:116`.
 
 ## Riesgos
@@ -98,10 +99,10 @@ Ninguno de severidad media o alta. No bloquean el cierre.
 
 Derivadas de T23 (a), (b), (e) y (f) en `resultados.md`.
 
-1. Migraciones 0106 a 0111 en orden. Siguiente número libre: 0112.
+1. Migraciones 0106 a 0112 en orden. Siguiente número libre: 0113.
 2. `SIRE_ESCRITURA` ausente equivale a `off` en worker y backend; `.env.example` trae `off`. Con `NODE_ENV=production`, `mock` no arranca el worker, y `http` exige `SIRE_CLIENT=http`.
 3. La bandera `tenant.escritura_sire` nace en `false`. Solo la cambia el super-admin con `auth.estudio_escritura_sire_fijar`, detrás de `@SoloPlataforma` y del segundo factor. Un estudio envía solo si ambos interruptores están encendidos.
-4. Las funciones de 0106 a 0111 son `SECURITY DEFINER` con `search_path = pg_catalog, pg_temp` y `REVOKE … FROM PUBLIC`. Están registradas en `tests/aislamiento/escalada.adv.spec.ts` (`FUNCIONES_032`).
+4. Las funciones de 0106 a 0112 son `SECURITY DEFINER` con `search_path = pg_catalog, pg_temp` y `REVOKE … FROM PUBLIC`. Están registradas en `tests/aislamiento/escalada.adv.spec.ts` (`FUNCIONES_032`).
 5. Si el worker muere con un envío en `subiendo` (corte, OOM o despliegue), el trigger 0110 lo deja `incierto`. No se reintenta; se resuelve con «Verificar en SUNAT».
 
 ## Observaciones
