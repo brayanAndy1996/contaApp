@@ -19,9 +19,9 @@ Evidencia base: tabla de CA de T21 (`resultados.md`), piloto de T22 y revisión 
 | CA-1 | cumplido | — |
 | CA-2 | cumplido | — |
 | CA-3 | cumplido | Interruptor apagado en cualquiera de los dos niveles (T23 e) |
-| CA-4 | parcial: se confirma en uso real | Servidor falso y metadatos de P-2 confirmados en el piloto. Falta el origen del ticket en el `PATCH` (P-4): en el intento 3 `ticket_origen` quedó «ninguno»; T22c corrige la decodificación, pero aún no hay un envío posterior que lo confirme |
+| CA-4 | parcial: se confirma en uso real | Metadatos de P-2 y flujo TUS confirmados en el piloto. Falta el origen del ticket en el `PATCH` (P-4): en el intento 3 `ticket_origen` quedó «ninguno»; T22c corrige la decodificación, pero aún no hay un envío posterior que lo confirme |
 | CA-5 | cumplido | Piloto: `incierto` → «Verificar en SUNAT» → `en_proceso` al emparejar por nombre (P-9) |
-| CA-6 | parcial: se confirma en uso real | Seguimiento 01 → 02 → 04 confirmado en el piloto (R-6). Falta el reporte del ticket `03` (P-8): el piloto no tuvo errores |
+| CA-6 | parcial: se confirma en uso real | Seguimiento hasta el código final 04 confirmado en el piloto (R-6). Falta el reporte del ticket `03` (P-8): el piloto no tuvo errores |
 | CA-7 | cumplido | — |
 | CA-8 | cumplido | — |
 | CA-9 | parcial: se confirma en uso real | Cubierto con mock y servidor falso. Las rutas reales de aceptar y registrar preliminar no se probaron en el piloto |
@@ -106,6 +106,6 @@ Derivadas de T23 (a), (b), (e) y (f) en `resultados.md`.
 
 ## Observaciones
 
-- **Desvíos sin revisión registrada**: `tasks.md` pedía revisar los desvíos de T8, T10/T10b, T11 y T12 en T13 o T23. En `resultados.md` no hay registro de esa revisión: solo aparece el desvío 4 de T10b (H-032-1-4). Su estado no se verificó al cerrar; revisar antes del merge.
+- **Desvíos sin revisión registrada**: `tasks.md` pedía revisar los desvíos de T8, T10/T10b, T11 y T12 en T13 o T23. En `resultados.md` no hay registro de esa revisión; solo H-032-1-4 (T13) cita un desvío de T10b. Su estado no se verificó al cerrar; revisar antes del merge.
 - **«Ambiguo» en la UI (U-4)**: se deduce en la vista, sin campo propio (desvío de T12). Una consulta ajena que termine justo después de «Verificar» podría confundirse.
 - **P-12 en la cabecera de `spec.md`**: la cabecera (2026-12-08) dice «queda abierta»; el bullet de P-12 la registra decidida ese mismo día con la recomendación. Este cierre toma el bullet.
