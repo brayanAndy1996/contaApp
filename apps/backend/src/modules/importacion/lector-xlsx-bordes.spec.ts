@@ -70,10 +70,10 @@ describe("lector-xlsx · hoja", () => {
 
   it("un RUC en notación científica vuelve a sus dígitos; otras formas quedan tal cual", () => {
     const sci = (v: string) => leerXlsx(conHoja(fila(`<c r="A2"><v>${v}</v></c>`))).filas[0]?.ruc;
-    expect(sci("2.0104540261E+10")).toBe("20104540261");
+    expect(sci("2.0700000231E+10")).toBe("20700000231");
     expect(sci("2.0104E+2")).toBe("2.0104E+2"); // exponente menor que los decimales: no es un entero
     expect(sci("2.0E+40")).toBe("2.0E+40"); // exponente absurdo
-    expect(sci("20104540261")).toBe("20104540261");
+    expect(sci("20700000231")).toBe("20700000231");
   });
 
   it("celdas sin referencia, filas sin número y celdas vacías siguen el orden natural", () => {

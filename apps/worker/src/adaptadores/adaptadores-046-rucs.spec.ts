@@ -57,7 +57,7 @@ describe("adaptadores limitados", () => {
   it("SolAuth: un RUC fuera de la lista da no_disponible sin llamar al real", async () => {
     const real: SolAuth = { verificar: vi.fn().mockResolvedValue(undefined) };
     const a = new SolAuthLimitada(real, permitidos);
-    await expect(a.verificar(cred("20100047218"))).rejects.toBeInstanceOf(ErrorPortal);
+    await expect(a.verificar(cred("20700000223"))).rejects.toBeInstanceOf(ErrorPortal);
     expect(real.verificar).not.toHaveBeenCalled();
     await a.verificar(cred("20999999991"));
     expect(real.verificar).toHaveBeenCalledTimes(1);
@@ -71,7 +71,7 @@ describe("adaptadores limitados", () => {
       cerrarSesion: vi.fn().mockResolvedValue(undefined),
     } as unknown as SolPortal;
     const p = new SolPortalLimitado(real, permitidos);
-    const otro = cred("20100070970");
+    const otro = cred("20700000240");
     await expect(p.listarMensajes(otro, { cursor: null, limite: 10 })).rejects.toBeInstanceOf(ErrorPortal);
     await expect(p.obtenerMensaje(otro, "1", { maxBytesAdjunto: 1, maxBytesMensaje: 1 })).rejects.toBeInstanceOf(ErrorPortal);
     await expect(p.obtenerDeclaraciones621(otro, { periodo: "202611" })).rejects.toBeInstanceOf(ErrorPortal);

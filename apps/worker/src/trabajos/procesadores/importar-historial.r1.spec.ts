@@ -15,8 +15,8 @@ const IMPORTACION = "0194a1b2-0000-7000-8000-0000000000b1";
 const CLIENTE = "0194a1b2-0000-7000-8000-0000000000b2";
 const RUC = "20700000002";
 const PERIODOS = ["202610", "202609", "202608"];
-const BUENO = "20100070970";
-const AJENO = "20100017491";
+const BUENO = "20700000207";
+const AJENO = "20700000215";
 
 const trabajo = (): ContextoProcesador["trabajo"] => ({
   id: "j-r1",
