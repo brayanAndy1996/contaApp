@@ -55,7 +55,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 045-sol-base | A | hecha | — | SOL base + SolAuth real. Cerrada 2026-12-08: CA-1 a CA-10 (contrato real favorable, `resultados.md`), revisión T12 aprobada con observaciones (deuda para 046 en `spec.md`). P-7: navegador con ventana (SOL corta el headless). Cierre: `cierre.md` |
 | 046-buzon-sol-real | A | hecha (puerta cerrada) | — | Buzón SOL real. Cerrada 2026-12-10: CA-1 a CA-13 y CA-15; CA-14 (a) y (c) favorables contra SOL real. **Puerta de producción cerrada** hasta `puerta` (CA-14 b, con autorización escrita del titular), `listar` de madrugada y spec de despliegue (Xvfb). Adjuntos: visibles como no descargables. Migraciones 0102–0104 (siguiente libre: 0105). Cierre: `046-*/cierre.md` |
 | 047-credencial-ilegible | B | hecha | — | Credencial que el worker no puede descifrar: sin reintentos, motivo `credencial_ilegible` (hoy sale como «SUNAT no responde»). Migración 0105 (siguiente libre: 0106). Cierre: `047-*/cierre.md` |
-| 048-pruebas-carga-k6 | D | borrador | — | Pedida por el usuario (2026-12-14): k6 reutilizable para comparar servidores candidatos. 4 escenarios (navegación, grilla, generar, cola). Pendientes P-1 (TOTP) y P-2 (VUs). |
+| 048-pruebas-carga-k6 | D | hecha | — | Pedida por el usuario (2026-12-14); aprobada con P-1 = a y P-2 = 50 VUs. `tests/carga/`: k6 para comparar servidores, siembra/sesiones/borrar y `comparar`. Sin migraciones. Evidencia en `048-*/plan.md`. |
 | 043-formatos-importacion-sire | A | hecha | — | Rama `spec/043-formatos-importacion-sire` sin mergear. Desbloquea 032 (P-1). RCE/RVIE oficiales, validados en el PVSIRE. Migraciones 0100–0101 (siguiente libre: 0102). Detalle: `043-*/cierre.md` |
 | 044-importar-archivo-sire | A | hecha | — | Mergeada en `main` (6586a1e, PR #15). Paquete `sire-archivo`; importar TXT/ZIP real en ventas y compras. Migraciones 0098–0099 (siguiente libre: 0100). Detalle: `044-*/cierre.md` |
 
@@ -78,6 +78,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [003] Heredar el permiso por columnas de `credencial` (D3).
 - [004/005] El backend nunca importa `@contapp/crypto/descifrado`. El lint lo vigila de forma heurística; la barrera real es la migración `0006`.
 - [despliegue] Un adaptador KMS/Vault debe implementar `huellaPublica` (opcional) o fallar cerrado en producción; fuera del monorepo, rutas de llaves absolutas. → `HALLAZGOS.md#notas-movidas`
+- [rendimiento] `GET …/compras/resumen` con 5.000 compras: p95 ≈ 610 ms con 4 VUs, por encima de RNF-034 (p95 < 300 ms). Medido con k6 (048). → `048-*/plan.md`
 - [011/013] El lint contra `number` solo cubre `dinero/` y `comprobante/`: con montos en otra carpeta, ampliar su `files`. → `HALLAZGOS.md#notas-movidas`
 - [013] 010 no trae las columnas de ventas (D4); 013 reutiliza `Money` y un `verificarCuadre` genérico. → `010-*/cierre.md`
 - [004] Límites aceptados (O-2): re-hash simultáneo → 401 en el 2.º login; misma cookie + cambio de contraseña → posible 500. → `004-*/cierre.md`

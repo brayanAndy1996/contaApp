@@ -1,0 +1,4 @@
+# Spec 048: datos sembrados y sesiones (cookies) del servidor de prueba, y resultados de cada corrida.
+/datos/
+/resultados/*
+!/resultados/.gitkeep

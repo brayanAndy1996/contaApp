@@ -1,0 +1,17 @@
+{
+  "name": "@contapp/tests-carga",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "siembra": "node --env-file-if-exists=../../.env siembra/siembra.mjs",
+    "sesiones": "node --env-file-if-exists=../../.env siembra/sesiones.mjs",
+    "borrar": "node --env-file-if-exists=../../.env siembra/borrar.mjs",
+    "comparar": "node comparar.mjs",
+    "carga": "K6_NO_USAGE_REPORT=true k6 run k6/main.js"
+  },
+  "dependencies": {
+    "@contapp/db": "workspace:*",
+    "pg": "8.23.1"
+  }
+}
