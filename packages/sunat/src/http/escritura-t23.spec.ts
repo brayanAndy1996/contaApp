@@ -144,7 +144,7 @@ describe("T23 (2) · `observarExito`: forma de la respuesta 2xx sin valores", ()
         bytes: new TextEncoder().encode(texto).byteLength,
         json: true,
         claves: ["data", "mensaje", "?", "?"],
-        cabeceras: ["content-type", "x-ticket-id", "?"],
+        cabeceras: ["content-type", "?", "x-ticket-id"],
       },
     ]);
     sinDatos(exitos);
@@ -183,7 +183,7 @@ describe("T23 (2) · `observarExito`: forma de la respuesta 2xx sin valores", ()
   });
 
   it("PATCH 2xx con `Upload-Offset` distinto: forma sin bytes (no se lee el cuerpo) y queda incierto", async () => {
-    const { p, exitos } = reemplazar(() => json({ numTicket: T }, 204, { "upload-offset": "1" }));
+    const { p, exitos } = reemplazar(() => json({ numTicket: T }, 200, { "upload-offset": "1" }));
     expect(await error(p)).toBeInstanceOf(ErrorEnvioIncierto);
     expect(exitos).toEqual([
       { operacion: "reemplazar", fase: "parche", contentType: "application/json", bytes: null, json: false, claves: [], cabeceras: ["content-type", "upload-offset"] },

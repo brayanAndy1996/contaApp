@@ -96,7 +96,8 @@ describe("T21b (2) · línea `envio_forma_http` por escritura", () => {
     expect(await s.reemplazarPropuesta(TOKEN, { ruc: RUC, periodo: PERIODO, libro: "compras", nombreArchivo: NOMBRE, zip })).toEqual({
       numTicket: TICKET_CANARIO,
     });
-    expect(l.eventos).toEqual([
+    // T23 (D-36): el 2xx deja además su `envio_exito_forma` (ver adaptadores-t23.spec.ts).
+    expect(l.eventos.filter((e) => e.evento === "envio_forma_http")).toEqual([
       { evento: "envio_forma_http", operacion: "reemplazar", http_creacion: 201, http_parche: 204, ticket_origen: "cabecera" },
     ]);
     sinDatos(l.eventos);

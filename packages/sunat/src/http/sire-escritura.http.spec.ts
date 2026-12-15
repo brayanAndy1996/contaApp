@@ -248,7 +248,8 @@ describe("HttpSireEscritura.reemplazarPropuesta (TUS)", () => {
     ["con un numTicket con caracteres peligrosos", { estado: 200, json: { numTicket: "../../x?y=1" } }],
     ["con un numTicket vacío", { estado: 200, json: { numTicket: "" } }],
     ["con un numTicket de 65 caracteres", { estado: 200, json: { numTicket: "A".repeat(65) } }],
-    ["con un numTicket que no es texto", { estado: 200, json: { numTicket: 123 } }],
+    // T23 (D-36): un `numTicket` entero seguro ahora se acepta (escritura-t23.spec.ts); uno no entero sigue sin ticket.
+    ["con un numTicket que no es texto ni entero", { estado: 200, json: { numTicket: 12.5 } }],
   ])("el ZIP salió pero la respuesta %s → ErrorEnvioIncierto (no hay ticket que seguir)", async (_caso, respuesta) => {
     tus.programar({ parche: [respuesta] });
     const e = await capturar(enviar());

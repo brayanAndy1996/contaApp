@@ -24,7 +24,7 @@ function errorDe(env: Record<string, string>): unknown {
 }
 
 describe("032 T23 · SIRE_ESCRITURA=mock en producción (backend)", () => {
-  it.each([{}, { PERMITIR_ADAPTADORES_MOCK: "1" }])("mock no arranca en producción (%j) y nombra la variable sin el valor", (extra) => {
+  it.each<Record<string, string>>([{}, { PERMITIR_ADAPTADORES_MOCK: "1" }])("mock no arranca en producción (%j) y nombra la variable sin el valor", (extra) => {
     const e = errorDe({ ...PROD, ...extra, SIRE_ESCRITURA: "mock" });
     expect(e).toBeInstanceOf(EntornoInvalidoError);
     expect((e as EntornoInvalidoError).variable).toBe("SIRE_ESCRITURA");
