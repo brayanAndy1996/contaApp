@@ -160,3 +160,33 @@ Solo formas; sin RUC, razón social, montos ni números de ticket.
 
 Confirmado: metadatos de la subida aceptados (P-2: `codLibro` 080000 y demás valores), nombre oficial 080400, flujo TUS, consulta de tickets, verificación y emparejamiento por nombre (P-9, D-8), seguimiento R-6, código final 04, aviso D-23, R-3 (sin reintento ante la duda).
 Pendiente de confirmar: dónde viene el ticket en el `PATCH` (P-4; se verá en el próximo envío real con T22c en `ticket_origen`), formato del reporte de errores (P-8; no hubo errores) y rutas de aceptar/preliminar (CA-9; no se probaron).
+
+## T23 · Revisión final (arquitecto, 2026-12-15)
+
+**Veredicto: aprobada con pendientes.** Sin hallazgos de severidad media ni alta. Base: diff `origin/main...HEAD` (HEAD `6972562`), CI run 49069120327 en verde sobre ese mismo commit (7/7 jobs, con E2E), tabla de CA de T21 y piloto T22. No se tocó código de producción.
+
+| Foco | Evidencia | Resultado |
+|---|---|---|
+| (a) Como máximo una vez (R-3) | Adaptador: `packages/sunat/src/http/tus.ts:93-138` (un `POST` y un `PATCH`, sin redirecciones ni reintentos; 401 del `PATCH` → incierto, `:212`), `sire-escritura.http.ts:273-302` (aceptar/preliminar, una petición). Worker: `apps/worker/src/trabajos/procesadores/escritura-envio.ts:72-118` (`subiendo` confirmado antes de la petición; repetición solo tras el 401 de la creación, `:101-111`; un trabajo repetido que ve `subiendo` pasa a `incierto` sin llamar, `:81-86`); `ejecutor.ts` no reintenta `ErrorEnvioIncierto`; trigger 0110 (b) deja `incierto` si el trabajo muere en `subiendo` | ok |
+| (b) RLS, funciones, escalada | 0106:134-153 `ENABLE + FORCE` y política por estudio en las 3 tablas; las funciones de 0106–0111 son SECURITY DEFINER con `search_path = pg_catalog, pg_temp`, `REVOKE ... FROM PUBLIC` y EXECUTE solo para su rol (triggers: nadie); registradas en `tests/aislamiento/escalada.adv.spec.ts` (`FUNCIONES_032`) y `auth-soporte.ts:149` (`FUNCIONES_AUTH_ENVIOS`); backend y worker solo por `withTenant` | ok |
+| (c) Secretos | `envio_forma_http` (`adaptadores.module.ts` `eventoFormaEscritura`) solo lleva enumerados y códigos HTTP; `envio_rechazo_forma` solo tipo, bytes, nombres de clave seguros (`?` si parecen datos) y códigos ≤ 10 caracteres (`http/rechazo.ts:32,107-135`); `ErrorEnvioRechazado` oculta el token; el ejecutor descarta el mensaje de los errores; aviso D-23 con operación, libro, periodo y estado; canarios de CA-11 en verde | ok |
+| (d) Backend sin SUNAT | `apps/backend` no importa `@contapp/sunat` ni hace `fetch`; solo lee `SIRE_ESCRITURA` como configuración (D-30) y encola | ok |
+| (e) Interruptores | `.env.example` `SIRE_ESCRITURA=off`; ausente = `off` en worker y backend; `mock` con `NODE_ENV=production` no arranca el worker (`verificarEscrituraProduccion`); `http` exige `SIRE_CLIENT=http`; `tenant.escritura_sire DEFAULT false` (0106:108), solo por `auth.estudio_escritura_sire_fijar` (sesión de super-admin) detrás de `@SoloPlataforma`, que exige el segundo factor verificado (029) | ok (ver H-T23-2, H-T23-3) |
+| (f) Estados no finales con salida | D-24/D-26: trigger 0110 (`pendiente` → `cancelado`, `subiendo` → `incierto`, `en_proceso`/`estado_desconocido` sin consulta viva → `sin_respuesta`); `incierto`, `sin_respuesta` y `estado_desconocido` salen por «Verificar»/«Consultar de nuevo»; D-21 con `off` | ok |
+| (g) Dinero | `impactoIgv` usa `montoDecimalSchema` (`packages/shared/src/archivos/respuestas.ts:48-53`); ningún monto `number` nuevo | ok |
+| (h) Datos reales | `resultados.md` y `piloto.md` solo traen formas (sin RUC, razón social, montos ni ticket); los tickets citados son `MOCK…`; RUC de pruebas sintéticos `207000000xx` | ok (ver H-T23-4) |
+
+### Hallazgos
+
+| ID | Severidad | Hallazgo | Dónde |
+|---|---|---|---|
+| H-T23-1 | baja | P-4 sin diagnóstico suficiente: el intento 3 del piloto dio `PATCH` 200 con `ticket_origen` «ninguno», y T22c solo corrige la codificación. Si SUNAT manda `numTicket` como número JSON, anidado o en otra cabecera, el próximo envío vuelve a quedar `incierto` (seguro por R-3, se recupera con «Verificar»), y la línea `envio_forma_http` no dice la forma del cuerpo 2xx (no hay equivalente de `envio_rechazo_forma` para el éxito). Recomendado antes del uso general: aceptar `numTicket` numérico entero seguro y registrar la forma del cuerpo 2xx sin ticket (tipo, bytes, nombres de clave) | `packages/sunat/src/http/sire-escritura.http.ts:167-172`, `:431-440` |
+| H-T23-2 | baja | El backend acepta `SIRE_ESCRITURA=mock` con `NODE_ENV=production` (el worker no arranca así). Inofensivo, pero el botón aparecería con un worker mal configurado | `apps/backend/src/config/entorno.ts:137-141` |
+| H-T23-3 | baja | Defensa en profundidad: `auth.estudio_escritura_sire_fijar` acepta sesiones `sin_factor` (`factor <> 'pendiente'`, mismo patrón que 0078/0094); el segundo factor lo exige solo el guard `@SoloPlataforma` del backend | `packages/db/migrations/0106_envio_sire.sql:755` |
+| H-T23-4 | baja | RUC de una empresa real usado como dato de prueba válido (convención previa de `main`, en muchos archivos); la 032 lo suma en una prueba nueva. No viene del piloto. Conviene una tarea aparte para cambiarlo por RUC sintéticos | `packages/queue/src/catalogo-032.spec.ts:116` |
+
+### Pendientes aceptados por el usuario (se confirman en uso real)
+
+- **P-4 · ticket del `PATCH`** (CA-4 parcial): en el próximo envío real, la línea `envio_forma_http` del worker debe decir `ticket_origen: cuerpo` o `cabecera` y el envío pasar a `en_proceso` sin «Verificar». Si vuelve a decir «ninguno», aplicar H-T23-1 antes de seguir.
+- **P-8 · formato del reporte de errores** (CA-6 parcial): con el primer ticket `03` real, ver que el reporte se descarga, se guarda y la pantalla lista los errores (o «no se pudo leer» con el adjunto descargable). Anotar solo la forma (columnas, codificación).
+- **CA-9 · rutas reales de aceptar y registrar preliminar**: en el primer uso, `http_aceptar` / `http_preliminar` de `envio_forma_http` deben ser 2xx con `ticket_origen: cuerpo`. Un 404/405 indica ruta equivocada: el envío queda `incierto` sin daño y se corrige `endpoints.ts`. Confirmar también el código de «debe completar no domiciliados» (1136) y P-12.

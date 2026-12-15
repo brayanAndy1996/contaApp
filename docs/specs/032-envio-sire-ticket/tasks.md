@@ -32,11 +32,11 @@ Nivel A. Flujo 04 §1.3. Rama `spec/032-envio-sire-ticket` desde `main` **despu�
 | T20c | Subir cobertura de lo nuevo de 032 al umbral (backend `envios/*`, worker procesadores y `encolar-consulta`, sunat `errores`/`tus`/`sire-escritura.http`) | tester | sonnet | T20b | — | — | [x] |
 | T21 | Verificar CA-1 a CA-14 con evidencia y suites afectadas | tester | sonnet | T20 | — | — | [x] |
 | T21b | Antes del piloto: arranque falla con `SIRE_ESCRITURA=http` y `SIRE_CLIENT`≠`http`; log sin datos de dónde llega el ticket y del código HTTP de aceptar/preliminar; guardar el código final 04/06 (D-32) | backend | opus | T21 | ✓ | — | [x] |
-| T22 | **Piloto real** supervisado con el usuario (P-4): un envío, su ticket y, si aplica, registrar preliminar; anotar P-2/P-8 | tester | sonnet | T21 + aprobación explícita del usuario | — | — | [~] |
+| T22 | **Piloto real** supervisado con el usuario (P-4): un envío, su ticket y, si aplica, registrar preliminar; anotar P-2/P-8 | tester | sonnet | T21 + aprobación explícita del usuario | — | — | [x] |
 | T22b | Piloto: PATCH 422 con `errores: []`. Log `envio_rechazo_forma` (forma del cuerpo del 422 sin datos) y lector del 422 ampliado (`errors`, `errores`, `data`, `lista`, `listaErrores`, anidado un nivel, objeto plano; varios nombres de código y mensaje) (D-33) | backend | sonnet | T22 (primer intento) | ✓ | — | [x] |
 | T22c | Piloto: PATCH 422 `application/json` de 118 bytes con `json: false`. Decodificación tolerante de los cuerpos JSON de la escritura (422, ticket del POST, consulta de ticket): sin BOM, UTF-8 estricto, `charset` declarado o windows-1252 (D-34) | backend | sonnet | T22b | ✓ | — | [x] |
 | T22d | Piloto/producción: interruptor «Envío a SUNAT» por estudio en `/admin` (super-admin) con confirmación, CSRF y errores; `GET /plataforma/estudios` suma `escrituraSire` (migración 0111); `piloto.md` 3.3 y 3.9 usan la pantalla (D-35) | frontend | sonnet | T22c | ✓ | — | [x] |
-| T23 | Revisión final contra la spec | arquitecto | opus | T22 | — | — | [ ] |
+| T23 | Revisión final contra la spec | arquitecto | opus | T22 | — | — | [x] |
 | T24 | Cierre: `tasks.md`, `spec.md`, commit (el orquestador actualiza `ESTADO.md`) | devops | haiku | T23 | — | — | [ ] |
 
 Paralelismo: oleada 1 = T1 ∥ T2 ∥ T3; oleada 2 = T4 ∥ T5 ∥ T6 y T7 ∥ T8 ∥ T9; T9b después de la oleada 2; oleada 3 = T10 ∥ T11 ∥ T12. Rondas y correcciones en serie; T19 ∥ rondas. Si una ronda no deja fallos, sus dos tareas siguientes se marcan `[x]` «sin hallazgos».
