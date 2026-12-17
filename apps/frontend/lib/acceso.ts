@@ -69,6 +69,8 @@ export const MENSAJES = {
   escalada: "No puedes otorgar permisos ni un alcance que tú no tienes.",
   rolPropio: "No puedes modificar el rol que tienes asignado.",
   clienteEnEliminacion: "El cliente está en proceso de eliminación.",
+  // Spec 032 (D-24): archivar con un envío a SUNAT pendiente, subiendo o en proceso.
+  envioEnCurso: "El cliente tiene un envío a SUNAT en curso: espera a que termine o cancela su trabajo en cola.",
 } as const;
 
 const POR_CODIGO_409: Record<string, string> = {
@@ -79,6 +81,7 @@ const POR_CODIGO_409: Record<string, string> = {
   miembro_no_asignable: MENSAJES.miembroNoAsignable,
   cliente_archivado: MENSAJES.clienteArchivado,
   cliente_en_eliminacion: MENSAJES.clienteEnEliminacion,
+  envio_en_curso: MENSAJES.envioEnCurso,
 };
 
 /** Mensaje genérico para un error del backend; nunca muestra el `codigo` ni detalles internos. */

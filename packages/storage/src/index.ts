@@ -20,6 +20,7 @@ export {
   rutaArchivo,
   rutaBuzon,
   rutaImportacion,
+  rutaReporteEnvio,
   rutaXml,
   validarRuta,
 } from "./ruta.js";

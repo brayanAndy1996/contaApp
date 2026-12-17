@@ -68,6 +68,7 @@ const SONDAS: Partial<Record<Permiso, Sonda>> = {
   "credenciales.editar": { pedir: () => ({ metodo: "PUT", ruta: `/clientes/${cliente}/credenciales/sol`, cuerpo: {} }) },
   "sire.descargar": { pedir: () => ({ metodo: "POST", ruta: `/clientes/${cliente}/periodos/${periodoMalo}/compras/descargar`, cuerpo: {} }) },
   "sire.clasificar": { pedir: () => ({ metodo: "POST", ruta: `/clientes/${cliente}/periodos/${periodoMalo}/compras/deshacer`, cuerpo: {} }) },
+  "sire.enviar": { pedir: () => ({ metodo: "POST", ruta: `/clientes/${cliente}/periodos/${periodoMalo}/compras/envios/preparar`, cuerpo: {} }) },
   "buzon.ver": { pedir: () => ({ metodo: "GET", ruta: "/buzon/mensajes" }) },
   "buzon.marcar_leido": { pedir: () => ({ metodo: "POST", ruta: `/clientes/${cliente}/buzon/mensajes/${uuidInexistente()}/abrir`, cuerpo: {} }) },
   "buzon.atender": { pedir: () => ({ metodo: "POST", ruta: "/buzon/atencion", cuerpo: {} }) },

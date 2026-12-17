@@ -94,3 +94,38 @@ export function armarUrl(origen: string, ruta: string, parametros?: Readonly<Rec
   if (parametros === undefined) return `${origen}${ruta}`;
   return `${origen}${ruta}?${new URLSearchParams(parametros).toString()}`;
 }
+
+// ── Spec 032 · escritura (P-2, P-3, P-7; se confirman en el piloto T22) ──────────────────────────────────────
+
+/** Creación TUS de la subida que reemplaza la propuesta (RCE y RVIE comparten la ruta). */
+export const RUTA_UPLOAD_PROPUESTA = `${BASE_LIBROS}/rvierce/receptorpropuesta/web/propuesta/upload`;
+
+/** SUPUESTO (T22): aceptar la propuesta del periodo; `/rce/` compras, `/rvie/` ventas. */
+export function rutaAceptarPropuesta(libro: LibroSire, periodo: string): string {
+  return libro === "compras"
+    ? `${BASE_LIBROS}/rce/propuesta/web/propuesta/${periodo}/aceptapropuesta`
+    : `${BASE_LIBROS}/rvie/propuesta/web/propuesta/${periodo}/aceptapropuesta`;
+}
+
+/** SUPUESTO (T22): registrar el preliminar del periodo; `/rce/` compras, `/rvie/` ventas. */
+export function rutaRegistrarPreliminar(libro: LibroSire, periodo: string): string {
+  return libro === "compras"
+    ? `${BASE_LIBROS}/rce/preliminar/web/registroslibros/${periodo}/registrapreliminar`
+    : `${BASE_LIBROS}/rvie/preliminar/web/registroslibros/${periodo}/registrapreliminar`;
+}
+
+/** `codProceso` de los metadatos TUS (P-2): compras 61, ventas 3. */
+export const COD_PROCESO_UPLOAD: Readonly<Record<LibroSire, string>> = { compras: "61", ventas: "3" };
+
+/** Libro dentro del nombre oficial (043): RCE 080400, RVIE 140400. */
+export const LIBRO_EN_NOMBRE: Readonly<Record<LibroSire, string>> = { compras: "080400", ventas: "140400" };
+
+/** SUPUESTO (T22): `cod` del 422 «debe completar no domiciliados» al registrar el preliminar (CA-9). */
+export const COD_NO_DOMICILIADOS: readonly string[] = ["1136"];
+
+/** Ticket de SUNAT: va solo como parámetro de query. */
+export const GRAMATICA_TICKET = /^[A-Za-z0-9_-]{1,64}$/;
+/** Nombre de archivo plano (reporte o importación): sin rutas, controles ni espacios; «..» se rechaza aparte. */
+export const GRAMATICA_NOMBRE_PLANO = /^[A-Za-z0-9._-]{1,200}$/;
+
+export const TIMEOUT_SUBIDA_MS = 120_000;

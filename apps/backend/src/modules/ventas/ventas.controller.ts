@@ -227,7 +227,7 @@ export class VentasController {
   /**
    * 200 `{ estado: "abierto", por, en }`. El guard exige `sire.clasificar` y el servicio `sire.aprobar_generar` (403
    * `permiso_denegado`): así, quien no está asignado al cliente recibe el 404 de `ClienteScopeGuard` antes de enterarse de qué
-   * permiso falta. `estadoVisto` es el estado que vio quien reabre (`revisado` o `generado`); otro valor es 400.
+   * permiso falta. `estadoVisto` es el estado que vio quien reabre (`revisado`, `generado` o `enviado`; este último con `confirmarEnviado: true`, U-3); otro valor es 400.
    */
   @Permiso("sire.clasificar")
   @Post("estado/reabrir")
@@ -241,7 +241,7 @@ export class VentasController {
   ): Promise<EstadoPeriodoRespuesta> {
     const v = reabrirPeriodoSchema.safeParse(cuerpo);
     if (!v.success) throw new AccesoError("solicitud_invalida");
-    return this.estado.reabrir(sesion, ...accesoDe(req), clienteId, periodo, v.data.estadoVisto);
+    return this.estado.reabrir(sesion, ...accesoDe(req), clienteId, periodo, v.data.estadoVisto, v.data.confirmarEnviado);
   }
 
   /** 200 `VentaDto` con su `exclusion` (D12, P-8): solo una venta del SIRE con error de su fila; el motivo es de 1 a 200 caracteres. */

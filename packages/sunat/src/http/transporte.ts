@@ -23,7 +23,7 @@ export type ContextoHttp = "token" | "api" | "descarga" | "solicitud-registro";
 
 export interface PeticionTransporte {
   url: string;
-  metodo: "GET" | "POST";
+  metodo: "GET" | "POST" | "HEAD";
   cabeceras?: Record<string, string>;
   cuerpo?: string;
   contexto: ContextoHttp;

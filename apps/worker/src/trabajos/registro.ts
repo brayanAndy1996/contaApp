@@ -3,6 +3,8 @@
 // Todo evento que menciona un trabajo lleva los tres campos `tenant_id`, `job_id` y `tipo`.
 
 export type ValorLog = string | number | boolean | null;
+/** Lista de códigos o nombres (T22b: claves y códigos de la forma de un 422), nunca valores con datos. */
+export type ListaLog = readonly string[];
 
 export interface EventoLog {
   evento: string;
@@ -10,7 +12,7 @@ export interface EventoLog {
   job_id?: string;
   tipo?: string;
   codigo?: string;
-  [campo: string]: ValorLog | undefined;
+  [campo: string]: ValorLog | ListaLog | undefined;
 }
 
 export interface LoggerTrabajos {

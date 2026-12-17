@@ -44,6 +44,7 @@ import {
   type PayloadTrabajo,
   type Reloj,
 } from "@contapp/queue";
+import { ErrorEnvioIncierto } from "@contapp/sunat";
 import { clasificarFallo } from "./clasificar-fallo.js";
 import { randomUUID } from "node:crypto";
 import {
@@ -98,6 +99,17 @@ const CONFIG_MINIMA: Pick<
   ConfigCola,
   "reintentos" | "backoffBaseMs" | "esperaRucMs"
 > = { reintentos: 0, backoffBaseMs: 5_000, esperaRucMs: 0 };
+
+/**
+ * El procesador pide terminar en `error {error_interno}` sin reintento (032, D-26: p. ej. no se pudo encolar la siguiente consulta
+ * del ticket; un trigger de la BD deja el envío con una salida para el usuario). Mensaje fijo.
+ */
+export class ErrorFinalInterno extends Error {
+  constructor() {
+    super("El trabajo no pudo completarse");
+    this.name = "ErrorFinalInterno";
+  }
+}
 
 /** Lo que devolvió el procesador: su resultado o solo la clase del error (el error se descarta, CA-16). */
 type Salida =
@@ -386,6 +398,11 @@ export class Ejecutor {
       });
       return { hacia: "completado", resultado };
     } catch (e) {
+      // 032 (R-3, D-20): la escritura ante SUNAT pudo salir; como máximo una vez, así que nunca se reintenta (el envío ya quedó
+      // `incierto` y se resuelve con «Verificar»). Es transitorio para `clasificarFallo`, pero aquí es final.
+      if (e instanceof ErrorEnvioIncierto)
+        return { hacia: "error", motivo: "sunat_no_responde" };
+      if (e instanceof ErrorFinalInterno) return { hacia: "error", motivo: "error_interno" };
       // Solo la clase del error cuenta; el error (y su mensaje, causa o propiedades) se descarta aquí (CA-16).
       return { hacia: "fallo", clase: clasificarFallo(e) };
     }

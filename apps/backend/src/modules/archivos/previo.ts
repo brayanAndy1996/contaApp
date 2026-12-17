@@ -305,14 +305,14 @@ async function prepararVentas(tx: Tx, e: EntradaPrevio, cabecera: CabeceraTxt, p
 export async function calcularPrevio(
   tx: Tx,
   e: EntradaPrevio,
-  antes?: (c: ContextoPrevio) => void,
+  antes?: (c: ContextoPrevio) => void | Promise<void>,
 ): Promise<PrevioCalculado> {
   await exigirCliente(tx, e.clienteId, e.alcance, false);
   const cliente = exigir(await leerClienteDto(tx, e.clienteId));
   const periodoEstado =
     e.libro === "compras" ? await leerEstadoPeriodo(tx, e.clienteId, e.periodo) : await leerEstadoPeriodoVentas(tx, e.clienteId, e.periodo);
   const estado = await respuestaEstado(tx, periodoEstado);
-  antes?.({ archivado: cliente.archivado, estado });
+  await antes?.({ archivado: cliente.archivado, estado });
 
   // Spec 043: la razón social del cliente es la del declarante (campo 2 de los formatos oficiales); la misma cabecera que arma el
   // worker, así la huella coincide y el formato oficial prevalida.

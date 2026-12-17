@@ -22,16 +22,22 @@ import {
 import {
   HttpSireApiClient,
   HttpSireAuth,
+  HttpSireEscritura,
   MockConsultaRuc,
   MockSireApiClient,
   MockSireAuth,
+  MockSireEscritura,
   MockSolAuth,
   MockSolEmitidos,
   MockSolPortal,
   MockXmlProvider,
   type ConsultaRuc,
+  type FormaEscrituraSire,
+  type FormaExitoSire,
+  type FormaRechazoSire,
   type SireApiClient,
   type SireAuth,
+  type SireEscritura,
   type CredencialSol,
   type SolAuth,
   type SolEmitidos,
@@ -48,6 +54,7 @@ import {
   SolPortalNoDisponible,
 } from "@contapp/sunat-sol";
 import { AlmacenTicketsRedis } from "../trabajos/token-sire/almacen-tickets-redis.js";
+import { loggerConsola, registrar, type EventoLog, type LoggerTrabajos } from "../trabajos/registro.js";
 
 type Entorno = Record<string, string | undefined>;
 
@@ -91,6 +98,8 @@ export const XML_PROVIDER = "XML_PROVIDER";
 /** 028: puerto `Correo` (`CORREO_PROVIDER`) y origen de los enlaces de los correos (`APP_ORIGIN`). */
 export const CORREO = "CORREO";
 export const APP_ORIGIN = "APP_ORIGIN";
+/** 032: puerto `SireEscritura` (`SIRE_ESCRITURA=off|mock|http`); con `off` el valor inyectado es `undefined` (R-4). */
+export const SIRE_ESCRITURA = "SIRE_ESCRITURA";
 /** Token del conjunto ya creado (y validado) de los 6 puertos. */
 export const ADAPTADORES = "ADAPTADORES";
 
@@ -101,6 +110,8 @@ export interface Adaptadores {
   solPortal: SolPortal;
   consultaRuc: ConsultaRuc;
   xmlProvider: XmlProvider;
+  /** 032: `undefined` con `SIRE_ESCRITURA=off` (por defecto): el worker no tiene con qué escribir ante SUNAT. */
+  sireEscritura?: SireEscritura;
   /** 045: pool de navegador del proceso (el `PoolNavegador`); solo existe con `SOL_PORTAL=playwright`. Lo cierra `iniciarTrabajos.detener`. */
   pool?: { cerrar(): Promise<void> };
 }
@@ -181,6 +192,105 @@ function soloMock(env: Entorno, variable: VariableAdaptador): void {
 /** `SIRE_CLIENT=mock` (por defecto, 001 CA-8) o `http` (041: `HttpSireAuth`, host de seguridad fijo de SUNAT). */
 export function sireAuthDesdeEntorno(env: Entorno): SireAuth {
   return modoSire(env) === "http" ? new HttpSireAuth() : new MockSireAuth();
+}
+
+/** Opciones de `sireEscrituraDesdeEntorno`: el logger de la forma (por defecto, JSON en consola) y un `fetch` (solo pruebas). */
+export interface OpcionesSireEscritura {
+  logger?: LoggerTrabajos;
+  fetch?: typeof fetch;
+}
+
+/**
+ * T21b (D-32): UNA línea `envio_forma_http` por escritura HTTP, para confirmar P-4 y CA-9 en el piloto: la operación, el código
+ * HTTP de cada paso (`http_creacion`, `http_parche`, `http_aceptar`, `http_preliminar`; `null` = sin respuesta) y `ticket_origen`
+ * (`cuerpo` | `cabecera` | `ninguno`). La forma solo trae enumerados y números: nunca token, cuerpo, URL, RUC, ticket ni archivo.
+ */
+export function eventoFormaEscritura(f: FormaEscrituraSire): EventoLog {
+  const e: EventoLog = { evento: "envio_forma_http", operacion: f.operacion };
+  for (const p of f.pasos) e[`http_${p.paso}`] = typeof p.http === "number" && Number.isInteger(p.http) ? p.http : null;
+  e["ticket_origen"] = f.ticket;
+  return e;
+}
+
+/**
+ * T22b (D-33): UNA línea `envio_rechazo_forma` por cada 422 de una escritura HTTP, después de su `envio_forma_http`, para ver en el
+ * piloto qué forma trae el cuerpo: `operacion`, `fase`, `content_type` (sin parámetros), `bytes`, `json`, `claves`, `claves_item` y
+ * `codigos`. `FormaRechazoSire` ya viene sin valores (nombres de clave seguros o `?`, códigos ≤ 10 alfanuméricos): nunca mensajes,
+ * textos, URL, token, RUC ni archivo.
+ */
+export function eventoRechazoForma(f: FormaRechazoSire): EventoLog {
+  return {
+    evento: "envio_rechazo_forma",
+    operacion: f.operacion,
+    fase: f.fase,
+    content_type: f.contentType,
+    bytes: f.bytes,
+    json: f.json,
+    claves: [...f.claves],
+    claves_item: [...f.clavesItem],
+    codigos: [...f.codigos],
+  };
+}
+
+/**
+ * T23 (H-T23-1, D-36): UNA línea `envio_exito_forma` por cada 2xx de escritura HTTP que trae el ticket (el `PATCH` de reemplazar, el
+ * `POST` de aceptar o de registrar el preliminar), después de su `envio_forma_http`, para ver en el piloto dónde viene el ticket:
+ * `operacion`, `fase`, `content_type` (sin parámetros), `bytes`, `json`, `claves` (primer nivel, máx 20) y `cabeceras` (solo
+ * NOMBRES, máx 30). `FormaExitoSire` ya viene sin valores: nunca ticket, token, RUC ni archivo.
+ */
+export function eventoExitoForma(f: FormaExitoSire): EventoLog {
+  return {
+    evento: "envio_exito_forma",
+    operacion: f.operacion,
+    fase: f.fase,
+    content_type: f.contentType,
+    bytes: f.bytes,
+    json: f.json,
+    claves: [...f.claves],
+    cabeceras: [...f.cabeceras],
+  };
+}
+
+/**
+ * Escritura ante SUNAT (032, P-6/R-4): variable propia `SIRE_ESCRITURA`, independiente de `SIRE_CLIENT`. Ausente u `off` →
+ * `undefined` (no se construye el adaptador); `mock` → `MockSireEscritura`; `http` → `HttpSireEscritura` (URL fijas de SUNAT),
+ * que deja en `logger` la forma de cada escritura (T21b). Otro valor falla nombrando la variable, nunca el valor.
+ */
+export function sireEscrituraDesdeEntorno(env: Entorno, o: OpcionesSireEscritura = {}): SireEscritura | undefined {
+  const valor = env.SIRE_ESCRITURA ?? "off";
+  if (valor === "off") return undefined;
+  if (valor === "mock") return new MockSireEscritura();
+  if (valor === "http") {
+    const logger = o.logger ?? loggerConsola;
+    return new HttpSireEscritura({
+      observarForma: (f) => registrar(logger, "info", eventoFormaEscritura(f)),
+      observarRechazo: (f) => registrar(logger, "info", eventoRechazoForma(f)),
+      observarExito: (f) => registrar(logger, "info", eventoExitoForma(f)),
+      ...(o.fetch === undefined ? {} : { fetch: o.fetch }),
+    });
+  }
+  throw new ConfiguracionAdaptadoresError("SIRE_ESCRITURA no soportado", "SIRE_ESCRITURA");
+}
+
+/**
+ * T21b (D-32): `SIRE_ESCRITURA=http` exige `SIRE_CLIENT=http`. El token del envío lo pide el mismo `SireAuth` de la lectura: con
+ * `mock` el worker mandaría a SUNAT un token falso y el envío quedaría incierto. Nombra las dos variables, nunca sus valores.
+ */
+function verificarEscrituraConLectura(env: Entorno): void {
+  if (env.SIRE_ESCRITURA === "http" && modoSire(env) !== "http")
+    throw new ConfiguracionAdaptadoresError(
+      "SIRE_ESCRITURA real requiere SIRE_CLIENT real (el token del envío lo pide la lectura del SIRE)",
+      "SIRE_ESCRITURA",
+    );
+}
+
+/** `SIRE_ESCRITURA=mock` nunca arranca en producción (032 CA-13), ni con `PERMITIR_ADAPTADORES_MOCK=1`. */
+function verificarEscrituraProduccion(env: Entorno): void {
+  if (env.NODE_ENV === "production" && env.SIRE_ESCRITURA === "mock")
+    throw new ConfiguracionAdaptadoresError(
+      "SIRE_ESCRITURA=mock no se admite con NODE_ENV=production",
+      "SIRE_ESCRITURA",
+    );
 }
 
 /** Solo existe el adaptador `mock` (RUC_CLIENT=mock, 007b). */
@@ -429,6 +539,7 @@ export function verificarGuardaProduccion(
   logger: LoggerAdaptadores,
 ): void {
   if (env.NODE_ENV !== "production") return;
+  verificarEscrituraProduccion(env);
   const enMock = variablesEnMock(env);
   if (enMock.length === 0) return;
   if (env.PERMITIR_ADAPTADORES_MOCK === "1") {
@@ -443,7 +554,10 @@ export function verificarGuardaProduccion(
   );
 }
 
-/** Crea los 6 puertos del entorno. Primero valida cada variable y luego aplica la guarda de producción. */
+/**
+ * Crea los 6 puertos del entorno. Primero valida cada variable, luego la combinación `SIRE_ESCRITURA`/`SIRE_CLIENT` (T21b) y al
+ * final la guarda de producción.
+ */
 export function crearAdaptadores(
   env: Entorno,
   logger: LoggerAdaptadores = new Logger("Adaptadores"),
@@ -459,6 +573,9 @@ export function crearAdaptadores(
     xmlProvider: xmlProviderDesdeEntorno(env),
     ...(pool === undefined ? {} : { pool }),
   };
+  const sireEscritura = sireEscrituraDesdeEntorno(env);
+  verificarEscrituraConLectura(env);
+  if (sireEscritura !== undefined) adaptadores.sireEscritura = sireEscritura;
   verificarGuardaProduccion(env, logger);
   return adaptadores;
 }
@@ -518,6 +635,11 @@ export const REDIS_ADAPTADORES = "REDIS_ADAPTADORES";
       useFactory: (a: Adaptadores) => a.xmlProvider,
       inject: [ADAPTADORES],
     },
+    {
+      provide: SIRE_ESCRITURA,
+      useFactory: (a: Adaptadores) => a.sireEscritura,
+      inject: [ADAPTADORES],
+    },
     { provide: CORREO, useFactory: () => correoDesdeEntorno(process.env) },
     { provide: APP_ORIGIN, useFactory: () => appOriginDesdeEntorno(process.env) },
   ],
@@ -529,6 +651,7 @@ export const REDIS_ADAPTADORES = "REDIS_ADAPTADORES";
     SOL_PORTAL,
     CONSULTA_RUC,
     XML_PROVIDER,
+    SIRE_ESCRITURA,
     CORREO,
     APP_ORIGIN,
   ],

@@ -93,6 +93,18 @@ export const ACCIONES_AUDITORIA = [
   // Spec 044: «Importar propuesta» de compras. La registra el backend al confirmar con `compras_importacion_auditar`
   // (`datos = {periodo, trabajoId}`; nunca montos, RUC de proveedores ni contenido del archivo).
   "compras.propuesta_importada",
+  // Spec 032: envío a SUNAT y seguimiento del ticket. Las registran las funciones acotadas `envio_sire_{preparar,confirmar,transicionar}`
+  // en la misma transacción (D-1); `datos` sin RUC, SHA-256 completo, token ni texto de SUNAT. `plataforma.escritura_cambiada`
+  // (`auth.estudio_escritura_sire_fijar`, `datos = {habilitada}`) la registra el super-admin al encender o apagar la escritura de un estudio.
+  "envio.preparado",
+  "envio.confirmado",
+  "envio.ticket_recibido",
+  "envio.finalizado",
+  "envio.incierto",
+  "envio.verificado",
+  "envio.propuesta_aceptada",
+  "envio.preliminar_registrado",
+  "plataforma.escritura_cambiada",
 ] as const;
 
 export type AccionAuditoria = (typeof ACCIONES_AUDITORIA)[number];

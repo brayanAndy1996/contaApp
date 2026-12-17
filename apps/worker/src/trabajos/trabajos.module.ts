@@ -97,6 +97,8 @@ export class TrabajosService
       solPortal: adaptadores.solPortal,
       ...(adaptadores.pool === undefined ? {} : { pool: adaptadores.pool }),
       xmlProvider: adaptadores.xmlProvider,
+      // 032: `undefined` con SIRE_ESCRITURA=off (por defecto).
+      sireEscritura: adaptadores.sireEscritura,
       correo: this.correo ?? correoDesdeEntorno(env),
       appOrigin: this.appOrigin ?? appOriginDesdeEntorno(env),
       storage: crearStorage(env, new Logger("Storage")),

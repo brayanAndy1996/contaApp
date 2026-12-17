@@ -165,20 +165,20 @@ describe("AuthRepo de 006: plataforma", () => {
       {
         id: T, nombre: "Con plan", plan_codigo: "estudio", plan_nombre: "Estudio", estado: "activa",
         rucs_usados: 3, max_rucs: 10, max_rucs_extra: 2, rucs_extra_contratados: 1, usuarios_activos: 2,
-        max_usuarios: 5, ultimo_uso: USO, prueba_vence_en: null,
+        max_usuarios: 5, ultimo_uso: USO, prueba_vence_en: null, escritura_sire: true,
       },
       { id: P, nombre: "Sin plan", plan_codigo: null, plan_nombre: null, estado: null, rucs_usados: 0, usuarios_activos: 1 },
       { id: P, nombre: "Sin estado", plan_codigo: undefined, plan_nombre: undefined },
     ]);
     const SIN_SUS = {
       rucsUsados: 0, maxRucs: null, maxRucsExtra: null, rucsExtraContratados: null, usuariosActivos: 0,
-      maxUsuarios: null, ultimoUso: null, pruebaVenceEn: null,
+      maxUsuarios: null, ultimoUso: null, pruebaVenceEn: null, escrituraSire: false,
     };
     expect(await repo.estudiosListar(SESION)).toEqual([
       {
         id: T, nombre: "Con plan", plan: { codigo: "estudio", nombre: "Estudio" }, estado: "activa",
         rucsUsados: 3, maxRucs: 10, maxRucsExtra: 2, rucsExtraContratados: 1, usuariosActivos: 2,
-        maxUsuarios: 5, ultimoUso: USO, pruebaVenceEn: null,
+        maxUsuarios: 5, ultimoUso: USO, pruebaVenceEn: null, escrituraSire: true,
       },
       { id: P, nombre: "Sin plan", plan: null, estado: null, ...SIN_SUS, usuariosActivos: 1 },
       { id: P, nombre: "Sin estado", plan: null, estado: null, ...SIN_SUS },

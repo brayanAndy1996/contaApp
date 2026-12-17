@@ -39,6 +39,8 @@ export interface EstudioPlataformaDto {
   usuarios: { activos: number; maximo: number | null };
   ultimoUso: string | null;
   pruebaVenceEn: string | null;
+  /** 032 (D-35): bandera de escritura SIRE del estudio (interruptor «Envío a SUNAT»). Solo el estado; nada más del estudio. */
+  escrituraSire: boolean;
 }
 
 /** Plan sin identificador: lo que el super-admin envía al crear o reemplazar (activo ya resuelto). */

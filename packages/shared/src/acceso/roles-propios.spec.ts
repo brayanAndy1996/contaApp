@@ -325,7 +325,7 @@ describe("puedeGestionar por conjuntos: roles propios", () => {
     expect(puedeGestionar(actGlob, objGlob, objGlob)).toBe(true);
   });
 
-  it("un propio con los 23 permisos y alcance global gestiona al Administrador pero nunca a un Dueño (U7)", () => {
+  it("un propio con los 24 permisos y alcance global gestiona al Administrador pero nunca a un Dueño (U7)", () => {
     const casiDueno = propio(PERMISOS_ASIGNABLES, "global");
     expect(puedeGestionar(casiDueno, sis("admin"), sis("admin"))).toBe(true);
     expect(puedeGestionar(casiDueno, sis("dueno"), null)).toBe(false);
@@ -446,7 +446,7 @@ describe("puedeGestionarRol (U2, U4, CA-5)", () => {
     expect(puedeGestionarRol(sis("dueno"), p, null, false)).toBe(true);
   });
 
-  it("el Administrador (23 permisos, global) gestiona cualquier rol propio posible, nunca uno con plan.gestionar", () => {
+  it("el Administrador (24 permisos, global) gestiona cualquier rol propio posible, nunca uno con plan.gestionar", () => {
     const todos = propio(PERMISOS_ASIGNABLES, "global");
     expect(puedeGestionarRol(sis("admin"), null, todos, false)).toBe(true);
     expect(puedeGestionarRol(sis("admin"), todos, todos, false)).toBe(true);

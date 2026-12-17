@@ -190,7 +190,7 @@ describe("CHECK y UNIQUE de rol (CA-1, CA-2, D1)", () => {
 });
 
 describe("CHECK del catalogo y FK compuestas de rol_permiso (CA-2, CA-9)", () => {
-  it("los 23 permisos asignables se aceptan", async () => {
+  it("los 24 permisos asignables se aceptan", async () => {
     const x = await er.estudio();
     const r = await er.rol(x.id);
     for (const p of PERMISOS_ASIGNABLES) {
