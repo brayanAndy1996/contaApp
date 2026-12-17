@@ -1,6 +1,6 @@
 # Cierre 032 · Enviar a SUNAT y seguir el ticket
 
-Cerrada el 2026-12-15, con pendientes a confirmar en uso real. Nivel A · RF-104 · HU-27. Base: 041 (token, ticket, descarga), 012b (archivo generado), 017 (auditoría y avisos), 008 (reintentos y credenciales). Merge: pendiente; la rama `spec/032-envio-sire-ticket` está en origin, PR #25.
+Cerrada el 2026-12-15, con pendientes a confirmar en uso real. Nivel A · RF-104 · HU-27. Base: 041 (token, ticket, descarga), 012b (archivo generado), 017 (auditoría y avisos), 008 (reintentos y credenciales). Merge: PR #25, fusionado en `main` el 2026-12-17 (CI de `main` 7/7 en verde).
 
 ## Resumen
 
@@ -86,7 +86,7 @@ Ninguno de severidad media o alta. No bloquean el cierre.
 - **H-T23-1 (baja) · ticket del `PATCH`: corregido** (D-36). Ticket como número JSON, anidado un nivel, con otros nombres comunes o en cabeceras con esos nombres; ambiguo → `incierto`. Nueva línea `envio_exito_forma` con la forma del 2xx.
 - **H-T23-2 (baja) · mock en producción en el backend: corregido** (D-37). El backend no arranca con `SIRE_ESCRITURA=mock` y `NODE_ENV=production`.
 - **H-T23-3 (baja) · segundo factor en la BD: corregido** (D-38, migración 0112). `auth.estudio_escritura_sire_fijar` exige `factor = 'verificado'`, como el guard `@SoloPlataforma`.
-- **H-T23-4 (baja) · dato de prueba real.** Un identificador de contribuyente de una empresa real se usa como dato de prueba válido (convención previa de `main`); 032 suma una prueba nueva con él. Tarea aparte: sustituirlo por datos sintéticos. `packages/queue/src/catalogo-032.spec.ts:116`.
+- **H-T23-4 (baja) · dato de prueba real: corregido en la 032.** `packages/queue/src/catalogo-032.spec.ts` usa ahora un RUC sintético. El mismo RUC de empresa real sigue en pruebas anteriores de `main` (181 archivos); queda como tarea aparte, fuera de la 032.
 
 ## Riesgos
 

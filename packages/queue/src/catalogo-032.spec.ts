@@ -113,7 +113,7 @@ describe.each(TIPOS)("catálogo 032: parámetros de $tipo = { envioId } estricto
   it.each([
     ["clienteId", { clienteId: randomUUID() }],
     ["tenantId", { tenantId: randomUUID() }],
-    ["ruc", { ruc: "20100070970" }],
+    ["ruc", { ruc: "20123456789" }],
     ["periodo", { periodo: "202610" }],
     ["libro", { libro: "compras" }],
     ["operacion", { operacion: "reemplazar" }],
