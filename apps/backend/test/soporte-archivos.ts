@@ -25,7 +25,7 @@ import type { StoragePrueba } from "./soporte-xml.js";
 export { archivosBajo, prepararStorage, trabajosDeTipo, type StoragePrueba } from "./soporte-xml.js";
 
 export type Libro = "compras" | "ventas";
-export type EstadoPeriodoBd = "abierto" | "revisado" | "generado";
+export type EstadoPeriodoBd = "abierto" | "revisado" | "generado" | "enviado";
 
 /** Ruta base de las rutas de archivos de un libro. */
 export const rutaArchivos = (clienteId: string, periodo: string, libro: Libro): string =>

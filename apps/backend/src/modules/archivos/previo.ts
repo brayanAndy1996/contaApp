@@ -360,7 +360,8 @@ export async function calcularPrevio(
     estado,
     huella: sha256Hex(preparado.canon),
     ultimaVersion: ultima === null ? null : { version: ultima.version, generadoEn: ultima.generadoEn.toISOString() },
-    reabiertoTrasUltima: ultima !== null && estado.estado !== "generado",
+    // Spec 032: `enviado` sigue a `generado` sin reabrir; solo `abierto`/`revisado` con una versión cuentan como reapertura.
+    reabiertoTrasUltima: ultima !== null && estado.estado !== "generado" && estado.estado !== "enviado",
   };
   return { dto, archivado: cliente.archivado, formatoNoOficial };
 }

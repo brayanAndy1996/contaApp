@@ -341,7 +341,7 @@ export interface BancoCompras extends BancoVentas {
     tenantId: string,
     clienteId: string,
     periodo: string,
-    estado: "abierto" | "revisado" | "generado",
+    estado: "abierto" | "revisado" | "generado" | "enviado",
     marcadoPor?: string | null,
   ): Promise<void>;
   compras(clienteId: string, periodo?: string): Promise<CompraBd[]>;

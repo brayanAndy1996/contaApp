@@ -9,7 +9,7 @@
 //  - `motivo` (cuando `generable = false`) sigue el orden del POST: cliente_archivado, periodo_generado, formato_no_oficial,
 //    prevalidacion_fallida. `apto` es solo el resultado de la prevalidación (independiente de `generable`).
 //  - `errores[].excluible` solo es verdadero en ventas de origen SIRE no excluidas; en compras siempre falso.
-//  - `reabiertoTrasUltima` = existe una versión del libro y el periodo ya no está `generado`.
+//  - `reabiertoTrasUltima` = existe una versión del libro y el periodo ya no está `generado` ni `enviado` (spec 032).
 //  - La huella (64 hex) depende del contenido, no del estado del periodo: marcar revisado no la cambia; editar una fila, sí.
 //  - Hasta 1.000 errores (el resto cuenta en `erroresOmitidos`). Compras: `excluidas[]` vacía (la zapatilla cuenta en
 //    `resumen.excluidas`). Ventas: `impactoIgv.DG/DGNG/DNG` en null y `filasSinConvertir` con los ids de las filas USD sin convertir.
@@ -331,6 +331,21 @@ describe("D2 / D5 · generable, motivo, estado y última versión", () => {
     expect(b.body.estado.estado).toBe("abierto");
     expect(b.body.ultimaVersion.version).toBe(2);
     expect(b.body.reabiertoTrasUltima).toBe(true);
+  });
+
+  it("periodo enviado a SUNAT (spec 032): con versión y estado `enviado` no hay aviso de reapertura, en compras y en ventas", async () => {
+    const { c } = await compras({}, true);
+    await v.sembrarVentas(E.tenantId, c.id, boletas290y292(), { usuarioId: u() });
+    await A.sembrarVersion({ tenantId: E.tenantId, clienteId: c.id, usuarioId: contador.id, libro: "compras", version: 1 }, st);
+    await A.sembrarVersion({ tenantId: E.tenantId, clienteId: c.id, usuarioId: contador.id, libro: "ventas", version: 1 }, st);
+    await v.estadoPeriodo(E.tenantId, c.id, PERIODO, "enviado", contador.id);
+    await A.estadoVentas(E.tenantId, c.id, PERIODO, "enviado", contador.id);
+    const a = await previoOk(contador, c, "compras");
+    expect(a.body.estado.estado).toBe("enviado");
+    expect(a.body.reabiertoTrasUltima).toBe(false);
+    const b = await previoOk(contador, c, "ventas");
+    expect(b.body.estado.estado).toBe("enviado");
+    expect(b.body.reabiertoTrasUltima).toBe(false);
   });
 
   it("la última versión es del libro pedido: una versión de ventas no aparece en el previo de compras", async () => {
