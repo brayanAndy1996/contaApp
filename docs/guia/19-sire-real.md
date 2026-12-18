@@ -1,6 +1,6 @@
 # 19 · Conectar con el SIRE real
 
-> Anterior: [18 · Catálogo de proveedores](18-catalogo-de-proveedores.md) · Siguiente: — · Índice: [00-indice.md](00-indice.md)
+> Anterior: [18 · Catálogo de proveedores](18-catalogo-de-proveedores.md) · Siguiente: [20 · Enviar a SUNAT](20-enviar-a-sunat.md) · Índice: [00-indice.md](00-indice.md)
 
 Al terminar este módulo vas a poder decidir qué conexiones reales con SUNAT enciendes (la lectura del SIRE, la entrada a SOL y, aparte, el envío del archivo), saber qué necesitas y cómo se activa cada una, probar la conexión sin guardar ninguna clave en la base de datos, y reconocer cada error que puede salir con lo que significa.
 

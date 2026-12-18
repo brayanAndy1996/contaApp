@@ -77,8 +77,6 @@ El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
 
 **Enviar a SUNAT (opcional, solo con el envío encendido).** Con la versión generada y el periodo «Generado», quien tiene `sire.enviar` (Dueño o Administrador) ve la sección «Envío a SUNAT» en el panel «Generar archivo». Ahí pulsa «Enviar a SUNAT», revisa el resumen, escribe el periodo `202610` y pulsa «Confirmar envío». El estado avanza solo: «Pendiente de envío», «Subiendo el archivo a SUNAT…», «En proceso en SUNAT» con su ticket y, al final, «Procesado por SUNAT» o «Procesado con errores». El periodo pasa a «Enviado a SUNAT». En la campana llega el aviso del resultado. En esta prueba solo funciona con el simulador (`SIRE_ESCRITURA=mock`); el envío real está apagado de fábrica y se activa como explica el [módulo 20](20-enviar-a-sunat.md). Si no lo tienes encendido, descarga el ZIP y súbelo tú.
 
-<!-- VERIFICAR: el párrafo «Enviar a SUNAT» no se recorrió en la prueba en vivo; confirmar con SIRE_ESCRITURA=mock y la bandera del estudio de prueba encendida. -->
-
 **Para probar las versiones:**
 
 19. «Reabrir» → «Confirmar» (si ya enviaste a SUNAT, confirma además el aviso «SUNAT ya tiene esa versión…»). En «Excluidas», F001-5070 → «Acciones» → «Restaurar»: «Compra restaurada.».

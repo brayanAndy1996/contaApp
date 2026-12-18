@@ -74,6 +74,8 @@ El envío solo ocurre si **ambos** interruptores están encendidos:
 
 **Resultado esperado:** el cuadro se cierra y la sección muestra el estado del envío. Empieza en «Pendiente de envío».
 
+![Cuadro «Confirmar envío a SUNAT» con el resumen del archivo y el periodo escrito para confirmar](web/img/envio-confirmar.png)
+
 ### La doble confirmación
 
 Es la defensa contra un envío por error. Son dos pasos y los dos los verifica el servidor:
@@ -100,6 +102,8 @@ Tras confirmar, no necesitas recargar: la pantalla se actualiza sola. ContApp co
 En el piloto real, el resultado llegó unos 10 minutos después de confirmar. Puede variar. Cuando llega un resultado final, te llega un aviso a la campana ([módulo 11](11-auditoria-y-notificaciones.md)).
 
 **Resultado esperado:** «Procesado por SUNAT». El periodo pasa a «Enviado a SUNAT» y la sección dice «El periodo ya se envió a SUNAT: reábrelo si necesitas corregirlo.».
+
+![Sección «Envío a SUNAT» con el estado «Procesado por SUNAT» y su ticket, en el modo simulado](web/img/envio-procesado.png)
 
 ### Cuando sale «Procesado con errores»
 
@@ -273,15 +277,17 @@ Si SUNAT rechaza el envío, no pruebes otros valores por tu cuenta: avisa al equ
 
 Necesitas `SIRE_ESCRITURA=mock` en el `.env` y que el super-admin de tu instalación encienda «Envío a SUNAT» para el «Estudio A (seed)». Con el simulador, nada llega a SUNAT. Entra como Dueño (`ua@seed.contapp.test`).
 
-<!-- VERIFICAR: cómo queda la bandera del estudio de prueba tras `pnpm db:seed` (apagada por defecto, según la migración 0106) y con qué usuario de plataforma se enciende en local (`plataforma@seed.contapp.test`, según el piloto). Confirmar en pantalla antes de dar estos pasos por buenos. -->
+Tras `pnpm db:seed` la bandera del estudio está **apagada**. Si cambias el `.env`, reinicia el backend y el worker.
+
+<!-- VERIFICAR: encender la bandera desde `/admin` con `plataforma@seed.contapp.test` no se recorrió en pantalla. Los pasos 1 a 6 sí se probaron en vivo (diciembre de 2026) con `SIRE_ESCRITURA=mock` y la bandera encendida: el envío llegó a «Procesado por SUNAT» en menos de un minuto, con el ticket `MOCK00000001`. -->
 
 **Enviar y seguir el ticket**
 
 1. Genera el archivo de compras del cliente `20700000002`, periodo `202610`, como en el [módulo 10](10-generar-archivo.md).
 2. En «Envío a SUNAT» pulsa «Enviar a SUNAT». Debe abrir «Confirmar envío a SUNAT» con el resumen.
 3. Escribe `202610` y pulsa «Confirmar envío».
-4. Mira cómo cambia el estado sin recargar. Debe llegar a «Procesado por SUNAT» o a «Procesado con errores», según lo que simule el entorno.
-5. Abre la campana: debe haber un aviso «Envío a SUNAT de PRUEBA CONTRIBUYENTE S.A.C. (compras 10/2026): …».
+4. Mira cómo cambia el estado sin recargar. Con el simulador pasa por «En proceso en SUNAT» con «Ticket MOCK00000001» y, en menos de un minuto, llega a «Procesado por SUNAT».
+5. Abre la campana: debe haber un aviso «Envío a SUNAT de <razón social del cliente> (compras 10/2026): terminó sin errores.».
 6. Abre «Auditoría»: deben estar «Preparó un envío a SUNAT» y «Confirmó un envío a SUNAT».
 
 **Reabrir tras enviar**

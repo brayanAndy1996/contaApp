@@ -6,9 +6,14 @@ Si quieres entender **cómo está construido** por dentro (PostgreSQL, colas, ci
 
 ## Antes de empezar: lee esto
 
-> **Esta guía está al día con `main` (diciembre de 2026).** Refleja el diseño verde petróleo (spec 038) y las funciones nuevas: el archivo de reemplazo en el **formato oficial de SUNAT**, validado en el PVSIRE ([10](10-generar-archivo.md)), con los «Datos para SUNAT» de cada comprobante ([07](07-ventas.md) y [08](08-compras.md)); **importar el TXT o ZIP real del SIRE** en ventas y compras ([07](07-ventas.md) y [08](08-compras.md)); prorrata del IGV ([15](15-prorrata-igv.md)), gastos no deducibles ([16](16-gastos-no-deducibles.md)), verificación en dos pasos ([17](17-seguridad-de-tu-cuenta.md)), catálogo de proveedores ([18](18-catalogo-de-proveedores.md)), SIRE real ([19](19-sire-real.md)), roles propios ([03](03-equipo-roles-asignaciones.md)), eliminar un cliente ([05](05-clientes.md)), cruce de ventas con SOL y lupa de ventas ([07](07-ventas.md)) y consulta de auditoría y avisos por correo ([11](11-auditoria-y-notificaciones.md)).
+> **Esta guía está al día con `main` (diciembre de 2026).** Refleja el diseño verde petróleo (spec 038) y las funciones nuevas: el archivo de reemplazo en el **formato oficial de SUNAT**, validado en el PVSIRE ([10](10-generar-archivo.md)), con los «Datos para SUNAT» de cada comprobante ([07](07-ventas.md) y [08](08-compras.md)); **importar el TXT o ZIP real del SIRE** en ventas y compras ([07](07-ventas.md) y [08](08-compras.md)); prorrata del IGV ([15](15-prorrata-igv.md)), gastos no deducibles ([16](16-gastos-no-deducibles.md)), verificación en dos pasos ([17](17-seguridad-de-tu-cuenta.md)), catálogo de proveedores ([18](18-catalogo-de-proveedores.md)), SIRE real y SOL real ([19](19-sire-real.md)), **enviar el archivo a SUNAT** y seguir su ticket ([20](20-enviar-a-sunat.md)), buzón SOL real con número de documento filtrable ([14](14-buzones-sol.md)), qué hacer con una credencial ilegible ([06](06-credenciales-y-trabajos.md)), roles propios ([03](03-equipo-roles-asignaciones.md)), eliminar un cliente ([05](05-clientes.md)), cruce de ventas con SOL y lupa de ventas ([07](07-ventas.md)) y consulta de auditoría y avisos por correo ([11](11-auditoria-y-notificaciones.md)).
 
-> **ContApp ya lee del SIRE real, pero lo demás sigue simulado.** Con `SIRE_CLIENT=http` descarga de SUNAT las propuestas reales de compras y ventas y el registro presentado ([módulo 19](19-sire-real.md)); por defecto sigue la simulación. El buzón SOL, la consulta RUC, los XML de los comprobantes, los emitidos de SOL y las declaraciones del PDT 621 **siguen simulados**, y ContApp **todavía no envía** el archivo a SUNAT (spec 032, desbloqueada pero pendiente). El archivo que genera ya está en el formato oficial de SUNAT ([módulo 10](10-generar-archivo.md)).
+> **ContApp ya se conecta de verdad con SUNAT en tres puntos, todos apagados por defecto.**
+> - Lee del SIRE real con `SIRE_CLIENT=http`: propuestas de compras y ventas y registro presentado ([módulo 19](19-sire-real.md)).
+> - Entra a SOL con `SOL_PORTAL=playwright`: verifica la clave SOL y lee el buzón sin marcar mensajes como leídos ([06](06-credenciales-y-trabajos.md), [14](14-buzones-sol.md)).
+> - **Envía el archivo de reemplazo a SUNAT** y sigue su ticket ([módulo 20](20-enviar-a-sunat.md)). Para enviar hace falta encender `SIRE_ESCRITURA` y la bandera del estudio. El envío reemplaza lo que SUNAT tiene y no se puede deshacer.
+>
+> La consulta RUC, los XML de los comprobantes, los emitidos de SOL y las declaraciones del PDT 621 **siguen simulados**.
 
 > **No ingreses claves SOL ni credenciales SIRE reales en tu entorno de prueba.** En modo desarrollo las credenciales se cifran con una llave de pruebas cuya parte privada está guardada en el propio repositorio (`packages/crypto/fixtures/mock-kek/`). Quien tenga acceso al repositorio podría descifrarlas. Usa siempre los datos de prueba que trae el proyecto y una clave inventada, como `CLAVEPRUEBA1`. Las credenciales reales se podrán usar cuando existan la configuración de producción y la conexión real con SUNAT. Para usar el SIRE real sin ese riesgo, sigue el [módulo 19](19-sire-real.md), que explica cómo cambiar a una llave propia.
 
@@ -53,14 +58,15 @@ ContApp ayuda a un estudio contable a **revisar y corregir los registros de comp
 | 16 | [Gastos no deducibles](16-gastos-no-deducibles.md) | El chip «Posible gasto no deducible», sus señales y su puntaje, y cómo ajustar palabras, umbral y categorías permitidas. |
 | 17 | [Seguridad de tu cuenta](17-seguridad-de-tu-cuenta.md) | Verificación en dos pasos con app autenticadora, códigos de recuperación y sesiones abiertas. |
 | 18 | [Catálogo de proveedores](18-catalogo-de-proveedores.md) | Marcas del catálogo de ContApp, la regla R-ICB de bolsas plásticas y la consola del super-admin. |
-| 19 | [Conectar con el SIRE real](19-sire-real.md) | Activar la descarga real del SIRE, las credenciales que pide y cómo hacerlo sin exponer claves. |
+| 19 | [Conectar con el SIRE real](19-sire-real.md) | Activar la descarga real del SIRE y la entrada real a SOL, las credenciales que piden y cómo hacerlo sin exponer claves. |
+| 20 | [Enviar a SUNAT](20-enviar-a-sunat.md) | Enviar el archivo de reemplazo con doble confirmación, seguir el ticket, «Envío incierto» y «Verificar en SUNAT», reenviar, aceptar la propuesta y registrar el preliminar. |
 
 ## Orden recomendado
 
 ```text
 01 → 02 → 17 → 05 → 06 → 07 → 08 → 09 → 10 → 12 → 13
                     ↘ 03 → 04 → 18      ↘ 11    ↘ 15 → 16
-                        ↘ 14                ↘ 19
+                        ↘ 14                ↘ 19 → 20
 ```
 
 - **Para probar rápido (1 hora):** 01, 02, 17, 05, 08 y 10. Con eso levantas el sistema, creas un cliente, corriges sus compras y generas el archivo.
@@ -70,6 +76,7 @@ ContApp ayuda a un estudio contable a **revisar y corregir los registros de comp
 - **Para vigilar las notificaciones de SUNAT:** lee el 14 en cuanto guardes las claves SOL de tus clientes (módulo 06).
 - **Para el cierre tributario del mes:** el 15 (prorrata e IGV estimado) y el 16 (gastos no deducibles).
 - **Para trabajar con datos reales de SUNAT:** el 19, después del 06.
+- **Para enviar el archivo a SUNAT:** el 20, después del 10 y del 19. Hazlo primero en un piloto supervisado.
 
 ## Cómo está escrito cada módulo
 
