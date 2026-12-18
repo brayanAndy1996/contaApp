@@ -33,7 +33,7 @@ Los permisos salen de `packages/shared/src/acceso/roles.ts`. Dueño y Administra
 |---|---|
 | `clientes.ver` | Abrir la pantalla, ver, filtrar, «Historial» y «Exportar a Excel». Sin él: «No tienes permiso para ver las compras de este cliente.». |
 | `sire.descargar` | Botón «Descargar» y enlace «Importar propuesta». |
-| `sire.clasificar` | Editar celdas, «Acciones» (clasificar, aceptar sugerencias, excluir, restaurar, descartar), acciones sobre la selección, «Agregar compra», «Deshacer», «Rehacer» y «Marcar como revisado». |
+| `sire.clasificar` | Editar celdas, «Acciones» (clasificar, aceptar sugerencias, «Editar datos para SUNAT», excluir, restaurar, descartar), acciones sobre la selección, «Agregar compra», «Deshacer», «Rehacer» y «Marcar como revisado». |
 | `sire.aprobar_generar` | «Reabrir», modificar un periodo revisado y generar el archivo. |
 | `reglas.gestionar` | El aviso «¿Recordar para este proveedor en este cliente?» al clasificar ([módulo 13](13-reglas-aprendidas.md)). |
 
@@ -156,6 +156,31 @@ Las reglas que miran el XML (R-MIX exacta, R-ISC con el ISC del XML, R-GP) depen
 
 **Resultado esperado:** «Compra agregada.»; la fila aparece resaltada con la marca «Agregada». Si el comprobante ya existe (aunque esté excluido), verás «Ya existe en la propuesta» y el botón «Ubicar la compra existente», que te lleva a esa fila. No hay un botón «Duplicar»: cada compra se agrega con su propio formulario.
 
+### Completar los datos para SUNAT de una compra
+
+El archivo oficial del RCE pide datos que no son montos: la **fecha de vencimiento o de pago**, el **año de la DAM o DSI**, el **documento que modifica** (en notas de crédito y débito) y el **CAR**. ContApp los guarda al descargar o importar la propuesta, cuando SUNAT los trae, y también los puedes escribir tú. Si faltan, el previo del archivo ([módulo 10](10-generar-archivo.md)) lo avisa.
+
+1. En la fila, haz clic en «Acciones» → «Editar datos para SUNAT».
+2. Se abre «Datos para SUNAT de F001-2056» (con el comprobante de la fila). Dice: «Los pide el formato oficial de importación del SIRE según el tipo de comprobante. Si faltan, el previo del archivo lo advierte.»
+3. Completa lo que el tipo pida:
+   - «Fecha de vencimiento o pago»: tipo 14, 46 y 50 a 54.
+   - «Año de emisión de la DAM o DSI»: tipos 50 a 54, con 4 cifras (mayor que 1981 y no posterior al año del periodo).
+   - «Documento que modifica»: «Fecha del documento modificado», «Tipo del documento modificado», «Serie del documento modificado» y «Número del documento modificado», en notas de crédito y débito (07, 08, 87, 88). Se piden los cuatro o ninguno. Si el documento modificado es una DAM o DSI (tipo 50 o 52), también «Código de la dependencia aduanera (DAM)».
+   - «CAR (código de archivo de registro)»: solo se **muestra**. «Lo asigna SUNAT al descargar la propuesta: no se edita.» Si la compra no lo tiene, dice «Sin CAR».
+4. Haz clic en «Guardar». Si no cambiaste nada: «No hay cambios que guardar.»
+
+**Resultado esperado:** «Datos para SUNAT guardados.»; la fila y el resumen se recargan. Vaciar un dato lo borra de la compra («Vaciar un dato lo borra de la compra.»). Si el tipo no pide ningún dato, el diálogo dice: «Este tipo de comprobante no pide datos adicionales para SUNAT.»
+
+Quién puede: quien tiene `sire.clasificar` (Dueño, Administrador, Contador y Asistente). Con el periodo **revisado**, solo quien tiene `sire.aprobar_generar`; con el periodo **generado**, nadie hasta reabrirlo («El periodo ya está generado: reábrelo para modificarlo.»). Una compra excluida no se edita: primero se restaura. El rol Lectura no ve «Acciones».
+
+El cambio es una edición como las demás: crea una versión nueva de la fila y queda en el «Historial». Si alguien cambió la fila mientras tenías el diálogo abierto, te avisa en vez de pisar el cambio ajeno.
+
+**Al volver a descargar o importar.** ContApp completa **solo los datos que estaban vacíos** con lo que trae SUNAT: no pisa lo que ya tenías ni cambia montos. Si el mismo comprobante aparece varias veces con valores distintos para un dato, ese dato no se completa y lo pide el previo. Un dato que borraste a propósito puede volver en la siguiente descarga si SUNAT lo trae.
+
+Al «Agregar compra» a mano ves la misma sección «Datos para SUNAT» con los campos que pide el tipo.
+
+<!-- VERIFICAR: el nombre exacto del evento que deja «Editar datos para SUNAT» en el «Historial» de la fila. -->
+
 ### Descartar una compra agregada
 
 1. En una fila «Agregada», «Acciones» → «Descartar».
@@ -264,7 +289,7 @@ Los encabezados de la grilla separan las filas en «Con IGV (N)», «Sin IGV (N)
 | «Hay más de 5000 compras en el filtro: filtra más para seleccionarlas.» | La selección en bloque tiene tope de 5.000. | Filtra más. |
 | «Solo se puede pegar un valor en la celda; no se pegan varias celdas a la vez.» | Pegaste un rango copiado de Excel. | Pega celda por celda. |
 
-Otros límites: una importación admite hasta 20.000 filas; el total, la fecha, el proveedor y la moneda no se editan en la grilla. Las acciones se aplican con la versión de la fila que tienes en pantalla; si cambió, el sistema te avisa en vez de pisar el cambio ajeno.
+Otros límites: una importación admite hasta 20.000 filas; el total, la fecha, el proveedor y la moneda no se editan en la grilla (los «Datos para SUNAT» sí, con «Editar datos para SUNAT»). Las acciones se aplican con la versión de la fila que tienes en pantalla; si cambió, el sistema te avisa en vez de pisar el cambio ajeno.
 
 ## Pruébalo con los datos de prueba
 
@@ -297,6 +322,8 @@ Usa el cliente `20700000002`, su credencial SIRE guardada y el periodo `202610`.
 | Síntoma | Causa | Solución |
 |---|---|---|
 | No veo F001-1040 (San Juan). | Tiene IGV 0.00: está en la vista «Sin IGV». | Cambia la vista. |
+| No veo «Editar datos para SUNAT». | Tu rol no tiene `sire.clasificar`, la compra está excluida o el periodo está generado (o revisado sin `sire.aprobar_generar`). | Restaura la compra, reabre el periodo o pide el rol adecuado. |
+| El previo dice «Falta la fecha de vencimiento o de pago» u otro dato para SUNAT, y la compra se descargó hace tiempo. | El periodo se descargó antes del formato oficial. | Vuelve a descargar o importar la propuesta (completa los vacíos) o usa «Editar datos para SUNAT». |
 | Enter no abre la celda. | Estás en una celda que no es de monto, la fila está excluida, el periodo está bloqueado o no tienes `sire.clasificar`. | Revisa el aviso de solo lectura de arriba. |
 | Ctrl+Z no hace nada. | No hiciste ninguna operación en esta pantalla, o el foco está dentro de un campo. | Usa el botón «Deshacer» (pide confirmar) o saca el foco del campo. |
 | R-MIX me pide el monto gravado y yo esperaba 8.97 automático. | El XML aún no llegó o el XML simulado no entra en las reglas. | Escribe 8.97, o espera, recarga y vuelve a intentar. |
@@ -317,6 +344,8 @@ Usa el cliente `20700000002`, su credencial SIRE guardada y el periodo `202610`.
 3. Clasificaste 40 compras en bloque y te equivocaste de casillero. ¿Cuál es la forma más rápida de volver atrás?
 4. Un proveedor aparece como nuevo en todas sus compras del mes y quieres pasarlas todas a DG. ¿Cómo lo haces?
 5. ¿Qué diferencia hay entre excluir y descartar?
+6. El previo del archivo dice «Falta el documento que modifica la nota» en una NC de compras. ¿Dónde lo completas y qué datos pide?
+7. ¿Puedes cambiar el CAR de una compra?
 
 <details>
 <summary>Soluciones</summary>
@@ -326,6 +355,8 @@ Usa el cliente `20700000002`, su credencial SIRE guardada y el periodo `202610`.
 3. Ctrl+Z con el foco en la grilla (o «Deshacer»): una acción en bloque se deshace en un solo paso.
 4. Busca su RUC en «Buscar por RUC, razón social o serie-número», haz clic en «Seleccionar las N del filtro» y en la barra elige «Clasificar como DG».
 5. Excluir saca una compra (del SIRE o no) del archivo y de los totales, con motivo opcional, y se puede restaurar. Descartar solo vale para compras agregadas a mano: la quita del todo y no cuenta como excluida.
+6. «Acciones» → «Editar datos para SUNAT» en esa fila. En «Documento que modifica» completa fecha, tipo, serie y número del documento modificado (y el código de aduana si es una DAM o DSI) y «Guardar».
+7. No: el CAR lo asigna SUNAT al descargar la propuesta y la pantalla solo lo muestra («Sin CAR» si no lo tiene).
 
 </details>
 

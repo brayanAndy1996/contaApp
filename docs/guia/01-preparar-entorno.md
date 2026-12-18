@@ -13,7 +13,7 @@ El entorno de prueba tiene dos partes:
 - **Servicios** que corren en Docker: la base de datos (PostgreSQL 17), Redis 7 (la cola de trabajos) y Mailpit (un buzón de correo de mentira).
 - **Las tres aplicaciones** de ContApp, que corren con `pnpm`: la web (lo que ves en el navegador), el backend (las reglas y la seguridad) y el worker (las tareas en segundo plano).
 
-Lo que se conecta con SUNAT está **simulado por defecto**: nada sale a internet. Solo la descarga del SIRE puede conectarse de verdad, y únicamente si tú lo enciendes con una variable (`SIRE_CLIENT=http`, [módulo 19](19-sire-real.md)). Lo explica el [índice](00-indice.md#antes-de-empezar-lee-esto).
+Lo que se conecta con SUNAT está **simulado por defecto**: nada sale a internet. Solo la descarga del SIRE, la entrada a SOL y el envío a SUNAT pueden conectarse de verdad, y únicamente si tú lo enciendes con una variable (`SIRE_CLIENT=http`, `SOL_PORTAL=playwright`, `SIRE_ESCRITURA=http`; [módulo 19](19-sire-real.md)). Lo explica el [índice](00-indice.md#antes-de-empezar-lee-esto).
 
 ## Quién puede usarlo
 
@@ -307,7 +307,13 @@ Las que importan para empezar; el resto del `.env.example` (puertos, contraseña
 | `CORREO_PROVIDER`, `CORREO_REMITENTE`, `SMTP_URL` | `consola`, vacío, `smtp://localhost:1025` | Dónde salen los correos (ver «Ver los correos»). `smtp` exige remitente y URL. |
 | `APP_ORIGIN`, `BACKEND_URL`, `PORT` | `http://localhost:3000`, `http://localhost:4000`, `4000` | Direcciones de la web y del backend. No los cambies si usas `localhost`. |
 | `SIRE_CLIENT` | `mock` | Fuente de las descargas del SIRE: `mock` (datos de prueba) o `http` (el SIRE real de SUNAT, solo lectura). Con `http`, lee antes el [módulo 19](19-sire-real.md). |
-| `SOL_PORTAL`, `RUC_CLIENT`, `XML_PROVIDER` | `mock` | Buzón SOL, consulta RUC y XML. Solo existe `mock`: otro valor impide arrancar el worker. |
+| `SIRE_ESCRITURA` | `off` | Envío del archivo a SUNAT (spec 032). `off` (por defecto) no envía; `mock` simula, solo para desarrollo; `http` escribe en SUNAT real. Déjala en `off`. Lee antes el [módulo 19](19-sire-real.md). |
+| `SOL_PORTAL` | `mock` | Portal SOL: `mock` (simulado) o `playwright` (un navegador real en el worker: verifica la clave SOL y lee el buzón). Con `playwright`, ponla **igual en el backend y en el worker**. Lee antes el [módulo 19](19-sire-real.md). Declaraciones PDT 621 y emitidos siguen simulados. |
+| `SOL_RUCS_PERMITIDOS` | comentada | Obligatoria en desarrollo con `SOL_PORTAL=playwright`: los RUC (11 dígitos, separados por comas) con los que el worker puede entrar a SOL. Con cualquier otro RUC no abre el navegador. |
+| `SOL_NAVEGADOR`, `SOL_NAVEGADOR_CANAL` | comentadas | Con `playwright`: `con_ventana` (por omisión) o `sin_ventana`, porque SOL corta el navegador sin ventana; y, opcional, `msedge` o `chrome` en vez del Chromium de Playwright. En Linux, la ventana exige pantalla (`DISPLAY`, por ejemplo con Xvfb). |
+| `SOL_PUERTA_BUZON` | comentada | La «puerta de producción» del buzón real: fecha `AAAA-MM-DD` del acta de la prueba autorizada. **No la fijes** sin esa acta; sin ella, en producción el buzón real no revisa ([módulo 14](14-buzones-sol.md)). |
+| `WORKER_COLAS` | comentada | Qué colas consume este worker (`sire`, `sol`, `xml`, `archivos`, `programados`, `notificaciones`). Ausente = todas. El navegador solo se abre si consume `sol` y `SOL_PORTAL=playwright`. Un nombre desconocido impide arrancar. |
+| `RUC_CLIENT`, `XML_PROVIDER` | `mock` | Consulta RUC y XML. Solo existe `mock`: otro valor impide arrancar el worker. |
 | `KEY_PROVIDER`, `KEK_ID`, `KEK_PUBLIC_KEY_PATH`, `KEK_PRIVATE_KEY_PATH` | `mock`, `mock`, `./secrets/…` | Llave que protege las credenciales. Con `mock`, la llave privada está en el repositorio: **solo claves inventadas**. Para claves reales, `local` ([módulo 19](19-sire-real.md)). |
 | `XML_SIMULADO_EN_REGLAS` | `1` | Hace que el XML simulado cuente en las reglas R-MIX y R-ISC (para ver los casos de prueba). |
 | `PERMITIR_ADAPTADORES_MOCK` | comentada | Solo importa con `NODE_ENV=production`: sin ella, el worker no arranca si algún adaptador sigue en `mock`. |
@@ -338,7 +344,8 @@ Ningún RUC ni número de comprobante de los fixtures termina en 7, 8 ni 9. Esas
 | `EADDRINUSE: address already in use :::4000` | El frontend heredó `PORT=4000` del `.env` y ocupó el puerto del backend. | Arranca el frontend en una terminal sin el `.env` cargado (terminal 2). |
 | `Entorno inválido: CORREO_REMITENTE` o `Entorno inválido: SMTP_URL` | Pusiste `CORREO_PROVIDER=smtp` sin remitente o sin URL. | Completa las dos líneas, o vuelve a `consola`. |
 | `Entorno inválido: TOTP_CLAVE` (al arrancar el backend) | Falta la línea `TOTP_CLAVE` en tu `.env` o no tiene el formato `<versión>:<base64 de 32 bytes>`. | Copia la línea de `.env.example`, o genera una con `echo "1:$(openssl rand -base64 32)"`. |
-| El worker no arranca y el error nombra `SIRE_CLIENT` (o `SOL_PORTAL`, `RUC_CLIENT`, `XML_PROVIDER`) | Esa variable tiene un valor que no existe. `SIRE_CLIENT` admite `mock` y `http`; las otras tres, solo `mock`. | Corrige el valor y reinicia. |
+| El worker no arranca y el error nombra `SIRE_CLIENT`, `SOL_PORTAL`, `RUC_CLIENT` o `XML_PROVIDER` | Esa variable tiene un valor que no existe. `SIRE_CLIENT` admite `mock` y `http`; `SOL_PORTAL`, `mock` y `playwright`; `RUC_CLIENT` y `XML_PROVIDER`, solo `mock`. | Corrige el valor y reinicia. |
+| El worker no arranca y el error nombra `SOL_RUCS_PERMITIDOS`, `WORKER_COLAS` o `DISPLAY` | Con `SOL_PORTAL=playwright` en desarrollo falta `SOL_RUCS_PERMITIDOS` o tiene un RUC mal escrito; `WORKER_COLAS` lleva un nombre de cola desconocido; o en Linux falta pantalla (`DISPLAY`) para el navegador con ventana. | Corrige la variable. Si no necesitas SOL real, vuelve a `SOL_PORTAL=mock`. |
 | `contraseña inválida: debe tener entre 12 y 128 caracteres` / `…es una contraseña demasiado común` | `db:plataforma-alta` aplica la misma política que la pantalla. | Elige otra contraseña. |
 
 Otras reglas que conviene saber:

@@ -41,6 +41,7 @@ Esta es la matriz exacta del sistema. «Sí» indica que el rol tiene el permiso
 | `sire.descargar` | Descargar o importar las propuestas SIRE | Sí | Sí | Sí | Sí | — |
 | `sire.clasificar` | Corregir, clasificar y excluir filas; necesario para ser responsable de un cliente | Sí | Sí | Sí | Sí | — |
 | `sire.aprobar_generar` | Generar el archivo SIRE, reabrir un periodo y cambiar un periodo ya revisado | Sí | Sí | Sí | — | — |
+| `sire.enviar` | «Enviar a SUNAT», «Verificar en SUNAT», «Reenviar a SUNAT», «Aceptar propuesta en SUNAT» y «Registrar preliminar en SUNAT» ([módulo 20](20-enviar-a-sunat.md)). Se puede dar a un rol propio; exige `clientes.ver`. Además, el envío debe estar encendido para el estudio | Sí | Sí | — | — | — |
 | `usuarios.ver` | Ver la pantalla «Usuarios» | Sí | Sí | — | — | — |
 | `usuarios.gestionar` | Invitar, cambiar el rol, desactivar y reactivar | Sí | Sí | — | — | — |
 | `auditoria.ver` | Ver «Auditoría» | Sí | Sí | — | — | — |
