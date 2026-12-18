@@ -2,7 +2,9 @@
 
 > Anterior: [13 · Reglas aprendidas](13-reglas-aprendidas.md) · Siguiente: [15 · Prorrata del IGV](15-prorrata-igv.md) · Índice: [00-indice.md](00-indice.md)
 
-Al terminar este módulo vas a poder hacer que ContApp revise el buzón SOL de tus clientes, pedir una revisión al momento, reconocer los mensajes críticos, leer un mensaje y sus adjuntos, y marcar como atendido lo que tu equipo ya gestionó, cliente por cliente o desde una sola bandeja.
+Al terminar este módulo vas a poder hacer que ContApp revise el buzón SOL de tus clientes, pedir una revisión al momento, reconocer los mensajes críticos, buscar un mensaje por su número de documento, leer un mensaje y sus adjuntos, y marcar como atendido lo que tu equipo ya gestionó, cliente por cliente o desde una sola bandeja. También vas a saber qué cambia cuando el buzón es el real de SUNAT y por qué esa conexión nace cerrada.
+
+> **Dos modos.** Por defecto el buzón es una **simulación** (`SOL_PORTAL=mock`): los mensajes salen de archivos de prueba y nada toca SUNAT. Con `SOL_PORTAL=playwright` el worker lee el buzón SOL real con un navegador. Las pantallas son las mismas. Lo que cambia está en [«El buzón real»](#el-buzón-real-qué-cambia-y-por-qué-está-cerrado).
 
 ## Para qué sirve
 
@@ -10,7 +12,7 @@ SUNAT notifica por el buzón electrónico de SOL: resoluciones, requerimientos, 
 
 ContApp hace esa ronda por ti:
 
-- **Revisa sola los buzones.** Cada cierto tiempo (según tu plan) entra al buzón SOL de cada cliente activo con clave SOL guardada y anota los mensajes nuevos. Solo lee la lista: **no abre ningún mensaje, así que no lo marca como leído en SUNAT**.
+- **Revisa sola los buzones.** Cada cierto tiempo (según tu plan) entra al buzón SOL de cada cliente activo con clave SOL guardada y anota los mensajes nuevos. Solo lee la lista: **no abre ningún mensaje, así que no lo marca como leído en SUNAT**. Con el buzón real, además, el navegador tiene bloqueado todo pedido que pueda marcar un mensaje como leído.
 - **Te avisa de lo grave.** Si llega una coactiva, una resolución de determinación, una resolución de multa o un requerimiento de fiscalización, te llega un aviso en la campana en ese momento.
 - **Junta todo en una bandeja.** En «Buzones» ves los mensajes de todos tus clientes, con los críticos en rojo, y filtras lo que falta atender.
 - **Lleva el control interno.** Marcas un mensaje como «atendido» con un comentario («se presentó el descargo el 12/11»). Eso queda para tu equipo y no cambia nada en SUNAT.
@@ -37,7 +39,7 @@ Piénsalo como la persona del estudio que cada mañana revisa la casilla de cada
 - Haz el [módulo 06](06-credenciales-y-trabajos.md): el cliente necesita su **clave SOL guardada** («Configurada» o «Verificada»). Usa siempre la clave inventada `CLAVEPRUEBA1`, nunca una real.
 - El worker tiene que estar corriendo ([módulo 01](01-preparar-entorno.md)): la revisión es un trabajo en segundo plano.
 - Entra con un usuario que tenga los tres permisos, por ejemplo `ua@seed.contapp.test` (Dueño del «Estudio A (seed)»), contraseña de desarrollo `desarrollo-contapp-2026` (solo para pruebas locales).
-- Recuerda que hoy el buzón es una **simulación**: ContApp no entra al portal real de SUNAT ([índice](00-indice.md)).
+- Recuerda que, con la configuración que trae ContApp, el buzón es una **simulación**: no entra al portal real de SUNAT ([índice](00-indice.md)). El buzón real es opcional y está cerrado en producción; ver más abajo.
 
 ## Paso a paso
 
@@ -45,7 +47,7 @@ Piénsalo como la persona del estudio que cada mañana revisa la casilla de cada
 
 No tienes que hacer nada: basta con que el cliente esté activo (no archivado) y tenga la clave SOL «Configurada» o «Verificada».
 
-- La primera revisión del día es de madrugada (entre las 2:00 y las 5:00 de Lima, cada cliente a una hora distinta para no saturar).
+- La primera revisión del día es de madrugada, dentro de la **ventana nocturna de Lima: de 00:00 a 06:00**. Cada cliente cae a una hora distinta de esa ventana para no saturar SOL.
 - Después se repite con la frecuencia de tu plan: una vez al día, dos veces al día, cada 4 horas o cada hora ([módulo 04](04-planes-y-limites.md)).
 - Un cliente que nunca se revisó entra en la ronda siguiente (como máximo, unos 15 minutos después de guardar su clave).
 
@@ -68,6 +70,7 @@ No tienes que hacer nada: basta con que el cliente esté activo (no archivado) y
 2. La bandeja abre en «Pendientes»: los mensajes que nadie del equipo atendió todavía, del más reciente al más antiguo.
 3. Pulsa «Críticos pendientes» para ver solo los críticos sin atender.
 4. Para afinar, usa los filtros (se aplican al cambiarlos; en celular, botón «Filtros» y luego «Aplicar»):
+   - «N.° de documento»: el número que trae el asunto, por ejemplo `0150140012345`. Solo dígitos y guiones, de 6 a 30 caracteres; si no, ves «El número de documento solo lleva dígitos y guiones (de 6 a 30 caracteres).». Busca el número completo, no una parte.
    - «Atención»: «Pendientes», «Atendidos», «Históricos» o «Todos».
    - «Categoría»: «Todas», «Críticos (todas las categorías críticas)» o una categoría.
    - «Leído en SUNAT»: «Todos», «Leídos» o «No leídos».
@@ -76,7 +79,7 @@ No tienes que hacer nada: basta con que el cliente esté activo (no archivado) y
    - «Solo donde soy responsable» e «Incluir archivados».
 5. Si hay más de 50 mensajes, pulsa «Cargar más» al final.
 
-**Resultado esperado:** solo ves mensajes de clientes que puedes ver. Los críticos muestran la etiqueta roja «Crítico · <categoría>», por ejemplo «Crítico · Coactiva».
+**Resultado esperado:** solo ves mensajes de clientes que puedes ver. Los críticos muestran la etiqueta roja «Crítico · <categoría>», por ejemplo «Crítico · Coactiva». La columna «N.° de documento» muestra el número o «—» si el asunto no trae uno.
 
 ### Ver el buzón de un cliente
 
@@ -85,12 +88,16 @@ No tienes que hacer nada: basta con que el cliente esté activo (no archivado) y
 
 ### Leer un mensaje y obtener su contenido
 
+Con el buzón real, antes de empezar mira la columna «Lectura en SUNAT». ContApp solo abre por ti un mensaje que SUNAT **ya da por leído**. Si dice «No leído en SUNAT», ábrelo primero en SOL tú mismo; ver «Abrir en SUNAT y los no leídos» más abajo. Con el simulador no hay esa restricción.
+
 1. En la bandeja, haz clic en el asunto del mensaje. Se abre su detalle al costado (en celular, a pantalla completa, con «Volver»). Desde «Buzones», el mensaje se abre en la bandeja de su cliente.
 2. Arriba ves el asunto, el remitente, la etiqueta de crítico si corresponde y la fecha. Mientras nadie lo haya abierto, dice «El contenido aún no se obtuvo.».
 3. Pulsa «Abrir en SUNAT». Lee el aviso «¿Abrir este mensaje en SUNAT?»: «Para obtener el contenido se abrirá el mensaje en el portal de SUNAT y SUNAT puede marcar este mensaje como leído. Esta acción no se deshace.».
 4. Pulsa «Confirmar» (o «Cancelar»).
 
 **Resultado esperado:** primero «Apertura encolada.» con «Ver en el panel de trabajos» (en «Trabajos» aparece «Apertura de mensaje SOL»). Sin salir de la pantalla, en unos segundos el detalle muestra el contenido como texto, el aviso «El contenido ya se obtuvo.» y, si trae, la sección «Adjuntos» con cada archivo y su tamaño. Haz clic en el nombre de un adjunto para descargarlo. Desde entonces cualquiera con `buzon.ver` lee el contenido sin que ContApp vuelva a entrar a SUNAT. Si el contenido no aparece, vuelve a abrir el mensaje.
+
+Con el buzón real, los adjuntos salen distinto: ves el nombre y el tamaño, pero con el aviso «No descargable desde ContApp: ábrelo en SOL». ContApp nunca descarga adjuntos del portal real. En la bandeja, junto al asunto, ves «N adjuntos» para saber que el mensaje trae archivos aunque aún no lo hayas abierto.
 
 ### Marcar un mensaje como atendido
 
@@ -124,6 +131,60 @@ No hace falta haber abierto el contenido para atender un mensaje.
 
 **Resultado esperado:** el número baja cuando atiendes mensajes (al recargar). Un cliente sin mensajes nuevos no muestra nada en esa columna.
 
+## El buzón real: qué cambia y por qué está cerrado
+
+Esta sección es para quien decide si se activa el buzón real. Los usuarios del estudio no hacen nada distinto: usan las mismas pantallas.
+
+**Qué hace.** Con `SOL_PORTAL=playwright`, el worker entra a SOL con un navegador, abre «Buzón Electrónico» desde el menú y lee la lista de mensajes que el propio visor de SUNAT trae. Recorre las bandejas de notificaciones y de mensajes, página por página, hasta 200 mensajes por revisión. Hace un solo ingreso y un solo «Salir» por revisión y por cliente.
+
+**Lo que nunca hace.**
+- **No marca nada como leído.** Todo pedido que abre un mensaje (detalle, texto, adjuntos) está bloqueado mientras solo listas. El visor de SUNAT intenta abrir el primer mensaje tras cada listado: ContApp lo frena siempre.
+- **No descarga adjuntos.**
+- **No escribe en SUNAT:** no responde, no archiva, no etiqueta.
+- **No usa carpetas personales ni etiquetas** del buzón.
+
+**La puerta de producción.** En producción (`NODE_ENV=production`), el buzón real **no se enciende solo** aunque pongas `playwright`. Exige una variable más, `SOL_PUERTA_BUZON`, que lleva la fecha (`AAAA-MM-DD`) de un acta: la prueba en la que, con un mensaje no leído real y autorización escrita del titular, se comprobó que listar no lo marca como leído. Sin esa puerta:
+
+- El buzón responde «no disponible»: no se capturan mensajes reales.
+- La verificación de la clave SOL real ([módulo 06](06-credenciales-y-trabajos.md)) **sí funciona**; la puerta bloquea solo el buzón.
+- El arranque del worker continúa y deja un aviso que nombra la variable, sin su valor.
+
+**Estado hoy.** La puerta está **cerrada**: falta la prueba con un no leído real autorizado y la prueba de listado entre 00:00 y 06:00. Para ti significa que, en producción, **el buzón real todavía no revisa clientes**: sigue siendo trabajo del equipo técnico abrirla. Fuera de producción (desarrollo), el buzón real puede probarse solo con RUC autorizados en `SOL_RUCS_PERMITIDOS`.
+
+**Qué ves en la bandeja con el buzón real.**
+- Los mensajes son los del buzón del cliente en SOL, del más reciente al más antiguo, con la fecha y la lectura que SUNAT informa.
+- «Lectura en SUNAT» se actualiza en cada revisión. Si alguien lee el mensaje en SOL, lo verás «Leído en SUNAT» en la revisión siguiente.
+- «Atendido» sigue siendo solo tuyo: una revisión nueva no lo cambia.
+- Un mismo mensaje no se duplica por revisar de nuevo.
+
+**La ventana nocturna.** Las revisiones programadas arrancan entre 00:00 y 06:00 de Lima y después siguen la frecuencia de tu plan. Quien administra la plataforma puede mover la ventana (inicio y duración) en la base de datos y rige sin reiniciar. No es una opción de la pantalla.
+
+### Errores propios del buzón real
+
+En «Trabajos», «Revisión de buzón SOL» puede terminar con error. El panel muestra solo el motivo, no el detalle.
+
+| Situación | Qué ves en «Trabajos» | Qué significa y qué hacer |
+|---|---|---|
+| El usuario SOL no tiene la opción «Buzón Electrónico» en su menú (perfil insuficiente, común en usuarios secundarios). | «El portal de SUNAT cambió» | El usuario no tiene permiso al buzón. Pide al cliente que active el perfil en SOL o usa el usuario principal. No se reintenta y la clave no pasa a «Inválida». |
+| SOL pidió captcha, un código de doble factor o mostró una pantalla desconocida. | «El portal de SUNAT cambió» | Entra a SOL con el cliente y revisa. ContApp nunca pide ni escribe el código. No se reintenta. |
+| La respuesta del visor no tiene la forma esperada. | «El portal de SUNAT cambió» | Avisa al equipo técnico. No se guarda nada de esa página. |
+| El buzón tiene más mensajes de los que se pueden recorrer (más de unos 500 por bandeja) y pediste «Abrir en SUNAT». | «El portal de SUNAT cambió» | No se reintenta. Abre ese mensaje en SOL. |
+| SUNAT no respondió o el navegador falló. | «En cola» entre reintentos y, si sigue, «SUNAT no responde» | Espera y vuelve a pedir la revisión. |
+| Se abrió un mensaje y SUNAT lo marcó como leído. | «SUNAT marcó el mensaje como leído al abrirlo (no se reintenta)» | Es una alerta: avisa al equipo técnico. Revisa el buzón en SOL. |
+| La clave SOL fue rechazada. | «Credencial inválida» | La clave pasa a «Inválida», como en el simulador. |
+| No se pudo descifrar la clave guardada. | «No se pudo leer la credencial guardada. Vuelve a ingresarla en el cliente.» | Guarda la clave otra vez ([módulo 06](06-credenciales-y-trabajos.md)). Sin reintentos. |
+
+<!-- VERIFICAR: si perfil_insuficiente, mfa_obligatorio y captcha generan un aviso en la campana para el responsable del cliente (la spec 045/046 lo propone; en el código solo comprobé el motivo «El portal de SUNAT cambió» en el panel) -->
+
+### Abrir en SUNAT y los no leídos
+
+«Abrir en SUNAT» sigue pidiendo confirmación y el permiso `buzon.marcar_leido`. Con el buzón real hay una regla más: **solo se abre un mensaje que SUNAT ya da por leído**.
+
+- Si el mensaje figura «No leído en SUNAT», ContApp no lo abre. Al confirmar ves «Este mensaje aún no está leído en SUNAT. Ábrelo primero en SOL para no marcarlo desde ContApp.».
+- La razón: abrir un no leído desde ContApp lo marcaría como leído y haría correr los plazos del titular sin que él lo supiera.
+- Qué hacer: abre el mensaje en SOL. En la revisión siguiente figurará «Leído en SUNAT» y entonces «Abrir en SUNAT» sí te trae el contenido.
+- El permiso de abrir vale una sola vez por mensaje. El detalle automático de otro mensaje sigue bloqueado.
+
 ## Qué ves en pantalla
 
 ![Bandeja «Buzones» con los mensajes de los clientes, los críticos en rojo y los filtros](web/img/buzon.png)
@@ -140,7 +201,8 @@ No hace falta haber abierto el contenido para atender un mensaje.
 |---|---|
 | (casilla) | Solo con `buzon.atender`, para marcar en lote. Deshabilitada en clientes archivados. |
 | «Cliente» | Razón social (con «(archivado)» si corresponde). No sale en el buzón de un cliente. |
-| «Asunto» | Enlace al detalle del mensaje. |
+| «Asunto» | Enlace al detalle del mensaje. Con el buzón real, puede traer «N adjuntos» al lado. |
+| «N.° de documento» | El número que ContApp encontró en el asunto (por ejemplo, tras «N°» o «Nro.»), o «—». |
 | «Categoría» | «Crítico · Coactiva», «Crítico · Resolución de determinación», «Crítico · Resolución de multa», «Crítico · Requerimiento de fiscalización» (en rojo) u «Otro». |
 | «Fecha» | Fecha y hora de Lima del mensaje. |
 | «Lectura en SUNAT» | «Leído en SUNAT» o «No leído en SUNAT», según la última revisión. |
@@ -176,6 +238,7 @@ Cuando entra un crítico nuevo, la campana muestra «Mensaje crítico en el buz�
 | El tamaño (por ejemplo «153 B» o «2 KB») | Se puede descargar con un clic. |
 | «Tipo de archivo no permitido» | No es PDF, XML, PNG, JPG ni ZIP. No se guarda. |
 | «Supera los 20 MB» | El adjunto pasa el tope. No se guarda. |
+| «No descargable desde ContApp: ábrelo en SOL» | Buzón real: ContApp muestra nombre y tamaño, pero nunca descarga adjuntos de SOL. Ábrelo en el portal. |
 | «Superó el tope de 50 MB del mensaje» | Entre todos los adjuntos del mensaje se pasó el tope. |
 
 Los nombres raros o peligrosos se limpian antes de mostrarse. El contenido del mensaje siempre se muestra como texto simple.
@@ -190,11 +253,15 @@ Los nombres raros o peligrosos se limpian antes de mostrarse. El contenido del m
 - **Clave rechazada:** la clave SOL pasa a «Inválida», te llega el aviso de credencial y la revisión se detiene sin reintentar. Lo que ya se guardó se conserva y la siguiente revisión, con la clave corregida, continúa donde quedó. Tras corregirla puedes pedir «Revisar buzón ahora» enseguida.
 - **Cliente archivado:** no se revisa, no se abre ni se atiende («El cliente está archivado y es de solo lectura.»), pero sus mensajes y su historial se siguen viendo.
 - **Solo lectura del buzón.** ContApp no responde ni sube documentos a SUNAT.
+- **El número de documento sale del asunto.** ContApp lo toma si va pegado a un marcador como «N°», «Nro.» o «número», con 6 a 30 dígitos y guiones. Si no lo reconoce, queda «—» y el mensaje se sigue viendo y atendiendo igual. El filtro busca el número exacto.
+- **Con el buzón real, no leído significa no abrir.** Ver «Abrir en SUNAT y los no leídos».
+- **La ventana nocturna es 00:00 a 06:00 de Lima.** Tu pedido manual con «Revisar buzón ahora» no depende de ella.
 - **Sin correo.** El aviso de crítico solo llega a la campana.
 - **La bandeja no se actualiza sola.** Se vuelve a leer al cambiar un filtro, al atender o al volver a la pestaña.
 
 | Mensaje que ves | Por qué | Qué hacer |
 |---|---|---|
+| «Este mensaje aún no está leído en SUNAT. Ábrelo primero en SOL para no marcarlo desde ContApp.» | Buzón real: abrirlo desde ContApp lo marcaría como leído. | Ábrelo en SOL y espera la revisión siguiente. |
 | «Se revisó hace poco. Podrás pedirlo de nuevo en N min.» | Pasaron menos de 10 minutos desde el último pedido o la última revisión. | Espera los minutos que indica. |
 | «Primero guarda la clave SOL del cliente.» | El cliente no tiene clave SOL. | Guárdala en su ficha ([módulo 06](06-credenciales-y-trabajos.md)). |
 | «La clave SOL fue rechazada por SUNAT. Actualízala para revisar el buzón.» | La clave SOL está «Inválida». | Guarda la clave correcta. |
@@ -243,6 +310,10 @@ Qué mensajes salen en «Pendientes» y cuáles como «Histórico» depende del 
 
 **Otro RUC.** Un cliente sin archivo propio recibe un buzón inventado por el simulador, siempre igual para el mismo RUC, con mensajes de cada categoría.
 
+**El número de documento.** Con los asuntos de prueba, mira la columna «N.° de documento»: «NOTIFICACIÓN DE RESOLUCIÓN DE DETERMINACIÓN N° 012-003-0001234» muestra `012-003-0001234`, y «Res. de Multa N.° 152-002-0000456» muestra `152-002-0000456`. «Boletín informativo: calendario de obligaciones mensuales» muestra «—». Escribe `012-003-0001234` en el filtro «N.° de documento»: queda solo esa resolución. Escribe `012-003`: no sale nada, porque el filtro busca el número completo.
+
+**El buzón real no se prueba con claves de prueba.** Para ver el buzón real hace falta una clave SOL real y autorización del titular. Eso no se hace en el entorno de práctica. Si lo activa el equipo técnico, ver el [módulo 19](19-sire-real.md).
+
 ## Problemas frecuentes
 
 | Síntoma | Causa | Solución |
@@ -250,6 +321,10 @@ Qué mensajes salen en «Pendientes» y cuáles como «Histórico» depende del 
 | No veo «Buzones» ni «Revisar buzón ahora». | Tu rol no tiene `buzon.ver`, o el cliente no está asignado a ti. | Revisa tu rol y tus asignaciones ([módulo 03](03-equipo-roles-asignaciones.md)). |
 | «Revisar buzón ahora» está gris. | Cliente archivado, sin clave SOL o con la clave «Inválida». El motivo sale debajo del botón. | Reactiva el cliente o guarda la clave. |
 | El trabajo «Revisión de buzón SOL» se queda «En cola». | El worker no está corriendo. | Levántalo ([módulo 01](01-preparar-entorno.md)). |
+| «Abrir en SUNAT» termina diciendo «Este mensaje aún no está leído en SUNAT…». | Buzón real y el mensaje es no leído. | Ábrelo en SOL; en la revisión siguiente se podrá abrir desde ContApp. |
+| Un adjunto dice «No descargable desde ContApp: ábrelo en SOL». | Buzón real: los adjuntos solo se ven como nombre y tamaño. | Descárgalo desde el portal SOL. |
+| El buzón real no trae mensajes y «Trabajos» muestra un error. | La puerta de producción está cerrada, o el usuario SOL no tiene perfil de buzón. | Consulta con el equipo técnico; ver «El buzón real». |
+| No encuentro un mensaje por su número. | El filtro busca el número exacto y ContApp no lo reconoció en el asunto («—» en la columna). | Escribe el número completo, con sus guiones, o búscalo por asunto y fecha. |
 | La bandeja sale vacía después de revisar. | Estás en «Pendientes» y todo está atendido o es «Histórico», o un filtro lo oculta. | Elige «Todos» en «Atención» y limpia los filtros. |
 | Llegó una coactiva vieja y no hubo aviso. | Era de más de 30 días en la primera revisión del cliente: quedó «Histórico». | Revisa «Históricos» al dar de alta un cliente. |
 | No aparece «Abrir en SUNAT». | Tu rol es Lectura, el cliente está archivado o el contenido ya se obtuvo. | Pide a alguien con permiso que lo abra. |
@@ -264,6 +339,8 @@ Qué mensajes salen en «Pendientes» y cuáles como «Histórico» depende del 
 3. Das de alta a un cliente con una resolución de multa de hace tres meses en su buzón. ¿Te llega aviso? ¿Dónde la encuentras?
 4. Pides «Revisar buzón ahora» dos veces seguidas. ¿Qué pasa la segunda vez?
 5. Un usuario Lectura dice que no puede leer el contenido de un mensaje. ¿Qué le falta y qué solución hay?
+6. Con el buzón real, un mensaje figura «No leído en SUNAT». ¿Por qué ContApp no lo abre por ti y qué haces?
+7. ¿Qué significa que la «puerta de producción» esté cerrada?
 
 <details>
 <summary>Soluciones</summary>
@@ -273,11 +350,13 @@ Qué mensajes salen en «Pendientes» y cuáles como «Histórico» depende del 
 3. No llega aviso: en la primera revisión, los críticos de más de 30 días quedan como «Histórico». La encuentras en «Atención» → «Históricos» o «Todos».
 4. Si la primera sigue en marcha, verás «Ya hay una revisión en curso.»; si ya terminó, «Se revisó hace poco. Podrás pedirlo de nuevo en N min.» (espera de 10 minutos).
 5. Le falta el permiso `buzon.marcar_leido`, porque abrir puede marcar el mensaje como leído en SUNAT. Una persona con ese permiso (Asistente o superior) debe pulsar «Abrir en SUNAT»; después el usuario Lectura podrá leer el contenido.
+6. Porque abrirlo desde ContApp lo marcaría como leído en SUNAT y correrían los plazos sin que el titular lo supiera. Lo abres tú en SOL y, en la revisión siguiente, ya figura leído y ContApp puede traer el contenido.
+7. Que en producción el buzón real no revisa clientes mientras no exista la prueba autorizada de que listar no marca como leído. La verificación de la clave SOL sí funciona; solo el buzón queda «no disponible».
 
 </details>
 
 ## Para saber más
 
-- Specs: [`docs/specs/023-buzones-captura/spec.md`](../specs/023-buzones-captura/spec.md) (captura, críticos, apertura y avisos) · [`docs/specs/024-bandeja-buzones/spec.md`](../specs/024-bandeja-buzones/spec.md) (bandeja, atención, históricos e indicador). Plan y tareas en las mismas carpetas.
+- Specs: [`docs/specs/023-buzones-captura/spec.md`](../specs/023-buzones-captura/spec.md) (captura, críticos, apertura y avisos) · [`docs/specs/024-bandeja-buzones/spec.md`](../specs/024-bandeja-buzones/spec.md) (bandeja, atención, históricos e indicador) · [`docs/specs/045-sol-base/spec.md`](../specs/045-sol-base/spec.md) (entrada real a SOL) · [`docs/specs/046-buzon-sol-real/spec.md`](../specs/046-buzon-sol-real/spec.md) y su [`cierre.md`](../specs/046-buzon-sol-real/cierre.md) (buzón real, ventana, puerta de producción, número de documento). Plan y tareas en las mismas carpetas.
 - Datos de prueba: [`fixtures/LEEME.md`](../../fixtures/LEEME.md) (buzón del contribuyente de prueba).
 - Requisitos: RF-120 a RF-126, RF-160 · HU-32, HU-33, HU-34.
