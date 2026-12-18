@@ -2,7 +2,7 @@
 
 > Anterior: [11 · Auditoría y notificaciones](11-auditoria-y-notificaciones.md) · Siguiente: [13 · Reglas aprendidas](13-reglas-aprendidas.md) · Índice: [00-indice.md](00-indice.md)
 
-Este módulo une todo lo anterior en un solo recorrido: el cierre de compras y ventas de octubre de 2026 de un cliente, desde que lo das de alta hasta que descargas el archivo. Al terminar sabrás en qué orden se usa cada pantalla, qué no hace todavía ContApp y cómo resolver los problemas más comunes.
+Este módulo une todo lo anterior en un solo recorrido: el cierre de compras y ventas de octubre de 2026 de un cliente, desde que lo das de alta hasta que generas el archivo y, si tu estudio lo tiene encendido, lo envías a SUNAT. Al terminar sabrás en qué orden se usa cada pantalla, qué no hace todavía ContApp y cómo resolver los problemas más comunes.
 
 > **Este recorrido se probó de verdad.** Levantamos ContApp con PostgreSQL, Redis y los datos del seed, y un navegador automático siguió estos pasos. Las cifras y los mensajes de abajo son los que se vieron en pantalla. Donde la prueba encontró un problema de configuración, está explicado en «Problemas frecuentes».
 
@@ -15,7 +15,7 @@ En un estudio, el cierre del mes de cada cliente se repite: bajar la propuesta d
 | **1. Preparar** (una vez por cliente) | Alta del cliente, perfil fiscal, responsable y credenciales | [05](05-clientes.md), [03](03-equipo-roles-asignaciones.md), [06](06-credenciales-y-trabajos.md) |
 | **2. Traer** | Descargar la propuesta de compras y de ventas del periodo (simulada, o real si activas la conexión) | [07](07-ventas.md), [08](08-compras.md), [19](19-sire-real.md) |
 | **3. Revisar y corregir** | Alertas, sugerencias, lupa con el XML, posibles gastos no deducibles, correlatividad, cruce con SOL, exclusiones | [08](08-compras.md), [09](09-lupa-y-xml.md), [16](16-gastos-no-deducibles.md), [07](07-ventas.md) |
-| **4. Cerrar** | Prevalidar, ver el resumen de cambios, generar y descargar el archivo | [10](10-generar-archivo.md) |
+| **4. Cerrar** | Prevalidar, ver el resumen de cambios, generar y descargar el archivo; y enviarlo a SUNAT y seguir el ticket | [10](10-generar-archivo.md), [20](20-enviar-a-sunat.md) |
 | **5. Controlar** | Prorrata e IGV estimado del mes, buzón SOL del cliente, auditoría de quién hizo qué y notificaciones (campana y correo) | [15](15-prorrata-igv.md), [14](14-buzones-sol.md), [11](11-auditoria-y-notificaciones.md) |
 | **Mes siguiente** | Las compras de los proveedores que pediste «Recordar» (o que activaste al importar el historial) llegan ya clasificadas. El catálogo de proveedores de ContApp afina los avisos de ISC e ICBPER | [13](13-reglas-aprendidas.md), [18](18-catalogo-de-proveedores.md) |
 
@@ -23,8 +23,8 @@ En un estudio, el cierre del mes de cada cliente se repite: bajar la propuesta d
 
 | Rol | En este recorrido |
 |---|---|
-| Dueño o Administrador | Todo: alta del cliente, credenciales, correcciones, cruce con SOL, prorrata, generar y reabrir. |
-| Contador | Credenciales, descargas, correcciones, cruce con SOL, prorrata y generar el archivo (tiene `sire.aprobar_generar`). No crea clientes. |
+| Dueño o Administrador | Todo: alta del cliente, credenciales, correcciones, cruce con SOL, prorrata, generar, reabrir y enviar a SUNAT (`sire.enviar`). |
+| Contador | Credenciales, descargas, correcciones, cruce con SOL, prorrata y generar el archivo (tiene `sire.aprobar_generar`). No crea clientes y no envía a SUNAT (no tiene `sire.enviar`). |
 | Asistente | Correcciones y cruce con SOL en los clientes asignados. Ve el previo y descarga versiones, pero no genera ni gestiona la prorrata. |
 | Lectura | Solo mira. |
 
@@ -75,9 +75,13 @@ El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
 17. En unos segundos aparece en «Versiones generadas»: «Versión 1 · Generado el <fecha> por Usuario A», `LE2070000000220261000080400021112.zip · 4 líneas`, la huella «SHA-256 del ZIP» completa y ninguna marca de «Provisional» (el archivo está en el formato oficial de SUNAT). El estado del periodo pasa a «Generado» y «Acciones» de la grilla queda deshabilitado («El periodo ya está generado: reábrelo para modificarlo.»).
 18. Pulsa «Descargar» en la versión 1. El ZIP trae `LE2070000000220261000080400021112.TXT` con 4 líneas de 37 campos separados por `|` (la zapatilla excluida no está), con F001-2056 con 8.97 de base gravada, 1.61 de IGV y 12.51 no gravados, y F001-1040 con 770.00 en la columna de ISC.
 
+**Enviar a SUNAT (opcional, solo con el envío encendido).** Con la versión generada y el periodo «Generado», quien tiene `sire.enviar` (Dueño o Administrador) ve la sección «Envío a SUNAT» en el panel «Generar archivo». Ahí pulsa «Enviar a SUNAT», revisa el resumen, escribe el periodo `202610` y pulsa «Confirmar envío». El estado avanza solo: «Pendiente de envío», «Subiendo el archivo a SUNAT…», «En proceso en SUNAT» con su ticket y, al final, «Procesado por SUNAT» o «Procesado con errores». El periodo pasa a «Enviado a SUNAT». En la campana llega el aviso del resultado. En esta prueba solo funciona con el simulador (`SIRE_ESCRITURA=mock`); el envío real está apagado de fábrica y se activa como explica el [módulo 20](20-enviar-a-sunat.md). Si no lo tienes encendido, descarga el ZIP y súbelo tú.
+
+<!-- VERIFICAR: el párrafo «Enviar a SUNAT» no se recorrió en la prueba en vivo; confirmar con SIRE_ESCRITURA=mock y la bandera del estudio de prueba encendida. -->
+
 **Para probar las versiones:**
 
-19. «Reabrir» → «Confirmar». En «Excluidas», F001-5070 → «Acciones» → «Restaurar»: «Compra restaurada.».
+19. «Reabrir» → «Confirmar» (si ya enviaste a SUNAT, confirma además el aviso «SUNAT ya tiene esa versión…»). En «Excluidas», F001-5070 → «Acciones» → «Restaurar»: «Compra restaurada.».
 20. «Generar archivo»: el panel avisa «Reabierto después de la última versión». «Generar» crea la «Versión 2» con 5 líneas, y la versión 1 sigue en la lista con su huella original.
 
 ### Momento 2 y 3 en ventas
@@ -101,6 +105,7 @@ El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
 | Compras / Ventas | Estado «Abierto», descarga hecha, alertas revisadas. |
 | Generar archivo | «Errores» vacío, avisos leídos, resumen de cambios que tenga sentido. |
 | Versiones generadas | La versión con su huella; el periodo «Generado». |
+| Envío a SUNAT | Si enviaste: «Procesado por SUNAT» y el periodo «Enviado a SUNAT»; o los errores de SUNAT leídos y corregidos. |
 | Ventas, «Cruce con SOL» | Los faltantes agregados o justificados; la serie B001 en «Numeración completa». |
 | Prorrata del cliente | Coeficiente y «IGV estimado del mes» revisados (si dice «Provisional», faltan meses). |
 | Buzones | «Críticos pendientes» vacío: cada crítico atendido, con su comentario. |
@@ -111,7 +116,7 @@ El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
 
 | Falta | Qué significa para ti hoy | Cuándo |
 |---|---|---|
-| **Enviar el archivo a SUNAT** y seguir el ticket | Lo descargas y lo subes tú. El archivo ya está en el formato oficial (RCE de 37 campos y RVIE de 33), validado en el PVSIRE. | Spec 032, ya desbloqueada pero no hecha |
+| **Enviar a SUNAT con todos los casos reales** | El envío y el seguimiento del ticket ya existen ([módulo 20](20-enviar-a-sunat.md)), pero vienen apagados, el primer envío real se probó en un piloto y aún se confirman en uso real el reporte de errores de SUNAT y las acciones «Aceptar propuesta en SUNAT» y «Registrar preliminar en SUNAT». Haz un piloto supervisado antes del primer cliente real. | Spec 032, hecha con pendientes |
 | **Buzón SOL real** | El buzón es una simulación: ContApp no entra al portal de SUNAT. Tampoco responde ni sube documentos: solo lee. | Spec futura del portal SOL real |
 | **Consulta RUC real** | Los datos del contribuyente al crear un cliente salen de un simulador. | Spec futura |
 | **XML reales** | La lupa y las reglas que usan el XML (R-MIX, R-ISC, R-GP, R-ICB) leen XML simulados. Con propuestas reales no coinciden. | Spec futura: la fuente XML real la entrega el equipo |
@@ -120,7 +125,7 @@ El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
 | Saldo a favor, percepciones y retenciones en el IGV estimado; generar o presentar el PDT 621 | El «IGV estimado del mes» es solo una guía. | Sin fecha |
 | Vencimiento de la prueba | La prueba de 14 días no vence sola; los planes los cambia el super-admin. | R3 |
 
-Sí existe, en cambio, la **descarga real del SIRE** (propuestas de compras y ventas y registro presentado), solo lectura y apagada por defecto: [módulo 19](19-sire-real.md).
+Sí existen, en cambio, la **descarga real del SIRE** (propuestas de compras y ventas y registro presentado), solo lectura y apagada por defecto ([módulo 19](19-sire-real.md)), y el **envío a SUNAT** con seguimiento del ticket, también apagado por defecto ([módulo 20](20-enviar-a-sunat.md)).
 
 ### Detalles de pantalla que vas a notar
 
@@ -158,7 +163,7 @@ Todo este módulo es el «Pruébalo»: los pasos 1 a 28 usan el contribuyente `2
 2. Después de aceptar R-MIX y R-ISC, ¿por qué el Total del periodo no cambia?
 3. Un compañero no puede descargar ninguna versión del archivo, pero sí las ve en la lista. ¿Qué revisas primero?
 4. Una venta en dólares sin tipo de cambio bloquea la generación del RVIE. ¿Puedes corregirla en ContApp? ¿Qué haces?
-5. ¿Puedes subir hoy el ZIP generado a SUNAT? Explica.
+5. ¿Puedes enviar hoy el ZIP generado a SUNAT desde ContApp? Explica.
 
 <details>
 <summary>Soluciones</summary>
@@ -167,12 +172,13 @@ Todo este módulo es el «Pruébalo»: los pasos 1 a 28 usan el contribuyente `2
 2. Porque las sugerencias mueven montos entre columnas (de base gravada a no gravado o a ISC) sin cambiar la suma. Es una reclasificación, como un asiento que debe y haber compensan.
 3. El `.env` del servidor: con `STORAGE=mock` el backend no encuentra los ZIP que guardó el worker (`archivo_alterado`). Hay que pasar a `STORAGE=local` con una ruta completa y volver a generar.
 4. No: las ventas llegan del SIRE tal como las emitió el cliente y se corrigen en su sistema de facturación. En ContApp la excluyes con un motivo para poder generar el periodo, y la restauras cuando llegue corregida.
-5. No desde ContApp: el archivo ya está en el formato oficial, pero enviar a SUNAT no existe todavía (spec 032, desbloqueada y pendiente). Lo descargas y lo presentas tú. Aunque la descarga del SIRE pueda ser real ([módulo 19](19-sire-real.md)), es solo lectura.
+5. Sí, si tu estudio tiene el envío encendido (`SIRE_ESCRITURA` en el servidor y la bandera del estudio) y tienes `sire.enviar` (Dueño o Administrador): pulsas «Enviar a SUNAT» en «Generar archivo» y confirmas escribiendo el periodo. Viene apagado de fábrica, y en desarrollo solo funciona con un simulador. Si no está encendido, descargas el ZIP y lo presentas tú ([módulo 20](20-enviar-a-sunat.md)).
 
 </details>
 
 ## Para saber más
 
 - Curso técnico: [10 · Prevalidación y archivo SIRE](../curso/10-prevalidacion-y-archivo-sire.md), [12 · Compras](../curso/12-compras.md) y [15 · Pruebas E2E](../curso/15-pruebas-e2e.md), que automatiza un recorrido parecido a este.
+- Envío a SUNAT: [20 · Enviar a SUNAT y seguir el ticket](20-enviar-a-sunat.md).
 - Siguiente paso: [13 · Reglas aprendidas](13-reglas-aprendidas.md), para que el mes siguiente las compras de tus proveedores recurrentes lleguen ya clasificadas. Para conectar con el SIRE real: [19 · SIRE real](19-sire-real.md).
 - Tablero del proyecto: [`docs/specs/ESTADO.md`](../specs/ESTADO.md), con lo hecho y la hoja de ruta de R2.

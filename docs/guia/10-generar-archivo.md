@@ -12,9 +12,9 @@ Corregir las filas es la mitad del trabajo. La otra mitad es **entregar el regis
 2. **Generar** crea el TXT, lo comprime en un ZIP y lo guarda como una **versión** con número, fecha, autor y huella SHA-256. El periodo queda `generado` y ya nadie lo cambia sin reabrirlo.
 3. **Las versiones** quedan guardadas para siempre: si reabres y generas otra vez, nace la versión 2 y la 1 se sigue pudiendo descargar.
 
-Es el último paso del mes para cada libro: primero corriges compras y ventas, y al final generas el archivo de cada uno. Piensa en el previo como la revisión del supervisor antes de firmar, y en la versión como la copia sellada que queda en el archivo del estudio.
+Es el último paso del mes para cada libro: primero corriges compras y ventas, y al final generas el archivo de cada uno y, si tu estudio lo tiene encendido, lo envías a SUNAT ([módulo 20](20-enviar-a-sunat.md)). Piensa en el previo como la revisión del supervisor antes de firmar, y en la versión como la copia sellada que queda en el archivo del estudio.
 
-> **El archivo ya sale en el formato oficial de SUNAT.** El RCE tiene 37 campos y el RVIE 33, con el nombre oficial (`LE…`), y fueron validados en el PVSIRE de SUNAT. Lo que **todavía no existe** es el envío: ContApp no sube el archivo a SUNAT ni sigue el ticket (spec 032, ya desbloqueada, pero no hecha). Tú descargas el ZIP y lo presentas por tu cuenta.
+> **El archivo ya sale en el formato oficial de SUNAT.** El RCE tiene 37 campos y el RVIE 33, con el nombre oficial (`LE…`), y fueron validados en el PVSIRE de SUNAT. Además, ContApp puede **enviarlo a SUNAT** y seguir el ticket desde este mismo panel, si el envío está encendido y tienes el permiso `sire.enviar`. Ese paso tiene su propio módulo: [20 · Enviar a SUNAT y seguir el ticket](20-enviar-a-sunat.md).
 >
 > Esa validación revisó solo la estructura. Lo que SUNAT compara al recibir el archivo (contra la propuesta, el estado de los comprobantes) se prueba recién con el envío real. Revisa el previo con cuidado antes de presentar.
 
@@ -30,6 +30,7 @@ Es el último paso del mes para cada libro: primero corriges compras y ventas, y
 
 - Ver el previo, listar y descargar versiones pide `clientes.ver`.
 - «Generar» y «Reabrir» piden `sire.aprobar_generar`. Sin ese permiso, en lugar del botón verás «No tienes permiso para generar el archivo.».
+- «Enviar a SUNAT» pide `sire.enviar`, que por defecto tienen solo el Dueño y el Administrador (ver «Enviar el archivo a SUNAT» más abajo y el [módulo 20](20-enviar-a-sunat.md)). El Contador genera, pero no envía.
 - Excluir y restaurar ventas pide `sire.clasificar` y respeta el estado del periodo (con `revisado`, solo quien tiene `sire.aprobar_generar`).
 
 ## Antes de empezar
@@ -53,6 +54,7 @@ Es el último paso del mes para cada libro: primero corriges compras y ventas, y
    - «Avisos»: lo que conviene revisar pero no bloquea («Los avisos no impiden generar el archivo.»).
    - «Resumen de cambios del archivo»: «Modificadas», «Excluidas», «Agregadas» e «Impacto en el IGV» por DG, DGNG, DNG y «Total».
    - «Versiones generadas».
+   - «Envío a SUNAT»: debajo de las versiones, solo si hay envíos o si puedes enviar (ver «Enviar el archivo a SUNAT»).
 
 En compras, en una pantalla ancha (desde 1400 px) el panel se abre como una columna al lado de la grilla; en una más angosta se abre debajo de ella y la pantalla baja sola hasta el panel. En ventas se abre a la derecha. Para cerrarlo, pulsa «Cerrar».
 
@@ -142,6 +144,11 @@ Antes de entregarte el ZIP, ContApp recalcula su huella. Si no coincide con la g
 - Si **no** cambiaste nada, el TXT saldría idéntico: ContApp **no crea una versión nueva**. El trabajo termina, el periodo vuelve a `generado` y la lista sigue con las mismas versiones.
 
 Reabrir nunca borra versiones.
+
+Hay dos casos en que reabrir cambia:
+
+- Si hay un envío a SUNAT **en curso** (no final), no puedes reabrir ni generar: «Hay un envío a SUNAT en curso de este periodo: espera a que termine.».
+- Si el periodo está «Enviado a SUNAT» (SUNAT ya procesó el envío sin errores), «Reabrir» pide confirmar este aviso: «SUNAT ya tiene esa versión. Reabrir el periodo no cambia lo que SUNAT recibió: para corregirlo tendrás que generar y enviar de nuevo.».
 
 ## Qué ves en pantalla
 
@@ -234,15 +241,24 @@ Además:
 
 - Compras y ventas se generan **por separado**, cada uno desde su pantalla. Un archivo es de un cliente, un periodo y un libro.
 - Las versiones son inmutables: nadie las edita ni las borra.
-- La generación no usa las credenciales del cliente ni se conecta con SUNAT.
+- La generación no usa las credenciales del cliente ni se conecta con SUNAT. El envío sí, y es otro paso ([módulo 20](20-enviar-a-sunat.md)).
 - Las versiones antiguas, generadas con el formato provisional, se siguen descargando y conservan su marca. Al volver a generar, el archivo nuevo sale en el formato oficial.
 - Un previo que tenías abierto antes de esta mejora puede decir una vez «El periodo cambió desde que viste el previo.»: ábrelo de nuevo y genera.
 - El formato provisional ya no es el de siempre: solo existe en desarrollo y pruebas del sistema.
 
-## Qué hacer con el ZIP hoy
+## Enviar el archivo a SUNAT
 
-- El ZIP está en el formato oficial, pero **ContApp todavía no lo envía a SUNAT** ni sigue el ticket (spec 032, desbloqueada y pendiente).
-- Para presentarlo, descárgalo y súbelo tú por la vía de SUNAT que uses. Antes, revisa el TXT contra tu registro.
+Con la versión generada, ContApp puede enviarla por ti. Es un paso aparte, con su propio módulo: [20 · Enviar a SUNAT y seguir el ticket](20-enviar-a-sunat.md). Aquí va lo esencial.
+
+- Debajo de «Versiones generadas» aparece la sección «Envío a SUNAT» con el botón «Enviar a SUNAT». Solo lo ves si tienes `sire.enviar` (Dueño y Administrador por defecto) y el envío está encendido para tu estudio.
+- Al pulsarlo se abre «Confirmar envío a SUNAT» con el resumen, y tienes que escribir el periodo (AAAAMM) para confirmar. Es una **doble confirmación**: no se puede deshacer.
+- Después ves el estado del envío y su ticket, que avanzan solos, hasta «Procesado por SUNAT» o «Procesado con errores». Si no hay errores, el periodo pasa a «Enviado a SUNAT».
+- Una versión «Provisional» no se envía. Con un envío en curso no puedes reabrir ni generar.
+- El envío viene **apagado de fábrica**. En desarrollo solo funciona con un simulador. Para enviar de verdad, hace falta encenderlo en el servidor y en el estudio, y se recomienda un piloto supervisado antes del primer cliente real.
+
+Si tu estudio no tiene el envío encendido, sigue valiendo el camino de siempre:
+
+- Descarga el ZIP y súbelo tú por la vía de SUNAT que uses. Antes, revisa el TXT contra tu registro.
 - Guarda el ZIP junto con su SHA-256 como respaldo de la revisión del mes.
 - Un archivo vacío (periodo sin operaciones) se presenta igual.
 
@@ -299,7 +315,8 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 | El previo dice «Falta la fecha de vencimiento o de pago», «Falta el nombre del cliente» u otro dato para SUNAT. | La propuesta no trajo el dato o el periodo se descargó antes del formato oficial. | Vuelve a descargar la propuesta o complétalo con «Editar datos para SUNAT» (módulos [07](07-ventas.md) y [08](08-compras.md)). |
 | Un dato que borré con «Editar datos para SUNAT» volvió. | Al volver a descargar, ContApp completa los datos vacíos con lo que trae SUNAT. | Vuelve a borrarlo después de la descarga, o corrígelo en origen. |
 | El archivo tiene 0 bytes. | El periodo no tenía operaciones: se avisó con «Sin operaciones». | Es lo esperado. El nombre del archivo lleva `0` en el indicador de operaciones. |
-| Quiero enviar el archivo a SUNAT desde ContApp. | El envío (spec 032) todavía no está hecho. | Descarga el ZIP y preséntalo tú. |
+| Quiero enviar el archivo a SUNAT desde ContApp y no veo «Enviar a SUNAT». | Falta el permiso `sire.enviar`, o el envío está apagado en el servidor o en tu estudio, o la versión es provisional. | Mira [módulo 20](20-enviar-a-sunat.md), «Cómo se enciende el envío». Mientras tanto, descarga el ZIP y preséntalo tú. |
+| No puedo reabrir ni generar, y dice que hay un envío en curso. | Hay un envío a SUNAT que aún no terminó. | Espera a que termine, o verifícalo si quedó incierto ([módulo 20](20-enviar-a-sunat.md)). |
 | En producción dice que el formato no es el oficial. | Solo ocurre con una configuración errónea del servidor. | Avisa al administrador del sistema. |
 | No encuentro cómo corregir una venta con error. | Las ventas del SIRE no se editan en ContApp. | Corrígela en el sistema de facturación o exclúyela con motivo para generar. |
 
@@ -332,4 +349,5 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 
 - Curso técnico: [10 · Prevalidación y archivo SIRE: del periodo corregido al ZIP](../curso/10-prevalidacion-y-archivo-sire.md)
 - Specs: [`docs/specs/043-formatos-importacion-sire/spec.md`](../specs/043-formatos-importacion-sire/spec.md) · [`docs/specs/012-prevalidacion-archivos/spec.md`](../specs/012-prevalidacion-archivos/spec.md) · [`docs/specs/012b-generar-archivo/spec.md`](../specs/012b-generar-archivo/spec.md) · [`docs/specs/020-deuda-r1/spec.md`](../specs/020-deuda-r1/spec.md) (T6 y T7: panel a 1440 px, horas de Lima, versiones con autor, SHA-256 y `_vN`)
+- Envío a SUNAT: [20 · Enviar a SUNAT y seguir el ticket](20-enviar-a-sunat.md) · [`docs/specs/032-envio-sire-ticket/spec.md`](../specs/032-envio-sire-ticket/spec.md).
 - Requisitos: RF-071, RF-088, RF-100 a RF-103 · HU-25, HU-26.

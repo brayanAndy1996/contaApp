@@ -226,7 +226,7 @@ Si la persona ya no está activa en el estudio verás «[nombre] (inactivo)». S
 
 ### Acciones que se registran
 
-Este es el catálogo vigente: lo de R1 más las reglas aprendidas (specs 021 y 025), los buzones SOL (023 y 024), la prorrata (026), los gastos no deducibles (027), el correo (028), los roles propios (030), el cruce con SOL (035) y la eliminación de clientes (037). Lo que no está en esta lista no se audita.
+Este es el catálogo vigente: lo de R1 más las reglas aprendidas (specs 021 y 025), los buzones SOL (023 y 024), la prorrata (026), los gastos no deducibles (027), el correo (028), los roles propios (030), el cruce con SOL (035), la eliminación de clientes (037) y el envío a SUNAT (032). Lo que no está en esta lista no se audita.
 
 | Grupo | Acción que ves | Cuándo |
 |---|---|---|
@@ -258,7 +258,11 @@ Este es el catálogo vigente: lo de R1 más las reglas aprendidas (specs 021 y 0
 | Gastos no deducibles | «Agregó una palabra al diccionario de gastos no deducibles», «Desactivó una palabra propia…», «Reactivó una palabra propia…», «Aprendió una palabra de gastos no deducibles al excluir una compra», «Desactivó una palabra global…», «Reactivó una palabra global…», «Cambió el umbral de gastos no deducibles», «Cambió las categorías permitidas de un cliente en gastos no deducibles» | Diccionario de gastos no deducibles del estudio y de cada cliente. |
 | Clientes | «Solicitó eliminar un cliente», «Canceló la eliminación de un cliente», «Cliente eliminado» | Eliminación de un cliente: se solicita, tiene un plazo de gracia y se puede cancelar. El detalle dice «Se eliminará el [fecha]» o «Estaba programada para el [fecha]». «Cliente eliminado» es la huella de la purga, ya sin datos personales. |
 | Plataforma | «Suscripción asignada por la plataforma», «Plan editado por la plataforma» | Cambios que hace el super-admin al plan de tu estudio ([módulo 04](04-planes-y-limites.md)). <!-- VERIFICAR: cómo se ve el actor de estas dos acciones (usuario de plataforma) en la columna «Actor» --> |
-| Reservada | «Envió a SUNAT» | Reservada para R2: hoy no aparece. |
+| Envío a SUNAT | «Preparó un envío a SUNAT», «Confirmó un envío a SUNAT» | Al pulsar «Enviar a SUNAT» (el resumen) y al confirmar con el periodo escrito ([módulo 20](20-enviar-a-sunat.md)). |
+| Envío a SUNAT | «SUNAT recibió el archivo y dio un ticket», «Terminó el seguimiento de un envío a SUNAT», «Un envío a SUNAT quedó incierto» | Los registra el sistema mientras sigue el ticket: al recibir el número de ticket, al llegar a un resultado final y al cortarse una subida. |
+| Envío a SUNAT | «Verificó un envío a SUNAT», «Aceptó la propuesta en SUNAT», «Registró el preliminar en SUNAT» | «Verificar en SUNAT» sobre un envío incierto, y las acciones «Aceptar propuesta en SUNAT» y «Registrar preliminar en SUNAT». |
+| Plataforma | «Cambió el envío a SUNAT de un estudio» | El super-admin encendió o apagó el envío a SUNAT de un estudio. |
+| Reservada | «Envió a SUNAT» | Reservada: no aparece. Los envíos se ven con las acciones de arriba. |
 
 La auditoría **no guarda montos**: «Modificó compras» dice qué operación fue y cuántas filas tocó. El antes y después de cada compra lo ves en su «Historial» ([módulo 08](08-compras.md)).
 
@@ -269,6 +273,7 @@ La auditoría **no guarda montos**: «Modificó compras» dice qué operación f
 | Credencial inválida | «La clave SOL de PRUEBA CONTRIBUYENTE S.A.C. fue rechazada por SUNAT. Actualízala para seguir trabajando.» | Al **responsable** activo del cliente. Si el cliente no tiene responsable, a **todos los Dueños y Administradores** activos. | Cuando una credencial pasa a inválida. Una sola vez mientras siga inválida; si la reemplazas y vuelve a fallar, avisa de nuevo. |
 | Trabajo terminado | «La descarga de la propuesta del SIRE de PRUEBA CONTRIBUYENTE S.A.C. terminó.» o «La verificación de la clave SOL de … terminó con error: la credencial es inválida.» | Solo a **quien lanzó el trabajo** desde la pantalla. | Al terminar con éxito o con error, una vez por trabajo aunque haya reintentos. |
 | Mensaje crítico en el buzón SOL | «Mensaje crítico en el buzón SOL de PRUEBA CONTRIBUYENTE S.A.C.: Coactiva» (o «Resolución de determinación», «Resolución de multa», «Requerimiento de fiscalización») | Al **responsable** activo del cliente. Si no tiene, a **todos los Dueños y Administradores** activos. | Cuando una revisión del buzón trae un mensaje crítico nuevo. Una vez por mensaje. En la primera revisión de un cliente, solo los de los últimos 30 días. Al hacer clic, abre ese mensaje ([módulo 14](14-buzones-sol.md)). |
+| Envío a SUNAT terminado | «Envío a SUNAT de PRUEBA CONTRIBUYENTE S.A.C. (compras 10/2026): terminó sin errores.» (o «terminó con errores; revísalos en el periodo», «SUNAT rechazó el envío», «se canceló; no se envió nada a SUNAT», «SUNAT pide completar los no domiciliados en el portal»). Para aceptar o registrar el preliminar, empieza con «Aceptación de la propuesta en SUNAT» o «Registro del preliminar en SUNAT». | Solo a **quien creó el envío**. | Cuando el envío llega a un resultado final. Al hacer clic, te lleva a la ficha del cliente. No sale por correo ([módulo 20](20-enviar-a-sunat.md)). |
 | Límite del plan | «Estás por llegar al límite de tu plan: usas 9 de 10 RUC.» o «Llegaste al límite de tu plan: usas 5 de 5 usuarios.» | A los **Dueños** activos. | Al llegar al **90 %** y al **100 %** de RUC o de usuarios. Como máximo una vez por día por recurso y umbral; vuelve a avisar solo si el uso baja y cruza el umbral otra vez. |
 
 Sobre los trabajos:
@@ -278,7 +283,7 @@ Sobre los trabajos:
 
 Sobre el plan: si el límite se cruza al aceptar una invitación, el aviso se guarda pero no salta en vivo; lo verás en la campana al recargar. Si el super-admin cambia los límites del plan, el aviso sale en el siguiente cambio de uso del estudio ([módulo 04](04-planes-y-limites.md)).
 
-**Por correo.** Tres de estos avisos pueden llegarte también por correo: mensaje crítico del buzón, clave inválida y límite del plan. «Trabajo terminado» no sale por correo. Cada persona los activa o apaga en «Correo» (ver «Elegir qué avisos te llegan por correo»). El aviso de dentro de ContApp se crea siempre, tengas o no el correo activado.
+**Por correo.** Tres de estos avisos pueden llegarte también por correo: mensaje crítico del buzón, clave inválida y límite del plan. «Trabajo terminado» y «Envío a SUNAT terminado» no salen por correo. Cada persona los activa o apaga en «Correo» (ver «Elegir qué avisos te llegan por correo»). El aviso de dentro de ContApp se crea siempre, tengas o no el correo activado.
 
 ## Reglas y límites
 
