@@ -70,6 +70,7 @@ import {
   type FiltrosCompras,
   type PermisosCompras,
 } from "../../../../../lib/compras";
+import { PERMISO_ENVIAR_SIRE } from "../../../../../lib/envios";
 import type { CambiosFila } from "../../../../../lib/edicion-compras";
 import {
   MENSAJES_REGLAS,
@@ -154,6 +155,7 @@ function Compras() {
         clasificar: tiene(yo, PERMISO_CLASIFICAR),
         aprobarGenerar: tiene(yo, PERMISO_APROBAR_GENERAR),
         gestionarReglas: tiene(yo, PERMISO_REGLAS_GESTIONAR),
+        enviar: tiene(yo, PERMISO_ENVIAR_SIRE),
       });
       if (!ver) return;
       const c = await obtenerCliente(clienteId);
@@ -588,6 +590,12 @@ function Compras() {
             destino={ranuraPanel}
             puedeVer={permisos.ver}
             puedeGenerar={permisos.aprobarGenerar && !archivado}
+            puedeEnviar={permisos.enviar === true && !archivado}
+            alEnvioCambiado={() =>
+              void cargarResumen().catch(() =>
+                setErrorGeneral(MENSAJES.errorGeneral),
+              )
+            }
             recarga={resumen}
             alUbicarFila={(id) => void ubicar(id)}
             alGenerado={() =>

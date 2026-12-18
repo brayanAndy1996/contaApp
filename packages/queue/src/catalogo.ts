@@ -399,6 +399,33 @@ export const NOTIFICACION_ENVIAR: DefinicionTrabajo<ParametrosEnviarNotificacion
     parametros: z.object({ envioId: z.uuid() }).strict(),
   };
 
+export interface ParametrosEnvioSire {
+  envioId: string;
+}
+
+/**
+ * Spec 032 (R-3, R-4, R-6, P-7): envío a SUNAT y seguimiento del ticket. Los cuatro tipos van en la cola y el canal `sire`
+ * (el bloqueo por RUC de 008 los serializa con las descargas), con credencial `sire_api` y permiso `sire.enviar`.
+ * Parámetros estrictos `{envioId}`: cliente, periodo, libro, versión, nombre y SHA-256 del ZIP y operación salen de la fila
+ * `envio_sire`; el payload no lleva secretos, ZIP ni otro cliente. Dedupe de 008 por (tipo, cliente, parámetros).
+ * Las tres escrituras (`reemplazo.enviar`, `propuesta.aceptar`, `preliminar.registrar`) son `idempotente: false`: el
+ * reconciliador NO las reencola tras un arriendo vencido (como máximo una vez, R-3). La consulta del ticket solo lee.
+ */
+const PARAMETROS_ENVIO_SIRE = z.object({ envioId: z.uuid() }).strict();
+const definirEnvioSire = (tipo: string, idempotente: boolean): DefinicionTrabajo<ParametrosEnvioSire> => ({
+  tipo,
+  cola: "sire",
+  canal: "sire",
+  credencial: "sire_api",
+  permiso: "sire.enviar",
+  idempotente,
+  parametros: PARAMETROS_ENVIO_SIRE,
+});
+const DEFINICION_SIRE_REEMPLAZO_ENVIAR = definirEnvioSire("sire.reemplazo.enviar", false);
+const DEFINICION_SIRE_TICKET_CONSULTAR = definirEnvioSire("sire.ticket.consultar", true);
+const DEFINICION_SIRE_PROPUESTA_ACEPTAR = definirEnvioSire("sire.propuesta.aceptar", false);
+const DEFINICION_SIRE_PRELIMINAR_REGISTRAR = definirEnvioSire("sire.preliminar.registrar", false);
+
 registrarTipo(CLIENTE_CONSULTAR_RUC);
 registrarTipo(CREDENCIAL_VERIFICAR_SOL);
 registrarTipo(CREDENCIAL_VERIFICAR_SIRE);
@@ -415,6 +442,15 @@ registrarTipo(DEFINICION_SOL_VENTAS_CRUZAR);
 export const SOL_VENTAS_CRUZAR = definicionDe(DEFINICION_SOL_VENTAS_CRUZAR.tipo) as DefinicionTrabajo<ParametrosCruzarVentas>;
 registrarTipo(COMPRAS_REEVALUAR);
 registrarTipo(NOTIFICACION_ENVIAR);
+registrarTipo(DEFINICION_SIRE_REEMPLAZO_ENVIAR);
+registrarTipo(DEFINICION_SIRE_TICKET_CONSULTAR);
+registrarTipo(DEFINICION_SIRE_PROPUESTA_ACEPTAR);
+registrarTipo(DEFINICION_SIRE_PRELIMINAR_REGISTRAR);
+/** Las definiciones registradas de 032 (las mismas que devuelve `definicionDe`). */
+export const SIRE_REEMPLAZO_ENVIAR = definicionDe(DEFINICION_SIRE_REEMPLAZO_ENVIAR.tipo) as DefinicionTrabajo<ParametrosEnvioSire>;
+export const SIRE_TICKET_CONSULTAR = definicionDe(DEFINICION_SIRE_TICKET_CONSULTAR.tipo) as DefinicionTrabajo<ParametrosEnvioSire>;
+export const SIRE_PROPUESTA_ACEPTAR = definicionDe(DEFINICION_SIRE_PROPUESTA_ACEPTAR.tipo) as DefinicionTrabajo<ParametrosEnvioSire>;
+export const SIRE_PRELIMINAR_REGISTRAR = definicionDe(DEFINICION_SIRE_PRELIMINAR_REGISTRAR.tipo) as DefinicionTrabajo<ParametrosEnvioSire>;
 
 /** Tipo de pruebas: solo existe con NODE_ENV=test (el worker le programa el comportamiento). */
 export const PRUEBA_ECO: DefinicionTrabajo<{ n?: number; rango?: string }> = {

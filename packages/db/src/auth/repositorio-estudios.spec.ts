@@ -24,14 +24,14 @@ describe("estudiosListar (036)", () => {
       {
         id: "e1", nombre: "Estudio Uno", plan_codigo: "pro", plan_nombre: "Pro", estado: "prueba",
         rucs_usados: "3", max_rucs: 10, max_rucs_extra: 5, rucs_extra_contratados: 2, usuarios_activos: 2,
-        max_usuarios: null, ultimo_uso: uso, prueba_vence_en: vence,
+        max_usuarios: null, ultimo_uso: uso, prueba_vence_en: vence, escritura_sire: true,
       },
     ]);
     expect(await repo.estudiosListar(SESION)).toEqual([
       {
         id: "e1", nombre: "Estudio Uno", plan: { codigo: "pro", nombre: "Pro" }, estado: "prueba",
         rucsUsados: 3, maxRucs: 10, maxRucsExtra: 5, rucsExtraContratados: 2, usuariosActivos: 2,
-        maxUsuarios: null, ultimoUso: uso, pruebaVenceEn: vence,
+        maxUsuarios: null, ultimoUso: uso, pruebaVenceEn: vence, escrituraSire: true,
       },
     ]);
     expect(llamadas[0]).toContain("auth.estudios_listar(");
@@ -48,7 +48,7 @@ describe("estudiosListar (036)", () => {
     expect(await repo.estudiosListar(SESION)).toEqual([
       {
         id: "e2", nombre: "Sin plan", plan: null, estado: null, rucsUsados: 4, maxRucs: null, maxRucsExtra: null,
-        rucsExtraContratados: null, usuariosActivos: 1, maxUsuarios: null, ultimoUso: null, pruebaVenceEn: null,
+        rucsExtraContratados: null, usuariosActivos: 1, maxUsuarios: null, ultimoUso: null, pruebaVenceEn: null, escrituraSire: false,
       },
     ]);
   });

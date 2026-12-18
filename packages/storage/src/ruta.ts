@@ -6,7 +6,7 @@ const RE_UUID = new RegExp(`^${UUID}$`);
 const EXT_BUZON = ["pdf", "xml", "png", "jpg", "zip", "txt"] as const;
 const RE_EXT_BUZON = new RegExp(`^(?:${EXT_BUZON.join("|")})$`);
 const RE_RUTA = new RegExp(
-  `^(?:xml/${UUID}/${UUID}/${UUID}\\.xml|archivos/${UUID}/${UUID}/${UUID}\\.zip|buzon/${UUID}/${UUID}/${UUID}\\.(?:${EXT_BUZON.join("|")})|importaciones/${UUID}/${UUID}/${UUID})$`,
+  `^(?:xml/${UUID}/${UUID}/${UUID}\\.xml|archivos/${UUID}/${UUID}/${UUID}\\.zip|buzon/${UUID}/${UUID}/${UUID}\\.(?:${EXT_BUZON.join("|")})|importaciones/${UUID}/${UUID}/${UUID}|envios/${UUID}/${UUID}/${UUID}\\.zip)$`,
 );
 
 /** `xml/{tenant}/{cliente}/{uuid}.xml`. Las tres partes deben ser uuid (minúsculas): nada del usuario entra en la ruta. */
@@ -17,7 +17,7 @@ export function rutaXml(tenantId: string, clienteId: string, uuid: string): stri
   return `xml/${tenantId}/${clienteId}/${uuid}.xml`;
 }
 
-/** Devuelve la ruta si cumple `xml/{uuid}/{uuid}/{uuid}.xml`, `archivos/{uuid}/{uuid}/{uuid}.zip`, `buzon/{uuid}/{uuid}/{uuid}.{pdf|xml|png|jpg|zip|txt}` o `importaciones/{uuid}/{uuid}/{uuid}` (044); si no, `RutaStorageError` (sin la ruta). */
+/** Devuelve la ruta si cumple `xml/{uuid}/{uuid}/{uuid}.xml`, `archivos/{uuid}/{uuid}/{uuid}.zip`, `buzon/{uuid}/{uuid}/{uuid}.{pdf|xml|png|jpg|zip|txt}` `importaciones/{uuid}/{uuid}/{uuid}` (044) o `envios/{uuid}/{uuid}/{uuid}.zip` (032); si no, `RutaStorageError` (sin la ruta). */
 export function validarRuta(ruta: string): string {
   if (typeof ruta !== "string" || !RE_RUTA.test(ruta)) throw new RutaStorageError();
   return ruta;
@@ -31,6 +31,17 @@ export function rutaArchivo(tenantId: string, clienteId: string, id: string): st
   return `archivos/${tenantId}/${clienteId}/${id}.zip`;
 }
 
+/**
+ * `envios/{tenant}/{cliente}/{envioId}.zip`: el reporte de errores de un envío al SIRE (032, D-10, P-8), sin columna en BD. Las tres
+ * partes deben ser uuid (minúsculas): nada del usuario ni de SUNAT entra en la ruta.
+ */
+export function rutaReporteEnvio(tenantId: string, clienteId: string, envioId: string): string {
+  for (const parte of [tenantId, clienteId, envioId]) {
+    if (typeof parte !== "string" || !RE_UUID.test(parte)) throw new RutaStorageError();
+  }
+  return `envios/${tenantId}/${clienteId}/${envioId}.zip`;
+}
+
 /** `buzon/{tenant}/{cliente}/{uuid}.{ext}`. Las tres partes deben ser uuid (minúsculas) y `ext` una de la lista, en minúsculas. */
 export function rutaBuzon(tenantId: string, clienteId: string, uuid: string, ext: string): string {
   for (const parte of [tenantId, clienteId, uuid]) {
@@ -40,17 +51,17 @@ export function rutaBuzon(tenantId: string, clienteId: string, uuid: string, ext
   return `buzon/${tenantId}/${clienteId}/${uuid}.${ext}`;
 }
 
-/** Áreas de un cliente en el almacenamiento: las que la purga de la 037 borra al eliminarlo (`importaciones`: spec 044). */
-const AREAS_CLIENTE = ["archivos", "xml", "buzon", "importaciones"] as const;
+/** Áreas de un cliente en el almacenamiento: las que la purga de la 037 borra al eliminarlo (`importaciones`: spec 044; `envios`: 032). */
+const AREAS_CLIENTE = ["archivos", "xml", "buzon", "importaciones", "envios"] as const;
 const RE_PREFIJO_CLIENTE = new RegExp(`^(?:${AREAS_CLIENTE.join("|")})/${UUID}/${UUID}/$`);
 
-/** Valida un prefijo de purga `{archivos|xml|buzon|importaciones}/{uuid}/{uuid}/` y lo devuelve; si no, `RutaStorageError` (sin el valor). */
+/** Valida un prefijo de purga `{archivos|xml|buzon|importaciones|envios}/{uuid}/{uuid}/` y lo devuelve; si no, `RutaStorageError` (sin el valor). */
 export function validarPrefijoCliente(prefijo: string): string {
   if (typeof prefijo !== "string" || !RE_PREFIJO_CLIENTE.test(prefijo)) throw new RutaStorageError();
   return prefijo;
 }
 
-/** Los 4 prefijos de un cliente: `archivos|xml|buzon|importaciones/{tenant}/{cliente}/`. Ambas partes deben ser uuid (minúsculas). */
+/** Los 5 prefijos de un cliente: `archivos|xml|buzon|importaciones|envios/{tenant}/{cliente}/`. Ambas partes deben ser uuid (minúsculas). */
 export function prefijosCliente(tenantId: string, clienteId: string): string[] {
   for (const parte of [tenantId, clienteId]) {
     if (typeof parte !== "string" || !RE_UUID.test(parte)) throw new RutaStorageError();

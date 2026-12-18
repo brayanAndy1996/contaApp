@@ -2,13 +2,14 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   Inject,
   Param,
   Post,
   Put,
 } from "@nestjs/common";
-import type { EstudioPlataformaDto, PlanDto } from "@contapp/shared";
+import type { EscrituraSireVistaDto, EstudioPlataformaDto, PlanDto } from "@contapp/shared";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { Sesion, SinEstudio } from "../auth/guards/decoradores.js";
 import { SoloPlataforma } from "../acceso/guards/decoradores.js";
@@ -70,5 +71,17 @@ export class PlataformaController {
     @Body() cuerpo: unknown,
   ): Promise<SuscripcionDto> {
     return this.servicio.asignarSuscripcion(s, tenantId, cuerpo);
+  }
+
+  /** 032 (P-6, D-12): la bandera de escritura SIRE del estudio; solo el super-admin. 200 `{ habilitada }`. */
+  @Put("estudios/:tenantId/escritura-sire")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  escrituraSire(
+    @Sesion() s: SesionResuelta,
+    @Param("tenantId") tenantId: string,
+    @Body() cuerpo: unknown,
+  ): Promise<EscrituraSireVistaDto> {
+    return this.servicio.fijarEscrituraSire(s, tenantId, cuerpo);
   }
 }

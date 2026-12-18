@@ -27,6 +27,8 @@ export interface MensajeListado {
     readonly idSunat: string;
     readonly nombre: string;
   }[];
+  /** (046 T14-2) Conteo de adjuntos que declara el portal sin nombres (`MetadatosMensajeSol.adjuntosDeclarados`). */
+  readonly adjuntosDeclarados?: number;
 }
 
 export interface PaginaListado {

@@ -7,7 +7,8 @@
 //  - Los rechazos de negocio son `ErrorArchivo` (subclase de `ErrorDatos`, sin reintento; 008 los deja en `datos_invalidos`):
 //    el código fino va en `detalle`, nunca con datos de una fila: `parametros_invalidos`, `cliente_archivado`,
 //    `estado_invalido`, `resumen_cambiado`, `prevalidacion_fallida`, `formato_no_oficial` y `resumen_fuera_de_rango` (un impacto
-//    en IGV que no cabe en NUMERIC(14,2): el 422 del previo; H-012b-2). Un rechazo no deja rastro: se lanza
+//    en IGV que no cabe en NUMERIC(14,2): el 422 del previo; H-012b-2) y `envio_en_curso` (CA409 del trigger R-7 de 032 al
+//    insertar la versión con un envío no final; D-29). Un rechazo no deja rastro: se lanza
 //    dentro de la transacción (el estado vuelve atrás), antes de guardar nada en storage.
 //  - Un fallo inesperado (p. ej. de BD tras `storage.guardar`) se propaga tal cual. El ZIP se borra solo si, en una conexión
 //    nueva, se confirma que su versión NO existe (H-012b-3: el COMMIT pudo ocurrir aunque su acuse se perdiera); si existe o no
@@ -61,7 +62,7 @@ import {
 } from "@contapp/domain";
 import { ARCHIVO_GENERAR, type ParametrosGenerarArchivo } from "@contapp/queue";
 import { rutaArchivo, sha256Hex, type StorageProvider } from "@contapp/storage";
-import { ErrorDatos, empaquetar } from "@contapp/sunat";
+import { ErrorDatos, empaquetar, esEnvioEnCurso } from "@contapp/sunat";
 import type { Procesador, TrabajoEnCurso } from "../ejecutor.js";
 import { registrar, type LoggerTrabajos } from "../registro.js";
 import { contextoGastos } from "../persistidores/contexto-gastos.js";
@@ -75,7 +76,9 @@ export type DetalleErrorArchivo =
   | "resumen_cambiado"
   | "prevalidacion_fallida"
   | "formato_no_oficial"
-  | "resumen_fuera_de_rango";
+  | "resumen_fuera_de_rango"
+  // 032 (D-29): el trigger R-7 rechazó la versión porque hay un envío no final del (cliente, periodo, libro); final, sin reintento.
+  | "envio_en_curso";
 
 export class ErrorArchivo extends ErrorDatos {
   constructor(readonly detalle: DetalleErrorArchivo) {
@@ -443,6 +446,8 @@ export function generarArchivo(d: DepsGenerarArchivo): Procesador {
             registrar(d.logger, "warn", { evento: "archivo_huerfano", codigo: "zip_no_borrado" });
         });
       }
+      // D-29 (H-032-2-9): `confirmar` ganó la carrera con este trabajo; no es un corte de SUNAT ni se reintenta.
+      if (esEnvioEnCurso(e)) throw new ErrorArchivo("envio_en_curso");
       throw e;
     }
   };

@@ -344,6 +344,7 @@ describe("D14 · suscripcion_asignar sobre un estudio sin suscripcion la crea (r
     const p = await ep.plan();
     const sin = await ep.ea.estudio();
     const antes = exitosa(await llamar(app, SQL.estudios, [(await comoAdmin()).sesion])).find((x) => x.id === sin.id);
+    // Ajuste de 032 (T22d, D-35): la bandera de escritura SIRE es un booleano, no un dato de personas, precios ni RUC.
     expect(antes).toEqual({
       id: sin.id,
       nombre: sin.nombre,
@@ -358,6 +359,7 @@ describe("D14 · suscripcion_asignar sobre un estudio sin suscripcion la crea (r
       max_usuarios: null,
       ultimo_uso: null,
       prueba_vence_en: null,
+      escritura_sire: false,
     });
     exitosa(await asignar(sin.id, p.id, 0));
     const despues = exitosa(await llamar(app, SQL.estudios, [(await comoAdmin()).sesion])).find((x) => x.id === sin.id);
@@ -581,7 +583,7 @@ describe("D15 · auth.limite_consumir('registro_confirmar_ip') y el CHECK de tip
 // Ajuste de 030 (T6, migracion 0082): suma `auth.totp_activo` (FUNCIONES_AUTH_ROLES): 46 + 1 = 47.
 describe("Ajustes de soporte (T13a): FUNCIONES_AUTH (28 de 006 + 4 de 027 + 1 de 028 + 13 de 029 + 1 de 030) y 0025 no agrega sobrecargas", () => {
   it("la lista de pruebas tiene 47 funciones y la BD tiene exactamente esas, una por nombre", async () => {
-    expect(FUNCIONES_AUTH).toHaveLength(52); // 033: +4 catalogo_* y +1 plataforma_vigente
+    expect(FUNCIONES_AUTH).toHaveLength(53); // 033: +4 catalogo_* y +1 plataforma_vigente; 032: +1 estudio_escritura_sire_fijar
     const r = await adm(
       `select p.proname, count(*)::int as n from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where n.nspname = 'auth' group by p.proname order by 1`,

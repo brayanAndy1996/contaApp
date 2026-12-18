@@ -1,10 +1,18 @@
 import { z } from "zod";
 import { MOTIVOS_TRABAJO } from "../trabajos/esquemas.js";
 import { CATEGORIAS_CRITICAS_BUZON } from "../buzon/esquemas.js";
+import { ESTADOS_ENVIO_FINALES, OPERACIONES_ENVIO } from "../envios/esquemas.js";
 
 // Spec 017 (D-8, D-11, D-12; P-3, P-5; CA-12). Notificaciones y aviso en vivo. Los `params` son códigos y números,
 // discriminados por `tipo` y estrictos: nunca viaja un secreto, un RUC ni una razón social dentro de ellos.
-export const TIPOS_NOTIFICACION = ["credencial_invalida", "trabajo_terminado", "plan_limite", "buzon_critico", "cliente_eliminacion"] as const;
+export const TIPOS_NOTIFICACION = [
+  "credencial_invalida",
+  "trabajo_terminado",
+  "plan_limite",
+  "buzon_critico",
+  "cliente_eliminacion",
+  "envio_finalizado",
+] as const;
 export type TipoNotificacion = (typeof TIPOS_NOTIFICACION)[number];
 
 const fechaIso = z.iso.datetime();
@@ -32,6 +40,14 @@ const paramsClienteEliminacion = z.strictObject({
   purgaEn: fechaIso.optional(),
 });
 
+// Spec 032 (D-23, CA-10): el envío a SUNAT llegó a un estado final; al creador del envío. Solo códigos: sin RUC, ticket ni texto de SUNAT.
+const paramsEnvioFinalizado = z.strictObject({
+  operacion: z.enum(OPERACIONES_ENVIO),
+  libro: z.enum(["compras", "ventas"]),
+  periodo: z.string().regex(/^[0-9]{4}(0[1-9]|1[0-2])$/),
+  estado: z.enum(ESTADOS_ENVIO_FINALES),
+});
+
 const baseNotificacion = z.object({
   id: z.uuid(),
   creadaEn: fechaIso,
@@ -46,6 +62,7 @@ export const notificacionSchema = z.discriminatedUnion("tipo", [
   baseNotificacion.extend({ tipo: z.literal("plan_limite"), params: paramsPlanLimite }),
   baseNotificacion.extend({ tipo: z.literal("buzon_critico"), params: paramsBuzonCritico }),
   baseNotificacion.extend({ tipo: z.literal("cliente_eliminacion"), params: paramsClienteEliminacion }),
+  baseNotificacion.extend({ tipo: z.literal("envio_finalizado"), params: paramsEnvioFinalizado }),
 ]);
 export type Notificacion = z.infer<typeof notificacionSchema>;
 

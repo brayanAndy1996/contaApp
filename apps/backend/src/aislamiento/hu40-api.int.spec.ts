@@ -933,6 +933,94 @@ function casosArchivos(): Caso[] {
 
 
 /**
+ * 032 (T11): las 12 rutas de envío a SUNAT (preparar, confirmar, historial, detalle, verificar y reporte, por libro), la lectura de la
+ * bandera del estudio activo (`GET /acceso/escritura-sire`) y su escritura por el super-admin. El estudio sale de la sesión y
+ * `:clienteId` pasa por `ClienteScopeGuard`: un cliente de B desde A da 404 antes de leer, preparar, confirmar, encolar o descargar. Los
+ * ids de versión, confirmación y envío son al azar. Ninguna deja confirmación, envío ni trabajo de envío en B. La lectura de la bandera
+ * es del estudio activo y no trae ni el id de ningún estudio; la escritura es solo de la plataforma (403 para un Dueño, con o sin
+ * `X-Estudio`) y no cambia la bandera de ninguno. Una ruta nueva de envíos sin caso rompe «toda ruta tiene caso».
+ */
+function casosEnvios(): Caso[] {
+  const sinEfectosEnB = async (c: Contexto): Promise<void> => {
+    const f = await h.sql(
+      `select (select count(*)::int from envio_sire where cliente_id = any($1::uuid[])) as envios,
+              (select count(*)::int from envio_confirmacion where cliente_id = any($1::uuid[])) as confirmaciones,
+              (select count(*)::int from job_registro where cliente_id = any($1::uuid[])
+                 and tipo in ('sire.reemplazo.enviar', 'sire.ticket.consultar', 'sire.propuesta.aceptar', 'sire.preliminar.registrar')) as trabajos`,
+      [c.ajeno.clientes],
+    );
+    expect(f[0]).toEqual({ envios: 0, confirmaciones: 0, trabajos: 0 });
+  };
+  const caso = (
+    metodo: "GET" | "POST",
+    libro: "compras" | "ventas",
+    sufijo: string,
+    real: () => string,
+    cuerpo?: () => unknown,
+  ): Caso => ({
+    ruta: `${metodo} /clientes/:clienteId/periodos/:periodo/${libro}/envios${sufijo}`,
+    esperado: E404,
+    construir: (c) =>
+      idsDeCliente(c.ajeno).map((id) => ({
+        ...(metodo === "POST" ? { metodo: "POST" as const } : {}),
+        ruta: `/clientes/${id}/periodos/202610/${libro}/envios${real()}`,
+        ...(cuerpo ? { cuerpo: cuerpo() } : {}),
+      })),
+    extra: sinEfectosEnB,
+  });
+  const preparar = () => ({ versionId: randomUUID(), operacion: "reemplazar" });
+  const confirmar = () => ({ confirmacionId: randomUUID(), sha256Zip: "a".repeat(64), periodoEscrito: "202610" });
+  const delLibro = (libro: "compras" | "ventas"): Caso[] => [
+    caso("POST", libro, "/preparar", () => "/preparar", preparar),
+    caso("POST", libro, "/confirmar", () => "/confirmar", confirmar),
+    caso("GET", libro, "", () => ""),
+    caso("GET", libro, "/:envioId", () => `/${randomUUID()}`),
+    caso("POST", libro, "/:envioId/verificar", () => `/${randomUUID()}/verificar`, () => ({})),
+    caso("GET", libro, "/:envioId/reporte", () => `/${randomUUID()}/reporte`),
+  ];
+  const banderas = async (c: Contexto): Promise<string> =>
+    JSON.stringify(
+      await h.sql("select id, escritura_sire from tenant where id = any($1::uuid[]) order by id", [[c.mio.tenantId, c.ajeno.tenantId]]),
+    );
+  let banderasAntes = "";
+  return [
+    ...delLibro("compras"),
+    ...delLibro("ventas"),
+    {
+      // D-11: la bandera del estudio ACTIVO de la sesión, sin ids; la de B nunca se ve desde A.
+      ruta: "GET /acceso/escritura-sire",
+      esperado: todos(200),
+      construir: (c) => [{ ruta: "/acceso/escritura-sire" }, { ruta: `/acceso/escritura-sire?tenantId=${c.ajeno.tenantId}` }],
+      extra: async (c, respuestas) => {
+        for (const r of respuestas) {
+          expect(Object.keys(r.body)).toEqual(["habilitada"]);
+          expect(typeof r.body.habilitada).toBe("boolean");
+          expect(r.text).not.toContain(c.ajeno.tenantId);
+        }
+      },
+    },
+    {
+      // D-12: solo el super-admin cambia la bandera; un Dueño o una asistente (de cualquier estudio) recibe 403 y nada cambia.
+      ruta: "PUT /plataforma/estudios/:tenantId/escritura-sire",
+      esperado: todos(403),
+      construir: (c) =>
+        [c.ajeno.tenantId, c.mio.tenantId].map((t) => ({
+          metodo: "PUT" as const,
+          ruta: `/plataforma/estudios/${t}/escritura-sire`,
+          cuerpo: { habilitada: true },
+        })),
+      antes: async (c) => {
+        banderasAntes = await banderas(c);
+      },
+      extra: async (c) => {
+        expect(await banderas(c)).toBe(banderasAntes);
+      },
+    },
+  ];
+}
+
+
+/**
  * 017 (T5): las 5 rutas de notificaciones y auditoría. El estudio y el usuario salen de la sesión: ningún `usuarioId`, `tenantId` ni id
  * de B en la URL, la consulta o el cuerpo cambia lo que se ve o se toca. Las notificaciones de B (de su Dueño y de su asistente) y la
  * auditoría de B (con un descifrado) están sembradas y sus ids y razones sociales son marcas de fuga: desde A no aparecen nunca. Las
@@ -3165,6 +3253,7 @@ const CASOS: Caso[] = [
   },
   ...casosCompras(),
   ...casosArchivos(),
+  ...casosEnvios(),
   ...casosNotificaciones(),
   {
     // 007b (T4): importación. La plantilla no lleva datos de nadie; la vista previa y la confirmación toman el estudio de la

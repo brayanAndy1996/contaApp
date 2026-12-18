@@ -42,6 +42,7 @@ export const MENSAJES_BANDEJA = {
   filtroLeido: "Leído en SUNAT",
   filtroDesde: "Desde",
   filtroHasta: "Hasta",
+  filtroNumero: "N.° de documento",
   filtroCliente: "Cliente",
   filtroResponsable: "Solo donde soy responsable",
   filtroArchivados: "Incluir archivados",

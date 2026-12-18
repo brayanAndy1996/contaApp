@@ -5,6 +5,7 @@ import {
   leerClienteDto,
   leerEstadoPeriodoVentas,
   type Alcance,
+  type EstadoPeriodoCompras,
   type EstadoPeriodoVentas,
   type PropuestaFila,
   type Tx,
@@ -76,6 +77,14 @@ export function accesoDe(req: PeticionAcceso): readonly [Alcance, ReadonlySet<st
 }
 
 /**
+ * `puedeEscribir` del dominio para cualquier estado de periodo, también `enviado` (032, P-10): SUNAT ya tiene esa versión, así que se
+ * trata como `generado` (409 `periodo_generado`; nadie escribe hasta reabrir con confirmación). El dominio solo conoce los tres de 014.
+ */
+export function escrituraEnPeriodo(estado: EstadoPeriodoCompras, permisos: readonly string[]): ReturnType<typeof puedeEscribir> {
+  return puedeEscribir(estado === "enviado" ? "generado" : estado, permisos);
+}
+
+/**
  * Estado del periodo de ventas para ESCRIBIR (012b, D5, P-9; ronda 1, H-012b-1). Como las escrituras de compras (014,
  * `exigirEscritura`): con `bloquear`, la fila de `venta_periodo` se crea `abierto` si falta y se lee `FOR SHARE` ANTES de decidir,
  * de modo que revisar, reabrir y generar (`FOR UPDATE`) esperan a la escritura en curso, o la escritura ve su resultado. Sin
@@ -102,7 +111,7 @@ export async function exigirEscrituraVentas(
   await exigirCliente(tx, clienteId, alcance, true);
   if (o.bloquear) await bloquearPeriodoLibro(tx, clienteId, periodo, "ventas");
   const estado = await estadoParaEscribir(tx, clienteId, periodo, o.bloquear);
-  const r = puedeEscribir(estado, [...permisos]);
+  const r = escrituraEnPeriodo(estado, [...permisos]);
   if (!r.ok) throw new VentasError(r.codigo);
 }
 

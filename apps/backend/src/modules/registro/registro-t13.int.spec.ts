@@ -226,7 +226,7 @@ describe("D14 / CA-12 · una cuenta origina como máximo una prueba en toda su v
     });
     expect(r.body.find((x: any) => x.id === e1)).toMatchObject({ plan: { codigo: "prueba" }, estado: "prueba" });
     for (const x of r.body)
-      expect(Object.keys(x).sort()).toEqual(["estado", "id", "nombre", "plan", "pruebaVenceEn", "rucs", "ultimoUso", "usuarios"]);
+      expect(Object.keys(x).sort()).toEqual(["escrituraSire", "estado", "id", "nombre", "plan", "pruebaVenceEn", "rucs", "ultimoUso", "usuarios"]);
   });
 
   it("PUT /plataforma/estudios/:id/suscripcion le crea la suscripción `activa` y desde ahí opera; un no-admin recibe 403 y no crea nada", async () => {

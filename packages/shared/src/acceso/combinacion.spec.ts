@@ -17,7 +17,7 @@ import { CASOS_FACTOR_EXIGIDO } from "../auth/factor-exigido.casos.js";
 //   - La lista vacía es válida. Duplicados no son error. El alcance no cambia el resultado. No muta la entrada.
 //   - El Dueño guardado como rol propio no es posible (lleva `plan.gestionar`); los otros 4 roles de sistema y el Dueño SIN
 //     `plan.gestionar` cumplen U3 (la regla «todo rol de sistema pasa» se prueba así).
-// Datos comunes (efectivos.casos.ts, T2): REGLAS_U3 (23 pares), PERMISOS_ASIGNABLES (23).
+// Datos comunes (efectivos.casos.ts, T2): REGLAS_U3 (24 pares; 032 suma sire.enviar), PERMISOS_ASIGNABLES (24).
 // Estas pruebas deben ser rojas por el módulo ausente `./combinacion.js` (y `./efectivos.casos.js` existe ya).
 
 const ORDEN = new Map<string, number>(PERMISOS.map((p, i) => [p, i]));
@@ -35,11 +35,11 @@ function faltantes(permisos: readonly Permiso[]): Permiso[] {
   return [...f].sort((a, b) => (ORDEN.get(a) ?? 0) - (ORDEN.get(b) ?? 0));
 }
 
-describe("las 23 reglas de U3 (tabla REGLAS_U3)", () => {
-  it("son 23 pares distintos: 6 de módulo y 17 de clientes.ver", () => {
-    expect(REGLAS_U3).toHaveLength(23);
-    expect(new Set(REGLAS_U3.map((r) => `${r.permiso}>${r.requiere}`)).size).toBe(23);
-    expect(REGLAS_U3.filter((r) => r.requiere === "clientes.ver")).toHaveLength(17);
+describe("las 24 reglas de U3 (tabla REGLAS_U3)", () => {
+  it("son 24 pares distintos: 6 de módulo y 18 de clientes.ver", () => {
+    expect(REGLAS_U3).toHaveLength(24);
+    expect(new Set(REGLAS_U3.map((r) => `${r.permiso}>${r.requiere}`)).size).toBe(24);
+    expect(REGLAS_U3.filter((r) => r.requiere === "clientes.ver")).toHaveLength(18);
     expect(REGLAS_U3.filter((r) => r.requiere !== "clientes.ver")).toHaveLength(6);
   });
 
@@ -108,7 +108,7 @@ describe("permisos sin requisitos y casos límite", () => {
     expect(validarCombinacion([], "global")).toEqual({ ok: true });
   });
 
-  it("los 23 asignables juntos son válidos", () => {
+  it("los 24 asignables juntos son válidos", () => {
     expect(validarCombinacion(PERMISOS_ASIGNABLES, "global")).toEqual({ ok: true });
     expect(validarCombinacion(PERMISOS_ASIGNABLES, "asignado")).toEqual({ ok: true });
   });
@@ -202,7 +202,7 @@ describe("roles de sistema frente a U3", () => {
 
   it("el Dueño cumple U3 una vez quitado plan.gestionar, y con él es permiso_invalido", () => {
     const dueno = [...PERMISOS_POR_ROL.dueno];
-    expect(dueno).toHaveLength(24);
+    expect(dueno).toHaveLength(25);
     expect(validarCombinacion(dueno, "global")).toEqual({
       ok: false,
       error: "permiso_invalido",
@@ -229,7 +229,7 @@ describe("filas guardables de CASOS_FACTOR_EXIGIDO", () => {
   });
 });
 
-describe("barrido seudoaleatorio contra un oráculo independiente (2^23 combinaciones, 4000 muestras)", () => {
+describe("barrido seudoaleatorio contra un oráculo independiente (2^24 combinaciones, 4000 muestras)", () => {
   it("validarCombinacion coincide con el oráculo en subconjuntos al azar", () => {
     let semilla = 0x9e3779b9;
     const azar = (): number => {

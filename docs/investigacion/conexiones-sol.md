@@ -343,6 +343,8 @@ Todas las pruebas de contrato siguen el patrón de `sire.contrato.spec.ts`:
 Con esto, `verificarGuardaProduccion` deja de exigir `PERMITIR_ADAPTADORES_MOCK=1` cuando estén listos `RUC_CLIENT` (1), `SOL_PORTAL` (3 a 6) y `XML_PROVIDER` (7). Mientras falte XML, producción puede arrancar con `XML_PROVIDER=mock` y el permiso explícito, o se agrega un modo `XML_PROVIDER=ninguno` que solo permita subir XML (P-8).
 
 ## 6. Preguntas para decidir
+Respuestas del 2026-12-05 sobre P-2, P-3, P-4, P-5, P-9 y P-10 (todas con la recomendación): `spike-sol-resultados.md`.
+
 - **P-1 · CIIU:** (a) pagar un proveedor tercero detrás de `ProveedorCiiu`; (b) CIIU del proveedor por SIRE 5.57 y CIIU del cliente ingresado por el contador; (c) scraping propio de e-consultaruc (no recomendado: Cloudflare). **5.57 se probó y no devuelve datos (§2.7), así que (b) queda en: CIIU del cliente y de los proveedores ingresado por el contador.** [Recomendación: manual al inicio, con el puerto `ProveedorCiiu` listo para enchufar (a) si el volumen de proveedores lo hace inviable.]
   - **Decisión del usuario (2026-12-06): CIIU manual al inicio** (cliente y proveedores), con el puerto `ProveedorCiiu` preparado para un tercero si el volumen lo exige. La spec de RUC queda en padrón reducido + CIIU manual, nivel B.
   - **P-1b · Nivel de la spec RUC:** ¿B o A? [B: no hay datos de estudios, y la API key solo existe si se elige (a).]

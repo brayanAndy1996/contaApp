@@ -19,7 +19,6 @@ import {
   crearEvaluarCompras,
   cumpleModoEstandar,
   DineroError,
-  puedeEscribir,
   type CodigoReglaMotor,
   type ContextoGastos,
   type PerfilCliente,
@@ -28,7 +27,7 @@ import { AccesoError } from "../acceso/errores.js";
 import { contextoGastos, proveedoresDelPeriodo, proveedoresValidos } from "../gastos/contexto.js";
 import { aEvaluable } from "./evaluable.js";
 import { ComprasError, type CodigoCompras } from "./errores.js";
-import { exigirCliente } from "./apoyo.js";
+import { escrituraEnPeriodo, exigirCliente } from "./apoyo.js";
 
 /**
  * Cliente del alcance (404 / 409 archivado) y estado del periodo (D-9) con el permiso de la sesión: `revisado` solo con
@@ -46,7 +45,7 @@ export async function exigirEscritura(
 ): Promise<void> {
   await exigirCliente(tx, clienteId, alcance, o.archivado);
   const { estado } = await leerEstadoPeriodo(tx, clienteId, periodo, o.crear ? { compartido: true } : {});
-  const escritura = puedeEscribir(estado, [...permisos]);
+  const escritura = escrituraEnPeriodo(estado, [...permisos]);
   if (!escritura.ok) throw new ComprasError(escritura.codigo);
 }
 

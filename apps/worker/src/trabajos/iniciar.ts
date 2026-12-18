@@ -30,7 +30,6 @@ import {
   MockSireApiClient,
   MockSireAuth,
   MockSolAuth,
-  MockSolEmitidos,
   MockSolPortal,
   MockXmlProvider,
   type ConsultaRuc,
@@ -38,16 +37,28 @@ import {
   type SireAuth,
   type SolAuth,
   type SolEmitidos,
+  type SireEscritura,
   type SolPortal,
   type XmlProvider,
 } from "@contapp/sunat";
 import { randomUUID } from "node:crypto";
 import type { Redis } from "ioredis";
+import {
+  ConfiguracionAdaptadoresError,
+  navegadorConVentana,
+  solEmitidosDesdeEntorno,
+} from "../adaptadores/adaptadores.module.js";
 import { crearServicioCredenciales } from "../credenciales/descifrar-credencial.js";
 import { Ejecutor, type Procesador } from "./ejecutor.js";
+import { crearEncoladoConsulta } from "./encolar-consulta.js";
 import { dbGuardada, redisGuardado } from "./guardia.js";
 import { NotificadorEventos } from "./notificador.js";
 import { abrirMensaje } from "./procesadores/abrir-mensaje.js";
+import { aceptarPropuesta } from "./procesadores/aceptar-propuesta.js";
+import { consultarTicket } from "./procesadores/consultar-ticket.js";
+import { enviarReemplazo } from "./procesadores/enviar-reemplazo.js";
+import type { DepsEnvio, EncoladoConsulta } from "./procesadores/envios-comun.js";
+import { registrarPreliminar } from "./procesadores/registrar-preliminar.js";
 import { authPurgar } from "./procesadores/auth-purgar.js";
 import { consultarRuc } from "./procesadores/consultar-ruc.js";
 import { cruzarEmitidosSol } from "./procesadores/cruzar-emitidos.js";
@@ -111,9 +122,21 @@ export interface DepsTrabajos {
   solAuth?: SolAuth;
   /** Puerto de `sol.buzon.revisar`, `sol.buzon.abrir` (023) y `sol.declaraciones.descargar` (026); por defecto el mock. */
   solPortal?: SolPortal;
-  /** Puerto de `sol.ventas.cruzar` (035): comprobantes emitidos que lista SOL; por defecto el mock. */
+  /** Puerto de `sol.ventas.cruzar` (035): comprobantes emitidos que lista SOL; por defecto el que elige `SOL_PORTAL` (mock o `no_disponible`). */
   solEmitidos?: SolEmitidos;
+  /** 045: pool del navegador (`Adaptadores.pool`); `detener` lo cierra una vez, tras los trabajos en curso y con tope. */
+  pool?: { cerrar(): Promise<void> };
   credencialesSire?: CredencialesSire;
+  /**
+   * Puerto de escritura ante SUNAT de los cuatro trabajos de 032 (`SIRE_ESCRITURA`). `undefined` (por defecto) = `off`: las
+   * escrituras terminan `cancelado` `escritura_apagada` sin llamar a SUNAT y el seguimiento no consulta (R-4, D-21).
+   */
+  sireEscritura?: SireEscritura;
+  /**
+   * Re-encolado diferido de `sire.ticket.consultar` (032, R-6). Por defecto, `crearEncoladoConsulta` con la función acotada de 0108
+   * (D-22: el rol del worker no tiene INSERT en `job_registro`, 0018) y la pista en Redis.
+   */
+  encolarConsultaEnvio?: (e: EncoladoConsulta) => Promise<void>;
   /** Puerto de `xml.obtener` (016); por defecto el mock. */
   xmlProvider?: XmlProvider;
   /** Almacenamiento de los XML (016) y de los ZIP generados (012b); por defecto el de `STORAGE` (se crea al primer uso). */
@@ -158,6 +181,46 @@ const ESPERA_ABORTO_MS = 2_000;
  * medias lo resuelve el reconciliador.
  */
 const ESPERA_BUCLES_MS = 5_000;
+
+/**
+ * `WORKER_COLAS` (045, CA-9): nombres de `config_sistema` separados por coma que consume este proceso; ausente = todas. Estricto: se
+ * recortan espacios, los nombres son exactos (minúscula), un duplicado se colapsa y la lista vacía, un elemento vacío o un nombre que no
+ * está en `config_sistema` son error de arranque. El error nombra la variable y nunca imprime el valor.
+ */
+function colasDelProceso(
+  inicial: ReadonlyMap<string, unknown>,
+  valor: string | undefined,
+): Set<string> {
+  if (valor === undefined) return new Set(inicial.keys());
+  const nombres = valor.split(",").map((n) => n.trim());
+  if (nombres.some((n) => n === "" || !inicial.has(n)))
+    throw new ConfiguracionAdaptadoresError(
+      "WORKER_COLAS inválido: se esperan nombres de cola de config_sistema separados por coma",
+      "WORKER_COLAS",
+    );
+  return new Set(nombres);
+}
+
+/**
+ * 046 O-2: un proceso que consume `sol` con `SOL_PORTAL=playwright` y navegador con ventana (por omisión) necesita pantalla (`DISPLAY`,
+ * Xvfb en el servidor); sin ella Chromium no arranca y cada trabajo terminaría en `ErrorTransitorioSol` con reintentos. Error de
+ * arranque que nombra la variable, sin valores. No aplica con `sin_ventana`, con `mock` ni si el proceso no consume `sol`.
+ */
+export function verificarPantallaSol(
+  colasConsumidas: ReadonlySet<string>,
+  env: Record<string, string | undefined>,
+  plataforma: NodeJS.Platform = process.platform,
+): void {
+  if (!colasConsumidas.has("sol") || env.SOL_PORTAL !== "playwright") return;
+  // Solo Linux necesita DISPLAY (Xvfb en el servidor); Windows y macOS tienen pantalla propia.
+  if (plataforma !== "linux") return;
+  if (!navegadorConVentana(env)) return;
+  if (env.DISPLAY === undefined || env.DISPLAY.trim() === "")
+    throw new ConfiguracionAdaptadoresError(
+      "DISPLAY ausente: el navegador con ventana de SOL_PORTAL=playwright necesita pantalla (Xvfb) o SOL_NAVEGADOR=sin_ventana",
+      "DISPLAY",
+    );
+}
 
 /** Procesador de `prueba.eco` (solo NODE_ENV=test): no hace nada y termina bien. */
 const eco: Procesador = async () => ({ ok: true });
@@ -263,6 +326,10 @@ export async function iniciarTrabajos(
 
   // Las colas que existen son las de config_sistema (si no se puede leer, el worker no arranca).
   const inicial = await db.withSistema((tx) => leerConfig(tx));
+  // 045: configuración de arranque validada antes de crear nada (workers, repetibles, adaptadores).
+  const colasConsumidas = colasDelProceso(inicial, process.env.WORKER_COLAS);
+  verificarPantallaSol(colasConsumidas, process.env);
+  const solEmitidos = deps.solEmitidos ?? solEmitidosDesdeEntorno(process.env);
 
   // Servicio auditado de descifrado (003): solo existe si el worker tiene la KEK.
   const servicio = deps.kek
@@ -307,6 +374,15 @@ export async function iniciarTrabajos(
   const notificador =
     deps.notificador ?? new NotificadorEventos(redis, { prefijo, logger });
   const solPortal = deps.solPortal ?? new MockSolPortal();
+  // 032: los cuatro trabajos del envío a SUNAT (cola `sire`, credencial `sire_api`).
+  const depsEnvio: DepsEnvio = {
+    db,
+    storage,
+    sireEscritura: deps.sireEscritura,
+    encolar: deps.encolarConsultaEnvio ?? crearEncoladoConsulta({ db, redis, prefijo }),
+    logger,
+    notificador,
+  };
   const ejecutor = new Ejecutor({
     db,
     redis,
@@ -353,6 +429,10 @@ export async function iniciarTrabajos(
       }),
       // 012b: cola `archivos`; sin credenciales. `permiteProvisional` usa el NODE_ENV del proceso (D2).
       "archivo.generar": generarArchivo({ db, storage, logger }),
+      "sire.reemplazo.enviar": enviarReemplazo(depsEnvio),
+      "sire.ticket.consultar": consultarTicket(depsEnvio),
+      "sire.propuesta.aceptar": aceptarPropuesta(depsEnvio),
+      "sire.preliminar.registrar": registrarPreliminar(depsEnvio),
       ...(servicio
         ? {
             "credencial.verificar_sol": verificarSol({
@@ -390,7 +470,7 @@ export async function iniciarTrabajos(
             "sol.ventas.cruzar": cruzarEmitidosSol({
               db,
               servicio,
-              solEmitidos: deps.solEmitidos ?? new MockSolEmitidos(),
+              solEmitidos,
             }),
           }
         : {}),
@@ -409,10 +489,12 @@ export async function iniciarTrabajos(
   const workers = crearWorkers({
     conexion,
     prefijo,
-    colas: [...inicial].map(([cola, c]) => ({
+    colas: [...inicial]
+      .filter(([cola]) => colasConsumidas.has(cola))
+      .map(([cola, c]) => ({
       cola: cola as NombreCola,
       concurrencia: c.concurrenciaGlobal,
-    })),
+      })),
     procesar: (cola, payload) => ejecutor.ejecutar(cola, payload),
   });
   const despachador = new Despachador({
@@ -538,6 +620,11 @@ export async function iniciarTrabajos(
         // Sin trabajos en curso BullMQ cierra enseguida; si no (p. ej. Redis caído), se fuerza y el proceso no escribe más.
         estado.muerto = true;
         await conTope(cerrarBull(true), ESPERA_ABORTO_MS);
+      }
+      // 045: el pool del navegador se cierra tras los trabajos en curso (usan sus contextos), también con el cierre vencido; un fallo no frena el apagado.
+      if (deps.pool !== undefined) {
+        const pool = deps.pool;
+        await conTope(Promise.resolve().then(() => pool.cerrar()), ESPERA_ABORTO_MS);
       }
       // H-028-2-2: los candados de los ciclos de este proceso se sueltan aquí, antes de que el llamador cierre el pool (SIGTERM:
       // `onApplicationShutdown` hace `detener` y enseguida `db.close()`), porque un tick que sigue en curso ya no podrá soltar el suyo en

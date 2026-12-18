@@ -4,7 +4,7 @@ import type { DiferenciaComprasDto, PropuestaComprasDto } from "@contapp/shared"
 import { AccesoError } from "../acceso/errores.js";
 import { esUuid } from "../clientes/contexto.js";
 
-export { exigirCliente, periodoDe } from "../ventas/apoyo.js";
+export { escrituraEnPeriodo, exigirCliente, periodoDe } from "../ventas/apoyo.js";
 
 /** Un id mal formado en la ruta es un recurso inexistente (404), igual que uno que no existe. */
 export function idDe(valor: string): string {

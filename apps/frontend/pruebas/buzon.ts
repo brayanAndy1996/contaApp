@@ -26,6 +26,8 @@ export const MENSAJES_BUZON = {
   listaVacia: "No hay mensajes en el buzón.",
   leidoEnSunat: "Leído en SUNAT",
   noLeidoEnSunat: "No leído en SUNAT",
+  /** 046 T14-2: conteo de adjuntos declarado por SUNAT en la fila. */
+  conteoAdjuntos: (n: number) => (n === 1 ? "1 adjunto" : `${n} adjuntos`),
   // Detalle
   abrirEnSunat: "Abrir en SUNAT",
   sinContenido: /aún no se obtuvo/i,
@@ -38,6 +40,7 @@ export const MENSAJES_BUZON = {
     mime: "Tipo de archivo no permitido",
     tamano: "Supera los 20 MB",
     tope_mensaje: "Superó el tope de 50 MB del mensaje",
+    no_descargable: "No descargable desde ContApp: ábrelo en SOL",
   },
   // Pantalla (textos propios; 024 los usa en la bandeja)
   cargarMas: "Cargar más",
@@ -81,6 +84,8 @@ export interface FilaBuzonPrueba {
   leidoEnSunat: boolean;
   contenidoObtenido: boolean;
   adjuntosDeclarados: number;
+  /** 046: número de documento extraído del asunto (o `null`). */
+  numeroDocumento: string | null;
   /** 024 (P-9): la fila de la bandeja lleva el cliente y la atención. */
   cliente: { id: string; razonSocial: string; archivado: boolean };
   atencion: {
@@ -108,6 +113,7 @@ export function filaBuzon(o: Partial<FilaBuzonPrueba> = {}): FilaBuzonPrueba {
     leidoEnSunat: false,
     contenidoObtenido: false,
     adjuntosDeclarados: 1,
+    numeroDocumento: "0150140012345",
     cliente: { id: CLIENTE_BUZON, razonSocial: "Alfa SAC", archivado: false },
     atencion: { estado: "pendiente", por: null, en: null },
     ...o,
@@ -119,7 +125,9 @@ export interface AdjuntoPrueba {
   nombre: string;
   mime: string | null;
   tamano: number;
-  omitido: "mime" | "tamano" | "tope_mensaje" | null;
+  omitido: "mime" | "tamano" | "tope_mensaje" | "no_descargable" | null;
+  /** 046 T14-2: por omisión, `true` solo si no está omitido. */
+  descargable: boolean;
 }
 
 export function adjuntoBuzon(o: Partial<AdjuntoPrueba> = {}): AdjuntoPrueba {
@@ -129,6 +137,7 @@ export function adjuntoBuzon(o: Partial<AdjuntoPrueba> = {}): AdjuntoPrueba {
     mime: "application/pdf",
     tamano: 20480,
     omitido: null,
+    descargable: (o.omitido ?? null) === null,
     ...o,
   };
 }

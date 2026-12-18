@@ -43,6 +43,7 @@ Los tres comparten código de `packages/*`. La lógica de negocio pura (reglas, 
 │ packages/domain    Lógica pura (sin IO)                       │
 │ packages/sunat     Adaptadores externos (puertos + adaptadores)│
 │ packages/sire-archivo  Lector del archivo del SIRE (TXT/ZIP)  │
+│ packages/sunat-sol Navegador (Playwright) para SOL, solo worker │
 │ packages/crypto    Cifrado de credenciales                    │
 │ packages/db        Esquema, migraciones, RLS, transacciones    │
 │ packages/queue     Colas, payloads, despachador justo          │
@@ -60,8 +61,9 @@ Regla de dependencias. Se valida con lint en `eslint.config.mjs`: `no-restricted
 | `db`, `crypto`, `storage`, `queue` | `shared` |
 | `sire-archivo` | `shared`, `domain` (para `Money`). Lo importan `sunat`, `apps/backend` y `apps/worker`; nunca `domain` ni `apps/frontend` (spec 044) |
 | `sunat` | `shared`, `domain` (para formatos y montos), `sire-archivo` (lector del archivo del SIRE) |
-| `apps/backend` | `packages/*` excepto `sunat` (el backend no habla con SUNAT); de `crypto` solo cifra (ADR-06). Ninguna otra app |
-| `apps/worker` | todos los `packages/*`. Ninguna otra app |
+| `sunat-sol` | `sunat` (puertos y errores), `playwright`. Único paquete con Playwright; solo lo importa `apps/worker` (spec 045) |
+| `apps/backend` | `packages/*` excepto `sunat` y `sunat-sol` (el backend no habla con SUNAT); de `crypto` solo cifra (ADR-06). Ninguna otra app |
+| `apps/worker` | todos los `packages/*`, incluido `sunat-sol`. Ninguna otra app |
 | `apps/frontend` | solo `shared` |
 
 Ninguna app importa código de otra app (ni por nombre `@contapp/<app>` ni por ruta relativa). Lo que deban compartir va a un `packages/*`; backend y worker se comunican solo por colas, BD y Redis.
@@ -72,18 +74,23 @@ Ninguna app importa código de otra app (ni por nombre `@contapp/<app>` ni por r
 |---|---|---|---|
 | `SireAuth` (variable `SIRE_CLIENT`) | `MockSireAuth` | `HttpSireAuth` (OAuth de SUNAT; spec 041) | worker |
 | `SireApiClient` (variable `SIRE_CLIENT`) | `MockSireApiClient` (propuestas desde fixtures) | `HttpSireApiClient` (spec 041) | worker |
-| `SolAuth` (variable `SOL_PORTAL`; verificar la clave SOL, R1) | `MockSolAuth` | Playwright en SOL, validación de login (spec propia) | worker |
-| `SolPortal` | «R2, pendiente» (sin mock en 009) | «R2, pendiente» (`PlaywrightSolPortal`: buzones, declaraciones PDT 621) | worker |
+| `SolAuth` (variable `SOL_PORTAL`; verificar la clave SOL, R1) | `MockSolAuth` | `PlaywrightSolAuth` (`packages/sunat-sol`: login, pantallas intermedias y salida en SOL; spec 045) | worker |
+| `SolPortal` | `MockSolPortal` (buzón con fixtures) | `PlaywrightSolPortal` (`packages/sunat-sol`: buzón electrónico, solo lectura; 046). En producción, el buzón exige la puerta `SOL_PUERTA_BUZON`; sin ella, `ErrorPortal` `no_disponible`. Declaraciones PDT 621: `no_disponible` | worker |
 | `ConsultaRuc` (variable `RUC_CLIENT`) | `MockConsultaRuc` | consulta RUC real (razón social, estado, condición; spec propia) | worker |
 | `XmlProvider` (variable `XML_PROVIDER`) | **`MockXmlProvider`** (fixtures o UBL sintético, errores y latencia configurables) | `RealXmlProvider` (fuente/API que entregará el equipo) | worker |
 | `KeyProvider` | `LocalKeyProvider` (par de llaves en archivos fuera del repo) | `AwsKmsKeyProvider` / `VaultKeyProvider` | backend (solo cifrar), worker (descifrar) |
 | `StorageProvider` | `LocalFsStorage` (`./storage`) | `S3Storage` | backend, worker |
 | `Mailer` | `SmtpMailer` → Mailpit | `SmtpMailer` / SES | worker |
 
-Selección por variables de entorno: `SIRE_CLIENT=mock|http`, `SOL_PORTAL=mock|playwright`, `RUC_CLIENT=mock|http`, `XML_PROVIDER=mock|real`, `KEY_PROVIDER=mock|local|aws|vault`, `STORAGE=mock|local|s3` (por defecto `mock`, ver spec 001).
+Selección por variables de entorno: `SIRE_CLIENT=mock|http`, `SOL_PORTAL=mock|playwright` (con `SOL_NAVEGADOR=con_ventana|sin_ventana`, 045 P-7), `RUC_CLIENT=mock|http`, `XML_PROVIDER=mock|real`, `KEY_PROVIDER=mock|local|aws|vault`, `STORAGE=mock|local|s3` (por defecto `mock`, ver spec 001).
 Con todo en `mock` el sistema funciona de punta a punta **sin conectarse a SUNAT**, lo que permite desarrollar y demostrar sin claves reales.
 
 Prueba de contrato del SIRE (041, CA-15); no es un adaptador: `pnpm --filter @contapp/sunat test:contrato` corre `*.contrato.spec.ts` solo con `SIRE_CONTRATO=1`; `test` y `test:int` la excluyen.
+Prueba de contrato de SOL (045, CA-10): `pnpm --filter @contapp/sunat-sol test:contrato` corre `sol.contrato.spec.ts` solo con `SOL_CONTRATO=1`; las credenciales van en variables de la sesión o en `packages/sunat-sol/.env.contrato` (local, ignorado por git, solo se lee en `--mode contrato`; nunca el `.env` general); `test`, `test:int` y CI la excluyen. Ver `packages/sunat-sol/README.md`.
+
+Buzón SOL real (046): `PlaywrightSolPortal` abre **una sesión por trabajo** (un login y un «Salir»; el procesador llama `cerrarSesion` en `finally`, y una sesión sin uso se cierra sola a los 60 s). El listado sale de la respuesta JSON de `listNotiMenPag` que el visor del buzón (`iframe#iframeApplication`) ya pide, nunca del DOM ni de pedidos propios; las dos bandejas (notificaciones `tipoMsj` 2 y mensajes `tipoMsj` 1, confirmadas en SOL real) se mezclan por fecha y el cursor es opaco (HMAC con clave del proceso). Dentro del visor rige una **lista blanca exacta** de rutas (solo GET: `visor/master`, `listNotiMenPag`, `ajax/listarCarpetas` y, del SOL falso, `estaticos/visor.js|css`): cualquier otro pedido se aborta, también el detalle automático del primer mensaje, que SOL marcaría como leído (RF-126). `obtenerMensaje` (P-1 b) solo abre un mensaje que el JSON de esa misma sesión da por leído, con un permiso de una sola lectura por `codMensaje` (detalle y contenido; **nunca** `bajarArchivo`: los adjuntos salen solo como metadatos en 046); un no leído falla con `no_leido` sin pedir nada, y un detalle con `updateLeido: true` da `marcado_por_sunat` (alerta). Todo documento se entrega con una CSP `sandbox` sin descargas (las descargas no pasan por los interceptores de red) y la lectura propia corre en un mundo aislado del frame del visor. Puerta (P-5): con `NODE_ENV=production` y `SOL_PORTAL=playwright`, el buzón solo se abre con `SOL_PUERTA_BUZON=AAAA-MM-DD` (fecha del acta de la prueba de contrato `puerta`); sin ella el buzón responde `no_disponible` y `SolAuth` real sigue activo. La ventana de captura (por omisión 00:00–06:00 de Lima) son las columnas `ventana_inicio_min` y `ventana_duracion_min` de `buzon_programacion`, no una variable de entorno. La prueba de contrato del buzón es `SOL_CONTRATO_BUZON=listar|puerta|leer` (ver `packages/sunat-sol/README.md`); nunca corre en `test`, `test:int` ni CI.
+
+Navegador de SOL (045, P-7): con `SOL_PORTAL=playwright` el worker `sol` abre Chromium **con ventana** por omisión (`SOL_NAVEGADOR=con_ventana|sin_ventana`; otro valor falla el arranque), porque SOL real corta la conexión al modo headless (`net::ERR_CONNECTION_RESET`). En el servidor eso exige una pantalla virtual (Xvfb, `DISPLAY` definido) en el proceso que consume `sol`; la imagen y su arranque son de la spec de despliegue. No se altera el user agent. Las pruebas contra el SOL falso corren sin ventana (`PoolNavegador` sin `conVentana`).
 
 ## 4. Multitenancy
 
@@ -142,6 +149,8 @@ guarda {ciphertext, nonce, dek_envuelta,           usa y descarta
 ## 6. Colas y trabajos
 
 ### 6.1 Colas (BullMQ)
+`WORKER_COLAS` (spec 045): lista de nombres de cola separados por coma que consume cada proceso worker; ausente = todas; un nombre desconocido falla el arranque. Permite desplegar el mismo código como dos procesos (p. ej. `WORKER_COLAS=sire,xml,archivos,programados,notificaciones` y otro solo con `sol`). El navegador solo se abre si el proceso consume `sol` y `SOL_PORTAL=playwright`.
+
 | Cola | Trabajos | Concurrencia por defecto |
 |---|---|---|
 | `sire` | `sire.propuesta.descargar`, `sire.reemplazo.enviar`, `sire.ticket.consultar`, `sire.periodos.listar` | 4 |

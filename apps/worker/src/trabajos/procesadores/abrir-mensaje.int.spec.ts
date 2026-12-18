@@ -418,6 +418,26 @@ describe("CA-8: adjuntos", () => {
     expect(p.almacen.intentosGuardar).toHaveLength(6);
   });
 
+  it("046 T14-2: los de solo metadatos (SOL real) quedan como no_descargable con nombre y tamaño declarado, sin nada en storage", async () => {
+    const adjuntos: AdjuntoSol[] = [
+      { idSunat: "4321", nombre: "anexo-sintetico.pdf", descargable: false, tamanoKb: 85 },
+      { idSunat: "", nombre: "otro-sintetico.zip", descargable: false, tamanoKb: null },
+      adj("N1", "carta.pdf", pdf()),
+    ];
+    const p = await preparar({ adjuntos });
+    const f = await conWorker(p, () => abrir(p), { storage: p.almacen });
+    expect([f.estado, f.motivo]).toEqual(["completado", null]);
+    expect(resultadoDe(f)).toEqual({ adjuntos: 1, omitidos: 2, marcoLeido: true });
+    const filas = await adjuntosDe(admin, p.mensajeId);
+    expect(filas.map((x) => [x.id_sunat, x.nombre, x.omitido, x.tamano === null ? null : Number(x.tamano), x.ruta === null, x.sha256 === null])).toEqual([
+      ["4321", "anexo-sintetico.pdf", "no_descargable", 85 * 1024, true, true],
+      ["N1", "carta.pdf", null, pdf().byteLength, false, false],
+      ["sin-id-2", "otro-sintetico.zip", "no_descargable", null, true, true], // sin numId: id interno por posición
+    ]);
+    // El contenido y el único adjunto con bytes: nada más escrito.
+    expect(p.almacen.rutas()).toHaveLength(2);
+  });
+
   it("dos «Abrir» del mismo mensaje dejan un solo trabajo, un solo pedido al portal y los adjuntos una vez (CA-4, CA-11)", async () => {
     const p = await preparar({
       adjuntos: [adj("B1", "uno.pdf", pdf()), adj("B2", "dos.pdf", pdf())],

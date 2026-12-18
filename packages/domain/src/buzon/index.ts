@@ -13,10 +13,12 @@ export type { Clasificacion, EntradaClasificacion } from "./clasificar";
 export {
   capturaVencida,
   desfaseCliente,
+  primeraFranja,
   seleccionarVencidos,
   ultimaFranja,
 } from "./programacion";
-export type { CandidatoCaptura } from "./programacion";
+export type { CandidatoCaptura, VentanaBuzon } from "./programacion";
+export { extraerNumeroDocumento } from "./numero-documento";
 export {
   CURSOR_RELLENO,
   DIAS_AVISO_PRIMERA_SINCRONIZACION,

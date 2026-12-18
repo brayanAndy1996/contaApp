@@ -322,9 +322,10 @@ describe("D13 · GET /plataforma/estudios", () => {
       usuarios: { activos: 1, maximo: 3 },
       ultimoUso: expect.any(String),
       pruebaVenceEn: expect.any(String),
+      escrituraSire: false,
     });
     for (const x of r.body)
-      expect(Object.keys(x).sort()).toEqual(["estado", "id", "nombre", "plan", "pruebaVenceEn", "rucs", "ultimoUso", "usuarios"]);
+      expect(Object.keys(x).sort()).toEqual(["escrituraSire", "estado", "id", "nombre", "plan", "pruebaVenceEn", "rucs", "ultimoUso", "usuarios"]);
     expect(r.text).not.toMatch(/precio|email|correo|argon|token/i);
     // un estudio existente sin suscripción no rompe el listado: D14 (T13a) lo muestra con plan y estado nulos
     expect(r.body.find((x: any) => x.id === sinSus.tenantId)).toEqual({
@@ -336,6 +337,7 @@ describe("D13 · GET /plataforma/estudios", () => {
       usuarios: { activos: 1, maximo: null },
       ultimoUso: expect.any(String),
       pruebaVenceEn: null,
+      escrituraSire: false,
     });
   });
 });

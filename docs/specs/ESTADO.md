@@ -41,7 +41,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 029-cuenta-segura | A | hecha | — | Rama spec/029-cuenta-segura sin mergear (desde main). Migraciones 0078–0081 (siguiente libre: 0082). 2 riesgos bajos aceptados. Detalle: `029-*/cierre.md` |
 | 030-roles-personalizados | A | hecha | — | Rama sin mergear (sobre 029). Migraciones 0082–0087 (siguiente libre: 0088). Ronda 1: 2 altos, 3 medios, 4 bajos; ronda 2: 1 alto, 1 medio, 1 bajo; todos resueltos. Detalle: `030-*/cierre.md` |
 | 031-auditoria-consulta | B | hecha | — | Mergeada en `main` (4bb0a50, PR #7). CI verde con la suite completa. Migración 0088 (siguiente libre: 0089). Detalle: `031-*/cierre.md` |
-| 032-envio-sire-ticket | A | aprobada | — | RF-104 · HU-27. Aprobada 2026-11-24 (P-1 a P-10 con la recomendación). Desbloqueada 2026-12-07: P-1 resuelta por la 043 (nombre `LE{RUC}{AAAAMM}00{080400\|140400}02{O}{I}{M}2`, formatos validados con el PVSIRE). P-2 y el codLibro de la subida TUS (080000/140000) se confirman en el piloto. Rama desde `main` tras mergear la 043. Depende de 041, ya verificada (2026-11-28). |
+| 032-envio-sire-ticket | A | hecha | — | Mergeada el 2026-12-17 (PR #25). Piloto real hecho; parciales en uso real: CA-4, CA-6, CA-9. Migraciones 0106–0112 (siguiente migración libre: 0113). Detalle: `032-*/cierre.md` |
 | 033-catalogo-global-icb | A | hecha | — | Mergeada en `main` junto con 035 y 036 (PR único). Migraciones 0090–0093. 2 rondas ADV; H-1, H-7, H-9 aceptados. Detalle: `033-*/cierre.md` |
 | 034-lupa-ventas | C | hecha | — | Mergeada en `main` (24e62ba, PR #10). Sin migraciones (siguiente libre: 0089). CI verde con E2E (cobertura packages/* con 1 re-run por ruido de runner). Detalle: `034-*/cierre.md` |
 | 035-cruce-emitidos-sol | B | hecha | — | Mergeada en `main` junto con 033 y 036 (PR único). Migración 0089 (siguiente libre: 0095). E2E validado en el CI del PR. Detalle: `035-*/cierre.md` |
@@ -52,7 +52,10 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 040-avisos-dependencias | C | hecha | — | Decisión del usuario 2026-11-17. `pnpm audit --prod` de 6 avisos a 0. CI verde con E2E. Detalle: `040-*/cierre.md` |
 | 041-sire-real-lectura | A | hecha | — | Mergeada en `main` (029a43b, PR #9). SIRE real de solo lectura (`SIRE_CLIENT=http`); sin migraciones; prueba de contrato corrida por el usuario en 2 RUC. Detalle: `041-*/cierre.md` |
 | 042-acelerar-desarrollo | D | hecha | — | Merge b3255e5 (PR #2). CI completo 2 h 46 min → 27–31 min; nivel 1 en spec/* 6–7 min; cobertura única por app; ESTADO liviano. Detalle: `042-acelerar-desarrollo/cierre.md` |
-| 043-formatos-importacion-sire | A | hecha | — | Rama `spec/043-formatos-importacion-sire` sin mergear. Desbloquea 032 (P-1). RCE/RVIE oficiales, validados en el PVSIRE. Migraciones 0100–0101 (siguiente libre: 0102). Detalle: `043-*/cierre.md` |
+| 043-formatos-importacion-sire | A | hecha | — | Mergeada en `main` (PR #20, 2026-12-08). Desbloquea 032 (P-1). RCE/RVIE oficiales, validados en el PVSIRE. Migraciones 0100–0101 (siguiente libre: 0102). Detalle: `043-*/cierre.md` |
+| 045-sol-base | A | hecha | — | SOL base + SolAuth real. Cerrada 2026-12-08: CA-1 a CA-10 (contrato real favorable, `resultados.md`), revisión T12 aprobada con observaciones (deuda para 046 en `spec.md`). P-7: navegador con ventana (SOL corta el headless). Cierre: `cierre.md` |
+| 046-buzon-sol-real | A | hecha (puerta cerrada) | — | Buzón SOL real. Cerrada 2026-12-10: CA-1 a CA-13 y CA-15; CA-14 (a) y (c) favorables contra SOL real. **Puerta de producción cerrada** hasta `puerta` (CA-14 b, con autorización escrita del titular), `listar` de madrugada y spec de despliegue (Xvfb). Adjuntos: visibles como no descargables. Migraciones 0102–0104 (siguiente libre: 0105). Cierre: `046-*/cierre.md` |
+| 047-credencial-ilegible | B | hecha | — | Credencial que el worker no puede descifrar: sin reintentos, motivo `credencial_ilegible` (hoy sale como «SUNAT no responde»). Migración 0105 (siguiente libre: 0106). Cierre: `047-*/cierre.md` |
 | 044-importar-archivo-sire | A | hecha | — | Mergeada en `main` (6586a1e, PR #15). Paquete `sire-archivo`; importar TXT/ZIP real en ventas y compras. Migraciones 0098–0099 (siguiente libre: 0100). Detalle: `044-*/cierre.md` |
 
 ## Hallazgos adversariales abiertos
@@ -82,7 +85,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [despliegue] Riesgo bajo aceptado: Node 24 (Unicode 16) vs ICU de PostgreSQL: la BD puede rechazar letras muy nuevas. → `HALLAZGOS.md#notas-movidas`
 - [005] Riesgo bajo aceptado: se rechazan ZWJ/ZWNJ en nombres de invitación (persa, índicos, emojis); no afecta al español. → `005-*/cierre.md`
 - [005] Riesgo bajo aceptado: `invitacion_vigente` lee la membresía del invitador sin bloqueo. → `005-*/cierre.md`
-- [siguientes] Próxima migración libre: 0098 (ver fila de 037); rangos usados por cada spec hasta 021. → `HALLAZGOS.md#notas-movidas`
+- [siguientes] Próxima migración libre: 0113 (ver fila de 032); rangos usados por cada spec hasta 021. → `HALLAZGOS.md#notas-movidas`
 - [permisos] Si se separan `clientes.crear` y `clientes.asignar`, revisar `POST /clientes` con `responsableId` y el select de responsable. → `HALLAZGOS.md#notas-movidas`
 - [RF-005/006] Un plan asignado a un estudio en Prueba lo deja en `prueba` (decisión 2026-11-03): resolver antes de aplicar vencimientos. → `HALLAZGOS.md#notas-movidas`
 - [R3] El Dueño aún no cambia de plan por su cuenta (RF-005); lo hace el super-admin.

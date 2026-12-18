@@ -88,9 +88,9 @@ describe.each([
 });
 
 describe("prefijosCliente incluye el área nueva", () => {
-  it("devuelve archivos, buzon, xml e importaciones del cliente", () => {
+  it("devuelve archivos, buzon, envios, xml e importaciones del cliente", () => {
     expect([...prefijosCliente(T, C)].sort()).toEqual(
-      [`archivos/${T}/${C}/`, `buzon/${T}/${C}/`, `importaciones/${T}/${C}/`, `xml/${T}/${C}/`].sort(),
+      [`archivos/${T}/${C}/`, `buzon/${T}/${C}/`, `envios/${T}/${C}/`, `importaciones/${T}/${C}/`, `xml/${T}/${C}/`].sort(), // `envios`: 032 D-10
     );
   });
 });

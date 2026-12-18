@@ -4,7 +4,7 @@
 //
 // Contrato verificado:
 //   auth.estudios_listar(p_token_hash bytea) -> (id, nombre, plan_codigo, plan_nombre, estado, rucs_usados, max_rucs, max_rucs_extra,
-//     rucs_extra_contratados, usuarios_activos, max_usuarios, ultimo_uso, prueba_vence_en); STABLE SECURITY DEFINER de contapp_auth,
+//     rucs_extra_contratados, usuarios_activos, max_usuarios, ultimo_uso, prueba_vence_en, escritura_sire [T22d]); STABLE SECURITY DEFINER de contapp_auth,
 //     EXECUTE solo contapp_backend; sesion viva con alta en admin_plataforma y factor <> 'pendiente' (si no, 42501 `permiso_denegado`);
 //     orden por nombre e id; sin precios ni datos de clientes o personas.
 //   public.estudio_uso_plataforma(p_tenant uuid) -> (rucs_usados int, ultima_auditoria timestamptz); SECURITY DEFINER de contapp_migrator,
@@ -34,7 +34,9 @@ const FIRMA_USO = "public.estudio_uso_plataforma(uuid)";
 const SQL_LISTAR = "select * from auth.estudios_listar($1::bytea)";
 const SQL_USO = "select * from public.estudio_uso_plataforma($1::uuid)";
 
+// Ajuste de 032 (T22d, D-35): la bandera de escritura SIRE es un booleano, no un dato de personas, precios ni RUC.
 const CLAVES_LISTAR = [
+  "escritura_sire",
   "estado",
   "id",
   "max_rucs",
@@ -212,6 +214,7 @@ describe("auth.estudios_listar · conteos y limites (CA-1, CA-3, D-1, D-6, P-2)"
       max_usuarios: 3,
       ultimo_uso: null,
       prueba_vence_en: expect.any(Date),
+      escritura_sire: false,
     });
     expect(rows.find((f) => f.id === b.id)).toEqual({
       id: b.id,
@@ -227,6 +230,7 @@ describe("auth.estudios_listar · conteos y limites (CA-1, CA-3, D-1, D-6, P-2)"
       max_usuarios: null,
       ultimo_uso: null,
       prueba_vence_en: null,
+      escritura_sire: false,
     });
   });
 
@@ -260,6 +264,7 @@ describe("auth.estudios_listar · conteos y limites (CA-1, CA-3, D-1, D-6, P-2)"
       max_usuarios: null,
       ultimo_uso: null,
       prueba_vence_en: null,
+      escritura_sire: false,
     });
   });
 
@@ -280,10 +285,12 @@ describe("auth.estudios_listar · conteos y limites (CA-1, CA-3, D-1, D-6, P-2)"
       max_usuarios: null,
       ultimo_uso: null,
       prueba_vence_en: null,
+      escritura_sire: false,
     });
   });
 
-  it("D-6: cada fila tiene exactamente las 13 claves (sin precios, RUC, razon social, correos ni nombres de personas), con y sin plan", async () => {
+  // Ajuste de 032 (T22d, D-35): la bandera de escritura SIRE es un booleano, no un dato de personas, precios ni RUC.
+  it("D-6: cada fila tiene exactamente las 14 claves (sin precios, RUC, razon social, correos ni nombres de personas), con y sin plan", async () => {
     const p = await ep.plan({ precioMensual: "123.45", precioAnual: "999.99", precioRucExtra: "7.77" });
     const con = await estudio({ plan: p, clientes: 1, activos: 1 });
     const sin = await estudio({ clientes: 1, activos: 1 });

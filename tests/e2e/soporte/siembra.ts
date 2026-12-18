@@ -141,6 +141,18 @@ export class Siembra {
     });
   }
 
+  /**
+   * 032: enciende (o apaga) la escritura ante SUNAT del estudio. La ruta real es del super-admin (`PUT /plataforma/estudios/:id/
+   * escritura-sire`, con segundo factor); aquí va por SQL con el superusuario, como el resto de la siembra.
+   */
+  async escrituraSire(tenantId: string, habilitada = true): Promise<void> {
+    const r = await this.pool.query(
+      "update tenant set escritura_sire = $2 where id = $1",
+      [tenantId, habilitada],
+    );
+    if (r.rowCount !== 1) throw new Error("No existe el estudio.");
+  }
+
   /** Un usuario nuevo con membresía activa en el estudio. */
   async miembro(
     tenantId: string,

@@ -138,6 +138,8 @@ export interface EstudioPlataforma {
   maxUsuarios: number | null;
   ultimoUso: Date | null;
   pruebaVenceEn: Date | null;
+  /** 032 (D-35): bandera de escritura SIRE del estudio. */
+  escrituraSire: boolean;
 }
 export interface SuscripcionAsignada {
   tenantId: string;
@@ -515,6 +517,7 @@ export function crearAuthRepo(tx: TxConsulta): AuthRepo {
           maxUsuarios: enteroONulo(x.max_usuarios),
           ultimoUso: (x.ultimo_uso ?? null) as Date | null,
           pruebaVenceEn: (x.prueba_vence_en ?? null) as Date | null,
+          escrituraSire: x.escritura_sire === true,
         })),
       ),
     suscripcionAsignar: (tokenHashSesion, tenantId, planId, rucsExtra) =>

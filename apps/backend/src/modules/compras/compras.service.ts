@@ -9,7 +9,6 @@ import {
   type Alcance,
   type ContappDb,
 } from "@contapp/db";
-import { puedeEscribir } from "@contapp/domain";
 import {
   listarComprasSchema,
   type DetalleCompra,
@@ -23,7 +22,7 @@ import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
 import { contextoDe } from "../clientes/contexto.js";
 import { Encolador } from "../trabajos/encolador.js";
-import { aDiferenciaDto, aPropuestaDto, exigirCliente, idDe, periodoDe } from "./apoyo.js";
+import { aDiferenciaDto, aPropuestaDto, escrituraEnPeriodo, exigirCliente, idDe, periodoDe } from "./apoyo.js";
 import { codificarCursor, decodificarCursor } from "./cursor.js";
 import { ComprasError } from "./errores.js";
 import { autoresDe } from "./autor.js";
@@ -61,7 +60,7 @@ export class ComprasService {
     await this.db.withTenant(ctx, async (tx) => {
       await exigirCliente(tx, clienteId, alcance, true);
       const { estado } = await leerEstadoPeriodo(tx, clienteId, periodo);
-      const escritura = puedeEscribir(estado, [...permisos]);
+      const escritura = escrituraEnPeriodo(estado, [...permisos]);
       if (!escritura.ok) throw new ComprasError(escritura.codigo);
       const configuradas = new Set((await leerEstadoCredenciales(tx, clienteId)).map((f) => f.tipo));
       if (!CREDENCIALES_DESCARGA.every((t) => configuradas.has(t))) throw new AccesoError("credencial_no_configurada");

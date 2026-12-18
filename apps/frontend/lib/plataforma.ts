@@ -37,6 +37,22 @@ export const MENSAJES_PLATAFORMA = {
   extraInvalido: "Los RUCs adicionales superan el tope del plan.",
   extraNoValido: "Indica una cantidad entera de RUCs adicionales (0 o más).",
   suscripcionGuardada: "Suscripción actualizada.",
+  // 032 T22d (D-35): interruptor «Envío a SUNAT» por estudio.
+  envioSunat: "Envío a SUNAT",
+  envioEncendido: "Envío a SUNAT: Encendido",
+  envioApagado: "Envío a SUNAT: Apagado",
+  preguntaEnvio: (encendido: boolean, estudio: string) =>
+    encendido
+      ? `¿Apagar el envío real a SUNAT para ${estudio}?`
+      : `¿Encender el envío real a SUNAT para ${estudio}?`,
+  avisoEncender:
+    "Con el envío encendido, el estudio podrá enviar sus libros reales a SUNAT (SIRE). Además, el servidor debe tener SIRE_ESCRITURA=http.",
+  avisoApagar: "Con el envío apagado, el estudio ya no podrá enviar libros a SUNAT. Los envíos en curso no se cancelan.",
+  notaServidor:
+    "El envío real a SUNAT también necesita SIRE_ESCRITURA=http en el servidor; sin esa variable, encender el interruptor no envía nada.",
+  envioCambiado: (habilitada: boolean, estudio: string) =>
+    `Envío a SUNAT ${habilitada ? "encendido" : "apagado"} para ${estudio}.`,
+  segundoFactor: "Verifica tu segundo factor para cambiar el envío a SUNAT.",
 } as const;
 
 /** `GET /plataforma/yo`: 200 con `admin: true` es "admin"; 403 es "sin_permiso"; otro fallo es "error". */
@@ -75,6 +91,12 @@ export function mensajeGeneral(status: number): string {
   if (status === 403) return MENSAJES.sinPermiso;
   if (status === 404) return MENSAJES.noEncontrado;
   return MENSAJES.errorGeneral;
+}
+
+/** Errores de encender o apagar el envío a SUNAT: 403 `segundo_factor_requerido`, y los comunes (403, 404, otros). */
+export function mensajeDeEscrituraSire(status: number, datos: unknown): string {
+  if (status === 403 && codigoDe(datos) === "segundo_factor_requerido") return MENSAJES_PLATAFORMA.segundoFactor;
+  return mensajeGeneral(status);
 }
 
 /** Errores de crear o editar un plan: 400 (valores), 409 `codigo_existente`, 403 y 404. */
