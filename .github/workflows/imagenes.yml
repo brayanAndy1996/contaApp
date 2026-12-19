@@ -31,6 +31,12 @@ jobs:
       - name: Construir imagen del frontend
         run: docker build -f despliegue/Dockerfile --target web --build-arg BACKEND_URL=http://backend:4000 -t "contapp-web:${CONTAPP_VERSION}" .
 
+      - name: "Construir imagen del worker de SOL (spec 050, Chromium + Xvfb)"
+        run: docker build -f despliegue/Dockerfile --target app-sol -t "contapp-app-sol:${CONTAPP_VERSION}" .
+
+      - name: Prueba del navegador con ventana dentro de Xvfb (sin internet)
+        run: bash despliegue/scripts/probar-navegador.sh
+
       - name: Prueba de humo del Compose de producción (valores generados, sin SUNAT)
         # Como root: los env/*.env quedan con permisos 600 y la llave la lee el uid 1000 del contenedor.
         run: |
@@ -50,12 +56,20 @@ jobs:
             RESPALDOS=/tmp/respaldos-humo bash scripts/respaldar.sh
             bash scripts/restaurar-prueba.sh "$(ls /tmp/respaldos-humo/pg-*.dump | head -1)"
             docker compose -f compose.produccion.yml logs --no-color worker | grep -q "Worker iniciado"
+            # Worker de SOL (spec 050): arranca con Xvfb, consume solo la cola `sol` y el navegador no se abre sin trabajos.
+            install -m 600 env/worker-sol.env.example env/worker-sol.env
+            touch .sol-real
+            docker compose -f compose.produccion.yml -f compose.sol-real.yml up -d worker-sol
+            sleep 15
+            docker compose -f compose.produccion.yml -f compose.sol-real.yml logs --no-color worker-sol | tee /dev/stderr | grep -q "Worker iniciado"
+            docker compose -f compose.produccion.yml -f compose.sol-real.yml ps --format "{{.Service}} {{.State}}" | grep -q "worker-sol running"
+            rm -f .sol-real
             docker compose -f compose.produccion.yml down -v
           '
 
       - name: Empaquetar
         run: |
-          docker save "contapp-app:${CONTAPP_VERSION}" "contapp-web:${CONTAPP_VERSION}" | gzip -6 > contapp-imagenes.tar.gz
+          docker save "contapp-app:${CONTAPP_VERSION}" "contapp-app-sol:${CONTAPP_VERSION}" "contapp-web:${CONTAPP_VERSION}" | gzip -6 > contapp-imagenes.tar.gz
           sha256sum contapp-imagenes.tar.gz > contapp-imagenes.tar.gz.sha256
           ls -lh contapp-imagenes.tar.gz
 

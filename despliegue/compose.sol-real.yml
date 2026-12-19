@@ -1,0 +1,48 @@
+# Spec 050: worker de SOL (Chromium con ventana dentro de Xvfb) con salida a internet. Se suma al compose principal:
+#   docker compose -f compose.produccion.yml [-f compose.sire-real.yml] -f compose.sol-real.yml ...
+# (scripts/comun.sh lo agrega solo cuando existe el archivo `.sol-real`, que crea scripts/activar-sol-real.sh).
+# Un proceso aparte del worker principal: si el navegador se cae o consume memoria, el SIRE, el XML y los archivos no se enteran.
+services:
+  worker-sol:
+    image: contapp-app-sol:${CONTAPP_VERSION:-0.1.0}
+    command:
+      - xvfb-run
+      - -a
+      - --server-args=-screen 0 1280x800x24 -nolisten tcp
+      - node
+      - apps/worker/dist/main.js
+    # El segundo archivo pisa al primero: WORKER_COLAS=sol, SOL_PORTAL=playwright, SOL_NAVEGADOR=con_ventana.
+    env_file:
+      - env/worker.env
+      - env/worker-sol.env
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    volumes:
+      - storage:/datos/storage
+      - ./secretos/kek-private.pem:/secretos/kek-private.pem:ro
+      - ./secretos/kek-public.pem:/secretos/kek-public.pem:ro
+    networks: [datos, salida]
+    read_only: true
+    # Chromium escribe su perfil temporal en /tmp (con exec: los tmpfs de Docker son noexec por defecto) y necesita memoria compartida.
+    tmpfs:
+      - /tmp:exec,size=512m
+    shm_size: 512m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # Cola `sol`: 2 navegadores a la vez como máximo (config_sistema). Cada uno ~300 MB.
+    mem_limit: 1280m
+    cpus: 1.0
+    environment:
+      HOME: /tmp
+
+networks:
+  salida: {}

@@ -12,4 +12,6 @@ fi
 gunzip -c "$archivo" | docker load
 docker image inspect "contapp-app:$CONTAPP_VERSION" "contapp-web:$CONTAPP_VERSION" >/dev/null \
   || falla "el archivo no trae contapp-app:$CONTAPP_VERSION y contapp-web:$CONTAPP_VERSION"
+# Spec 050: la imagen del worker de SOL (Chromium + Xvfb) viaja en el mismo paquete desde la versión con spec 050; solo se avisa si falta.
+docker image inspect "contapp-app-sol:$CONTAPP_VERSION" >/dev/null 2>&1 || info "Aviso: este paquete no trae contapp-app-sol (el worker de SOL real no se podrá encender con él)."
 info "Imágenes cargadas ✔"

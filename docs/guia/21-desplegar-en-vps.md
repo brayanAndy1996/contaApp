@@ -184,6 +184,52 @@ Repite la comprobación, guarda copia de los `env` en `env-copias/`, pone `SIRE_
 
 > **Una clave SOL equivocada puede bloquear el acceso SOL del contribuyente.** Verifica con calma y no repitas intentos.
 
+## 13 · Dejar listos SOL (clave y buzón) y el envío a SUNAT (spec 050)
+
+Los tres vienen **apagados** y cada uno se enciende con su script. Orden recomendado: SIRE (sección 12) → clave SOL → buzón → envío. Todo lo que sigue necesita el paquete de «Imágenes» **nuevo** (ahora trae también `contapp-app-sol`, la imagen con Chromium y Xvfb); súbelo y cárgalo como en los pasos 1, 2 y 4.
+
+**Sube además** (binario) a `/opt/contapp/despliegue/`: `Dockerfile` no hace falta; sí `compose.sol-real.yml`, `env/worker-sol.env.example` y los scripts `activar-sol-real.sh`, `activar-envio.sh`, `probar-navegador.sh`, `probar-navegador.mjs`, `probar-sunat.sh` y `comun.sh`.
+
+### A · La clave SOL real
+
+```bash
+cd /opt/contapp/despliegue
+free -h                                   # el worker de SOL necesita ~1,3 GB libres más lo de AquaGestión
+sudo bash scripts/activar-sol-real.sh
+```
+
+El script revisa la memoria (se niega con menos de 2500 MB disponibles; `--forzar` lo omite), prueba que el navegador arranca con ventana dentro de Xvfb, comprueba que el VPS llega a `e-menu.sunat.gob.pe` y solo entonces cambia `SOL_PORTAL=playwright` en backend y worker, saca la cola `sol` del worker principal y levanta `worker-sol` (un proceso aparte). Para volver al simulador: `sudo bash scripts/activar-sol-real.sh --desactivar`.
+
+En la app: guarda la credencial SOL del cliente y pulsa **Verificar**. Ahora entra a SOL de verdad: «Verificando clave SOL» tarda varios segundos y termina «Verificada» o con el motivo que dé SOL (módulo 06). **Una clave equivocada puede bloquear el acceso SOL del contribuyente: no repitas intentos.**
+
+### B · El buzón real: la «puerta» (acción tuya)
+
+Con SOL real encendido, el buzón sigue respondiendo `no_disponible` hasta que exista la **puerta de producción** (spec 046). No se salta: protege de marcar mensajes como leídos en SUNAT por error. Para abrirla:
+
+1. Con **autorización escrita del titular**, corre desde tu PC la prueba de contrato `puerta` (`SOL_CONTRATO_BUZON=puerta`; pasos y advertencias en `packages/sunat-sol/README.md`). Antes, `listar` una vez de día y otra de madrugada.
+2. Si da `PUERTA FAVORABLE`, entra a SOL a mano y confirma, sin abrirlo, que el mensaje sigue no leído. Anota el acta en `docs/specs/046-buzon-sol-real/resultados.md`.
+3. Solo entonces, en el VPS: en `env/worker-sol.env` quita el `#` de `SOL_PUERTA_BUZON=` y pon la fecha del acta (`AAAA-MM-DD`), y recrea el worker:
+
+```bash
+docker compose -f compose.produccion.yml -f compose.sire-real.yml -f compose.sol-real.yml up -d worker-sol
+```
+
+(si no encendiste la sección 12, usa solo `-f compose.produccion.yml -f compose.sol-real.yml`). La revisión nocturna (00:00 a 06:00 de Lima) y «Revisar buzón ahora» pasan a leer SOL real, sin abrir mensajes no leídos. Los adjuntos siguen visibles solo como metadatos.
+
+### C · El envío a SUNAT
+
+Es lo único que **escribe** en SUNAT: reemplaza lo presentado y no se deshace. Necesita la lectura real del SIRE (sección 12).
+
+```bash
+sudo bash scripts/activar-envio.sh        # pide escribir ENVIAR; pone SIRE_ESCRITURA=http en backend y worker
+```
+
+Faltan dos interruptores **dentro de la app**: el super-admin enciende «Envío a SUNAT» del estudio en `/admin`, y quien envía debe tener el permiso `sire.enviar` (Dueño y Administrador lo traen) y haber verificado el segundo factor. Pruébalo primero con un RUC propio y un periodo abierto (módulo 20). Para apagarlo: `sudo bash scripts/activar-envio.sh --desactivar`.
+
+### D · Lo que sigue sin SUNAT real
+
+La **consulta de RUC** (razón social y condición) y la **actividad (CIIU)** siguen simuladas: la spec 051 está en borrador y espera dos decisiones tuyas. Mientras tanto, escribe la razón social a mano al crear el cliente. Tampoco hay todavía XML real, PDT 621 ni emitidos de SOL.
+
 ## Ejercicios de calentamiento
 
 1. ¿Por qué se sube todo en modo binario?

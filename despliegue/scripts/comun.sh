@@ -7,6 +7,8 @@ export CONTAPP_VERSION="${CONTAPP_VERSION:-0.1.0}"
 COMPOSE=(docker compose -f "$DIR/compose.produccion.yml")
 # Spec 049: con la marca `.sire-real` (la crea activar-sire-real.sh) el worker se une a la red con salida a internet.
 if [ -f "$DIR/.sire-real" ]; then COMPOSE+=(-f "$DIR/compose.sire-real.yml"); fi
+# Spec 050: con la marca `.sol-real` (la crea activar-sol-real.sh) se suma el worker de SOL (Chromium + Xvfb).
+if [ -f "$DIR/.sol-real" ]; then COMPOSE+=(-f "$DIR/compose.sol-real.yml"); fi
 RESPALDOS="${RESPALDOS:-/var/backups/contapp}"
 # Salud de AquaGestión (otro sistema del mismo servidor): se comprueba antes y después de tocar algo compartido.
 # `${AQUA_URL-…}` (sin dos puntos): una AQUA_URL vacía desactiva la comprobación (pruebas locales).
