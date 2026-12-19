@@ -141,6 +141,49 @@ Carga las imágenes, respalda, migra y reinicia **solo** los contenedores de Con
 | El worker no arranca | `docker compose -f compose.produccion.yml logs worker`. |
 | Un secreto se filtró | Cambia las contraseñas en `env/*.env` y reinicia; si fue la llave privada, hay que generar otra y volver a pedir las claves SOL (no hay datos reales en la v0.1). |
 
+## 12 · Probar con casos reales: encender la lectura del SIRE (spec 049)
+
+La v0.1 nace con todo simulado. Esto enciende **solo la lectura** del SIRE: ContApp descarga la propuesta real de compras y ventas de un cliente; **no envía nada a SUNAT**. No hace falta una imagen nueva, solo subir archivos.
+
+**Sube en modo binario** a `/opt/contapp/despliegue/` (mismas rutas):
+`compose.sire-real.yml`, `scripts/comun.sh`, `scripts/activar-sire-real.sh`, `scripts/probar-sunat.sh`, `scripts/probar-sunat.mjs`, y las versiones nuevas de `scripts/verificar.sh` y `scripts/activar-caddy.sh`.
+
+**1 · Comprueba que el VPS llega a SUNAT** (no cambia nada, no usa credenciales):
+
+```bash
+cd /opt/contapp/despliegue
+bash scripts/probar-sunat.sh
+```
+
+Debes ver `✔` en `api-seguridad.sunat.gob.pe` y `api-sire.sunat.gob.pe`. Si ves `POSIBLE BLOQUEO` o `SIN CONEXIÓN`, **detente**: la IP de este servidor no sirve para el SIRE y no se arregla con configuración (avísame y buscamos otra salida).
+
+**2 · Enciéndelo:**
+
+```bash
+sudo bash scripts/activar-sire-real.sh
+```
+
+Repite la comprobación, guarda copia de los `env` en `env-copias/`, pone `SIRE_CLIENT=http` en el worker, apaga el XML simulado en las reglas y le da al worker una red con salida a internet (solo al worker). Si algo falla no deja cambios a medias. Para volver al simulador: `sudo bash scripts/activar-sire-real.sh --desactivar`.
+
+**3 · Pruébalo en la app**, con tu RUC o uno que el titular te haya autorizado por escrito:
+
+1. **Crea el cliente escribiendo la razón social a mano.** La consulta de RUC sigue simulada y, si la dejas vacía, ContApp la rellena con un nombre inventado («EMPRESA MOCK …»). La actividad (CIIU) también es inventada.
+2. En la ficha del cliente guarda la **credencial SIRE** (`client_id` y `client_secret` de «Credenciales de API SUNAT») y la **credencial SOL** (usuario y clave). Los pasos y datos están en el [módulo 19](19-sire-real.md).
+3. Pulsa **Verificar** en la SIRE: ahora sí consulta a SUNAT.
+4. En **Compras** o **Ventas**, escribe un periodo **pasado** y pulsa **Descargar**. Deben aparecer las filas de SUNAT.
+5. Revisa correcciones, prevalidación y **Generar archivo**. **No pulses «Enviar a SUNAT»:** sigue apagado, y es lo correcto en esta etapa.
+
+**Qué sigue simulado y cómo se nota**
+
+| Cosa | Qué verás |
+|---|---|
+| XML de la lupa | Marcado «XML simulado»; las reglas R-MIX y R-ISC no lo usan. Puedes «Subir XML» real para reemplazarlo. |
+| Razón social, actividad (CIIU), estado del RUC | Inventados si no los escribes tú. |
+| Clave SOL | No se verifica contra SOL (simulado); el primer rechazo real vendrá del SIRE. |
+| Buzón | Datos de ejemplo. |
+
+> **Una clave SOL equivocada puede bloquear el acceso SOL del contribuyente.** Verifica con calma y no repitas intentos.
+
 ## Ejercicios de calentamiento
 
 1. ¿Por qué se sube todo en modo binario?

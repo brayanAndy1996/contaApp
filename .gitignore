@@ -28,3 +28,5 @@ despliegue/secretos/
 despliegue/*.tar.gz
 despliegue/*.sha256
 ca-prueba.crt
+despliegue/env-copias/
+despliegue/.sire-real
