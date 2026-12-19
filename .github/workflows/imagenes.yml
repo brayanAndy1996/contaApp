@@ -1,0 +1,70 @@
+name: Imágenes
+
+# Spec 048 (T5): construye las imágenes de ContApp (backend/worker/herramientas y frontend), las prueba levantando el Compose de
+# producción con valores generados al vuelo y entrega `contapp-imagenes.tar.gz` como artefacto para subirlo al VPS con WinSCP.
+# Se ejecuta a mano: pestaña Actions → «Imágenes» → Run workflow. No publica nada fuera de GitHub ni toca ningún servidor.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Versión de las imágenes (etiqueta)
+        default: "0.1.0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  imagenes:
+    name: Construir, probar y empaquetar
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CONTAPP_VERSION: ${{ inputs.version }}
+    steps:
+      - name: Código
+        uses: actions/checkout@v7
+
+      - name: Construir imagen de backend, worker y herramientas
+        run: docker build -f despliegue/Dockerfile --target app -t "contapp-app:${CONTAPP_VERSION}" .
+
+      - name: Construir imagen del frontend
+        run: docker build -f despliegue/Dockerfile --target web --build-arg BACKEND_URL=http://backend:4000 -t "contapp-web:${CONTAPP_VERSION}" .
+
+      - name: Prueba de humo del Compose de producción (valores generados, sin SUNAT)
+        # Como root: los env/*.env quedan con permisos 600 y la llave la lee el uid 1000 del contenedor.
+        run: |
+          sudo -E AQUA_URL= bash -euo pipefail -c '
+            cd despliegue
+            bash scripts/generar-secretos.sh contapp.prueba.local
+            bash scripts/migrar.sh
+            printf "%s\n%s\n" "Clave-Humo-Despliegue-2026" "Clave-Humo-Despliegue-2026" | bash scripts/alta-superadmin.sh humo@prueba.test "Humo"
+            docker compose -f compose.produccion.yml up -d --wait
+            curl -fsS http://127.0.0.1:3100/api/salud
+            curl -fsS -o /dev/null http://127.0.0.1:3100/login
+            curl -fsS -o /dev/null -X POST http://127.0.0.1:3100/api/auth/login \
+              -H "content-type: application/json" -H "Origin: https://contapp.prueba.local" -H "Sec-Fetch-Site: same-origin" \
+              -d "{\"correo\":\"humo@prueba.test\",\"contrasena\":\"Clave-Humo-Despliegue-2026\"}"
+            curl -fsS -o /dev/null http://127.0.0.1:8025/
+            bash scripts/verificar.sh
+            RESPALDOS=/tmp/respaldos-humo bash scripts/respaldar.sh
+            bash scripts/restaurar-prueba.sh "$(ls /tmp/respaldos-humo/pg-*.dump | head -1)"
+            docker compose -f compose.produccion.yml logs --no-color worker | grep -q "Worker iniciado"
+            docker compose -f compose.produccion.yml down -v
+          '
+
+      - name: Empaquetar
+        run: |
+          docker save "contapp-app:${CONTAPP_VERSION}" "contapp-web:${CONTAPP_VERSION}" | gzip -6 > contapp-imagenes.tar.gz
+          sha256sum contapp-imagenes.tar.gz > contapp-imagenes.tar.gz.sha256
+          ls -lh contapp-imagenes.tar.gz
+
+      - name: Artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: contapp-imagenes-${{ inputs.version }}
+          path: |
+            contapp-imagenes.tar.gz
+            contapp-imagenes.tar.gz.sha256
+          retention-days: 14
+          compression-level: 0

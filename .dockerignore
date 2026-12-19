@@ -1,0 +1,22 @@
+# Spec 048: el contexto de build no lleva secretos, datos locales ni artefactos
+.git
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/coverage
+**/.vitest
+.env
+.env.*
+!.env.example
+secrets/
+secretos/
+storage/
+apps/*/storage/
+packages/sunat-sol/.env.contrato
+.claude/
+docs/
+tools/
+tests/
+despliegue/
+*.log

@@ -1,1 +1,6 @@
 *.sql text eol=lf
+# Spec 048: los archivos de despliegue se suben con WinSCP y se ejecutan en Linux: siempre LF.
+despliegue/** text eol=lf
+*.sh text eol=lf
+*.caddy text eol=lf
+.dockerignore text eol=lf

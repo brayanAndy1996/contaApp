@@ -1,0 +1,26 @@
+# Spec 048 (T4): sitio de ContApp. Se instala en /etc/caddy/sitios/contapp.caddy con scripts/activar-caddy.sh
+# (el Caddyfile principal solo gana la línea `import /etc/caddy/sitios/*.caddy`). No toca el bloque de AquaGestión.
+contapp.189-11-179-9.sslip.io {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Todo va al frontend (Next); él reenvía /api/* al backend por la red interna de Compose.
+	# `flush_interval -1`: el SSE de /api/trabajos/stream no debe quedar retenido en un búfer.
+	reverse_proxy 127.0.0.1:3100 {
+		flush_interval -1
+	}
+
+	log {
+		output file /var/log/caddy/contapp.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}
