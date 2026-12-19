@@ -3,7 +3,7 @@
 ## Archivos
 | Acción | Ruta | Para qué |
 |---|---|---|
-| crear | `despliegue/Dockerfile` | Etapas `frontend`, `backend`, `worker`, `herramientas` (Node 24, pnpm, `pnpm deploy --prod`) |
+| crear | `despliegue/Dockerfile` | Dos imágenes: `app` (backend, worker y herramientas) y `web` (frontend); Node 24, `pnpm install --prod --filter` por destino para conservar la estructura del repo (fixtures y migraciones por ruta relativa) |
 | crear | `despliegue/compose.produccion.yml` | 5 servicios, red interna, volúmenes, límites, healthchecks |
 | crear | `despliegue/env/{postgres,backend,worker,frontend}.env.example` | Un archivo por proceso; sin valores reales |
 | crear | `despliegue/caddy/contapp.caddy` | Bloque del sitio (un solo `reverse_proxy` a `127.0.0.1:3100`) |
@@ -14,10 +14,10 @@
 | modificar | `.gitattributes`, `.dockerignore` | LF en `*.sh`, `*.yml`, `*.caddy`; excluir `.env`, `secrets/`, `storage/` |
 
 ## Contratos
-- **Red:** red `interna` de Compose; solo `frontend` publica `127.0.0.1:3100:3000`. El backend escucha `4000` dentro de la red; el frontend lo alcanza con `BACKEND_URL=http://backend:4000`.
+- **Red:** `datos` (interna, sin salida a internet: postgres, redis, mailpit, backend, worker) y `web` (frontend, backend y Mailpit para su puerto 8025). Se publican `127.0.0.1:3100` (frontend) y `127.0.0.1:8025` (Mailpit). El backend escucha `4000` dentro de la red; el frontend lo alcanza con `BACKEND_URL=http://backend:4000`.
 - **Next y rewrites:** `rewrites()` se resuelve en `next build`; `BACKEND_URL` va como `ARG` de la imagen del frontend, no solo como variable de ejecución.
-- **Salud:** `GET /salud` → `200 {"estado":"ok"}` sin tocar la BD. Healthchecks: postgres (`pg_isready`), redis (`redis-cli ping`), backend (`/salud`), frontend (`/login`), worker (proceso vivo).
-- **Variables clave:** `NODE_ENV=production`, `APP_ORIGIN=https://contapp.189-11-179-9.sslip.io`, `TRUST_PROXY` con la IP de la red Docker (Caddy llega por el host), `STORAGE=local`, `STORAGE_DIR=/datos/storage`, `KEY_PROVIDER=local`, `KEK_ID`, `TOTP_CLAVE` propia, `CORREO_PROVIDER` (P-2), `SIRE_CLIENT=mock`, `SOL_PORTAL=mock`, `RUC_CLIENT=mock`, `XML_PROVIDER=mock`, `SIRE_ESCRITURA=off`, `PERMITIR_ADAPTADORES_MOCK=1` (solo worker), `XML_SIMULADO_EN_REGLAS=1` (de momento solo hay XML simulado).
+- **Salud:** `GET /salud` → `200 {"estado":"ok"}` sin tocar la BD. Healthchecks: postgres (`pg_isready`), redis (`redis-cli ping`), backend (`/salud`), frontend (`/login`). El worker no expone HTTP: `restart: unless-stopped` y `verificar.sh` detecta si reinicia en bucle.
+- **Variables clave:** `NODE_ENV=production`, `APP_ORIGIN=https://contapp.189-11-179-9.sslip.io`, `TRUST_PROXY=1` (solo el contenedor del frontend), `STORAGE=local`, `STORAGE_DIR=/datos/storage`, `KEY_PROVIDER=local`, `KEK_ID`, `TOTP_CLAVE` propia, `CORREO_PROVIDER=smtp` hacia Mailpit (`consola` no se admite en producción), `SIRE_CLIENT=mock`, `SOL_PORTAL=mock`, `RUC_CLIENT=mock`, `XML_PROVIDER=mock`, `SIRE_ESCRITURA=off`, `PERMITIR_ADAPTADORES_MOCK=1` (solo worker), `XML_SIMULADO_EN_REGLAS=1` (de momento solo hay XML simulado).
 - **Volúmenes:** `pgdata` (PostgreSQL 17), `redisdata` (AOF), `storage` (XML/ZIP/archivos, rw en backend y worker), `./secretos` (solo lectura: pública al backend, privada solo al worker).
 - **Límites:** postgres 1 GB; redis 256 MB (`maxmemory 200mb`, `noeviction`, AOF); frontend, backend y worker 768 MB cada uno; `cpus` total ≈ 1,5.
 - **Herramientas:** servicio `herramientas` con `profiles: ["herramientas"]`, imagen con todo el workspace compilado (los CLI de `packages/db` leen archivos de `apps/backend`). Es el único que recibe `MIGRATIONS_DATABASE_URL` (superusuario).

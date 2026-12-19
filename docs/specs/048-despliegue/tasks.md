@@ -4,18 +4,18 @@ Leyenda: rol `arquitecto` · `backend` · `tester` · `devops` | modelo `opus` �
 
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 |---|---|---|---|---|---|---|---|
-| T1 | `GET /salud` público sin BD (prueba primero) | backend | sonnet | aprobación | ✓ | — | [ ] |
-| T2 | Dockerfile multi-etapa y `.dockerignore` | devops | sonnet | T1 | — | — | [ ] |
-| T3 | Compose de producción y `env/*.example` | devops | sonnet | T2 | — | — | [ ] |
-| T4 | Scripts (`instalar-docker`, `generar-secretos`, `cargar-imagenes`, `activar-caddy`, `migrar`, `respaldar`, `actualizar`, `verificar`) y `.gitattributes` | devops | sonnet | T3 | — | — | [ ] |
-| T5 | Workflow `imagenes.yml` con prueba de humo (compose up + curl) | devops | sonnet | T2, T3 | — | — | [ ] |
-| T6 | Guía `docs/guia/21-desplegar-en-vps.md` (WinSCP, modo binario, comprobaciones) | devops | haiku | T4 | — | — | [ ] |
-| T7 | Verificar CA-1, CA-2, CA-3, CA-5, CA-7 y CA-9 en el CI y en una BD de prueba | tester | sonnet | T5 | — | — | [ ] |
-| T8 | Revisión de seguridad: secretos, llaves, puertos, Caddy y reversión | arquitecto | opus | T7 | — | — | [ ] |
+| T1 | `GET /salud` público sin BD (prueba primero) | backend | sonnet | aprobación (2026-12-19) | ✓ | — | [x] |
+| T2 | Dockerfile multi-etapa y `.dockerignore` | devops | sonnet | T1 | — | — | [x] |
+| T3 | Compose de producción y `env/*.example` | devops | sonnet | T2 | — | — | [x] |
+| T4 | Scripts (`instalar-docker`, `generar-secretos`, `cargar-imagenes`, `activar-caddy`, `migrar`, `respaldar`, `actualizar`, `verificar`) y `.gitattributes` | devops | sonnet | T3 | — | — | [x] |
+| T5 | Workflow `imagenes.yml` con prueba de humo (compose up + curl) | devops | sonnet | T2, T3 | — | — | [x] |
+| T6 | Guía `docs/guia/21-desplegar-en-vps.md` (WinSCP, modo binario, comprobaciones) | devops | haiku | T4 | — | — | [x] |
+| T7 | Verificar CA-1, CA-2, CA-3, CA-5, CA-7 y CA-9 en el CI y en una BD de prueba | tester | sonnet | T5 | — | — | [x] |
+| T8 | Revisión de seguridad: secretos, llaves, puertos, Caddy y reversión | arquitecto | opus | T7 | — | — | [~] |
 | T9 | Instalación guiada en el VPS (la ejecuta el usuario; CA-4, CA-6, CA-8) | devops | sonnet | T8, aprobación de Bryan | — | — | [ ] |
 | T10 | Cerrar: `cierre.md`, `ESTADO.md` | devops | haiku | T9 | — | — | [ ] |
 
-Escalamientos: ninguno.
+Escalamientos: ninguno. T7 `[~]`: evidencia local en `resultados.md`; falta la corrida del workflow en GitHub (la lanza el usuario).
 
 ## T1 · Ruta de salud
 - **Contexto**: `apps/backend/src/app.ts`, `apps/backend/src/modules/` (un controlador público existente como modelo).
