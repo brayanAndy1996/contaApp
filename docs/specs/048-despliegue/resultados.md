@@ -17,3 +17,6 @@ Entorno: sandbox con Docker 29.9.3 (sin iptables), Node 22 fuera y Node 24 dentr
 Pruebas del repo: `apps/backend` 145 archivos / 1823 pruebas en verde; `salud.spec.ts` (3) y `rutas.spec.ts` incluidas.
 
 Defectos encontrados y corregidos durante la prueba: Redis con `cap_drop` no podía escribir el AOF (se arranca como `redis`); el CMD del frontend apuntaba a un `next` inexistente; `zod` faltaba en las dependencias de producción del worker; `tar` con opciones tras los argumentos (`respaldar.sh`); la reversión de `activar-caddy.sh` no se alcanzaba bajo `set -e`; Mailpit no se publicaba desde una red interna.
+
+## Primera corrida del workflow «Imágenes» en GitHub (2026-12-19, sobre `main`)
+Construcción de las dos imágenes y arranque del Compose: bien (los 6 servicios sanos, `/api/salud` 200). Falló solo `verificar.sh`: marcaba al worker como «no sano» porque no tiene healthcheck y su `Health` va vacío (la expresión exigía el texto exacto `running`). Corregido con una comprobación por estado (`restarting`, `unhealthy` o `starting` fallan; el worker solo debe estar en `running`).
