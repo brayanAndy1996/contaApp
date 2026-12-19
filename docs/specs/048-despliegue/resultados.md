@@ -20,3 +20,13 @@ Defectos encontrados y corregidos durante la prueba: Redis con `cap_drop` no pod
 
 ## Primera corrida del workflow «Imágenes» en GitHub (2026-12-19, sobre `main`)
 Construcción de las dos imágenes y arranque del Compose: bien (los 6 servicios sanos, `/api/salud` 200). Falló solo `verificar.sh`: marcaba al worker como «no sano» porque no tiene healthcheck y su `Health` va vacío (la expresión exigía el texto exacto `running`). Corregido con una comprobación por estado (`restarting`, `unhealthy` o `starting` fallan; el worker solo debe estar en `running`).
+
+## Primera ejecución de `activar-caddy.sh` en el VPS real (2026-12-19)
+Falló la primera vez y la reversión funcionó: `caddy validate` pasó, pero `systemctl reload caddy` respondió `open /var/log/caddy/contapp.log: permission denied`. Causa: el validate se corrió como **root** y creó `/var/log/caddy/contapp.log` (0 bytes) con dueño root; el Caddy del servicio corre como `caddy` y no pudo abrirlo (por el bloque `log` de `caddy/contapp.caddy`). AquaGestión no se afectó: el script restauró el Caddyfile y siguió en 200. Arreglo manual aplicado en el servidor: `chown caddy:caddy /var/log/caddy/contapp.log`; con eso el script terminó bien.
+
+Arreglo de fondo (`scripts/activar-caddy.sh`):
+- `preparar_log` deja `contapp.log` existente, con dueño `caddy:caddy` y permisos 600 **antes** de validar y otra vez **después** (corrige también lo que haya dejado root; solo toca `contapp*`, nunca los logs de AquaGestión).
+- `validar_caddy` valida como el usuario del servicio (`runuser`, con su `HOME`); si eso falla por permisos, reintenta como root y los dueños se corrigen después. La configuración solo se da por inválida si fallan las dos.
+- El usuario sale de `systemctl show -p User caddy` (por defecto `caddy`); las rutas y el usuario se pueden cambiar con `CADDYFILE`, `SITIOS`, `LOG_CONTAPP` y `CADDY_USUARIO` solo para pruebas.
+
+Prueba con stubs de `caddy` y `systemctl` (el reload abre el log como el usuario del servicio): control del bug original (log de root → reload `permission denied`) reproducido; con el arreglo, A (log preexistente de root, el caso del VPS), B (sin log), C (validate como usuario falla → reintento como root) y F (segunda corrida sin duplicar el `import`) terminan con el log en `usuario:usuario` modo 600 y salida 0; D (el reload falla) revierte y deja el Caddyfile idéntico. No se probó con el Caddy real del VPS: lo confirma la próxima ejecución del script allí.

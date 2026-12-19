@@ -95,6 +95,8 @@ bash scripts/activar-caddy.sh
 
 Hace una copia fechada del Caddyfile, agrega la línea `import` una sola vez, valida, **recarga** (no reinicia) y comprueba AquaGestión. Si algo falla, restaura el Caddyfile solo. Abre `https://contapp.189-11-179-9.sslip.io`; el certificado puede tardar unos segundos. Si falla el certificado: `journalctl -u caddy -n 30`.
 
+> **Permisos del log de Caddy.** El script deja `/var/log/caddy/contapp.log` con dueño `caddy` y permisos 600, y valida con el usuario del servicio. Si lo corriste con una versión anterior y el recargado falló con `open /var/log/caddy/contapp.log: permission denied`, es que `caddy validate` (corrido como root) creó ese archivo con dueño root: `chown caddy:caddy /var/log/caddy/contapp.log` y vuelve a ejecutar `activar-caddy.sh` (el fallo no afectó a AquaGestión: el script restauró el Caddyfile). Nunca corras `caddy validate` a mano como root sobre esta configuración; si lo haces, repite ese `chown`.
+
 > Si alguien vuelve a correr `primera-instalacion.sh` de AquaGestión, ese script **sobrescribe el Caddyfile** y ContApp deja de publicarse: vuelve a correr `activar-caddy.sh`.
 
 ## 8 · Entrar y activar la verificación en dos pasos
@@ -132,6 +134,7 @@ Carga las imágenes, respalda, migra y reinicia **solo** los contenedores de Con
 | Situación | Qué hacer |
 |---|---|
 | AquaGestión deja de responder 200 | Detente. Si fue tras el paso 7, `activar-caddy.sh` ya restauró el Caddyfile; si no, `docker compose -f compose.produccion.yml down` libera todo lo de ContApp. |
+| `activar-caddy.sh` falla con `permission denied` en `/var/log/caddy/contapp.log` | `chown caddy:caddy /var/log/caddy/contapp.log` y volver a ejecutarlo (ver la nota del paso 7). |
 | Quitar ContApp del Caddy | Restaurar `/etc/caddy/Caddyfile.antes-de-contapp.*`, borrar `/etc/caddy/sitios/contapp.caddy` y `systemctl reload caddy`. |
 | Apagar ContApp sin perder datos | `docker compose -f compose.produccion.yml down` (los datos viven en volúmenes). |
 | Borrar TODO lo de ContApp | `docker compose -f compose.produccion.yml down -v` (**elimina la base de datos**). |
