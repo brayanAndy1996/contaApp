@@ -21,3 +21,10 @@ next-env.d.ts
 
 # Volcados de redis-server arrancado en local
 dump.rdb
+
+# Spec 048: secretos y respaldos del servidor (nunca versionar)
+despliegue/env/*.env
+despliegue/secretos/
+despliegue/*.tar.gz
+despliegue/*.sha256
+ca-prueba.crt

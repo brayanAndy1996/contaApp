@@ -15,6 +15,7 @@ import { EscrituraGlobalModule } from "./modules/envios/escritura-global.js";
 import { EnviosModule } from "./modules/envios/envios.module.js";
 import type { ModoEscrituraSire } from "./config/entorno.js";
 import { EstudioModule } from "./modules/estudio/estudio.module.js";
+import { SaludModule } from "./modules/salud/salud.module.js";
 import { GastosModule } from "./modules/gastos/gastos.module.js";
 import { ImportacionModule } from "./modules/importacion/importacion.module.js";
 import { NotificacionesModule } from "./modules/notificaciones/notificaciones.module.js";
@@ -45,6 +46,8 @@ export class AppModule {
       imports: [
         NucleoModule.registrar(dependencias),
         AuthModule,
+        // Spec 048: `GET /salud` (público, sin BD) para el healthcheck del contenedor.
+        SaludModule,
         EstudioModule,
         AccesoModule,
         ClientesModule,

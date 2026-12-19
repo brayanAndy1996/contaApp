@@ -2417,6 +2417,24 @@ function casosCorreo(): Caso[] {
 }
 
 /**
+ * 048 (T1): `GET /salud` es el latido del proceso (healthcheck del contenedor). Es pública, no abre BD y devuelve un cuerpo fijo: ni con el
+ * `tenantId` de B en la consulta cambia nada ni aparece algo de B.
+ */
+function casosSalud(): Caso[] {
+  return [
+    {
+      ruta: "GET /salud",
+      publica: true,
+      esperado: todos(200),
+      construir: (c) => [{ ruta: "/salud" }, { ruta: `/salud?tenantId=${c.ajeno.tenantId}&estudioId=${c.ajeno.tenantId}` }],
+      extra: async (_c, respuestas) => {
+        expect(respuestas.map((r) => r.text)).toEqual(['{"estado":"ok"}', '{"estado":"ok"}']);
+      },
+    },
+  ];
+}
+
+/**
  * 030 (T16): las 6 rutas de `/roles`. El estudio sale de la sesión (D13): un `rolId` de B desde A da 404 (PATCH, DELETE, impacto) y
  * el `baseRolId` de B al crear también; las lecturas no devuelven nada de B (su rol propio es marca de fuga); un `tenantId` en la
  * consulta o el cuerpo no cambia el estudio. Quien no tiene `roles.gestionar` (la asistente) o `usuarios.gestionar` recibe 403.
@@ -3736,6 +3754,8 @@ const CASOS: Caso[] = [
   ...casosCorreo(),
   /* ---------- 030: roles propios ---------- */
   ...casosRoles(),
+  /* ---------- 048: salud del proceso ---------- */
+  ...casosSalud(),
 ];
 
 const POR_RUTA = new Map(CASOS.map((c) => [c.ruta, c]));

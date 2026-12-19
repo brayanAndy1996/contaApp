@@ -1,0 +1,168 @@
+# Spec 048 (T3): ContApp v0.1 en un VPS compartido con otro sistema.
+# - Solo el frontend se publica y solo en 127.0.0.1:3100 (Caddy del host lo expone por HTTPS). Nada escucha en 22/80/443/3000/5432/6379.
+# - `datos` es una red interna (sin salida a internet): PostgreSQL, Redis, Mailpit, backend y worker. `web` une frontend y backend.
+# - Un archivo de variables por proceso (env/*.env, permisos 600). El backend NO recibe la llave privada de cifrado.
+# Uso: ver docs/guia/21-desplegar-en-vps.md.
+name: contapp
+
+x-registro: &registro
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-endurecido: &endurecido
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging: *registro
+
+services:
+  postgres:
+    <<: *endurecido
+    image: postgres:17
+    env_file: env/postgres.env
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=100"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [datos]
+    mem_limit: 1g
+    cpus: 0.75
+    # postgres:17 arranca como root y baja a `postgres`: necesita estas capacidades.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    <<: *endurecido
+    image: redis:7
+    env_file: env/redis.env
+    # BullMQ exige noeviction; AOF para no perder trabajos en un reinicio.
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --maxmemory 200mb --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"
+    volumes:
+      - redisdata:/data
+    networks: [datos]
+    mem_limit: 256m
+    cpus: 0.25
+    # Con `sh -c` el entrypoint de la imagen no baja de root: se arranca ya como `redis` (dueño de /data) y sin capacidades.
+    user: redis
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Correo de la prueba: Mailpit recibe los mensajes (CORREO_PROVIDER=consola no se admite con NODE_ENV=production).
+  # La bandeja se ve por un túnel SSH a 127.0.0.1:8025; nunca se publica hacia internet.
+  mailpit:
+    <<: *endurecido
+    image: axllent/mailpit:v1.33.0
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mailpitdata:/data
+    ports:
+      - "127.0.0.1:8025:8025"
+    # Docker no publica puertos de contenedores que solo están en una red `internal`: por eso también va en `web`.
+    networks: [datos, web]
+    mem_limit: 128m
+    cpus: 0.1
+
+  backend:
+    <<: *endurecido
+    image: contapp-app:${CONTAPP_VERSION:-0.1.0}
+    command: ["node", "apps/backend/dist/main.js"]
+    env_file: env/backend.env
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    volumes:
+      - storage:/datos/storage
+      # Solo la llave PÚBLICA: el backend cifra pero no puede descifrar (ADR-06).
+      - ./secretos/kek-public.pem:/secretos/kek-public.pem:ro
+    networks: [datos, web]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 768m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/salud').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  worker:
+    <<: *endurecido
+    image: contapp-app:${CONTAPP_VERSION:-0.1.0}
+    command: ["node", "apps/worker/dist/main.js"]
+    env_file: env/worker.env
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    volumes:
+      - storage:/datos/storage
+      # La llave PRIVADA solo existe en este contenedor y de solo lectura. No hay salida a internet (v0.1: adaptadores mock);
+      # al activar SIRE/SOL reales hay que unirlo a una red con salida (otra spec).
+      - ./secretos/kek-private.pem:/secretos/kek-private.pem:ro
+      - ./secretos/kek-public.pem:/secretos/kek-public.pem:ro
+    networks: [datos]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 768m
+    cpus: 0.5
+
+  frontend:
+    <<: *endurecido
+    image: contapp-web:${CONTAPP_VERSION:-0.1.0}
+    depends_on:
+      backend: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:3100:3000"
+    networks: [web]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 768m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # Migraciones y alta del super-admin. Solo con `docker compose --profile herramientas run --rm herramientas <comando>`.
+  # Único servicio con el superusuario de PostgreSQL (MIGRATIONS_DATABASE_URL).
+  herramientas:
+    image: contapp-app:${CONTAPP_VERSION:-0.1.0}
+    profiles: [herramientas]
+    env_file: env/herramientas.env
+    volumes:
+      # Para `kek:generar` (solo la primera vez, ver scripts/generar-secretos.sh).
+      - ./secretos:/secretos
+    networks: [datos]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    cpus: 0.5
+
+networks:
+  datos:
+    internal: true
+  web: {}
+
+volumes:
+  pgdata:
+  redisdata:
+  mailpitdata:
+  storage:

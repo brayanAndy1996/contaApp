@@ -60,6 +60,7 @@ ContApp ayuda a un estudio contable a **revisar y corregir los registros de comp
 | 18 | [Catálogo de proveedores](18-catalogo-de-proveedores.md) | Marcas del catálogo de ContApp, la regla R-ICB de bolsas plásticas y la consola del super-admin. |
 | 19 | [Conectar con el SIRE real](19-sire-real.md) | Activar la descarga real del SIRE y la entrada real a SOL, las credenciales que piden y cómo hacerlo sin exponer claves. |
 | 20 | [Enviar a SUNAT](20-enviar-a-sunat.md) | Enviar el archivo de reemplazo con doble confirmación, seguir el ticket, «Envío incierto» y «Verificar en SUNAT», reenviar, aceptar la propuesta y registrar el preliminar. |
+| 21 | [Desplegar en el VPS](21-desplegar-en-vps.md) | Subir la v0.1 a un VPS compartido con Docker Compose, WinSCP y PuTTY, sin tocar el otro sistema; correo de prueba, respaldos y actualizaciones. |
 
 ## Orden recomendado
 
