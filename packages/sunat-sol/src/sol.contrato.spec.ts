@@ -405,7 +405,7 @@ async function leerContadoresUnaVez(page: Page, solo: readonly BandejaVisor[] = 
         const m = PATRON_CONTADOR_BANDEJA.exec(await span.innerText({ timeout: 500 }));
         if (m !== null) r[t] = Number(m[1]);
       }
-      // 048: si no está dentro de su bandeja pero hay exactamente uno en el visor, ese (el diagnóstico dice `origen`).
+      // 052: si no está dentro de su bandeja pero hay exactamente uno en el visor, ese (el diagnóstico dice `origen`).
       const suelto = marco.locator(b.contador);
       if (r[t] === null && (await span.count()) === 0 && (await suelto.count()) === 1) {
         const m = PATRON_CONTADOR_BANDEJA.exec(await suelto.innerText({ timeout: 500 }));
@@ -419,7 +419,7 @@ async function leerContadoresUnaVez(page: Page, solo: readonly BandejaVisor[] = 
 }
 
 /**
- * (048) Diagnóstico de los contadores al final de la captura, sin valores: cuántas bandejas y spans hay (dentro de la
+ * (052) Diagnóstico de los contadores al final de la captura, sin valores: cuántas bandejas y spans hay (dentro de la
  * bandeja y en todo el visor) y la FORMA enmascarada del texto del primero (dígitos → 9, letras → a). Nunca lanza.
  */
 async function diagnosticarContadores(page: Page | undefined): Promise<string[]> {
@@ -501,7 +501,7 @@ type NombreLectura = "detalle" | "contenido" | "archivo" | "otras";
 interface Bandeja {
   paginas: number;
   filas: number;
-  /** (048) Días hasta la `fecVigencia` más próxima de sus filas, y cuántas ya vencieron (diagnóstico de filas faltantes). */
+  /** (052) Días hasta la `fecVigencia` más próxima de sus filas, y cuántas ya vencieron (diagnóstico de filas faltantes). */
   vigenciaMinDias: number | null;
   vigenciaVencidas: number;
   vigenciaSinForma: number;
@@ -525,13 +525,13 @@ interface Observado {
   sinCuerpo: number;
   /** Respuestas (no abortadas) de lectura de un mensaje: el visor las pide solo tras cada listado y la guarda las aborta. */
   lecturas: Record<NombreLectura, number>;
-  /** (048) Códigos que el visor pidió abrir en esta captura (solo en memoria; nunca se imprimen). */
+  /** (052) Códigos que el visor pidió abrir en esta captura (solo en memoria; nunca se imprimen). */
   intentados: Set<string>;
-  /** (048) Diagnóstico de los contadores al final (solo conteos y la forma enmascarada). */
+  /** (052) Diagnóstico de los contadores al final (solo conteos y la forma enmascarada). */
   diagContadores: string[];
-  /** (048) Filas cuyo indicador de leído no es 0 ni 1 (número): la puerta no confía en su estado. */
+  /** (052) Filas cuyo indicador de leído no es 0 ni 1 (número): la puerta no confía en su estado. */
   estadosRaros: number;
-  /** (048) Pedidos de detalle que NO salieron del marco del visor (no son «intentados»). */
+  /** (052) Pedidos de detalle que NO salieron del marco del visor (no son «intentados»). */
   otrosPedidosLectura: number;
   /** (T13) Una línea por respuesta del listado (con tope): parámetros de la URL, contadores de la raíz, filas y orden. */
   respuestas: string[];
@@ -670,7 +670,7 @@ class Observador {
   observar(ctx: BrowserContext): void {
     this.contexto = ctx;
     ctx.on("response", (r) => this.alResponder(r, this.actual));
-    // 048: el código que el visor pide abrir (el primero de cada listado; la guarda lo aborta). Solo en memoria: nunca sale.
+    // 052: el código que el visor pide abrir (el primero de cada listado; la guarda lo aborta). Solo en memoria: nunca sale.
     ctx.on("request", (q) => {
       try {
         const u = new URL(q.url());
@@ -997,7 +997,7 @@ function lineasCaptura(n: number, c: Captura, o: Observado, msCierre: number): s
   lineas.push(`captura ${n} visor listados=${o.listados} sin_cuerpo=${o.sinCuerpo} bandejas=${bandejas.length}`);
   for (const [nombre, b] of bandejas) {
     lineas.push(`captura ${n} bandeja=${nombre} paginas_pedidas=${b.paginas} filas_vistas=${b.filas} total_registros=${b.totalRegistros ?? "-"} total_paginas=${b.totalPaginas ?? "-"}`);
-    // 048: si faltan filas (filas_vistas < total_registros), ¿las que llegan están por vencer? (la vigencia vencida es la hipótesis)
+    // 052: si faltan filas (filas_vistas < total_registros), ¿las que llegan están por vencer? (la vigencia vencida es la hipótesis)
     lineas.push(
       `captura ${n} bandeja=${nombre} faltan=${Math.max(0, (b.totalRegistros ?? b.filas) - b.filas)} ` +
         `vigencia_dias_min=${b.vigenciaMinDias ?? "-"} vigencia_vencidas=${b.vigenciaVencidas} vigencia_sin_forma=${b.vigenciaSinForma}`,
@@ -1172,7 +1172,7 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
           await capturaCompleta(1);
           emitir("resultado: OK (listar: captura completa sin leer ningún mensaje)");
         } else if (modo === "puerta") {
-          // 048: el objetivo es lo que el visor intentó abrir solo (el primero de cada listado), no el más reciente del buzón.
+          // 052: el objetivo es lo que el visor intentó abrir solo (el primero de cada listado), no el más reciente del buzón.
           const c1 = await capturaCompleta(1);
           const o1 = observador.capturas[observador.capturas.length - 1] as Observado;
           const aPuerta = (c: Captura, o: Observado) => capturaPuerta(c.mensajes, o.contadores, o.estadosRaros);

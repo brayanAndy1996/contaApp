@@ -1,8 +1,8 @@
-# Cierre 048 · Prueba `puerta` (parcial: falta la corrida real)
+# Cierre 052 · Prueba `puerta` (parcial: falta la corrida real)
 
 ## Hecho (2026-12-21)
 - Veredicto puro en `packages/sunat-sol/test/puerta.ts`; pruebas `src/puerta-veredicto.spec.ts` (19) y adversariales
-  `src/puerta-048.adv.spec.ts` (20).
+  `src/puerta-052.adv.spec.ts` (20).
 - Contrato `puerta`: objetivo = los mensajes que el **marco del visor** pidió abrir (el primero de cada listado), solo en
   memoria; diagnóstico del contador (`diag contador …`) y de filas faltantes (`faltan`, vigencia) por bandeja.
 - README de `sunat-sol` y `046/resultados.md` (corrida 6, 2026-12-19) actualizados.

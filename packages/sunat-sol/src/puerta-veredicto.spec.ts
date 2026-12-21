@@ -1,4 +1,4 @@
-// Spec 048 · Veredicto de `puerta` (test/puerta.ts): CA-1, CA-2, CA-3 (requisito), CA-5 (contadores) y P-2 (llegadas).
+// Spec 052 · Veredicto de `puerta` (test/puerta.ts): CA-1, CA-2, CA-3 (requisito), CA-5 (contadores) y P-2 (llegadas).
 import { describe, expect, it } from "vitest";
 import { capturaPuerta, diasVigencia, formaTexto, intentadosNoLeidos, veredictoPuerta, type CapturaPuerta, type ContadoresVisor } from "../test/puerta.js";
 
@@ -15,7 +15,7 @@ const cap = (noLeidos: string[], contadores: ContadoresVisor | null = k(1, 5)): 
 const INTENTADOS = new Set(["n1", "n26", "n51", "m1"]);
 const NO_LEIDOS = ["m1", "m4", "m7", "m9", "m12", "n40"];
 
-describe("puerta 048: requisito", () => {
+describe("puerta 052: requisito", () => {
   it("CA-1: basta un intentado no leído aunque el más reciente esté leído", () => {
     expect([...intentadosNoLeidos(INTENTADOS, cap(NO_LEIDOS))]).toEqual(["m1"]);
   });
@@ -25,7 +25,7 @@ describe("puerta 048: requisito", () => {
   });
 });
 
-describe("puerta 048: veredicto", () => {
+describe("puerta 052: veredicto", () => {
   it("CA-1: nada cambió → FAVORABLE", () => {
     const v = veredictoPuerta(INTENTADOS, cap(NO_LEIDOS), cap(NO_LEIDOS));
     expect(v).toMatchObject({ resultado: "FAVORABLE", intentadosNoLeidos: 1, siguenNoLeidos: 1, perdidos: 0, nuevos: 0, contadoresComparados: 2 });
@@ -99,7 +99,7 @@ describe("puerta 048: veredicto", () => {
   });
 });
 
-describe("diagnóstico 048", () => {
+describe("diagnóstico 052", () => {
   it("CA-4/CA-6: formaTexto nunca devuelve el texto (dígitos y letras enmascarados)", () => {
     expect(formaTexto("(1)")).toBe("(9)");
     expect(formaTexto(" (12) ")).toBe("(99)");

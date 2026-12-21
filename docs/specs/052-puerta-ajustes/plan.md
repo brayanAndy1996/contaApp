@@ -1,4 +1,4 @@
-# Plan 048 · Ajustes de la prueba `puerta`
+# Plan 052 · Ajustes de la prueba `puerta`
 
 - `packages/sunat-sol/test/puerta.ts` (nuevo, puro): `capturaPuerta` (una fila leída gana), `intentadosNoLeidos`
   (códigos canónicos), `veredictoPuerta` (FAVORABLE / NO FAVORABLE / INCONCLUSA), `formaTexto` y `diasVigencia`.

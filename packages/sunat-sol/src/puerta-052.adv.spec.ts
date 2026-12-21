@@ -1,4 +1,4 @@
-// Spec 048 · CA-8: revisión adversarial (nivel A) del veredicto de `puerta` (test/puerta.ts) y de la salida enmascarada.
+// Spec 052 · CA-8: revisión adversarial (nivel A) del veredicto de `puerta` (test/puerta.ts) y de la salida enmascarada.
 // Objetivo: que `veredictoPuerta` diga FAVORABLE cuando un intentado quedó leído o se perdió un no leído, o que salga
 // algo de un mensaje (código, asunto, texto) en la salida.
 import { describe, expect, it } from "vitest";
@@ -8,7 +8,7 @@ const k = (noti: number | null, men: number | null): ContadoresVisor => ({ 2: no
 const cap = (noLeidos: string[], contadores: ContadoresVisor | null = k(1, 5)): CapturaPuerta => ({ noLeidos: new Set(noLeidos), contadores });
 const no = (r: string) => expect(r).not.toBe("FAVORABLE");
 
-describe("048 adv · conjuntos vacíos y requisitos", () => {
+describe("052 adv · conjuntos vacíos y requisitos", () => {
   it("sin intentados → nunca FAVORABLE", () => {
     no(veredictoPuerta(new Set(), cap(["m1"]), cap(["m1"])).resultado);
   });
@@ -22,7 +22,7 @@ describe("048 adv · conjuntos vacíos y requisitos", () => {
   });
 });
 
-describe("048 adv · pérdidas disfrazadas", () => {
+describe("052 adv · pérdidas disfrazadas", () => {
   it("el intentado quedó leído y llega uno nuevo que compensa el contador y el tamaño del conjunto → NO FAVORABLE", () => {
     const v = veredictoPuerta(new Set(["m1"]), cap(["m1", "m4"], k(1, 2)), cap(["m4", "m99"], k(1, 2)));
     expect(v).toMatchObject({ resultado: "NO FAVORABLE", perdidos: 1, nuevos: 1, siguenNoLeidos: 0, intentadosNoLeidos: 1 });
@@ -65,7 +65,7 @@ describe("048 adv · pérdidas disfrazadas", () => {
   });
 });
 
-describe("048 adv · contadores null en una sola captura", () => {
+describe("052 adv · contadores null en una sola captura", () => {
   it("captura 2 sin contadores → INCONCLUSA (no FAVORABLE)", () => {
     expect(veredictoPuerta(new Set(["m1"]), cap(["m1"]), cap(["m1"], null)).resultado).toBe("INCONCLUSA");
   });
@@ -76,7 +76,7 @@ describe("048 adv · contadores null en una sola captura", () => {
   });
 });
 
-describe("048 adv · intentados fuera del listado y códigos", () => {
+describe("052 adv · intentados fuera del listado y códigos", () => {
   // DEFECTO: un intentado que NO aparece en el listado de la captura 1 (SOL declaró 19 y entregó 16) tiene estado
   // desconocido y se descarta en silencio. Si la guarda falló con él, ni el JSON (no está) ni el contador (bandeja no
   // visible, CA-5) lo ven, y basta otro intentado no leído para FAVORABLE. La salida solo imprime `intentados=N` en la
@@ -98,7 +98,7 @@ describe("048 adv · intentados fuera del listado y códigos", () => {
   // ya dice leído, basta la otra (vieja) para darlo por no leído: el intentado marcado leído cuenta como «sigue no
   // leído». Réplica literal de la clausura (no exportada), alimentada al veredicto real.
   it("un mismo código con filas contradictorias en la captura 2 (no leído y leído) no debe dar FAVORABLE", () => {
-    // 048 (corrección): la clausura pasó a `capturaPuerta` (test/puerta.ts), que es la que usa ahora el modo «puerta».
+    // 052 (corrección): la clausura pasó a `capturaPuerta` (test/puerta.ts), que es la que usa ahora el modo «puerta».
     const aPuerta = capturaPuerta;
     const c1 = aPuerta([{ idSunat: "m1", leidoEnSunat: false }], k(1, 5));
     const c2 = aPuerta(
@@ -118,7 +118,7 @@ describe("048 adv · intentados fuera del listado y códigos", () => {
   });
 });
 
-describe("048 adv · nada de un mensaje sale en la salida", () => {
+describe("052 adv · nada de un mensaje sale en la salida", () => {
   const RUC = "20123456789";
   const COD = "7000099123";
   const ASUNTO = "Resolución de Intendencia";

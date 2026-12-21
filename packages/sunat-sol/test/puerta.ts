@@ -1,4 +1,4 @@
-// Spec 048 · Veredicto de la prueba `puerta` (contrato SOL real, CA-14 b de 046). Función pura: solo conjuntos de
+// Spec 052 · Veredicto de la prueba `puerta` (contrato SOL real, CA-14 b de 046). Función pura: solo conjuntos de
 // códigos en memoria y conteos; nada de aquí se imprime salvo números y palabras fijas.
 //
 // Lo que se arriesga al listar es lo que el VISOR intenta abrir solo (el primero de cada listado: la guarda lo aborta).
@@ -107,7 +107,7 @@ export function veredictoPuerta(intentados: ReadonlySet<string>, c1: CapturaPuer
 }
 
 /**
- * Forma enmascarada de un texto del visor para diagnóstico (048, contador): dígitos → 9, letras → a, espacios → _, el
+ * Forma enmascarada de un texto del visor para diagnóstico (052, contador): dígitos → 9, letras → a, espacios → _, el
  * resto tal cual si es un signo corto; tope 16. Nunca devuelve el texto original.
  */
 export function formaTexto(t: string | null): string {

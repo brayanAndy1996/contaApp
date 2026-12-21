@@ -1,4 +1,4 @@
-# Spec 048 · Prueba `puerta`: condición real de riesgo, contador de Notificaciones y mensajes faltantes
+# Spec 052 · Prueba `puerta`: condición real de riesgo, contador de Notificaciones y mensajes faltantes
 
 Estado: hecha (aprobada 2026-12-21); la `puerta` real espera un mensaje nuevo
 Nivel de riesgo: A — define cuándo se abre la puerta de producción del buzón SOL real (`SOL_PUERTA_BUZON`); un error
