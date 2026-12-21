@@ -95,6 +95,8 @@ bash scripts/activar-caddy.sh
 
 Hace una copia fechada del Caddyfile, agrega la línea `import` una sola vez, valida, **recarga** (no reinicia) y comprueba AquaGestión. Si algo falla, restaura el Caddyfile solo. Abre `https://contapp.189-11-179-9.sslip.io`; el certificado puede tardar unos segundos. Si falla el certificado: `journalctl -u caddy -n 30`.
 
+> **Permisos del log de Caddy.** El script deja `/var/log/caddy/contapp.log` con dueño `caddy` y permisos 600, y valida con el usuario del servicio. Si lo corriste con una versión anterior y el recargado falló con `open /var/log/caddy/contapp.log: permission denied`, es que `caddy validate` (corrido como root) creó ese archivo con dueño root: `chown caddy:caddy /var/log/caddy/contapp.log` y vuelve a ejecutar `activar-caddy.sh` (el fallo no afectó a AquaGestión: el script restauró el Caddyfile). Nunca corras `caddy validate` a mano como root sobre esta configuración; si lo haces, repite ese `chown`.
+
 > Si alguien vuelve a correr `primera-instalacion.sh` de AquaGestión, ese script **sobrescribe el Caddyfile** y ContApp deja de publicarse: vuelve a correr `activar-caddy.sh`.
 
 ## 8 · Entrar y activar la verificación en dos pasos
@@ -132,11 +134,101 @@ Carga las imágenes, respalda, migra y reinicia **solo** los contenedores de Con
 | Situación | Qué hacer |
 |---|---|
 | AquaGestión deja de responder 200 | Detente. Si fue tras el paso 7, `activar-caddy.sh` ya restauró el Caddyfile; si no, `docker compose -f compose.produccion.yml down` libera todo lo de ContApp. |
+| `activar-caddy.sh` falla con `permission denied` en `/var/log/caddy/contapp.log` | `chown caddy:caddy /var/log/caddy/contapp.log` y volver a ejecutarlo (ver la nota del paso 7). |
 | Quitar ContApp del Caddy | Restaurar `/etc/caddy/Caddyfile.antes-de-contapp.*`, borrar `/etc/caddy/sitios/contapp.caddy` y `systemctl reload caddy`. |
 | Apagar ContApp sin perder datos | `docker compose -f compose.produccion.yml down` (los datos viven en volúmenes). |
 | Borrar TODO lo de ContApp | `docker compose -f compose.produccion.yml down -v` (**elimina la base de datos**). |
 | El worker no arranca | `docker compose -f compose.produccion.yml logs worker`. |
 | Un secreto se filtró | Cambia las contraseñas en `env/*.env` y reinicia; si fue la llave privada, hay que generar otra y volver a pedir las claves SOL (no hay datos reales en la v0.1). |
+
+## 12 · Probar con casos reales: encender la lectura del SIRE (spec 049)
+
+La v0.1 nace con todo simulado. Esto enciende **solo la lectura** del SIRE: ContApp descarga la propuesta real de compras y ventas de un cliente; **no envía nada a SUNAT**. No hace falta una imagen nueva, solo subir archivos.
+
+**Sube en modo binario** a `/opt/contapp/despliegue/` (mismas rutas):
+`compose.sire-real.yml`, `scripts/comun.sh`, `scripts/activar-sire-real.sh`, `scripts/probar-sunat.sh`, `scripts/probar-sunat.mjs`, y las versiones nuevas de `scripts/verificar.sh` y `scripts/activar-caddy.sh`.
+
+**1 · Comprueba que el VPS llega a SUNAT** (no cambia nada, no usa credenciales):
+
+```bash
+cd /opt/contapp/despliegue
+bash scripts/probar-sunat.sh
+```
+
+Debes ver `✔` en `api-seguridad.sunat.gob.pe` y `api-sire.sunat.gob.pe`. Si ves `POSIBLE BLOQUEO` o `SIN CONEXIÓN`, **detente**: la IP de este servidor no sirve para el SIRE y no se arregla con configuración (avísame y buscamos otra salida).
+
+**2 · Enciéndelo:**
+
+```bash
+sudo bash scripts/activar-sire-real.sh
+```
+
+Repite la comprobación, guarda copia de los `env` en `env-copias/`, pone `SIRE_CLIENT=http` en el worker, apaga el XML simulado en las reglas y le da al worker una red con salida a internet (solo al worker). Si algo falla no deja cambios a medias. Para volver al simulador: `sudo bash scripts/activar-sire-real.sh --desactivar`.
+
+**3 · Pruébalo en la app**, con tu RUC o uno que el titular te haya autorizado por escrito:
+
+1. **Crea el cliente escribiendo la razón social a mano.** La consulta de RUC sigue simulada y, si la dejas vacía, ContApp la rellena con un nombre inventado («EMPRESA MOCK …»). La actividad (CIIU) también es inventada.
+2. En la ficha del cliente guarda la **credencial SIRE** (`client_id` y `client_secret` de «Credenciales de API SUNAT») y la **credencial SOL** (usuario y clave). Los pasos y datos están en el [módulo 19](19-sire-real.md).
+3. Pulsa **Verificar** en la SIRE: ahora sí consulta a SUNAT.
+4. En **Compras** o **Ventas**, escribe un periodo **pasado** y pulsa **Descargar**. Deben aparecer las filas de SUNAT.
+5. Revisa correcciones, prevalidación y **Generar archivo**. **No pulses «Enviar a SUNAT»:** sigue apagado, y es lo correcto en esta etapa.
+
+**Qué sigue simulado y cómo se nota**
+
+| Cosa | Qué verás |
+|---|---|
+| XML de la lupa | Marcado «XML simulado»; las reglas R-MIX y R-ISC no lo usan. Puedes «Subir XML» real para reemplazarlo. |
+| Razón social, actividad (CIIU), estado del RUC | Inventados si no los escribes tú. |
+| Clave SOL | No se verifica contra SOL (simulado); el primer rechazo real vendrá del SIRE. |
+| Buzón | Datos de ejemplo. |
+
+> **Una clave SOL equivocada puede bloquear el acceso SOL del contribuyente.** Verifica con calma y no repitas intentos.
+
+## 13 · Dejar listos SOL (clave y buzón) y el envío a SUNAT (spec 050)
+
+Los tres vienen **apagados** y cada uno se enciende con su script. Orden recomendado: SIRE (sección 12) → clave SOL → buzón → envío. Todo lo que sigue necesita el paquete de «Imágenes» **nuevo** (ahora trae también `contapp-app-sol`, la imagen con Chromium y Xvfb); súbelo y cárgalo como en los pasos 1, 2 y 4.
+
+**Sube además** (binario) a `/opt/contapp/despliegue/`: `Dockerfile` no hace falta; sí `compose.sol-real.yml`, `env/worker-sol.env.example` y los scripts `activar-sol-real.sh`, `activar-envio.sh`, `probar-navegador.sh`, `probar-navegador.mjs`, `probar-sunat.sh` y `comun.sh`.
+
+### A · La clave SOL real
+
+```bash
+cd /opt/contapp/despliegue
+free -h                                   # el worker de SOL necesita ~1,3 GB libres más lo de AquaGestión
+sudo bash scripts/activar-sol-real.sh
+```
+
+El script revisa la memoria (se niega con menos de 2500 MB disponibles; `--forzar` lo omite), prueba que el navegador arranca con ventana dentro de Xvfb, comprueba que el VPS llega a `e-menu.sunat.gob.pe` y solo entonces cambia `SOL_PORTAL=playwright` en backend y worker, saca la cola `sol` del worker principal y levanta `worker-sol` (un proceso aparte). Para volver al simulador: `sudo bash scripts/activar-sol-real.sh --desactivar`.
+
+En la app: guarda la credencial SOL del cliente y pulsa **Verificar**. Ahora entra a SOL de verdad: «Verificando clave SOL» tarda varios segundos y termina «Verificada» o con el motivo que dé SOL (módulo 06). **Una clave equivocada puede bloquear el acceso SOL del contribuyente: no repitas intentos.**
+
+### B · El buzón real: la «puerta» (acción tuya)
+
+Con SOL real encendido, el buzón sigue respondiendo `no_disponible` hasta que exista la **puerta de producción** (spec 046). No se salta: protege de marcar mensajes como leídos en SUNAT por error. Para abrirla:
+
+1. Con **autorización escrita del titular**, corre desde tu PC la prueba de contrato `puerta` (`SOL_CONTRATO_BUZON=puerta`; pasos y advertencias en `packages/sunat-sol/README.md`). Antes, `listar` una vez de día y otra de madrugada.
+2. Si da `PUERTA FAVORABLE`, entra a SOL a mano y confirma, sin abrirlo, que el mensaje sigue no leído. Anota el acta en `docs/specs/046-buzon-sol-real/resultados.md`.
+3. Solo entonces, en el VPS: en `env/worker-sol.env` quita el `#` de `SOL_PUERTA_BUZON=` y pon la fecha del acta (`AAAA-MM-DD`), y recrea el worker:
+
+```bash
+docker compose -f compose.produccion.yml -f compose.sire-real.yml -f compose.sol-real.yml up -d worker-sol
+```
+
+(si no encendiste la sección 12, usa solo `-f compose.produccion.yml -f compose.sol-real.yml`). La revisión nocturna (00:00 a 06:00 de Lima) y «Revisar buzón ahora» pasan a leer SOL real, sin abrir mensajes no leídos. Los adjuntos siguen visibles solo como metadatos.
+
+### C · El envío a SUNAT
+
+Es lo único que **escribe** en SUNAT: reemplaza lo presentado y no se deshace. Necesita la lectura real del SIRE (sección 12).
+
+```bash
+sudo bash scripts/activar-envio.sh        # pide escribir ENVIAR; pone SIRE_ESCRITURA=http en backend y worker
+```
+
+Faltan dos interruptores **dentro de la app**: el super-admin enciende «Envío a SUNAT» del estudio en `/admin`, y quien envía debe tener el permiso `sire.enviar` (Dueño y Administrador lo traen) y haber verificado el segundo factor. Pruébalo primero con un RUC propio y un periodo abierto (módulo 20). Para apagarlo: `sudo bash scripts/activar-envio.sh --desactivar`.
+
+### D · Lo que sigue sin SUNAT real
+
+La **consulta de RUC** (razón social y condición) y la **actividad (CIIU)** siguen simuladas: la spec 051 está en borrador y espera dos decisiones tuyas. Mientras tanto, escribe la razón social a mano al crear el cliente. Tampoco hay todavía XML real, PDT 621 ni emitidos de SOL.
 
 ## Ejercicios de calentamiento
 

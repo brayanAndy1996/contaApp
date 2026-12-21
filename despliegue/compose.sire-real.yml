@@ -1,0 +1,10 @@
+# Spec 049: el worker recibe una red CON salida a internet para hablar con el SIRE de SUNAT. Se suma al compose principal:
+#   docker compose -f compose.produccion.yml -f compose.sire-real.yml ...
+# (scripts/comun.sh lo agrega solo cuando existe el archivo `.sire-real`, que crea scripts/activar-sire-real.sh).
+# Solo el worker sale a internet: el backend sigue sin salida a SUNAT (CLAUDE.md) y PostgreSQL, Redis y Mailpit siguen en la red interna.
+services:
+  worker:
+    networks: [datos, salida]
+
+networks:
+  salida: {}
