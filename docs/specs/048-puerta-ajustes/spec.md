@@ -16,7 +16,7 @@ INCONCLUSA. Además, (3) SOL declaró 19 en «Buzón Mensajes» y entregó 16 (7
   uno por listado. `lecturas_del_visor` 0/0/0. Contador Mensajes 5 al entrar y al salir.
 - 6 no leídos (5 en Mensajes, 1 en Notificaciones); el más reciente del buzón estaba leído → la prueba paró sin 2.ª captura.
 - `bandeja=1 filas_vistas=16 total_registros=19 total_paginas=1` (`endPage=19`, 16 filas en el JSON crudo).
-  La `listar` de madrugada (2026-12-1x) vio 77.
+  La `listar` de madrugada (00:17, antes del cierre de 046) vio 77.
 
 ## Alcance
 1. **Objetivo de la prueba = lo que el visor intenta abrir.** Durante cada captura, la guarda guarda en memoria (nunca
