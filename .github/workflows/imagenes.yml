@@ -35,9 +35,11 @@ jobs:
         run: docker build -f despliegue/Dockerfile --target app-sol -t "contapp-app-sol:${CONTAPP_VERSION}" .
 
       - name: Prueba del navegador con ventana dentro de Xvfb (sin internet)
+        timeout-minutes: 5
         run: bash despliegue/scripts/probar-navegador.sh
 
       - name: Prueba de humo del Compose de producción (valores generados, sin SUNAT)
+        timeout-minutes: 15
         # Como root: los env/*.env quedan con permisos 600 y la llave la lee el uid 1000 del contenedor.
         run: |
           sudo -E AQUA_URL= bash -euo pipefail -c '

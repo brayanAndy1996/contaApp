@@ -50,7 +50,8 @@ RUN apt-get update \
  && chmod -R a+rX /ms-playwright /repo \
  && mkdir -p /datos/storage && chown -R node:node /datos
 USER node
-# El proceso lo fija Compose: `xvfb-run … node apps/worker/dist/main.js` con WORKER_COLAS=sol.
+# El proceso lo fija Compose: `xvfb-run … node apps/worker/dist/main.js` con WORKER_COLAS=sol. Ejecútala siempre con un init
+# (`docker run --init` o `init: true` en Compose): como PID 1, `xvfb-run` se cuelga esperando la señal de Xvfb.
 CMD ["xvfb-run", "-a", "--server-args=-screen 0 1280x800x24 -nolisten tcp", "node", "apps/worker/dist/main.js"]
 
 # --- Imagen del frontend ---

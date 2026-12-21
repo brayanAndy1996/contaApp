@@ -16,6 +16,8 @@ services:
       - env/worker.env
       - env/worker-sol.env
     restart: unless-stopped
+    # Un init como PID 1 es OBLIGATORIO: sin él `xvfb-run` no arranca el proceso (queda esperando la señal de Xvfb).
+    init: true
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
