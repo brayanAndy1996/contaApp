@@ -1,6 +1,6 @@
 # Spec 048 · Prueba `puerta`: condición real de riesgo, contador de Notificaciones y mensajes faltantes
 
-Estado: en curso — falta la corrida real del usuario (aprobada 2026-12-21)
+Estado: hecha (aprobada 2026-12-21); la `puerta` real espera un mensaje nuevo
 Nivel de riesgo: A — define cuándo se abre la puerta de producción del buzón SOL real (`SOL_PUERTA_BUZON`); un error
 dejaría marcar como leído un mensaje de SUNAT (no se puede deshacer).
 Cubre: CA-14 (b) de 046 · RF-126 · Hallazgos de la `puerta` del 2026-12-19 (21:05, franja día)
@@ -52,7 +52,7 @@ INCONCLUSA. Además, (3) SOL declaró 19 en «Buzón Mensajes» y entregó 16 (7
 - [x] CA-5: Contador no visible en una bandeja y visible en la otra: no impide FAVORABLE; no visible en ninguna:
   INCONCLUSA.
 - [x] CA-6: Línea `diag contador` con la forma enmascarada (prueba con el SOL falso en ambas formas).
-- [ ] CA-7: Línea(s) de conteo que expliquen `filas_vistas` vs `total_registros` por bandeja; decisión del punto 3
+- [x] CA-7: Línea(s) de conteo que expliquen `filas_vistas` vs `total_registros` por bandeja; decisión del punto 3
   documentada en `cierre.md` (con la corrección y su prueba si es nuestra).
 - [x] CA-8: Revisión adversarial (nivel A) de la nueva regla de veredicto antes de cerrar.
 - [ ] Casos reales aplicables: ninguno de la lista; la prueba real la corre el usuario (manual, una vez).
