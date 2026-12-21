@@ -80,6 +80,7 @@ import {
 import { MS_POR_PASO_SOL, MS_TOTAL_SOL } from "./sol-auth.playwright.js";
 import { MAX_PAGINAS_PORTAL_SOL, MS_TOTAL_CAPTURA_SOL, PlaywrightSolPortal } from "./sol-portal.playwright.js";
 import { FiltroSalida } from "../test/contrato-salida.js";
+import { capturaPuerta, codigoCanonico, diasVigencia, formaTexto, intentadosNoLeidos, veredictoPuerta } from "../test/puerta.js";
 
 const activa = process.env["SOL_CONTRATO"] === "1";
 /** SOL_CONTRATO_BUZON presente: corre la prueba del buzón (046) en lugar de la de solo login (045). */
@@ -404,11 +405,50 @@ async function leerContadoresUnaVez(page: Page, solo: readonly BandejaVisor[] = 
         const m = PATRON_CONTADOR_BANDEJA.exec(await span.innerText({ timeout: 500 }));
         if (m !== null) r[t] = Number(m[1]);
       }
+      // 048: si no está dentro de su bandeja pero hay exactamente uno en el visor, ese (el diagnóstico dice `origen`).
+      const suelto = marco.locator(b.contador);
+      if (r[t] === null && (await span.count()) === 0 && (await suelto.count()) === 1) {
+        const m = PATRON_CONTADOR_BANDEJA.exec(await suelto.innerText({ timeout: 500 }));
+        if (m !== null) r[t] = Number(m[1]);
+      }
     } catch {
       // frame aún no listo, desprendido o cerrado
     }
   }
   return r;
+}
+
+/**
+ * (048) Diagnóstico de los contadores al final de la captura, sin valores: cuántas bandejas y spans hay (dentro de la
+ * bandeja y en todo el visor) y la FORMA enmascarada del texto del primero (dígitos → 9, letras → a). Nunca lanza.
+ */
+async function diagnosticarContadores(page: Page | undefined): Promise<string[]> {
+  const lineas: string[] = [];
+  for (const t of BANDEJAS) {
+    const b = BUZON.bandejas[t];
+    let control = -1;
+    let enControl = -1;
+    let enMarco = -1;
+    let forma = "ninguno";
+    let visible = "-";
+    try {
+      if (page !== undefined && !page.isClosed()) {
+        const marco = page.frameLocator(BUZON.iframe);
+        control = await marco.locator(`${b.control}[name=${JSON.stringify(b.nombre)}]`).count();
+        enControl = await marco.locator(`${b.control}[name=${JSON.stringify(b.nombre)}] ${b.contador}`).count();
+        const suelto = marco.locator(b.contador);
+        enMarco = await suelto.count();
+        if (enMarco > 0) {
+          forma = formaTexto(await suelto.first().textContent({ timeout: 500 }));
+          visible = (await suelto.first().isVisible()) ? "si" : "no";
+        }
+      }
+    } catch {
+      // frame desprendido o cerrado: queda lo que se alcanzó a contar
+    }
+    lineas.push(`diag contador bandeja=${t} control=${control} en_control=${enControl} en_marco=${enMarco} visible=${visible} texto_forma=${forma}`);
+  }
+  return lineas;
 }
 
 /** Contadores del visor con espera (hasta `MS_CONTADORES_VISOR` por bandeja que falte). Nunca lanza. */
@@ -461,6 +501,10 @@ type NombreLectura = "detalle" | "contenido" | "archivo" | "otras";
 interface Bandeja {
   paginas: number;
   filas: number;
+  /** (048) Días hasta la `fecVigencia` más próxima de sus filas, y cuántas ya vencieron (diagnóstico de filas faltantes). */
+  vigenciaMinDias: number | null;
+  vigenciaVencidas: number;
+  vigenciaSinForma: number;
   totalRegistros: number | null;
   totalPaginas: number | null;
 }
@@ -481,6 +525,14 @@ interface Observado {
   sinCuerpo: number;
   /** Respuestas (no abortadas) de lectura de un mensaje: el visor las pide solo tras cada listado y la guarda las aborta. */
   lecturas: Record<NombreLectura, number>;
+  /** (048) Códigos que el visor pidió abrir en esta captura (solo en memoria; nunca se imprimen). */
+  intentados: Set<string>;
+  /** (048) Diagnóstico de los contadores al final (solo conteos y la forma enmascarada). */
+  diagContadores: string[];
+  /** (048) Filas cuyo indicador de leído no es 0 ni 1 (número): la puerta no confía en su estado. */
+  estadosRaros: number;
+  /** (048) Pedidos de detalle que NO salieron del marco del visor (no son «intentados»). */
+  otrosPedidosLectura: number;
   /** (T13) Una línea por respuesta del listado (con tope): parámetros de la URL, contadores de la raíz, filas y orden. */
   respuestas: string[];
   /** (T13) Resumen del detalle que llegó (la lectura autorizada de `leer`): solo booleanos, conteos y clases. */
@@ -511,6 +563,10 @@ const observadoNuevo = (): Observado => ({
   lecturas: { detalle: 0, contenido: 0, archivo: 0, otras: 0 },
   respuestas: [],
   detalle: null,
+  intentados: new Set(),
+  diagContadores: [],
+  estadosRaros: 0,
+  otrosPedidosLectura: 0,
 });
 
 /** (T13) Resumen seguro del JSON del detalle: registra `codUsuario`/`nombUsuario` como secretos antes de nada. */
@@ -614,6 +670,31 @@ class Observador {
   observar(ctx: BrowserContext): void {
     this.contexto = ctx;
     ctx.on("response", (r) => this.alResponder(r, this.actual));
+    // 048: el código que el visor pide abrir (el primero de cada listado; la guarda lo aborta). Solo en memoria: nunca sale.
+    ctx.on("request", (q) => {
+      try {
+        const u = new URL(q.url());
+        if (u.pathname !== RUTAS_VISOR.detalle) return;
+        const cod = u.searchParams.get(PARAMETROS_VISOR.codigo);
+        if (cod === null) return;
+        // Solo cuenta como «intentado» lo que pide el marco del VISOR (el primero de cada listado). Otro pedido de
+        // lectura (p. ej. la página del menú) se cuenta aparte: la guarda lo aborta igual y `lecturas_del_visor` lo vigila.
+        let delVisor = false;
+        try {
+          delVisor = new URL(q.frame().url()).pathname.toLowerCase().includes(RUTAS_VISOR.ambitos[0]);
+        } catch {
+          delVisor = false;
+        }
+        if (!delVisor) {
+          this.actual.otrosPedidosLectura++;
+          return;
+        }
+        // Canónico como `idSunat` (sin ceros a la izquierda); uno que no lo es cuenta igual (queda «fuera del listado»).
+        this.actual.intentados.add(codigoCanonico(cod) ?? `?${this.actual.intentados.size}`);
+      } catch {
+        // URL inválida: no es del visor
+      }
+    });
   }
 
   /**
@@ -622,7 +703,9 @@ class Observador {
    */
   async contadoresVisor(o: Observado): Promise<ContadoresVisor | null> {
     o.vigilancia = "parar";
-    o.contadoresFinal = await leerContadoresVisor(this.contexto?.pages().find((p) => !p.isClosed()));
+    const page = this.contexto?.pages().find((p) => !p.isClosed());
+    o.contadoresFinal = await leerContadoresVisor(page);
+    o.diagContadores = await diagnosticarContadores(page);
     return contadoresDeCaptura(o);
   }
 
@@ -738,12 +821,31 @@ class Observador {
     const c = JSON_VISOR.campos;
     const tipo = url.searchParams.get(PARAMETROS_VISOR.tipo);
     const bandeja = tipo === "1" || tipo === "2" ? tipo : "?";
-    const b = o.bandejas.get(bandeja) ?? { paginas: 0, filas: 0, totalRegistros: null, totalPaginas: null };
+    const b = o.bandejas.get(bandeja) ?? {
+      paginas: 0,
+      filas: 0,
+      totalRegistros: null,
+      totalPaginas: null,
+      vigenciaMinDias: null,
+      vigenciaVencidas: 0,
+      vigenciaSinForma: 0,
+    };
     const raiz = typeof json === "object" && json !== null && !Array.isArray(json) ? (json as Record<string, unknown>) : {};
     const lista = raiz[c.filas];
     const filas = Array.isArray(lista) ? (lista as unknown[]) : [];
     b.paginas++;
     b.filas += filas.length;
+    const ahora = new Date();
+    for (const f of filas) {
+      const ind = typeof f === "object" && f !== null ? (f as Record<string, unknown>)[c.leido] : undefined;
+      if (ind !== 0 && ind !== 1) o.estadosRaros++;
+      const d = diasVigencia(typeof f === "object" && f !== null ? (f as Record<string, unknown>)["fecVigencia"] : undefined, ahora);
+      if (d === null) b.vigenciaSinForma++;
+      else {
+        if (d < 0) b.vigenciaVencidas++;
+        b.vigenciaMinDias = b.vigenciaMinDias === null ? d : Math.min(b.vigenciaMinDias, d);
+      }
+    }
     const entero = (x: unknown): number | null => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? x : null);
     b.totalRegistros = entero(raiz[c.totalRegistros]) ?? b.totalRegistros;
     b.totalPaginas = entero(raiz[c.totalPaginas]) ?? b.totalPaginas;
@@ -895,12 +997,18 @@ function lineasCaptura(n: number, c: Captura, o: Observado, msCierre: number): s
   lineas.push(`captura ${n} visor listados=${o.listados} sin_cuerpo=${o.sinCuerpo} bandejas=${bandejas.length}`);
   for (const [nombre, b] of bandejas) {
     lineas.push(`captura ${n} bandeja=${nombre} paginas_pedidas=${b.paginas} filas_vistas=${b.filas} total_registros=${b.totalRegistros ?? "-"} total_paginas=${b.totalPaginas ?? "-"}`);
+    // 048: si faltan filas (filas_vistas < total_registros), ¿las que llegan están por vencer? (la vigencia vencida es la hipótesis)
+    lineas.push(
+      `captura ${n} bandeja=${nombre} faltan=${Math.max(0, (b.totalRegistros ?? b.filas) - b.filas)} ` +
+        `vigencia_dias_min=${b.vigenciaMinDias ?? "-"} vigencia_vencidas=${b.vigenciaVencidas} vigencia_sin_forma=${b.vigenciaSinForma}`,
+    );
   }
   lineas.push(`captura ${n} mensajes_vs_total_declarado=${c.mensajes.length}/${totalDeclarado} coherente=${c.mensajes.length === totalDeclarado ? "si" : "no"}`);
   lineas.push(
     `captura ${n} contador_visor ${textoContadores(o.contadores)} ` +
       `(al_entrar ${textoContadores(o.contadoresInicio)} al_final ${textoContadores(o.contadoresFinal)})`,
   );
+  for (const l of o.diagContadores) lineas.push(`captura ${n} ${l}`);
   lineas.push(`captura ${n} lecturas_del_visor detalle=${o.lecturas.detalle} contenido=${o.lecturas.contenido} archivo=${o.lecturas.archivo} otras_del_ambito=${o.lecturas.otras}`);
   return lineas;
 }
@@ -1064,42 +1172,40 @@ describe.skipIf(!activa)("contrato SOL real (manual, SOL_CONTRATO=1)", () => {
           await capturaCompleta(1);
           emitir("resultado: OK (listar: captura completa sin leer ningún mensaje)");
         } else if (modo === "puerta") {
+          // 048: el objetivo es lo que el visor intentó abrir solo (el primero de cada listado), no el más reciente del buzón.
           const c1 = await capturaCompleta(1);
-          const primero = c1.mensajes[0];
-          // Requisito: el más reciente es un no leído; si no, esta prueba no prueba nada (abrirlo lo marcaría).
-          const primeroNoLeido = primero !== undefined && !primero.leidoEnSunat;
-          emitir(`puerta primero_es_no_leido=${primeroNoLeido ? "si" : "no"} mensajes=${c1.mensajes.length}`);
-          if (!primeroNoLeido) throw new FalloContrato("puerta: el mensaje más reciente debe estar no leído; no se hizo la segunda captura");
-          const c2 = await capturaCompleta(2);
-          const [o1, o2] = observador.capturas as [Observado, Observado];
-
-          const noLeidos = (c: Captura): Set<string> => new Set(c.mensajes.filter((m) => !m.leidoEnSunat).map((m) => m.idSunat));
-          const n1 = noLeidos(c1);
-          const n2 = noLeidos(c2);
-          const perdidos = [...n1].filter((id) => !n2.has(id)).length;
-          const nuevos = [...n2].filter((id) => !n1.has(id)).length;
-          const sigue = primero !== undefined && n2.has(primero.idSunat);
-          const conjuntoIgual = perdidos === 0 && nuevos === 0;
-          linea(`puerta conjunto_no_leidos=${conjuntoIgual ? "iguales" : "distintos"} captura1=${n1.size} captura2=${n2.size} perdidos=${perdidos} nuevos=${nuevos} primero_sigue_no_leido=${sigue ? "si" : "no"}`);
-
-          // T13: contadores de no leídos del visor («Buzón Notificaciones (n)» / «Buzón Mensajes (n)»), solo números.
-          const k1 = o1.contadores;
-          const k2 = o2.contadores;
-          const contadorVisto = k1 !== null && k2 !== null && BANDEJAS.every((t) => k1[t] !== null && k2[t] !== null);
-          const contadorIgual = contadorVisto && BANDEJAS.every((t) => k1[t] === k2[t]);
-          linea(
-            `puerta contador_visor=${contadorVisto ? (contadorIgual ? "iguales" : "distintos") : "no_visto"} ` +
-              `captura1 ${textoContadores(k1)} captura2 ${textoContadores(k2)}`,
-          );
-          const favorable = conjuntoIgual && sigue && contadorIgual;
-          emitir(`PUERTA ${favorable ? "FAVORABLE" : contadorVisto ? "NO FAVORABLE" : "INCONCLUSA (no se vio el contador del visor)"}`);
+          const o1 = observador.capturas[observador.capturas.length - 1] as Observado;
+          const aPuerta = (c: Captura, o: Observado) => capturaPuerta(c.mensajes, o.contadores, o.estadosRaros);
+          const p1 = aPuerta(c1, o1);
+          const objetivo = intentadosNoLeidos(o1.intentados, p1);
           emitir(
-            favorable
-              ? "Ahora, SIN abrirlo, confirme en SOL que el mensaje sigue no leído y anótelo en resultados.md."
-              : "No abra producción (SOL_PUERTA_BUZON) con este resultado; confirme en SOL, SIN abrirlo, el estado del mensaje y avise.",
+            `puerta intentados=${o1.intentados.size} intentados_no_leidos=${objetivo.size} no_leidos=${p1.noLeidos.size} ` +
+              `mensajes=${c1.mensajes.length} otros_pedidos_de_lectura=${o1.otrosPedidosLectura}`,
           );
-          if (!favorable) throw new FalloContrato("puerta: el conjunto de no leídos o el contador cambió, o no se vio: ver las líneas puerta …");
-          emitir("resultado: OK (puerta: dos capturas completas, mismo conjunto de no leídos y mismo contador)");
+          if (objetivo.size === 0) {
+            throw new FalloContrato("puerta: ningún mensaje que el visor intentó abrir está no leído; no se hizo la segunda captura");
+          }
+          const c2 = await capturaCompleta(2);
+          const o2 = observador.capturas[observador.capturas.length - 1] as Observado;
+          const v = veredictoPuerta(o1.intentados, p1, aPuerta(c2, o2));
+          linea(
+            `puerta intentados_no_leidos=${v.intentadosNoLeidos} siguen_no_leidos=${v.siguenNoLeidos} ` +
+              `conjunto_no_leidos=${v.perdidos === 0 && v.nuevos === 0 ? "iguales" : "distintos"} captura1=${p1.noLeidos.size} ` +
+              `captura2=${c2.mensajes.filter((m) => !m.leidoEnSunat).length} perdidos=${v.perdidos} nuevos=${v.nuevos} ` +
+              `intentados_fuera_del_listado=${v.intentadosFueraDelListado} indicador_raro=${v.estadosRaros}`,
+          );
+          linea(
+            `puerta contador_visor comparados=${v.contadoresComparados} coherentes=${v.contadoresCoherentes ? "si" : "no"} ` +
+              `captura1 ${textoContadores(o1.contadores)} captura2 ${textoContadores(o2.contadores)}`,
+          );
+          emitir(`PUERTA ${v.resultado === "INCONCLUSA" ? "INCONCLUSA (sin contador comparable, llegadas sin los dos contadores, intentado fuera del listado o indicador raro: repetir)" : v.resultado}`);
+          emitir(
+            v.resultado === "FAVORABLE"
+              ? "Anote este resultado en resultados.md; la fecha de la autorización es la de SOL_PUERTA_BUZON."
+              : "No abra producción (SOL_PUERTA_BUZON) con este resultado; no abra el mensaje en SOL y avise.",
+          );
+          if (v.resultado !== "FAVORABLE") throw new FalloContrato("puerta: ver las líneas puerta … (no favorable o inconclusa)");
+          emitir("resultado: OK (puerta: los intentados no leídos siguen no leídos y no se perdió ningún no leído)");
         } else {
           const o = observador.nuevaCaptura();
           const cred = nuevaCredencial();

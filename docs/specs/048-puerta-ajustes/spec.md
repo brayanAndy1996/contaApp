@@ -1,6 +1,6 @@
 # Spec 048 · Prueba `puerta`: condición real de riesgo, contador de Notificaciones y mensajes faltantes
 
-Estado: borrador
+Estado: en curso — falta la corrida real del usuario (aprobada 2026-12-21)
 Nivel de riesgo: A — define cuándo se abre la puerta de producción del buzón SOL real (`SOL_PUERTA_BUZON`); un error
 dejaría marcar como leído un mensaje de SUNAT (no se puede deshacer).
 Cubre: CA-14 (b) de 046 · RF-126 · Hallazgos de la `puerta` del 2026-12-19 (21:05, franja día)
@@ -43,18 +43,18 @@ INCONCLUSA. Además, (3) SOL declaró 19 en «Buzón Mensajes» y entregó 16 (7
 - Fijar `SOL_PUERTA_BUZON`: lo hace el usuario tras una `puerta` FAVORABLE con la nueva regla.
 
 ## Criterios de aceptación
-- [ ] CA-1: Con el SOL falso, un buzón cuyo más reciente está leído pero el primero de un listado está no leído:
+- [x] CA-1: Con el SOL falso, un buzón cuyo más reciente está leído pero el primero de un listado está no leído:
   `puerta` hace las dos capturas y termina FAVORABLE si nada cambia.
-- [ ] CA-2: Con el SOL falso en modo «la guarda falla» (el visor marca leído el intentado): NO FAVORABLE, con
+- [x] CA-2: Con el SOL falso en modo «la guarda falla» (el visor marca leído el intentado): NO FAVORABLE, con
   `siguen_no_leidos` < `intentados_no_leidos`.
-- [ ] CA-3: Si ningún intentado está no leído: falla antes de la captura 2 (sin segunda sesión).
-- [ ] CA-4: Ningún `codigoMensaje`, asunto, RUC ni texto del visor sale en la salida (prueba con valores centinela).
-- [ ] CA-5: Contador no visible en una bandeja y visible en la otra: no impide FAVORABLE; no visible en ninguna:
+- [x] CA-3: Si ningún intentado está no leído: falla antes de la captura 2 (sin segunda sesión).
+- [x] CA-4: Ningún `codigoMensaje`, asunto, RUC ni texto del visor sale en la salida (prueba con valores centinela).
+- [x] CA-5: Contador no visible en una bandeja y visible en la otra: no impide FAVORABLE; no visible en ninguna:
   INCONCLUSA.
-- [ ] CA-6: Línea `diag contador` con la forma enmascarada (prueba con el SOL falso en ambas formas).
+- [x] CA-6: Línea `diag contador` con la forma enmascarada (prueba con el SOL falso en ambas formas).
 - [ ] CA-7: Línea(s) de conteo que expliquen `filas_vistas` vs `total_registros` por bandeja; decisión del punto 3
   documentada en `cierre.md` (con la corrección y su prueba si es nuestra).
-- [ ] CA-8: Revisión adversarial (nivel A) de la nueva regla de veredicto antes de cerrar.
+- [x] CA-8: Revisión adversarial (nivel A) de la nueva regla de veredicto antes de cerrar.
 - [ ] Casos reales aplicables: ninguno de la lista; la prueba real la corre el usuario (manual, una vez).
 
 ## Dependencias
@@ -62,6 +62,6 @@ INCONCLUSA. Además, (3) SOL declaró 19 en «Buzón Mensajes» y entregó 16 (7
 - Externas: el usuario corre `puerta` y `listar` contra SOL real con autorización escrita del titular.
 
 ## Preguntas abiertas
-- P-1: ¿Aceptas que el contador del visor sea secundario (cuenta solo si se ve) y que la evidencia principal sea el
-  estado `indEstado` que SUNAT devuelve en sus listados? Propuesta: sí.
-- P-2: ¿`nuevos>0` (llegó un mensaje durante la prueba) se acepta como FAVORABLE si no se perdió ninguno? Propuesta: sí.
+Resueltas por el usuario (2026-12-21): P-1 sí (contador secundario; evidencia principal `indEstado`). P-2 sí, con el
+ajuste de la revisión adversarial: con llegadas solo es FAVORABLE si se ven los dos contadores y suben exactamente los
+nuevos; si no, INCONCLUSA.
