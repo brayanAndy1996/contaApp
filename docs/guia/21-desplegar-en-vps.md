@@ -206,8 +206,8 @@ En la app: guarda la credencial SOL del cliente y pulsa **Verificar**. Ahora ent
 
 Con SOL real encendido, el buzón sigue respondiendo `no_disponible` hasta que exista la **puerta de producción** (spec 046). No se salta: protege de marcar mensajes como leídos en SUNAT por error. Para abrirla:
 
-1. Con **autorización escrita del titular**, corre desde tu PC la prueba de contrato `puerta` (`SOL_CONTRATO_BUZON=puerta`; pasos y advertencias en `packages/sunat-sol/README.md`). Antes, `listar` una vez de día y otra de madrugada.
-2. Si da `PUERTA FAVORABLE`, entra a SOL a mano y confirma, sin abrirlo, que el mensaje sigue no leído. Anota el acta en `docs/specs/046-buzon-sol-real/resultados.md`.
+1. Con **autorización escrita del titular**, corre desde tu PC la prueba de contrato `puerta` (`SOL_CONTRATO_BUZON=puerta`; pasos y advertencias en `packages/sunat-sol/README.md`). Antes, `listar` una vez de día y otra de madrugada. Desde la spec 052 la prueba necesita que **al menos uno de los mensajes que el visor de SOL abre solo** (el primero de cada página de cada bandeja) esté no leído: en la práctica, córrela cuando llegue un mensaje nuevo y antes de que nadie lo abra. Detén el worker mientras corre.
+2. Si da `PUERTA FAVORABLE`, anota el acta en `docs/specs/046-buzon-sol-real/resultados.md`. **No entres al buzón de SOL para confirmarlo**: al abrirlo, SOL abre solo el primer mensaje de la bandeja y lo marcaría leído; la prueba ya compara el estado que devuelve SUNAT (spec 052).
 3. Solo entonces, en el VPS: en `env/worker-sol.env` quita el `#` de `SOL_PUERTA_BUZON=` y pon la fecha del acta (`AAAA-MM-DD`), y recrea el worker:
 
 ```bash

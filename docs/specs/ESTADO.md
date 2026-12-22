@@ -60,6 +60,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 049-sire-real-vps | C | en curso | — | Lectura real del SIRE en el VPS para casos reales (sin enviar): red con salida solo para el worker, `probar-sunat` y `activar-sire-real`. Solo configuración. Pendiente: CA-4 y CA-5 en el VPS. Detalle: `049-*/spec.md` |
 | 050-sol-envio-vps | C | en curso | — | SOL real (clave y buzón) y envío a SUNAT listos en el VPS y apagados por defecto: imagen con Chromium+Xvfb, `worker-sol`, `activar-sol-real` y `activar-envio`. La «puerta» del buzón es una acción humana (acta). Pendiente: CA-3 en el CI y CA-4 a CA-6 en el VPS. Detalle: `050-*/spec.md` |
 | 051-ruc-real | B | borrador | — | Consulta RUC real con el padrón reducido de SUNAT; CIIU del cliente a mano o de pago (P-1, P-2 del usuario). Hasta entonces la razón social se escribe a mano. Detalle: `051-*/spec.md` |
+| 052-puerta-ajustes | A | hecha | — | Prueba `puerta`: mide los mensajes que el visor intenta abrir (no el más reciente), contador de Notificaciones `no_visto` y 16/19 en Mensajes (SOL oculta Mensajes vencidos). `puerta` real espera un mensaje nuevo; `SOL_PUERTA_BUZON` sin fijar. Cierre: `052-*/cierre.md` |
 | 044-importar-archivo-sire | A | hecha | — | Mergeada en `main` (6586a1e, PR #15). Paquete `sire-archivo`; importar TXT/ZIP real en ventas y compras. Migraciones 0098–0099 (siguiente libre: 0100). Detalle: `044-*/cierre.md` |
 
 ## Hallazgos adversariales abiertos
