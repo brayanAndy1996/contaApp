@@ -17,7 +17,7 @@ Lanza cada uno con el Agent tool: subagent_type = rol, model y effort según la 
 (opus → effort high, sonnet → effort high, haiku → effort max; la metodología del proyecto lo exige).
 
 CICLO POR SPEC:
-1. Toma la siguiente spec "pendiente" de ESTADO.md respetando el orden de 04-metodologia §4.
+1. Toma la siguiente spec "pendiente" de ESTADO.md respetando el orden de 04-metodologia §4 (desde la 053, el de docs/specs/HOJA-DE-RUTA.md).
 2. Lanza al rol indicado en la columna "Spec y plan" para crear docs/specs/NNN-nombre/spec.md con las plantillas.
 3. PUERTA HUMANA: muéstrame un resumen de la spec en ≤10 líneas (objetivo, nivel, criterios clave, preguntas abiertas) y ESPERA mi aprobación. Niveles C/D: puedes juntarlas y pedirme aprobación en bloque.
 4. Con la spec aprobada, lanza al mismo rol para plan.md + tasks.md.
@@ -34,7 +34,7 @@ REGLAS:
 - Toda decisión de producto, cambio de alcance o pregunta abierta de una spec me la consultas; no la resuelvas por tu cuenta.
 - No avances a la siguiente spec si la actual tiene criterios sin cumplir o hallazgos adversariales abiertos.
 - Al terminar cada spec sugiéreme abrir una conversación nueva con este mismo prompt si el historial ya es largo; ESTADO.md permite retomar.
-- La fuente real de descarga de XML la entregaré después: usa MockXmlProvider (XML_PROVIDER=mock) y no investigues SOL por tu cuenta.
+- XML real: lo define la spec 054. Hasta que pase su puerta T0, usa MockXmlProvider (XML_PROVIDER=mock) y no investigues SOL por tu cuenta.
 - Tamaño (042 B2): `spec.md` y `plan.md` ≤ ~900 palabras; cada tarea de `tasks.md` en ≤ 6 líneas. Evidencias y salidas van a `resultados.md`, que ningún agente lee para trabajar.
 - Adversarial (042 B3): 1 ronda por defecto; la 2.ª solo si la 1.ª deja hallazgos de severidad media o alta.
 - Pruebas (042 B4/B5): una corrida en verde cierra la spec; las suites salen con reporter `dot` (solo fallos).

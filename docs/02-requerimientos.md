@@ -229,6 +229,35 @@ Cada compra recibe un **puntaje de sospecha** sumando señales. Si supera un umb
 | RF-161 | Notificaciones por correo configurables por usuario. | S | R2 |
 | RF-162 | Resumen diario por correo con mensajes de buzón nuevos y periodos pendientes de los clientes asignados. | C | R2 |
 
+### M17 · Requerimientos del contador (diciembre 2026) — propuestos
+Se aprueban con la spec que los cubre. Origen: [requerimientos/2026-12-contador.md](requerimientos/2026-12-contador.md) · plan: [specs/HOJA-DE-RUTA.md](specs/HOJA-DE-RUTA.md). Los ajustes posteriores siguen en RF-140 a RF-144 (spec 066) y el cambio de plan, en RF-005 (071).
+
+| ID | Requerimiento | Prio | Spec |
+|---|---|---|---|
+| RF-170 | Validar el IGV de cada comprobante contra las tasas vigentes en su fecha de emisión (general y especial MYPE), sin falsas alarmas. Corrige RF-082 y RF-088. | M | 053 |
+| RF-171 | Descargar en segundo plano el XML de cada compra desde SUNAT, con reintentos y sin repetir lo guardado. | M | 054 |
+| RF-172 | Guardar y ver el PDF y el CDR del comprobante. | S | 054 |
+| RF-173 | Subir varios XML o un ZIP y emparejarlos con las compras del periodo. | S | 055 |
+| RF-174 | Validar en lote si los comprobantes están vigentes o anulados antes de enviar. | S | 056 |
+| RF-175 | Importar los XML que llegan a un correo de compras. | C | 057 |
+| RF-176 | Grilla de compras: vencimiento, tipo de cambio, total en soles, glosa, estado y totales al pie. | S | 058 |
+| RF-177 | Corregir fecha y tipo de cambio de una compra con su valor anterior; motivo obligatorio al excluir. Cambia RF-066. | S | 058 |
+| RF-178 | Ventas: corregir montos, excluir cualquier fila con motivo y exportar a Excel. | S | 059 |
+| RF-179 | Aceptar ventas con exportación, IVAP y descuentos en la descarga, la grilla y el archivo oficial. | M | 060 |
+| RF-180 | Estados del periodo hasta «Presentado», eliminar el preliminar y generar el registro final. | S | 061 |
+| RF-181 | Conciliar lo enviado con lo que SUNAT cargó, comprobante por comprobante. | M | 062 |
+| RF-182 | El contador decide qué ventas inafectas entran a la prorrata, con vista previa y memoria. | S | 063 |
+| RF-183 | Determinación mensual del IGV: saldo a favor, retenciones, percepciones, casillas del 621 y confirmación. | S | 064 |
+| RF-184 | Liquidar el IVAP aparte del IGV. | C | 064 |
+| RF-185 | Leer la detracción del XML y vincular su constancia de depósito. | S | 065 |
+| RF-186 | Adjuntar sustentos a un comprobante y marcar el medio de pago (opcional, solo aviso). | C | 065 |
+| RF-187 | Retenciones y percepciones vinculadas al comprobante. | S | 065 |
+| RF-188 | Registro de no domiciliados (080500). | C | 067 |
+| RF-189 | Ver los comprobantes no incluidos y partir archivos grandes. | C | 068 |
+| RF-190 | Calendario de vencimientos del SIRE con aviso anticipado. | S | 069 |
+| RF-191 | Permisos separados por acción, auditoría con valor anterior y nuevo, y aviso de edición simultánea. | S | 070 |
+| RF-192 | Límite de cambios de un RUC por otro dentro del plan. | C | 071 |
+
 ---
 
 ## 3. Requerimientos no funcionales

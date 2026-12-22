@@ -1,0 +1,330 @@
+{
+  "info": {
+    "name": "ContApp · Descarga de comprobantes (consultacpe, solo lectura)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Puerta T0 de la spec 054. Servicio NO documentado por SUNAT: ruta y sufijos tomados de terceros. Solo GET. No cambies el método ni la ruta: en el mismo host hay operaciones que escriben. Instrucciones en tools/sire-postman/README.md."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{xml_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "0. Obtener token (CPE)",
+      "auth": {
+        "type": "noauth"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "let r = {};",
+              "try { r = pm.response.json(); } catch (e) { console.log('[cpe-descarga] el token no respondió JSON. HTTP', pm.response.code); }",
+              "if (r.access_token) { pm.environment.set('xml_token', r.access_token); console.log('[cpe-descarga] token OK | expira en (s):', r.expires_in, '| campos:', Object.keys(r).join(', ')); }",
+              "else { console.log('[cpe-descarga] sin token. HTTP', pm.response.code, '| campos:', Object.keys(r).join(', '), '| cod', r.cod || r.error, '| msg', String(r.msg || r.error_description || '').replace(/\\d{6,}/g, '######').slice(0, 200)); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "password"
+            },
+            {
+              "key": "scope",
+              "value": "{{xml_scope}}",
+              "description": "Sin confirmar: se prueba https://api-cpe.sunat.gob.pe"
+            },
+            {
+              "key": "client_id",
+              "value": "{{xml_client_id}}"
+            },
+            {
+              "key": "client_secret",
+              "value": "{{xml_client_secret}}"
+            },
+            {
+              "key": "username",
+              "value": "{{ruc}}{{usuario_sol}}",
+              "description": "RUC + usuario SOL pegados, sin espacio"
+            },
+            {
+              "key": "password",
+              "value": "{{clave_sol}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "https://api-seguridad.sunat.gob.pe/v1/clientessol/{{xml_client_id}}/oauth2/token/",
+          "protocol": "https",
+          "host": [
+            "api-seguridad",
+            "sunat",
+            "gob",
+            "pe"
+          ],
+          "path": [
+            "v1",
+            "clientessol",
+            "{{xml_client_id}}",
+            "oauth2",
+            "token",
+            ""
+          ]
+        },
+        "description": "Como el del SIRE, con otro scope. Prueba primero con el client_id del SIRE; si falla, con una aplicación nueva. No repitas intentos con una clave equivocada: puede bloquear el acceso SOL."
+      }
+    },
+    {
+      "name": "1. XML (sufijo 02)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Solo imprime formas: HTTP, tipo de contenido, tamaño y firma. Nunca contenido, RUC ni montos.",
+              "const ct = pm.response.headers.get('Content-Type') || '(sin content-type)';",
+              "const b = pm.response.stream || Buffer.from('');",
+              "const inicio = b.slice(0, 5).toString('latin1');",
+              "const firma = inicio.startsWith('PK') ? 'ZIP' : inicio.startsWith('%PDF') ? 'PDF' : inicio.startsWith('<?xml') || inicio.startsWith('\\u00ef\\u00bb\\u00bf<?') ? 'XML' : /^\\s*[\\[{]/.test(inicio) ? 'JSON' : /^\\s*</.test(inicio) ? 'HTML u otro XML' : 'otra';",
+              "console.log('[cpe-descarga]', pm.info.requestName, '| HTTP', pm.response.code, '|', ct, '| bytes', b.length, '| firma', firma);",
+              "if (firma === 'JSON') {",
+              "  try {",
+              "    const r = pm.response.json();",
+              "    const forma = (o) => Array.isArray(o) ? ['arreglo(' + o.length + ')', o.length ? forma(o[0]) : null] : (o && typeof o === 'object') ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? 'texto(' + v.length + ')' : forma(v)])) : typeof o;",
+              "    console.log('[cpe-descarga] forma:', JSON.stringify(forma(r)));",
+              "    const limpio = (t) => String(t || '').replace(/\\d{6,}/g, '######').slice(0, 200);",
+              "    if (pm.response.code >= 400) console.log('[cpe-descarga] error: cod', r.cod, '| msg', limpio(r.msg), '| errores', JSON.stringify((r.errors || r.errores || []).map((e) => ({ cod: e.cod || e.codError, msg: limpio(e.msg || e.desError) }))));",
+              "  } catch (e) { console.log('[cpe-descarga] el cuerpo parece JSON pero no se pudo leer'); }",
+              "}",
+              "if (pm.response.code === 422) console.log('[cpe-descarga] 422: anota cod y msg. Si dice que el servicio no está habilitado, detente (puerta T0 de la 054).');",
+              "if (pm.response.code === 429) console.log('[cpe-descarga] 429: límite alcanzado. No sigas; anota cuántas llamadas hiciste.');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "*/*"
+          }
+        ],
+        "url": {
+          "raw": "https://api-cpe.sunat.gob.pe/v1/contribuyente/consultacpe/comprobantes/{{xml_ruc_emisor}}-{{xml_tipo}}-{{xml_serie}}-{{xml_numero}}-2/02",
+          "protocol": "https",
+          "host": [
+            "api-cpe",
+            "sunat",
+            "gob",
+            "pe"
+          ],
+          "path": [
+            "v1",
+            "contribuyente",
+            "consultacpe",
+            "comprobantes",
+            "{{xml_ruc_emisor}}-{{xml_tipo}}-{{xml_serie}}-{{xml_numero}}-2",
+            "02"
+          ]
+        },
+        "description": "La prueba decisiva: una factura recibida de SERIE F. Usa Send and Download si quieres abrir el archivo, y guárdalo fuera del repo."
+      }
+    },
+    {
+      "name": "2. PDF (sufijo 01)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Solo imprime formas: HTTP, tipo de contenido, tamaño y firma. Nunca contenido, RUC ni montos.",
+              "const ct = pm.response.headers.get('Content-Type') || '(sin content-type)';",
+              "const b = pm.response.stream || Buffer.from('');",
+              "const inicio = b.slice(0, 5).toString('latin1');",
+              "const firma = inicio.startsWith('PK') ? 'ZIP' : inicio.startsWith('%PDF') ? 'PDF' : inicio.startsWith('<?xml') || inicio.startsWith('\\u00ef\\u00bb\\u00bf<?') ? 'XML' : /^\\s*[\\[{]/.test(inicio) ? 'JSON' : /^\\s*</.test(inicio) ? 'HTML u otro XML' : 'otra';",
+              "console.log('[cpe-descarga]', pm.info.requestName, '| HTTP', pm.response.code, '|', ct, '| bytes', b.length, '| firma', firma);",
+              "if (firma === 'JSON') {",
+              "  try {",
+              "    const r = pm.response.json();",
+              "    const forma = (o) => Array.isArray(o) ? ['arreglo(' + o.length + ')', o.length ? forma(o[0]) : null] : (o && typeof o === 'object') ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? 'texto(' + v.length + ')' : forma(v)])) : typeof o;",
+              "    console.log('[cpe-descarga] forma:', JSON.stringify(forma(r)));",
+              "    const limpio = (t) => String(t || '').replace(/\\d{6,}/g, '######').slice(0, 200);",
+              "    if (pm.response.code >= 400) console.log('[cpe-descarga] error: cod', r.cod, '| msg', limpio(r.msg), '| errores', JSON.stringify((r.errors || r.errores || []).map((e) => ({ cod: e.cod || e.codError, msg: limpio(e.msg || e.desError) }))));",
+              "  } catch (e) { console.log('[cpe-descarga] el cuerpo parece JSON pero no se pudo leer'); }",
+              "}",
+              "if (pm.response.code === 422) console.log('[cpe-descarga] 422: anota cod y msg. Si dice que el servicio no está habilitado, detente (puerta T0 de la 054).');",
+              "if (pm.response.code === 429) console.log('[cpe-descarga] 429: límite alcanzado. No sigas; anota cuántas llamadas hiciste.');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "*/*"
+          }
+        ],
+        "url": {
+          "raw": "https://api-cpe.sunat.gob.pe/v1/contribuyente/consultacpe/comprobantes/{{xml_ruc_emisor}}-{{xml_tipo}}-{{xml_serie}}-{{xml_numero}}-2/01",
+          "protocol": "https",
+          "host": [
+            "api-cpe",
+            "sunat",
+            "gob",
+            "pe"
+          ],
+          "path": [
+            "v1",
+            "contribuyente",
+            "consultacpe",
+            "comprobantes",
+            "{{xml_ruc_emisor}}-{{xml_tipo}}-{{xml_serie}}-{{xml_numero}}-2",
+            "01"
+          ]
+        },
+        "description": "Confirma que 01 es el PDF."
+      }
+    },
+    {
+      "name": "3. CDR (sufijo 03)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Solo imprime formas: HTTP, tipo de contenido, tamaño y firma. Nunca contenido, RUC ni montos.",
+              "const ct = pm.response.headers.get('Content-Type') || '(sin content-type)';",
+              "const b = pm.response.stream || Buffer.from('');",
+              "const inicio = b.slice(0, 5).toString('latin1');",
+              "const firma = inicio.startsWith('PK') ? 'ZIP' : inicio.startsWith('%PDF') ? 'PDF' : inicio.startsWith('<?xml') || inicio.startsWith('\\u00ef\\u00bb\\u00bf<?') ? 'XML' : /^\\s*[\\[{]/.test(inicio) ? 'JSON' : /^\\s*</.test(inicio) ? 'HTML u otro XML' : 'otra';",
+              "console.log('[cpe-descarga]', pm.info.requestName, '| HTTP', pm.response.code, '|', ct, '| bytes', b.length, '| firma', firma);",
+              "if (firma === 'JSON') {",
+              "  try {",
+              "    const r = pm.response.json();",
+              "    const forma = (o) => Array.isArray(o) ? ['arreglo(' + o.length + ')', o.length ? forma(o[0]) : null] : (o && typeof o === 'object') ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? 'texto(' + v.length + ')' : forma(v)])) : typeof o;",
+              "    console.log('[cpe-descarga] forma:', JSON.stringify(forma(r)));",
+              "    const limpio = (t) => String(t || '').replace(/\\d{6,}/g, '######').slice(0, 200);",
+              "    if (pm.response.code >= 400) console.log('[cpe-descarga] error: cod', r.cod, '| msg', limpio(r.msg), '| errores', JSON.stringify((r.errors || r.errores || []).map((e) => ({ cod: e.cod || e.codError, msg: limpio(e.msg || e.desError) }))));",
+              "  } catch (e) { console.log('[cpe-descarga] el cuerpo parece JSON pero no se pudo leer'); }",
+              "}",
+              "if (pm.response.code === 422) console.log('[cpe-descarga] 422: anota cod y msg. Si dice que el servicio no está habilitado, detente (puerta T0 de la 054).');",
+              "if (pm.response.code === 429) console.log('[cpe-descarga] 429: límite alcanzado. No sigas; anota cuántas llamadas hiciste.');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "*/*"
+          }
+        ],
+        "url": {
+          "raw": "https://api-cpe.sunat.gob.pe/v1/contribuyente/consultacpe/comprobantes/{{xml_ruc_emisor}}-{{xml_tipo}}-{{xml_serie}}-{{xml_numero}}-2/03",
+          "protocol": "https",
+          "host": [
+            "api-cpe",
+            "sunat",
+            "gob",
+            "pe"
+          ],
+          "path": [
+            "v1",
+            "contribuyente",
+            "consultacpe",
+            "comprobantes",
+            "{{xml_ruc_emisor}}-{{xml_tipo}}-{{xml_serie}}-{{xml_numero}}-2",
+            "03"
+          ]
+        },
+        "description": "Confirma que 03 es el CDR. Mira antes si el ZIP del paso 1 ya lo trae."
+      }
+    },
+    {
+      "name": "4. Metadatos (sin sufijo)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Solo imprime formas: HTTP, tipo de contenido, tamaño y firma. Nunca contenido, RUC ni montos.",
+              "const ct = pm.response.headers.get('Content-Type') || '(sin content-type)';",
+              "const b = pm.response.stream || Buffer.from('');",
+              "const inicio = b.slice(0, 5).toString('latin1');",
+              "const firma = inicio.startsWith('PK') ? 'ZIP' : inicio.startsWith('%PDF') ? 'PDF' : inicio.startsWith('<?xml') || inicio.startsWith('\\u00ef\\u00bb\\u00bf<?') ? 'XML' : /^\\s*[\\[{]/.test(inicio) ? 'JSON' : /^\\s*</.test(inicio) ? 'HTML u otro XML' : 'otra';",
+              "console.log('[cpe-descarga]', pm.info.requestName, '| HTTP', pm.response.code, '|', ct, '| bytes', b.length, '| firma', firma);",
+              "if (firma === 'JSON') {",
+              "  try {",
+              "    const r = pm.response.json();",
+              "    const forma = (o) => Array.isArray(o) ? ['arreglo(' + o.length + ')', o.length ? forma(o[0]) : null] : (o && typeof o === 'object') ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? 'texto(' + v.length + ')' : forma(v)])) : typeof o;",
+              "    console.log('[cpe-descarga] forma:', JSON.stringify(forma(r)));",
+              "    const limpio = (t) => String(t || '').replace(/\\d{6,}/g, '######').slice(0, 200);",
+              "    if (pm.response.code >= 400) console.log('[cpe-descarga] error: cod', r.cod, '| msg', limpio(r.msg), '| errores', JSON.stringify((r.errors || r.errores || []).map((e) => ({ cod: e.cod || e.codError, msg: limpio(e.msg || e.desError) }))));",
+              "  } catch (e) { console.log('[cpe-descarga] el cuerpo parece JSON pero no se pudo leer'); }",
+              "}",
+              "if (pm.response.code === 422) console.log('[cpe-descarga] 422: anota cod y msg. Si dice que el servicio no está habilitado, detente (puerta T0 de la 054).');",
+              "if (pm.response.code === 429) console.log('[cpe-descarga] 429: límite alcanzado. No sigas; anota cuántas llamadas hiciste.');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "*/*"
+          }
+        ],
+        "url": {
+          "raw": "https://api-cpe.sunat.gob.pe/v1/contribuyente/consultacpe/comprobantes/{{xml_ruc_emisor}}-{{xml_tipo}}-{{xml_serie}}-{{xml_numero}}-2",
+          "protocol": "https",
+          "host": [
+            "api-cpe",
+            "sunat",
+            "gob",
+            "pe"
+          ],
+          "path": [
+            "v1",
+            "contribuyente",
+            "consultacpe",
+            "comprobantes",
+            "{{xml_ruc_emisor}}-{{xml_tipo}}-{{xml_serie}}-{{xml_numero}}-2"
+          ]
+        },
+        "description": "Según terceros, devuelve los datos del comprobante en JSON. Anota solo los nombres de los campos (¿hay algo de detracción?)."
+      }
+    }
+  ]
+}

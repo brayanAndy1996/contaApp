@@ -8,6 +8,7 @@ SaaS multitenant para contadores en Perú: SIRE (compras/ventas), correcciones a
 - `docs/03-arquitectura.md` — procesos, capas, adaptadores, colas, carpetas
 - `docs/04-metodologia.md` — SDD, niveles de riesgo A–D, TDD/adversarial, modelos, eficiencia de tokens
 - `docs/specs/NNN-*/` — spec, plan y tareas de cada funcionalidad · `docs/specs/ESTADO.md` — tablero
+- `docs/specs/HOJA-DE-RUTA.md` — orden y fichas de las specs 053 a 071 (requerimientos del contador) y decisiones pendientes
 - `docs/prompt-orquestador.md` — prompt para iniciar/retomar el desarrollo
 
 ## Roles (subagentes en `.claude/agents/`)
