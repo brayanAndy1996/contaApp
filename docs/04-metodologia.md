@@ -6,7 +6,7 @@ Fecha: 2026-10-24 · Aplica a todo el código del monorepo descrito en [03-arqui
 - Un **orquestador** (conversación principal) coordina **roles** que corren como subagentes: arquitecto, backend, frontend, tester, adversario, devops (§3). Prompt de arranque: [prompt-orquestador.md](prompt-orquestador.md).
 - **SDD** (Spec-Driven Development) **siempre**: nada se programa sin una spec.
 - **TDD** y **pruebas adversariales** **solo donde hay impacto**, según un nivel de riesgo (A/B/C/D).
-- Cada tarea va al **modelo más barato que la resuelve bien**: Opus 5.5 high, Sonnet 5.5 high o Haiku 5.5 max.
+- Cada tarea va al **modelo más barato que la resuelve bien**: Opus 5.6 high, Sonnet 5.6 high o Haiku 5.5 max.
 - Reglas explícitas de **eficiencia de tokens** (§7).
 
 ---
@@ -84,7 +84,7 @@ Para cada spec (y si hace falta, para cada tarea) responder:
 **Objetivo:** que un agente **distinto** al que implementó intente romper el código con entradas y escenarios que el implementador no consideró.
 
 **Reglas**
-- Lo ejecuta el rol `adversario`. Nunca el mismo agente o sesión que implementó. **Modelo según el área (042 B3):** Opus 5.5 high en aislamiento entre estudios (RLS), cifrado y credenciales, autenticación y sesiones, dinero y reglas que mueven montos, y archivo SUNAT (prevalidación, formatos, envío); Sonnet 5.5 high en el resto.
+- Lo ejecuta el rol `adversario`. Nunca el mismo agente o sesión que implementó. **Modelo según el área (042 B3):** Opus 5.6 high en aislamiento entre estudios (RLS), cifrado y credenciales, autenticación y sesiones, dinero y reglas que mueven montos, y archivo SUNAT (prevalidación, formatos, envío); Sonnet 5.6 high en el resto.
 - Primero **caja negra** (solo spec + interfaz pública) y luego **caja blanca** (lee la implementación).
 - **Solo escribe pruebas**, en `*.adv.spec.ts`. No modifica código de producción.
 - Cada prueba que falla es un hallazgo. El implementador lo corrige o la spec se ajusta con aprobación del usuario.
@@ -111,7 +111,7 @@ Para cada spec (y si hace falta, para cada tarea) responder:
 
 | Rol | Modelo por defecto | Responsabilidad | No hace |
 |---|---|---|---|
-| **orquestador** | conversación principal (Sonnet 5.5 high recomendado) | Elige la próxima spec, lanza roles en orden, pasa la puerta de aprobación al usuario, escala, lleva `ESTADO.md` | Programar o escribir specs |
+| **orquestador** | conversación principal (Sonnet 5.6 high recomendado) | Elige la próxima spec, lanza roles en orden, pasa la puerta de aprobación al usuario, escala, lleva `ESTADO.md` | Programar o escribir specs |
 | **arquitecto** | Opus · high | `spec.md`, `plan.md`, `tasks.md`; decisiones de diseño; revisión final de nivel A | Código de producción |
 | **backend** | Sonnet · high | `apps/backend`, `apps/worker`, `packages/*` | Tocar `apps/frontend`; editar pruebas del tester o del adversario |
 | **frontend** | Sonnet · high | `apps/frontend` | Lógica de negocio; inventar endpoints |
@@ -125,8 +125,8 @@ Para cada spec (y si hace falta, para cada tarea) responder:
 
 | Modelo | Esfuerzo | Cuándo |
 |---|---|---|
-| **Opus 5.5** | high | Diseño y decisiones con ambigüedad · specs y planes de nivel A · implementación del núcleo crítico (dinero, reglas, prevalidación, formatos SUNAT, cifrado, RLS, despachador) · **todas** las pruebas adversariales · bugs que Sonnet no resolvió en 2 intentos · revisión final de specs A |
-| **Sonnet 5.5** | high | Implementar siguiendo un plan existente · módulos NestJS con guards y repositorios · pantallas Next.js (grilla, modal, formularios) · procesadores del worker con adaptadores mock · pruebas de integración · specs y planes de nivel B/C · revisión contra spec |
+| **Opus 5.6** | high | Diseño y decisiones con ambigüedad · specs y planes de nivel A · implementación del núcleo crítico (dinero, reglas, prevalidación, formatos SUNAT, cifrado, RLS, despachador) · **todas** las pruebas adversariales · bugs que Sonnet no resolvió en 2 intentos · revisión final de specs A |
+| **Sonnet 5.6** | high | Implementar siguiendo un plan existente · módulos NestJS con guards y repositorios · pantallas Next.js (grilla, modal, formularios) · procesadores del worker con adaptadores mock · pruebas de integración · specs y planes de nivel B/C · revisión contra spec |
 | **Haiku 5.5** | max | Scaffolding (CLI de Nest, Next, shadcn) · configuración (tsconfig, eslint, turbo, docker-compose) · renombres y cambios mecánicos · fixtures y seeds · plantilla Excel · textos de UI · correr lint, tipos y pruebas y **resumir solo los fallos** · actualizar estados en `tasks.md` · specs de nivel D |
 
 ### 3.3 Reglas de escalamiento

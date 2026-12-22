@@ -65,6 +65,19 @@ Manual SUNAT «Consulta Integrada de Comprobante de Pago por Servicio Web v2.0»
 - `ruc` = quien consulta; en el cuerpo, el comprobante a validar (`cp_ruc_emisor` = RUC del emisor).
 - La consola traduce `estadoCp`, `estadoRuc` y `condDomiRuc` e imprime los tipos reales de los campos (el manual dice `Integer` pero su ejemplo devuelve texto).
 
+## Descarga de comprobantes (XML, PDF y CDR) — `cpe-descarga.postman_collection.json`
+Puerta **T0 de la spec 054**: decide si ContApp puede bajar solo el XML de las compras. El servicio (`consultacpe`) **no está documentado por SUNAT**; lo que se sabe está en `docs/investigacion/descarga-xml-cpe.md`. Son un POST para el token y cuatro GET.
+
+1. Importa la colección y vuelve a importar el entorno: trae las variables `xml_*`.
+2. Llena en *Current value* `ruc`, `usuario_sol` y `clave_sol` de **tu propia empresa**, y `xml_client_id` y `xml_client_secret` con los **mismos del SIRE**. Deja `xml_scope` como viene.
+3. Ejecuta **0. Obtener token (CPE)**. Si no da token, entra a SOL → *Credenciales de API SUNAT*, mira si hay un recurso de consulta de comprobantes (CPE), crea una aplicación con él y repite con esas credenciales. **No insistas con una clave equivocada**: puede bloquear el acceso SOL.
+4. Elige en la propuesta del SIRE una factura recibida de **serie F** y llena `xml_ruc_emisor` (el del proveedor), `xml_tipo` (`01`), `xml_serie` y `xml_numero` (sin ceros a la izquierda).
+5. Ejecuta **1. XML** con *Send and Download*. Es la prueba decisiva. Un **422** suele significar que el servicio no está habilitado para esas credenciales.
+6. Si el 1 funcionó: **2. PDF**, **3. CDR** y **4. Metadatos**. Luego repite el 1 con una nota de crédito (`xml_tipo` `07` y, si falla, `F7`), una factura de serie E, un tipo `30` y una factura de hace más de un año.
+7. No pases de **10 llamadas seguidas**. Si sale un 429, para y anota cuántas llevabas.
+
+**Qué anotar:** las líneas `[cpe-descarga]` de la consola (HTTP, tipo, tamaño, firma y nombres de campos) en la tabla del §4 de la investigación. Nunca pegues el token, la clave, el RUC ni los archivos: el repo es público. Guarda lo descargado fuera del repo o en `respuestas/`.
+
 ## Prueba de contrato del SIRE (spec 041, la corres tú; solo lectura)
 1. Define en tu terminal (o en `packages/sunat/.env`, ignorado por git) `SIRE_CONTRATO_CLIENT_ID`, `_CLIENT_SECRET`, `_RUC`, `_USUARIO`, `_CLAVE` y `_PERIODO` (AAAAMM de un periodo **pasado**; mejor uno con notas de crédito, dólares y boletas).
    `SIRE_CONTRATO_PERIODO` acepta **varios periodos separados por comas** (p. ej. `202510,202509,202508`, hasta 12): la prueba recorre todos y, al final, imprime una línea de totales P-5/P-6 (NC, ND, USD con TC, boletas, sin documento, negativos, errores de codificación) para ver rápido si hay casos de cada tipo. Un periodo sin datos no falla la prueba.
