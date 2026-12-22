@@ -646,12 +646,20 @@ describe("SOL falso · buzón (046 T1)", () => {
   });
 
   it("intermedia_tardia: «datos de contacto» aparece después de que el menú ya estaba estable y tapa la opción del buzón", async () => {
-    sol = await crearSolFalso({ escenario: "intermedia_tardia", retrasoIntermediaMs: 600 });
+    sol = await crearSolFalso({ escenario: "intermedia_tardia" }); // retraso por omisión: 1500 ms (FORMAS.md)
     const page = await (await navegador.newContext()).newPage();
+    // Los temporizadores de la página quedan en pausa y solo avanzan con `runFor`: la capa aparece cuando lo dice la prueba, no
+    // según lo que tarde el runner (con el reloj real, en un CI cargado salía antes de comprobar que aún no estaba).
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(1000);
     await page.goto(sol.url);
     await entrar(page);
     await page.locator("#divOpcionesIzquierda").waitFor();
+    await page.waitForLoadState("domcontentloaded"); // el script del menú ya programó la capa
     expect(await page.locator("#ifrVCE").count()).toBe(0); // el menú se ve limpio...
+    await page.clock.runFor(1499);
+    expect(await page.locator("#ifrVCE").count()).toBe(0); // ...hasta que se cumple el retraso...
+    await page.clock.runFor(1);
     await page.locator("#ifrVCE").waitFor(); // ...y luego aparece
     await expect(page.getByRole("link", { name: "Buzón Electrónico" }).click({ timeout: 400 })).rejects.toThrow(); // la capa lo tapa
     expect(sol.contadores.clicBuzon).toBe(0);
