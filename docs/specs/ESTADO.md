@@ -173,7 +173,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [033] Las filas `plataforma.*` se ven en la auditoría del estudio con el usuario_id del super-admin, sin nombre (R-3; spec futura de auditoría). → `033-*/cierre.md`
 - [036] El «último uso» cuenta `sesion.ingreso` con la hora del login y excluye trabajos del sistema; el CI no mide el frontend. → `036-*/cierre.md`
 - [037] Borrar el estudio completo va en una spec propia con RF nuevo (027 y 028 lo esperaban de 037). → `037-*/spec.md`
-- [pruebas] `compras-existentes-022.spec.ts` CA-7 mide razón de tiempos de reloj, no de CPU; falló a la primera en los PR #10 y #11 bajo cobertura de packages/db → `033-*/cierre.md`
+- [pruebas] `compras-existentes-022.spec.ts` CA-7: la razón ya no usa el reloj, cuenta filas del plan (usuario 2026-12-22). Abierto: sus topes de 1,0 s también corren en `cobertura:db`, que no fija `CONTAPP_COBERTURA`. → `022-*/plan.md` desvío 14
 - [035] El mock de SOL repite la clave normalizada B001-291/B001-00000291: la lista del cruce puede mostrar una fila duplicada → `035-*/cierre.md`
 - [033] El historial del catálogo muestra claves crudas en snake_case (`razon_social`) → `033-*/cierre.md`
 - [037] Rendimiento: `gnd_ciiu_guardar` busca en `compra.doc_numero` (sin índice) cuando el estudio tiene eliminaciones y el RUC no está en caché. Proponer índice `compra(tenant_id, doc_numero)` si hace falta; no urgente. → `037-*/cierre.md`

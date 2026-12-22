@@ -52,6 +52,7 @@ Cambios respecto de este plan que la revisión final acepta; ninguno sube un lí
 11. **CA-13 (f3a9d62, P-4 revisada)**: la prueba de T12 vigila con 3.500 ms; el límite de 5 s no cambia.
 12. **CA-7 (f3a9d62)**: la razón compara medianas (factor 5 × igual); la primera lectura de 20.000 sigue ≤ 1,0 s y es la que detecta el O(n²).
 13. **`deshacer-masivo-022.int.spec.ts` (f3a9d62)**: `ANALYZE` de las tablas del deshacer antes de cada muestra, fuera del tiempo medido (T13: 10,8 s con estadísticas de tabla vacía tras otras suites). No afecta a CA-7, que sigue sin `ANALYZE`.
+14. **CA-7 (usuario, 2026-12-22; sustituye la razón del punto 12)**: la razón compara filas que procesa el plan (`EXPLAIN ANALYZE`, devueltas más descartadas por vuelta), no medianas de reloj (CI run 51142939867: 5,29 con el plan bueno). Mismo factor 5 y, además, ≤ 10 filas por compra en cada tamaño. Medido: plan bueno 3,96–4,04 y 5 por compra; sin 0053 y con `reltuples = 0`, 19,92 y 5.505 por compra. No se usan buffers: con el plan bueno dan 5,23 porque la única gana un nivel entre 5.000 y 25.000 versiones. Primera lectura y mediana ≤ 1,0 s intactas.
 
 ## Riesgos
 - **Un cierre más lento de restos masivos.** N = 20.000 tarda ~200 ciclos (K = 100, ~100 s con el ciclo de 500 ms) en limpiarse (P-1 = b, aceptado): cada ciclo es corto, y mientras queden restos el estudio sigue en `tenants` sin bloquear a otros (ventana de 20 y justicia de 008).

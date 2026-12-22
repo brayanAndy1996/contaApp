@@ -5,10 +5,10 @@
 //   CA-7  tiempo: 20.000 compras recién cargadas SIN `ANALYZE` (el arnés no lo ejecuta y el autovacuum sigue activo). El plan lento
 //         aparece solo en la primera lectura tras la carga (T1: 65 s; luego 134 ms cuando autovacuum calcula estadísticas), así
 //         que se mide esa primera lectura aparte; la mediana de 3 por sí sola la esconde. Objetivos: primera lectura y mediana
-//         de 3 ≤ 1,0 s, y mediana(20.000) ≤ 5 × mediana(5.000). La aserción de tiempo se salta bajo cobertura (D-8).
-//         La razón compara MEDIANAS, no primeras lecturas (T5): con una base de ~30 ms la primera lectura de 5.000 es ruido puro
-//         (CI run 43450010114: primeras 32 y 190 ms, razón 6,03, con medianas 47 y 126 ms, razón 2,7). El O(n²) (T1: 64 s) lo
-//         sigue detectando el tope absoluto de 1,0 s sobre la primera lectura de 20.000. El factor 5× no cambia.
+//         de 3 ≤ 1,0 s (se salta bajo cobertura, D-8); filas del plan(20.000) ≤ 5 × filas del plan(5.000), y ≤ 10 por compra.
+//         La razón compara el TRABAJO del plan, no tiempos (usuario, 2026-12-22): con el reloj fallaba teniendo el plan bueno (CI
+//         run 51142939867: medianas 35 y 184 ms, razón 5,29). En filas, el plan bueno da ~4 y 5 por compra; el O(n²), ~20 y miles.
+//         El tope por compra cubre un plan malo que salga solo en la carga de 5.000, que la razón no ve. El factor 5× no cambia.
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { abrirAdmin, exportado } from "./auth-soporte";
@@ -236,12 +236,72 @@ const ms = async (fn: () => Promise<unknown>): Promise<number> => {
   return performance.now() - t0;
 };
 
+/** CA-7: el plan bueno pasa cada compra por 5 nodos (5,0 filas por compra, sea cual sea el tamaño); el O(n²), por miles. */
+const TOPE_FILAS_PLAN_POR_COMPRA = 10;
+
+interface NodoPlan {
+  "Node Type": string;
+  "Index Name"?: string;
+  "Actual Rows": number;
+  "Actual Loops": number;
+  "Rows Removed by Filter"?: number;
+  "Rows Removed by Join Filter"?: number;
+  "Rows Removed by Index Recheck"?: number;
+  Plans?: NodoPlan[];
+}
+interface Trabajo {
+  filasPlan: number;
+  nodos: string;
+}
+/**
+ * Trabajo del plan que usa `leerExistentesCompras`: filas que pasan por sus nodos (devueltas más descartadas, por cada vuelta), con
+ * `EXPLAIN (ANALYZE)` sobre el MISMO texto y parámetros (se intercepta su única llamada a `tx.query`, como en 031 CA-9). No depende
+ * de la carga de la máquina. Se cuentan filas y no buffers: los buffers del plan bueno dan 5,2 × porque la única gana un nivel.
+ */
+async function trabajo(
+  tenantId: string,
+  clienteId: string,
+  periodo: string,
+): Promise<Trabajo> {
+  let filasPlan = 0;
+  const nodos: string[] = [];
+  const recorrer = (n: NodoPlan): void => {
+    const descartadas =
+      (n["Rows Removed by Filter"] ?? 0) +
+      (n["Rows Removed by Join Filter"] ?? 0) +
+      (n["Rows Removed by Index Recheck"] ?? 0);
+    filasPlan += (n["Actual Rows"] + descartadas) * n["Actual Loops"];
+    nodos.push(
+      `${n["Node Type"]} ${n["Index Name"] ?? ""} (${n["Actual Rows"]} + ${descartadas} descartadas) × ${n["Actual Loops"]}`,
+    );
+    n.Plans?.forEach(recorrer);
+  };
+  await como(tenantId, async (tx) => {
+    const espia: Tx = {
+      query: async (texto, valores) => {
+        const r = await tx.query(
+          `explain (analyze, format json) ${texto}`,
+          valores,
+        );
+        recorrer(r.rows[0]["QUERY PLAN"][0].Plan as NodoPlan);
+        return { rows: [], rowCount: 0 };
+      },
+    };
+    await leerExistentesCompras(espia, clienteId, periodo);
+  });
+  return { filasPlan, nodos: nodos.join(" · ") };
+}
+
 interface Medida {
   primera: number;
   mediana: number;
   filas: number;
+  filasPlan: number;
 }
-/** Primera lectura tras la carga (la del plan sin estadísticas) y mediana de 3 lecturas (las dos siguientes más la primera). */
+/**
+ * Primera lectura tras la carga (la del plan sin estadísticas), trabajo de su plan y mediana de 3 lecturas (las dos siguientes más la
+ * primera). El tope por compra se comprueba aquí, antes de repetir: un plan O(n²) falla con sus nodos a la vista y no por timeout.
+ */
 async function medir(
   tenantId: string,
   clienteId: string,
@@ -254,13 +314,19 @@ async function medir(
     });
   const m = [await ms(lectura)];
   const primera = m[0]!;
+  const { filasPlan, nodos } = await trabajo(tenantId, clienteId, periodo);
+  expect(filasPlan).toBeGreaterThanOrEqual(filas); // no se mide un plan vacío
+  expect(
+    filasPlan / filas,
+    `filas del plan por compra (${filas} compras): ${nodos}`,
+  ).toBeLessThanOrEqual(TOPE_FILAS_PLAN_POR_COMPRA);
   m.push(await ms(lectura), await ms(lectura));
   m.sort((a, b) => a - b);
-  return { primera, mediana: m[1]!, filas };
+  return { primera, mediana: m[1]!, filas, filasPlan };
 }
 
 describe("CA-7 · tiempo de la primera lectura tras la carga, sin ANALYZE", () => {
-  it("20.000 compras: primera lectura y mediana de 3 ≤ 1,0 s, y mediana(20.000) ≤ 5 × mediana(5.000)", async () => {
+  it("20.000 compras: primera lectura y mediana de 3 ≤ 1,0 s, y filas del plan(20.000) ≤ 5 × filas del plan(5.000)", async () => {
     const P5 = "202601";
     const P20 = "202602";
     const X = (await ec.estudio()).id;
@@ -275,13 +341,13 @@ describe("CA-7 · tiempo de la primera lectura tras la carga, sin ANALYZE", () =
     expect(pequeno.filas).toBe(5_000 - 250 + 1);
     expect(grande.filas).toBe(20_000 - 1_000 + 1);
 
-    const razon = grande.mediana / pequeno.mediana;
+    const razon = grande.filasPlan / pequeno.filasPlan;
     console.info(
-      `CA-6/7 RP-2: 5.000 primera ${pequeno.primera.toFixed(0)} ms (mediana ${pequeno.mediana.toFixed(0)}) · 20.000 primera ${grande.primera.toFixed(0)} ms (mediana ${grande.mediana.toFixed(0)}) · razón de medianas ${razon.toFixed(2)}${BAJO_COBERTURA ? " (bajo cobertura: no se compara)" : ""}`,
+      `CA-6/7 RP-2: 5.000 primera ${pequeno.primera.toFixed(0)} ms (mediana ${pequeno.mediana.toFixed(0)}) · 20.000 primera ${grande.primera.toFixed(0)} ms (mediana ${grande.mediana.toFixed(0)}) · filas del plan ${pequeno.filasPlan} y ${grande.filasPlan}, razón ${razon.toFixed(2)}${BAJO_COBERTURA ? " (bajo cobertura: no se comparan los tiempos)" : ""}`,
     );
+    expect(razon).toBeLessThanOrEqual(5);
     if (BAJO_COBERTURA) return;
     expect(grande.primera).toBeLessThanOrEqual(1_000);
     expect(grande.mediana).toBeLessThanOrEqual(1_000);
-    expect(razon).toBeLessThanOrEqual(5);
   }, 300_000);
 });
