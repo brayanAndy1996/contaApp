@@ -1,6 +1,6 @@
 # Prompt de arranque del orquestador
 
-Abrir una conversación nueva en la carpeta del proyecto (`conta_sistem_cloude`) con **Sonnet 5.5 · high** y pegar el bloque de abajo.
+Abrir una conversación nueva en la carpeta del proyecto (`conta_sistem_cloude`) con **Sonnet 5.6 · high** y pegar el bloque de abajo.
 
 ---
 
