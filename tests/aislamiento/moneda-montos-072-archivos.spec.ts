@@ -1,0 +1,170 @@
+// Spec 072 (T3, rojo): avisos de los archivos generados antes de la 072 (R-7, CA-6). Datos sintéticos.
+//
+// CONTRATO que fija (plan 072, «Contratos: BD»; lo implementa T4):
+//   insertarVersion(tx, { …, montosEnSoles: true }) escribe `archivo_generado.montos_en_soles`.
+//   avisosMonedaDeArchivos(tx, ids) → Map<id, { agregadasEnDolares: boolean; impactoInexacto: boolean }>; solo archivos de compras
+//   con `montos_en_soles` vacío y según la versión vigente de cada compra en `generado_en`. Un id sin aviso puede no estar.
+import type { Pool } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { abrirAdmin, exportado } from "./auth-soporte";
+import { datosArchivo, entradaVersion, EscenarioArchivos, PERIODO } from "./archivos-soporte";
+import type { OpcionesCompra } from "./compras-soporte";
+import type { ContappDb, Tx } from "./soporte";
+import { crearDb, type ClientePrueba } from "./trabajos-soporte";
+
+interface Aviso {
+  agregadasEnDolares: boolean;
+  impactoInexacto: boolean;
+}
+const avisosMonedaDeArchivos = (tx: Tx, ids: string[]) =>
+  exportado<(tx: Tx, ids: string[]) => Promise<Map<string, Aviso>>>("avisosMonedaDeArchivos")(tx, ids);
+const insertarVersion = (tx: Tx, v: unknown) => exportado<(tx: Tx, v: unknown) => Promise<unknown>>("insertarVersion")(tx, v);
+
+let admin: Pool;
+let ec: EscenarioArchivos;
+let backend: ContappDb;
+let worker: ContappDb;
+let X: string;
+let Y: string;
+let ux: string;
+
+beforeAll(async () => {
+  admin = abrirAdmin(8);
+  ec = new EscenarioArchivos(admin);
+  X = (await ec.estudio()).id;
+  Y = (await ec.estudio()).id;
+  ux = await ec.usuarioDe(X);
+  backend = crearDb("contapp_backend", 6);
+  worker = crearDb("contapp_worker", 4);
+});
+afterAll(async () => {
+  await ec?.limpiar();
+  await Promise.all([backend?.close(), worker?.close()].map((d) => d?.catch(() => undefined)));
+  await admin?.end();
+});
+
+const NADA: Aviso = { agregadasEnDolares: false, impactoInexacto: false };
+const AGREGADAS: Aviso = { agregadasEnDolares: true, impactoInexacto: false };
+const IMPACTO: Aviso = { agregadasEnDolares: false, impactoInexacto: true };
+
+const USD: Partial<OpcionesCompra> = { moneda: "USD", tipoCambio: "3.750", montos: { biDg: "100.00", igvDg: "18.00" } };
+const SUBE = { biDg: "200.00", igvDg: "36.00" };
+
+/** Prepara un cliente, deja que `antes` siembre compras, genera el archivo y devuelve su aviso. `despues` corre tras generar. */
+async function avisoDe(
+  antes: (c: ClientePrueba) => Promise<unknown>,
+  opciones: { despues?: (c: ClientePrueba) => Promise<unknown>; libro?: "compras" | "ventas" } = {},
+): Promise<Aviso> {
+  const c = await ec.cliente(X);
+  await antes(c);
+  const libro = opciones.libro ?? "compras";
+  const d = await ec.archivo(X, c, ux, {
+    periodo: PERIODO,
+    libro,
+    ...(libro === "ventas" ? { impactoDg: null, impactoDgng: null, impactoDng: null } : {}),
+  });
+  await opciones.despues?.(c);
+  const m = await backend.withTenant({ tenantId: X }, (tx) => avisosMonedaDeArchivos(tx, [d.id]));
+  return m.get(d.id) ?? NADA;
+}
+
+const agregada = (c: ClientePrueba, o: Partial<OpcionesCompra> = {}) => ec.compra(X, c, { ...USD, origen: "agregada", ...o });
+const sire = (c: ClientePrueba, o: Partial<OpcionesCompra> = {}) => ec.compra(X, c, { ...USD, ...o });
+
+describe("avisosMonedaDeArchivos", () => {
+  it("una agregada en dólares sin marca: el archivo pudo llevarla en dólares", async () => {
+    expect(await avisoDe((c) => agregada(c))).toEqual(AGREGADAS);
+  });
+
+  it("una fila del SIRE en dólares modificada: el impacto en IGV se calculó mal", async () => {
+    expect(
+      await avisoDe(async (c) => {
+        const k = await sire(c);
+        await ec.version(X, k.id, 2, { montos: SUBE });
+      }),
+    ).toEqual(IMPACTO);
+  });
+
+  it("una fila del SIRE en dólares excluida: también altera el impacto", async () => {
+    expect(
+      await avisoDe(async (c) => {
+        const k = await sire(c);
+        await ec.version(X, k.id, 2, { excluida: true, motivo: "no es del giro", accion: "excluir" });
+      }),
+    ).toEqual(IMPACTO);
+  });
+
+  it("SIRE en dólares sin tocar, soles modificados y agregada en soles: sin aviso", async () => {
+    expect(
+      await avisoDe(async (c) => {
+        await sire(c);
+        const p = await ec.compra(X, c, {});
+        await ec.version(X, p.id, 2, { montos: SUBE });
+        await agregada(c, { moneda: "PEN", tipoCambio: null });
+        await agregada(c, { monedaMontos: "PEN" });
+      }),
+    ).toEqual(NADA);
+  });
+
+  it("cuenta la versión vigente al generar: convertida antes no avisa; convertida después sí", async () => {
+    expect(
+      await avisoDe(async (c) => {
+        const k = await agregada(c);
+        await ec.version(X, k.id, 2, { monedaMontos: "PEN" });
+      }),
+    ).toEqual(NADA);
+    let id = "";
+    expect(
+      await avisoDe(
+        async (c) => {
+          id = (await agregada(c)).id;
+        },
+        { despues: () => ec.version(X, id, 2, { monedaMontos: "PEN" }) },
+      ),
+    ).toEqual(AGREGADAS);
+  });
+
+  it("lo que se agregó, modificó o descartó fuera del archivo no avisa", async () => {
+    let id = "";
+    expect(
+      await avisoDe(
+        async (c) => {
+          id = (await sire(c)).id;
+        },
+        {
+          despues: async (c) => {
+            await ec.version(X, id, 2, { montos: SUBE });
+            await agregada(c);
+          },
+        },
+      ),
+    ).toEqual(NADA);
+    expect(
+      await avisoDe(async (c) => {
+        const k = await agregada(c);
+        await admin.query("update compra set descartada_en = now() where id = $1", [k.id]);
+      }),
+    ).toEqual(NADA);
+  });
+
+  it("el libro de ventas no avisa", async () => {
+    expect(await avisoDe((c) => agregada(c), { libro: "ventas" })).toEqual(NADA);
+  });
+
+  it("un archivo generado desde la 072 (montos_en_soles = true) no avisa; otro estudio no ve nada", async () => {
+    const c = await ec.cliente(X);
+    await agregada(c);
+    const viejo = await ec.archivo(X, c, ux, { periodo: PERIODO });
+    await ec.periodoDe("compras", X, c, PERIODO, "generado", ux);
+    const nuevo = datosArchivo(X, c, ux, await ec.trabajoArchivo(X, c), { periodo: PERIODO, version: 2 });
+    await worker.withTenant({ tenantId: X }, (tx) => insertarVersion(tx, { ...entradaVersion(nuevo), montosEnSoles: true }));
+    const r = await admin.query("select montos_en_soles from archivo_generado where id = any($1::uuid[]) order by version", [
+      [viejo.id, nuevo.id],
+    ]);
+    expect(r.rows).toEqual([{ montos_en_soles: null }, { montos_en_soles: true }]);
+    const m = await backend.withTenant({ tenantId: X }, (tx) => avisosMonedaDeArchivos(tx, [viejo.id, nuevo.id]));
+    expect([m.get(viejo.id) ?? NADA, m.get(nuevo.id) ?? NADA]).toEqual([AGREGADAS, NADA]);
+    const ajeno = await backend.withTenant({ tenantId: Y }, (tx) => avisosMonedaDeArchivos(tx, [viejo.id]));
+    expect(ajeno.get(viejo.id) ?? NADA).toEqual(NADA);
+  });
+});

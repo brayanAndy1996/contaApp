@@ -144,3 +144,36 @@ describe("contenido de seguridad de las migraciones", () => {
     expect(b).not.toMatch(/GRANT[^;]*(UPDATE|DELETE)[^;]*archivo_generado/i);
   });
 });
+
+// Spec 072 (T3, rojo): 0113 agrega las dos columnas que dicen en qué moneda están los montos (plan 072, «Contratos: BD»).
+describe("0113_moneda_montos", () => {
+  const TAG = "0113_moneda_montos";
+
+  it("existe, está en el diario y sigue a la 0112", () => {
+    expect(existsSync(`${carpeta}/${TAG}.sql`), `falta ${TAG}.sql (T4)`).toBe(true);
+    const diario = JSON.parse(readFileSync(`${carpeta}/meta/_journal.json`, "utf8")) as {
+      entries: { idx: number; tag: string; breakpoints: boolean }[];
+    };
+    const i = diario.entries.findIndex((x) => x.tag === TAG);
+    expect(diario.entries[i]).toMatchObject({ idx: 113, breakpoints: true });
+    expect(diario.entries[i - 1]?.tag).toBe("0112_escritura_sire_factor");
+  });
+
+  it("agrega las dos columnas sin valor por defecto ni NOT NULL, con el CHECK NOT VALID", () => {
+    const sql = sinComentarios(leer(TAG));
+    expect(sql, `falta ${TAG}.sql`).not.toBe("");
+    expect(sql).toMatch(/ADD COLUMN\s+"?moneda_montos"?\s+text/i);
+    expect(sql).toMatch(/ADD COLUMN\s+"?montos_en_soles"?\s+boolean/i);
+    expect(sql).toMatch(/CHECK\s*\([\s\S]*moneda_montos[\s\S]*'PEN'[\s\S]*\)\s*NOT VALID/i);
+    expect(sql).not.toMatch(/\bDEFAULT\b/i);
+    expect(sql).not.toMatch(/\bSET\s+NOT NULL\b/i);
+  });
+
+  it("no toca permisos ni RLS y no reescribe datos", () => {
+    const sql = sinComentarios(leer(TAG));
+    expect(sql, `falta ${TAG}.sql`).not.toBe("");
+    expect(sql).not.toMatch(/\b(GRANT|REVOKE)\b/i);
+    expect(sql).not.toMatch(/ROW LEVEL SECURITY|CREATE POLICY|DROP POLICY|ALTER POLICY/i);
+    expect(sql).not.toMatch(/\b(UPDATE|DELETE\s+FROM|INSERT\s+INTO|VALIDATE\s+CONSTRAINT|CREATE\s+(UNIQUE\s+)?INDEX)\b/i);
+  });
+});
