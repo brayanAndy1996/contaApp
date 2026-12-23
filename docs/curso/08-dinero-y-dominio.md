@@ -150,15 +150,18 @@ El propio archivo documenta lo que el lint **no** puede cerrar (`eslint.config.m
 
 ## 7. El motor de reglas, contado por un contador
 
-`packages/domain/src/reglas/motor.ts` evalúa cada fila del registro de compras y devuelve **hallazgos** con una explicación y, si puede, una **sugerencia**. Nunca corrige solo: el contador confirma. El reparto por destino está en `motor.ts:29-41`:
+`packages/domain/src/reglas/motor.ts` evalúa cada fila del registro de compras y devuelve **hallazgos** con una explicación y, si puede, una **sugerencia**. Nunca corrige solo: el contador confirma. El reparto por destino está en `motor.ts:34-42`:
 
 ```ts
-for (const d of destinosActivos(fila)) {            // DG, DGNG, DNG por separado
-  if (d.igv.esCero()) hallazgos.push(evaluarIscIgvCero(fila, d));        // R-ISC
-  else if (!igvCuadra(d.bi, d.igv, TASA_IGV_18) && !igvCuadra(d.bi, d.igv, TASA_IGV_10))
-    hallazgos.push(evaluarMix(fila, d));                                  // R-MIX
-  else if (marcado) hallazgos.push(evaluarIscMarcado(fila, d));          // proveedor de ISC
-}
+  for (const d of destinosActivos(fila)) {
+    if (d.igv.esCero()) {
+      hallazgos.push(evaluarIscIgvCero(fila, d));
+    } else if (!igvAceptable(d.bi, d.igv, fila.tasas)) {
+      hallazgos.push(evaluarMix(fila, d));
+    } else if (marcado) {
+      hallazgos.push(evaluarIscMarcado(fila, d));
+    }
+  }
 ```
 
 - **R-ISC** (`reglas/r-isc.ts`): "Tengo base gravada pero el IGV es cero. Eso no es una compra gravada: probablemente es ISC (un licor, un combustible)". Caso real de la spec 011 (CA-1, San Juan): BI DG 770.00, IGV 0.00, total 770.00 → sugerencia "mover 770.00 de BI DG a ISC". Sin XML requiere confirmación; con XML que trae ISC 770.00 se respalda. Al aplicarla: ISC 770.00, BI DG 0.00, total igual.

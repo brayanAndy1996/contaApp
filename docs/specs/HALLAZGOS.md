@@ -256,6 +256,7 @@ Hallazgos de las rondas adversariales ya cerrados (corregidos, aceptados por el 
 | 043-formatos-importacion-sire | T7 r2 · mismo `igualesDe` | H-043-R2-4 (baja, ronda 2): apariciones con nombres distintos guardaban el primero en silencio | corregido (92528e9; valores distintos no se completan, R-8) |
 | 053-tasas-igv | T7 · `packages/domain/src/reglas/motor.ts:37` · `tasas-ronda1.adv.spec.ts` | H-053-1 (baja, preexistente): R-MIX no marcaba un IGV de ±0.01 sin base (0.00 / 0.01) o de signo contrario (-0.02 / 0.01); la prevalidación y la edición sí lo rechazaban | corregido (T7, `fix(053)`; `igvAceptable` pasa a `dinero/tasas-igv.ts` y es la única decisión de las cuatro rutas; R-MIX sin sugerencia: «… y no se puede separar: revisar») |
 | 053-tasas-igv | T7 · `apps/worker/src/trabajos/persistidores/compras.ts:98` (`completar`) · `tasas-053.adv.int.spec.ts` | H-053-2 (baja, de la 053): la re-descarga o la importación del archivo completaba la fecha del documento modificado de una nota sin volver a evaluarla; la grilla quedaba sin R-MIX y el previo daba error `IGV` | corregido (T7, `fix(053)`; se re-evalúa la versión vigente solo de las compras que ganan esa fecha, sin versión nueva) |
+| 053-tasas-igv | T6 · `packages/domain/src/dinero/tasas-igv.ts:60` · `tasas-ronda1.adv.spec.ts` | H-053-3 (baja, de la 053; R-3 no lo cubre): nota que modifica otra nota de 2027 cuyo origen es una factura de 2026 a 10.5 %: R-MIX y error `IGV` | riesgo aceptado (usuario, 2026-12-23); R-3 sin cambios |
 
 ## Notas movidas
 

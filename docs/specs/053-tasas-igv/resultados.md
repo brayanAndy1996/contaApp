@@ -76,7 +76,7 @@ Rutas de prueba relativas a `packages/domain/src`, salvo que se indique otra.
 
 **E2E** (correo `consola`, sin `@volumen`): 121 pasan y 2 fallan, `correo.e2e.ts:226` y `cuenta-segura.e2e.ts:138`; los dos fallan igual en `origin/main` (f999293, dos corridas). `bandeja.e2e.ts:300` pasó en la rama y en `main`: es intermitente.
 
-**Pendiente o sin verificar:** H-053-3 (decisión del usuario); CI con PostgreSQL 17 y Mailpit; el inicio del 10 % (P-2, lo confirma el contador). Fuera de CA-11, `docs/curso/08-dinero-y-dominio.md:158` aún muestra un fragmento de `motor.ts` con `TASA_IGV_18` y `TASA_IGV_10`.
+**Pendiente o sin verificar:** CI con PostgreSQL 17 y Mailpit; el inicio del 10 % (P-2, lo confirma el contador).
 
 
 ## T10 · Revisión final (2026-12-23): aprobada con observaciones

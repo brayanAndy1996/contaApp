@@ -156,16 +156,17 @@ Fíjate en el orden: primero la versión, después el puntero (si no, el trigger
 
 ### Editar con vista previa: `calcular`
 
-Editar y `calcular` usan la **misma** función pura, así que nunca pueden dar resultados distintos. `packages/domain/src/compras/edicion.ts:49-60` (fragmento):
+Editar y `calcular` usan la **misma** función pura, así que nunca pueden dar resultados distintos. `packages/domain/src/compras/edicion.ts:55-67` (fragmento):
 
 ```ts
   const total = Money.suma(COLUMNAS_COMPRA.map((c) => columnas[c]), moneda);
   // …
+  const tasas = tasasIgvDe(fechas);
   const celdas = PARES_DESTINO.map((par): CeldaCuadre => {
     const bi = columnas[par.bi];
     const igv = columnas[par.igv];
-    const cuadra = igvAceptable(bi, igv);
-    return { columna: par.igv, cuadra, explicacion: cuadra ? null : igvNoCuadra(igv, bi) };
+    const cuadra = igvAceptable(bi, igv, tasas);
+    return { columna: par.igv, cuadra, explicacion: cuadra ? null : igvNoCuadra(igv, bi, tasas) };
   });
   return { montos: nuevos, total, cuadre: { cuadra: celdas.every((c) => c.cuadra), celdas } };
 ```

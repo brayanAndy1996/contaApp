@@ -62,7 +62,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 051-ruc-real | B | borrador | — | Consulta RUC real con el padrón reducido de SUNAT; CIIU del cliente a mano o de pago (P-1, P-2 del usuario). Hasta entonces la razón social se escribe a mano. Detalle: `051-*/spec.md` |
 | 052-puerta-ajustes | A | hecha | — | Prueba `puerta`: mide los mensajes que el visor intenta abrir (no el más reciente), contador de Notificaciones `no_visto` y 16/19 en Mensajes (SOL oculta Mensajes vencidos). `puerta` real espera un mensaje nuevo; `SOL_PUERTA_BUZON` sin fijar. Cierre: `052-*/cierre.md` |
 | 044-importar-archivo-sire | A | hecha | — | Mergeada en `main` (6586a1e, PR #15). Paquete `sire-archivo`; importar TXT/ZIP real en ventas y compras. Migraciones 0098–0099 (siguiente libre: 0100). Detalle: `044-*/cierre.md` |
-| 053-tasas-igv | A | en curso | T1 | **Urgente**: la app rechaza la tasa 10.5 % (2026) y la de 15 % (desde 2027-01-01). Aprobada por el usuario el 2026-12-23 (P-1 a P-4 como se recomendaban). Detalle: `053-*/spec.md` |
+| 053-tasas-igv | A | verificada | T11 | Verificada 2026-12-23; falta mergear el PR. Al desplegar: backend y worker juntos y «Volver a evaluar». Pendiente del contador: inicio del 10 % (D-8). Detalle: `053-*/cierre.md` |
 | 054-xml-cpe | A | borrador | T0 | XML real por la API `consultacpe`, no documentada. Bloqueada por T0: prueba del usuario en Postman. Detalle: `054-*/spec.md` |
 | 055 a 071 | — | pendiente | — | Requerimientos del contador, con orden y ficha por spec: [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md) |
 
@@ -71,11 +71,8 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 
 - [037] H-5 · baja · aceptado — `packages/storage/src/local.ts`: la purga no es atómica entre comprobar el padre y el `rename`. Límite aceptado por el usuario: requisito de despliegue en `037-*/spec.md` («Límites aceptados»). Caracterización R2-S1: `packages/storage/src/purga-r2.adv.spec.ts`.
-- [053] H-053-3 · baja · de la 053, por decidir (R-3 no lo cubre) — `packages/domain/src/dinero/tasas-igv.ts:60`: nota que modifica otra nota de 2027 cuyo origen es una factura de 2026 a 10.5 %: R-MIX y error `IGV`. Caracterizado en `tasas-ronda1.adv.spec.ts` (verde).
-
 ## Decisiones pendientes del usuario
 
-- [053] P-1 a P-4 de su `spec.md`.
 - [054] T0: la prueba en Postman (`tools/sire-postman/README.md`).
 - [055 a 071] D-1 a D-12 de [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md); casi todas las responde el contador.
 
