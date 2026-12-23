@@ -174,7 +174,7 @@ type ModoFalla = "credencial" | "transitorio" | "error";
 export interface LlamadaPdt {
   ruc: string;
   periodo: string;
-  /** Transacciones del worker abiertas en el instante de la llamada. */
+  /** Transacciones que envuelven la llamada (0 = se hizo fuera de toda transacción, 008 D6). */
   tx: number;
 }
 
@@ -200,7 +200,7 @@ export class PortalPdt implements SolPortal {
   /** Llamadas a `listarMensajes` (buzón) recibidas. */
   llamadasBuzon = 0;
   maxSimultaneas = 0;
-  /** Transacciones abiertas del worker en este instante (se conecta con `ProcesoWorker.dbEstado`). */
+  /** Transacciones que envuelven la llamada (se conecta con `ProcesoWorker.dbEstado.envolventes`). */
   contarTx: () => number = () => 0;
   /** Demora de cada llamada, para que las simultáneas se superpongan. */
   demoraMs = 0;

@@ -132,10 +132,11 @@ async function conWorker<T>(
     solPortal: portal,
     ...extra,
   } as Parameters<typeof arrancar007b>[0]);
-  portal.contarTx = () => w.dbEstado.abiertas;
+  portal.contarTx = () => w.dbEstado.envolventes;
   try {
     return await fn(w);
   } finally {
+    portal.abrir(); // si `fn` falló con la compuerta cerrada, el cierre no se queda esperando al portal
     await w.detener({ esperaMs: 2000 });
   }
 }
@@ -498,10 +499,15 @@ describe("CA-7, 008 D6: el puerto se llama sin transacción y se escribe una sol
         await minimoTx(w.dbEstado, 400),
         "una transacción abierta dejaría el mínimo en ≥ 1",
       ).toBe(0);
+      expect(
+        await w.db.withSistema(async () => portal.contarTx()),
+        "el contador sí ve la transacción que envuelve la llamada",
+      ).toBe(1);
       portal.abrir();
       expect((await esperarTerminal(e, id)).estado).toBe("completado");
     });
     expect(portal.llamadas).toHaveLength(12);
+    // Solo las que envuelven la llamada: el reconciliador u otro trabajo pueden tener la suya abierta en ese instante.
     expect(portal.llamadas.map((l) => l.tx)).toEqual(Array(12).fill(0));
   });
 

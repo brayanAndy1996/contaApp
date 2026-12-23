@@ -8,6 +8,7 @@
 //   y un Redis ESPIADOS: cuentan transacciones abiertas (D6) y comandos emitidos tras `abortar()` (muerte del proceso).
 // Los secretos de las pruebas son canarios generados al vuelo.
 /* eslint-disable @typescript-eslint/no-explicit-any -- proxies de espionaje y filas de BD dinámicas en pruebas */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { createDb, type ContappDb } from "@contapp/db";
 import {
@@ -497,9 +498,18 @@ export interface Muerte {
   muerto: boolean;
 }
 
-/** BD que cuenta los callbacks de `withTenant`/`withSistema` abiertos (D6) y las aperturas tras la muerte del proceso. */
+/**
+ * BD que cuenta los callbacks de `withTenant`/`withSistema` abiertos (D6) y las aperturas tras la muerte del proceso.
+ * `abiertas` suma las de TODO el worker (también despachador, reconciliador y otros trabajos, que van y vienen): sirve para un mínimo
+ * en el tiempo (`minimoTx`), no para una foto. `envolventes` son las que envuelven a quien lo lee (mismo hilo asíncrono, como
+ * `verificarNoAnidado` de `with-tenant.ts`): sirve en una foto, porque las ajenas que coinciden en ese instante no cuentan.
+ */
 export function dbEspiada(db: ContappDb, muerte: Muerte) {
+  const profundidad = new AsyncLocalStorage<number>();
   const estado = {
+    get envolventes(): number {
+      return profundidad.getStore() ?? 0;
+    },
     abiertas: 0,
     maxAbiertas: 0,
     aperturas: 0,
@@ -515,7 +525,7 @@ export function dbEspiada(db: ContappDb, muerte: Muerte) {
         estado.abiertas += 1;
         estado.maxAbiertas = Math.max(estado.maxAbiertas, estado.abiertas);
         try {
-          return await fn(...a);
+          return await profundidad.run(estado.envolventes + 1, () => fn(...a));
         } finally {
           estado.abiertas -= 1;
         }

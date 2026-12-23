@@ -205,7 +205,7 @@ describe("CA-11: 300 clientes del mismo estudio a la vez", () => {
       prefijo,
       solPortal: portal,
     } as Parameters<typeof arrancar007b>[0]);
-    portal.contarTx = () => w.dbEstado.abiertas;
+    portal.contarTx = () => w.dbEstado.envolventes;
     const trabajos: string[] = [];
     const t0 = performance.now();
     try {
