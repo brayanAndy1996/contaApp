@@ -108,7 +108,7 @@ describe("Badge y Alert", () => {
       <>
         <Alert tono="error">
           <AlertTitle>No se puede generar</AlertTitle>
-          <AlertDescription>1.61 no es 18 % ni 10 % de 21.48</AlertDescription>
+          <AlertDescription>1.61 no es 18 % ni 10.5 % de 21.48</AlertDescription>
         </Alert>
         <Alert tono="ok">Archivo generado.</Alert>
       </>,

@@ -112,7 +112,7 @@ const hallazgoMix: HallazgoVista = {
   regla: "R-MIX",
   destino: "DG",
   explicacion:
-    "El IGV no cuadra con 18 % ni 10 % de la base: la base gravada estaría entre 8.92 y 8.97.",
+    "El IGV no cuadra con 18 % ni 10.5 % de la base: la base gravada estaría entre 8.92 y 8.97.",
   sugerencia: {
     tipo: "separar",
     columnaBi: "biDg",

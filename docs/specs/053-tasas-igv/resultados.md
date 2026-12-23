@@ -50,3 +50,31 @@
 - Quedan textos viejos en datos simulados del frontend (`pruebas/{archivos,compras}.ts`, `ui.spec.tsx`) y en un comentario de `generar-archivo.int.spec` del worker: no contradicen ninguna aserción.
 - Corridas: typecheck completo limpio; backend `test:int` de compras, ventas y archivos, 1802 pasan; worker (archivos que tratan compras), 623 pasan; aislamiento, 5261 pasan y 1 falla por PostgreSQL 16 (`MERGE … RETURNING`).
 - E2E local (correo `consola`, sin `@volumen`): 120 pasan, incluidas las de archivo y grilla; fallan 3 de buzón, correo y cuenta segura, que no tocan compras ni IGV (las confirma el CI).
+
+## T9 · Verificación (2026-12-23)
+
+Rutas de prueba relativas a `packages/domain/src`, salvo que se indique otra.
+
+| Criterio | Estado | Evidencia |
+|---|---|---|
+| CA-1 compra a 10.5 % | cumple | `reglas/tasas-053.spec` (sin R-MIX), `prevalidacion/tasas-053.spec` (sin errores ni avisos, `apto`), `compras/edicion-053.spec` (celda cuadra); `backend/.../compras/tasas-053.int.spec` |
+| CA-2 ventas | cumple | `prevalidacion/tasas-053.spec` «CA-2» y el mismo int del backend (`cuadra` en la lista, `apto`). Ventas no tiene R-MIX |
+| CA-3 matriz fecha × tasa | cumple | `dinero/tasas-igv.spec`: 4 tasas × 4 bordes; repetida en reglas, prevalidación y edición |
+| CA-4 periodo 202702 | cumple | `prevalidacion/tasas-053.spec` «CA-4», compra y venta del 2026-12-20 |
+| CA-5 notas | cumple | `reglas/` y `prevalidacion/tasas-053.spec` (07, 08, 87, 88; con y sin documento), int del backend |
+| CA-6 mixta 21.48 / 1.61 | cumple | `reglas/tasas-053.spec` «CA-6»: 8.92–8.97, estimado 8.94, texto de R-6, exacto 8.97 con XML |
+| CA-7 XML a 10.5 % | cumple | `reglas/tasas-053.spec` «CA-7»: exacto 100.00, no gravado 20.00, total 130.50 |
+| CA-8 «Volver a evaluar» | cumple | `worker/.../reevaluar-periodo.int.spec` «053 · CA-8»: sale el R-MIX de 2026, queda el de 2025, versiones y compras iguales |
+| CA-9 cuatro rutas | cumple | `tasas-rutas-053.spec` (400 casos contra oráculo propio) y `tasas-ronda1.adv.spec` |
+| CA-10 5.000 en < 3 s | cumple | `tasas-053.rendimiento.spec`: 0.29–0.30 s en tres corridas (`test:rendimiento`) |
+| CA-11 documentos | cumple | diff de `docs/01` §7, RF-082, guía y curso; simulador probado en jsdom; `pnpm curso:web` y `guia:web` sin diferencias |
+| Casos reales | cumple | mixta (CA-6); USD, San Juan (aviso R-ISC), boleta B001-291 y zapatilla en `prevalidacion/tasas-053.spec` «casos reales» |
+
+**Corridas:** typecheck, lint y build limpios. Frontend 2430; cobertura de domain 4832 (3 `todo`), backend 13984, worker 5357, sin fallos. Cobertura de db: 8000 pasan y 1 falla (`credencial-r1a.adv.spec.ts:150`, PostgreSQL 16, ajeno).
+
+**Cobertura de los archivos de producción de la 053** (mínimo por archivo, cualquier métrica): domain 90.9 % (ramas de `compras/edicion.ts`), backend 96.96 %, worker 96.87 %, `db/xml/reevaluar.ts` 92.06 %, `db/datos-sunat.ts` 100 %. Este último solo se alcanza uniendo las corridas de worker, backend y db con `--coverage.include` (con la config de db sola queda por debajo; CI no le exige umbral por archivo). Tenía 50 % de ramas (3 de 6): se agregó `db/src/datos-sunat.spec.ts`.
+
+**E2E** (correo `consola`, sin `@volumen`): 121 pasan y 2 fallan, `correo.e2e.ts:226` y `cuenta-segura.e2e.ts:138`; los dos fallan igual en `origin/main` (f999293, dos corridas). `bandeja.e2e.ts:300` pasó en la rama y en `main`: es intermitente.
+
+**Pendiente o sin verificar:** H-053-3 (decisión del usuario); CI con PostgreSQL 17 y Mailpit; el inicio del 10 % (P-2, lo confirma el contador). Fuera de CA-11, `docs/curso/08-dinero-y-dominio.md:158` aún muestra un fragmento de `motor.ts` con `TASA_IGV_18` y `TASA_IGV_10`.
+

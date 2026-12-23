@@ -48,7 +48,7 @@ export function previoDe(parcial: Partial<PrevioArchivoDto> = {}): PrevioArchivo
   };
 }
 
-/** CA-1: la compra mixta 21.48 / 1.61 no cuadra con 18 % ni 10 %. */
+/** CA-1: la compra mixta 21.48 / 1.61 no cuadra con 18 % ni 10.5 %. */
 export function previoConErrorDe(parcial: Partial<PrevioArchivoDto> = {}): PrevioArchivoDto {
   return previoDe({
     apto: false,
@@ -60,7 +60,7 @@ export function previoConErrorDe(parcial: Partial<PrevioArchivoDto> = {}): Previ
         codigo: "IGV",
         campo: "igvDg",
         destino: "DG",
-        explicacion: "El IGV 1.61 no corresponde al 18 % ni al 10 % de la base 21.48.",
+        explicacion: "El IGV 1.61 no corresponde al 18 % ni al 10.5 % de la base 21.48.",
         diferencia: "-2.26",
         excluible: false,
       },
