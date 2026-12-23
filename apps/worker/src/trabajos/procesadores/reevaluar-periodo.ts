@@ -11,28 +11,19 @@
 // logs, errores ni al `resultado`.
 import {
   leerEstadoPeriodo,
-  leerProveedoresConocidos,
-  leerReglasMotor,
   reevaluarLoteSiCambia,
   type ContappDb,
 } from "@contapp/db";
 import { COMPRAS_REEVALUAR } from "@contapp/queue";
 import { ErrorDatos } from "@contapp/sunat";
 import type { Procesador } from "../ejecutor.js";
-import { crearEvaluarCompras } from "../persistidores/compras-evaluar.js";
-import { codigosApagados } from "../persistidores/compras-historial.js";
-import { leerPerfilCliente, leerProveedoresConRegla } from "../persistidores/compras-std.js";
-import { contextoGastos } from "../persistidores/contexto-gastos.js";
-import { marcasDeProveedores } from "../persistidores/marcas-catalogo.js";
+import { evaluadorDelPeriodo, LOTE_REEVALUAR } from "../persistidores/evaluador-periodo.js";
 import type { LoggerTrabajos } from "../registro.js";
 
 export interface DepsReevaluarPeriodo {
   db: Pick<ContappDb, "withTenant">;
   logger?: LoggerTrabajos;
 }
-
-/** Compras por transacción (plan 027, Worker). */
-const LOTE = 200;
 
 /** Devuelve `{ revisadas, cambiadas, detenido }` (solo conteos). */
 export function reevaluarPeriodo(d: DepsReevaluarPeriodo): Procesador {
@@ -41,7 +32,6 @@ export function reevaluarPeriodo(d: DepsReevaluarPeriodo): Procesador {
     if (!p.success) throw new ErrorDatos(); // sin repetir lo recibido
     const { periodo } = p.data;
     const estudio = { tenantId: t.tenantId };
-    const enReglas = process.env.XML_SIMULADO_EN_REGLAS === "1";
 
     let revisadas = 0;
     let cambiadas = 0;
@@ -51,25 +41,8 @@ export function reevaluarPeriodo(d: DepsReevaluarPeriodo): Procesador {
       const lote = await d.db.withTenant(estudio, async (tx) => {
         const estado = await leerEstadoPeriodo(tx, t.clienteId, periodo, { compartido: true });
         if (estado.estado !== "abierto") return null;
-        // Mismo orden de lectura que la descarga y el XML: reglas, perfil y proveedores con regla; después las compras.
-        const reglasApagadas = codigosApagados(await leerReglasMotor(tx));
-        const perfil = await leerPerfilCliente(tx, t.clienteId);
-        const proveedoresConRegla = await leerProveedoresConRegla(tx, t.clienteId);
-        const conocidos = await leerProveedoresConocidos(tx, t.clienteId, periodo);
-        return reevaluarLoteSiCambia(tx, t.clienteId, periodo, despuesDe, LOTE, {
-          // El contexto de gastos (CIIU e historial) es el de los proveedores del lote.
-          // 033: las marcas del catálogo global también son las de los proveedores del lote.
-          evaluarDe: async (compras) => {
-            const proveedores = compras.map((c) => ({ tipo: c.docTipo, numero: c.docNumero }));
-            return crearEvaluarCompras(conocidos, {
-              xmlSimuladoEnReglas: enReglas,
-              reglasApagadas,
-              proveedoresConRegla,
-              perfil,
-              gastos: await contextoGastos(tx, t.clienteId, periodo, proveedores),
-              ...(await marcasDeProveedores(tx, proveedores)),
-            });
-          },
+        return reevaluarLoteSiCambia(tx, t.clienteId, periodo, despuesDe, LOTE_REEVALUAR, {
+          evaluarDe: await evaluadorDelPeriodo(tx, { clienteId: t.clienteId, periodo }),
           bloqueo: "funcion",
         });
       });

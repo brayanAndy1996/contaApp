@@ -52,7 +52,10 @@ function lecturas(fila: FilaInterna, d: DestinoEvaluado): MontosParciales {
   return l;
 }
 
-/** Destino con IGV ≠ 0 que no cuadra con ninguna tasa vigente de la fila. */
+/**
+ * Destino con IGV ≠ 0 que `igvAceptable` rechaza. Sin base o con signo contrario no hay rango (`rangoGravado` null): solo aviso,
+ * sin sugerencia (H-053-1).
+ */
 export function evaluarMix(fila: FilaInterna, d: DestinoEvaluado): Hallazgo {
   const base = {
     filaId: fila.id,

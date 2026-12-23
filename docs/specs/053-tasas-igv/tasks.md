@@ -10,7 +10,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Propuesta: se ajusta al aprobar
 | T4 | Reglas, prevalidación y edición con las tasas vigentes | backend | opus | T3 | ✓ | — | [x] |
 | T5 | Pasar las fechas desde backend y worker | backend | sonnet | T4 | ✓ | — | [x] |
 | T6 | Ronda adversarial | adversario | opus | T5 | — | ✓ | [x] |
-| T7 | Corregir hallazgos | backend | opus | T6 | — | — | [ ] |
+| T7 | Corregir hallazgos | backend | opus | T6 | — | — | [x] |
 | T8 | Documentos (CA-11) ∥ | devops | haiku | T4 | — | — | [x] |
 | T9 | Verificar criterios | tester | sonnet | T7, T8 | — | — | [ ] |
 | T10 | Revisión final contra la spec | arquitecto | opus | T9 | — | — | [ ] |

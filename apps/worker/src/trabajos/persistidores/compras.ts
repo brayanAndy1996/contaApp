@@ -8,11 +8,13 @@
 import {
   insertarCompras,
   leerEstadoPeriodo,
+  comprasQueGananModificado,
   completarDatosCompras,
   leerExistentesCompras,
   leerProveedoresConocidos,
   leerReglasMotor,
   listarPorObtener,
+  reevaluarSiCambia,
   reglasHistorialVigentes,
   tipoCambioConEscala,
   type CompraNueva,
@@ -30,6 +32,7 @@ import {
 import { leerPerfilCliente, leerProveedoresConRegla } from "./compras-std.js";
 import { contextoGastos } from "./contexto-gastos.js";
 import { ErrorPropuesta } from "./errores.js";
+import { evaluadorDelPeriodo, LOTE_REEVALUAR } from "./evaluador-periodo.js";
 import { marcasDeProveedores } from "./marcas-catalogo.js";
 import type {
   ContextoPersistidor,
@@ -96,11 +99,17 @@ export const persistidorCompras: PersistidorLibro<CompraNueva> = {
   },
 
   async completar(tx, ctx, iguales) {
-    await completarDatosCompras(
-      tx,
-      ctx,
-      iguales.map((f) => ({ clave: f.clave, ...(f.datos.datosOficiales === undefined ? {} : { datosOficiales: f.datos.datosOficiales }) })),
-    );
+    const filas = iguales.map((f) => ({ clave: f.clave, ...(f.datos.datosOficiales === undefined ? {} : { datosOficiales: f.datos.datosOficiales }) }));
+    const porEvaluar = await comprasQueGananModificado(tx, ctx, filas);
+    await completarDatosCompras(tx, ctx, filas);
+    // Spec 053 (H-053-2): la fecha del documento modificado decide las tasas de IGV de una nota (R-3). Solo esas compras se vuelven a
+    // evaluar, sobre su versión vigente: sin versión nueva, los montos y las correcciones del contador no cambian. La fecha de emisión
+    // y el tipo no pasan por aquí: una fecha distinta es una diferencia (no se escribe) y otro tipo es otra clave.
+    if (porEvaluar.length === 0) return;
+    const evaluarDe = await evaluadorDelPeriodo(tx, ctx);
+    for (let i = 0; i < porEvaluar.length; i += LOTE_REEVALUAR) {
+      await reevaluarSiCambia(tx, ctx.clienteId, ctx.periodo, porEvaluar.slice(i, i + LOTE_REEVALUAR), { evaluarDe, bloqueo: "funcion" });
+    }
   },
 
   async insertar(tx, ctx, propuestaId, nuevas) {

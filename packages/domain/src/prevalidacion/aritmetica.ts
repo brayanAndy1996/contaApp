@@ -1,5 +1,5 @@
 // Aritmética de cada fila no excluida (D1, D11; CA-3, CA-4; plan, «Orden de prevalidar» y
-// Ratificación 1, 8 y 10). Una sola verdad: verificarCuadre, igvCuadraConAlguna (053), TipoCambio.desde y
+// Ratificación 1, 8 y 10). Una sola verdad: verificarCuadre, igvAceptable (053), TipoCambio.desde y
 // convertirAPen de 010, sin reimplementarlos.
 import { COLUMNAS_COMPRA, convertirAPen } from "../comprobante/index";
 import type { ColumnaCompra, MontosComprobante } from "../comprobante/index";
@@ -7,11 +7,11 @@ import {
   MontoFueraDeRangoError,
   TOLERANCIA_CUADRE,
   TipoCambio,
-  igvCuadraConAlguna,
   tasasIgvDe,
   verificarCuadre,
 } from "../dinero/index";
-import type { Cuadrable, Moneda, Money, ResultadoCuadre, VigenciaTasa } from "../dinero/index";
+import type { Cuadrable, Moneda, ResultadoCuadre, VigenciaTasa } from "../dinero/index";
+import { igvAceptable } from "../dinero/tasas-igv";
 import { PARES_DESTINO } from "../reglas/entrada";
 import type { OrigenUsd } from "../reglas/index";
 import type { FilaCopia, FilaTxt } from "./entrada";
@@ -103,17 +103,6 @@ export function tasasDeFila(f: FilaTxt): readonly VigenciaTasa[] {
     emision: f.fechaEmision,
     modificado: f.datosOficiales.modificado.fecha,
   });
-}
-
-/**
- * IGV de un destino aceptable: exactamente 0.00 (D18), o con base distinta de cero, del mismo signo
- * que la base y a alguna de `tasas` según igvCuadraConAlguna (±0.01). La tolerancia no salva un IGV
- * sin base ni uno de signo contrario (Ratificación 1, H-012-1).
- */
-export function igvAceptable(bi: Money, igv: Money, tasas: readonly VigenciaTasa[]): boolean {
-  if (igv.esCero()) return true;
-  if (bi.esCero() || bi.esNegativo() !== igv.esNegativo()) return false;
-  return igvCuadraConAlguna(bi, igv, tasas);
 }
 
 /** IGV por destino (igvAceptable); un error IGV por destino que no lo es. */

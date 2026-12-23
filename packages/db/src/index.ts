@@ -263,7 +263,7 @@ export {
 export type { FilaVentaLegible } from "./ventas/preparacion";
 export { leerExistentes, leerFilasVentas, leerFilaVenta, listarVentas, TOPE_TODAS } from "./ventas/lectura";
 export { crearVentaManual, insertarVentas, quitarVentaManual } from "./ventas/escritura";
-export { completarDatosCompras, completarDatosVentas, editarDatosVenta, type FilaDatosSunat } from "./datos-sunat";
+export { comprasQueGananModificado, completarDatosCompras, completarDatosVentas, editarDatosVenta, type FilaDatosSunat } from "./datos-sunat";
 export { justificar, listarJustificados, revertirJustificacion } from "./ventas/justificados";
 export { VentasRepoError } from "./ventas/errores";
 export type {
@@ -392,7 +392,7 @@ export type {
   FilaPorObtener,
   ObtencionXml,
 } from "./xml/obtencion";
-export { reevaluarCompra, reevaluarComprobante, reevaluarLoteSiCambia } from "./xml/reevaluar";
+export { reevaluarCompra, reevaluarComprobante, reevaluarLoteSiCambia, reevaluarSiCambia } from "./xml/reevaluar";
 export type {
   BloqueoReevaluar,
   FuncionesReevaluar,

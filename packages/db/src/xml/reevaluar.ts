@@ -230,29 +230,28 @@ export interface ResultadoLoteReevaluado {
   ultimoId: string | null;
 }
 
+/** Cómo re-evaluar un conjunto de compras: sus reglas (armadas con ellas) y el modo de bloqueo. */
+export interface FuncionesLote {
+  /** Las reglas del lote, armadas con sus compras (p. ej. el contexto de gastos depende de sus proveedores). */
+  evaluarDe: (compras: readonly CompraLeida[]) => Promise<Evaluar> | Evaluar;
+  bloqueo?: BloqueoReevaluar;
+}
+
 /**
- * Re-evalúa un lote de las compras vivas de un cliente y periodo (por id ascendente a partir de `despuesDe`) y agrega la evaluación
- * `n + 1` de la versión vigente SOLO a las que cambian respecto de lo guardado en su última evaluación (compara regla, sugerencia,
- * lecturas y confirmación; sin evaluación previa equivale a «sin hallazgos»). No crea versiones ni mueve el puntero. Quien llama
- * ya tomó `compra_periodo` `FOR SHARE` (orden de bloqueo: periodo, luego compras). Una transacción por lote; si `evaluar` lanza se
- * propaga y no queda nada escrito.
+ * Re-evalúa las compras vivas `ids` (ascendentes) del cliente y periodo y agrega la evaluación `n + 1` de la versión vigente SOLO a
+ * las que cambian respecto de lo guardado en su última evaluación (compara regla, sugerencia, lecturas y confirmación; sin evaluación
+ * previa equivale a «sin hallazgos»). No crea versiones ni mueve el puntero. Quien llama ya tomó `compra_periodo` `FOR SHARE` (orden
+ * de bloqueo: periodo, luego compras). Si `evaluar` lanza se propaga y no queda nada escrito.
  */
-export async function reevaluarLoteSiCambia(
+export async function reevaluarSiCambia(
   tx: TxConsulta,
   clienteId: string,
   periodo: string,
-  despuesDe: string | null,
-  tamano: number,
-  f: {
-    /** Las reglas del lote, armadas con sus compras (p. ej. el contexto de gastos depende de sus proveedores). */
-    evaluarDe: (compras: readonly CompraLeida[]) => Promise<Evaluar> | Evaluar;
-    bloqueo?: BloqueoReevaluar;
-  },
-): Promise<ResultadoLoteReevaluado> {
-  const lote = (await consultar(tx, SQL_LOTE_IDS, [clienteId, periodo, despuesDe, tamano])).rows.map((r) => r.id as string);
-  const ultimoId = lote[lote.length - 1] ?? null;
-  if (ultimoId === null) return { revisadas: 0, cambiadas: 0, ultimoId };
-  const bloqueadas = await bloquear(tx, lote, f.bloqueo ?? "auto");
+  ids: readonly string[],
+  f: FuncionesLote,
+): Promise<{ revisadas: number; cambiadas: number }> {
+  if (ids.length === 0) return { revisadas: 0, cambiadas: 0 };
+  const bloqueadas = await bloquear(tx, [...ids], f.bloqueo ?? "auto");
   // Relee la versión vigente ya bloqueada: si otra transacción creó una versión mientras esperábamos, se evalúa esa.
   const actuales = await leerCompras(tx, [...bloqueadas].sort(), clienteId, periodo);
   const xmls = await xmlDeCompras(tx, actuales);
@@ -280,5 +279,21 @@ export async function reevaluarLoteSiCambia(
       (fila) => nuevos.get(fila.id) ?? [],
     );
   }
-  return { revisadas: actuales.length, cambiadas: cambian.length, ultimoId };
+  return { revisadas: actuales.length, cambiadas: cambian.length };
+}
+
+/**
+ * `reevaluarSiCambia` sobre un lote de las compras vivas de un cliente y periodo, por id ascendente a partir de `despuesDe`. Una
+ * transacción por lote.
+ */
+export async function reevaluarLoteSiCambia(
+  tx: TxConsulta,
+  clienteId: string,
+  periodo: string,
+  despuesDe: string | null,
+  tamano: number,
+  f: FuncionesLote,
+): Promise<ResultadoLoteReevaluado> {
+  const lote = (await consultar(tx, SQL_LOTE_IDS, [clienteId, periodo, despuesDe, tamano])).rows.map((r) => r.id as string);
+  return { ...(await reevaluarSiCambia(tx, clienteId, periodo, lote, f)), ultimoId: lote[lote.length - 1] ?? null };
 }

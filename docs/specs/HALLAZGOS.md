@@ -254,6 +254,8 @@ Hallazgos de las rondas adversariales ya cerrados (corregidos, aceptados por el 
 | 043-formatos-importacion-sire | T7 r2 · `packages/domain/src/archivos/entorno.ts:6` | H-043-R2-2 (baja, ronda 2): `NODE_ENV` mal escrito permitía el candidato | corregido (92528e9, lista exacta `development`/`test`) |
 | 043-formatos-importacion-sire | T7 r2 · `packages/db/src/propuestas/complemento.ts:93-104` (`igualesDe`) | H-043-R2-3 (baja, ronda 2): con la clave repetida solo se miraba la primera aparición | corregido (92528e9) |
 | 043-formatos-importacion-sire | T7 r2 · mismo `igualesDe` | H-043-R2-4 (baja, ronda 2): apariciones con nombres distintos guardaban el primero en silencio | corregido (92528e9; valores distintos no se completan, R-8) |
+| 053-tasas-igv | T7 · `packages/domain/src/reglas/motor.ts:37` · `tasas-ronda1.adv.spec.ts` | H-053-1 (baja, preexistente): R-MIX no marcaba un IGV de ±0.01 sin base (0.00 / 0.01) o de signo contrario (-0.02 / 0.01); la prevalidación y la edición sí lo rechazaban | corregido (T7, `fix(053)`; `igvAceptable` pasa a `dinero/tasas-igv.ts` y es la única decisión de las cuatro rutas; R-MIX sin sugerencia: «… y no se puede separar: revisar») |
+| 053-tasas-igv | T7 · `apps/worker/src/trabajos/persistidores/compras.ts:98` (`completar`) · `tasas-053.adv.int.spec.ts` | H-053-2 (baja, de la 053): la re-descarga o la importación del archivo completaba la fecha del documento modificado de una nota sin volver a evaluarla; la grilla quedaba sin R-MIX y el previo daba error `IGV` | corregido (T7, `fix(053)`; se re-evalúa la versión vigente solo de las compras que ganan esa fecha, sin versión nueva) |
 
 ## Notas movidas
 

@@ -5,7 +5,7 @@ import type { ColumnaCompra } from "../comprobante/index";
 import { esColumnaCompra } from "../comprobante/columnas";
 import { MontoInvalidoError, Money, tasasIgvDe } from "../dinero/index";
 import type { FechasTasa } from "../dinero/index";
-import { igvAceptable } from "../prevalidacion/aritmetica";
+import { igvAceptable } from "../dinero/tasas-igv";
 import { igvNoCuadra } from "../prevalidacion/explicaciones";
 import { PARES_DESTINO } from "../reglas/entrada";
 

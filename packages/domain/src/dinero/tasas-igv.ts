@@ -75,11 +75,27 @@ export function tasasIgvDe(
   return [...porTexto.values()];
 }
 
-/** R-4: única decisión de si un IGV cuadra con su base, a ±0.01 de alguna de las tasas. */
+/** ¿El IGV está a ±0.01 de alguna de las tasas? Solo la tolerancia: la decisión de R-4 es `igvAceptable`. */
 export function igvCuadraConAlguna(
   bi: Money,
   igv: Money,
   tasas: readonly VigenciaTasa[],
 ): boolean {
   return tasas.some((v) => igvCuadra(bi, igv, v.tasa));
+}
+
+/**
+ * R-4: única decisión de si un IGV cuadra con su base; la usan R-MIX, la prevalidación de compras y ventas y la edición de
+ * celdas. Aceptable: exactamente 0.00 (012 D18; en compras lo mira R-ISC), o con base distinta de cero, del mismo signo que la
+ * base y a alguna de `tasas`. La tolerancia no salva un IGV sin base ni uno de signo contrario (H-012-1, H-053-1). Uso interno
+ * de packages/domain (no se exporta en dinero/index).
+ */
+export function igvAceptable(
+  bi: Money,
+  igv: Money,
+  tasas: readonly VigenciaTasa[],
+): boolean {
+  if (igv.esCero()) return true;
+  if (bi.esCero() || bi.esNegativo() !== igv.esNegativo()) return false;
+  return igvCuadraConAlguna(bi, igv, tasas);
 }

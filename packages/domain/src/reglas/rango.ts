@@ -25,7 +25,7 @@ const menorOIgual = (a: Money, b: Money): boolean => a.comparar(b) <= 0;
  * si la BI o el IGV son 0 o si tienen signo distinto. BI e IGV deben estar en la misma moneda.
  *
  * Contrato: solo para un IGV que no cuadra exacto a `tasa` con toda la BI (R-MIX solo llama si
- * `igvCuadraConAlguna` es falso con las tasas vigentes). Si igvEsperado(|BI|) = |IGV| no hay mezcla que separar
+ * `igvAceptable` es falso con las tasas vigentes). Si igvEsperado(|BI|) = |IGV| no hay mezcla que separar
  * (toda la BI es gravada) y también devuelve null.
  */
 export function rangoGravado(bi: Money, igv: Money, tasa: TasaIgv): RangoGravado | null {
