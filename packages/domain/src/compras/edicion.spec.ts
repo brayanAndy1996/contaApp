@@ -25,7 +25,7 @@ import type { CambiosMontos } from "./index";
 
 // 053 (plan D-1): la edición exige las fechas del comprobante; aquí, una factura de 2026-10.
 const FECHAS = { tipo: "01", emision: "2026-10-05" } as const;
-const aplicarEdicion = (m: MontosComprobante, c: CambiosMontos) => editar(m, c, FECHAS);
+const aplicarEdicion = (m: MontosComprobante, c: CambiosMontos) => editar(m, c, FECHAS, { moneda: m.moneda, tipoCambio: null });
 
 const base = () => montosDe("PEN", { biDg: "100.00", igvDg: "18.00" });
 const celda = (r: ReturnType<typeof aplicarEdicion>, columna: ColumnaCompra) => {

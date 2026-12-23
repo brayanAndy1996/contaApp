@@ -1,7 +1,7 @@
 // Contratos públicos de prevalidacion/ (plan 012, Contratos). Montos siempre Money/MontosComprobante
 // de 010; el resultado de prevalidar sale congelado.
 import type { Destino, MontosComprobante } from "../comprobante/index";
-import type { Money } from "../dinero/index";
+import type { Moneda, Money } from "../dinero/index";
 import type { CabeceraTxt } from "../formatos/tipos";
 import type { ColumnaVenta } from "../ventas/columnas";
 import type { RegistroFormatos } from "../formatos/registro";
@@ -42,6 +42,8 @@ export interface FilaReemplazo {
   /** AAAA-MM-DD. */
   readonly fechaEmision: string;
   readonly montos: MontosComprobante;
+  /** Spec 072 (R-1): moneda del documento. */
+  readonly moneda?: Moneda;
   /** Obligatorio si la fila es USD; `null` si es PEN. */
   readonly tipoCambio: string | null;
   /** Solo en filas PEN que vienen de un comprobante en USD. */

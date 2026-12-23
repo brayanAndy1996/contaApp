@@ -83,6 +83,7 @@ describe("CA-9 · las rutas de R-4 coinciden con el oráculo", () => {
           numero: "1",
           fecha: emision,
           moneda: "PEN",
+          tipoCambio: null, origen: "sire", monedaMontos: null,
           clasificada: false,
           montos: { ...CERO, ...columnas, total },
           ...datos,
@@ -101,7 +102,7 @@ describe("CA-9 · las rutas de R-4 coinciden con el oráculo", () => {
           tipo,
           emision,
           ...(modificado === undefined ? {} : { modificado }),
-        }).cuadre.celdas.find((c) => c.columna === "igvDg")!;
+        }, { moneda: "PEN", tipoCambio: null }).cuadre.celdas.find((c) => c.columna === "igvDg")!;
 
         expect({
           reglas: reglas.length === 0,

@@ -10,6 +10,7 @@ export {
   MovimientoInvalidoError,
 } from "./errores";
 export type { Moneda } from "./moneda";
+export type { DocumentoMoneda } from "./documento";
 export { Money } from "./money";
 export { MontoExacto } from "./monto-exacto";
 export { Factor } from "./factor";

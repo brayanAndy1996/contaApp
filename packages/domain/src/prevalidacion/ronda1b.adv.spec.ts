@@ -212,7 +212,7 @@ describe("ronda 1b · __proto__, prototipos contaminados, getters y Proxy", () =
     });
     const r = generarTxt([fila], cabecera, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL });
     expect([...lecturas.values()].every((n) => n === 1)).toBe(true);
-    expect(lecturas.size).toBe(17); // fila sin xml (8), comprobante (3), proveedor (3), cabecera (3)
+    expect(lecturas.size).toBe(18); // fila sin xml (9, con `moneda` de 072), comprobante (3), proveedor (3), cabecera (3)
     expect(lineasCrlf(r.bytes)[0]?.startsWith("202610|")).toBe(true);
     expect(r.nombreTxt).toBe("CONTAPP-PROVISIONAL-20700000002-202610-RCE.txt");
   });

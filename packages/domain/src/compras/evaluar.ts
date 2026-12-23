@@ -79,7 +79,11 @@ export interface CompraEvaluable {
   readonly fecha: string;
   /** Spec 053 (R-3): documento modificado de una nota; sin fecha o «» = desconocida. */
   readonly datosOficiales?: { readonly modificado?: { readonly fecha?: string } };
+  /** La del documento (072, R-1). */
   readonly moneda: "PEN" | "USD";
+  readonly tipoCambio?: string | null;
+  readonly origen?: "sire" | "agregada";
+  readonly monedaMontos?: "PEN" | null;
   readonly clasificada: boolean;
   /** Las 10 columnas y el total como cadenas decimales. */
   readonly montos: Readonly<Record<ColumnaCompra | "total", string>>;

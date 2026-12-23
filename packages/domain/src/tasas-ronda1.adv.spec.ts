@@ -43,6 +43,7 @@ function compraDe({ tipo = "01", emision, modificado, bi, igv, moneda = "PEN", d
     numero: "1",
     fecha: emision,
     moneda,
+    tipoCambio: null, origen: "sire", monedaMontos: null,
     clasificada: false,
     montos: { ...CERO, [destino[0]]: bi, [destino[1]]: igv, total: dec(cent(bi) + cent(igv)) },
     ...(modificado === undefined ? {} : { datosOficiales: { modificado: { fecha: modificado } } }),
@@ -104,7 +105,7 @@ function rutas(c: Caso) {
       tipo,
       emision,
       ...(modificado === undefined ? {} : { modificado }),
-    }).cuadre.celdas.find((x) => x.columna === destino[1])!.cuadra,
+    }, { moneda, tipoCambio: null }).cuadre.celdas.find((x) => x.columna === destino[1])!.cuadra,
   };
 }
 const todas = (v: boolean) => ({ reglas: v, compras: v, ventas: v, edicion: v });

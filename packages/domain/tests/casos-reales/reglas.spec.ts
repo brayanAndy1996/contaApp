@@ -53,6 +53,7 @@ function fila(montos: MontosComprobante, resumen?: ResumenXml): FilaEvaluable {
     comprobante: COMPROBANTE,
     fechaEmision: "2026-10-05",
     montos,
+    documento: { moneda: montos.moneda, tipoCambio: null },
     ...(resumen ? { xml: resumen } : {}),
   };
 }

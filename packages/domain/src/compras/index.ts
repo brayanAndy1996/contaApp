@@ -1,5 +1,7 @@
 // API pública de compras/ (plan 014, Contratos: Dominio). Puro, sin IO; los montos son Money.
 export { claveComprobante } from "./clave";
+export { altaEnSoles, monedaDeMontos, montosPorConfirmar } from "./moneda-montos";
+export type { MontosGuardados } from "./moneda-montos";
 export { aplicarEdicion } from "./edicion";
 export type { CambiosMontos, CeldaCuadre, CuadreEdicion, ResultadoEdicion } from "./edicion";
 export { resumirCompras } from "./resumen";

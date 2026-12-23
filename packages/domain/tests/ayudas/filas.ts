@@ -37,12 +37,14 @@ export function fila(
   over: Partial<FilaEvaluable> & { moneda?: Moneda } = {},
 ): FilaEvaluable {
   const { moneda = "PEN", ...resto } = over;
+  const montosFila = resto.montos ?? montosDe(moneda, columnas);
   return {
     id: "f1",
     proveedor: { ...PROV },
     comprobante: { ...COMP },
     fechaEmision: "2026-10-05",
-    montos: montosDe(moneda, columnas),
+    montos: montosFila,
+    documento: { moneda: montosFila.moneda, tipoCambio: null },
     ...resto,
   };
 }

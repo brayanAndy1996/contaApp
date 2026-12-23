@@ -23,7 +23,7 @@ const MINUSCULA_ASCII = /[a-z]/g;
 const LARGO_MAX = 64;
 
 // 053: R-HIS recibe FilaEvaluable, pero no mira tasas: acepta las fechas y no las lee.
-const CLAVES_FILA = ["id", "proveedor", "comprobante", "montos", "origenUsd", "xml", "fechaEmision", "fechaModificado"];
+const CLAVES_FILA = ["id", "proveedor", "comprobante", "montos", "origenUsd", "xml", "fechaEmision", "fechaModificado", "documento"];
 const REQUERIDAS_FILA = ["id", "proveedor", "montos"];
 const CLAVES_REGLA = ["id", "proveedor", "destino"];
 const CLAVES_DOC = ["tipo", "numero"];

@@ -20,6 +20,9 @@ export interface CompraParaReemplazo {
   readonly excluida: boolean;
   /** Los montos de esa versión. */
   readonly montos: MontosComprobante;
+  /** Spec 072: moneda del documento y marca de los montos. */
+  readonly moneda?: "PEN" | "USD";
+  readonly monedaMontos?: "PEN" | null;
   /** Datos del formato oficial de esa versión (043): CAR, vencimiento, DAM y documento modificado. */
   readonly datosOficiales?: DatosOficiales;
 }

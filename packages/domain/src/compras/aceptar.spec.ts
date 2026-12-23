@@ -14,6 +14,7 @@ const compra = (montos: Partial<typeof CERO>, o: Partial<CompraEvaluable> = {}):
   numero: "1040",
   fecha: "2026-10-05",
   moneda: "PEN",
+  tipoCambio: null, origen: "sire", monedaMontos: null,
   clasificada: false,
   montos: { ...CERO, ...montos },
   ...o,

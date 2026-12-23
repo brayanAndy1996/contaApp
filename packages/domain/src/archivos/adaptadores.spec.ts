@@ -43,8 +43,10 @@ describe("compraLeidaAFila · mapeo", () => {
   });
 
   it("una compra USD lleva su tipo de cambio; en PEN va null aunque llegue un texto", () => {
+    // 072 (R-1): la fila del SIRE con TC trae los montos en soles; la moneda es la del documento.
     const usd = compraLeidaAFila(compraLeida({ moneda: "USD", tipoCambio: "3.300" })).fila;
-    expect(usd.montos.moneda).toBe("USD");
+    expect(usd.montos.moneda).toBe("PEN");
+    expect(usd.moneda).toBe("USD");
     expect(usd.tipoCambio).toBe("3.300");
     expect(compraLeidaAFila(compraLeida({ moneda: "PEN", tipoCambio: "3.300" })).fila.tipoCambio).toBeNull();
   });

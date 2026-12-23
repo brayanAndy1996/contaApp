@@ -6,7 +6,10 @@ import {
   type TasaIgv,
   igvCuadra,
 } from "./igv";
+import type { DocumentoMoneda } from "./documento";
+import type { Moneda } from "./moneda";
 import type { Money } from "./money";
+import type { Tolerancia } from "./tolerancia";
 
 export interface VigenciaTasa {
   readonly tasa: TasaIgv;
@@ -98,4 +101,10 @@ export function igvAceptable(
   if (igv.esCero()) return true;
   if (bi.esCero() || bi.esNegativo() !== igv.esNegativo()) return false;
   return igvCuadraConAlguna(bi, igv, tasas);
+}
+
+/** Stub 072 (T1); lo implementa T2. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function toleranciaIgv(_montos: Moneda, _d: DocumentoMoneda): Tolerancia {
+  throw new Error("072 T2: toleranciaIgv sin implementar");
 }

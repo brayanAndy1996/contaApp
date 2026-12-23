@@ -89,7 +89,7 @@ const CEROS_IZQUIERDA = /^0+/;
 /** Cota previa a cualquier transformación de los strings de identidad recibidos. */
 const LARGO_MAX_TEXTO_ID = 64;
 
-const CLAVES_FILA = ["id", "proveedor", "comprobante", "montos", "origenUsd", "xml", "fechaEmision", "fechaModificado"];
+const CLAVES_FILA = ["id", "proveedor", "comprobante", "montos", "origenUsd", "xml", "fechaEmision", "fechaModificado", "documento"];
 const REQUERIDAS_FILA = ["id", "proveedor", "comprobante", "fechaEmision", "montos"];
 const CLAVES_DOC = ["tipo", "numero"];
 const CLAVES_COMPROBANTE = ["tipo", "serie", "numero"];

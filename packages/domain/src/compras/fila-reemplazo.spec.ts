@@ -38,6 +38,8 @@ const compra = (over: Partial<CompraParaReemplazo> = {}, columnas: Columnas = { 
   tipoCambio: null,
   version: 1,
   excluida: false,
+  moneda: "PEN",
+  monedaMontos: null,
   montos: montosDe("PEN", columnas),
   ...over,
 });
@@ -88,8 +90,9 @@ describe("aFilaReemplazo: campos", () => {
     expect(aFilaReemplazo(compra({ tipoCambio: "3.300" })).tipoCambio).toBeNull();
   });
 
-  it("USD: pasa en USD con su tipo de cambio, sin origenUsd", () => {
-    const f = aFilaReemplazo(compra({ tipoCambio: "3.300", montos: montosDe("USD", { biDg: "0.15", igvDg: "0.03" }) }));
+  it("USD: pasa con su tipo de cambio, sin origenUsd; los montos, como se le den (072: la moneda es la del documento)", () => {
+    const f = aFilaReemplazo(compra({ moneda: "USD", tipoCambio: "3.300", montos: montosDe("USD", { biDg: "0.15", igvDg: "0.03" }) }));
+    expect(f.moneda).toBe("USD");
     expect(f.montos.moneda).toBe("USD");
     expect(f.tipoCambio).toBe("3.300");
     expect(f.origenUsd).toBeNull();
@@ -120,6 +123,8 @@ describe("integración con 012 (CA-14): fixture 009 sin corregir y corregido", (
     tipoCambio: f.tipoCambio,
     version: 1,
     excluida: false,
+    moneda: f.moneda ?? "PEN",
+    monedaMontos: f.montos.moneda === "PEN" ? "PEN" : null,
     montos: f.montos,
     ...over,
   });
@@ -141,7 +146,8 @@ describe("integración con 012 (CA-14): fixture 009 sin corregir y corregido", (
   });
 
   it("las filas PEN llevan tipoCambio null y la USD (F001-4062) lleva 3.300", () => {
-    expect(original.filter((f) => f.montos.moneda === "PEN").every((f) => f.tipoCambio === null)).toBe(true);
+    // 072: se filtra por la moneda del documento, no por la de los montos (la USD del SIRE los trae en soles).
+    expect(original.filter((f) => f.moneda === "PEN").every((f) => f.tipoCambio === null)).toBe(true);
     expect(original.find((f) => f.id === "F001-4062")?.tipoCambio).toBe("3.300");
   });
 

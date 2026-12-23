@@ -66,6 +66,7 @@ function fila(
     comprobante: { ...COMP },
     fechaEmision: "2026-10-05",
     montos,
+    documento: { moneda: montos.moneda, tipoCambio: null },
     ...over,
   };
 }

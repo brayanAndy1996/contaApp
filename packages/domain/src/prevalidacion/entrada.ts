@@ -108,6 +108,7 @@ const CLAVES_FILA = [
   "origenUsd",
   "xml",
   "datosOficiales",
+  "moneda",
 ];
 const REQUERIDAS_FILA = ["id", "estado", "comprobante", "proveedor", "fechaEmision", "montos", "tipoCambio", "origenUsd"];
 const CLAVES_COMPROBANTE = ["tipo", "serie", "numero"];

@@ -4,7 +4,7 @@ import { COLUMNAS_COMPRA, MontosComprobante } from "../comprobante/index";
 import type { ColumnaCompra } from "../comprobante/index";
 import { esColumnaCompra } from "../comprobante/columnas";
 import { MontoInvalidoError, Money, tasasIgvDe } from "../dinero/index";
-import type { FechasTasa } from "../dinero/index";
+import type { DocumentoMoneda, FechasTasa } from "../dinero/index";
 import { igvAceptable } from "../dinero/tasas-igv";
 import { igvNoCuadra } from "../prevalidacion/explicaciones";
 import { PARES_DESTINO } from "../reglas/entrada";
@@ -42,6 +42,8 @@ export function aplicarEdicion(
   montos: MontosComprobante,
   cambios: CambiosMontos,
   fechas: FechasTasa,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- stub 072: lo usa T2
+  _documento?: DocumentoMoneda,
 ): ResultadoEdicion {
   if (typeof cambios !== "object" || cambios === null || Array.isArray(cambios)) throw new MontoInvalidoError();
   for (const clave of Object.keys(cambios)) {
