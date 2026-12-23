@@ -15,7 +15,7 @@ window.CONTAPP_DATA.tour = [
     id: "motor-reglas",
     target: "motor-reglas",
     titulo: "El motor de reglas",
-    texto: "Aquí se revisa cada comprobante. Caso real: base 21.48 con IGV 1.61. No cuadra ni con 18 % ni con 10 %, así que es una factura mixta: 8.97 gravado y 12.51 no gravado. El motor lo marca y tú decides.",
+    texto: "Aquí se revisa cada comprobante. Caso real: base 21.48 con IGV 1.61. No cuadra ni con 18 % ni con 10.5 %, así que es una factura mixta: 8.97 gravado y 12.51 no gravado. El motor lo marca y tú decides.",
     vista: "contador",
     abrirPanel: true
   },

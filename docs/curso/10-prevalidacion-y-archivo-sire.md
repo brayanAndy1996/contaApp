@@ -43,13 +43,13 @@ El comentario de cabecera del archivo (`prevalidar.ts:1-9`) resume el orden de l
 |---|---|
 | Un campo que rompe el formato: obligatorio vacío, demasiado largo, RUC inválido, `\|`, salto de línea, carácter de control o fuera de la codificación | R-ISC: base gravada con IGV 0.00 (San Juan) |
 | Total ≠ Σ componentes (tolerancia **0.00**) | R-NEW: proveedor nuevo |
-| IGV que no es 18 % ni 10 % de la base (±0.01) | R-GP: posible gasto personal (la «zapatilla») |
+| IGV que no corresponde a ninguna tasa vigente de la base (±0.01) | R-GP: posible gasto personal (la «zapatilla») |
 | Fila USD sin tipo de cambio o con la conversión descuadrada | Ventas: salto de correlatividad («Falta B001-291») |
 | El mismo comprobante dos veces | `RAZON_SOCIAL_RECORTADA` (012b, sección 6) |
 
 No existe un «generar de todos modos» (decisión D16 de 012): la fila se **corrige** o se **excluye**. Tampoco se arregla nada en silencio: un texto con un `|` no se limpia, se reporta (D13).
 
-Cada error lleva `filaId`, código, campo y una explicación con cifras, por ejemplo **«1.61 no es 18 % ni 10 % de 21.48»** (la compra mixta del fixture, CA-1). La pantalla usa el `filaId` para llevarte a esa fila.
+Cada error lleva `filaId`, código, campo y una explicación con cifras, por ejemplo **«1.61 no es 18 % ni 10.5 % de 21.48»** (la compra mixta del fixture, CA-1). La pantalla usa el `filaId` para llevarte a esa fila.
 
 > **Una sola verdad aritmética (D1).** La prevalidación no tiene su propia forma de sumar: reutiliza `verificarCuadre`, `igvCuadra`, `convertirAPen` y `redondearSunat` del módulo 08. Si el cuadre cambia algún día, cambia en un solo sitio.
 
@@ -288,7 +288,7 @@ FROM archivo_generado ORDER BY generado_en DESC LIMIT 5;
 
 <details><summary>Soluciones</summary>
 
-1. Porque puede ser correcto (un ISC no registrado que el XML aclara) y el contador decide. Solo bloquea lo que haría fallar el archivo en SUNAT: estructura, cuadre, IGV que no es 18 % ni 10 %, USD mal convertido y duplicados (D11 y D18 de 012).
+1. Porque puede ser correcto (un ISC no registrado que el XML aclara) y el contador decide. Solo bloquea lo que haría fallar el archivo en SUNAT: estructura, cuadre, IGV que no corresponde a ninguna tasa vigente, USD mal convertido y duplicados (D11 y D18 de 012).
 2. Lanza `ArchivoNoPrevalidadoError` y no devuelve bytes: `generarTxt` prevalida por dentro (D4, CA-7).
 3. `409 resumen_cambiado`: la huella del previo ya no coincide con la de los datos. La pantalla vuelve a mostrar el previo (P-2).
 4. Para que ninguna edición se cuele entre la lectura y la generación: con el periodo en `generado` y la fila bloqueada `FOR UPDATE`, las ediciones esperan o reciben `409 periodo_generado`, y el archivo nunca mezcla datos (D4, CA-7).

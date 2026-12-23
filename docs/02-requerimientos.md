@@ -117,7 +117,7 @@ Fecha: 2026-10-24 · Base: [01-definiciones-base.md](01-definiciones-base.md), c
 |---|---|---|---|
 | RF-080 | Al cargar una propuesta, el sistema evalúa todas las reglas y marca cada fila con las reglas disparadas y la corrección sugerida, **sin aplicarla** hasta que el usuario acepte (individual o masivamente). | M | R1 |
 | RF-081 | **R-ISC**: detectar base gravada > 0 con IGV = 0, o proveedor marcado como emisor de ISC, y sugerir mover el monto a ISC. | M | R1 |
-| RF-082 | **R-MIX**: detectar IGV que no cuadra con 18 % ni 10 % de la base (con tolerancia de ±0.01 por línea) y sugerir `gravado ≈ IGV / tasa` como rango (el IGV viene redondeado) y `no gravado = base − gravado`; el monto exacto se toma del XML o lo confirma el contador. | M | R1 |
+| RF-082 | **R-MIX**: detectar IGV que no cuadra con ninguna tasa vigente de la base (con tolerancia de ±0.01 por línea) y sugerir `gravado ≈ IGV / 18 %` como rango (el IGV viene redondeado) y `no gravado = base − gravado`; el monto exacto se toma del XML o lo confirma el contador. | M | R1 |
 | RF-083 | **R-RED**: detectar que la suma de componentes ≠ total o que hay diferencias por tipo de cambio, y sugerir el redondeo correcto. | M | R1 |
 | RF-084 | **R-ICB**: detectar ICBPER en columna incorrecta (requiere XML). | S | R2 |
 | RF-085 | **R-NEW**: proveedor nuevo → pedir clasificación. | M | R1 |
@@ -477,7 +477,7 @@ Como **contador**, quiero que el sistema detecte compras con ISC enviadas como g
 
 **HU-24 · Separar facturas mixtas** — M · R1 · 5 pts · RF-082
 Como **contador**, quiero que el sistema separe la parte gravada de la no gravada cuando el IGV no cuadra, para que SUNAT no rechace el archivo.
-- Dada base 21.48 e IGV 1.61 sin XML, entonces se sugiere gravado ≈ 8.94 (rango 8.92–8.97 por redondeo del IGV) y se pide confirmación, con la explicación "1.61 no es 18 % ni 10 % de 21.48".
+- Dada base 21.48 e IGV 1.61 sin XML, entonces se sugiere gravado ≈ 8.94 (rango 8.92–8.97 por redondeo del IGV) y se pide confirmación, con la explicación "1.61 no es 18 % ni 10.5 % de 21.48".
 - Con XML disponible, entonces se sugiere exactamente gravado 8.97 y no gravado 12.51.
 - Si existe XML, la sugerencia se confirma o ajusta con sus montos por línea.
 

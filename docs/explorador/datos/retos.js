@@ -8,7 +8,7 @@ window.CONTAPP_DATA.retos = Object.assign(window.CONTAPP_DATA.retos || {}, {
     tipo: "numero",
     estacion: "motor-reglas",
     titulo: "¿Cuánto es la parte gravada?",
-    enunciado: "Esta compra llegó en la propuesta con una base de **21.48** y un IGV de **1.61**. El IGV no cuadra con 18 % (3.87) ni con 10 % (2.15). Aplica la regla R-MIX: ¿cuál es la base **gravada**?",
+    enunciado: "Esta compra llegó en la propuesta con una base de **21.48** y un IGV de **1.61**. El IGV no cuadra con 18 % (3.87) ni con 10.5 % (2.26). Aplica la regla R-MIX: ¿cuál es la base **gravada**?",
     datos: [
       ["Base imponible (propuesta)", "21.48"],
       ["IGV (propuesta)", "1.61"],

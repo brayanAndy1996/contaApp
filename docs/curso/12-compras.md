@@ -171,7 +171,7 @@ Editar y `calcular` usan la **misma** función pura, así que nunca pueden dar r
 ```
 
 - El total **no se edita**: siempre es Σ de las 10 columnas (D2 de 010).
-- Un IGV que no cuadra **se guarda y se señala** con su explicación («17.00 no es 18 % ni 10 % de 100.00»). Quien bloquea la generación es la prevalidación de 012, no la edición (HU-16).
+- Un IGV que no cuadra **se guarda y se señala** con su explicación («17.00 no es 18 % ni 10.5 % de 100.00»). Quien bloquea la generación es la prevalidación de 012, no la edición (HU-16).
 - Más de 2 decimales o fuera de rango: 400. Se admiten negativos (notas de crédito).
 
 ### Sugerencias de 011, una por una o en bloque
@@ -409,7 +409,7 @@ console.log(d.puedeEscribir("revisado", ["sire.aprobar_generar"]));
 console.log(d.puedeEscribir("generado", ["sire.aprobar_generar"]));
 console.log(d.claveComprobante({ tipo: "01", serie: "f001", numero: "0001040" }, { tipo: "6", numero: "20100070970" }));'
 # total: 117.00 cuadra: false
-# 17.00 no es 18 % ni 10 % de 100.00
+# 17.00 no es 18 % ni 10.5 % de 100.00
 # { ok: false, codigo: 'periodo_revisado' }
 # { ok: true }
 # { ok: false, codigo: 'periodo_generado' }

@@ -144,12 +144,12 @@ Ojo: aun en local se usan **claves SOL reales** de clientes reales. Se aplican l
 4. **DGNG (columna 2, prorrata)** solo para casos puntuales: alquiler/luz de un local secundario, o mercadería que se usa para ventas gravadas y exoneradas a la vez. Clasificar mixtos en DGNG por defecto puede hacer pagar de más al cliente.
 5. **La clasificación es criterio del contador** → el primer mes lo hace él; el sistema aprende por **cliente + proveedor** (y luego por grupo de proveedor) y propone desde el mes siguiente. Siempre editable.
 6. **SUNAT da plazo hasta febrero del próximo año** para corregir lo mal clasificado → los **ajustes posteriores** deben poder mover datos de periodos pasados, no solo los nuevos.
-7. **Regla de consistencia ISC/IGV**: si una compra tiene base gravada > 0 pero IGV = 0, o el IGV no corresponde a 18 % ni 10 %, se marca como sospechosa. Caso típico: cerveza con ISC enviada a DG con IGV 0 → mover el monto a ISC.
+7. **Regla de consistencia ISC/IGV**: si una compra tiene base gravada > 0 pero IGV = 0, o el IGV no corresponde a ninguna tasa vigente en su fecha de emisión, se marca como sospechosa. Caso típico: cerveza con ISC enviada a DG con IGV 0 → mover el monto a ISC.
 8. **Origen del XML según serie**: los comprobantes con serie que empieza con **F** los emite el proveedor con su propio sistema; para verlos se usa otra consulta de SOL distinta a la de los emitidos desde el portal SUNAT. El módulo de "ver detalle" debe soportar ambas rutas.
 
 9. **Proveedores con error conocido**: Cervecería San Juan *siempre* llega con el ISC en DG. → Catálogo global de proveedores con "error típico", aplicado a todos los tenants.
-10. **Desdoblamiento de mixtos por incongruencia IGV/base** (caso real): base 21.48 con IGV 1.61. Al 18 % debería ser 3.87, al 10 % 2.15, así que no cuadra con ninguna tasa. La factura era mixta. Estimado sin XML: gravado ≈ 1.61 / 0.18 = **8.94**; como el IGV viene redondeado, cualquier gravado entre **8.92 y 8.97** produce 1.61. El XML da el valor exacto: gravado **8.97** y no gravado 21.48 − 8.97 = **12.51**.
-    - **Regla**: si `IGV ≠ base × tasa` (18 % o 10 %, con tolerancia), estimar `gravado ≈ IGV / tasa` como **rango** (por el redondeo del IGV) y `no_gravado = base − gravado`; el monto final se toma del XML (o lo confirma el contador si no hay XML).
+10. **Desdoblamiento de mixtos por incongruencia IGV/base** (caso real): base 21.48 con IGV 1.61. Al 18 % debería ser 3.87 y al 10.5 % (la tasa especial de 2026) 2.26, así que no cuadra con ninguna tasa vigente. La factura era mixta. Estimado sin XML: gravado ≈ 1.61 / 0.18 = **8.94**; como el IGV viene redondeado, cualquier gravado entre **8.92 y 8.97** produce 1.61. El XML da el valor exacto: gravado **8.97** y no gravado 21.48 − 8.97 = **12.51**.
+    - **Regla**: si `IGV` no es `base × tasa` con ninguna tasa vigente en su fecha de emisión (tolerancia ±0.01), estimar `gravado ≈ IGV / 18 %` como **rango** (por el redondeo del IGV) y `no_gravado = base − gravado`; el monto final se toma del XML (o lo confirma el contador si no hay XML).
     - Si no se corrige, el ajuste posterior sale "procesado con errores" porque el IGV no cuadra.
 11. **Error de redondeo (facturas en dólares)**: la suma de las partes no daba el total y SUNAT devolvía "procesado con errores", así que el ticket no se aceptaba.
     - **Regla**: antes de generar el TXT, recalcular cada fila con las mismas reglas de validación de SUNAT (redondeo a 2 decimales, tipo de cambio). Avisar la diferencia y proponer el monto corregido.
@@ -167,7 +167,7 @@ Cada fila de compras y ventas tiene una **lupa**. Al presionarla se abre un moda
 **Contenido del modal**
 1. **Cabecera**: emisor (RUC, razón social, si es proveedor nuevo), tipo y serie-número, fecha de emisión, moneda y tipo de cambio, origen (portal SUNAT "E…" / sistema propio "F…").
 2. **Ítems** (desde el XML, en lenguaje humano): descripción, cantidad, unidad, precio unitario, valor de venta, tipo de afectación (gravado / exonerado / inafecto) e IGV, ISC e ICBPER por línea.
-3. **Comparación SIRE vs XML**, lado a lado por columna (BI DG/DGNG/DNG, IGV, no gravado, ISC, ICBPER, otros, total). Las diferencias se **resaltan** y se muestra la regla que las detectó (R-ISC, R-MIX…) con su explicación ("IGV 1.61 no cuadra con 18 % ni 10 % de 21.48").
+3. **Comparación SIRE vs XML**, lado a lado por columna (BI DG/DGNG/DNG, IGV, no gravado, ISC, ICBPER, otros, total). Las diferencias se **resaltan** y se muestra la regla que las detectó (R-ISC, R-MIX…) con su explicación ("1.61 no es 18 % ni 10.5 % de 21.48").
 4. **Sugerencia del sistema**: la fila corregida propuesta.
 5. **Historial**: cómo se clasificó este proveedor para este cliente en meses anteriores.
 
@@ -188,7 +188,7 @@ Cada decisión tomada en el modal queda en la auditoría (usuario, fecha, valor 
 | Código | Detecta | Acción sugerida | Requiere XML |
 |---|---|---|---|
 | R-ISC | IGV = 0 con base gravada > 0, o proveedor marcado como emisor de ISC | Mover el monto a ISC | Confirmación |
-| R-MIX | IGV que no cuadra con 18 % ni con 10 % | Separar gravado y no gravado | Confirmación |
+| R-MIX | IGV que no cuadra con ninguna tasa vigente | Separar gravado y no gravado | Confirmación |
 | R-RED | Suma de componentes ≠ total, o diferencia por tipo de cambio | Ajustar el redondeo | No |
 | R-ICB | ICBPER en una columna incorrecta | Mover a ICBPER | Sí |
 | R-NUM | Salto en la numeración de ventas | Alertar comprobante faltante | No |

@@ -26,7 +26,7 @@ Para probar, el proyecto trae un **contribuyente de prueba** (RUC `20700000002`,
 ContApp ayuda a un estudio contable a **revisar y corregir los registros de compras y ventas del SIRE de todos sus clientes antes de presentarlos**, sin hacerlo fila por fila en Excel:
 
 1. **Descarga la propuesta** de SUNAT (compras RCE y ventas RVIE) de cada cliente.
-2. **Detecta errores** con reglas de contador: IGV que no es 18 % ni 10 %, ISC registrado como base gravada, compras mixtas, redondeos, proveedores nuevos y posibles gastos personales.
+2. **Detecta errores** con reglas de contador: IGV que no corresponde a ninguna tasa vigente, ISC registrado como base gravada, compras mixtas, redondeos, proveedores nuevos y posibles gastos personales.
 3. **Sugiere la corrección** y te deja aplicarla con un clic, o editar a mano en una grilla tipo Excel con el cuadre en vivo. Si se lo pides, **recuerda cómo clasificaste a cada proveedor** y clasifica solas sus compras de los meses siguientes. Con un cliente nuevo, **importa su historial** del SIRE y te propone una regla por proveedor; con un cliente de la selva que vende exonerado, sugiere DNG desde el primer mes.
 4. **Compara con el XML** del comprobante (la «lupa», en compras y en ventas) para confirmar qué dice la factura real.
 5. **Revisa la correlatividad** de las ventas (boletas o facturas que faltan) y **cruza las ventas con lo emitido en SOL** para encontrar lo que el SIRE no trajo.

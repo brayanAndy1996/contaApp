@@ -59,10 +59,10 @@ El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
 ### Momento 3: revisar y corregir
 
 8. Lee las alertas de la grilla:
-   - F001-2056: «R-MIX: 1.61 no es 18 % ni 10 % de 21.48; el XML indica gravado 8.97».
+   - F001-2056: «R-MIX: 1.61 no es 18 % ni 10.5 % de 21.48; el XML indica gravado 8.97».
    - F001-5070: el chip «Posible gasto no deducible · N puntos» en la columna «Comprobante», junto a la insignia de alerta «R-GP» (spec 027; ver [módulo 16](16-gastos-no-deducibles.md)).
    - Todas: «R-NEW: Proveedor nuevo: elige la clasificación» (es el primer periodo del cliente).
-9. Abre «Generar archivo» **antes** de corregir: en «Errores» está F001-2056 con `IGV` y «1.61 no es 18 % ni 10 % de 21.48», con «Ubicar en la grilla». El botón «Generar» está deshabilitado. Esto es la prevalidación: el sistema no te deja generar un archivo que SUNAT procesaría con errores.
+9. Abre «Generar archivo» **antes** de corregir: en «Errores» está F001-2056 con `IGV` y «1.61 no es 18 % ni 10.5 % de 21.48», con «Ubicar en la grilla». El botón «Generar» está deshabilitado. Esto es la prevalidación: el sistema no te deja generar un archivo que SUNAT procesaría con errores.
 10. En F001-2056: «Acciones» → «Aceptar sugerencias» → «Aceptar» en «R-MIX · Compra mixta». Sale «Sugerencia aceptada.» y la fila queda con 8.97 de base, 1.61 de IGV y 12.51 de no gravado.
 11. Vista «Sin IGV», F001-1040 (San Juan): «R-ISC: Base gravada con IGV 0: el XML indica ISC». «Acciones» → «Aceptar sugerencias» → «Aceptar». La base pasa a 0.00 y el ISC a 770.00.
 12. Mira el resumen: Base DG vigente 259.47, No gravado +12.51, ISC +770.00 y el **Total sigue en 1,090.19 «(sin cambio)»**. Corregiste dónde va cada monto, no cuánto suman.
