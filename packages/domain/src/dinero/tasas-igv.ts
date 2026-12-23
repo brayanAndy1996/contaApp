@@ -1,6 +1,11 @@
-// Spec 053 · Tasas de IGV con vigencia. STUB de la tarea T1 (pruebas en rojo): la tabla y las dos
-// funciones se implementan en T2 (contratos en docs/specs/053-tasas-igv/plan.md).
-import type { TasaIgv } from "./igv";
+import {
+  TASA_IGV_10,
+  TASA_IGV_10_5,
+  TASA_IGV_15,
+  TASA_IGV_18,
+  type TasaIgv,
+  igvCuadra,
+} from "./igv";
 import type { Money } from "./money";
 
 export interface VigenciaTasa {
@@ -11,27 +16,66 @@ export interface VigenciaTasa {
   readonly hasta: string | null;
 }
 
+/** Fechas AAAA-MM-DD del comprobante; `modificado` es la del documento que modifica una nota. */
 export interface FechasTasa {
   readonly tipo: string;
   readonly emision: string;
   readonly modificado?: string;
 }
 
-export const TABLA_TASAS_IGV: readonly VigenciaTasa[] = [];
+const vigencia = (
+  tasa: TasaIgv,
+  texto: string,
+  desde: string | null,
+  hasta: string | null,
+): VigenciaTasa => Object.freeze({ tasa, texto, desde, hasta });
 
+/**
+ * Spec 053 R-1: la general primero y las especiales MYPE por fecha. Desde 2028 no hay tasa
+ * especial publicada (P-4); el inicio del 10 % es el de la Ley 31556 (P-2).
+ */
+export const TABLA_TASAS_IGV: readonly VigenciaTasa[] = Object.freeze([
+  vigencia(TASA_IGV_18, "18 %", null, null),
+  vigencia(TASA_IGV_10, "10 %", "2022-09-01", "2025-12-31"),
+  vigencia(TASA_IGV_10_5, "10.5 %", "2026-01-01", "2026-12-31"),
+  vigencia(TASA_IGV_15, "15 %", "2027-01-01", "2027-12-31"),
+]);
+
+const TIPOS_NOTA: ReadonlySet<string> = new Set(["07", "08", "87", "88"]);
+
+// Las fechas AAAA-MM-DD se ordenan como texto.
+const iniciada = (v: VigenciaTasa, fecha: string): boolean =>
+  v.desde === null || v.desde <= fecha;
+const vigenteEn = (v: VigenciaTasa, fecha: string): boolean =>
+  iniciada(v, fecha) && (v.hasta === null || fecha <= v.hasta);
+
+/**
+ * R-2/R-3: tasas válidas para un comprobante según su fecha de emisión (nunca el periodo), en el
+ * orden de la tabla y sin repetir. En una nota valen también las del documento modificado; si no
+ * se conoce su fecha, todas las iniciadas hasta la fecha de la nota (P-3).
+ */
 export function tasasIgvDe(
-  _fechas: FechasTasa,
-  _tabla: readonly VigenciaTasa[] = TABLA_TASAS_IGV,
+  { tipo, emision, modificado }: FechasTasa,
+  tabla: readonly VigenciaTasa[] = TABLA_TASAS_IGV,
 ): readonly VigenciaTasa[] {
-  throw new Error(`053 T2: tasasIgvDe sin implementar (${_tabla.length})`);
+  const vale = (v: VigenciaTasa): boolean => {
+    if (!TIPOS_NOTA.has(tipo)) return vigenteEn(v, emision);
+    if (modificado === undefined) return iniciada(v, emision);
+    return vigenteEn(v, emision) || vigenteEn(v, modificado);
+  };
+  // Una misma tasa puede ocupar dos filas de la tabla (vigencias separadas).
+  const porTexto = new Map<string, VigenciaTasa>();
+  for (const v of tabla) {
+    if (vale(v) && !porTexto.has(v.texto)) porTexto.set(v.texto, v);
+  }
+  return [...porTexto.values()];
 }
 
+/** R-4: única decisión de si un IGV cuadra con su base, a ±0.01 de alguna de las tasas. */
 export function igvCuadraConAlguna(
-  _bi: Money,
-  _igv: Money,
-  _tasas: readonly VigenciaTasa[],
+  bi: Money,
+  igv: Money,
+  tasas: readonly VigenciaTasa[],
 ): boolean {
-  throw new Error(
-    `053 T2: igvCuadraConAlguna sin implementar (${[_bi, _igv, _tasas.length].join()})`,
-  );
+  return tasas.some((v) => igvCuadra(bi, igv, v.tasa));
 }

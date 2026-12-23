@@ -16,7 +16,16 @@ export { Factor } from "./factor";
 export { TipoCambio } from "./tipo-cambio";
 export { redondearSunat } from "./redondeo";
 export { Tolerancia, TOLERANCIA_CUADRE, TOLERANCIA_IGV } from "./tolerancia";
-export { TASA_IGV_10, TASA_IGV_18, igvCuadra, igvEsperado } from "./igv";
+export {
+  TASA_IGV_10,
+  TASA_IGV_10_5,
+  TASA_IGV_15,
+  TASA_IGV_18,
+  igvCuadra,
+  igvEsperado,
+} from "./igv";
 export type { TasaIgv } from "./igv";
+export { igvCuadraConAlguna, tasasIgvDe } from "./tasas-igv";
+export type { FechasTasa, VigenciaTasa } from "./tasas-igv";
 export { verificarCuadre } from "./cuadre";
 export type { Cuadrable, ResultadoCuadre } from "./cuadre";

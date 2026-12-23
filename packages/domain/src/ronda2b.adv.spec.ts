@@ -129,6 +129,8 @@ describe("T13b · ronda adversarial 2b", () => {
       "REGISTRO_PROVISIONAL",
       // 043 (T9, plan A.3): el CAR armado por la Tabla 7, que usa el generador sintético del PVSIRE (packages/sunat).
       "armarCar", "emisorCar",
+      // 053 (T2, plan Contratos): tasas de IGV con vigencia (dinero/tasas-igv).
+      "TASA_IGV_10_5", "TASA_IGV_15", "igvCuadraConAlguna", "tasasIgvDe",
     ].sort();
     expect(Object.keys(Publico).sort()).toEqual(esperados);
 
