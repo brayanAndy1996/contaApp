@@ -70,7 +70,7 @@ const mundo = (): Promise<MundoProrrata> => mundoProrrata(e, admin, backend);
 
 async function conWorker<T>(portal: PortalPdt, fn: () => Promise<T>): Promise<T> {
   const w = await arrancar007b({ prefijo, solPortal: portal } as Parameters<typeof arrancar007b>[0]);
-  portal.contarTx = () => w.dbEstado.abiertas;
+  portal.contarTx = () => w.dbEstado.envolventes;
   try {
     return await fn();
   } finally {
