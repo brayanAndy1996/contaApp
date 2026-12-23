@@ -78,3 +78,15 @@ Rutas de prueba relativas a `packages/domain/src`, salvo que se indique otra.
 
 **Pendiente o sin verificar:** H-053-3 (decisión del usuario); CI con PostgreSQL 17 y Mailpit; el inicio del 10 % (P-2, lo confirma el contador). Fuera de CA-11, `docs/curso/08-dinero-y-dominio.md:158` aún muestra un fragmento de `motor.ts` con `TASA_IGV_18` y `TASA_IGV_10`.
 
+
+## T10 · Revisión final (2026-12-23): aprobada con observaciones
+
+- **Reglas:** R-1 a R-7 y P-1 a P-4 comprobadas en el código. `igvAceptable` (`dinero/tasas-igv.ts`) es la única decisión en R-MIX, prevalidación de compras y de ventas y edición; no queda otra tasa fija en producción, salvo el rango a 18 % (R-5) y los generadores de datos.
+- **H-053-2:** corre dentro del `withTenant()` de la carga y con el periodo bloqueado (`generado` se rechaza; `revisado` se acepta, como en 014 y 016). Evalúa la versión vigente, sin versión nueva, en lotes de 200 y solo las notas que ganan esa fecha.
+- **Pruebas viejas:** cada expectativa cambiada viene de R-1, R-3 o R-6; ningún `*.adv.spec.ts` se relajó. En `reglas/ronda1a.adv` el generador cambió 10 % por 10.5 % (no lo conserva, como dice T3); el rechazo del 10 % en 2026 lo cubre CA-3.
+- **Corridas:** domain 4829 pasan (3 `todo`), tipos y lint limpios; integración de la 053 y de `reevaluar-periodo`: worker 20, backend 9.
+- **O-1 (media, al desplegar):** un R-MIX falso de 2026 aceptado antes de la 053 dejó la base partida a 18 %; esos montos cuadran en las cuatro rutas y «Volver a evaluar» no los detecta. Avisar al contador y revisar las compras de 2026 con esa sugerencia aceptada.
+- **O-2 (baja, al desplegar):** los R-MIX falsos guardados siguen a la vista, con un texto contradictorio, hasta «Volver a evaluar» cada periodo abierto (D-5). Desplegar backend y worker juntos; un previo abierto puede pedir otra revisión.
+- **O-3 (baja):** `calcular` usa el documento modificado guardado, no el que se está editando; al guardar se corrige.
+- **O-4 (baja):** fragmentos de código viejos en `docs/curso/08-dinero-y-dominio.md:158` y `docs/curso/12-compras.md:167`.
+- **Para T11:** H-053-3 pasa a riesgo aceptado (usuario, 2026-12-23), quitar P-1 a P-4 de pendientes en `ESTADO.md`, marcar los CA y llevar O-1 y O-2 al PR y a `cierre.md`.
