@@ -231,6 +231,7 @@ Una lección se repite en 021 y 022: **una prueba de tiempo sobre una BD reutili
 
 - Las pruebas de tiempo miden en **BD nueva** o tras `ANALYZE` de las tablas usadas, **fuera** del tiempo medido.
 - Salvo cuando la prueba busca justamente el caso sin estadísticas (CA-7 y 0053): ahí se mide la **primera** lectura tras la carga, porque la mediana de 3 la esconde.
+- Una **razón** entre dos tiempos también depende del reloj: la de CA-7 dio 5,29 (tope 5) en un CI cargado con el plan bueno. Desde el 2026-12-22 compara las **filas que procesa el plan** (`EXPLAIN ANALYZE`), que dan ~4 con el plan bueno y ~20 con el O(n²), haya o no carga.
 - Con mediana de ≥ 3 muestras, sin `retry` y sin comparar tiempos bajo cobertura (regla de 020 P-4, módulo 15).
 
 ## Práctica
