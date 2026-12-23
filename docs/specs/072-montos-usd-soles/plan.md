@@ -47,6 +47,8 @@ Migración `0113_moneda_montos` (dos columnas que admiten vacío, sin valor por 
 | Versiones y envíos | `avisosMoneda?: { agregadasEnDolares, impactoInexacto }` |
 | Ventas y prorrata | Avisos `usd_sin_comprobar` y `ventas_usd_sin_comprobar` |
 
+Nombres en `shared` (T3/T5): `masivaMonedaMontosSchema`, `vistaSolesSchema`, `vistaSolesRespuestaSchema` (montos con `total`); filtro `montos` sin `en_soles`; `avisosMoneda` (booleanos) en versión, envío, detalle y resumen de envío; `usd_sin_comprobar` (resumen de ventas y mes de prorrata) y `ventas_usd_sin_comprobar` (IGV estimado). `estadoMontos`, `montosUsd` y `comparable` tienen valor por defecto: en el tipo de salida son obligatorios.
+
 `ACCIONES_VERSION` suma `convertir_soles` y `confirmar_soles`. `CODIGOS_RECHAZO_MASIVA` suma `montos_ya_confirmados`. «Convertir» vale solo por confirmar; «Ya están en soles», también por revisar. Alta a mano y desde XML siguen recibiendo dólares y TC.
 
 ## Mock

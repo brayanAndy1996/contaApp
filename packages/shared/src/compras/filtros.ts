@@ -7,6 +7,10 @@ import { reglaCompraSchema, sinControles } from "./esquemas.js";
 export const VISTAS_COMPRAS = ["con_igv", "sin_igv", "excluidas"] as const;
 export type VistaCompras = (typeof VISTAS_COMPRAS)[number];
 
+/** Spec 072: filtro por el estado de los montos. `en_soles` no es un filtro. */
+export const FILTROS_MONTOS_COMPRA = ["por_confirmar", "por_revisar"] as const;
+export type FiltroMontosCompra = (typeof FILTROS_MONTOS_COMPRA)[number];
+
 export const LIMITE_MAX_LISTADO = 5000;
 export const CURSOR_MAX = 1024;
 export const BUSQUEDA_MAX = 100;
@@ -28,6 +32,8 @@ export const listarComprasSchema = z.object({
   segunHistorial: booleanoSchema.optional(),
   /** Spec 025: solo las filas con un hallazgo de esa regla (la grilla filtra por `R-STD`). */
   regla: reglaCompraSchema.optional(),
+  /** Spec 072: solo las filas con los montos por confirmar o por revisar. */
+  montos: z.enum(FILTROS_MONTOS_COMPRA).optional(),
   /** Prefijo de RUC, fragmento de razón social o serie-número. Los comodines los escapa el repositorio. */
   q: z.string().max(BUSQUEDA_MAX).refine(sinControles).optional(),
 });

@@ -120,6 +120,7 @@ export type MonedaCompra = (typeof MONEDAS_COMPRA)[number];
 
 /** Tipo de cambio como texto (hasta 4 enteros y 3 decimales). Que sea mayor que cero lo comprueba `agregarCompraSchema`. */
 export const tipoCambioSchema = z.string().regex(GRAMATICA_TIPO_CAMBIO);
+const tipoCambioPositivo = (s: string): boolean => /[1-9]/.test(s);
 
 /** Identidad de un comprobante (tipo, serie, número): gramática de la compra agregada a mano. */
 export const identidadCompraSchema = z.object({
@@ -156,11 +157,26 @@ export const agregarCompraSchema = identidadCompraSchema
     }
     if (v.tipoCambio === undefined) {
       ctx.addIssue({ code: "custom", path: ["tipoCambio"], message: "tipoCambio es obligatorio en USD" });
-    } else if (!/[1-9]/.test(v.tipoCambio)) {
+    } else if (!tipoCambioPositivo(v.tipoCambio)) {
       ctx.addIssue({ code: "custom", path: ["tipoCambio"], message: "tipoCambio debe ser mayor que cero" });
     }
   });
 export type AgregarCompra = z.infer<typeof agregarCompraSchema>;
+
+/** Spec 072: `POST …/compras/vista-soles`. Montos en dólares que se quieren ver en soles; no escribe nada. */
+export const vistaSolesSchema = z.object({
+  moneda: z.literal("USD"),
+  tipoCambio: tipoCambioSchema.refine(tipoCambioPositivo, { message: "tipoCambio debe ser mayor que cero" }),
+  montos: montosColumnasSchema,
+});
+export type VistaSoles = z.infer<typeof vistaSolesSchema>;
+
+/**
+ * Spec 072: en qué estado están los montos de una compra. `por_confirmar`: agregada con montos en dólares; `por_revisar`: fila
+ * del SIRE en dólares corregida antes de la 072.
+ */
+export const ESTADOS_MONTOS_COMPRA = ["en_soles", "por_confirmar", "por_revisar"] as const;
+export type EstadoMontosCompra = (typeof ESTADOS_MONTOS_COMPRA)[number];
 
 export const ESTADOS_PERIODO_COMPRAS = ["abierto", "revisado", "generado", "enviado"] as const;
 export type EstadoPeriodoCompras = (typeof ESTADOS_PERIODO_COMPRAS)[number];

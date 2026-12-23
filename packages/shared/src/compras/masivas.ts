@@ -38,3 +38,9 @@ export type MasivaExcluir = z.infer<typeof masivaExcluirSchema>;
 
 export const masivaRestaurarSchema = z.object({ items: itemsSchema });
 export type MasivaRestaurar = z.infer<typeof masivaRestaurarSchema>;
+
+/** Spec 072: «Convertir» (montos en dólares) o «Ya están en soles». El tipo de cambio es el de cada compra: nunca viaja. */
+export const DECISIONES_MONEDA_MONTOS = ["convertir", "ya_en_soles"] as const;
+export type DecisionMonedaMontos = (typeof DECISIONES_MONEDA_MONTOS)[number];
+export const masivaMonedaMontosSchema = z.object({ items: itemsSchema, decision: z.enum(DECISIONES_MONEDA_MONTOS) });
+export type MasivaMonedaMontos = z.infer<typeof masivaMonedaMontosSchema>;

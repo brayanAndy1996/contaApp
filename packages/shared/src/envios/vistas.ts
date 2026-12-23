@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { autorSchema } from "../autor.js";
-import { resumenArchivoSchema } from "../archivos/respuestas.js";
+import { avisosMonedaMontosSchema, resumenArchivoSchema } from "../archivos/respuestas.js";
 import { MAX_ERRORES_ENVIO, MAX_MENSAJE_ERROR_ENVIO, estadoEnvioSchema, operacionEnvioSchema } from "./esquemas.js";
 
 // Spec 032 (plan, Contratos: HTTP; R-5, R-8, D-4). DTO de respuesta del envío a SUNAT. `z.object` descarta cualquier clave desconocida:
@@ -23,6 +23,8 @@ export const resumenEnvioSchema = z.object({
   filas: entero,
   resumen: resumenArchivoSchema,
   sha256Abreviado: z.string().regex(/^[0-9a-f]{8,16}$/),
+  /** Spec 072: avisos de moneda del archivo que se va a enviar. */
+  avisosMoneda: avisosMonedaMontosSchema.optional(),
 });
 export type ResumenEnvioDto = z.infer<typeof resumenEnvioSchema>;
 
@@ -60,6 +62,7 @@ export const envioVistaSchema = z.object({
   actualizadoEn: fechaIso,
   proximaConsulta: fechaIso.nullable(),
   sinCoincidenciaEn: fechaIso.nullable(),
+  avisosMoneda: avisosMonedaMontosSchema.optional(),
 });
 export type EnvioVistaDto = z.infer<typeof envioVistaSchema>;
 

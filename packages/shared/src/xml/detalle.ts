@@ -110,5 +110,7 @@ export const detalleLupaSchema = z.object({
   hallazgos: z.array(hallazgoVistaSchema),
   historialProveedor: z.array(historialProveedorFilaSchema).max(HISTORIAL_PROVEEDOR_MAX),
   xml: estadoXmlSchema,
+  /** Spec 072: `false` si los montos están en soles y el XML en dólares; entonces ninguna fila «difiere». */
+  comparable: z.boolean().default(true),
 });
 export type DetalleLupa = z.infer<typeof detalleLupaSchema>;

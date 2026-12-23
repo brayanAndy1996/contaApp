@@ -14,7 +14,7 @@ const entero0 = z.number().int().min(0);
 export const ORIGENES_MES = ["declarado", "manual", "sire", "falta"] as const;
 export type OrigenMes = (typeof ORIGENES_MES)[number];
 
-export const AVISOS_MES = ["usd_sin_tipo_cambio", "sire_sin_exportaciones", "manual_reemplazado"] as const;
+export const AVISOS_MES = ["usd_sin_tipo_cambio", "sire_sin_exportaciones", "manual_reemplazado", "usd_sin_comprobar"] as const;
 export type AvisoMes = (typeof AVISOS_MES)[number];
 
 export const AVISOS_COEFICIENTE = ["numerador_cero", "exportaciones_en_sire"] as const;
@@ -28,7 +28,7 @@ export const MOTIVOS_NO_DETERMINABLE = ["total_cero", "acumulado_invalido", "mon
 export const MOTIVOS_NO_ESTIMABLE = ["coeficiente", "sin_ventas", "sin_compras"] as const;
 export const SITUACIONES_IGV = ["a_pagar", "saldo_a_favor", "cero"] as const;
 /** Avisos del IGV estimado (H-026-2-6): hay ventas USD de M sin tipo de cambio que no se incluyeron. */
-export const AVISOS_IGV_ESTIMADO = ["ventas_usd_sin_tipo_cambio"] as const;
+export const AVISOS_IGV_ESTIMADO = ["ventas_usd_sin_tipo_cambio", "ventas_usd_sin_comprobar"] as const;
 export type AvisoIgvEstimado = (typeof AVISOS_IGV_ESTIMADO)[number];
 
 const numeroOrden = z.string().regex(/^[0-9]{1,15}$/);

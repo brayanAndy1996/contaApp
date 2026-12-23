@@ -5,6 +5,7 @@ import {
   COLUMNAS_MONTO_COMPRA,
   columnaMontoCompraSchema,
   destinoCompraSchema,
+  ESTADOS_MONTOS_COMPRA,
   estadoPeriodoRespuestaSchema,
   montoDecimalSchema,
   MONEDAS_COMPRA,
@@ -123,6 +124,9 @@ export const ACCIONES_VERSION = [
   "deshacer",
   "rehacer",
   "historial",
+  // Spec 072: «Convertir a soles» y «Ya están en soles».
+  "convertir_soles",
+  "confirmar_soles",
 ] as const;
 export type AccionVersion = (typeof ACCIONES_VERSION)[number];
 
@@ -163,6 +167,8 @@ export const filaCompraVistaSchema = z.object({
   hallazgos: z.array(hallazgoVistaSchema),
   /** Spec 043: datos para SUNAT de la versión vigente; la propiedad no existe si la compra no tiene ninguno. */
   datosOficiales: datosOficialesCompraSchema.optional(),
+  /** Spec 072: un servidor anterior no lo envía → `en_soles`. */
+  estadoMontos: z.enum(ESTADOS_MONTOS_COMPRA).default("en_soles"),
 });
 export type FilaCompraVista = z.infer<typeof filaCompraVistaSchema>;
 
@@ -187,6 +193,10 @@ export type AccionCompraRespuesta = z.infer<typeof accionCompraRespuestaSchema>;
 export const calcularRespuestaSchema = z.object({ total: montoDecimalSchema, cuadre: cuadreCompraSchema });
 export type CalcularRespuesta = z.infer<typeof calcularRespuestaSchema>;
 
+/** Spec 072: `POST …/compras/vista-soles`, los montos ya en soles. */
+export const vistaSolesRespuestaSchema = z.object({ montos: montosCompraSchema });
+export type VistaSolesRespuesta = z.infer<typeof vistaSolesRespuestaSchema>;
+
 const casillerosSchema = montosCompraSchema;
 
 /**
@@ -199,6 +209,8 @@ export const resumenComprasSchema = z.object({
   conIgv: z.object({ n: entero, casilleros: casillerosSchema }),
   sinIgv: z.object({ n: entero, casilleros: casillerosSchema }),
   filasSinConvertir: z.array(z.string()),
+  /** Spec 072: compras en dólares con montos por confirmar o por revisar. */
+  montosUsd: z.object({ porConfirmar: entero, porRevisar: entero }).default(() => ({ porConfirmar: 0, porRevisar: 0 })),
 });
 export type ResumenComprasVista = z.infer<typeof resumenComprasSchema>;
 
@@ -211,6 +223,8 @@ export const CODIGOS_RECHAZO_MASIVA = [
   "no_excluida",
   "solicitud_invalida",
   "no_encontrada",
+  // Spec 072: «Convertir» o «Ya están en soles» sobre una compra que no lo admite.
+  "montos_ya_confirmados",
 ] as const;
 export type CodigoRechazoMasiva = (typeof CODIGOS_RECHAZO_MASIVA)[number];
 
