@@ -39,3 +39,14 @@
 - **CA-10:** 5.000 compras con reglas en 0.31, 0.34 y 0.31 s (tres corridas de la prueba completa, con la creación de filas); límite 3 s.
 - Hasta T5 no compilan `apps/backend` ni `apps/worker` (fechas obligatorias, plan D-1).
 - Un R-MIX falso ya guardado se ve como «10.50 no es 18 % ni 10.5 % de 100.00» hasta «Volver a evaluar» (plan D-5): el texto se rehace al leer. Aceptarlo con confirmación da `revisar_de_nuevo`; no cambia montos.
+
+## T5 · Llamadores (verde, 2026-12-23)
+
+- Compilación: `fecha` en `reevaluacion.adv.int.spec` y `fechaEmision` en `test/soporte-compras.ts` (la fecha real de cada compra de prueba).
+- Nuevas: `backend/.../compras/tasas-053.int.spec.ts` (CA-1, CA-2, CA-5 y aceptar un R-MIX viejo) y el bloque «053 · CA-8» de `worker/.../reevaluar-periodo.int.spec.ts`.
+- CA-8: aceptar la sugerencia vieja (con el gravado estimado y confirmación) da 409 `revisar_de_nuevo`; en bloque, 0 aplicadas; montos y versiones intactos. «Volver a evaluar» quita el R-MIX sin versión nueva. Sin el dato, antes responde `requiere_dato` (tampoco escribe).
+- CA-5: sin documento modificado, el IGV cuadra pero el formato oficial sigue pidiendo sus datos (`FALTA_DOC_MODIFICADO`, 043).
+- Expectativas cambiadas (R-6, «18 % ni 10 %» pasa a «18 % ni 10.5 %»): `archivos/{generar,previo}.int.spec` y e2e `{archivo,grilla-compras}.e2e`.
+- Quedan textos viejos en datos simulados del frontend (`pruebas/{archivos,compras}.ts`, `ui.spec.tsx`) y en un comentario de `generar-archivo.int.spec` del worker: no contradicen ninguna aserción.
+- Corridas: typecheck completo limpio; backend `test:int` de compras, ventas y archivos, 1802 pasan; worker (archivos que tratan compras), 623 pasan; aislamiento, 5261 pasan y 1 falla por PostgreSQL 16 (`MERGE … RETURNING`).
+- E2E local (correo `consola`, sin `@volumen`): 120 pasan, incluidas las de archivo y grilla; fallan 3 de buzón, correo y cuenta segura, que no tocan compras ni IGV (las confirma el CI).

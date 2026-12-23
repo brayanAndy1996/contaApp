@@ -1,4 +1,5 @@
 import type { ContappDb } from "@contapp/db";
+import { crearEvaluarCompras } from "@contapp/domain";
 import type { Redis } from "ioredis";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -8,10 +9,12 @@ import {
   encolarDescarga,
   filaCompra,
   fijarEstadoPeriodo,
+  hallazgosDe,
   limpiarCompras,
   mundoVentas,
   sembrarCompra,
   sembrarCompras,
+  versionesDe,
   volcarTablasCompras,
   type MundoVentas,
 } from "../../../test/compras.js";
@@ -526,5 +529,65 @@ describe("registro: `compras.reevaluar` corre por la cola `xml`", () => {
       [1, 1],
       [1, 2],
     ]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Spec 053 (T5), CA-8: un R-MIX falso guardado antes de las tasas con vigencia.
+// ---------------------------------------------------------------------------------------------------------------
+
+describe("053 · CA-8: «Volver a evaluar» quita el R-MIX falso de una compra a 10.5 % de 2026", () => {
+  /** 100.00 + 10.50: la tasa especial de 2026. */
+  const AL_10_5 = { igvDg: "10.50", total: "110.50" };
+
+  /** El hallazgo que dejaba la regla anterior: se calcula con una fecha de 2025, en la que 10.50 sobre 100.00 tampoco cuadra. */
+  async function sembrarRMixViejo(m: MundoVentas, numero: string, fechaEmision: string): Promise<string> {
+    const f = filaCompra(numero, { ...AL_10_5, fechaEmision });
+    const id = await sembrarCompra(admin, m, f);
+    const h = crearEvaluarCompras([], { xmlSimuladoEnReglas: false })({
+      docTipo: "6", docNumero: f.rucContraparte, tipoDoc: f.tipo, serie: f.serie, numero, fecha: "2025-10-05",
+      moneda: "PEN", clasificada: false,
+      montos: { biDg: f.biDg, igvDg: f.igvDg, biDgng: f.biDgng, igvDgng: f.igvDgng, biDng: f.biDng, igvDng: f.igvDng,
+        noGravado: f.noGravado, isc: f.isc, icbper: f.icbper, otrosTributos: f.otros, total: f.total },
+    }).find((x) => x.regla === "R-MIX");
+    expect(h).toBeDefined();
+    await admin.pool.query(
+      "insert into compra_evaluacion (tenant_id, compra_id, version_n, n) values ($1, $2, 1, 1)",
+      [m.T, id],
+    );
+    await admin.pool.query(
+      `insert into compra_hallazgo (tenant_id, compra_id, version_n, evaluacion_n, regla, sugerencia, lecturas, requiere_confirmacion)
+       values ($1, $2, 1, 1, 'R-MIX', $3::jsonb, $4::jsonb, $5)`,
+      [m.T, id, JSON.stringify(h!.sugerencia), JSON.stringify(h!.lecturas), h!.requiereConfirmacion],
+    );
+    return id;
+  }
+
+  /** Las reglas de la última evaluación de la compra. */
+  async function reglasVigentes(id: string): Promise<string[]> {
+    const ultima = Math.max(...(await evaluacionesDe(admin, id)).map((x) => x.n));
+    const r = await admin.pool.query(
+      "select regla from compra_hallazgo where compra_id = $1 and evaluacion_n = $2",
+      [id, ultima],
+    );
+    return (r.rows as { regla: string }[]).map((x) => x.regla);
+  }
+
+  it("periodo abierto ya cargado: desaparece sin versión nueva ni cambio de montos; el de 2025 se queda", async () => {
+    const m = await mundoVentas(e, backend, { ruc: RUC_FIXTURE });
+    const de2026 = await sembrarRMixViejo(m, "5301", "2026-10-05");
+    const de2025 = await sembrarRMixViejo(m, "5302", "2025-10-05");
+    expect(await reglasVigentes(de2026)).toEqual(["R-MIX"]);
+    const versiones = await Promise.all([de2026, de2025].map((id) => versionesDe(admin, id)));
+    const compras = await comprasDe(admin, m.c.id);
+
+    expect(await reevaluar(m)).toMatchObject({ revisadas: 2, detenido: false });
+
+    expect(await reglasVigentes(de2026)).not.toContain("R-MIX");
+    expect(await reglasVigentes(de2025)).toContain("R-MIX");
+    expect(await Promise.all([de2026, de2025].map((id) => versionesDe(admin, id)))).toEqual(versiones);
+    expect(await comprasDe(admin, m.c.id)).toEqual(compras);
+    // Lo anterior no se borra: la evaluación 1 conserva su hallazgo (la nueva es la que se muestra).
+    expect((await hallazgosDe(admin, de2026)).map((h) => h.regla)).toContain("R-MIX");
   });
 });

@@ -160,7 +160,7 @@ test("edición con teclado de F001-3064: cuadre en vivo, un solo «editar» y Es
 
   // El servidor dice que 18.00 ya no es el IGV de 200.00: la celda se marca y se explica con texto.
   await expect(panel).toContainText(
-    /IGV DG: 18\.00 no es 18 % ni 10 % de 200\.00.*\(No cuadra\)/,
+    /IGV DG: 18\.00 no es 18 % ni 10\.5 % de 200\.00.*\(No cuadra\)/,
   );
   await expect(igvDg).toHaveAttribute("aria-invalid", "true");
 
