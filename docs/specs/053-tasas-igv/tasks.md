@@ -16,7 +16,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Propuesta: se ajusta al aprobar
 | T10 | Revisión final contra la spec | arquitecto | opus | T9 | — | — | [ ] |
 | T11 | Cierre: PR, `cierre.md`, `ESTADO.md` | devops | haiku | T10 | — | — | [ ] |
 
-Escalamientos: —
+Escalamientos: T8 · de haiku a sonnet · el simulador del curso quedó con la regla vieja.
 
 ## T1 · Pruebas de la tabla
 - **Contexto**: `spec.md` (Reglas, CA-3 a CA-5), `plan.md#contratos`, `packages/domain/src/dinero/igv.ts`, `igv.spec.ts`
