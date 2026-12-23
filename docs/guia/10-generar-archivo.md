@@ -171,7 +171,7 @@ Hay dos casos en que reabrir cambia:
 
 | Código | Dónde | Qué significa | ¿Bloquea? |
 |---|---|---|---|
-| `IGV` | Compras y ventas | El IGV no es 18 % ni 10 % de la base. Ejemplo: «1.61 no es 18 % ni 10 % de 21.48». | Sí |
+| `IGV` | Compras y ventas | El IGV no corresponde a ninguna tasa vigente de la base. Ejemplo: «1.61 no es 18 % ni 10.5 % de 21.48». | Sí |
 | «Los montos no cuadran con el total» (`CUADRE`) | Compras y ventas | La suma de las columnas no es igual al total. | Sí |
 | «Falta el tipo de cambio de un comprobante en USD» (`USD_SIN_TC`) | Compras y ventas | Un comprobante en USD no tiene tipo de cambio. | Sí |
 | `DUPLICADO`, `FECHA_INVALIDA`, `FECHA_POSTERIOR_AL_PERIODO`, `TC_INVALIDO` | Compras y ventas | Comprobante repetido, fecha mal escrita o posterior al periodo, tipo de cambio inválido. | Sí |
@@ -269,7 +269,7 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 **Compras: previo con errores**
 
 1. Antes de corregir la mixta, abre «Generar archivo» en compras.
-2. Debes ver «El archivo no se puede generar todavía. Hay errores por corregir antes de generar.» y, en «Errores», F001-2056 con `IGV` y la explicación «1.61 no es 18 % ni 10 % de 21.48». «Generar» está deshabilitado.
+2. Debes ver «El archivo no se puede generar todavía. Hay errores por corregir antes de generar.» y, en «Errores», F001-2056 con `IGV` y la explicación «1.61 no es 18 % ni 10.5 % de 21.48». «Generar» está deshabilitado.
 3. En «Avisos» debe aparecer F001-1040 (San Juan) con `R-ISC`. Puede haber también avisos `R-NEW` o `R-GP`. Ninguno bloquea.
 
 **Compras: corregir y generar la versión 1**

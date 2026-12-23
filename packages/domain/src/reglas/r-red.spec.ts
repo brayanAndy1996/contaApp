@@ -410,7 +410,7 @@ describe("Explicaciones exactas del catálogo (ratificación)", () => {
       montos: montos("PEN", { biDg: "10.00", igvDg: "3.00", total: "13.00" }),
     });
     expect(unico(evaluar([f]).hallazgos, "R-MIX").explicacion).toBe(
-      "3.00 no es 18 % ni 10 % de 10.00 y no se puede separar: revisar",
+      "3.00 no es 18 % ni 10.5 % de 10.00 y no se puede separar: revisar",
     );
   });
 });

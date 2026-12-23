@@ -6,7 +6,7 @@ Al terminar este módulo vas a poder abrir la «lupa» de cualquier compra, leer
 
 ## Para qué sirve
 
-Cuando una regla te dice «1.61 no es 18 % ni 10 % de 21.48», la pregunta del contador siempre es la misma: **¿qué dice la factura?** Antes había que entrar a SOL, buscar el comprobante y abrir el XML. La lupa te lo trae a la misma pantalla de compras:
+Cuando una regla te dice «1.61 no es 18 % ni 10.5 % de 21.48», la pregunta del contador siempre es la misma: **¿qué dice la factura?** Antes había que entrar a SOL, buscar el comprobante y abrir el XML. La lupa te lo trae a la misma pantalla de compras:
 
 - La **cabecera** del comprobante (proveedor, tipo, serie y número, fecha, moneda).
 - Los **ítems** tal como vienen en el XML, con su afectación (gravado, exonerado, inafecto).
@@ -252,7 +252,7 @@ Usa el cliente `20700000002`, periodo `202610`, con la propuesta de compras ya d
 
 1. **Abrir la mixta.** En la grilla, abre la lupa de F001-2056 (PRUEBA PROVEEDOR MIXTO S.A.C.). Debes ver «XML simulado». En «Ítems del XML» hay dos líneas: «Producto gravado de prueba (PRUEBA)» como «Gravado (10)» y «Producto exonerado de prueba (PRUEBA)» como «Exonerado (20)».
 2. **Leer la comparación.** «Base imponible» dice 21.48 en el SIRE y 8.97 en el XML: «Difiere» con R-MIX. «No gravado» dice 0.00 y 12.51: «Difiere». «IGV» (1.61) y «Total» (23.09) coinciden.
-3. **Ver el hallazgo.** En «Hallazgos y sugerencia» debe decir «R-MIX · Compra mixta» con «1.61 no es 18 % ni 10 % de 21.48; el XML indica gravado 8.97».
+3. **Ver el hallazgo.** En «Hallazgos y sugerencia» debe decir «R-MIX · Compra mixta» con «1.61 no es 18 % ni 10.5 % de 21.48; el XML indica gravado 8.97».
 4. **Subir el XML a mano.** Pulsa «Subir XML» y elige `fixtures/xml/20700000045-01-F001-2056.xml`. Debes ver «XML subido.» y la etiqueta «XML subido por [tu nombre] el [fecha]». Los montos del XML siguen siendo 8.97, 1.61 y 12.51. «Subir XML» ya no aparece.
 5. **Aceptar con el teclado.** Haz clic en un espacio vacío de la ventana y presiona Enter, revisa y presiona Enter otra vez. Tras «Sugerencia aceptada.», la comparación debe decir «Coincide» en todas las columnas.
 6. **Navegar.** Presiona ← o → para pasar a F001-1040 (San Juan). Debe mostrar ISC 770.00 en el XML, 0.00 en el SIRE, y el hallazgo R-ISC. Pasa a F001-5070: el ítem «Par de zapatillas deportivas de prueba».

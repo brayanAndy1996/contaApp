@@ -536,7 +536,7 @@ describe("CA-3 / CA-10 · 422 prevalidacion_fallida con la lista de filas", () =
     expect(r.body.erroresOmitidos).toBe(0);
     expect(r.body.errores).toHaveLength(1);
     expect(r.body.errores[0]).toMatchObject({ filaId: ids["F001-2056"], codigo: "IGV", campo: "igvDg", excluible: false });
-    expect(r.body.errores[0].explicacion).toContain("1.61 no es 18 % ni 10 % de 21.48");
+    expect(r.body.errores[0].explicacion).toContain("1.61 no es 18 % ni 10.5 % de 21.48");
     await sinEfectos(c);
   });
 

@@ -57,6 +57,8 @@ export function planificarHistorialDescarga(
       id: String(i),
       proveedor: { tipo: n.docTipo, numero: n.docNumero },
       comprobante: { tipo: n.tipoDoc, serie: n.serie, numero: n.numero },
+      fechaEmision: n.fecha,
+      fechaModificado: n.datosOficiales?.modificado?.fecha,
       montos: MontosComprobante.desde(n.moneda, n.montos),
     })),
     reglas.map((r) => ({

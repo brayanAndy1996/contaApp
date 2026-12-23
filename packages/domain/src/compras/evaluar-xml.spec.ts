@@ -18,6 +18,7 @@ const MIXTA_SIN_XML: CompraEvaluable = {
   tipoDoc: "01",
   serie: "F001",
   numero: "2056",
+  fecha: "2026-10-05",
   moneda: "PEN",
   clasificada: false,
   montos: { ...CERO, biDg: "21.48", igvDg: "1.61", total: "23.09" },

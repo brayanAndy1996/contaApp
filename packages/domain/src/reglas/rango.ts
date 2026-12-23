@@ -12,7 +12,7 @@ export interface RangoGravado {
 }
 
 /**
- * Pasos máximos por lado: el ancho del rango es ≤ 0.01 / tasa (6 céntimos a 18 %, 10 a 10 %).
+ * Pasos máximos por lado: el ancho del rango es ≤ 0.01 / tasa (6 céntimos a 18 %, 10 a 10 %, la menor de la tabla de 053).
  * Cota de seguridad; con las tasas de 010 nunca se alcanza.
  */
 const PASOS_MAX = 12;
@@ -25,7 +25,7 @@ const menorOIgual = (a: Money, b: Money): boolean => a.comparar(b) <= 0;
  * si la BI o el IGV son 0 o si tienen signo distinto. BI e IGV deben estar en la misma moneda.
  *
  * Contrato: solo para un IGV que no cuadra exacto a `tasa` con toda la BI (R-MIX solo llama si
- * `igvCuadra` es falso a 18 % y a 10 %). Si igvEsperado(|BI|) = |IGV| no hay mezcla que separar
+ * `igvAceptable` es falso con las tasas vigentes). Si igvEsperado(|BI|) = |IGV| no hay mezcla que separar
  * (toda la BI es gravada) y también devuelve null.
  */
 export function rangoGravado(bi: Money, igv: Money, tasa: TasaIgv): RangoGravado | null {

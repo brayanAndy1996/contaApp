@@ -9,9 +9,9 @@
 // - Los cambios sustituyen solo las columnas nombradas; el total de la salida es Σ de las 10 componentes
 //   (D2 de 010), no el total de entrada. `montos.total` y `total` son el mismo valor. La moneda se conserva.
 // - `cuadre.celdas` trae una celda por cada columna de IGV (igvDg, igvDgng, igvDng). Una celda cuadra si su
-//   IGV es exactamente 0.00 o, con base distinta de cero y del mismo signo, es 18 % o 10 % de su BI con
+//   IGV es exactamente 0.00 o, con base distinta de cero y del mismo signo, es una tasa vigente (053) de su BI con
 //   ±0.01 (la misma regla de IGV de la prevalidación 012). `explicacion` es null si cuadra y, si no, el
-//   texto con las cifras («1.61 no es 18 % ni 10 % de 21.48»). `cuadre.cuadra` = todas las celdas cuadran.
+//   texto con las cifras («1.61 no es 18 % ni 10.5 % de 21.48»). `cuadre.cuadra` = todas las celdas cuadran.
 // - Un IGV descuadrado NO lanza (HU-16): se devuelve señalado. Lanzan (DineroError) un monto con más de 2
 //   decimales, un valor que no es cadena, una clave que no es una de las 10 columnas, un monto fuera de
 //   NUMERIC(14,2) o un total (Σ) fuera de NUMERIC(14,2). Los montos negativos se admiten.
@@ -20,7 +20,12 @@ import { MontosComprobante } from "../comprobante/index";
 import type { ColumnaCompra } from "../comprobante/index";
 import { DineroError, Money } from "../dinero/index";
 import { montosDe } from "../../tests/ayudas/filas";
-import { aplicarEdicion } from "./index";
+import { aplicarEdicion as editar } from "./index";
+import type { CambiosMontos } from "./index";
+
+// 053 (plan D-1): la edición exige las fechas del comprobante; aquí, una factura de 2026-10.
+const FECHAS = { tipo: "01", emision: "2026-10-05" } as const;
+const aplicarEdicion = (m: MontosComprobante, c: CambiosMontos) => editar(m, c, FECHAS);
 
 const base = () => montosDe("PEN", { biDg: "100.00", igvDg: "18.00" });
 const celda = (r: ReturnType<typeof aplicarEdicion>, columna: ColumnaCompra) => {
@@ -184,8 +189,8 @@ describe("aplicarEdicion: cuadre por celda con explicación (D-5, HU-16)", () =>
     expect(celda(r, "igvDg").cuadra).toBe(true);
   });
 
-  it("acepta el IGV al 10 % (restaurantes y hoteles)", () => {
-    const r = aplicarEdicion(montosDe("PEN", {}), { biDg: "100.00", igvDg: "10.00" });
+  it("acepta el IGV al 10.5 % (restaurantes y hoteles, 2026)", () => {
+    const r = aplicarEdicion(montosDe("PEN", {}), { biDg: "100.00", igvDg: "10.50" });
     expect(celda(r, "igvDg").cuadra).toBe(true);
   });
 

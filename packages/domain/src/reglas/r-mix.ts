@@ -1,8 +1,9 @@
 // R-MIX (RF-082; spec D-3, D-7, CA-2–CA-4; plan 011, Decisiones: "Rango de R-MIX" y
-// "Ratificación de contratos"). Rango y estimado siempre a 18 %; el 10 % solo valida el XML.
+// "Ratificación de contratos"). Rango y estimado siempre a 18 %; las demás tasas
+// vigentes en la fecha del comprobante (053, R-5) solo validan el XML.
 import type { ColumnaCompra } from "../comprobante/index";
-import { TASA_IGV_10, TASA_IGV_18 } from "../dinero/index";
-import type { Money } from "../dinero/index";
+import { TASA_IGV_18 } from "../dinero/index";
+import type { Money, VigenciaTasa } from "../dinero/index";
 import { PARES_DESTINO, crearHallazgo } from "./entrada";
 import type { FilaInterna, XmlInterno } from "./entrada";
 import {
@@ -14,28 +15,28 @@ import {
   sufijoMixIgvDistinto,
 } from "./explicaciones";
 import { enRango, rangoGravado } from "./rango";
-import type { RangoGravado } from "./rango";
 import type { DestinoEvaluado } from "./r-isc";
 import type { Hallazgo, MontosParciales } from "./tipos";
 
-/** El gravado del XML es exacto si cae en el rango a 18 % o, si no, en el rango a 10 % (D-7). */
-function gravadoExacto(d: DestinoEvaluado, xml: XmlInterno, r18: RangoGravado): boolean {
-  if (enRango(xml.gravado, r18)) return true;
-  const r10 = rangoGravado(d.bi, d.igv, TASA_IGV_10);
-  return r10 !== null && enRango(xml.gravado, r10);
+/** El gravado del XML es exacto si cae en el rango de cualquiera de las tasas vigentes (D-7; 053, R-5). */
+function gravadoExacto(d: DestinoEvaluado, xml: XmlInterno, tasas: readonly VigenciaTasa[]): boolean {
+  return tasas.some((v) => {
+    const r = rangoGravado(d.bi, d.igv, v.tasa);
+    return r !== null && enRango(xml.gravado, r);
+  });
 }
 
 /** Exacto (o null) y sufijo de la explicación según el XML. */
 function conXml(
   d: DestinoEvaluado,
   xml: XmlInterno | null,
-  r18: RangoGravado,
+  tasas: readonly VigenciaTasa[],
 ): { exacto: Money | null; sufijo: string } {
   if (xml === null) return { exacto: null, sufijo: "" };
   // Con varios destinos con BI ≠ 0 el gravado y el IGV del XML (totales) no se asignan a ninguno.
   if (!d.unicoConBi) return { exacto: null, sufijo: SUFIJO_MIX_VARIOS_DESTINOS };
   if (!xml.igv.igual(d.igv)) return { exacto: null, sufijo: sufijoMixIgvDistinto(xml.igv) };
-  if (gravadoExacto(d, xml, r18)) return { exacto: xml.gravado, sufijo: sufijoMixExacto(xml.gravado) };
+  if (gravadoExacto(d, xml, tasas)) return { exacto: xml.gravado, sufijo: sufijoMixExacto(xml.gravado) };
   return { exacto: null, sufijo: sufijoMixGravadoFuera(xml.gravado) };
 }
 
@@ -51,7 +52,10 @@ function lecturas(fila: FilaInterna, d: DestinoEvaluado): MontosParciales {
   return l;
 }
 
-/** Destino con IGV ≠ 0 que no cuadra a 18 % ni a 10 %. */
+/**
+ * Destino con IGV ≠ 0 que `igvAceptable` rechaza. Sin base o con signo contrario no hay rango (`rangoGravado` null): solo aviso,
+ * sin sugerencia (H-053-1).
+ */
 export function evaluarMix(fila: FilaInterna, d: DestinoEvaluado): Hallazgo {
   const base = {
     filaId: fila.id,
@@ -59,20 +63,21 @@ export function evaluarMix(fila: FilaInterna, d: DestinoEvaluado): Hallazgo {
     destino: d.par.destino,
     lecturas: lecturas(fila, d),
   };
+  const texto = mix(d.igv, d.bi, fila.tasas);
   const r18 = rangoGravado(d.bi, d.igv, TASA_IGV_18);
   if (r18 === null) {
     return crearHallazgo({
       ...base,
-      explicacion: mix(d.igv, d.bi) + SUFIJO_MIX_RANGO_VACIO,
+      explicacion: texto + SUFIJO_MIX_RANGO_VACIO,
       sugerencia: null,
       requiereConfirmacion: true,
       dato: null,
     });
   }
-  const { exacto, sufijo } = conXml(d, fila.xml, r18);
+  const { exacto, sufijo } = conXml(d, fila.xml, fila.tasas);
   return crearHallazgo({
     ...base,
-    explicacion: mix(d.igv, d.bi) + sufijo,
+    explicacion: texto + sufijo,
     sugerencia: {
       tipo: "separar",
       columnaBi: d.par.bi,

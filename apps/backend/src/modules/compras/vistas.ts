@@ -8,8 +8,9 @@ import type {
   SegunHistorialCompra,
   VersionHistorialCompra,
 } from "@contapp/db";
-import { detallarHallazgo } from "@contapp/domain";
+import { detallarHallazgo, type FechasTasa } from "@contapp/domain";
 import { autorDe, type Autores } from "./autor.js";
+import { fechasDe } from "./evaluable.js";
 import type {
   DetalleCompra,
   FilaCompraVista,
@@ -18,8 +19,8 @@ import type {
   VersionCompraVista,
 } from "@contapp/shared";
 
-export function aHallazgoVista(h: HallazgoGuardadoCompra): HallazgoVista {
-  const d = detallarHallazgo(h);
+export function aHallazgoVista(h: HallazgoGuardadoCompra, fechas: FechasTasa): HallazgoVista {
+  const d = detallarHallazgo(h, fechas);
   return {
     regla: h.regla as HallazgoVista["regla"],
     destino: d.destino,
@@ -37,6 +38,7 @@ export function aFilaVista(
   hallazgos: HallazgoGuardadoCompra[],
   segunHistorial: SegunHistorialCompra | null,
 ): FilaCompraVista {
+  const fechas = fechasDe(c);
   return {
     id: c.id,
     origen: c.origen,
@@ -54,7 +56,7 @@ export function aFilaVista(
     clasificada: c.clasificada,
     proveedorNuevo,
     segunHistorial: segunHistorial === null ? null : { reglaId: segunHistorial.reglaId },
-    hallazgos: hallazgos.map(aHallazgoVista),
+    hallazgos: hallazgos.map((h) => aHallazgoVista(h, fechas)),
     // Spec 043: datos para SUNAT de la versión vigente; la propiedad no existe si la compra no tiene ninguno (CA-12).
     ...(c.datosOficiales === undefined ? {} : { datosOficiales: c.datosOficiales }),
   };

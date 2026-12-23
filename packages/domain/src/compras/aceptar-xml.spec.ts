@@ -15,6 +15,7 @@ const ZAPATILLA: CompraEvaluable = {
   tipoDoc: "01",
   serie: "F001",
   numero: "5070",
+  fecha: "2026-10-05",
   moneda: "PEN",
   clasificada: false,
   montos: { ...CERO, biDg: "150.00", igvDg: "27.00", total: "177.00" },

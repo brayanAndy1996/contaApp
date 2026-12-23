@@ -19,6 +19,7 @@ const compra = (i: number, o: Partial<CompraEvaluable> = {}): CompraEvaluable =>
   tipoDoc: "01",
   serie: "F001",
   numero: String(1000 + i),
+  fecha: "2026-10-05",
   moneda: "PEN",
   clasificada: false,
   montos: { ...CERO, biDg: "100.00", igvDg: "18.00", total: "118.00" },

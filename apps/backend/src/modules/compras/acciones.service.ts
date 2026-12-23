@@ -35,6 +35,7 @@ import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
 import { contextoDe } from "../clientes/contexto.js";
 import { idDe, periodoDe } from "./apoyo.js";
+import { fechasDe } from "./evaluable.js";
 import { aErrorHttp, aSolicitudInvalida, entornoDeReglas, exigir, exigirEscritura, type EntornoReglas } from "./escritura.js";
 import {
   montosACadenas,
@@ -50,8 +51,11 @@ import { aFilaVista } from "./vistas.js";
 type AccionDeFila = "clasificar" | "editar" | "sugerencia" | "excluir" | "restaurar";
 
 /** El cuadre por celda de una fila, con la misma función pura que editar y calcular (D-5, D-16). */
-function cuadreDe(c: Pick<DetalleCompraLeido["compra"], "moneda" | "montos">, cambios: CambiosMontos = {}): CuadreCompra {
-  const { cuadre } = aplicarEdicion(montosDeDominio(c), cambios);
+function cuadreDe(
+  c: Pick<DetalleCompraLeido["compra"], "moneda" | "montos" | "tipoDoc" | "fecha" | "datosOficiales">,
+  cambios: CambiosMontos = {},
+): CuadreCompra {
+  const { cuadre } = aplicarEdicion(montosDeDominio(c), cambios, fechasDe(c));
   return { cuadra: cuadre.cuadra, celdas: cuadre.celdas.map((x) => ({ ...x })) };
 }
 
@@ -202,7 +206,7 @@ export class AccionesComprasService {
       await exigirEscritura(tx, alcance, permisos, clienteId, periodo, { crear: false, archivado: false });
       const previo = exigir(await leerDetalleCompra(tx, clienteId, periodo, compraId));
       try {
-        const r = aplicarEdicion(montosDeDominio(previo.compra), v.data.cambios as CambiosMontos);
+        const r = aplicarEdicion(montosDeDominio(previo.compra), v.data.cambios as CambiosMontos, fechasDe(previo.compra));
         return {
           total: r.total.toString(),
           cuadre: { cuadra: r.cuadre.cuadra, celdas: r.cuadre.celdas.map((x) => ({ ...x })) },
@@ -334,7 +338,8 @@ function editarParametros(cambios: EditarCompra["cambios"]): { cambios: CambiosM
 export function montosDeAgregada(c: AgregarCompra): MontosCompra {
   try {
     const vacia = MontosComprobante.desde(c.moneda, { total: "0.00" });
-    return montosACadenas(aplicarEdicion(vacia, c.montos as CambiosMontos).montos);
+    const fechas = fechasDe({ tipoDoc: c.tipo, fecha: c.fecha, datosOficiales: c.datosOficiales });
+    return montosACadenas(aplicarEdicion(vacia, c.montos as CambiosMontos, fechas).montos);
   } catch (e) {
     throw aSolicitudInvalida(e);
   }

@@ -4,7 +4,8 @@
 // Puro, sin IO. Sin XML en la fila (016 lo traerá) la explicación es la de la regla sin respaldo; nunca lleva texto externo
 // (027: la de R-GP es fija).
 import type { ColumnaCompra, Destino } from "../comprobante/index";
-import { Money } from "../dinero/index";
+import { Money, tasasIgvDe } from "../dinero/index";
+import type { FechasTasa } from "../dinero/index";
 import {
   ICBPER_XML_NO_CABE,
   ISC_XML_EXACTO,
@@ -85,7 +86,11 @@ function detalleIcb(h: HallazgoGuardado, s: Readonly<Record<string, unknown>> | 
   return { destino: PAR_DE_BI[s.origen]?.destino ?? null, explicacion: icbperXmlExacto(Money.desde(s.monto, "PEN")), dato: null, masiva };
 }
 
-function detalleMix(h: HallazgoGuardado, s: Readonly<Record<string, unknown>> | null): DetalleHallazgo {
+function detalleMix(
+  h: HallazgoGuardado,
+  s: Readonly<Record<string, unknown>> | null,
+  fechas: FechasTasa,
+): DetalleHallazgo {
   const separar = s !== null && s.tipo === "separar";
   const bi = separar && typeof s.columnaBi === "string" && s.columnaBi in PAR_DE_BI
     ? s.columnaBi
@@ -93,7 +98,7 @@ function detalleMix(h: HallazgoGuardado, s: Readonly<Record<string, unknown>> | 
   const par = bi === undefined ? undefined : PAR_DE_BI[bi];
   if (bi === undefined || par === undefined) return { destino: null, explicacion: EXPLICACION_GENERICA, dato: null, masiva: false };
   const exacto = separar && typeof s.exacto === "string" ? Money.desde(s.exacto, "PEN") : null;
-  const base = mix(monto(h.lecturas, par.igv), monto(h.lecturas, bi));
+  const base = mix(monto(h.lecturas, par.igv), monto(h.lecturas, bi), tasasIgvDe(fechas));
   const explicacion = !separar ? base + SUFIJO_MIX_RANGO_VACIO : exacto === null ? base : base + sufijoMixExacto(exacto);
   const dato = separar && exacto === null ? "gravado" : null;
   return { destino: par.destino, explicacion, dato, masiva: esMasiva(h, dato) };
@@ -112,9 +117,10 @@ function esMasiva(h: HallazgoGuardado, dato: "gravado" | "destino" | null): bool
 /**
  * Destino, explicación, dato y marca de masiva de un hallazgo guardado. R-ISC, R-ICB (033) y R-MIX toman el destino de la columna de su
  * sugerencia; R-MIX pide el gravado cuando no hay monto exacto y R-NEW pide el destino; R-STD (025) va a DNG sin dato. Una
- * regla desconocida o unas lecturas ilegibles dan la explicación genérica, sin lanzar.
+ * regla desconocida o unas lecturas ilegibles dan la explicación genérica, sin lanzar. `fechas` (053): las del comprobante con que
+ * se evaluó; la explicación de R-MIX nombra sus tasas y `aplicarSugerencia` la compara con la re-evaluada.
  */
-export function detallarHallazgo(h: HallazgoGuardado): DetalleHallazgo {
+export function detallarHallazgo(h: HallazgoGuardado, fechas: FechasTasa): DetalleHallazgo {
   const s = registro(h.sugerencia);
   try {
     switch (h.regla) {
@@ -123,7 +129,7 @@ export function detallarHallazgo(h: HallazgoGuardado): DetalleHallazgo {
       case "R-ICB":
         return detalleIcb(h, s);
       case "R-MIX":
-        return detalleMix(h, s);
+        return detalleMix(h, s, fechas);
       case "R-RED":
         return detalleRed(h);
       case "R-NEW":

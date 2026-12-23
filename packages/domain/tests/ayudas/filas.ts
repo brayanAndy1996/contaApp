@@ -41,6 +41,7 @@ export function fila(
     id: "f1",
     proveedor: { ...PROV },
     comprobante: { ...COMP },
+    fechaEmision: "2026-10-05",
     montos: montosDe(moneda, columnas),
     ...resto,
   };

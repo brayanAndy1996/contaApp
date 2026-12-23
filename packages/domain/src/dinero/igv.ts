@@ -6,11 +6,13 @@ import { redondearSunat } from "./redondeo";
 import { TOLERANCIA_IGV, type Tolerancia, dentroDeTolerancia } from "./tolerancia";
 
 declare const marcaTasaIgv: unique symbol;
-/** Marca nominal: solo TASA_IGV_18 y TASA_IGV_10 tienen este tipo. */
+/** Marca nominal: solo las constantes TASA_IGV_* de este archivo tienen este tipo. */
 export type TasaIgv = Factor & { readonly [marcaTasaIgv]: true };
 
 export const TASA_IGV_18: TasaIgv = Factor.desde("0.18") as TasaIgv;
 export const TASA_IGV_10: TasaIgv = Factor.desde("0.10") as TasaIgv;
+export const TASA_IGV_10_5: TasaIgv = Factor.desde("0.105") as TasaIgv;
+export const TASA_IGV_15: TasaIgv = Factor.desde("0.15") as TasaIgv;
 
 /** D3: redondearSunat(base × tasa), en la moneda de la base. */
 export function igvEsperado(base: Money, tasa: TasaIgv): Money {

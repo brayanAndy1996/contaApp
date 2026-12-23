@@ -1,6 +1,10 @@
 // Spec 014 · T15. Reconstrucción de destino, explicación y dato de un hallazgo guardado (D-4, D-15).
 import { describe, expect, it } from "vitest";
-import { detallarHallazgo, EXPLICACION_GENERICA } from "./index";
+import { detallarHallazgo as detallar, EXPLICACION_GENERICA } from "./index";
+import type { HallazgoGuardado } from "./hallazgo-vista";
+
+// 053 (plan D-1): la vista exige las fechas del comprobante; aquí, una factura de 2026-10.
+const detallarHallazgo = (h: HallazgoGuardado) => detallar(h, { tipo: "01", emision: "2026-10-05" });
 
 describe("detallarHallazgo", () => {
   it("R-ISC sin XML (San Juan): destino DG, explicación con la base, pide confirmación y no es masiva", () => {

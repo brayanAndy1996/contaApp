@@ -51,6 +51,8 @@ function evaluable(f: FilaCopia, origen: OrigenUsd | null): FilaEvaluable {
     id: f.id,
     proveedor: { tipo: f.proveedor.tipo, numero: f.proveedor.numero },
     comprobante: { tipo: f.comprobante.tipo, serie: f.comprobante.serie, numero: f.comprobante.numero },
+    fechaEmision: f.fechaEmision,
+    fechaModificado: f.datosOficiales.modificado.fecha,
     montos: f.montos,
     ...(origen === null ? {} : { origenUsd: origen }),
     ...(f.xml === null ? {} : { xml: f.xml }),

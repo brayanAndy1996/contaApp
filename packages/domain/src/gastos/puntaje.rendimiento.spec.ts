@@ -155,6 +155,7 @@ describe("CA-15 · evaluarReglas con la R-GP completa frente a la de 011", () =>
       id: `f${i}`,
       proveedor: { ...PROVEEDOR },
       comprobante: { ...COMPROBANTE },
+      fechaEmision: "2026-10-05",
       montos: MontosComprobante.desde("PEN", { biDg: "100.00", igvDg: "18.00", total: "118.00" }),
       xml,
     };

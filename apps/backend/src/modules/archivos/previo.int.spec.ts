@@ -133,7 +133,7 @@ describe("CA-1 · previo de compras sin corregir (mixta 21.48/1.61 y San Juan IS
     expect(r.headers["cache-control"]).toMatch(/no-store/);
   });
 
-  it("F001-2056 trae el error de IGV «1.61 no es 18 % ni 10 % de 21.48» con su filaId, y es el único error", async () => {
+  it("F001-2056 trae el error de IGV «1.61 no es 18 % ni 10.5 % de 21.48» con su filaId, y es el único error", async () => {
     const { c, ids } = await compras();
     const r = await previoOk(contador, c);
     expect(r.body.errores).toHaveLength(1);
@@ -145,7 +145,7 @@ describe("CA-1 · previo de compras sin corregir (mixta 21.48/1.61 y San Juan IS
       diferencia: null,
       excluible: false, // en compras nada se excluye por error: la excluible es solo de ventas del SIRE (D12)
     });
-    expect(r.body.errores[0].explicacion).toContain("1.61 no es 18 % ni 10 % de 21.48");
+    expect(r.body.errores[0].explicacion).toContain("1.61 no es 18 % ni 10.5 % de 21.48");
   });
 
   it("F001-1040 (San Juan) trae el aviso R-ISC con su filaId y no bloquea", async () => {

@@ -12,6 +12,7 @@ const compra = (montos: Partial<typeof CERO>, o: Partial<CompraEvaluable> = {}):
   tipoDoc: "01",
   serie: "F001",
   numero: "1040",
+  fecha: "2026-10-05",
   moneda: "PEN",
   clasificada: false,
   montos: { ...CERO, ...montos },

@@ -18,7 +18,7 @@ import type { ContextoGastos } from "../gastos/contexto";
 import type { Senal } from "../gastos/puntaje";
 import { DICCIONARIO_GLOSAS_BASE } from "../texto/index";
 import { esEntero } from "../texto/entero";
-import { proveedoresValidos, resumenXml } from "./evaluar";
+import { fechasDeCompra, filaDeCompra, proveedoresValidos, resumenXml } from "./evaluar";
 import type { CompraEvaluable } from "./evaluar";
 import { detallarHallazgo } from "./hallazgo-vista";
 import type { DetalleHallazgo, HallazgoGuardado } from "./hallazgo-vista";
@@ -186,16 +186,8 @@ function conReevaluacion(e: EntradaAceptar, h: HallazgoGuardado, d: DetalleHalla
     lecturas: parciales(h.lecturas, c.moneda) as MontosParciales,
   };
   const r = aplicarSugerencia(montos, hallazgo, confirmacionDe(h.regla, e.dato, c.moneda), {
-    filas: [
-      {
-        id: "fila",
-        proveedor: { tipo: c.docTipo, numero: c.docNumero },
-        comprobante: { tipo: c.tipoDoc, serie: c.serie, numero: c.numero },
-        montos,
-        // El XML vigente de la compra, como en la evaluación (016): R-GP y el resto de lo respaldado por XML lo necesitan.
-        ...(xml === null ? {} : { xml }),
-      },
-    ],
+    // Con el XML vigente de la compra, como en la evaluación (016): R-GP y el resto de lo respaldado por XML lo necesitan.
+    filas: [filaDeCompra(c, montos, xml)],
     contexto: {
       proveedoresConocidos: proveedoresValidos(e.proveedoresConocidos),
       proveedoresIsc: proveedoresValidos(e.proveedoresIsc ?? []),
@@ -283,7 +275,7 @@ function respaldada(e: EntradaAceptar, h: HallazgoGuardado, d: DetalleHallazgo):
 export function aceptarSugerenciaGuardada(e: EntradaAceptar): ResultadoAceptar {
   const h = e.hallazgo;
   if (h === undefined) return rechazo("revisar_de_nuevo");
-  const d = detallarHallazgo(h);
+  const d = detallarHallazgo(h, fechasDeCompra(e.compra));
   if (e.enMasa) {
     if (!d.masiva) return rechazo("no_masiva");
   } else if (h.sugerencia !== null) {

@@ -2,12 +2,12 @@
 // Ratificación 15). Llevan cifras canónicas de Money, nombres de campo, límites del formato,
 // posiciones, `U+XXXX` y, en DUPLICADO, los ids de las otras copias. Nunca texto de la fila tal como
 // llegó (razón social, serie, número, documento, fecha o TC). IGV y cuadre reutilizan el texto de 011.
-import type { Money } from "../dinero/index";
+import type { Money, VigenciaTasa } from "../dinero/index";
 import type { Entero } from "../texto/entero";
 import { mix, red } from "../reglas/explicaciones";
 
-/** Mismo texto que R-MIX: «{igv} no es 18 % ni 10 % de {bi}». */
-export const igvNoCuadra = (igv: Money, bi: Money): string => mix(igv, bi);
+/** Mismo texto que R-MIX: «{igv} no es {tasas vigentes} de {bi}» (053, R-6). */
+export const igvNoCuadra = (igv: Money, bi: Money, tasas: readonly VigenciaTasa[]): string => mix(igv, bi, tasas);
 
 /** Mismo texto que R-RED: «La suma de componentes ({suma}) no es igual al total ({total}): diferencia {dif}». */
 export const cuadre = (suma: Money, total: Money): string => red(suma, total);

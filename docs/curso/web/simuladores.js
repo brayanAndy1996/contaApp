@@ -81,6 +81,17 @@
   }
   const soles = (c) => textoDecimal(c, 2);
 
+  // Tasas de un comprobante emitido en 2026 (packages/domain/src/dinero/tasas-igv.ts). La tasa es v / 10^e.
+  const TASAS_IGV = [
+    { valor: "18", texto: "18 %", v: 18n, e: 2 },
+    { valor: "10.5", texto: "10.5 %", v: 105n, e: 3 },
+  ];
+  const avisoTasas = () =>
+    crear("p", {
+      className: "sim-ayuda",
+      textContent: "18 % y 10.5 % son las tasas vigentes para un comprobante emitido en 2026. La tasa especial puede cambiar cada año.",
+    });
+
   window.SIMULADORES = window.SIMULADORES || {};
 
   window.SIMULADORES.dinero = function (lugar) {
@@ -145,7 +156,7 @@
     function vistaIgv() {
       const base = crear("input", { type: "text", value: "2.25", inputMode: "decimal" });
       const tasa = crear("select");
-      tasa.append(crear("option", { value: "18", textContent: "18 %" }), crear("option", { value: "10", textContent: "10 %" }));
+      tasa.append(...TASAS_IGV.map((t) => crear("option", { value: t.valor, textContent: t.texto })));
       const salida = crear("div", { className: "sim-cuerpo", style: "padding:0" });
       const calcular = () => {
         const d = leerDecimal(base.value);
@@ -153,9 +164,10 @@
           salida.replaceChildren(veredicto("error", "Money solo acepta montos con hasta 2 decimales y punto decimal, por ejemplo <code>2.25</code> o <code>-8.94</code>."));
           return;
         }
-        const t = BigInt(tasa.value);
-        const exacto4 = aEscala(d, 2) * t; // base en céntimos × tasa = escala 4
-        const sunat = aCentimos(exacto4, 4);
+        const t = TASAS_IGV.find((x) => x.valor === tasa.value);
+        const escala = 2 + t.e; // base en céntimos (escala 2) × tasa (escala e)
+        const exacto = aEscala(d, 2) * t.v;
+        const sunat = aCentimos(exacto, escala);
         const f = Number(base.value.trim()) * (Number(tasa.value) / 100);
         const fixed = f.toFixed(2);
         const redondeoComun = String(Math.round(f * 100) / 100);
@@ -170,13 +182,13 @@
             ]),
             crear("div", { className: "sim-caja buena" }, [
               crear("h4", { textContent: "Con ContApp" }),
-              crear("div", { className: "sim-fila" }, [crear("span", { textContent: "MontoExacto" }), crear("span", { textContent: textoDecimal(exacto4, 4) })]),
+              crear("div", { className: "sim-fila" }, [crear("span", { textContent: "MontoExacto" }), crear("span", { textContent: textoDecimal(exacto, escala) })]),
               crear("div", { className: "sim-fila" }, [crear("span", { textContent: "redondearSunat" }), crear("span", { textContent: soles(sunat) })]),
               crear("div", { className: "sim-cifra", textContent: "IGV S/ " + soles(sunat) }),
             ]),
           ]),
           bienFixed
-            ? veredicto("ok", "Aquí <code>toFixed(2)</code> acierta, pero por casualidad. Prueba la base <code>2.25</code>: el exacto es 0.4050 y SUNAT sube a 0.41.")
+            ? veredicto("ok", "Aquí <code>toFixed(2)</code> acierta, pero por casualidad. Prueba la base <code>2.25</code> al 18 %: el exacto es 0.4050 y SUNAT sube a 0.41.")
             : veredicto("error", `<strong>toFixed(2) da ${esc(fixed)}, SUNAT da ${soles(sunat)}.</strong> En binario el resultado queda un pelo por debajo del medio céntimo y toFixed redondea hacia abajo.`),
         );
       };
@@ -191,7 +203,7 @@
         });
         ejemplos.append(btn);
       }
-      zona.replaceChildren(crear("div", { className: "sim-controles" }, [campo("Base imponible (S/)", base), campo("Tasa", tasa)]), ejemplos, salida);
+      zona.replaceChildren(crear("div", { className: "sim-controles" }, [campo("Base imponible (S/)", base), campo("Tasa", tasa)]), avisoTasas(), ejemplos, salida);
       calcular();
     }
 
@@ -215,12 +227,9 @@
         const c = Object.fromEntries(Object.entries(d).map(([k, x]) => [k, aEscala(x, 2)]));
         const suma = c.bi + c.igv + c.ng;
         const diferencia = c.total - suma;
-        const esperado = (t) => aCentimos(c.bi * BigInt(t), 4);
-        const e18 = esperado(18);
-        const e10 = esperado(10);
+        const esperados = TASAS_IGV.map((t) => ({ texto: t.texto, monto: aCentimos(c.bi * t.v, 2 + t.e) }));
         const abs = (x) => (x < 0n ? -x : x);
-        const cuadra18 = abs(c.igv - e18) <= 1n;
-        const cuadra10 = abs(c.igv - e10) <= 1n;
+        const hallada = esperados.find((x) => abs(c.igv - x.monto) <= 1n);
         const numberSuma = Number(campos.bi.value) + Number(campos.igv.value) + Number(campos.ng.value);
         const items = [];
         items.push(
@@ -230,10 +239,10 @@
         );
         if (c.igv === 0n && c.bi !== 0n)
           items.push(veredicto("aviso", `<strong>Aviso R-ISC:</strong> base gravada ${soles(c.bi)} con IGV 0.00. No bloquea (D18 de 012); puede ser un ISC mal registrado, como el caso San Juan.`));
-        else if (cuadra18 || cuadra10)
-          items.push(veredicto("ok", `<strong>IGV:</strong> ${soles(c.igv)} cuadra con el ${cuadra18 ? "18 %" : "10 %"} de ${soles(c.bi)} (esperado ${soles(cuadra18 ? e18 : e10)}, tolerancia ±0.01).`));
+        else if (hallada)
+          items.push(veredicto("ok", `<strong>IGV:</strong> ${soles(c.igv)} cuadra con el ${hallada.texto} de ${soles(c.bi)} (esperado ${soles(hallada.monto)}, tolerancia ±0.01).`));
         else
-          items.push(veredicto("error", `<strong>IGV:</strong> «${soles(c.igv)} no es 18 % ni 10 % de ${soles(c.bi)}». Esperado ${soles(e18)} (18 %) o ${soles(e10)} (10 %). Bloquea la generación.`));
+          items.push(veredicto("error", `<strong>IGV:</strong> «${soles(c.igv)} no es ${esperados.map((x) => x.texto).join(" ni ")} de ${soles(c.bi)}». Esperado ${esperados.map((x) => `${soles(x.monto)} (${x.texto})`).join(" o ")}. Bloquea la generación.`));
         items.push(
           crear("p", {
             className: "sim-ayuda",
@@ -265,6 +274,7 @@
           campo("No gravado", campos.ng),
           campo("Total del comprobante", campos.total),
         ]),
+        avisoTasas(),
         ejemplos,
         salida,
       );

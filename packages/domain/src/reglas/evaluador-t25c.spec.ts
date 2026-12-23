@@ -19,6 +19,7 @@ const fila = (id: string, numero: string, m: Record<string, string>): FilaEvalua
   id,
   proveedor: { tipo: "6", numero },
   comprobante: { tipo: "01", serie: "F001", numero: "77" },
+  fechaEmision: "2026-10-05",
   montos: MontosComprobante.desde("PEN", { ...CERO, ...m }),
 });
 const contexto = (o: Partial<ContextoReglas> = {}): ContextoReglas => ({

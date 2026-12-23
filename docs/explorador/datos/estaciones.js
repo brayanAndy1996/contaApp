@@ -13,7 +13,7 @@ window.CONTAPP_DATA.estaciones = Object.assign(window.CONTAPP_DATA.estaciones ||
       porQueImporta: "El SIRE manda todo a **DG** por defecto y no revisa si el IGV cuadra con la base. Si declaras así, el reemplazo puede salir **\"procesado con errores\"** o tu cliente usa un crédito fiscal que no le corresponde.",
       reglas: [
         { codigo: "R-MIX", nombre: "Factura mixta", principal: true,
-          texto: "Si el IGV no cuadra con 18 % ni con 10 % de la base, la factura probablemente mezcla gravado y no gravado. Se propone **gravado = IGV ÷ tasa** y **no gravado = base − gravado**, y se confirma con el XML." },
+          texto: "Si el IGV no cuadra con ninguna tasa vigente de la base, la factura probablemente mezcla gravado y no gravado. Se propone **gravado = IGV ÷ 18 %** y **no gravado = base − gravado**, y se confirma con el XML." },
         { codigo: "R-ISC", nombre: "ISC mal ubicado", texto: "Base gravada con IGV 0, o proveedor que emite ISC (ej. cerveza): el monto se mueve a ISC." },
         { codigo: "R-RED", nombre: "Redondeo", texto: "La suma de las partes no da el total (típico en dólares por el tipo de cambio): se ajusta a 2 decimales como lo valida SUNAT." },
         { codigo: "R-NUM", nombre: "Numeración", texto: "Salto en la correlatividad de ventas (ej. B001-290 → B001-292): alerta de comprobante faltante." },
@@ -26,7 +26,7 @@ window.CONTAPP_DATA.estaciones = Object.assign(window.CONTAPP_DATA.estaciones ||
           ["Base imponible en la propuesta", "21.48"],
           ["IGV en la propuesta", "1.61"],
           ["IGV esperado al 18 % (21.48 × 0.18)", "3.87 ✗", "error"],
-          ["IGV esperado al 10 % (21.48 × 0.10)", "2.15 ✗", "error"],
+          ["IGV esperado al 10.5 % (21.48 × 0.105)", "2.26 ✗", "error"],
           ["Gravado = 1.61 ÷ 0.18 (el XML precisa)", "8.97", "clave"],
           ["No gravado = 21.48 − 8.97", "12.51", "clave"],
           ["Control: 8.97 × 0.18", "1.61 ✓", "ok"]

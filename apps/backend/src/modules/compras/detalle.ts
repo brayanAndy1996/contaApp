@@ -13,6 +13,7 @@ import {
   type HallazgoVista,
   type ItemXml,
 } from "@contapp/shared";
+import { fechasDe } from "./evaluable.js";
 import { aHallazgoVista } from "./vistas.js";
 
 /** Columnas que cada regla de 011 puede explicar cuando SIRE y XML difieren (D-9). R-NEW y R-GP no tocan montos. */
@@ -138,7 +139,8 @@ export function conAutorXml(dto: DetalleLupa, autores: Autores): DetalleLupa {
 export function aDetalleLupa(d: DetalleXmlLeido, historial: readonly CompraHistorialProveedor[]): DetalleLupa {
   const { compra } = d;
   const detalle = d.xml === null ? null : (d.xml.detalle as DetalleXml);
-  const hallazgos = d.hallazgos.map(aHallazgoVista);
+  const fechas = fechasDe(compra);
+  const hallazgos = d.hallazgos.map((h) => aHallazgoVista(h, fechas));
   return {
     cabecera: {
       ruc: compra.docNumero,

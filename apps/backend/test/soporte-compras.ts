@@ -559,6 +559,7 @@ export async function abrirBancoCompras(): Promise<BancoCompras> {
         id,
         proveedor: { tipo: "6", numero: f.rucContraparte },
         comprobante: { tipo: f.tipo, serie: f.serie, numero: f.numero },
+        fechaEmision: f.fechaEmision,
         montos: MontosComprobante.desde(f.moneda, {
           biDg: f.biDg,
           igvDg: f.igvDg,

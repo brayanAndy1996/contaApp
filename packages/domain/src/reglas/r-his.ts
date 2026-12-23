@@ -22,7 +22,8 @@ const MINUSCULA_ASCII = /[a-z]/g;
 /** Cota previa a transformar un texto de identidad (la misma que la entrada de 011). */
 const LARGO_MAX = 64;
 
-const CLAVES_FILA = ["id", "proveedor", "comprobante", "montos", "origenUsd", "xml"];
+// 053: R-HIS recibe FilaEvaluable, pero no mira tasas: acepta las fechas y no las lee.
+const CLAVES_FILA = ["id", "proveedor", "comprobante", "montos", "origenUsd", "xml", "fechaEmision", "fechaModificado"];
 const REQUERIDAS_FILA = ["id", "proveedor", "montos"];
 const CLAVES_REGLA = ["id", "proveedor", "destino"];
 const CLAVES_DOC = ["tipo", "numero"];

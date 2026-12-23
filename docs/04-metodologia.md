@@ -94,7 +94,7 @@ Para cada spec (y si hace falta, para cada tarea) responder:
 **Catálogo de ataques por tipo de módulo**
 | Módulo | Ataques |
 |---|---|
-| Dinero / reglas / prevalidación | 0, negativos, 0.005, 0.015, montos enormes, USD con tipo de cambio de 3 o más decimales, IGV al 10 % vs 18 %, base 0 con IGV > 0, filas con todos los tributos, notas de crédito (montos negativos), redondeos que se acumulan |
+| Dinero / reglas / prevalidación | 0, negativos, 0.005, 0.015, montos enormes, USD con tipo de cambio de 3 o más decimales, IGV con la tasa especial vigente en su fecha vs 18 %, base 0 con IGV > 0, filas con todos los tributos, notas de crédito (montos negativos), redondeos que se acumulan |
 | Formatos TXT/ZIP | Caracteres especiales en razón social (ñ, tildes, `|`, saltos de línea), campos vacíos, longitudes máximas, periodo de otro año |
 | Aislamiento (RLS) | Cambiar `tenantId`/`clienteId` en la URL y el cuerpo, transacción sin `set_config`, `set_config` de otro tenant, consultas en lote mezclando IDs |
 | Permisos y alcance | Rol asistente llamando endpoints de aprobación, usuario desactivado con sesión viva, cliente desasignado durante la sesión |

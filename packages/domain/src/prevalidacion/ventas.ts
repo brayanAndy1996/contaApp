@@ -1,13 +1,14 @@
 // Prevalidación de una fila de ventas (spec 012b, D1, D12, P-6, P-8; plan, Contratos: Dominio). Es la
 // única verdad de «esta venta tiene error»: la usa `prevalidar` por dentro y el servidor, con
 // `erroresDeFilaVenta`, para decidir si una venta del SIRE es excluible. Sin las reglas de 011: el IGV se
-// mira sobre `baseGravada` (18 % o 10 %, como igvAceptable de compras) y el cuadre es exacto (cuadraVenta).
+// mira sobre `baseGravada` (tasas vigentes, igvAceptable como en compras; 053) y el cuadre es exacto (cuadraVenta).
 import type { Cuadrable, Money } from "../dinero/index";
+import { igvAceptable } from "../dinero/tasas-igv";
 import { seleccionarFormato } from "../formatos/registro";
 import type { RegistroFormatos } from "../formatos/registro";
 import type { CabeceraTxt, FormatoTxt } from "../formatos/tipos";
 import { COMPONENTES_VENTA } from "../ventas/columnas";
-import { erroresCuadre, erroresTipoCambio, igvAceptable } from "./aritmetica";
+import { erroresCuadre, erroresTipoCambio, tasasDeFila } from "./aritmetica";
 import { compararErrores, invalida, leerCabecera, leerFilasVenta } from "./entrada";
 import type { FilaVentaCopia } from "./entrada";
 import { crearError } from "./errores";
@@ -21,11 +22,14 @@ function cuadrable(f: FilaVentaCopia): Cuadrable {
   return { moneda: f.moneda, total: f.montos.total, componentes: () => componentes };
 }
 
-/** IGV sobre la base gravada: 0.00, o del mismo signo que la base y a 18 % o 10 % (±0.01). */
+/** IGV sobre la base gravada: 0.00, o del mismo signo que la base y a una tasa vigente en su fecha (±0.01). */
 function igvVenta(f: FilaVentaCopia): ErrorPrevalidacion[] {
   const { baseGravada, igv } = f.montos;
-  if (igvAceptable(baseGravada, igv)) return [];
-  return [crearError({ filaId: f.id, codigo: "IGV", campo: "igv", explicacion: igvNoCuadra(igv, baseGravada) })];
+  const tasas = tasasDeFila(f);
+  if (igvAceptable(baseGravada, igv, tasas)) return [];
+  return [
+    crearError({ filaId: f.id, codigo: "IGV", campo: "igv", explicacion: igvNoCuadra(igv, baseGravada, tasas) }),
+  ];
 }
 
 /**

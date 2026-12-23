@@ -9,6 +9,7 @@ import { MontosComprobante } from "../comprobante/index";
 import type { ColumnaCompra } from "../comprobante/index";
 import { DICCIONARIO_GLOSAS_BASE } from "../texto/index";
 import { DineroError } from "../dinero/index";
+import type { FechasTasa } from "../dinero/index";
 import { ReglasError, cumpleModoEstandar } from "../reglas/index";
 // Interno del paquete (como prevalidar): fuera de la superficie pública fijada por R2b-1.
 import { crearEvaluadorReglas } from "../reglas/motor";
@@ -74,6 +75,10 @@ export interface CompraEvaluable {
   readonly tipoDoc: string;
   readonly serie: string;
   readonly numero: string;
+  /** Emisión AAAA-MM-DD, con el nombre de `CompraLeida`: decide las tasas de IGV (053, R-2). */
+  readonly fecha: string;
+  /** Spec 053 (R-3): documento modificado de una nota; sin fecha o «» = desconocida. */
+  readonly datosOficiales?: { readonly modificado?: { readonly fecha?: string } };
   readonly moneda: "PEN" | "USD";
   readonly clasificada: boolean;
   /** Las 10 columnas y el total como cadenas decimales. */
@@ -169,6 +174,28 @@ export function resumenXml(c: CompraEvaluable, opciones: Pick<OpcionesEvaluar, "
   }
 }
 
+/** Fechas con que se eligen las tasas de IGV de la compra (053, R-2 y R-3). */
+export function fechasDeCompra(c: CompraEvaluable): FechasTasa {
+  return { tipo: c.tipoDoc, emision: c.fecha, modificado: c.datosOficiales?.modificado?.fecha };
+}
+
+/**
+ * La compra como la reciben las reglas. La usan la evaluación y la aceptación: si difieren, `aplicarSugerencia` no reproduce el
+ * hallazgo guardado.
+ */
+export function filaDeCompra(c: CompraEvaluable, montos: MontosComprobante, xml: ResumenXml | null): FilaEvaluable {
+  const { emision, modificado } = fechasDeCompra(c);
+  return {
+    id: "fila",
+    proveedor: { tipo: c.docTipo, numero: c.docNumero },
+    comprobante: { tipo: c.tipoDoc, serie: c.serie, numero: c.numero },
+    fechaEmision: emision,
+    fechaModificado: modificado,
+    montos,
+    ...(xml === null ? {} : { xml }),
+  };
+}
+
 /**
  * Evaluación de una compra por llamada sobre un único entorno (el historial de proveedores del cliente y el diccionario base).
  * Se guarda UN hallazgo por regla y versión (la tabla lo exige): si una regla marca varios destinos de la misma compra queda
@@ -202,14 +229,8 @@ export function crearEvaluarCompras(
   const evaluarReglas = crearEvaluadorReglas(contexto);
   return (c) => {
     try {
-      const fila: FilaEvaluable = {
-        id: "fila",
-        proveedor: { tipo: c.docTipo, numero: c.docNumero },
-        comprobante: { tipo: c.tipoDoc, serie: c.serie, numero: c.numero },
-        montos: MontosComprobante.desde(c.moneda, c.montos),
-      };
-      const xml = resumenXml(c, opciones);
-      const resultado = evaluarReglas([xml === null ? fila : { ...fila, xml }]);
+      const montos = MontosComprobante.desde(c.moneda, c.montos);
+      const resultado = evaluarReglas([filaDeCompra(c, montos, resumenXml(c, opciones))]);
       const porRegla = new Map<string, HallazgoJson>();
       for (const h of resultado.hallazgos) {
         // R-NEW y R-STD resueltos por el contador (la fila ya está `clasificada`) no reaparecen (D-4; 025, D-8).

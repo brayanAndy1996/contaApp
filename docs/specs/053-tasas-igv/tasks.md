@@ -4,19 +4,19 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Propuesta: se ajusta al aprobar
 
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 |---|---|---|---|---|---|---|---|
-| T1 | Pruebas de la tabla y de la función única (rojo) | tester | sonnet | — | ✓ | — | [ ] |
-| T2 | Tabla, `tasasIgvDe` e `igvCuadraConAlguna` | backend | opus | T1 | ✓ | — | [ ] |
-| T3 | Pruebas de reglas, prevalidación y edición; ajuste de las que fijan 18/10 (rojo) | tester | sonnet | T2 | ✓ | — | [ ] |
-| T4 | Reglas, prevalidación y edición con las tasas vigentes | backend | opus | T3 | ✓ | — | [ ] |
-| T5 | Pasar las fechas desde backend y worker | backend | sonnet | T4 | ✓ | — | [ ] |
-| T6 | Ronda adversarial | adversario | opus | T5 | — | ✓ | [ ] |
-| T7 | Corregir hallazgos | backend | opus | T6 | — | — | [ ] |
-| T8 | Documentos (CA-11) ∥ | devops | haiku | T4 | — | — | [ ] |
-| T9 | Verificar criterios | tester | sonnet | T7, T8 | — | — | [ ] |
-| T10 | Revisión final contra la spec | arquitecto | opus | T9 | — | — | [ ] |
-| T11 | Cierre: PR, `cierre.md`, `ESTADO.md` | devops | haiku | T10 | — | — | [ ] |
+| T1 | Pruebas de la tabla y de la función única (rojo) | tester | sonnet | — | ✓ | — | [x] |
+| T2 | Tabla, `tasasIgvDe` e `igvCuadraConAlguna` | backend | opus | T1 | ✓ | — | [x] |
+| T3 | Pruebas de reglas, prevalidación y edición; ajuste de las que fijan 18/10 (rojo) | tester | sonnet | T2 | ✓ | — | [x] |
+| T4 | Reglas, prevalidación y edición con las tasas vigentes | backend | opus | T3 | ✓ | — | [x] |
+| T5 | Pasar las fechas desde backend y worker | backend | sonnet | T4 | ✓ | — | [x] |
+| T6 | Ronda adversarial | adversario | opus | T5 | — | ✓ | [x] |
+| T7 | Corregir hallazgos | backend | opus | T6 | — | — | [x] |
+| T8 | Documentos (CA-11) ∥ | devops | haiku | T4 | — | — | [x] |
+| T9 | Verificar criterios | tester | sonnet | T7, T8 | — | — | [x] |
+| T10 | Revisión final contra la spec | arquitecto | opus | T9 | — | — | [x] |
+| T11 | Cierre: PR, `cierre.md`, `ESTADO.md` | devops | haiku | T10 | — | — | [~] |
 
-Escalamientos: —
+Escalamientos: T8 · de haiku a sonnet · el simulador del curso quedó con la regla vieja.
 
 ## T1 · Pruebas de la tabla
 - **Contexto**: `spec.md` (Reglas, CA-3 a CA-5), `plan.md#contratos`, `packages/domain/src/dinero/igv.ts`, `igv.spec.ts`

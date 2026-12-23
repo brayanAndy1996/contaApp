@@ -150,19 +150,22 @@ El propio archivo documenta lo que el lint **no** puede cerrar (`eslint.config.m
 
 ## 7. El motor de reglas, contado por un contador
 
-`packages/domain/src/reglas/motor.ts` evalúa cada fila del registro de compras y devuelve **hallazgos** con una explicación y, si puede, una **sugerencia**. Nunca corrige solo: el contador confirma. El reparto por destino está en `motor.ts:29-41`:
+`packages/domain/src/reglas/motor.ts` evalúa cada fila del registro de compras y devuelve **hallazgos** con una explicación y, si puede, una **sugerencia**. Nunca corrige solo: el contador confirma. El reparto por destino está en `motor.ts:34-42`:
 
 ```ts
-for (const d of destinosActivos(fila)) {            // DG, DGNG, DNG por separado
-  if (d.igv.esCero()) hallazgos.push(evaluarIscIgvCero(fila, d));        // R-ISC
-  else if (!igvCuadra(d.bi, d.igv, TASA_IGV_18) && !igvCuadra(d.bi, d.igv, TASA_IGV_10))
-    hallazgos.push(evaluarMix(fila, d));                                  // R-MIX
-  else if (marcado) hallazgos.push(evaluarIscMarcado(fila, d));          // proveedor de ISC
-}
+  for (const d of destinosActivos(fila)) {
+    if (d.igv.esCero()) {
+      hallazgos.push(evaluarIscIgvCero(fila, d));
+    } else if (!igvAceptable(d.bi, d.igv, fila.tasas)) {
+      hallazgos.push(evaluarMix(fila, d));
+    } else if (marcado) {
+      hallazgos.push(evaluarIscMarcado(fila, d));
+    }
+  }
 ```
 
 - **R-ISC** (`reglas/r-isc.ts`): "Tengo base gravada pero el IGV es cero. Eso no es una compra gravada: probablemente es ISC (un licor, un combustible)". Caso real de la spec 011 (CA-1, San Juan): BI DG 770.00, IGV 0.00, total 770.00 → sugerencia "mover 770.00 de BI DG a ISC". Sin XML requiere confirmación; con XML que trae ISC 770.00 se respalda. Al aplicarla: ISC 770.00, BI DG 0.00, total igual.
-- **R-MIX** (`reglas/r-mix.ts`): "El IGV no es el 18 % ni el 10 % de la base. Parte de esa base no estaba gravada". Caso real (CA-2): BI 21.48, IGV 1.61. 1.61 / 0.18 = 8.944… → estimado **8.94**. Pero varios gravados dan el mismo IGV redondeado: de 8.92 a 8.97 todos producen 1.61 (8.92 × 0.18 = 1.6056 → 1.61; 8.97 × 0.18 = 1.6146 → 1.61). Por eso sin XML se ofrece un **rango 8.92–8.97** y el contador elige; con XML se usa el exacto (8.97, que deja 12.51 no gravado).
+- **R-MIX** (`reglas/r-mix.ts`): "El IGV no corresponde a ninguna tasa vigente de la base. Parte de esa base no estaba gravada". Caso real (CA-2): BI 21.48, IGV 1.61. 1.61 / 0.18 = 8.944… → estimado **8.94**. Pero varios gravados dan el mismo IGV redondeado: de 8.92 a 8.97 todos producen 1.61 (8.92 × 0.18 = 1.6056 → 1.61; 8.97 × 0.18 = 1.6146 → 1.61). Por eso sin XML se ofrece un **rango 8.92–8.97** y el contador elige; con XML se usa el exacto (8.97, que deja 12.51 no gravado).
 - **R-RED** (`reglas/r-red.ts`): "La suma de columnas no da el total". Si la diferencia es de redondeo (≤ 0.01 por cada componente distinto de cero) sugiere ajustar el total; si hay XML y su total coincide, ajusta la columna que difiere; más allá, solo avisa.
 - **R-NEW** (`reglas/r-new.ts`): "Este proveedor no lo conozco para este cliente". No toca montos; pide clasificar el destino (`sugerencia: { tipo: "clasificar" }`, `requiereConfirmacion: true`).
 - (Hay una quinta, **R-GP**: glosa con palabras de consumo personal, como "zapatilla".)

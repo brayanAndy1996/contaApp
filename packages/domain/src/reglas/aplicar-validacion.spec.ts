@@ -78,7 +78,8 @@ describe("aplicarSugerencia: hallazgo falsificado → EntradaReglasInvalidaError
 describe("aplicarSugerencia: bordes de separar y ajustar", () => {
   it("R-MIX con exacto del 10 % fuera de [min, max]: sin confirmación aplica el exacto y confirmarlo también vale", () => {
     const m = montos("PEN", { biDg: "80.00", igvDg: "5.00", total: "85.00" });
-    const f = fila({ montos: m, xml: xml({ gravado: pen("50.00"), igv: pen("5.00"), noGravado: pen("30.00"), total: pen("85.00") }) });
+    // 053: fecha de 2025, cuando la especial era el 10 %.
+    const f = fila({ fechaEmision: "2025-10-05", montos: m, xml: xml({ gravado: pen("50.00"), igv: pen("5.00"), noGravado: pen("30.00"), total: pen("85.00") }) });
     const h = unico(evaluar([f]).hallazgos, "R-MIX");
     const e = { filas: [f], contexto: ctx() };
     expect(aplicarSugerencia(m, h, undefined, e).montos.obtener("biDg").toString()).toBe("50.00");

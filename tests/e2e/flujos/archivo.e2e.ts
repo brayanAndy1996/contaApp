@@ -70,7 +70,7 @@ test.describe("E-08 · generar archivo", () => {
     await page.goto(rutaCompras(cliente.id, PERIODO));
     await expect(filaDe(page, "F001-2056")).toBeVisible();
 
-    // 1. El previo: la mixta tiene un IGV que no es 18 % ni 10 %. Bloquea y dice de qué comprobante es.
+    // 1. El previo: la mixta tiene un IGV que no es 18 % ni 10.5 %. Bloquea y dice de qué comprobante es.
     const panel = await abrirPanelArchivo(page);
     await expect(
       estado(page, /^El archivo no se puede generar todavía\./),
@@ -82,7 +82,7 @@ test.describe("E-08 · generar archivo", () => {
     await expect(botonGenerar(panel)).toBeDisabled();
     await expect(erroresDe(panel).getByText("F001-2056 ·")).toBeVisible();
     await expect(
-      erroresDe(panel).getByText("1.61 no es 18 % ni 10 % de 21.48"),
+      erroresDe(panel).getByText("1.61 no es 18 % ni 10.5 % de 21.48"),
     ).toBeVisible();
 
     // 2. El enlace del error lleva la fila a la vista (012b T23a P-1).

@@ -14,7 +14,9 @@ const ent = (filas: FilaEvaluable[], contexto = ctxBase()) => ({ filas, contexto
 /** igvEsperado en centavos: redondeo half-up de base × pct / 100 (la base ≥ 0). */
 const esperado = (base: number, pct: number): number => Math.floor((pct * base + 50) / 100);
 const cuadra = (bi: number, igv: number, pct: number): boolean => Math.abs(igv - esperado(bi, pct)) <= 1;
-const dispara = (bi: number, igv: number): boolean => !cuadra(bi, igv, 18) && !cuadra(bi, igv, 10);
+// 053: la especial de las filas (emitidas en 2026) es 10.5 %, en milésimos para no salir de enteros.
+const cuadraEspecial = (bi: number, igv: number): boolean => Math.abs(igv - Math.floor((105 * bi + 500) / 1000)) <= 1;
+const dispara = (bi: number, igv: number): boolean => !cuadra(bi, igv, 18) && !cuadraEspecial(bi, igv);
 
 /** Rango {g | esperado(g, 18) = igv} ∩ [1, bi] en forma cerrada; null si es vacío. */
 function rangoOraculo(bi: number, igv: number): { lo: number; hi: number; estimado: number } | null {
@@ -166,18 +168,18 @@ describe("precedencia (CA-5)", () => {
     expect(evaluar([fila({ icbper: "0.50" })]).hallazgos).toEqual([]);
   });
 
-  it("una fila que cuadra a 18 % o a 10 % (±0.01) no dispara R-MIX", () => {
+  it("una fila que cuadra a 18 % o a 10.5 % (±0.01) no dispara R-MIX", () => {
     const sinMix = (bi: string, igv: string) =>
       de(evaluar([fila({ biDg: bi, igvDg: igv })]).hallazgos, "R-MIX").length === 0;
     for (const igv of ["17.99", "18.00", "18.01"]) expect(sinMix("100.00", igv)).toBe(true);
-    for (const igv of ["9.99", "10.00", "10.01"]) expect(sinMix("100.00", igv)).toBe(true);
+    for (const igv of ["10.49", "10.50", "10.51"]) expect(sinMix("100.00", igv)).toBe(true);
     for (const igv of ["3.86", "3.87", "3.88"]) expect(sinMix("21.48", igv)).toBe(true);
   });
 
-  it("a 0.02 del 18 % o del 10 % sí dispara R-MIX", () => {
+  it("a 0.02 del 18 % o del 10.5 % sí dispara R-MIX", () => {
     const conMix = (bi: string, igv: string) =>
       de(evaluar([fila({ biDg: bi, igvDg: igv })]).hallazgos, "R-MIX").length === 1;
-    for (const igv of ["17.98", "18.02", "9.98", "10.02"]) expect(conMix("100.00", igv)).toBe(true);
+    for (const igv of ["17.98", "18.02", "10.48", "10.52"]) expect(conMix("100.00", igv)).toBe(true);
     for (const igv of ["3.85", "3.89"]) expect(conMix("21.48", igv)).toBe(true);
   });
 

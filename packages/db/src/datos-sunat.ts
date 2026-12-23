@@ -4,6 +4,8 @@
 //    escribe sobre la versión vigente sin crear una versión nueva, con la función `completar_datos_compras` de 0101 (el trigger
 //    `compra_version_datos_completar` lo acota además en la BD).
 //    El documento modificado va completo o no va: se escribe solo si TODAS sus columnas están en NULL (nunca mezcla dos documentos).
+//  - `comprasQueGananModificado`: antes de completar, las compras a las que les llega la fecha del documento modificado (053): esa
+//    fecha decide las tasas de IGV de una nota, así que quien completa las vuelve a evaluar.
 //  - `editarDatosVenta`: la edición R-8 de una venta (backend); escribe las 6 columnas tal como vienen (la mezcla la arma el servicio).
 // Nunca registran ni devuelven en un error los valores.
 import { columnasDeCompra, columnasDeVenta, type ColumnasDatosVenta, type DatosOficialesDb } from "./datos-oficiales";
@@ -38,6 +40,16 @@ const SQL_COMPLETAR_VENTAS = `update venta v set
 /** Compras: por la función acotada de 0101 (el worker no tiene UPDATE de ninguna columna de `compra_version`, RNF-052). */
 const SQL_COMPLETAR_COMPRAS = "select public.completar_datos_compras($1::uuid, $2, $3::jsonb) as n";
 
+// La versión vigente con el lateral de `SQL_EXISTENTES` (022 RP-2: sin estadísticas, un join plano podía degenerar en O(n²)). La
+// condición es la de `completar_datos_compras`: el documento modificado se escribe solo si todas sus columnas están en NULL.
+const SQL_GANAN_MODIFICADO = `select c.id
+  from compra c
+  join lateral (select v.mod_fecha, v.mod_tipo, v.mod_serie, v.mod_numero, v.mod_dam from compra_version v
+    where v.tenant_id = c.tenant_id and v.compra_id = c.id and v.n = c.version_vigente offset 0) v on true
+  where c.cliente_id = $1 and c.periodo = $2 and c.descartada_en is null and c.clave = any($3::text[])
+    and ${MOD_V_NULO} and v.mod_dam is null
+  order by c.id`;
+
 const SQL_EDITAR_VENTA = `update venta set fecha_vencimiento = $2::date, mod_fecha = $3::date, mod_tipo = $4, mod_serie = $5,
     mod_numero = $6, nombre_contraparte = $7
   where id = $1`;
@@ -60,6 +72,21 @@ export async function completarDatosVentas(
     n += (await consultar(tx, SQL_COMPLETAR_VENTAS, [ctx.clienteId, ctx.periodo, JSON.stringify(lote)])).rowCount;
   }
   return n;
+}
+
+/**
+ * Ids (ascendentes) de las compras vivas a las que `completarDatosCompras(tx, ctx, filas)` les va a llenar la fecha del documento
+ * modificado. Se llama ANTES de completar: después ya no se distinguen de las que la tenían.
+ */
+export async function comprasQueGananModificado(
+  tx: TxConsulta,
+  ctx: { clienteId: string; periodo: string },
+  filas: readonly FilaDatosSunat[],
+): Promise<string[]> {
+  const claves = filas.filter((f) => columnasDeCompra(f.datosOficiales).mod_fecha !== null).map((f) => f.clave);
+  if (claves.length === 0) return [];
+  const r = await consultar(tx, SQL_GANAN_MODIFICADO, [ctx.clienteId, ctx.periodo, claves]);
+  return r.rows.map((x) => x.id as string);
 }
 
 /** Compras «iguales» de una descarga o importación: completa los datos en NULL de la versión vigente. Devuelve cuántas cambió. */

@@ -82,7 +82,7 @@ function rMixSinXml(numero: string, montos: Partial<Montos>, tipoDoc = "01"): Ha
   const completo = { biDg: "0.00", igvDg: "0.00", biDgng: "0.00", igvDgng: "0.00", biDng: "0.00", igvDng: "0.00",
     noGravado: "0.00", isc: "0.00", icbper: "0.00", otrosTributos: "0.00", total: "0.00", ...montos };
   const h = crearEvaluarCompras([{ tipo: "6", numero: RUC_MIXTA }], { xmlSimuladoEnReglas: false })({
-    docTipo: "6", docNumero: RUC_MIXTA, tipoDoc, serie: "F001", numero, moneda: "PEN", clasificada: false, montos: completo,
+    docTipo: "6", docNumero: RUC_MIXTA, tipoDoc, serie: "F001", numero, fecha: "2026-10-05", moneda: "PEN", clasificada: false, montos: completo,
   });
   return h.filter((x) => x.regla === "R-MIX") as HallazgoSembrado[];
 }

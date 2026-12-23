@@ -68,7 +68,8 @@ export interface PersistidorLibro<D = unknown> {
   ): Promise<void | ResultadoInsertar>;
   /**
    * Opcional (043, R-8). En la misma transacción, después de `insertar`, con las filas «iguales» a lo guardado: completa los datos para
-   * SUNAT que están en NULL (sin pisar, sin tocar montos; en compras sobre la versión vigente, sin versión nueva).
+   * SUNAT que están en NULL (sin pisar, sin tocar montos; en compras sobre la versión vigente, sin versión nueva, y re-evaluando las
+   * que ganan la fecha del documento modificado: 053, H-053-2).
    */
   completar?(tx: TxPersistidor, ctx: ContextoPersistidor, iguales: readonly FilaPreparada<D>[]): Promise<void>;
   /**

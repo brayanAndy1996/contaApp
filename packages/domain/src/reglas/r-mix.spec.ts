@@ -9,7 +9,7 @@ import type { FilaEvaluable } from "./index";
 const ent = (filas: FilaEvaluable[], contexto = ctxBase()) => ({ filas, contexto });
 
 const MIXTA = { biDg: "21.48", igvDg: "1.61" }; // total 23.09
-const EXPLICACION_MIXTA = "1.61 no es 18 % ni 10 % de 21.48";
+const EXPLICACION_MIXTA = "1.61 no es 18 % ni 10.5 % de 21.48";
 
 describe("R-MIX sin XML: la mixta 21.48 / 1.61 (CA-2, HU-24)", () => {
   it("un hallazgo R-MIX con rango gravado 8.92–8.97, estimado 8.94 y sin exacto", () => {
@@ -30,7 +30,7 @@ describe("R-MIX sin XML: la mixta 21.48 / 1.61 (CA-2, HU-24)", () => {
     expect(h.dato).toBe("gravado");
   });
 
-  it("explica '1.61 no es 18 % ni 10 % de 21.48'", () => {
+  it("explica '1.61 no es 18 % ni 10.5 % de 21.48'", () => {
     const h = unico(evaluar([fila(MIXTA)]).hallazgos, "R-MIX");
     expect(h.explicacion).toContain(EXPLICACION_MIXTA);
   });
@@ -120,6 +120,7 @@ describe("R-MIX con XML (CA-3, D-3, D-7)", () => {
 
   it("exacto a 10 % (solo con XML, D-7): BI 80.00 / IGV 5.00 con gravado del XML 50.00", () => {
     const f = fila({ biDg: "80.00", igvDg: "5.00" }, {
+      fechaEmision: "2025-10-05", // 053: el 10 % rigió hasta 2025
       xml: xmlDe({ gravado: "50.00", igv: "5.00", noGravado: "30.00" }),
     });
     const h = unico(evaluar([f]).hallazgos, "R-MIX");

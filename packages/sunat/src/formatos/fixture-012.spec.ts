@@ -66,11 +66,11 @@ describe("fixture 009 de compras 202610", () => {
 describe("CA-1 · propuesta sin corregir (JSON real)", () => {
   const r = prev(filas);
 
-  it("no es apta: el único error es el IGV de F001-2056, «1.61 no es 18 % ni 10 % de 21.48»", () => {
+  it("no es apta: el único error es el IGV de F001-2056, «1.61 no es 18 % ni 10.5 % de 21.48»", () => {
     expect(r.apto).toBe(false);
     expect(r.errores).toHaveLength(1);
     expect(r.errores[0]).toMatchObject({ filaId: "F001-2056", codigo: "IGV" });
-    expect(r.errores[0]?.explicacion).toBe("1.61 no es 18 % ni 10 % de 21.48");
+    expect(r.errores[0]?.explicacion).toBe("1.61 no es 18 % ni 10.5 % de 21.48");
   });
 
   it("F001-1040 (San Juan) solo trae el aviso R-ISC; 3064, 4062 y 5070 no tienen errores", () => {
