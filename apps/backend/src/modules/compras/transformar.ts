@@ -26,7 +26,7 @@ import {
   type ContextoGastos,
 } from "@contapp/domain";
 import type { DatoSugerencia, DatosOficialesCompraEdicion, DestinoCompra } from "@contapp/shared";
-import { aEvaluable } from "./evaluable.js";
+import { aEvaluable, fechasDe } from "./evaluable.js";
 
 /** La fila vigente en el dominio (`Money` en su moneda). */
 export const montosDeDominio = (c: Pick<CompraLeida, "moneda" | "montos">): MontosComprobante =>
@@ -83,8 +83,9 @@ export const transformarEditar: TransformarCompra = (actual, parametros) =>
   conDinero(() => {
     // Spec 043: `cambios` son las columnas de monto; `datosOficiales` (mezcla por dato) va aparte y no pasa por el dominio de montos.
     const { cambios, datosOficiales } = parametros as { cambios: CambiosMontos; datosOficiales?: DatosOficialesCompraEdicion };
-    const { montos } = aplicarEdicion(montosDeDominio(actual), cambios);
     const datos = mezclarDatosOficiales(actual.datosOficiales, datosOficiales);
+    // 053 (R-3): el documento modificado que vale es el de la versión que se está escribiendo.
+    const { montos } = aplicarEdicion(montosDeDominio(actual), cambios, fechasDe({ ...actual, datosOficiales: datos }));
     return {
       montos: montosACadenas(montos),
       excluida: actual.excluida,
