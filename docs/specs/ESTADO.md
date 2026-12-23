@@ -71,6 +71,9 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 
 - [037] H-5 · baja · aceptado — `packages/storage/src/local.ts`: la purga no es atómica entre comprobar el padre y el `rename`. Límite aceptado por el usuario: requisito de despliegue en `037-*/spec.md` («Límites aceptados»). Caracterización R2-S1: `packages/storage/src/purga-r2.adv.spec.ts`.
+- [053] H-053-1 · baja · preexistente — `packages/domain/src/reglas/motor.ts:37`: R-MIX no marca IGV de ±0.01 sin base (0.00 / 0.01) o de signo contrario (-0.02 / 0.01); la prevalidación y la edición sí lo rechazan. `packages/domain/src/tasas-ronda1.adv.spec.ts` (3 en rojo).
+- [053] H-053-2 · baja · de la 053 — `apps/worker/src/trabajos/persistidores/compras.ts:98` (`completar`): la re-descarga completa la fecha del documento modificado de una nota sin re-evaluarla; la grilla queda sin R-MIX y el previo da error `IGV`. `apps/worker/src/trabajos/procesadores/tasas-053.adv.int.spec.ts` (1 en rojo).
+- [053] H-053-3 · baja · de la 053, por decidir (R-3 no lo cubre) — `packages/domain/src/dinero/tasas-igv.ts:60`: nota que modifica otra nota de 2027 cuyo origen es una factura de 2026 a 10.5 %: R-MIX y error `IGV`. Caracterizado en `tasas-ronda1.adv.spec.ts` (verde).
 
 ## Decisiones pendientes del usuario
 
