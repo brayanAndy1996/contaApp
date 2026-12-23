@@ -15,7 +15,7 @@ import {
   PrevalidacionError,
   REGISTRO_FORMATOS,
   RegistroFormatos,
-  TASA_IGV_10,
+  TASA_IGV_10_5,
   TASA_IGV_18,
   TipoCambio,
   codificar,
@@ -62,7 +62,7 @@ function barajar<T>(xs: readonly T[], semilla: number): T[] {
 
 // ------------------------------------------------------------------------------------------ dinero
 describe("R1a · medio centavo e IGV (D1, D11, D18)", () => {
-  it("el error IGV coincide con el oráculo igvCuadra (18 % o 10 %, ±0.01) en bases de medio centavo, signos y base 0", () => {
+  it("el error IGV coincide con el oráculo igvCuadra (18 % o 10.5 %, ±0.01) en bases de medio centavo, signos y base 0", () => {
     const bases = [25, 75, 125, -25, -75, 5, 15, 250, 1005, -1005, 0, 1, -1, 3];
     const discrepancias: string[] = [];
     for (const b of bases) {
@@ -70,6 +70,7 @@ describe("R1a · medio centavo e IGV (D1, D11, D18)", () => {
       for (const d of [-3, -2, -1, 0, 1, 2, 3]) {
         cand.add(Math.round((b * 18) / 100) + d);
         cand.add(Math.round((b * 10) / 100) + d);
+        cand.add(Math.round((b * 105) / 1000) + d);
       }
       const casos = [...cand].map((c, k) => ({ id: `g${k}`, bi: deCentimos(b), igv: deCentimos(c), c }));
       const filas = casos.map((x, k) => filaN(k + 1, { id: x.id }, { biDg: x.bi, igvDg: x.igv }));
@@ -77,7 +78,7 @@ describe("R1a · medio centavo e IGV (D1, D11, D18)", () => {
       for (const x of casos) {
         const bi = Money.desde(x.bi, "PEN");
         const igv = Money.desde(x.igv, "PEN");
-        const cuadra = igvCuadra(bi, igv, TASA_IGV_18) || igvCuadra(bi, igv, TASA_IGV_10);
+        const cuadra = igvCuadra(bi, igv, TASA_IGV_18) || igvCuadra(bi, igv, TASA_IGV_10_5);
         const signosDistintos = (bi.esNegativo() && !igv.esNegativo()) || (!bi.esNegativo() && igv.esNegativo());
         const esperado = !igv.esCero() && (bi.esCero() || signosDistintos || !cuadra);
         const obtenido = errDe(r.errores, x.id).some((e) => e.codigo === "IGV" && e.destino === "DG");
@@ -126,10 +127,10 @@ describe("R1a · notas de crédito con todos los tributos", () => {
     expect(linea.slice(10)).toEqual([...Object.values(todas), "-217.00"]);
   });
 
-  it("NC mixta: el error IGV cita las cifras con signo («-1.61 no es 18 % ni 10 % de -21.48»)", () => {
+  it("NC mixta: el error IGV cita las cifras con signo («-1.61 no es 18 % ni 10 % ni 10.5 % de -21.48»)", () => {
     const nc = filaN(1, { comprobante: { tipo: "07", serie: "FC01", numero: "2" } }, { biDg: "-21.48", igvDg: "-1.61" });
     const e = errDe(prevalidar([nc], ctx()).errores, "f1").find((x) => x.codigo === "IGV");
-    expect(e?.explicacion).toContain("-1.61 no es 18 % ni 10 % de -21.48");
+    expect(e?.explicacion).toContain("-1.61 no es 18 % ni 10 % ni 10.5 % de -21.48");
   });
 });
 

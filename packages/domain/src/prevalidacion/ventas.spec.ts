@@ -83,17 +83,17 @@ describe("ventas · CUADRE (P-6)", () => {
 describe("ventas · IGV 18 % / 10 % sobre baseGravada", () => {
   const conIgv = (base: string, igv: string) => filaVenta({ montos: { baseGravada: base, igv } });
 
-  it("18 % y 10 % cuadran (la tolerancia de igvCuadra es ±0.01)", () => {
+  it("18 % y 10.5 % cuadran (la tolerancia de igvCuadra es ±0.01)", () => {
     expect(prev([conIgv("100.00", "18.00")]).errores).toEqual([]);
-    expect(prev([conIgv("100.00", "10.00")]).errores).toEqual([]);
+    expect(prev([conIgv("100.00", "10.50")]).errores).toEqual([]);
     expect(prev([conIgv("100.00", "18.01")]).errores).toEqual([]);
   });
 
-  it("un IGV que no es 18 % ni 10 % da IGV en `igv`, sin destino, con el texto de 011", () => {
+  it("un IGV que no es 18 % ni 10.5 % da IGV en `igv`, sin destino, con el texto de 011", () => {
     const r = prev([conIgv("100.00", "17.00")]);
     const e = unico(r, "IGV");
     expect(e).toMatchObject({ filaId: "03-B001-290", campo: "igv", destino: null });
-    expect(e.explicacion).toBe("17.00 no es 18 % ni 10 % de 100.00");
+    expect(e.explicacion).toBe("17.00 no es 18 % ni 10.5 % de 100.00");
     expect(r.apto).toBe(false);
   });
 

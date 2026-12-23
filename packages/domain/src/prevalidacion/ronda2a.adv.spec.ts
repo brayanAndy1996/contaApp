@@ -14,7 +14,7 @@ import {
   MontosComprobante,
   Money,
   RegistroFormatos,
-  TASA_IGV_10,
+  TASA_IGV_10_5,
   TASA_IGV_18,
   generarTxt,
   igvCuadra,
@@ -131,7 +131,7 @@ describe("ronda 2a · signos del IGV en DGNG y DNG (H-012-1)", () => {
     let k = 0;
     for (const destino of ["DGNG", "DNG"] as const) {
       for (const b of [0, 1, -1, 5, -5, 10, -10, 100, -100, 1000, -1000, 10000, -10000]) {
-        for (const c of new Set([0, 1, -1, 2, -2, Math.round(b * 0.18), -Math.round(b * 0.18), Math.round(b * 0.1), -Math.round(b * 0.1)])) {
+        for (const c of new Set([0, 1, -1, 2, -2, Math.round(b * 0.18), -Math.round(b * 0.18), Math.round(b * 0.1), -Math.round(b * 0.1), Math.round(b * 0.105), -Math.round(b * 0.105)])) {
           casos.push({ id: `g${String(k++).padStart(3, "0")}`, destino, bi: deCentimos(b), igv: deCentimos(c) });
         }
       }
@@ -147,7 +147,7 @@ describe("ronda 2a · signos del IGV en DGNG y DNG (H-012-1)", () => {
     for (const x of casos) {
       const bi = Money.desde(x.bi, "PEN");
       const igv = Money.desde(x.igv, "PEN");
-      const cuadra = igvCuadra(bi, igv, TASA_IGV_18) || igvCuadra(bi, igv, TASA_IGV_10);
+      const cuadra = igvCuadra(bi, igv, TASA_IGV_18) || igvCuadra(bi, igv, TASA_IGV_10_5);
       const signos = bi.esNegativo() !== igv.esNegativo();
       const esperado = !igv.esCero() && (bi.esCero() || signos || !cuadra);
       const obtenido = errDe(sin.errores, x.id).some((e) => e.codigo === "IGV" && e.destino === x.destino);
@@ -160,7 +160,7 @@ describe("ronda 2a · signos del IGV en DGNG y DNG (H-012-1)", () => {
     const f = filaN(1, {}, { biDg: "100.00", igvDg: "18.00", biDng: "50.00", igvDng: "-5.00" });
     const igv = prev([f]).errores.filter((e) => e.codigo === "IGV");
     expect(igv.map((e) => e.destino)).toEqual(["DNG"]);
-    expect(igv[0]?.explicacion).toContain("-5.00 no es 18 % ni 10 % de 50.00");
+    expect(igv[0]?.explicacion).toContain("-5.00 no es 18 % ni 10.5 % de 50.00");
   });
 });
 

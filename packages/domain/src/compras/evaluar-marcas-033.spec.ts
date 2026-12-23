@@ -24,6 +24,7 @@ const SJ_SIN_XML: CompraEvaluable = {
   tipoDoc: "01",
   serie: "F001",
   numero: "1040",
+  fecha: "2026-10-05",
   moneda: "PEN",
   clasificada: false,
   montos: { ...CERO, biDg: "100.00", igvDg: "18.00", total: "118.00" },

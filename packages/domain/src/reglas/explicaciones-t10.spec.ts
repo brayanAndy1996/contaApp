@@ -20,7 +20,7 @@ describe("catálogo: casos cerrados en T10", () => {
     const m = montos("PEN", { biDg: "21.48", igvDg: "1.61", biDgng: "50.00", igvDgng: "9.00", total: "82.09" });
     const x = xml({ gravado: pen("58.97"), igv: pen("10.61"), noGravado: pen("12.51"), total: pen("82.09") });
     const h = unico(evaluar([fila({ montos: m, xml: x })]).hallazgos, "R-MIX");
-    expect(h.explicacion).toBe("1.61 no es 18 % ni 10 % de 21.48; el XML no separa por destino: confirma el monto");
+    expect(h.explicacion).toBe("1.61 no es 18 % ni 10.5 % de 21.48; el XML no separa por destino: confirma el monto");
     expect(h.dato).toBe("gravado");
   });
 

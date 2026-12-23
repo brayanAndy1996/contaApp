@@ -74,6 +74,10 @@ export interface CompraEvaluable {
   readonly tipoDoc: string;
   readonly serie: string;
   readonly numero: string;
+  /** Spec 053: emisión AAAA-MM-DD, con el nombre de `CompraLeida`. Stub de T3: T4 la hace obligatoria (plan D-1). */
+  readonly fecha?: string;
+  /** Spec 053 (R-3): documento modificado de una nota; sin fecha o «» = desconocida. */
+  readonly datosOficiales?: { readonly modificado?: { readonly fecha?: string } };
   readonly moneda: "PEN" | "USD";
   readonly clasificada: boolean;
   /** Las 10 columnas y el total como cadenas decimales. */

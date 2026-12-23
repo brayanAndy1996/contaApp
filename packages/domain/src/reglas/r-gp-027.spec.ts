@@ -297,7 +297,7 @@ describe("lectores de 014/016 con la forma nueva (y la vieja sigue legible)", ()
   const nueva = { tipo: "excluir", palabra: "zapatilla", categoria: "calzado-ropa", puntaje: 8, senales: [{ codigo: "S1", puntos: 3, palabra: "zapatilla", items: { coinciden: 1, total: 1 } }] };
   const sinPalabra = { tipo: "excluir", palabra: null, categoria: null, puntaje: 3, senales: [{ codigo: "S2", puntos: 3 }] };
   const COMPRA: CompraEvaluable = {
-    docTipo: "6", docNumero: "20100070970", tipoDoc: "01", serie: "F001", numero: "1040", moneda: "PEN", clasificada: false,
+    docTipo: "6", docNumero: "20100070970", tipoDoc: "01", serie: "F001", numero: "1040", fecha: "2026-10-05", moneda: "PEN", clasificada: false,
     montos: { biDg: "500.00", igvDg: "0.00", biDgng: "0.00", igvDgng: "0.00", biDng: "0.00", igvDng: "0.00", noGravado: "0.00", isc: "0.00", icbper: "0.00", otrosTributos: "0.00", total: "500.00" },
   };
   const entradaAceptar = (sugerencia: unknown): EntradaAceptar => ({
@@ -321,7 +321,7 @@ describe("lectores de 014/016 con la forma nueva (y la vieja sigue legible)", ()
 
   it("`detallarHallazgo` da la explicación fija con la forma nueva, con y sin palabra", () => {
     for (const sugerencia of [nueva, sinPalabra]) {
-      const d = detallarHallazgo({ regla: "R-GP", sugerencia, lecturas: {}, requiereConfirmacion: true });
+      const d = detallarHallazgo({ regla: "R-GP", sugerencia, lecturas: {}, requiereConfirmacion: true }, { tipo: "01", emision: "2026-10-05" });
       expect(d).toEqual({ destino: null, explicacion: EXPLICACION, dato: null, masiva: false });
     }
   });

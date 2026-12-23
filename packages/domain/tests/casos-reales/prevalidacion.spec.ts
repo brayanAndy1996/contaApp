@@ -46,8 +46,8 @@ describe("CA-1 · propuesta del fixture sin corregir (HU-25, mixta + San Juan)",
     expect(r.errores[0]).toMatchObject({ filaId: "F001-2056", codigo: "IGV", campo: "igvDg", destino: "DG" });
   });
 
-  it("la explicación dice «1.61 no es 18 % ni 10 % de 21.48»", () => {
-    expect(r.errores[0]?.explicacion).toBe("1.61 no es 18 % ni 10 % de 21.48");
+  it("la explicación dice «1.61 no es 18 % ni 10.5 % de 21.48»", () => {
+    expect(r.errores[0]?.explicacion).toBe("1.61 no es 18 % ni 10.5 % de 21.48");
   });
 
   it("el error trae la sugerencia de R-MIX: gravado entre 8.92 y 8.97, estimado 8.94", () => {
@@ -98,7 +98,7 @@ describe("CA-2 · tras aplicar las sugerencias de 011", () => {
     const inicial = prev(filasFixture());
     const filas = filasFixture();
     const entornoDe = (f: FilaReemplazo): { filas: FilaEvaluable[]; contexto: ContextoReglas } => ({
-      filas: [{ id: f.id, proveedor: { ...f.proveedor }, comprobante: { ...f.comprobante }, montos: f.montos }],
+      filas: [{ id: f.id, proveedor: { ...f.proveedor }, comprobante: { ...f.comprobante }, fechaEmision: f.fechaEmision, montos: f.montos }],
       contexto: REGLAS,
     });
     const aplicarA = (id: string, h: Hallazgo, confirmacion?: { gravado: Money }): FilaReemplazo => {

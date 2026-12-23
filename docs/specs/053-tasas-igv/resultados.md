@@ -7,3 +7,28 @@
 - Motivos: `tasasIgvDe` e `igvCuadraConAlguna` lanzan «sin implementar», la tabla está vacía y el paquete no exporta las funciones ni `TASA_IGV_10_5`/`TASA_IGV_15`.
 - El plan no nombra la constante de la tabla: las pruebas fijan `TABLA_TASAS_IGV`. Su `texto` es «18 %», «10 %», «10.5 %», «15 %».
 - Las pruebas no exigen orden entre las tasas especiales que devuelve `tasasIgvDe` en notas; solo 18 % primero.
+
+## T3 · Pruebas de las rutas (rojo, 2026-12-23)
+
+- Nuevas: `reglas/tasas-053.spec.ts`, `prevalidacion/tasas-053.spec.ts`, `compras/edicion-053.spec.ts`, `tasas-rutas-053.spec.ts` (CA-9) y `tasas-053.rendimiento.spec.ts` (CA-10), en `packages/domain/src`.
+- `vitest run` en domain: 137 fallan y 4667 pasan; además, 1 de rendimiento y 1 en `sunat/fixture-012`. Con un prototipo desechable de T4 (revertido), domain quedaba en verde.
+- Stubs en producción (claves y parámetros que se aceptan y no se usan): `FilaEvaluable.fechaEmision` y `fechaModificado` (`reglas/tipos`, `entrada`, `r-his`), `CompraEvaluable.fecha` y `datosOficiales`, tercer parámetro de `aplicarEdicion` y segundo de `detallarHallazgo`. T4 los vuelve obligatorios.
+- Fechas añadidas a ayudas y fixtures (plan D-1): 2026-10-05, sin cambiar expectativas.
+
+### Expectativas cambiadas
+
+| Archivo | Cambio | Motivo |
+|---|---|---|
+| `aritmetica.spec`, `ventas.spec`, `edicion.spec`, `rango.spec` | 10.00 (y sus bordes) pasa a 10.50; oráculos en milésimos | R-1: en 2026 la especial es 10.5 % |
+| `r-mix.spec`, `r-red.spec`, `explicaciones-t10.spec`, `preparar.spec`, `casos-reales/{reglas,prevalidacion}`, `sunat/fixture-012`, y las anteriores | texto «18 % ni 10 %» pasa a «18 % ni 10.5 %» | R-6 |
+| `r-mix.spec`, `aplicar-validacion.spec`, `reglas/ronda2a.adv` | los casos de XML exacto a 10 % se fechan en 2025 | R-1: el 10 % rigió hasta 2025 |
+| `reglas/ronda1a.adv`, `prevalidacion/ronda1a.adv` y `ronda2a.adv` | solo el oráculo (10.5 %); los generadores conservan los casos de 10 % y suman los de 10.5 % | R-1 |
+| `prevalidacion/ronda1a.adv` (NC mixta sin documento modificado) | texto «18 % ni 10 % ni 10.5 %» | R-3, P-3 y R-6 |
+
+### Huecos del plan y avisos
+
+- `compras/hallazgo-vista.ts` (`detallarHallazgo`) rehace el texto de R-MIX sin fechas y `aplicarSugerencia` lo compara: sin las fechas, aceptar la sugerencia da `revisar_de_nuevo`. Lo llama `apps/backend/.../compras/vistas.ts` (T5).
+- R-HIS recibe `FilaEvaluable`: `apps/worker/.../persistidores/compras-historial.ts` debe pasar la fecha (T5).
+- `tasasIgvDe` trata `modificado: ""` como una fecha (queda solo 18 %). La columna NULL llega como «»: T4 debe tratarlo como desconocido.
+- Con tres o más tasas las pruebas fijan el separador « ni » («18 % ni 10.5 % ni 15 %»).
+- Siguen con el texto viejo y fallarán tras T4 (sin tocar, necesitan BD o navegador): `backend/.../archivos/{generar,previo}.int.spec.ts` y `tests/e2e/flujos/{archivo,grilla-compras}.e2e.ts`.

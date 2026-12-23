@@ -48,6 +48,7 @@ const fila = (m: MontosComprobante, over: Partial<FilaEvaluable> = {}): FilaEval
   id: "f1",
   proveedor: { ...PROV },
   comprobante: { ...COMP },
+  fechaEmision: "2026-10-05",
   montos: m,
   ...over,
 });
@@ -109,7 +110,7 @@ describe("R2a-1 regresión: hallazgos legítimos siguen aplicándose tras T13 (C
       "R-MIX con XML exacto a 10 % (16.10, D-7)",
       () => {
         const x = xml({ gravado: pen("16.10"), igv: pen("1.61"), noGravado: pen("5.38"), total: pen("23.09") });
-        const f = fila(mixta(), { xml: x });
+        const f = fila(mixta(), { xml: x, fechaEmision: "2025-10-05" }); // 053: el 10 % rigió hasta 2025
         const h = unico(evaluar(f), "R-MIX");
         expect(h.requiereConfirmacion).toBe(false);
         return aplicarSugerencia(mixta(), h, undefined, ent([f])).montos;

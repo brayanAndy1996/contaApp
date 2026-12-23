@@ -116,6 +116,7 @@ describe("T18 · R-STD: nota de crédito e IGV sin base (CA-9)", () => {
     tipoDoc: "01",
     serie: "F001",
     numero: "77",
+    fecha: "2026-10-05",
     moneda: "PEN",
     clasificada: false,
     montos: { ...CERO, ...m },

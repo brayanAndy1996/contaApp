@@ -60,12 +60,12 @@ const saltos = (p: ArchivoPreparado) => p.avisos.filter((a) => a.codigo === "SAL
 describe("prepararArchivo · compras · CA-1 (HU-25): el periodo sin corregir", () => {
   const p = () => compras(filasFixture(), filasFixture());
 
-  it("no es apto: F001-2056 trae el error de IGV «1.61 no es 18 % ni 10 % de 21.48» con su filaId, y no hay otro", () => {
+  it("no es apto: F001-2056 trae el error de IGV «1.61 no es 18 % ni 10.5 % de 21.48» con su filaId, y no hay otro", () => {
     const { resultado } = p();
     expect(resultado.apto).toBe(false);
     expect(resultado.errores).toHaveLength(1);
     expect(resultado.errores[0]).toMatchObject({ filaId: "F001-2056", codigo: "IGV", campo: "igvDg", destino: "DG" });
-    expect(resultado.errores[0]?.explicacion).toContain("1.61 no es 18 % ni 10 % de 21.48");
+    expect(resultado.errores[0]?.explicacion).toContain("1.61 no es 18 % ni 10.5 % de 21.48");
   });
 
   it("no se puede generar: motivo prevalidacion_fallida, aunque el entorno permita lo provisional", () => {

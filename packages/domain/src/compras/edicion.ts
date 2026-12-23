@@ -4,6 +4,7 @@ import { COLUMNAS_COMPRA, MontosComprobante } from "../comprobante/index";
 import type { ColumnaCompra } from "../comprobante/index";
 import { esColumnaCompra } from "../comprobante/columnas";
 import { MontoInvalidoError, Money } from "../dinero/index";
+import type { FechasTasa } from "../dinero/tasas-igv";
 import { igvAceptable } from "../prevalidacion/aritmetica";
 import { igvNoCuadra } from "../prevalidacion/explicaciones";
 import { PARES_DESTINO } from "../reglas/entrada";
@@ -36,7 +37,13 @@ export interface ResultadoEdicion {
  * Lanza DineroError ante una clave que no es columna, un valor que no es cadena, más de 2 decimales o un
  * monto o total fuera de NUMERIC(14,2).
  */
-export function aplicarEdicion(montos: MontosComprobante, cambios: CambiosMontos): ResultadoEdicion {
+export function aplicarEdicion(
+  montos: MontosComprobante,
+  cambios: CambiosMontos,
+  // Spec 053, stub de T3: aún no se usan. T4 las hace obligatorias (plan D-1) y decide con ellas las tasas.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- stub de T3: T4 la usa.
+  _fechas?: FechasTasa,
+): ResultadoEdicion {
   if (typeof cambios !== "object" || cambios === null || Array.isArray(cambios)) throw new MontoInvalidoError();
   for (const clave of Object.keys(cambios)) {
     if (!esColumnaCompra(clave)) throw new MontoInvalidoError();

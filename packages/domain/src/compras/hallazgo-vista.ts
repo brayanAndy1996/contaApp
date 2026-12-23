@@ -5,6 +5,7 @@
 // (027: la de R-GP es fija).
 import type { ColumnaCompra, Destino } from "../comprobante/index";
 import { Money } from "../dinero/index";
+import type { FechasTasa } from "../dinero/tasas-igv";
 import {
   ICBPER_XML_NO_CABE,
   ISC_XML_EXACTO,
@@ -114,7 +115,12 @@ function esMasiva(h: HallazgoGuardado, dato: "gravado" | "destino" | null): bool
  * sugerencia; R-MIX pide el gravado cuando no hay monto exacto y R-NEW pide el destino; R-STD (025) va a DNG sin dato. Una
  * regla desconocida o unas lecturas ilegibles dan la explicación genérica, sin lanzar.
  */
-export function detallarHallazgo(h: HallazgoGuardado): DetalleHallazgo {
+export function detallarHallazgo(
+  h: HallazgoGuardado,
+  // Spec 053, stub de T3: aún no se usan. T4 las hace obligatorias (plan D-1): la explicación de R-MIX nombra sus tasas.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- stub de T3: T4 la usa.
+  _fechas?: FechasTasa,
+): DetalleHallazgo {
   const s = registro(h.sugerencia);
   try {
     switch (h.regla) {

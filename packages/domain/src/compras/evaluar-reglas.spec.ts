@@ -15,6 +15,7 @@ const compra = (o: Partial<CompraEvaluable> = {}): CompraEvaluable => ({
   tipoDoc: "01",
   serie: "F001",
   numero: "1040",
+  fecha: "2026-10-05",
   moneda: "PEN",
   clasificada: false,
   montos: { ...CERO, biDg: "100.00", igvDg: "18.00", total: "118.00" },
@@ -131,7 +132,7 @@ describe("reglasApagadas en crearEvaluarCompras (RF-089)", () => {
 describe("P-6 · evaluar la versión movida por R-HIS (CA-11)", () => {
   const movida = (montos: typeof CERO, destino: Destino) => {
     const original = MontosComprobante.desde("PEN", montos);
-    const filas = [{ id: "f1", proveedor: { ...PROV }, comprobante: { tipo: "01", serie: "F001", numero: "1040" }, montos: original }];
+    const filas = [{ id: "f1", proveedor: { ...PROV }, comprobante: { tipo: "01", serie: "F001", numero: "1040" }, fechaEmision: "2026-10-05", montos: original }];
     const plan = planificarHistorial(filas, [{ id: "r1", proveedor: { ...PROV }, destino }], { rHisActiva: true });
     expect(plan).toHaveLength(1);
     return plan[0]!.montos;

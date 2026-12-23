@@ -87,7 +87,8 @@ const CEROS_IZQUIERDA = /^0+/;
 /** Cota previa a cualquier transformación de los strings de identidad recibidos. */
 const LARGO_MAX_TEXTO_ID = 64;
 
-const CLAVES_FILA = ["id", "proveedor", "comprobante", "montos", "origenUsd", "xml"];
+// Spec 053, stub de T3: las fechas se aceptan y aún no se leen.
+const CLAVES_FILA = ["id", "proveedor", "comprobante", "montos", "origenUsd", "xml", "fechaEmision", "fechaModificado"];
 const REQUERIDAS_FILA = ["id", "proveedor", "comprobante", "montos"];
 const CLAVES_DOC = ["tipo", "numero"];
 const CLAVES_COMPROBANTE = ["tipo", "serie", "numero"];

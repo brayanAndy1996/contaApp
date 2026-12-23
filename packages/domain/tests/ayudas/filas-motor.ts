@@ -37,6 +37,7 @@ export function fila(over: Partial<FilaEvaluable> = {}): FilaEvaluable {
     id: "f1",
     proveedor: { ...PROVEEDOR },
     comprobante: { ...COMPROBANTE },
+    fechaEmision: "2026-10-05",
     montos: montos("PEN", { biDg: "100.00", igvDg: "18.00", total: "118.00" }),
     ...over,
   };

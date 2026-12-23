@@ -3,8 +3,8 @@
 //  - CUADRE: campo "total", `diferencia` = total - suma de componentes (Money de la moneda de la
 //    fila), explicación `La suma de componentes ({suma}) no es igual al total ({total}): diferencia {dif}`.
 //  - IGV: campo = columna del IGV del destino (igvDg | igvDgng | igvDng), `destino` DG | DGNG | DNG,
-//    explicación `{igv} no es 18 % ni 10 % de {bi}`; cuadra si |igv - redondeo(bi x tasa)| <= 0.01 a
-//    18 % o a 10 %. Un IGV exactamente 0.00 con base != 0 NO es error IGV (R-ISC lo avisa, CA-1).
+//    explicación `{igv} no es 18 % ni 10.5 % de {bi}`; cuadra si |igv - redondeo(bi x tasa)| <= 0.01 a
+//    una tasa vigente en la fecha de emisión (053; en 2026, 18 % o 10.5 %). Un IGV exactamente 0.00 con base != 0 NO es error IGV (R-ISC lo avisa, CA-1).
 //  - USD_SIN_TC / TC_INVALIDO: campo "tipoCambio". CONVERSION_USD: campo "origenUsd".
 import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import fc from "fast-check";
@@ -101,7 +101,7 @@ describe("CA-3 · cuadre total = Σ componentes (tolerancia 0.00)", () => {
   });
 });
 
-describe("IGV por destino · 18 % o 10 % con ±0.01 (D1, D11)", () => {
+describe("IGV por destino · 18 % o 10.5 % (2026) con ±0.01 (D1, D11)", () => {
   const DESTINOS = [
     ["DG", "biDg", "igvDg"],
     ["DGNG", "biDgng", "igvDgng"],
@@ -111,15 +111,15 @@ describe("IGV por destino · 18 % o 10 % con ±0.01 (D1, D11)", () => {
   describe.each(DESTINOS)("destino %s", (destino, bi, igv) => {
     const fila = (igvValor: string) => filaReemplazo({ [bi]: "100.00", [igv]: igvValor } as Columnas);
 
-    it.each(["18.00", "18.01", "17.99", "10.00", "10.01", "9.99"])("IGV %s cuadra (borde de ±0.01)", (v) => {
+    it.each(["18.00", "18.01", "17.99", "10.50", "10.51", "10.49"])("IGV %s cuadra (borde de ±0.01)", (v) => {
       expect(errores([fila(v)])).toEqual([]);
     });
 
-    it.each(["18.02", "17.98", "10.02", "9.98", "14.00", "100.00"])("IGV %s no cuadra: error IGV con campo, destino y explicación", (v) => {
+    it.each(["18.02", "17.98", "10.52", "10.48", "14.00", "100.00"])("IGV %s no cuadra: error IGV con campo, destino y explicación", (v) => {
       const [e, ...resto] = errores([fila(v)]);
       expect(resto).toEqual([]);
       expect(e).toMatchObject({ filaId: "f1", codigo: "IGV", campo: igv, destino });
-      expect(e?.explicacion).toBe(`${v} no es 18 % ni 10 % de 100.00`);
+      expect(e?.explicacion).toBe(`${v} no es 18 % ni 10.5 % de 100.00`);
       expect(e?.diferencia).toBeNull();
     });
   });
@@ -127,7 +127,7 @@ describe("IGV por destino · 18 % o 10 % con ±0.01 (D1, D11)", () => {
   it("caso real: 1.61 sobre 21.48 es la explicación exacta de CA-1", () => {
     const [e] = errores([filaReemplazo({ biDg: "21.48", igvDg: "1.61" })]);
     expect(e).toMatchObject({ codigo: "IGV", campo: "igvDg", destino: "DG" });
-    expect(e?.explicacion).toBe("1.61 no es 18 % ni 10 % de 21.48");
+    expect(e?.explicacion).toBe("1.61 no es 18 % ni 10.5 % de 21.48");
   });
 
   it("con reglas, el error IGV trae la sugerencia de R-MIX (separar en 8.92-8.97)", () => {
@@ -146,25 +146,25 @@ describe("IGV por destino · 18 % o 10 % con ±0.01 (D1, D11)", () => {
   it("base 0.00 con IGV mayor que cero es error IGV", () => {
     const [e] = errores([filaReemplazo({ biDg: "0.00", igvDg: "5.00" })]);
     expect(e).toMatchObject({ codigo: "IGV", campo: "igvDg", destino: "DG" });
-    expect(e?.explicacion).toBe("5.00 no es 18 % ni 10 % de 0.00");
+    expect(e?.explicacion).toBe("5.00 no es 18 % ni 10.5 % de 0.00");
   });
 
   it("signos distintos (base positiva e IGV negativo, o al revés) son error IGV", () => {
     const a = errores([filaReemplazo({ biDg: "100.00", igvDg: "-18.00" })]);
     expect(a.map((e) => e.codigo)).toEqual(["IGV"]);
-    expect(a[0]?.explicacion).toBe("-18.00 no es 18 % ni 10 % de 100.00");
+    expect(a[0]?.explicacion).toBe("-18.00 no es 18 % ni 10.5 % de 100.00");
     const b = errores([filaReemplazo({ biDg: "-100.00", igvDg: "18.00" })]);
     expect(b.map((e) => e.codigo)).toEqual(["IGV"]);
-    expect(b[0]?.explicacion).toBe("18.00 no es 18 % ni 10 % de -100.00");
+    expect(b[0]?.explicacion).toBe("18.00 no es 18 % ni 10.5 % de -100.00");
   });
 
   it("nota de crédito: -100.00 con -18.00 / -18.01 / -17.99 cuadra; -18.02 no, con la cifra canónica con signo", () => {
-    for (const v of ["-18.00", "-18.01", "-17.99", "-10.00"]) {
+    for (const v of ["-18.00", "-18.01", "-17.99", "-10.50"]) {
       expect(errores([filaReemplazo({ biDg: "-100.00", igvDg: v })])).toEqual([]);
     }
     const [e] = errores([filaReemplazo({ biDg: "-100.00", igvDg: "-18.02" })]);
     expect(e?.codigo).toBe("IGV");
-    expect(e?.explicacion).toBe("-18.02 no es 18 % ni 10 % de -100.00");
+    expect(e?.explicacion).toBe("-18.02 no es 18 % ni 10.5 % de -100.00");
   });
 
   it("varios destinos: cada destino que no cuadra da su propio error, en el orden del campo", () => {
@@ -181,18 +181,18 @@ describe("IGV por destino · 18 % o 10 % con ±0.01 (D1, D11)", () => {
 
   it("propiedad (oráculo en centavos enteros): error IGV si y solo si IGV != 0 y se aleja más de 0.01 de ambas tasas", () => {
     // Redondeo SUNAT: mitad hacia arriba (base >= 0 en esta propiedad).
-    const esperado = (b: number, pct: number) => Math.floor((b * pct + 50) / 100);
+    const esperado = (b: number, porMil: number) => Math.floor((b * porMil + 500) / 1000);
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 100_000_000 }),
-        fc.constantFrom(18, 10, 7),
+        fc.constantFrom(180, 105, 70),
         fc.integer({ min: -3, max: 3 }),
         fc.boolean(),
-        (b, pct, delta, ceroForzado) => {
-          const centro = esperado(b, pct);
+        (b, porMil, delta, ceroForzado) => {
+          const centro = esperado(b, porMil);
           const g = ceroForzado ? 0 : Math.max(0, centro + delta);
           const hayError =
-            g !== 0 && Math.abs(g - esperado(b, 18)) > 1 && Math.abs(g - esperado(b, 10)) > 1;
+            g !== 0 && Math.abs(g - esperado(b, 180)) > 1 && Math.abs(g - esperado(b, 105)) > 1;
           const f = filaReemplazo({ biDg: centavosAString(b), igvDg: centavosAString(g) });
           const e = errores([f]);
           expect(e.map((x) => x.codigo)).toEqual(hayError ? ["IGV"] : []);

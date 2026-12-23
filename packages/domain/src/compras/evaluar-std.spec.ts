@@ -30,6 +30,7 @@ const compra = (o: Partial<CompraEvaluable> = {}): CompraEvaluable => ({
   tipoDoc: "01",
   serie: "F001",
   numero: "1040",
+  fecha: "2026-10-05",
   moneda: "PEN",
   clasificada: false,
   montos: { ...CERO, biDg: "100.00", igvDg: "18.00", total: "118.00" },
@@ -147,7 +148,7 @@ describe("detallarHallazgo de R-STD guardado", () => {
   it("destino DNG, explicación «DNG por perfil del cliente», sin dato y aceptable en masa", () => {
     const h = stdDe(evaluador({ perfil: SELVA }), compra()) as HallazgoJson;
     expect(h).toBeDefined();
-    const d = detallarHallazgo(h);
+    const d = detallarHallazgo(h, { tipo: "01", emision: "2026-10-05" });
     expect(d.destino).toBe("DNG");
     expect(d.explicacion).toContain("DNG por perfil del cliente");
     expect(d.dato).toBeNull();

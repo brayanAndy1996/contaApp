@@ -71,6 +71,10 @@ export interface FilaEvaluable {
   readonly id: string;
   readonly proveedor: DocProveedor;
   readonly comprobante: IdComprobante;
+  /** Spec 053 (R-2): AAAA-MM-DD. Stub de T3: T4 la hace obligatoria (plan D-1). */
+  readonly fechaEmision?: string;
+  /** Spec 053 (R-3): fecha del documento modificado de una nota; ausente o «» = desconocida. */
+  readonly fechaModificado?: string;
   readonly montos: MontosComprobante;
   /** Solo si `montos` está en PEN. */
   readonly origenUsd?: OrigenUsd;

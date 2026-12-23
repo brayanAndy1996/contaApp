@@ -51,6 +51,7 @@ function fila(montos: MontosComprobante, resumen?: ResumenXml): FilaEvaluable {
     id: "F1",
     proveedor: PROVEEDOR,
     comprobante: COMPROBANTE,
+    fechaEmision: "2026-10-05",
     montos,
     ...(resumen ? { xml: resumen } : {}),
   };
@@ -145,8 +146,8 @@ describe("caso real: factura mixta BI 21.48 / IGV 1.61 sin XML · CA-2 / HU-24",
     expect(h.sugerencia.exacto).toBeNull();
   });
 
-  it('la explicación dice "1.61 no es 18 % ni 10 % de 21.48"', () => {
-    expect(hallazgoMix().explicacion).toContain("1.61 no es 18 % ni 10 % de 21.48");
+  it('la explicación dice "1.61 no es 18 % ni 10.5 % de 21.48"', () => {
+    expect(hallazgoMix().explicacion).toContain("1.61 no es 18 % ni 10.5 % de 21.48");
   });
 
   it("aplicar sin gravado confirmado lanza error de confirmación", () => {

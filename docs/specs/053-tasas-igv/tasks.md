@@ -6,7 +6,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Propuesta: se ajusta al aprobar
 |---|---|---|---|---|---|---|---|
 | T1 | Pruebas de la tabla y de la función única (rojo) | tester | sonnet | — | ✓ | — | [x] |
 | T2 | Tabla, `tasasIgvDe` e `igvCuadraConAlguna` | backend | opus | T1 | ✓ | — | [x] |
-| T3 | Pruebas de reglas, prevalidación y edición; ajuste de las que fijan 18/10 (rojo) | tester | sonnet | T2 | ✓ | — | [ ] |
+| T3 | Pruebas de reglas, prevalidación y edición; ajuste de las que fijan 18/10 (rojo) | tester | sonnet | T2 | ✓ | — | [x] |
 | T4 | Reglas, prevalidación y edición con las tasas vigentes | backend | opus | T3 | ✓ | — | [ ] |
 | T5 | Pasar las fechas desde backend y worker | backend | sonnet | T4 | ✓ | — | [ ] |
 | T6 | Ronda adversarial | adversario | opus | T5 | — | ✓ | [ ] |

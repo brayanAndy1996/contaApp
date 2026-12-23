@@ -7,7 +7,7 @@ import {
   MontosComprobante,
   Money,
   SugerenciaObsoletaError,
-  TASA_IGV_10,
+  TASA_IGV_10_5,
   TASA_IGV_18,
   TOLERANCIA_CUADRE,
   TipoCambio,
@@ -64,6 +64,7 @@ function fila(
     id: "f1",
     proveedor: { ...PROV },
     comprobante: { ...COMP },
+    fechaEmision: "2026-10-05",
     montos,
     ...over,
   };
@@ -140,13 +141,13 @@ describe("ronda 1a · rango de R-MIX con IGV a 1 céntimo de los bordes (CA-2, C
       fc.property(
         fc.bigInt({ min: 1n, max: 50_000_000_000_000n }), // BI hasta 500,000,000,000.00
         fc.integer({ min: -6, max: 6 }),
-        fc.boolean(), // tasa base 18 % o 10 %
+        fc.boolean(), // tasa base 18 % o 10.5 %
         fc.boolean(), // nota de crédito
         fc.constantFrom<Moneda>("PEN", "USD"),
         (biAbs, delta, a18, nc, moneda) => {
           const signo = nc ? -1n : 1n;
           const biM = Money.desde(cs(signo * biAbs), moneda);
-          const base = igvEsperado(biM, a18 ? TASA_IGV_18 : TASA_IGV_10);
+          const base = igvEsperado(biM, a18 ? TASA_IGV_18 : TASA_IGV_10_5);
           const igvAbs =
             (centavos(base.toString()) < 0n
               ? -centavos(base.toString())
@@ -160,11 +161,11 @@ describe("ronda 1a · rango de R-MIX con IGV a 1 céntimo de los bordes (CA-2, C
           });
           const r = evaluarReglas([fila(m)], ctx());
           const mix = de(r.hallazgos, "R-MIX");
-          // CA-5: con IGV ≠ 0 nunca R-ISC; si cuadra a 18 % o 10 % (±0.01) no hay R-MIX.
+          // CA-5: con IGV ≠ 0 nunca R-ISC; si cuadra a 18 % o 10.5 % (±0.01) no hay R-MIX.
           expect(de(r.hallazgos, "R-ISC")).toEqual([]);
           const cuadra =
             igvCuadra(biM, igvM, TASA_IGV_18) ||
-            igvCuadra(biM, igvM, TASA_IGV_10);
+            igvCuadra(biM, igvM, TASA_IGV_10_5);
           if (cuadra) {
             expect(mix).toEqual([]);
             return;
