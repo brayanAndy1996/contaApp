@@ -1,11 +1,11 @@
 # Spec 072 · Montos en soles para comprobantes en dólares
 
-Estado: borrador
+Estado: aprobada (usuario, 2026-12-23)
 Nivel de riesgo: **A** — (1) sí: infla el crédito fiscal; (3) sí: nada lo señala; (4) sí: origen, tipo de cambio (TC), XML y datos guardados.
 Cubre: RF-193 (nuevo, M17); corrige RF-067, RF-069, RF-093, RF-100, RF-102 y RF-134 · HU-18, HU-25, HU-36
 
 ## Problema
-El SIRE entrega las compras en USD con los montos **ya en soles** (comprobado por el usuario el 2026-12-23; RS 040-2022, Anexo 11); la app los toma por dólares. Ejemplo: US$ 100.00 + 18.00 con TC 3.750; el SIRE trae 375.00 + 67.50.
+El SIRE entrega las compras en USD con los montos **ya en soles** (comprobado por el usuario; RS 040-2022, Anexo 11); la app los toma por dólares. Ejemplo: US$ 100.00 + 18.00 con TC 3.750; el SIRE trae 375.00 + 67.50.
 
 | Ruta | Hoy | ¿Mal? | Debe |
 |---|---|---|---|
@@ -18,12 +18,10 @@ El SIRE entrega las compras en USD con los montos **ya en soles** (comprobado po
 | Grilla, edición y Excel | «USD» junto a montos en soles | Confunde | Rotular «en soles» |
 | Ventas: resumen, prorrata, umbral de 700.00 y altas (también desde el cruce SOL) | Como compras | Sin comprobar | P-1 |
 
-Sin efecto: gastos no deducibles, comparación del cruce SOL y correos.
-
 ## Reglas
 - **R-1 · Todo monto guardado está en soles.** `moneda` y TC describen el **documento**: en el dominio van aparte de los montos, que siempre son `PEN`.
 - **R-2 · Se convierte una sola vez, al entrar,** y solo lo que llega en dólares (alta a mano y desde XML): por componente, total = suma (010 D7). Lo del SIRE no.
-- **R-3 · Marca:** columna nueva `moneda_montos` en `compra_version`; toda versión nueva escribe `PEN`. Vacía en una fila del SIRE = soles; en una agregada USD = **por confirmar**.
+- **R-3 · Marca:** columna nueva `moneda_montos` en `compra_version`: las altas y las filas del SIRE escriben `PEN`. Vacía en una fila del SIRE = soles; en una agregada USD = **por confirmar**, y así sigue aunque se edite.
 - **R-4 · XML en USD:** sus montos no alimentan reglas sobre una fila en soles; R-GP sigue leyendo la glosa.
 - **R-5 · Tolerancia del IGV** si el documento es USD: 0.01 × TC + 0.01, hacia arriba (±0.05 con 3.750). El cuadre del total sigue en 0.00, con la sugerencia de R-RED.
 
@@ -33,12 +31,12 @@ Sin efecto: gastos no deducibles, comparación del cruce SOL y correos.
 
 ## Datos ya guardados
 Nada se convierte solo ni se pisa (RNF-052).
-- **Filas del SIRE:** bien guardadas; resumen, IGV y coeficiente se calculan al leer y se corrigen al desplegar. Se listan «por revisar» las que aceptaron una sugerencia con XML real en USD o cambiaron de total.
-- **Agregadas USD:** solo es seguro que están en dólares si la versión 1 coincide con su XML. Quedan «por confirmar»: «Convertir a soles» o «Ya están en soles», ambas con versión nueva y deshacer. Mientras, el resumen las convierte, como hoy.
+- **Filas del SIRE:** bien guardadas; resumen e IGV se corrigen al desplegar. Se listan «por revisar» las que aceptaron una sugerencia con XML real en USD o cambiaron de total.
+- **Agregadas USD:** quedan «por confirmar», con «Convertir a soles» o «Ya están en soles» (versión nueva, se deshace). Mientras, el resumen las convierte, como hoy.
 - **Archivos generados:** intactos. Si pueden llevar agregadas en dólares o un impacto en IGV mal calculado, se avisa en la versión y en su envío.
 
 ## Fuera de alcance
-- **Sin TC publicado:** SUNAT deja los montos en la moneda original. Hoy una compra así, o en otra moneda, hace fallar toda la descarga; se mantiene. Completar el TC: 058 o Anexo 10.
+- **Sin TC publicado:** SUNAT deja los montos en la moneda original. Hoy una compra así, o en otra moneda, hace fallar toda la descarga; se mantiene.
 - **Contabilidad en dólares:** el archivo siempre declara soles (043, `M=1`).
 - **Corregir el TC (058):** cambia los soles; la 058 debe revisar R-7, CA-1 y CA-6.
 
@@ -62,10 +60,12 @@ Nada se convierte solo ni se pisa (RNF-052).
 - Specs: las citadas, hechas. Una migración (columna que admite vacío). Backend y worker juntos; luego, «Volver a evaluar».
 - Externas: una venta real en USD (P-1).
 
-## Preguntas abiertas (recomendación entre corchetes)
-- **P-1 · Ventas (usuario):** el anexo define igual su TC. (a) Comprobar una venta real; (b) asumir soles. [(a) antes del corte 2; si no hay ninguna, (b).]
-- **P-2 · Agregadas «por confirmar» (usuario):** (a) impiden generar hasta confirmarlas, también en lote; (b) solo avisan. [(a): si no, se declara mal.]
-- **P-3 · Alta a mano en USD (contador):** (a) escribe los dólares y ve los soles antes de guardar; (b) escribe soles. [(a).]
-- **P-4 · Tolerancia del IGV en USD (usuario):** (a) R-5; (b) ±0.03; (c) ±0.01, como hoy. [(a): en una simulación con TC 3.750, ±0.01 rechazó 1 de cada 5 facturas correctas.]
-- **P-5 · ¿Ya se envió a SUNAT un archivo con compras USD agregadas? (usuario):** (a) no; (b) sí. [Revisarlo hoy; si es (b), esos periodos primero.]
-- **P-6 · Publicar en dos cortes (usuario):** (a) sí; (b) uno solo. [(a).]
+## Decisiones (usuario, 2026-12-23)
+- **P-1 · Ventas:** comprobar una venta USD real antes del corte 2; si no hay ninguna, asumir soles.
+- **P-2 · Agregadas «por confirmar»:** impiden generar hasta confirmarlas, también en lote.
+- **P-3 · Alta a mano en USD:** se escriben los dólares y se ven los soles antes de guardar. El contador puede confirmarlo después.
+- **P-4 · Tolerancia del IGV en USD:** la de R-5.
+- **P-6 · Publicación:** en dos cortes.
+
+## Pregunta abierta (no bloquea)
+- **P-5 · ¿Ya se envió a SUNAT un archivo con compras USD agregadas? (usuario):** si es así, corregir esos periodos primero.
