@@ -31,7 +31,7 @@ El SIRE entrega las compras en USD con los montos **ya en soles** (comprobado po
 
 ## Datos ya guardados
 Nada se convierte solo ni se pisa (RNF-052).
-- **Filas del SIRE:** bien guardadas; resumen e IGV se corrigen al desplegar. Se listan «por revisar» las que aceptaron una sugerencia con XML real en USD o cambiaron de total.
+- **Filas del SIRE:** bien guardadas; resumen e IGV se corrigen al desplegar. Se listan «por revisar» las que aceptaron una sugerencia con XML real en USD o cambiaron de total. «Ya están en soles» las saca de la lista con versión nueva, sin cambiar montos (usuario, 2026-12-23).
 - **Agregadas USD:** quedan «por confirmar», con «Convertir a soles» o «Ya están en soles» (versión nueva, se deshace). Mientras, el resumen las convierte, como hoy.
 - **Archivos generados:** intactos. Si pueden llevar agregadas en dólares o un impacto en IGV mal calculado, se avisa en la versión y en su envío.
 
