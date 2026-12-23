@@ -64,7 +64,8 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 044-importar-archivo-sire | A | hecha | — | Mergeada en `main` (6586a1e, PR #15). Paquete `sire-archivo`; importar TXT/ZIP real en ventas y compras. Migraciones 0098–0099 (siguiente libre: 0100). Detalle: `044-*/cierre.md` |
 | 053-tasas-igv | A | hecha | — | Mergeada en `main` (b38589b, PR #34). Sin migraciones. Al desplegar: backend y worker juntos y «Volver a evaluar». Pendiente del contador: inicio del 10 % (D-8). Detalle: `053-*/cierre.md` |
 | 054-xml-cpe | A | borrador | T0 | XML real por la API `consultacpe`, no documentada. Bloqueada por T0: prueba del usuario en Postman. Detalle: `054-*/spec.md` |
-| 058-grilla-compras | A | borrador | — | Columnas, totales al pie, motivo obligatorio y corrección de fecha y TC. Espera P-1 a P-7; P-2 y P-3 piden datos de SUNAT. Detalle: `058-*/spec.md` |
+| 072-montos-usd-soles | A | borrador | — | **Urgente, antes de la 058.** El SIRE trae en soles las compras USD y la app las convierte otra vez. Espera P-1 a P-6. Detalle: `072-*/spec.md` |
+| 058-grilla-compras | A | borrador | — | **Depende de la 072.** P-3 respondida: soles. Tras la 072, revisar R-1, R-2, R-7, CA-1 y CA-6. Espera P-1, P-2 y P-4 a P-7. Detalle: `058-*/spec.md` |
 | 055 a 057 y 059 a 071 | — | pendiente | — | Requerimientos del contador, con orden y ficha por spec: [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md) |
 
 ## Hallazgos adversariales abiertos

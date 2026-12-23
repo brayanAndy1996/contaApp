@@ -257,6 +257,7 @@ Se aprueban con la spec que los cubre. Origen: [requerimientos/2026-12-contador.
 | RF-190 | Calendario de vencimientos del SIRE con aviso anticipado. | S | 069 |
 | RF-191 | Permisos separados por acción, auditoría con valor anterior y nuevo, y aviso de edición simultánea. | S | 070 |
 | RF-192 | Límite de cambios de un RUC por otro dentro del plan. | C | 071 |
+| RF-193 | Guardar, sumar y declarar en soles los comprobantes en moneda extranjera; la moneda y el tipo de cambio describen el documento. Corrige RF-067, RF-069, RF-093, RF-100, RF-102 y RF-134. | M | 072 |
 
 ---
 
