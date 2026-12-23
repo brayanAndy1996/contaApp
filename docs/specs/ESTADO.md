@@ -62,7 +62,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 051-ruc-real | B | borrador | — | Consulta RUC real con el padrón reducido de SUNAT; CIIU del cliente a mano o de pago (P-1, P-2 del usuario). Hasta entonces la razón social se escribe a mano. Detalle: `051-*/spec.md` |
 | 052-puerta-ajustes | A | hecha | — | Prueba `puerta`: mide los mensajes que el visor intenta abrir (no el más reciente), contador de Notificaciones `no_visto` y 16/19 en Mensajes (SOL oculta Mensajes vencidos). `puerta` real espera un mensaje nuevo; `SOL_PUERTA_BUZON` sin fijar. Cierre: `052-*/cierre.md` |
 | 044-importar-archivo-sire | A | hecha | — | Mergeada en `main` (6586a1e, PR #15). Paquete `sire-archivo`; importar TXT/ZIP real en ventas y compras. Migraciones 0098–0099 (siguiente libre: 0100). Detalle: `044-*/cierre.md` |
-| 053-tasas-igv | A | borrador | — | **Urgente**: la app rechaza la tasa 10.5 % (2026) y la de 15 % (desde 2027-01-01). Spec, plan y tareas listos; falta aprobar P-1 a P-4. Detalle: `053-*/spec.md` |
+| 053-tasas-igv | A | en curso | T1 | **Urgente**: la app rechaza la tasa 10.5 % (2026) y la de 15 % (desde 2027-01-01). Aprobada por el usuario el 2026-12-23 (P-1 a P-4 como se recomendaban). Detalle: `053-*/spec.md` |
 | 054-xml-cpe | A | borrador | T0 | XML real por la API `consultacpe`, no documentada. Bloqueada por T0: prueba del usuario en Postman. Detalle: `054-*/spec.md` |
 | 055 a 071 | — | pendiente | — | Requerimientos del contador, con orden y ficha por spec: [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md) |
 

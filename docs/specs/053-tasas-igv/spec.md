@@ -1,6 +1,6 @@
 # Spec 053 · Tasas de IGV con vigencia
 
-Estado: borrador (pendiente de P-1 a P-3)
+Estado: aprobada (usuario, 2026-12-23)
 Nivel de riesgo: **A** — (1) sí: hoy sugiere partir la base de una factura correcta y bloquea su archivo; (3) sí: aceptar esa sugerencia deja montos mal sin que se note; (4) sí: fecha de emisión, notas, dos libros y cuatro puntos de cálculo.
 Cubre: RF-170 (nuevo, `docs/02-requerimientos.md` M17); corrige RF-082 y RF-088 · Origen: contador, §2.4 y §2.5 de `docs/requerimientos/2026-12-contador.md`
 
@@ -56,7 +56,7 @@ Que cada comprobante se compare con las tasas vigentes en **su fecha de emisión
 - Externas: ninguna.
 
 ## Preguntas abiertas (recomendación entre corchetes)
-- **P-1 · Dónde vive la tabla:** (a) constante del dominio, con pruebas; (b) tabla editable por el super-admin. [(a): cambia una vez al año por ley y una edición equivocada en pantalla afectaría a todos los estudios en silencio. La función recibe la tabla como dato, así que (b) sigue siendo posible.]
-- **P-2 · Inicio del 10 %:** hoy se acepta en cualquier fecha. [2022-09-01, inicio de la Ley 31556; **lo confirma el contador**. Fuera de ese rango solo 18 %.]
-- **P-3 · Nota sin documento modificado:** [aceptar las tasas anteriores a su fecha: prioridad del contador, «sin falsas alarmas».]
-- **P-4 · Desde 2028:** SUNAT solo publica hasta 2027. [La tabla queda sin tasa especial desde 2028-01-01; nota en `ESTADO.md` para revisarla en noviembre de 2027.]
+- **P-1 · Dónde vive la tabla:** (a) constante del dominio, con pruebas; (b) tabla editable por el super-admin. **Decisión (usuario, 2026-12-23): (a) constante del dominio.** [(a): cambia una vez al año por ley y una edición equivocada en pantalla afectaría a todos los estudios en silencio. La función recibe la tabla como dato, así que (b) sigue siendo posible.]
+- **P-2 · Inicio del 10 %:** hoy se acepta en cualquier fecha. **Decisión (usuario, 2026-12-23): 2022-09-01 a 2025-12-31; pendiente de que el contador lo confirme (D-8), no bloquea.** [2022-09-01, inicio de la Ley 31556; **lo confirma el contador**. Fuera de ese rango solo 18 %.]
+- **P-3 · Nota sin documento modificado:** **Decisión (usuario, 2026-12-23): como se recomienda.** [aceptar las tasas anteriores a su fecha: prioridad del contador, «sin falsas alarmas».]
+- **P-4 · Desde 2028:** SUNAT solo publica hasta 2027. **Decisión (usuario, 2026-12-23): como se recomienda.** [La tabla queda sin tasa especial desde 2028-01-01; nota en `ESTADO.md` para revisarla en noviembre de 2027.]
