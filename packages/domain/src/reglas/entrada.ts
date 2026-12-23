@@ -3,8 +3,8 @@
 // se muta ni se congela. Las marcas de 010 se comprueban solo con su API pública.
 import { MontosComprobante } from "../comprobante/index";
 import type { ColumnaCompra, Destino } from "../comprobante/index";
-import { Money, TipoCambio } from "../dinero/index";
-import type { Moneda } from "../dinero/index";
+import { Money, TipoCambio, tasasIgvDe } from "../dinero/index";
+import type { Moneda, VigenciaTasa } from "../dinero/index";
 import { DiccionarioGlosas } from "../texto/index";
 import { contextoGastosInterno, contextoGastosMinimo } from "../gastos/contexto";
 import type { ContextoGastosInterno } from "../gastos/contexto";
@@ -50,6 +50,8 @@ export interface XmlInterno {
 export interface FilaInterna {
   readonly id: string;
   readonly proveedor: DocNormalizado;
+  /** Tasas de IGV del comprobante según sus fechas (053, R-2 y R-3). */
+  readonly tasas: readonly VigenciaTasa[];
   readonly montos: MontosComprobante;
   readonly origenUsd: OrigenUsd | null;
   /** XML válido (misma identidad y moneda que la fila); si no, null. */
@@ -87,9 +89,8 @@ const CEROS_IZQUIERDA = /^0+/;
 /** Cota previa a cualquier transformación de los strings de identidad recibidos. */
 const LARGO_MAX_TEXTO_ID = 64;
 
-// Spec 053, stub de T3: las fechas se aceptan y aún no se leen.
 const CLAVES_FILA = ["id", "proveedor", "comprobante", "montos", "origenUsd", "xml", "fechaEmision", "fechaModificado"];
-const REQUERIDAS_FILA = ["id", "proveedor", "comprobante", "montos"];
+const REQUERIDAS_FILA = ["id", "proveedor", "comprobante", "fechaEmision", "montos"];
 const CLAVES_DOC = ["tipo", "numero"];
 const CLAVES_COMPROBANTE = ["tipo", "serie", "numero"];
 const CLAVES_ORIGEN = ["montos", "tipoCambio"];
@@ -202,12 +203,18 @@ export function normalizarProveedor(o: unknown): DocNormalizado {
   return docProveedor(o, "lanza") as DocNormalizado;
 }
 
+interface ComprobanteNormalizado {
+  readonly tipo: string;
+  /** tipo-serie-numero normalizados. */
+  readonly clave: string;
+}
+
 /**
- * Clave del comprobante: tipo, serie en mayúsculas y numero sin ceros a la izquierda. Un campo
+ * Tipo y clave del comprobante: tipo, serie en mayúsculas y numero sin ceros a la izquierda. Un campo
  * fuera de gramática o de longitud: la fila es inválida; en el XML devuelve null (XML_AJENO sin
  * abortar el lote: R1b-6 para la serie, T15 para tipo y número).
  */
-function claveComprobante(o: unknown, si: SiFuera): string | null {
+function leerComprobante(o: unknown, si: SiFuera): ComprobanteNormalizado | null {
   const v = leerObjeto(o, CLAVES_COMPROBANTE);
   const tipo = textoId(v.get("tipo"), si);
   const serie = textoId(v.get("serie"), si);
@@ -216,7 +223,7 @@ function claveComprobante(o: unknown, si: SiFuera): string | null {
   if (!TIPO_COMPROBANTE.test(tipo) || !DIGITOS.test(digitos) || !SERIE.test(serie)) return fuera(si);
   const numero = digitos.replace(CEROS_IZQUIERDA, "") || "0";
   if (!NUMERO_COMPROBANTE.test(numero)) return fuera(si);
-  return `${tipo}-${serie.toUpperCase()}-${numero}`;
+  return { tipo, clave: `${tipo}-${serie.toUpperCase()}-${numero}` };
 }
 
 // ---------------------------------------------------------------- partes de la fila
@@ -242,7 +249,7 @@ interface XmlLeido {
 function leerXml(o: unknown): XmlLeido {
   const v = leerObjeto(o, CLAVES_XML, REQUERIDAS_XML);
   const proveedor = docProveedor(v.get("proveedor"), "nula")?.clave ?? null;
-  const comprobante = claveComprobante(v.get("comprobante"), "nula");
+  const comprobante = leerComprobante(v.get("comprobante"), "nula")?.clave ?? null;
   const moneda = v.get("moneda");
   if (!esMoneda(moneda)) return invalida();
   // Montos reales en cualquier moneda: un XML con montos en otra moneda que la fila (o mezclados)
@@ -292,7 +299,12 @@ function leerFila(o: unknown): FilaInterna {
   const id = v.get("id");
   if (typeof id !== "string" || !ID_FILA.test(id)) return invalida();
   const proveedor = normalizarProveedor(v.get("proveedor"));
-  const comprobante = claveComprobante(v.get("comprobante"), "lanza");
+  const comprobante = leerComprobante(v.get("comprobante"), "lanza") as ComprobanteNormalizado;
+  // 053: la fecha de emisión es obligatoria (plan D-1); sin ella la fila se miraría solo a 18 %.
+  const emision = v.get("fechaEmision");
+  const modificado = v.get("fechaModificado");
+  if (typeof emision !== "string" || (modificado !== undefined && typeof modificado !== "string")) return invalida();
+  const tasas = tasasIgvDe({ tipo: comprobante.tipo, emision, modificado });
   const montos = v.get("montos");
   if (!esMontosReal(montos)) return invalida();
   const origenUsd = v.has("origenUsd") ? leerOrigenUsd(v.get("origenUsd"), montos.moneda) : null;
@@ -301,7 +313,7 @@ function leerFila(o: unknown): FilaInterna {
   let av: Aviso | null = null;
   if (v.has("xml")) {
     const leido = leerXml(v.get("xml"));
-    if (leido.proveedor !== proveedor.clave || leido.comprobante !== comprobante) {
+    if (leido.proveedor !== proveedor.clave || leido.comprobante !== comprobante.clave) {
       av = aviso(id, "XML_AJENO", AVISO_XML_AJENO);
     } else if (!leido.monedaUnica || leido.datos.moneda !== montos.moneda) {
       av = aviso(id, "XML_MONEDA", AVISO_XML_MONEDA);
@@ -309,7 +321,7 @@ function leerFila(o: unknown): FilaInterna {
       xml = leido.datos;
     }
   }
-  return Object.freeze({ id, proveedor, montos, origenUsd, xml, aviso: av });
+  return Object.freeze({ id, proveedor, tasas, montos, origenUsd, xml, aviso: av });
 }
 
 // ---------------------------------------------------------------- API interna

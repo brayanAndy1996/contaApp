@@ -1,6 +1,6 @@
 // evaluarReglas (plan 011, Contratos y Decisiones): entrada estricta, avisos de XML, R-ISC y R-MIX
 // por destino, R-ICB (033), R-RED, R-NEW y R-GP por fila, y orden de salida.
-import { TASA_IGV_10, TASA_IGV_18, igvCuadra } from "../dinero/index";
+import { igvCuadraConAlguna } from "../dinero/index";
 import { PARES_DESTINO, validarContexto, validarFilas } from "./entrada";
 import type { ContextoInterno, FilaInterna } from "./entrada";
 import { evaluarIcbper } from "./r-icb";
@@ -27,14 +27,14 @@ function destinosActivos(fila: FilaInterna): DestinoEvaluado[] {
     .map((d) => ({ ...d, unicoConBi: conBi === 1 && !d.bi.esCero() }));
 }
 
-/** R-ISC y R-MIX por destino (CA-5): IGV = 0 → R-ISC; IGV que no cuadra → R-MIX. */
+/** R-ISC y R-MIX por destino (CA-5): IGV = 0 → R-ISC; IGV que no cuadra con ninguna tasa vigente (053) → R-MIX. */
 function porDestino(fila: FilaInterna, ctx: ContextoInterno): Hallazgo[] {
   const marcado = ctx.isc.has(fila.proveedor.clave);
   const hallazgos: Hallazgo[] = [];
   for (const d of destinosActivos(fila)) {
     if (d.igv.esCero()) {
       hallazgos.push(evaluarIscIgvCero(fila, d));
-    } else if (!igvCuadra(d.bi, d.igv, TASA_IGV_18) && !igvCuadra(d.bi, d.igv, TASA_IGV_10)) {
+    } else if (!igvCuadraConAlguna(d.bi, d.igv, fila.tasas)) {
       hallazgos.push(evaluarMix(fila, d));
     } else if (marcado) {
       hallazgos.push(evaluarIscMarcado(fila, d));

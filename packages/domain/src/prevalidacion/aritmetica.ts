@@ -1,21 +1,20 @@
 // Aritmética de cada fila no excluida (D1, D11; CA-3, CA-4; plan, «Orden de prevalidar» y
-// Ratificación 1, 8 y 10). Una sola verdad: verificarCuadre, igvCuadra, TipoCambio.desde y
+// Ratificación 1, 8 y 10). Una sola verdad: verificarCuadre, igvCuadraConAlguna (053), TipoCambio.desde y
 // convertirAPen de 010, sin reimplementarlos.
 import { COLUMNAS_COMPRA, convertirAPen } from "../comprobante/index";
 import type { ColumnaCompra, MontosComprobante } from "../comprobante/index";
 import {
   MontoFueraDeRangoError,
-  TASA_IGV_10,
-  TASA_IGV_18,
   TOLERANCIA_CUADRE,
   TipoCambio,
-  igvCuadra,
+  igvCuadraConAlguna,
+  tasasIgvDe,
   verificarCuadre,
 } from "../dinero/index";
-import type { Cuadrable, Moneda, Money, ResultadoCuadre } from "../dinero/index";
+import type { Cuadrable, Moneda, Money, ResultadoCuadre, VigenciaTasa } from "../dinero/index";
 import { PARES_DESTINO } from "../reglas/entrada";
 import type { OrigenUsd } from "../reglas/index";
-import type { FilaCopia } from "./entrada";
+import type { FilaCopia, FilaTxt } from "./entrada";
 import { crearError } from "./errores";
 import {
   CUADRE_FUERA_DE_RANGO,
@@ -97,31 +96,41 @@ export function erroresCuadre(filaId: string, montos: Cuadrable): ErrorPrevalida
   ];
 }
 
+/** Tasas de IGV con que se mira la fila (053, R-2 y R-3). Compras y ventas. */
+export function tasasDeFila(f: FilaTxt): readonly VigenciaTasa[] {
+  return tasasIgvDe({
+    tipo: f.comprobante.tipo,
+    emision: f.fechaEmision,
+    modificado: f.datosOficiales.modificado.fecha,
+  });
+}
+
 /**
  * IGV de un destino aceptable: exactamente 0.00 (D18), o con base distinta de cero, del mismo signo
- * que la base y a 18 % o 10 % según igvCuadra (±0.01). La tolerancia de igvCuadra no salva un IGV
+ * que la base y a alguna de `tasas` según igvCuadraConAlguna (±0.01). La tolerancia no salva un IGV
  * sin base ni uno de signo contrario (Ratificación 1, H-012-1).
  */
-export function igvAceptable(bi: Money, igv: Money): boolean {
+export function igvAceptable(bi: Money, igv: Money, tasas: readonly VigenciaTasa[]): boolean {
   if (igv.esCero()) return true;
   if (bi.esCero() || bi.esNegativo() !== igv.esNegativo()) return false;
-  return igvCuadra(bi, igv, TASA_IGV_18) || igvCuadra(bi, igv, TASA_IGV_10);
+  return igvCuadraConAlguna(bi, igv, tasas);
 }
 
 /** IGV por destino (igvAceptable); un error IGV por destino que no lo es. */
 function igvFila(f: FilaCopia): ErrorPrevalidacion[] {
   const errores: ErrorPrevalidacion[] = [];
+  const tasas = tasasDeFila(f);
   for (const par of PARES_DESTINO) {
     const bi = f.montos.obtener(par.bi);
     const igv = f.montos.obtener(par.igv);
-    if (igvAceptable(bi, igv)) continue;
+    if (igvAceptable(bi, igv, tasas)) continue;
     errores.push(
       crearError({
         filaId: f.id,
         codigo: "IGV",
         campo: par.igv,
         destino: par.destino,
-        explicacion: igvNoCuadra(igv, bi),
+        explicacion: igvNoCuadra(igv, bi, tasas),
       }),
     );
   }

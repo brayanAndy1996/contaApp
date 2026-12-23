@@ -16,7 +16,10 @@ export interface VigenciaTasa {
   readonly hasta: string | null;
 }
 
-/** Fechas AAAA-MM-DD del comprobante; `modificado` es la del documento que modifica una nota. */
+/**
+ * Fechas AAAA-MM-DD del comprobante; `modificado` es la del documento que modifica una nota. Ausente o
+ * vacía (así llega una columna NULL) = desconocida.
+ */
 export interface FechasTasa {
   readonly tipo: string;
   readonly emision: string;
@@ -60,7 +63,8 @@ export function tasasIgvDe(
 ): readonly VigenciaTasa[] {
   const vale = (v: VigenciaTasa): boolean => {
     if (!TIPOS_NOTA.has(tipo)) return vigenteEn(v, emision);
-    if (modificado === undefined) return iniciada(v, emision);
+    // Aquí y no en los llamadores: «» como fecha dejaría solo el 18 % y volvería la falsa alarma.
+    if (!modificado) return iniciada(v, emision);
     return vigenteEn(v, emision) || vigenteEn(v, modificado);
   };
   // Una misma tasa puede ocupar dos filas de la tabla (vigencias separadas).

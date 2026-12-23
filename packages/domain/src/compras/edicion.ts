@@ -3,8 +3,8 @@
 import { COLUMNAS_COMPRA, MontosComprobante } from "../comprobante/index";
 import type { ColumnaCompra } from "../comprobante/index";
 import { esColumnaCompra } from "../comprobante/columnas";
-import { MontoInvalidoError, Money } from "../dinero/index";
-import type { FechasTasa } from "../dinero/tasas-igv";
+import { MontoInvalidoError, Money, tasasIgvDe } from "../dinero/index";
+import type { FechasTasa } from "../dinero/index";
 import { igvAceptable } from "../prevalidacion/aritmetica";
 import { igvNoCuadra } from "../prevalidacion/explicaciones";
 import { PARES_DESTINO } from "../reglas/entrada";
@@ -33,16 +33,15 @@ export interface ResultadoEdicion {
 
 /**
  * Sustituye solo las columnas nombradas, recalcula el total como Σ de las 10 componentes (D2 de 010) y
- * revisa el IGV de cada destino con la regla de 012. Un IGV descuadrado se devuelve señalado, no lanza.
+ * revisa el IGV de cada destino con la regla de 012 y las tasas vigentes en `fechas` (053). Un IGV
+ * descuadrado se devuelve señalado, no lanza.
  * Lanza DineroError ante una clave que no es columna, un valor que no es cadena, más de 2 decimales o un
  * monto o total fuera de NUMERIC(14,2).
  */
 export function aplicarEdicion(
   montos: MontosComprobante,
   cambios: CambiosMontos,
-  // Spec 053, stub de T3: aún no se usan. T4 las hace obligatorias (plan D-1) y decide con ellas las tasas.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- stub de T3: T4 la usa.
-  _fechas?: FechasTasa,
+  fechas: FechasTasa,
 ): ResultadoEdicion {
   if (typeof cambios !== "object" || cambios === null || Array.isArray(cambios)) throw new MontoInvalidoError();
   for (const clave of Object.keys(cambios)) {
@@ -58,11 +57,12 @@ export function aplicarEdicion(
   for (const c of COLUMNAS_COMPRA) textos[c] = columnas[c].toString();
   const nuevos = MontosComprobante.desde(moneda, { ...textos, total: total.toString() });
 
+  const tasas = tasasIgvDe(fechas);
   const celdas = PARES_DESTINO.map((par): CeldaCuadre => {
     const bi = columnas[par.bi];
     const igv = columnas[par.igv];
-    const cuadra = igvAceptable(bi, igv);
-    return { columna: par.igv, cuadra, explicacion: cuadra ? null : igvNoCuadra(igv, bi) };
+    const cuadra = igvAceptable(bi, igv, tasas);
+    return { columna: par.igv, cuadra, explicacion: cuadra ? null : igvNoCuadra(igv, bi, tasas) };
   });
   return { montos: nuevos, total, cuadre: { cuadra: celdas.every((c) => c.cuadra), celdas } };
 }

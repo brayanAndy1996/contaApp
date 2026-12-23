@@ -1,6 +1,6 @@
 // Catálogo fijo de explicaciones (plan 011, Decisiones: "Ratificación de contratos").
 // Las cifras son el toString() canónico de Money, con signo. Nunca texto del XML (027: la de R-GP es fija).
-import type { Money } from "../dinero/index";
+import type { Money, VigenciaTasa } from "../dinero/index";
 
 const t = (m: Money): string => m.toString();
 
@@ -19,7 +19,9 @@ export const ICBPER_XML_NO_CABE = "El ICBPER del XML difiere del de la fila y no
 export const MARCA_ICBPER_SIN_XML = "Proveedor emisor de ICBPER sin ICBPER en la fila: revisar con el XML";
 
 // ---------------------------------------------------------------- R-MIX (base + sufijo)
-export const mix = (igv: Money, bi: Money): string => `${t(igv)} no es 18 % ni 10 % de ${t(bi)}`;
+/** 053 (R-6): nombra las tasas vigentes para el comprobante: «1.61 no es 18 % ni 10.5 % de 21.48». */
+export const mix = (igv: Money, bi: Money, tasas: readonly VigenciaTasa[]): string =>
+  `${t(igv)} no es ${tasas.map((v) => v.texto).join(" ni ")} de ${t(bi)}`;
 export const sufijoMixExacto = (g: Money): string => `; el XML indica gravado ${t(g)}`;
 export const sufijoMixGravadoFuera = (g: Money): string =>
   `; el gravado del XML (${t(g)}) no produce ese IGV: confirma el monto`;

@@ -32,3 +32,10 @@
 - `tasasIgvDe` trata `modificado: ""` como una fecha (queda solo 18 %). La columna NULL llega como «»: T4 debe tratarlo como desconocido.
 - Con tres o más tasas las pruebas fijan el separador « ni » («18 % ni 10.5 % ni 15 %»).
 - Siguen con el texto viejo y fallarán tras T4 (sin tocar, necesitan BD o navegador): `backend/.../archivos/{generar,previo}.int.spec.ts` y `tests/e2e/flujos/{archivo,grilla-compras}.e2e.ts`.
+
+## T4 · Dominio (verde, 2026-12-23)
+
+- domain: 205 archivos, 4804 pruebas pasan y 3 `todo`; sunat: 1513 pasan. Lint y tipos de domain, limpios.
+- **CA-10:** 5.000 compras con reglas en 0.31, 0.34 y 0.31 s (tres corridas de la prueba completa, con la creación de filas); límite 3 s.
+- Hasta T5 no compilan `apps/backend` ni `apps/worker` (fechas obligatorias, plan D-1).
+- Un R-MIX falso ya guardado se ve como «10.50 no es 18 % ni 10.5 % de 100.00» hasta «Volver a evaluar» (plan D-5): el texto se rehace al leer. Aceptarlo con confirmación da `revisar_de_nuevo`; no cambia montos.

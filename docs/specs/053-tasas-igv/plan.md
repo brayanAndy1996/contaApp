@@ -36,3 +36,8 @@ function igvCuadraConAlguna(bi: Money, igv: Money, tasas: readonly VigenciaTasa[
 - **Superficie pública fija:** `packages/domain/src/ronda2b.adv.spec.ts` (R2b-1) lista los exports; hay que sumar los nuevos.
 - **Previo abierto al desplegar:** si cambia un texto puede cambiar la huella y pedir revisar otra vez; es el comportamiento normal de 012b.
 - **Mixta que coincide con otra tasa:** una tasa más por año sube un poco la posibilidad de no detectar una mixta. Aceptado: pesan más las falsas alarmas.
+
+## Desvíos
+- **T4 · `compras/hallazgo-vista.ts` y `compras/aceptar.ts`** no estaban en la tabla: `detallarHallazgo(h, fechas)` rehace el texto de R-MIX y `aplicarSugerencia` lo compara con el re-evaluado; sin las fechas, aceptar daba `revisar_de_nuevo`.
+- **T4 · Fecha del documento modificado vacía:** «» (columna NULL) es «desconocida», decidido solo en `tasasIgvDe`.
+- **T5 suma** `compras/vistas.ts` (backend) y `persistidores/compras-historial.ts` (worker): exigen las fechas.
