@@ -4,6 +4,7 @@ import type {
   CompraLeida,
   CompraListada,
   DetalleCompraLeido,
+  EstadoMontos,
   HallazgoGuardadoCompra,
   SegunHistorialCompra,
   VersionHistorialCompra,
@@ -37,6 +38,7 @@ export function aFilaVista(
   proveedorNuevo: boolean,
   hallazgos: HallazgoGuardadoCompra[],
   segunHistorial: SegunHistorialCompra | null,
+  estadoMontos: EstadoMontos,
 ): FilaCompraVista {
   const fechas = fechasDe(c);
   return {
@@ -57,12 +59,18 @@ export function aFilaVista(
     proveedorNuevo,
     segunHistorial: segunHistorial === null ? null : { reglaId: segunHistorial.reglaId },
     hallazgos: hallazgos.map((h) => aHallazgoVista(h, fechas)),
+    estadoMontos,
     // Spec 043: datos para SUNAT de la versión vigente; la propiedad no existe si la compra no tiene ninguno (CA-12).
     ...(c.datosOficiales === undefined ? {} : { datosOficiales: c.datosOficiales }),
   };
 }
 
-export const aFilaListada = (l: CompraListada): FilaCompraVista => aFilaVista(l.compra, l.proveedorNuevo, l.hallazgos, l.segunHistorial);
+export const aFilaListada = (l: CompraListada): FilaCompraVista =>
+  aFilaVista(l.compra, l.proveedorNuevo, l.hallazgos, l.segunHistorial, l.estadoMontos);
+
+/** La fila vigente de un detalle ya leído. */
+export const aFilaDetalle = (d: DetalleCompraLeido): FilaCompraVista =>
+  aFilaVista(d.compra, d.proveedorNuevo, d.hallazgos, d.segunHistorial, d.estadoMontos);
 
 export function aVersionVista(v: VersionHistorialCompra, autores: Autores): VersionCompraVista {
   return {
@@ -80,7 +88,7 @@ export function aVersionVista(v: VersionHistorialCompra, autores: Autores): Vers
 }
 
 export function aDetalleVista(d: DetalleCompraLeido, autores: Autores): DetalleCompra {
-  const vigente = aFilaVista(d.compra, d.proveedorNuevo, d.hallazgos, d.segunHistorial);
+  const vigente = aFilaDetalle(d);
   const versiones = d.versiones.map((v) => aVersionVista(v, autores));
   return { original: versiones[0]!, vigente, versiones, hallazgos: vigente.hallazgos };
 }

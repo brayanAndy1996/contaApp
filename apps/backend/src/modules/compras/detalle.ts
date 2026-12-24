@@ -2,7 +2,7 @@
 // `detalle` jsonb guardado (CA-18): nunca se re-parsea el XML. Los montos salen como cadenas decimales (`Money`), nunca `number`.
 import { autorDe, type Autores } from "./autor.js";
 import type { CompraHistorialProveedor, DetalleXmlLeido, XmlVigente } from "@contapp/db";
-import { Money, type DetalleXml, type Moneda } from "@contapp/domain";
+import { Money, monedaDeMontos, type DetalleXml, type Moneda } from "@contapp/domain";
 import {
   COLUMNAS_COMPARACION,
   type ColumnaComparacion,
@@ -52,13 +52,14 @@ export function aItems(detalle: DetalleXml | null): ItemXml[] {
 
 /**
  * Las 7 columnas de D-9 en orden fijo: Σ BI contra el gravado del XML, Σ IGV contra su IGV y el resto una a una. Sin XML, `xml`
- * es `null` y nada difiere. Una columna que difiere lleva la regla y la explicación del primer hallazgo vigente que la cubre.
+ * es `null` y nada difiere; tampoco con `comparable: false` (072: montos en soles y XML en dólares). Una columna que difiere lleva la regla y la explicación del primer hallazgo vigente que la cubre.
  */
 export function comparar(
   montos: DetalleXmlLeido["compra"]["montos"],
   moneda: Moneda,
   detalle: DetalleXml | null,
   hallazgos: readonly HallazgoVista[],
+  comparable = true,
 ): ComparacionFila[] {
   const m = (v: string): Money => Money.desde(v, moneda);
   const sire: Record<ColumnaComparacion, Money> = {
@@ -85,7 +86,7 @@ export function comparar(
         };
   return COLUMNAS_COMPARACION.map((columna): ComparacionFila => {
     const delXml = xml === null ? null : xml[columna];
-    const difiere = delXml !== null && !delXml.igual(sire[columna]);
+    const difiere = comparable && delXml !== null && !delXml.igual(sire[columna]);
     const base: ComparacionFila = {
       columna,
       sire: sire[columna].toString(),
@@ -135,12 +136,20 @@ export function conAutorXml(dto: DetalleLupa, autores: Autores): DetalleLupa {
   return { ...dto, xml: { ...xml, autor: autorDe(autores, xml.subidoPor)! } };
 }
 
+/**
+ * 072 (R-4, corte 1): los montos de la fila están en soles y su comprobante y su XML, en dólares: compararlos marcaría todo como
+ * distinto. Se muestran los dos sin convertir.
+ */
+const esComparable = (compra: DetalleXmlLeido["compra"], detalle: DetalleXml | null): boolean =>
+  !(detalle?.moneda === "USD" && compra.moneda === "USD" && monedaDeMontos(compra) === "PEN");
+
 /** El DTO de la lupa (`detalleLupaSchema`). Ni la ruta de storage, ni el hash, ni el tenant salen. */
 export function aDetalleLupa(d: DetalleXmlLeido, historial: readonly CompraHistorialProveedor[]): DetalleLupa {
   const { compra } = d;
   const detalle = d.xml === null ? null : (d.xml.detalle as DetalleXml);
   const fechas = fechasDe(compra);
   const hallazgos = d.hallazgos.map((h) => aHallazgoVista(h, fechas));
+  const comparable = esComparable(compra, detalle);
   return {
     cabecera: {
       ruc: compra.docNumero,
@@ -155,7 +164,8 @@ export function aDetalleLupa(d: DetalleXmlLeido, historial: readonly CompraHisto
       origenSerie: origenSerie(compra.serie),
     },
     items: aItems(detalle),
-    comparacion: comparar(compra.montos, compra.moneda, detalle, hallazgos),
+    comparacion: comparar(compra.montos, monedaDeMontos(compra), detalle, hallazgos, comparable),
+    comparable,
     hallazgos,
     historialProveedor: historial.map((h): HistorialProveedorFila => ({ ...h })),
     xml: estadoXml(d),

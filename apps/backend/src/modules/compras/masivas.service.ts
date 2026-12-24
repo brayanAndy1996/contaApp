@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   aplicarMasiva,
   confirmarCorreccion,
+  leerEstadosMontos,
   leerHallazgosVigentes,
   type Alcance,
   type ContappDb,
@@ -13,6 +14,7 @@ import {
   masivaAceptarSchema,
   masivaClasificarSchema,
   masivaExcluirSchema,
+  masivaMonedaMontosSchema,
   masivaRestaurarSchema,
   type CodigoRechazoMasiva,
   type InformeMasiva,
@@ -26,12 +28,14 @@ import { periodoDe } from "./apoyo.js";
 import { entornoDeReglas, exigirEscritura, type EntornoReglas } from "./escritura.js";
 import {
   transformarClasificar,
+  transformarConvertirASoles,
   transformarExcluir,
   transformarRestaurar,
   transformarSugerencia,
+  transformarYaEnSoles,
 } from "./transformar.js";
 
-type AccionMasiva = "clasificar" | "sugerencia" | "excluir" | "restaurar";
+type AccionMasiva = "clasificar" | "sugerencia" | "excluir" | "restaurar" | "convertir_soles" | "confirmar_soles";
 
 function informe(r: ResultadoMasivaCompra): InformeMasiva {
   return {
@@ -160,6 +164,33 @@ export class MasivasComprasService {
       items: v.data.items,
       parametros: {},
       armar: () => transformarRestaurar,
+    });
+  }
+
+  /**
+   * 072 (P-2, R-7): «Convertir a soles» (solo agregadas por confirmar) o «Ya están en soles» (también las del SIRE por revisar). Lo que
+   * ya está en soles vuelve en `rechazadas` con `montos_ya_confirmados`.
+   */
+  monedaMontos(
+    sesion: SesionResuelta,
+    alcance: Alcance,
+    permisos: ReadonlySet<string>,
+    clienteId: string,
+    periodo: string,
+    cuerpo: unknown,
+  ): Promise<InformeMasiva> {
+    const v = masivaMonedaMontosSchema.safeParse(cuerpo);
+    if (!v.success) throw new AccesoError("solicitud_invalida");
+    const { items, decision } = v.data;
+    const convertir = decision === "convertir";
+    return this.ejecutar(sesion, alcance, permisos, clienteId, periodo, {
+      accion: convertir ? "convertir_soles" : "confirmar_soles",
+      items,
+      parametros: {},
+      armar: (_entorno, tx) =>
+        convertir
+          ? transformarConvertirASoles
+          : transformarYaEnSoles(() => leerEstadosMontos(tx, clienteId, periodo, items.map((i) => i.compraId.toLowerCase()))),
     });
   }
 

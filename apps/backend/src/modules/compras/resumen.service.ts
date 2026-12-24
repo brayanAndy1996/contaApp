@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  contarMontosUsd,
   leerEstadoPeriodo,
   leerLoteParaResumen,
   type Alcance,
@@ -9,6 +10,7 @@ import {
 } from "@contapp/db";
 import {
   COLUMNAS_COMPRA,
+  monedaDeMontos,
   MontoFueraDeRangoError,
   MontosComprobante,
   Money,
@@ -38,14 +40,18 @@ const restar = (a: Acumulado, b: Acumulado): Acumulado =>
 const cadenas = (a: Acumulado): ResumenComprasVista["casilleros"]["original"] =>
   Object.fromEntries(CASILLEROS.map((c) => [c, a[c].toString()])) as ResumenComprasVista["casilleros"]["original"];
 
+/**
+ * 072 (R-1): cada versión va en la moneda en que ESTÁN sus montos. La marca leída es la de la vigente; la versión 1 solo suma en las filas
+ * del SIRE, donde la moneda no depende de la marca (soles con tipo de cambio), así que se arma sin ella.
+ */
 function aCompraResumen(c: CompraParaResumen): CompraResumen {
   return {
     id: c.id,
     origen: c.origen,
     excluida: c.excluida,
     descartada: false,
-    original: MontosComprobante.desde(c.moneda, c.original),
-    vigente: MontosComprobante.desde(c.moneda, c.vigente),
+    original: MontosComprobante.desde(monedaDeMontos({ ...c, monedaMontos: null }), c.original),
+    vigente: MontosComprobante.desde(monedaDeMontos(c), c.vigente),
   };
 }
 
@@ -92,11 +98,13 @@ export class ResumenComprasService {
       let nConIgv = 0;
       let nSinIgv = 0;
       const sinConvertir = new Set<string>();
+      let hayUsd = false;
       try {
         let despuesDe: string | null = null;
         for (;;) {
           const lote = await leerLoteParaResumen(tx, clienteId, periodo, despuesDe, TAMANO_LOTE);
           if (lote.length === 0) break;
+          hayUsd ||= lote.some((c) => c.moneda === "USD");
           const tiposCambio = new Map<string, string>();
           for (const c of lote) if (c.tipoCambio !== null) tiposCambio.set(c.id, c.tipoCambio);
           const r = resumirCompras(lote.map(aCompraResumen), tiposCambio);
@@ -116,6 +124,8 @@ export class ResumenComprasService {
           conIgv: { n: nConIgv, casilleros: cadenas(conIgv) },
           sinIgv: { n: nSinIgv, casilleros: cadenas(sinIgv) },
           filasSinConvertir: [...sinConvertir].sort(),
+          // 072 (R-7): sin compras en dólares no hay nada que confirmar ni que contar.
+          montosUsd: hayUsd ? await contarMontosUsd(tx, clienteId, periodo) : { porConfirmar: 0, porRevisar: 0 },
         };
       } catch (e) {
         if (e instanceof MontoFueraDeRangoError) throw new ComprasError("resumen_fuera_de_rango");
@@ -126,8 +136,8 @@ export class ResumenComprasService {
 
   /**
    * Solo los tres IGV vigentes (DG, DGNG, DNG) y el estado del periodo, dentro de la transacción de quien llama (spec 026, R-7, CA-11).
-   * Son las MISMAS filas y la misma conversión que `resumen`: las vivas del periodo, sin las excluidas; las PEN suman tal cual (aquí en
-   * céntimos exactos) y las USD pasan por `resumirCompras` fila a fila, con su tipo de cambio y su regla de «sin convertir». Para eso
+   * Son las MISMAS filas y la misma conversión que `resumen`: las vivas del periodo, sin las excluidas; las que están en soles suman tal cual (aquí en
+   * céntimos exactos) y las que están en dólares pasan por `resumirCompras` fila a fila, con su tipo de cambio y su regla de «sin convertir». Para eso
    * no hace falta lo demás del resumen (originales, diferencias, con/sin IGV): con 5.000 compras evita ~4/5 del trabajo de `resumen`.
    */
   async igvVigente(tx: Tx, clienteId: string, periodo: string): Promise<IgvVigenteCompras> {
@@ -143,7 +153,7 @@ export class ResumenComprasService {
         if (lote.length === 0) break;
         const filasUsd: CompraParaResumen[] = [];
         for (const c of lote) {
-          if (c.moneda === "USD") filasUsd.push(c);
+          if (monedaDeMontos(c) === "USD") filasUsd.push(c);
           else if (!c.excluida) {
             dg += centimos(c.vigente.igvDg);
             dgng += centimos(c.vigente.igvDgng);
