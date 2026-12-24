@@ -65,7 +65,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 053-tasas-igv | A | hecha | — | Mergeada en `main` (b38589b, PR #34). Sin migraciones. Al desplegar: backend y worker juntos y «Volver a evaluar». Pendiente del contador: inicio del 10 % (D-8). Detalle: `053-*/cierre.md` |
 | 054-xml-cpe | A | borrador | T0 | XML real por la API `consultacpe`, no documentada. Bloqueada por T0: prueba del usuario en Postman. Detalle: `054-*/spec.md` |
 | 072-montos-usd-soles | A | en curso | — | Corte 1 verificado 2026-12-24 (falta mergear): compras en soles, H-072-1 a 7 corregidos. Corte 2 (ventas) espera P-1. Migración 0113 (siguiente libre: 0114). Detalle: `072-*/cierre.md` |
-| 058-grilla-compras | A | borrador | — | **Depende de la 072.** P-3 respondida: soles. Tras la 072, revisar R-1, R-2, R-7, CA-1 y CA-6. Espera P-1, P-2 y P-4 a P-7. Detalle: `058-*/spec.md` |
+| 058-grilla-compras | A | borrador | — | **Depende de la 072** (corte 1). Spec ajustada a montos en soles, con regla del TC por origen. Espera aprobación y P-1, P-2 y P-4 a P-10. Detalle: `058-*/spec.md` |
 | 055 a 057 y 059 a 071 | — | pendiente | — | Requerimientos del contador, con orden y ficha por spec: [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md) |
 
 ## Hallazgos adversariales abiertos
