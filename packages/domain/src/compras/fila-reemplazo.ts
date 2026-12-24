@@ -13,16 +13,17 @@ export interface CompraParaReemplazo {
   readonly proveedor: { readonly tipo: string; readonly numero: string; readonly razonSocial: string | null };
   /** AAAA-MM-DD. */
   readonly fechaEmision: string;
+  /** Moneda del documento (072, R-1). */
+  readonly moneda: "PEN" | "USD";
   /** Lo guardado en la compra. */
   readonly tipoCambio: string | null;
   /** n de la versión que se mapea (1 = tal como vino). */
   readonly version: Entero;
   readonly excluida: boolean;
-  /** Los montos de esa versión. */
+  /** Marca de esa versión (072). Aquí no se lee: `montos` ya lleva la moneda en que está. */
+  readonly monedaMontos: "PEN" | null;
+  /** Los montos de esa versión, en la moneda de `monedaDeMontos` (072). */
   readonly montos: MontosComprobante;
-  /** Spec 072: moneda del documento y marca de los montos. */
-  readonly moneda?: "PEN" | "USD";
-  readonly monedaMontos?: "PEN" | null;
   /** Datos del formato oficial de esa versión (043): CAR, vencimiento, DAM y documento modificado. */
   readonly datosOficiales?: DatosOficiales;
 }
@@ -30,7 +31,7 @@ export interface CompraParaReemplazo {
 /**
  * `excluida` si está excluida; si no `agregada` si nació a mano (aunque tenga más versiones); si no
  * `modificada` si su versión es mayor que 1; si no `original`. Excluir una agregada equivale a descartarla
- * (DU-16): una agregada excluida no llega aquí. El tipo de cambio es `null` en PEN y el guardado en USD;
+ * (DU-16): una agregada excluida no llega aquí. El tipo de cambio es `null` si el documento es PEN y el guardado si es USD;
  * `origenUsd` siempre `null` y nunca hay `xml`.
  */
 export function aFilaReemplazo(compra: CompraParaReemplazo): FilaReemplazo {
@@ -45,7 +46,8 @@ export function aFilaReemplazo(compra: CompraParaReemplazo): FilaReemplazo {
         : { tipo: proveedor.tipo, numero: proveedor.numero },
     fechaEmision: compra.fechaEmision,
     montos: compra.montos,
-    tipoCambio: compra.montos.moneda === "PEN" ? null : compra.tipoCambio,
+    moneda: compra.moneda,
+    tipoCambio: compra.moneda === "PEN" ? null : compra.tipoCambio,
     origenUsd: null,
     ...(compra.datosOficiales === undefined ? {} : { datosOficiales: compra.datosOficiales }),
   };

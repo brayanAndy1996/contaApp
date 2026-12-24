@@ -78,8 +78,9 @@ export interface CompraLeidaPlana {
   readonly razonSocial: string | null;
   /** AAAA-MM-DD. */
   readonly fecha: string;
-  /** Spec 072: marca de los montos en soles. */
-  readonly monedaMontos?: "PEN" | null;
+  /** Marca de los montos de la versión (072): `PEN` = ya están en soles. */
+  readonly monedaMontos: "PEN" | null;
+  /** La del documento (072, R-1). */
   readonly moneda: Moneda;
   readonly tipoCambio: string | null;
   readonly version: Entero;

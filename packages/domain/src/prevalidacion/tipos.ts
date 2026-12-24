@@ -32,7 +32,7 @@ export interface DatosOficiales {
   readonly nombreContraparte?: string;
 }
 
-/** Fila del periodo a generar (D3). La moneda es la de `montos`. */
+/** Fila del periodo a generar (D3). `moneda` y TC son los del documento; `montos` lleva la moneda en que están (072, R-1). */
 export interface FilaReemplazo {
   /** ^[A-Za-z0-9_-]{1,64}$, único en la llamada. */
   readonly id: string;
@@ -42,9 +42,9 @@ export interface FilaReemplazo {
   /** AAAA-MM-DD. */
   readonly fechaEmision: string;
   readonly montos: MontosComprobante;
-  /** Spec 072 (R-1): moneda del documento. */
-  readonly moneda?: Moneda;
-  /** Obligatorio si la fila es USD; `null` si es PEN. */
+  /** La del documento (la que va al TXT). Obligatoria: sin ella un documento en USD pasaría por uno en soles (072). */
+  readonly moneda: Moneda;
+  /** Obligatorio si el documento es USD; `null` si es PEN. */
   readonly tipoCambio: string | null;
   /** Solo en filas PEN que vienen de un comprobante en USD. */
   readonly origenUsd: { readonly montos: MontosComprobante; readonly tipoCambio: string } | null;
@@ -66,6 +66,8 @@ export type CodigoError =
   | "USD_SIN_TC"
   | "TC_INVALIDO"
   | "CONVERSION_USD"
+  // 072 (P-2): agregada con los montos en dólares, sin confirmar.
+  | "MONTOS_POR_CONFIRMAR"
   | "DUPLICADO"
   | "SIN_FILAS"
   // 043 (R-4): condicionales de los formatos oficiales.

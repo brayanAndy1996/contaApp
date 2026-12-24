@@ -1,7 +1,7 @@
 // Adaptadores de fila (spec 012b, D7, D12; plan, Contratos: Dominio): lo que entrega `packages/db` (cadenas)
 // → filas de 012. `packages/db` no depende de `domain`: el backend y el worker inyectan estas funciones.
 import { MontosComprobante } from "../comprobante/index";
-import { aFilaReemplazo } from "../compras/index";
+import { aFilaReemplazo, monedaDeMontos } from "../compras/index";
 import { Money } from "../dinero/index";
 import type { EstadoFilaVenta, FilaReemplazo, FilaReemplazoVenta } from "../prevalidacion/index";
 import { COLUMNAS_VENTA } from "../ventas/columnas";
@@ -34,10 +34,12 @@ export function compraLeidaAFila(c: CompraLeidaPlana): { fila: FilaReemplazo; av
     comprobante: { tipo: c.tipoDoc, serie: c.serie, numero: c.numero },
     proveedor: { tipo: c.docTipo, numero: c.docNumero, razonSocial: razon },
     fechaEmision: c.fecha,
+    moneda: c.moneda,
     tipoCambio: c.tipoCambio,
     version: c.version,
     excluida: c.excluida,
-    montos: MontosComprobante.desde(c.moneda, {
+    monedaMontos: c.monedaMontos,
+    montos: MontosComprobante.desde(monedaDeMontos(c), {
       biDg: m.biDg,
       igvDg: m.igvDg,
       biDgng: m.biDgng,

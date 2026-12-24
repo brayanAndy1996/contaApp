@@ -76,8 +76,8 @@ export interface FilaEvaluable {
   /** Spec 053 (R-3): fecha del documento modificado de una nota; ausente o «» = desconocida. */
   readonly fechaModificado?: string;
   readonly montos: MontosComprobante;
-  /** Spec 072 (R-1): moneda y TC del documento. */
-  readonly documento?: DocumentoMoneda;
+  /** Moneda y TC del documento (072, R-1); los de `montos` pueden ser soles aunque sea USD. Obligatorio: decide la tolerancia del IGV. */
+  readonly documento: DocumentoMoneda;
   /** Solo si `montos` está en PEN. */
   readonly origenUsd?: OrigenUsd;
   readonly xml?: ResumenXml;

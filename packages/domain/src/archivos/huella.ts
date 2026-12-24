@@ -39,7 +39,8 @@ function filaCompra(f: FilaCopia): readonly unknown[] {
     p.numero,
     p.razonSocial,
     f.fechaEmision,
-    m.moneda,
+    // 072: solo cambia si difieren, para no invalidar las huellas anteriores.
+    f.moneda === m.moneda ? m.moneda : [f.moneda, m.moneda],
     [...COLUMNAS_COMPRA.map((col) => m.obtener(col).toString()), m.total.toString()],
     f.tipoCambio,
     o === null ? null : [o.montos.moneda, ...COLUMNAS_COMPRA.map((col) => o.montos.obtener(col).toString()), o.montos.total.toString(), o.tipoCambio],

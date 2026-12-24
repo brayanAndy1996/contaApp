@@ -2,6 +2,7 @@
 // única verdad de «esta venta tiene error»: la usa `prevalidar` por dentro y el servidor, con
 // `erroresDeFilaVenta`, para decidir si una venta del SIRE es excluible. Sin las reglas de 011: el IGV se
 // mira sobre `baseGravada` (tasas vigentes, igvAceptable como en compras; 053) y el cuadre es exacto (cuadraVenta).
+import { TOLERANCIA_IGV } from "../dinero/index";
 import type { Cuadrable, Money } from "../dinero/index";
 import { igvAceptable } from "../dinero/tasas-igv";
 import { seleccionarFormato } from "../formatos/registro";
@@ -26,7 +27,7 @@ function cuadrable(f: FilaVentaCopia): Cuadrable {
 function igvVenta(f: FilaVentaCopia): ErrorPrevalidacion[] {
   const { baseGravada, igv } = f.montos;
   const tasas = tasasDeFila(f);
-  if (igvAceptable(baseGravada, igv, tasas)) return [];
+  if (igvAceptable(baseGravada, igv, tasas, TOLERANCIA_IGV)) return [];
   return [
     crearError({ filaId: f.id, codigo: "IGV", campo: "igv", explicacion: igvNoCuadra(igv, baseGravada, tasas) }),
   ];

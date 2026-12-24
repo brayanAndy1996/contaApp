@@ -54,6 +54,7 @@ function evaluable(f: FilaCopia, origen: OrigenUsd | null): FilaEvaluable {
     fechaEmision: f.fechaEmision,
     fechaModificado: f.datosOficiales.modificado.fecha,
     montos: f.montos,
+    documento: { moneda: f.moneda, tipoCambio: f.tipoCambio },
     ...(origen === null ? {} : { origenUsd: origen }),
     ...(f.xml === null ? {} : { xml: f.xml }),
   };

@@ -6,10 +6,13 @@ import {
   type TasaIgv,
   igvCuadra,
 } from "./igv";
+import { D } from "./decimal";
 import type { DocumentoMoneda } from "./documento";
+import { FactorInvalidoError } from "./errores";
 import type { Moneda } from "./moneda";
 import type { Money } from "./money";
-import type { Tolerancia } from "./tolerancia";
+import { TipoCambio, decimalDeMultiplicador } from "./tipo-cambio";
+import { TOLERANCIA_IGV, Tolerancia } from "./tolerancia";
 
 export interface VigenciaTasa {
   readonly tasa: TasaIgv;
@@ -78,33 +81,46 @@ export function tasasIgvDe(
   return [...porTexto.values()];
 }
 
-/** ¿El IGV está a ±0.01 de alguna de las tasas? Solo la tolerancia: la decisión de R-4 es `igvAceptable`. */
+/** ¿El IGV está a ±`tol` (por defecto 0.01) de alguna de las tasas? Solo la tolerancia: la decisión de R-4 es `igvAceptable`. */
 export function igvCuadraConAlguna(
   bi: Money,
   igv: Money,
   tasas: readonly VigenciaTasa[],
+  tol: Tolerancia = TOLERANCIA_IGV,
 ): boolean {
-  return tasas.some((v) => igvCuadra(bi, igv, v.tasa));
+  return tasas.some((v) => igvCuadra(bi, igv, v.tasa, tol));
 }
 
 /**
  * R-4: única decisión de si un IGV cuadra con su base; la usan R-MIX, la prevalidación de compras y ventas y la edición de
  * celdas. Aceptable: exactamente 0.00 (012 D18; en compras lo mira R-ISC), o con base distinta de cero, del mismo signo que la
- * base y a alguna de `tasas`. La tolerancia no salva un IGV sin base ni uno de signo contrario (H-012-1, H-053-1). Uso interno
- * de packages/domain (no se exporta en dinero/index).
+ * base y a alguna de `tasas`. La tolerancia no salva un IGV sin base ni uno de signo contrario (H-012-1, H-053-1). `tol` es
+ * obligatoria: compras pasa `toleranciaIgv` (072, R-5) y ventas `TOLERANCIA_IGV`. Uso interno de packages/domain (no se exporta
+ * en dinero/index).
  */
 export function igvAceptable(
   bi: Money,
   igv: Money,
   tasas: readonly VigenciaTasa[],
+  tol: Tolerancia,
 ): boolean {
   if (igv.esCero()) return true;
   if (bi.esCero() || bi.esNegativo() !== igv.esNegativo()) return false;
-  return igvCuadraConAlguna(bi, igv, tasas);
+  return igvCuadraConAlguna(bi, igv, tasas, tol);
 }
 
-/** Stub 072 (T1); lo implementa T2. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function toleranciaIgv(_montos: Moneda, _d: DocumentoMoneda): Tolerancia {
-  throw new Error("072 T2: toleranciaIgv sin implementar");
+/**
+ * 072 R-5: tolerancia del IGV. SUNAT convierte y redondea la base y el IGV por separado, así que en un documento en USD con los
+ * montos en soles es 0.01 × TC + 0.01, hacia arriba. En los demás casos (también con un TC inválido, que ya es un error propio),
+ * `TOLERANCIA_IGV`. Uso interno de packages/domain.
+ */
+export function toleranciaIgv(montos: Moneda, d: DocumentoMoneda): Tolerancia {
+  if (montos !== "PEN" || d.moneda !== "USD" || d.tipoCambio === null) return TOLERANCIA_IGV;
+  try {
+    const tc = decimalDeMultiplicador(TipoCambio.desde(d.tipoCambio));
+    return Tolerancia.desde(tc.plus(1).div(100).toDecimalPlaces(2, D.ROUND_UP).toFixed(2));
+  } catch (e) {
+    if (e instanceof FactorInvalidoError) return TOLERANCIA_IGV;
+    throw e;
+  }
 }

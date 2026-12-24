@@ -11,13 +11,14 @@ import {
   verificarCuadre,
 } from "../dinero/index";
 import type { Cuadrable, Moneda, ResultadoCuadre, VigenciaTasa } from "../dinero/index";
-import { igvAceptable } from "../dinero/tasas-igv";
+import { igvAceptable, toleranciaIgv } from "../dinero/tasas-igv";
 import { PARES_DESTINO } from "../reglas/entrada";
 import type { OrigenUsd } from "../reglas/index";
 import type { FilaCopia, FilaTxt } from "./entrada";
 import { crearError } from "./errores";
 import {
   CUADRE_FUERA_DE_RANGO,
+  MONTOS_POR_CONFIRMAR,
   ORIGEN_DESCUADRADO,
   ORIGEN_FUERA_DE_RANGO,
   TC_EN_PEN,
@@ -105,14 +106,15 @@ export function tasasDeFila(f: FilaTxt): readonly VigenciaTasa[] {
   });
 }
 
-/** IGV por destino (igvAceptable); un error IGV por destino que no lo es. */
+/** IGV por destino (igvAceptable, con la tolerancia del documento: 072, R-5); un error IGV por destino que no lo es. */
 function igvFila(f: FilaCopia): ErrorPrevalidacion[] {
   const errores: ErrorPrevalidacion[] = [];
   const tasas = tasasDeFila(f);
+  const tolerancia = toleranciaIgv(f.montos.moneda, f);
   for (const par of PARES_DESTINO) {
     const bi = f.montos.obtener(par.bi);
     const igv = f.montos.obtener(par.igv);
-    if (igvAceptable(bi, igv, tasas)) continue;
+    if (igvAceptable(bi, igv, tasas, tolerancia)) continue;
     errores.push(
       crearError({
         filaId: f.id,
@@ -161,12 +163,19 @@ function origenFila(f: FilaCopia): Aritmetica {
   return { errores: [conversion(conversionUsd(campo, valor))], origen: evaluable };
 }
 
-/** TC, cuadre, IGV y origenUsd de una fila no excluida. */
+/** 072 (P-2): una agregada con los montos en dólares bloquea el archivo hasta que se conviertan o se confirmen. */
+function porConfirmar(f: FilaCopia): ErrorPrevalidacion[] {
+  if (f.estado !== "agregada" || f.montos.moneda !== "USD") return [];
+  return [crearError({ filaId: f.id, codigo: "MONTOS_POR_CONFIRMAR", campo: null, explicacion: MONTOS_POR_CONFIRMAR })];
+}
+
+/** TC, montos por confirmar, cuadre, IGV y origenUsd de una fila no excluida. */
 export function validarAritmetica(f: FilaCopia): Aritmetica {
   const origen = origenFila(f);
   return {
     errores: [
-      ...erroresTipoCambio(f.id, f.montos.moneda, f.tipoCambio),
+      ...erroresTipoCambio(f.id, f.moneda, f.tipoCambio),
+      ...porConfirmar(f),
       ...erroresCuadre(f.id, f.montos),
       ...igvFila(f),
       ...origen.errores,

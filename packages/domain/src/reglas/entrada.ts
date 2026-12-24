@@ -4,7 +4,8 @@
 import { MontosComprobante } from "../comprobante/index";
 import type { ColumnaCompra, Destino } from "../comprobante/index";
 import { Money, TipoCambio, tasasIgvDe } from "../dinero/index";
-import type { Moneda, VigenciaTasa } from "../dinero/index";
+import type { DocumentoMoneda, Moneda, Tolerancia, VigenciaTasa } from "../dinero/index";
+import { toleranciaIgv } from "../dinero/tasas-igv";
 import { DiccionarioGlosas } from "../texto/index";
 import { contextoGastosInterno, contextoGastosMinimo } from "../gastos/contexto";
 import type { ContextoGastosInterno } from "../gastos/contexto";
@@ -52,10 +53,17 @@ export interface FilaInterna {
   readonly proveedor: DocNormalizado;
   /** Tasas de IGV del comprobante según sus fechas (053, R-2 y R-3). */
   readonly tasas: readonly VigenciaTasa[];
+  /** Tolerancia del IGV según el documento y la moneda de los montos (072, R-5). */
+  readonly tolerancia: Tolerancia;
   readonly montos: MontosComprobante;
   readonly origenUsd: OrigenUsd | null;
-  /** XML válido (misma identidad y moneda que la fila); si no, null. */
+  /** XML válido (misma identidad y moneda que los montos); si no, null. */
   readonly xml: XmlInterno | null;
+  /**
+   * Glosas y fecha del XML propio en la moneda de los montos o en la del documento (072, R-4): un XML en dólares no respalda montos
+   * en soles, pero su texto sí vale. Solo para R-GP.
+   */
+  readonly glosasXml: Pick<XmlInterno, "glosas" | "fechaEmision"> | null;
   readonly aviso: Aviso | null;
 }
 
@@ -90,7 +98,8 @@ const CEROS_IZQUIERDA = /^0+/;
 const LARGO_MAX_TEXTO_ID = 64;
 
 const CLAVES_FILA = ["id", "proveedor", "comprobante", "montos", "origenUsd", "xml", "fechaEmision", "fechaModificado", "documento"];
-const REQUERIDAS_FILA = ["id", "proveedor", "comprobante", "fechaEmision", "montos"];
+const REQUERIDAS_FILA = ["id", "proveedor", "comprobante", "fechaEmision", "montos", "documento"];
+const CLAVES_DOCUMENTO = ["moneda", "tipoCambio"];
 const CLAVES_DOC = ["tipo", "numero"];
 const CLAVES_COMPROBANTE = ["tipo", "serie", "numero"];
 const CLAVES_ORIGEN = ["montos", "tipoCambio"];
@@ -236,6 +245,15 @@ function leerOrigenUsd(o: unknown, monedaFila: Moneda): OrigenUsd {
   return Object.freeze({ montos: montos as MontosComprobante, tipoCambio: tipoCambio as TipoCambio });
 }
 
+/** Moneda y TC del documento (072). Un TC mal escrito no invalida la fila: lo señala la prevalidación. */
+function leerDocumento(o: unknown): DocumentoMoneda {
+  const v = leerObjeto(o, CLAVES_DOCUMENTO);
+  const moneda = v.get("moneda");
+  const tipoCambio = v.get("tipoCambio");
+  if (!esMoneda(moneda) || (tipoCambio !== null && typeof tipoCambio !== "string")) return invalida();
+  return { moneda, tipoCambio };
+}
+
 interface XmlLeido {
   /** null: documento fuera de gramática (XML ajeno). */
   readonly proveedor: string | null;
@@ -307,9 +325,12 @@ function leerFila(o: unknown): FilaInterna {
   const tasas = tasasIgvDe({ tipo: comprobante.tipo, emision, modificado });
   const montos = v.get("montos");
   if (!esMontosReal(montos)) return invalida();
+  const documento = leerDocumento(v.get("documento"));
+  const tolerancia = toleranciaIgv(montos.moneda, documento);
   const origenUsd = v.has("origenUsd") ? leerOrigenUsd(v.get("origenUsd"), montos.moneda) : null;
 
   let xml: XmlInterno | null = null;
+  let glosasXml: XmlInterno | null = null;
   let av: Aviso | null = null;
   if (v.has("xml")) {
     const leido = leerXml(v.get("xml"));
@@ -317,11 +338,13 @@ function leerFila(o: unknown): FilaInterna {
       av = aviso(id, "XML_AJENO", AVISO_XML_AJENO);
     } else if (!leido.monedaUnica || leido.datos.moneda !== montos.moneda) {
       av = aviso(id, "XML_MONEDA", AVISO_XML_MONEDA);
+      if (leido.monedaUnica && leido.datos.moneda === documento.moneda) glosasXml = leido.datos;
     } else {
       xml = leido.datos;
+      glosasXml = xml;
     }
   }
-  return Object.freeze({ id, proveedor, tasas, montos, origenUsd, xml, aviso: av });
+  return Object.freeze({ id, proveedor, tasas, tolerancia, montos, origenUsd, xml, glosasXml, aviso: av });
 }
 
 // ---------------------------------------------------------------- API interna

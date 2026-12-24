@@ -20,6 +20,7 @@ import { DICCIONARIO_GLOSAS_BASE } from "../texto/index";
 import { esEntero } from "../texto/entero";
 import { fechasDeCompra, filaDeCompra, proveedoresValidos, resumenXml } from "./evaluar";
 import type { CompraEvaluable } from "./evaluar";
+import { monedaDeMontos, montosGuardados } from "./moneda-montos";
 import { detallarHallazgo } from "./hallazgo-vista";
 import type { DetalleHallazgo, HallazgoGuardado } from "./hallazgo-vista";
 
@@ -173,19 +174,20 @@ function confirmacionDe(regla: string, dato: DatoAceptar | undefined, moneda: Mo
 
 function conReevaluacion(e: EntradaAceptar, h: HallazgoGuardado, d: DetalleHallazgo): ResultadoAceptar {
   const c = e.compra;
-  const montos = MontosComprobante.desde(c.moneda, c.montos);
+  const moneda = monedaDeMontos(c);
+  const montos = montosGuardados(c);
   const xml = resumenXml(c, { xmlSimuladoEnReglas: e.xmlSimuladoEnReglas === true });
   const hallazgo: Hallazgo = {
     filaId: "fila",
     regla: h.regla as CodigoRegla,
     destino: d.destino,
     explicacion: d.explicacion,
-    sugerencia: aSugerencia(h.sugerencia, c.moneda, h.regla),
+    sugerencia: aSugerencia(h.sugerencia, moneda, h.regla),
     requiereConfirmacion: true,
     dato: d.dato,
-    lecturas: parciales(h.lecturas, c.moneda) as MontosParciales,
+    lecturas: parciales(h.lecturas, moneda) as MontosParciales,
   };
-  const r = aplicarSugerencia(montos, hallazgo, confirmacionDe(h.regla, e.dato, c.moneda), {
+  const r = aplicarSugerencia(montos, hallazgo, confirmacionDe(h.regla, e.dato, moneda), {
     // Con el XML vigente de la compra, como en la evaluación (016): R-GP y el resto de lo respaldado por XML lo necesitan.
     filas: [filaDeCompra(c, montos, xml)],
     contexto: {
@@ -221,19 +223,20 @@ function respaldada(e: EntradaAceptar, h: HallazgoGuardado, d: DetalleHallazgo):
   const c = e.compra;
   // Sin re-evaluación (no hay con qué), la regla apagada se contrasta aquí: el estudio ya no la quiere aplicar (H-T25-1).
   if (e.reglasApagadas?.includes(h.regla as CodigoReglaMotor) === true) return rechazo("revisar_de_nuevo");
-  const montos = MontosComprobante.desde(c.moneda, c.montos);
+  const moneda = monedaDeMontos(c);
+  const montos = montosGuardados(c);
   // Contraste con la fila actual: cada columna que la regla leyó sigue valiendo lo mismo.
-  for (const [k, leida] of Object.entries(parciales(h.lecturas, c.moneda))) {
+  for (const [k, leida] of Object.entries(parciales(h.lecturas, moneda))) {
     const actual = k === "total" ? montos.total : montos.obtener(k as ColumnaCompra);
     if (!actual.igual(leida)) return rechazo("revisar_de_nuevo");
   }
-  const s = aSugerencia(h.sugerencia, c.moneda, h.regla);
+  const s = aSugerencia(h.sugerencia, moneda, h.regla);
   if (marcaIscVencida(e, h, s, montos)) return rechazo("revisar_de_nuevo");
   switch (s.tipo) {
     case "mover":
       return salida(moverMonto(montos, s.origen, s.destino, s.monto), false, false);
     case "separar": {
-      const confirmado = e.dato !== undefined && "gravado" in e.dato ? Money.desde(e.dato.gravado, c.moneda) : null;
+      const confirmado = e.dato !== undefined && "gravado" in e.dato ? Money.desde(e.dato.gravado, moneda) : null;
       const gravado = confirmado ?? s.exacto;
       const valido =
         gravado !== null &&
@@ -252,7 +255,7 @@ function respaldada(e: EntradaAceptar, h: HallazgoGuardado, d: DetalleHallazgo):
         if (k === "total") nuevo.total = (v as Money).toString();
         else nuevo[k as ColumnaCompra] = (v as Money).toString();
       }
-      return salida(MontosComprobante.desde(c.moneda, nuevo), false, false);
+      return salida(MontosComprobante.desde(moneda, nuevo), false, false);
     }
     case "clasificar": {
       // Sin dato (R-STD, 025): el destino es el del hallazgo; si no (R-NEW), el que eligió el contador.
