@@ -73,7 +73,6 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 
 - [037] H-5 · baja · aceptado — `packages/storage/src/local.ts`: la purga no es atómica entre comprobar el padre y el `rename`. Límite aceptado por el usuario: requisito de despliegue en `037-*/spec.md` («Límites aceptados»). Caracterización R2-S1: `packages/storage/src/purga-r2.adv.spec.ts`.
-- [072] H-072-5 · baja · 072 (T13) — `packages/db/src/compras/existentes.ts:21`: la descarga repetida compara una agregada USD con la última conversión o confirmación por número, no con la que dejó la vigente. Si dos personas deciden distinto, ambas deshacen y la primera rehace: queda en 118.00 y, con 442.50 en el SIRE, no avisa de la diferencia; al revés, avisa de una que no existe. Prueba: `apps/backend/src/modules/compras/moneda-montos-072-ronda2.adv.int.spec.ts`.
 
 ## Decisiones pendientes del usuario
 

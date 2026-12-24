@@ -22,7 +22,7 @@ El SIRE entrega las compras en USD con los montos **ya en soles** (comprobado po
 - **R-1 · Todo monto guardado está en soles.** `moneda` y TC describen el **documento**: en el dominio van aparte de los montos, que siempre son `PEN`.
 - **R-2 · Se convierte una sola vez, al entrar,** y solo lo que llega en dólares (alta a mano y desde XML): por componente, total = suma (010 D7). Lo del SIRE no.
 - **R-3 · Marca:** columna nueva `moneda_montos` en `compra_version`: las altas y las filas del SIRE escriben `PEN`. Vacía en una fila del SIRE = soles; en una agregada USD = **por confirmar**, y así sigue aunque se edite.
-  Una fila del SIRE «por revisar» solo sale de la lista si se editan sus montos o con «Ya están en soles»; ninguna otra acción la saca.
+  Una fila del SIRE «por revisar» solo sale de la lista si se editan sus montos o con «Ya están en soles»; ninguna otra acción la saca, salvo deshacer la edición que cambió el total: la fila queda con el total del SIRE.
 - **R-4 · XML en USD:** sus montos no alimentan reglas sobre una fila en soles; R-GP sigue leyendo la glosa.
 - **R-5 · Tolerancia del IGV** si el documento es USD: 0.015 × TC + 0.01, hacia arriba (±0.07 con 3.750): lo que cuadra a ±0.01 en dólares también cuadra en soles. El cuadre del total sigue en 0.00, con la sugerencia de R-RED.
 
