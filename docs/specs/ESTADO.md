@@ -64,7 +64,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 044-importar-archivo-sire | A | hecha | — | Mergeada en `main` (6586a1e, PR #15). Paquete `sire-archivo`; importar TXT/ZIP real en ventas y compras. Migraciones 0098–0099 (siguiente libre: 0100). Detalle: `044-*/cierre.md` |
 | 053-tasas-igv | A | hecha | — | Mergeada en `main` (b38589b, PR #34). Sin migraciones. Al desplegar: backend y worker juntos y «Volver a evaluar». Pendiente del contador: inicio del 10 % (D-8). Detalle: `053-*/cierre.md` |
 | 054-xml-cpe | A | borrador | T0 | XML real por la API `consultacpe`, no documentada. Bloqueada por T0: prueba del usuario en Postman. Detalle: `054-*/spec.md` |
-| 072-montos-usd-soles | A | en curso | T1 | **Urgente, antes de la 058.** Corte 1: compras. El corte 2 (ventas) espera una venta USD real (P-1). P-5 abierta, no bloquea. Detalle: `072-*/tasks.md` |
+| 072-montos-usd-soles | A | en curso | — | Corte 1 verificado 2026-12-24 (falta mergear): compras en soles, H-072-1 a 7 corregidos. Corte 2 (ventas) espera P-1. Migración 0113 (siguiente libre: 0114). Detalle: `072-*/cierre.md` |
 | 058-grilla-compras | A | borrador | — | **Depende de la 072.** P-3 respondida: soles. Tras la 072, revisar R-1, R-2, R-7, CA-1 y CA-6. Espera P-1, P-2 y P-4 a P-7. Detalle: `058-*/spec.md` |
 | 055 a 057 y 059 a 071 | — | pendiente | — | Requerimientos del contador, con orden y ficha por spec: [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md) |
 
@@ -78,6 +78,7 @@ Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 
 - [054] T0: la prueba en Postman (`tools/sire-postman/README.md`).
 - [055 a 071] D-1 a D-12 de [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md); casi todas las responde el contador.
+- [072] P-5: ¿ya se envió a SUNAT un archivo con compras USD agregadas? Si sí, corregir esos periodos primero (`072-*/spec.md`).
 
 ## Notas para specs futuras
 
@@ -96,7 +97,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [despliegue] Riesgo bajo aceptado: Node 24 (Unicode 16) vs ICU de PostgreSQL: la BD puede rechazar letras muy nuevas. → `HALLAZGOS.md#notas-movidas`
 - [005] Riesgo bajo aceptado: se rechazan ZWJ/ZWNJ en nombres de invitación (persa, índicos, emojis); no afecta al español. → `005-*/cierre.md`
 - [005] Riesgo bajo aceptado: `invitacion_vigente` lee la membresía del invitador sin bloqueo. → `005-*/cierre.md`
-- [siguientes] Próxima migración libre: 0113 (ver fila de 032); rangos usados por cada spec hasta 021. → `HALLAZGOS.md#notas-movidas`
+- [siguientes] Próxima migración libre: 0114 (la 072 usa la 0113); rangos usados por cada spec hasta 021. → `HALLAZGOS.md#notas-movidas`
 - [permisos] Si se separan `clientes.crear` y `clientes.asignar`, revisar `POST /clientes` con `responsableId` y el select de responsable. → `HALLAZGOS.md#notas-movidas`
 - [RF-005/006] Un plan asignado a un estudio en Prueba lo deja en `prueba` (decisión 2026-11-03): resolver antes de aplicar vencimientos. → `HALLAZGOS.md#notas-movidas`
 - [R3] El Dueño aún no cambia de plan por su cuenta (RF-005); lo hace el super-admin.
@@ -183,3 +184,5 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [043/export] Una columna opcional renombrada queda vacía en silencio (aceptado 2026-12-07): candidata a aviso de «columna opcional ausente». → `043-*/cierre.md`
 - [043/oficial] Sin confirmar en el PVSIRE: puntos [B] 6 (boleta USD sin cliente) y 9 (valores reales del export, con la prueba de contrato de 041). → `043-*/cierre.md`
 - [053] En noviembre de 2027, revisar la tasa especial de IGV: SUNAT solo publica hasta 2027. → `053-*/spec.md` P-4
+- [072] Una compra en otra moneda, o en USD sin tipo de cambio, hace fallar toda la descarga del SIRE (se mantiene). → `072-*/cierre.md`
+- [072] El texto «Se deshizo la operación (1 compras).» es preexistente: el plural no concuerda con 1 (`apps/frontend/lib/compras.ts`). → `072-*/cierre.md`
