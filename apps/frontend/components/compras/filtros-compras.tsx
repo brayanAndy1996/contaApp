@@ -1,6 +1,6 @@
 "use client";
 
-import { VISTAS_COMPRAS, type VistaCompras } from "@contapp/shared";
+import { FILTROS_MONTOS_COMPRA, VISTAS_COMPRAS, type VistaCompras } from "@contapp/shared";
 import { useEffect, useRef, useState } from "react";
 import {
   MENSAJES_COMPRAS as M,
@@ -121,6 +121,22 @@ export function FiltrosListado({
         />
         {A.filtroStd}
       </Label>
+      {FILTROS_MONTOS_COMPRA.map((montos) => (
+        <Label key={montos} className="flex min-h-11 flex-row items-center gap-2 text-sm font-normal text-tinta lg:min-h-0">
+          <input
+            type="checkbox"
+            className="size-4 cursor-pointer accent-primario"
+            checked={filtros.montos === montos}
+            onChange={(e) => {
+              if (e.target.checked) return alCambiar({ ...filtros, montos });
+              const resto = { ...filtros };
+              delete resto.montos;
+              alCambiar(resto);
+            }}
+          />
+          {M.montosSoles.filtro[montos]}
+        </Label>
+      ))}
       <Label className="min-w-64">
         {M.buscar}
         <Input

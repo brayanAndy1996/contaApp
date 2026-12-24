@@ -838,6 +838,15 @@ export function GrillaCompras({
             <ChipGasto hallazgos={f.hallazgos} />
             {f.origen === "agregada" && <Badge className="h-5 px-2">{M.agregada}</Badge>}
             {f.excluida && <Badge className="h-5 px-2">{M.excluida}</Badge>}
+            {f.estadoMontos !== "en_soles" && (
+              <Badge
+                tono={f.estadoMontos === "por_confirmar" ? "aviso" : "info"}
+                className="h-5 px-2"
+                title={M.montosSoles.ayudaMarca[f.estadoMontos]}
+              >
+                {f.estadoMontos === "por_confirmar" ? T.porConfirmar : T.porRevisar}
+              </Badge>
+            )}
             {resaltada && <Badge tono="info" className="h-5 px-2">{T.actualizada}</Badge>}
           </span>
         </div>
@@ -878,10 +887,19 @@ export function GrillaCompras({
     if (id === "moneda") {
       return (
         <div key={id} {...comun} className={CELDA}>
-          <span>{f.moneda}</span>
+          <span className="leading-4">{f.moneda}</span>
           {f.tipoCambio !== null && (
-            <span className="cifras text-xs text-tinta-suave" title={M.columnas.tipoCambio}>
+            <span className="cifras text-xs leading-4 text-tinta-suave" title={M.columnas.tipoCambio}>
               TC {f.tipoCambio}
+            </span>
+          )}
+          {/* 072: el comprobante es en dólares; aquí se dice en qué moneda están los montos de la fila. */}
+          {f.moneda === "USD" && (f.tipoCambio !== null || f.estadoMontos === "por_confirmar") && (
+            <span
+              className={`text-xs leading-4 ${f.estadoMontos === "por_confirmar" ? "font-semibold text-aviso" : "text-tinta-suave"}`}
+              title={M.montosSoles.estado[f.estadoMontos]}
+            >
+              {f.estadoMontos === "por_confirmar" ? M.montosSoles.celdaEnDolares : M.montosSoles.celdaEnSoles}
             </span>
           )}
         </div>
@@ -971,6 +989,9 @@ export function GrillaCompras({
       return (
         <div key={id} {...comun} className={id === "total" ? `${CELDA_MONTO} font-medium` : CELDA_MONTO}>
           {conMiles(String(fila.getAllCellsByColumnId()[id]?.getValue() ?? ""))}
+          {id === "total" && f.estadoMontos === "por_confirmar" && (
+            <span className="text-xs font-semibold text-aviso">{M.montosSoles.totalEnDolares}</span>
+          )}
         </div>
       );
     }
@@ -1028,8 +1049,17 @@ export function GrillaCompras({
     ? filasTabla.find((row) => row.id === edicion.estado.filaId)?.original
     : undefined;
 
+  const hayDolares = filas.some((f) => f.moneda === "USD");
+  const hayPorConfirmar = filas.some((f) => f.estadoMontos === "por_confirmar");
+
   return (
     <>
+    {hayDolares && (
+      <p className="m-0 text-sm text-tinta-suave">
+        {M.montosSoles.notaLista}
+        {hayPorConfirmar && ` ${M.montosSoles.notaPorConfirmar}`}
+      </p>
+    )}
     <div
       ref={scrollRef}
       role="grid"
@@ -1142,7 +1172,11 @@ export function GrillaCompras({
       </div>
     </div>
     {edicion && filaAbierta && (
-      <PanelEdicion edicion={edicion} comprobante={`${filaAbierta.serie}-${filaAbierta.numero}`} />
+      <PanelEdicion
+        edicion={edicion}
+        comprobante={`${filaAbierta.serie}-${filaAbierta.numero}`}
+        moneda={filaAbierta.moneda === "USD" ? M.montosSoles.estado[filaAbierta.estadoMontos] : null}
+      />
     )}
     <p aria-live="polite" className="sr-only">
       {anuncio}
@@ -1156,7 +1190,16 @@ export function GrillaCompras({
  * o que no cuadra con su explicación (visible, no solo color) y las teclas. Cada celda marcada apunta aquí con
  * `aria-describedby`. Queda pegado al borde inferior para verse mientras se edita.
  */
-function PanelEdicion({ edicion, comprobante }: { edicion: EdicionFila; comprobante: string }) {
+function PanelEdicion({
+  edicion,
+  comprobante,
+  moneda,
+}: {
+  edicion: EdicionFila;
+  comprobante: string;
+  /** Spec 072: en una compra en dólares, en qué moneda se están escribiendo los montos. */
+  moneda: string | null;
+}) {
   const lista = explicaciones(edicion.estado);
   return (
     <section
@@ -1171,6 +1214,7 @@ function PanelEdicion({ edicion, comprobante }: { edicion: EdicionFila; comproba
         {!edicion.guardando && hayCambios(edicion.estado) && ` · ${M.cambiosSinGuardar}`}
         {edicion.estado.cuadreNoVerificado && ` · ${M.cuadreNoVerificado}`}
       </p>
+      {moneda !== null && <p className="font-medium">{moneda}</p>}
       {lista.length > 0 && (
         <ul className="flex flex-col gap-0.5">
           {lista.map((x) => (

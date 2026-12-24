@@ -139,6 +139,11 @@ export const MENSAJES_LUPA = {
     coincide: "Coincide",
     sinXml: "Sin XML",
     sinXmlNota: "Sin XML: no hay con qué comparar el SIRE.",
+    // Spec 072: la compra está en soles y el XML en dólares.
+    noSeCompara: "No se compara: XML en dólares, compra en soles. El XML y sus ítems se muestran en dólares.",
+    sinComparar: "No se compara",
+    sireSoles: "SIRE (S/)",
+    xmlDolares: "XML (US$)",
     columnas: {
       bi: "Base imponible (DG + DGNG + DNG)",
       igv: "IGV",

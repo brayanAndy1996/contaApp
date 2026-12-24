@@ -279,6 +279,7 @@ export function LupaCompra({
             <CabeceraLupaCompra
               cabecera={datos.cabecera}
               segunHistorial={fila?.segunHistorial != null}
+              estadoMontos={fila?.estadoMontos}
             />
             <EstadoXmlLupa
               contexto={contexto}
@@ -298,7 +299,7 @@ export function LupaCompra({
               }
             />
             <ItemsXml items={datos.items} hayXml={hayXml} />
-            <ComparacionXml filas={datos.comparacion} hayXml={hayXml} />
+            <ComparacionXml filas={datos.comparacion} hayXml={hayXml} comparable={datos.comparable} />
 
             <section aria-label={L.secciones.hallazgos} className="flex flex-col gap-2">
               <h3 className="text-sm font-semibold text-tinta">{L.secciones.hallazgos}</h3>

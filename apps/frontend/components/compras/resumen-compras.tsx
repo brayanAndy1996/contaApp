@@ -43,6 +43,7 @@ export const TEXTOS_RESUMEN = {
   aumenta: "aumenta",
   disminuye: "disminuye",
   sinCambio: "sin cambio",
+  enSoles: "Montos en soles (S/).",
 } as const;
 
 const MONTO = cifra;
@@ -72,7 +73,18 @@ export function ResumenCompras({
         <p className="m-0 text-sm text-tinta-suave">
           <strong className="text-tinta-media">{M.periodoEntero}</strong>: {TEXTOS_RESUMEN.alcance}
         </p>
+        <p className="m-0 text-sm text-tinta-suave">{TEXTOS_RESUMEN.enSoles}</p>
       </div>
+      {resumen && resumen.montosUsd.porConfirmar > 0 && (
+        <Alert tono="aviso" role="status">
+          {M.montosSoles.avisoPorConfirmar(resumen.montosUsd.porConfirmar)}
+        </Alert>
+      )}
+      {resumen && resumen.montosUsd.porRevisar > 0 && (
+        <Alert tono="info" role="status">
+          {M.montosSoles.avisoPorRevisar(resumen.montosUsd.porRevisar)}
+        </Alert>
+      )}
       {resumen && sinConvertir > 0 && (
         <Alert tono="aviso" role="status">
           {M.avisoSinConvertir(sinConvertir)}

@@ -64,7 +64,7 @@ describe("soporte de pruebas · las formas cumplen los esquemas de shared", () =
       "770.00",
       "23.09",
       "119.50",
-      "0.18",
+      "0.60",
       "177.00",
     ]);
   });

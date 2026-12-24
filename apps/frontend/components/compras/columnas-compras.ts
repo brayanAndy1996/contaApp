@@ -30,6 +30,8 @@ export const TEXTOS_GRILLA = {
   grupoIdentidad: "Comprobante y proveedor",
   grupoDatos: "Datos",
   grupoFin: "Total y acciones",
+  porConfirmar: M.montosSoles.marca.por_confirmar,
+  porRevisar: M.montosSoles.marca.por_revisar,
   seccion: (titulo: string, n: number) => `${titulo} (${n})`,
   filaSeleccionada: "Seleccionada",
   alertaDe: (reglas: string) => `${M.conAlerta}: ${reglas}`,

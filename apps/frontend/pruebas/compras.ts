@@ -93,6 +93,7 @@ export function filaDe(parcial: Partial<FilaCompraVista> = {}): FilaCompraVista 
     proveedorNuevo: false,
     hallazgos: [],
     segunHistorial: null,
+    estadoMontos: "en_soles",
     ...parcial,
   };
 }
@@ -178,7 +179,7 @@ export const C_3064_BOLSAS = filaDe({
   hallazgos: [hallazgoNuevo],
 });
 
-/** En USD con tipo de cambio 3.300. */
+/** En USD con tipo de cambio 3.300: el SIRE entrega los montos ya en soles (072). */
 export const C_4062_USD = filaDe({
   id: uuidDe(1, 4062),
   numero: "4062",
@@ -186,7 +187,30 @@ export const C_4062_USD = filaDe({
   fecha: "2026-10-12",
   moneda: "USD",
   tipoCambio: "3.300",
-  montos: montosDe({ biDg: "0.15", igvDg: "0.03" }),
+  montos: montosDe({ biDg: "0.50", igvDg: "0.10" }),
+});
+
+/** Spec 072: agregada a mano cuyos montos siguen en dólares (US$ 100.00 + 18.00, TC 3.750). */
+export const C_USD_POR_CONFIRMAR = filaDe({
+  id: uuidDe(1, 7001),
+  origen: "agregada",
+  serie: "F007",
+  numero: "7001",
+  moneda: "USD",
+  tipoCambio: "3.750",
+  montos: montosDe({ biDg: "100.00", igvDg: "18.00" }),
+  estadoMontos: "por_confirmar",
+});
+
+/** Spec 072: del SIRE, en dólares, corregida antes de la 072: ya está en soles pero conviene revisarla. */
+export const C_USD_POR_REVISAR = filaDe({
+  id: uuidDe(1, 7002),
+  serie: "F007",
+  numero: "7002",
+  moneda: "USD",
+  tipoCambio: "3.750",
+  montos: montosDe({ biDg: "375.00", igvDg: "67.50" }),
+  estadoMontos: "por_revisar",
 });
 
 /** R-GP: la glosa menciona «zapatillas». */
@@ -308,6 +332,10 @@ export function resumenDe(
     conIgv: { n: conIgv.length, casilleros: suma(conIgv) },
     sinIgv: { n: sinIgv.length, casilleros: suma(sinIgv) },
     filasSinConvertir: [],
+    montosUsd: {
+      porConfirmar: vivas.filter((f) => f.estadoMontos === "por_confirmar").length,
+      porRevisar: vivas.filter((f) => f.estadoMontos === "por_revisar").length,
+    },
     por: null,
     autor: null,
     en: null,
@@ -374,6 +402,7 @@ export function filtrarFilas(
     if (vista === "sin_igv" && !iguales(igv, "0.00")) return false;
     if (consulta.get("alertas") === "true" && f.hallazgos.length === 0) return false;
     if (consulta.get("proveedorNuevo") === "true" && !f.proveedorNuevo) return false;
+    if (consulta.has("montos") && f.estadoMontos !== consulta.get("montos")) return false;
     if (q !== "") {
       const pajar = normalizar(
         `${f.proveedor.numero} ${f.proveedor.razonSocial ?? ""} ${f.serie}-${f.numero}`,

@@ -13,7 +13,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` y 
 | T7 | Mock y worker | backend | sonnet | T6 | ✓ | — | [ ] |
 | T8 | Compras en el backend ∥ T7 | backend | opus | T6 | ✓ | — | [ ] |
 | T9 | Avisos en archivos, envíos, ventas y prorrata ∥ T7, T8 | backend | sonnet | T6 | ✓ | — | [ ] |
-| T10 | Pantalla de compras ∥ T6 a T9 | frontend | sonnet | T5 | — | — | [ ] |
+| T10 | Pantalla de compras ∥ T6 a T9 | frontend | sonnet | T5 | — | — | [x] |
 | T11 | Alta en dólares y avisos ∥ T10 | frontend | sonnet | T5 | — | — | [x] |
 | T12 | Ronda adversarial | adversario | opus | T7, T8, T9 | — | ✓ | [ ] |
 | T13 | Corregir hallazgos | backend | opus | T12 | — | — | [ ] |
