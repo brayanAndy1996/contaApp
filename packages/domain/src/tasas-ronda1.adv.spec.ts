@@ -136,15 +136,15 @@ describe("bordes de año en USD y en los tres destinos", () => {
     for (const moneda of ["PEN", "USD"] as const)
       for (const destino of DESTINOS)
         for (const [emision, igv, si] of [
-          ["2025-12-31", "1.43", true],
-          ["2025-12-31", "1.51", false],
-          ["2026-01-01", "1.51", true],
-          ["2026-12-31", "1.43", false],
-          ["2027-01-01", "2.15", true],
-          ["2027-01-01", "1.51", false],
-          ["2028-01-01", "2.15", false],
+          ["2025-12-31", "14.33", true],
+          ["2025-12-31", "15.06", false],
+          ["2026-01-01", "15.06", true],
+          ["2026-12-31", "14.33", false],
+          ["2027-01-01", "21.50", true],
+          ["2027-01-01", "15.06", false],
+          ["2028-01-01", "21.50", false],
         ] as const)
-          expect(rutas({ emision, bi: "14.33", igv, moneda, destino }), `${moneda} ${destino[0]} ${emision} ${igv}`).toEqual(todas(si));
+          expect(rutas({ emision, bi: "143.30", igv, moneda, destino }), `${moneda} ${destino[0]} ${emision} ${igv}`).toEqual(todas(si));
   });
 });
 

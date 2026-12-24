@@ -76,7 +76,7 @@ describe("R-2 · altaEnSoles convierte una vez, por componente", () => {
 });
 
 describe("R-5 · tolerancia del IGV en documentos USD", () => {
-  // Con el IGV del XML a un céntimo de dólar (US$ 100.03 + 18.02) ya no cuadra: 375.11 / 67.58 es error por la fórmula de R-5 (CA-3).
+  // Con el IGV del XML a un céntimo de dólar (US$ 100.03 + 18.02 = 375.11 / 67.58) sigue cuadrando: R-5 es 0.015 × TC + 0.01 (CA-3).
   it("propiedad: toda factura o nota en dólares con su IGV redondeado cuadra después de convertirla, con cada tasa de la 053 y cualquier TC", () => {
     fc.assert(
       fc.property(
@@ -108,8 +108,8 @@ describe("R-5 · tolerancia del IGV en documentos USD", () => {
       expect(mix(compra(montos)), JSON.stringify(montos)).toBeDefined();
   });
 
-  it("lo más que puede esconder es su propia cifra: con TC 3.750 un IGV 0.06 por encima de la tasa se marca hasta en bases de céntimos", () => {
-    for (const [bi, igv] of [["0.50", "0.15"], ["1.00", "0.24"], ["4.00", "0.78"]] as const) {
+  it("lo más que puede esconder es su propia cifra: con TC 3.750 un IGV 0.08 por encima de la tasa se marca hasta en bases de céntimos", () => {
+    for (const [bi, igv] of [["0.50", "0.17"], ["1.00", "0.26"], ["4.00", "0.80"]] as const) {
       const f = filaReemplazo({ biDg: bi, igvDg: igv }, { ...USD, montosEn: "PEN" });
       expect(prevalidar([f], OPC).errores.map((e) => e.codigo), `${bi} / ${igv}`).toEqual(["IGV"]);
     }

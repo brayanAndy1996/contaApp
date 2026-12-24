@@ -84,3 +84,25 @@ Supuestos que fijan las pruebas:
 - `sunat` 1518, `sire-archivo` 467 y worker de integración 1052: verdes. Worker unitarias: 1004 verdes y 1 roja por la prueba, no por el código.
 - Pendiente del tester: en `compras-historial.spec.ts`, `beforeEach(() => vi.mocked(...).mockClear())` devuelve el doble y vitest lo llama sin argumentos como limpieza. Con llaves (`{ ...; }`) pasa. T7 queda sin marcar hasta ese cambio.
 - Fuera de `sunat` y el worker: `leerDetalleCompra` (`db`) entrega `monedaMontos` en cada versión; el worker necesita la de la versión 1.
+
+## T13 · Ajustes de pruebas (H-072-3 y R-5 a 0.015 × TC + 0.01)
+
+Datos de entrada corregidos (las 25 rojas de H-072-3):
+- `filaReemplazo`: una fila USD con TC que no es agregada lleva los montos en soles por defecto (R-1); `montosEn: "USD"` para lo contrario.
+- `resumen.spec` y `ronda1a.adv` (conversión por componente de `resumirCambios`) piden `montosEn: "USD"`: conservan cifras y expectativas.
+- `prevalidar.spec` («origenUsd en una fila USD»): `montosEn: "USD"`; sin él pasaba por otra razón.
+- `aritmetica.spec`: solo cambia el título (el IGV se evalúa en soles, sin reconvertir).
+- `tasas-ronda1.adv` (bordes de año): base 14.33 → 143.30 e IGV en proporción; con la base chica, R-5 confundía 10 % con 10.5 %.
+
+Expectativas viejas cambiadas por R-5:
+- `tolerancia-usd-072`: ±0.07 (3.750), ±0.06 (3.300 y 3.000), ±0.03 (1.000), ±150.01 (9999.999); se suma TC 3.755.
+- CA-3 (dominio y backend): 67.58 y 67.59 cuadran, 67.60 no; por abajo 67.45 sí, 67.44 no.
+- `correcciones-072-t13`: rango USD de 21.48 / 1.61 pasa a 8.53 a 9.36.
+- `montos-usd-072.adv`: IGV escondido 0.06 → 0.08 (solo datos y comentarios).
+- `generador-compras.spec` (sunat): el mock admite ±0.06 (seguía verde).
+- Nueva propiedad: lo que cuadra a ±0.01 en dólares cuadra convertido (18 %, 10.5 %, 15 %).
+
+Rojo por R-5: `domain` 11 y backend de integración 1.
+Con el factor puesto de forma provisional (ya revertido): `domain`, `sunat`, unitarias de backend y worker en verde; integración de backend 5846 verdes y 1 roja ajena; de worker 1051 y 1 de rendimiento, que sola pasa.
+
+Pendiente, ajeno a estos ajustes: `aislamiento/hu40-api.int.spec.ts` (CA-12) no tiene caso para `POST …/compras/masivas/moneda-montos` ni `POST …/compras/vista-soles`.

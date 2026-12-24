@@ -4,7 +4,7 @@
 // `documento` de 4.º argumento y el error `MONTOS_POR_CONFIRMAR`. Cifras inventadas; RUC sintéticos.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { centavosAString } from "../tests/ayudas/comprobante";
+import { NUM_RUNS, SEMILLA, centavosAString } from "../tests/ayudas/comprobante";
 import { montosDe } from "../tests/ayudas/filas";
 import { ctx, fila, xml } from "../tests/ayudas/filas-motor";
 import { CABECERA, filaReemplazo, lineasCrlf } from "../tests/ayudas/filas-reemplazo";
@@ -23,11 +23,13 @@ import {
   crearEvaluarCompras,
   evaluarReglas,
   generarTxt,
+  igvEsperado,
   prepararArchivo,
   prevalidar,
   resumirCambios,
   resumirCompras,
 } from "./index";
+import { TASA_IGV_10_5, TASA_IGV_15, TASA_IGV_18 } from "./dinero/igv";
 import type { CompraEvaluable, CompraLeidaPlana, FilaEvaluable, FilaReemplazo, HallazgoJson } from "./index";
 import type { DetalleXml } from "./ubl/index";
 
@@ -109,7 +111,7 @@ describe("CA-2 · alta en dólares: US$ 100.03 + 18.01 a 3.750", () => {
   });
 });
 
-describe("CA-3 · tolerancia del IGV en USD (±0.05 con 3.750; 375.11 × 18 % = 67.52)", () => {
+describe("CA-3 · tolerancia del IGV en USD (±0.07 con 3.750; 375.11 × 18 % = 67.52)", () => {
   const sumaDe = (igv: string) => Money.desde("375.11", "PEN").sumar(Money.desde(igv, "PEN")).toString();
   const porRegla = (igv: string, doc: typeof USD | typeof SOLES) =>
     regla(evaluar(compra({ biDg: "375.11", igvDg: igv, total: sumaDe(igv) }, { ...doc })), "R-MIX") === undefined;
@@ -120,10 +122,11 @@ describe("CA-3 · tolerancia del IGV en USD (±0.05 con 3.750; 375.11 × 18 % = 
 
   it.each([
     ["67.54", true],
-    ["67.57", true],
-    ["67.47", true],
-    ["67.58", false],
-    ["67.46", false],
+    ["67.58", true],
+    ["67.59", true],
+    ["67.45", true],
+    ["67.60", false],
+    ["67.44", false],
   ])("documento USD, IGV %s: cuadra = %s en regla, edición y previo", (igv, ok) => {
     expect({ regla: porRegla(igv, USD), edicion: porEdicion(igv, USD), previo: porPrevio(igv, USD) }).toEqual({ regla: ok, edicion: ok, previo: ok });
   });
@@ -140,6 +143,31 @@ describe("CA-3 · tolerancia del IGV en USD (±0.05 con 3.750; 375.11 × 18 % = 
     expect(regla(evaluar(c), "R-MIX")).toBeDefined();
     const f = filaReemplazo({ biDg: "21.48", igvDg: "1.61" }, { ...USD, montosEn: "PEN" });
     expect(prevalidar([f], OPC).errores.map((e) => e.codigo)).toEqual(["IGV"]);
+  });
+});
+
+describe("R-5 · lo que cuadra a ±0.01 en dólares cuadra convertido por componente", () => {
+  it("propiedad: facturas y notas al 18 %, 10.5 % y 15 %, con el IGV exacto o a un céntimo de dólar y TC de 3 decimales", () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom([TASA_IGV_18, "2026-10-02"] as const, [TASA_IGV_10_5, "2026-10-02"] as const, [TASA_IGV_15, "2027-03-02"] as const),
+        fc.integer({ min: 100, max: 5_000_000 }),
+        fc.constantFrom("-0.01", "0.00", "0.01"),
+        fc.oneof(fc.integer({ min: 3000, max: 4500 }), fc.integer({ min: 1, max: 9_999_999 })),
+        fc.boolean(),
+        ([tasa, emision], base, delta, milesimas, nota) => {
+          const bi = Money.desde(centavosAString(base), "USD");
+          const igv = igvEsperado(bi, tasa).sumar(Money.desde(delta, "USD"));
+          const conSigno = (m: Money): string => (nota ? m.negar() : m).toString();
+          const d = { moneda: "USD", tipoCambio: `${Math.floor(milesimas / 1000)}.${String(milesimas % 1000).padStart(3, "0")}` } as const;
+          const dolares = montosDe("USD", { biDg: conSigno(bi), igvDg: conSigno(igv) });
+          const fechas = { tipo: "01", emision };
+          expect(aplicarEdicion(dolares, {}, fechas, d).cuadre.cuadra, "en dólares").toBe(true);
+          expect(aplicarEdicion(altaEnSoles(dolares, d), {}, fechas, d).cuadre.cuadra, "en soles").toBe(true);
+        },
+      ),
+      { seed: SEMILLA, numRuns: NUM_RUNS },
+    );
   });
 });
 

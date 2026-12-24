@@ -175,7 +175,7 @@ describe("IGV por destino · 18 % o 10.5 % (2026) con ±0.01 (D1, D11)", () => {
     ]);
   });
 
-  it("USD: el IGV se evalúa en la moneda de la fila (0.15 con 0.03 cuadra a 18 %)", () => {
+  it("documento USD: el IGV se evalúa sobre los montos en soles, sin reconvertir (0.15 con 0.03 cuadra a 18 %)", () => {
     expect(errores([filaReemplazo({ biDg: "0.15", igvDg: "0.03" }, { moneda: "USD", tipoCambio: "3.300" })])).toEqual([]);
   });
 

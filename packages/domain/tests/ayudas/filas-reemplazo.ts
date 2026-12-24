@@ -21,28 +21,30 @@ export const CABECERA: CabeceraTxt = {
 type Sobreescritura = Partial<Omit<FilaReemplazo, "montos">> & {
   /** Moneda del documento (072). */
   moneda?: Moneda;
-  /** Moneda en que están los montos (072); por defecto la del documento (SIRE sin TC o agregada por confirmar). */
+  /** Moneda en que están los montos (072); por defecto PEN, salvo USD sin TC o agregada por confirmar. */
   montosEn?: Moneda;
   montos?: MontosComprobante;
 };
 
 /**
  * Fila `original` PEN que cuadra (BI DG 100.00 + IGV DG 18.00 = 118.00), F001-123 del proveedor
- * 20100070970, emitida el 2026-10-05. `moneda: "USD"` pide además `tipoCambio`; una fila del SIRE con TC
- * trae los montos en soles (072): `montosEn: "PEN"`.
+ * 20100070970, emitida el 2026-10-05. `moneda: "USD"` pide además `tipoCambio`; con él, los montos de una
+ * fila no agregada van en soles (072, R-1), salvo `montosEn: "USD"`.
  */
 export function filaReemplazo(
   columnas: Columnas = { biDg: "100.00", igvDg: "18.00" },
   over: Sobreescritura = {},
 ): FilaReemplazo {
   const { montos, montosEn, moneda = montos?.moneda ?? "PEN", ...resto } = over;
+  // 072: con TC, el SIRE trae los montos en soles; en dólares solo quedan en una agregada por confirmar o sin TC.
+  const enQueEstan = moneda === "USD" && resto.estado !== "agregada" && (resto.tipoCambio ?? null) !== null ? "PEN" : moneda;
   return {
     id: "f1",
     estado: "original",
     comprobante: { tipo: "01", serie: "F001", numero: "123" },
     proveedor: { tipo: "6", numero: "20100070970" },
     fechaEmision: "2026-10-05",
-    montos: montos ?? montosDe(montosEn ?? moneda, columnas),
+    montos: montos ?? montosDe(montosEn ?? enQueEstan, columnas),
     moneda,
     tipoCambio: null,
     origenUsd: null,

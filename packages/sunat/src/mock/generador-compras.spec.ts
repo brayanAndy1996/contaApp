@@ -97,9 +97,9 @@ describe("generarFilasComprasVolumen (CA-15)", () => {
       const ng = dinero(f.biDgng, m);
       if (f.moneda === "PEN") expect(dinero(f.igvDg, m).igual(igvEsperado(bi, TASA_IGV_18)), f.numero).toBe(true);
       else {
-        // R-5 con 3.300: 0.01 × TC + 0.01, hacia arriba.
+        // R-5 con 3.300: 0.015 × TC + 0.01, hacia arriba (±0.06).
         const dif = dinero(f.igvDg, m).restar(igvEsperado(bi, TASA_IGV_18));
-        expect(["-0.05", "-0.04", "-0.03", "-0.02", "-0.01", "0.00", "0.01", "0.02", "0.03", "0.04", "0.05"], f.numero).toContain(dif.toString());
+        expect(["-0.06", "-0.05", "-0.04", "-0.03", "-0.02", "-0.01", "0.00", "0.01", "0.02", "0.03", "0.04", "0.05", "0.06"], f.numero).toContain(dif.toString());
       }
       expect(dinero(f.igvDgng, m).igual(igvEsperado(ng, TASA_IGV_18)), f.numero).toBe(true);
       const partes = [

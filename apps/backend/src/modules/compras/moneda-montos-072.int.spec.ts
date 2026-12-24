@@ -200,14 +200,18 @@ describe("CA-2 · agregar en dólares convierte una sola vez, al entrar", () => 
 // --- CA-3 -----------------------------------------------------------------------------------------------------------
 
 describe("CA-3 · tolerancia del IGV con comprobante en dólares (R-5)", () => {
-  it("SIRE en dólares 375.11 / 67.54 cuadra al calcular, editar y en el previo; con 67.58, no", async () => {
+  it("SIRE en dólares 375.11 / 67.54 cuadra al calcular, editar y en el previo; con 67.58 y 67.59 también; con 67.60, no", async () => {
     const c = await nuevoCliente();
     const id = await sireUsd(c, "1", { montos: { biDg: "375.11", igvDg: "67.54" } });
     expect((await ok(previo(c))).errores).toEqual([]);
     expect((await ok(post(contador, c, `/${id}/calcular`, { cambios: { igvDg: "67.54" } }))).cuadre.cuadra).toBe(true);
-    expect((await ok(post(contador, c, `/${id}/calcular`, { cambios: { igvDg: "67.58" } }))).cuadre.cuadra).toBe(false);
-    const editada = await ok(post(contador, c, `/${id}/editar`, { versionBase: 1, cambios: { igvDg: "67.58" } }));
-    expect(editada.cuadre.cuadra).toBe(false);
+    for (const [igvDg, cuadra] of [["67.58", true], ["67.59", true], ["67.60", false]] as const)
+      expect((await ok(post(contador, c, `/${id}/calcular`, { cambios: { igvDg } }))).cuadre.cuadra, igvDg).toBe(cuadra);
+    const dentro = await ok(post(contador, c, `/${id}/editar`, { versionBase: 1, cambios: { igvDg: "67.59" } }));
+    expect(dentro.cuadre.cuadra).toBe(true);
+    expect((await ok(previo(c))).errores).toEqual([]);
+    const fuera = await ok(post(contador, c, `/${id}/editar`, { versionBase: 2, cambios: { igvDg: "67.60" } }));
+    expect(fuera.cuadre.cuadra).toBe(false);
     expect((await ok(previo(c))).errores.map((e: any) => [e.filaId, e.codigo])).toEqual([[id, "IGV"]]);
   });
 

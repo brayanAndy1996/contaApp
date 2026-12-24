@@ -55,6 +55,6 @@ describe("H-072-2 · el rango de R-MIX en un documento en dólares", () => {
     const r = rango("21.48", "1.61", SOLES)!;
     expect([r.min, r.max, r.estimado].map(String)).toEqual(["8.92", "8.97", "8.94"]);
     const usd = rango("21.48", "1.61", { moneda: "USD", tipoCambio: "3.750" })!;
-    expect([usd.min, usd.max, usd.estimado].map(String)).toEqual(["8.64", "9.24", "8.94"]);
+    expect([usd.min, usd.max, usd.estimado].map(String)).toEqual(["8.53", "9.36", "8.94"]);
   });
 });
