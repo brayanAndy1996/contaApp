@@ -1,5 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { envioEnCurso, leerVersion, listarVersiones, type Alcance, type ContappDb, type LibroArchivo, type VersionArchivo } from "@contapp/db";
+import {
+  avisosMonedaDeArchivos,
+  envioEnCurso,
+  leerVersion,
+  listarVersiones,
+  type Alcance,
+  type AvisosMonedaArchivo,
+  type ContappDb,
+  type LibroArchivo,
+  type VersionArchivo,
+} from "@contapp/db";
 import { validarNombreArchivo } from "@contapp/domain";
 import { generarArchivoSchema, type PrevioArchivoDto, type VersionArchivoDto } from "@contapp/shared";
 import {
@@ -33,7 +43,7 @@ export interface ZipDescargable {
   bytes: Uint8Array;
 }
 
-function aVersionDto(v: VersionArchivo, autores: Autores): VersionArchivoDto {
+function aVersionDto(v: VersionArchivo, autores: Autores, avisosMoneda: AvisosMonedaArchivo | undefined): VersionArchivoDto {
   return {
     id: v.id,
     version: v.version,
@@ -56,6 +66,8 @@ function aVersionDto(v: VersionArchivo, autores: Autores): VersionArchivoDto {
       filasSinConvertir: [],
     },
     avisos: { ...v.avisos },
+    // 072 (R-7): solo en los archivos anteriores que pudieron declarar o sumar mal; solo advierte.
+    ...(avisosMoneda === undefined ? {} : { avisosMoneda }),
   };
 }
 
@@ -160,7 +172,8 @@ export class ArchivosService {
       const filas = await listarVersiones(tx, clienteId, periodo, libro);
       // D-12: una sola consulta de autores por respuesta.
       const autores = await autoresDe(tx, filas.map((f) => f.generadoPor));
-      return filas.map((f) => aVersionDto(f, autores));
+      const moneda = await avisosMonedaDeArchivos(tx, filas.map((f) => f.id));
+      return filas.map((f) => aVersionDto(f, autores, moneda.get(f.id)));
     });
   }
 

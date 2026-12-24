@@ -34,8 +34,11 @@ export interface ResumenVentas {
   readonly porTipo: readonly TotalesPorTipo[];
   readonly total: TotalesVenta;
   readonly sinConvertir: readonly VentaSinConvertir[];
-  readonly avisos: readonly "usd_sin_tipo_cambio"[];
+  /** `usd_sin_comprobar` (072, corte 1): hay ventas USD convertidas y no se sabe si sus montos ya venían en soles. */
+  readonly avisos: readonly AvisoVentas[];
 }
+
+export type AvisoVentas = "usd_sin_tipo_cambio" | "usd_sin_comprobar";
 
 type Soles = Readonly<Record<ColumnaVenta, Money>>;
 
@@ -82,6 +85,7 @@ function compararTexto(a: string, b: string): -1 | 0 | 1 {
 export function resumirVentas(filas: readonly FilaResumenVenta[]): ResumenVentas {
   const porTipo = new Map<string, Acumulado>();
   const sinConvertir: VentaSinConvertir[] = [];
+  let usdConvertida = false;
   for (const f of filas) {
     let soles: Soles;
     if (f.moneda === "USD") {
@@ -91,6 +95,7 @@ export function resumirVentas(filas: readonly FilaResumenVenta[]): ResumenVentas
         continue;
       }
       soles = enSolesUsd(f, tc);
+      usdConvertida = true;
     } else {
       soles = enSolesPen(f);
     }
@@ -109,10 +114,13 @@ export function resumirVentas(filas: readonly FilaResumenVenta[]): ResumenVentas
   });
   const todas = [...porTipo.values()].flatMap((a) => a.filas);
   const cantidad = resumen.reduce((n, t) => n + t.cantidad, 0);
+  const avisos: AvisoVentas[] = [];
+  if (sinConvertir.length > 0) avisos.push("usd_sin_tipo_cambio");
+  if (usdConvertida) avisos.push("usd_sin_comprobar");
   return {
     porTipo: resumen,
     total: { cantidad, ...sumar(todas) },
     sinConvertir,
-    avisos: sinConvertir.length > 0 ? ["usd_sin_tipo_cambio"] : [],
+    avisos,
   };
 }

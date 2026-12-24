@@ -54,7 +54,7 @@ export interface MesFuente {
 }
 
 export type OrigenMes = "declarado" | "manual" | "sire" | "falta";
-export type AvisoMes = "usd_sin_tipo_cambio" | "sire_sin_exportaciones" | "manual_reemplazado";
+export type AvisoMes = "usd_sin_tipo_cambio" | "sire_sin_exportaciones" | "manual_reemplazado" | "usd_sin_comprobar";
 
 export interface MesProrrata {
   readonly periodo: string;
@@ -168,6 +168,8 @@ function desdeSire(periodo: string, sire: Record<string, unknown>): MesProrrata 
   const noGravadas: Acumulado[] = [Acumulado.desdeSuma(pen.exonerada), Acumulado.desdeSuma(pen.inafecta)];
   const avisos: AvisoMes[] = ["sire_sin_exportaciones"];
   let sinTipoCambio = false;
+  // 072 (corte 1): no se sabe si los montos de una USD convertida ya venían en soles; solo se avisa.
+  let usdConvertida = false;
   for (const f of sire.usd as readonly unknown[]) {
     const fila = objeto(f);
     // Montos validados aunque la fila no se convierta (ninguno entra como `number`).
@@ -180,10 +182,12 @@ function desdeSire(periodo: string, sire: Record<string, unknown>): MesProrrata 
       continue;
     }
     // Columna por columna con el redondeo SUNAT, como `columnaUsdEnSoles` de 013, pero sin tope (la columna × tc puede no caber).
+    usdConvertida = true;
     gravadas.push(Acumulado.convertido(base, tc));
     noGravadas.push(Acumulado.convertido(exonerada, tc), Acumulado.convertido(inafecta, tc));
   }
   if (sinTipoCambio) avisos.push("usd_sin_tipo_cambio");
+  if (usdConvertida) avisos.push("usd_sin_comprobar");
   return mes(periodo, "sire", sumar(gravadas), Acumulado.cero(), sumar(noGravadas), avisos);
 }
 
