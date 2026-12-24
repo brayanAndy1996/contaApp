@@ -212,6 +212,7 @@ Las barras con borde marcado son meses con total negativo (más notas de crédit
 - **«Provisional».** Mientras algún mes de la ventana sea SIRE o manual, el coeficiente se marca «Provisional».
 - **El SIRE no separa exportaciones.** Un mes SIRE toma exportaciones en 0 y muestra «El SIRE no separa exportaciones: si el cliente exportó este mes, ingrésalo a mano». Si otro mes declarado trae exportaciones, el coeficiente suma «Este cliente declaró exportaciones: revisa los meses SIRE». Para corregirlo, ingresa ese mes a mano.
 - **Ventas en USD sin tipo de cambio.** No se suman. El mes muestra «Hay ventas en USD sin tipo de cambio: no se incluyen en este mes.» y el IGV, «Hay ventas en USD sin tipo de cambio; no se incluyeron».
+- **Ventas en dólares sin comprobar.** Si el mes tiene ventas en USD convertidas a soles con su tipo de cambio, aparece el aviso «Hay ventas en dólares sin comprobar si vienen en soles: compara las ventas del mes con tus comprobantes antes de usar el coeficiente.». En la tarjeta «IGV estimado del mes» sale «Hay ventas en dólares sin comprobar si vienen en soles: compara el IGV de ventas con tus comprobantes antes de declarar.». Es solo un aviso: no cambia el coeficiente ni el IGV.
 - **Casos límite del coeficiente:**
   - Si el total es cero: «No determinable: las ventas de la ventana suman cero.».
   - Si los montos acumulados no cuadran (por ejemplo, más notas de crédito que ventas): «No determinable: los montos de la ventana son inconsistentes…».
