@@ -27,12 +27,15 @@ import { contextoDe } from "../clientes/contexto.js";
 import { periodoDe } from "./apoyo.js";
 import { entornoDeReglas, exigirEscritura, type EntornoReglas } from "./escritura.js";
 import {
+  conMarca,
+  estadosUnaVez,
   transformarClasificar,
   transformarConvertirASoles,
   transformarExcluir,
   transformarRestaurar,
   transformarSugerencia,
   transformarYaEnSoles,
+  type CargarEstadosMontos,
 } from "./transformar.js";
 
 type AccionMasiva = "clasificar" | "sugerencia" | "excluir" | "restaurar" | "convertir_soles" | "confirmar_soles";
@@ -61,7 +64,7 @@ interface OpcionesMasiva {
   accion: AccionMasiva;
   items: ItemMasiva[];
   parametros: unknown;
-  armar: (entorno: EntornoReglas, tx: Tx) => TransformarCompra;
+  armar: (entorno: EntornoReglas, tx: Tx, cargarEstados: CargarEstadosMontos) => TransformarCompra;
   /** DU-16: en excluir, una agregada se descarta (no entra en la operación ni en deshacer). */
   descartaAgregadas?: boolean;
 }
@@ -187,10 +190,7 @@ export class MasivasComprasService {
       accion: convertir ? "convertir_soles" : "confirmar_soles",
       items,
       parametros: {},
-      armar: (_entorno, tx) =>
-        convertir
-          ? transformarConvertirASoles
-          : transformarYaEnSoles(() => leerEstadosMontos(tx, clienteId, periodo, items.map((i) => i.compraId.toLowerCase()))),
+      armar: (_entorno, _tx, cargarEstados) => (convertir ? transformarConvertirASoles : transformarYaEnSoles(cargarEstados)),
     });
   }
 
@@ -223,6 +223,9 @@ export class MasivasComprasService {
     return this.db.withTenant(ctx, async (tx) => {
       await exigirEscritura(tx, alcance, permisos, clienteId, periodo, { crear: true, archivado: true });
       const entorno = await entornoDeReglas(tx, clienteId, periodo);
+      const cargarEstados = estadosUnaVez(() =>
+        leerEstadosMontos(tx, clienteId, periodo, o.items.map((i) => i.compraId.toLowerCase())),
+      );
       // Las agregadas que se descartan se bloquean dentro de `aplicarMasiva`, con las demás y en un único orden de id (H-014-1).
       const r = await aplicarMasiva(
         tx,
@@ -235,7 +238,7 @@ export class MasivasComprasService {
           items: o.items,
           descartarAgregadas: o.descartaAgregadas === true,
         },
-        { transformar: o.armar(entorno, tx), evaluar: entorno.evaluar },
+        { transformar: conMarca(o.armar(entorno, tx, cargarEstados), cargarEstados), evaluar: entorno.evaluar },
       );
       const final = informe(r);
       if (final.aplicadas === 0) throw new SinCambios(final);

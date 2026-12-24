@@ -5,6 +5,7 @@ import {
   confirmarCorreccion,
   descartar,
   leerDetalleCompra,
+  leerEstadosMontos,
   leerHallazgosVigentes,
   type Alcance,
   type ContappDb,
@@ -49,6 +50,8 @@ import { exigirCliente, idDe, periodoDe } from "./apoyo.js";
 import { fechasDe } from "./evaluable.js";
 import { aErrorHttp, aSolicitudInvalida, entornoDeReglas, exigir, exigirEscritura, type EntornoReglas } from "./escritura.js";
 import {
+  conMarca,
+  estadosUnaVez,
   montosACadenas,
   montosDeDominio,
   transformarClasificar,
@@ -340,9 +343,12 @@ export class AccionesComprasService {
           tx,
           { compraId, versionBase: o.versionBase, accion: o.accion, parametros: o.parametros, usuarioId: ctx.userId },
           {
-            transformar: o.armar(entorno, tx, (d) => {
-              datoPedido = d;
-            }),
+            transformar: conMarca(
+              o.armar(entorno, tx, (d) => {
+                datoPedido = d;
+              }),
+              estadosUnaVez(() => leerEstadosMontos(tx, clienteId, periodo, [compraId.toLowerCase()])),
+            ),
             evaluar: entorno.evaluar,
           },
         );

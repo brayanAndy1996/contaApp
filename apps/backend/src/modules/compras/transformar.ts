@@ -22,6 +22,7 @@ import {
   altaEnSoles,
   aplicarEdicion,
   cambiarDestino,
+  COLUMNAS_COMPRA,
   DineroError,
   monedaDeMontos,
   MontosComprobante,
@@ -44,7 +45,7 @@ export const montosACadenas = (m: MontosComprobante): MontosCompra => ({ ...m.to
 /**
  * Spec 043: una versión es una foto completa, así que toda acción arrastra los datos para SUNAT (CAR, vencimiento, DAM y documento
  * modificado) de la versión vigente: una versión nueva nunca los pierde. Sin datos, la propiedad no existe (CA-12). Spec 072 (R-3):
- * también arrastra la marca de la moneda de los montos, tal como está (vacía o `PEN`).
+ * también arrastra la marca de la moneda de los montos, tal como está (vacía o `PEN`); completarla es cosa de `conMarca`.
  */
 const arrastrar = (
   actual: Pick<CompraLeida, "datosOficiales" | "monedaMontos">,
@@ -96,15 +97,17 @@ export const transformarEditar: TransformarCompra = (actual, parametros) =>
     const { cambios, datosOficiales } = parametros as { cambios: CambiosMontos; datosOficiales?: DatosOficialesCompraEdicion };
     const datos = mezclarDatosOficiales(actual.datosOficiales, datosOficiales);
     // 053 (R-3): el documento modificado que vale es el de la versión que se está escribiendo.
-    const { montos } = aplicarEdicion(montosDeDominio(actual), cambios, fechasDe({ ...actual, datosOficiales: datos }), actual);
+    const antes = montosDeDominio(actual);
+    const { montos } = aplicarEdicion(antes, cambios, fechasDe({ ...actual, datosOficiales: datos }), actual);
+    const editaMontos = COLUMNAS_COMPRA.some((k) => !montos.obtener(k).igual(antes.obtener(k)));
     return {
       montos: montosACadenas(montos),
       excluida: actual.excluida,
       motivo: actual.motivo,
       clasificada: actual.clasificada,
-      // 072 (R-3): lo editado queda en la moneda en que estaban los montos: soles constan como `PEN` (también tras una versión de
-      // `historial`, que no lleva marca); una agregada por confirmar sigue en dólares y sin marca.
-      monedaMontos: monedaDeMontos(actual) === "PEN" ? "PEN" : null,
+      // 072 (R-3): cambiar un monto de una fila en soles la confirma en soles, aunque estuviera por revisar; una agregada por confirmar
+      // sigue en dólares y sin marca. Editar solo datos para SUNAT no dice nada de los montos.
+      monedaMontos: editaMontos && monedaDeMontos(actual) === "PEN" ? "PEN" : actual.monedaMontos,
       ...(datos === undefined ? {} : { datosOficiales: datos }),
     };
   });
@@ -140,17 +143,39 @@ export const transformarConvertirASoles: TransformarCompra = (actual) =>
 
 /**
  * «Ya están en soles» (072): los montos no cambian. Vale para una agregada por confirmar y para una fila del SIRE por revisar.
- * `cargarEstados` se llama UNA vez, cuando `packages/db` ya bloqueó las filas; la que no sale en el mapa ya está en soles.
+ * La que no sale en el mapa ya está en soles.
  */
-export function transformarYaEnSoles(
-  cargarEstados: () => Promise<ReadonlyMap<string, Exclude<EstadoMontos, "en_soles">>>,
-): TransformarCompra {
-  let estados: Awaited<ReturnType<typeof cargarEstados>> | null = null;
-  return async (actual) => {
-    estados ??= await cargarEstados();
-    return estados.has(actual.id) ? marcarEnSoles(actual, actual.montos) : YA_CONFIRMADOS;
-  };
+export const transformarYaEnSoles =
+  (cargarEstados: CargarEstadosMontos): TransformarCompra =>
+  async (actual) =>
+    (await cargarEstados()).has(actual.id) ? marcarEnSoles(actual, actual.montos) : YA_CONFIRMADOS;
+
+/** Los estados (072, R-7) de las filas de la petición que no constan en soles. */
+export type CargarEstadosMontos = () => Promise<ReadonlyMap<string, Exclude<EstadoMontos, "en_soles">>>;
+
+/**
+ * Lee los estados a lo sumo UNA vez por petición y solo si alguna fila los necesita. Se piden desde la transformación, que corre cuando
+ * `packages/db` ya bloqueó las filas: no pueden cambiar entre la lectura y la escritura.
+ */
+export function estadosUnaVez(cargar: CargarEstadosMontos): CargarEstadosMontos {
+  let estados: ReturnType<CargarEstadosMontos> | null = null;
+  return () => (estados ??= cargar());
 }
+
+/**
+ * La marca de la versión nueva (072, R-3), en un solo lugar para TODA acción que crea versión. Una fila del SIRE en dólares con tipo de
+ * cambio y sin marca (anterior a la 072) tiene sus montos en soles: la versión nueva lo hace constar con `PEN`, para que la acción (p.
+ * ej. aceptar R-RED, que cambia el total) no la mande a «por revisar». Si ya estaba por revisar sigue sin marca: solo la sacan editar
+ * sus montos o «Ya están en soles», que ponen `PEN` ellas mismas. Una agregada por confirmar no cambia.
+ */
+export const conMarca =
+  (transformar: TransformarCompra, cargarEstados: CargarEstadosMontos): TransformarCompra =>
+  async (actual, parametros) => {
+    const r = await transformar(actual, parametros);
+    if ("rechazo" in r || r.monedaMontos !== null) return r;
+    if (actual.moneda !== "USD" || monedaDeMontos(actual) !== "PEN") return r;
+    return (await cargarEstados()).has(actual.id) ? r : { ...r, monedaMontos: "PEN" };
+  };
 
 export interface ContextoSugerencia {
   /** Los hallazgos vigentes de las filas de la petición; se piden UNA vez, cuando las filas ya están bloqueadas. */
