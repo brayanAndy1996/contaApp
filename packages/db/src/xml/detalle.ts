@@ -33,8 +33,6 @@ export async function leerDetalleXml(
 ): Promise<DetalleXmlLeido | null> {
   const d = await leerDetalleCompra(tx, clienteId, periodo, compraId);
   if (d === null) return null;
-  const { estadoMontos: _estadoMontos, ...detalle } = d;
-  void _estadoMontos;
   const identidad = normalizarIdentidadXml({
     rucEmisor: d.compra.docNumero,
     tipo: d.compra.tipoDoc,
@@ -43,5 +41,6 @@ export async function leerDetalleXml(
   });
   const xml = await leerXmlVigente(tx, clienteId, identidad);
   const obtencion = await leerObtencion(tx, clienteId, identidad);
-  return { ...detalle, identidad, xml, obtencion };
+  const { compra, proveedorNuevo, segunHistorial, versiones, hallazgos } = d;
+  return { compra, proveedorNuevo, segunHistorial, versiones, hallazgos, identidad, xml, obtencion };
 }

@@ -12,7 +12,7 @@ import { FactorInvalidoError } from "./errores";
 import type { Moneda } from "./moneda";
 import type { Money } from "./money";
 import { TipoCambio, decimalDeMultiplicador } from "./tipo-cambio";
-import { TOLERANCIA_CUADRE, TOLERANCIA_IGV, Tolerancia } from "./tolerancia";
+import { TOLERANCIA_CUADRE, TOLERANCIA_IGV, Tolerancia, textoTolerancia } from "./tolerancia";
 
 export interface VigenciaTasa {
   readonly tasa: TasaIgv;
@@ -134,5 +134,5 @@ export function toleranciaIgv(montos: Moneda, d: DocumentoMoneda): Tolerancia {
  * el del IGV exacto (011 CA-4: 21.48 / 1.61 da 8.92 a 8.97). Uso interno de packages/domain.
  */
 export function holguraRango(tolerancia: Tolerancia): Tolerancia {
-  return tolerancia === TOLERANCIA_IGV ? TOLERANCIA_CUADRE : tolerancia;
+  return textoTolerancia(tolerancia) === textoTolerancia(TOLERANCIA_IGV) ? TOLERANCIA_CUADRE : tolerancia;
 }

@@ -27,7 +27,7 @@ function altaEnSoles(m: MontosComprobante, d: DocumentoMoneda): MontosComprobant
 ## Contratos · BD
 Migración `0113_moneda_montos` (dos columnas que admiten vacío, sin valor por defecto):
 - `compra_version.moneda_montos text`, CHECK `IS NULL OR = 'PEN'`, `NOT VALID`.
-- `archivo_generado.montos_en_soles boolean`: el worker escribe `true`; vacío = generado antes de la 072.
+- `archivo_generado.montos_en_soles boolean`: el worker escribe `true` en compras; vacío = ventas (P-1) o generado antes de la 072.
 - Sin tocar RLS ni permisos: los GRANT son por tabla. `compra_version_datos_completar` (0101) compara la fila entera y ya impide cambiar la columna. Los triggers de 0038 y 0040 no la miran.
 - Sin reescritura ni recorrido de la tabla: bloqueo breve. Sin índice nuevo: siempre se filtra por cliente y periodo.
 - `aplicar_reglas_historial` (0052, 0100) no la nombra: su versión 2 queda vacía y, al ser del SIRE, vale soles.

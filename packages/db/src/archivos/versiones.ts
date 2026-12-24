@@ -42,8 +42,8 @@ export interface VersionArchivo {
 
 /** Lo que inserta el worker: la versión y el id los da quien llama (el id es también el nombre del ZIP en el storage). */
 export type NuevaVersionArchivo = Omit<VersionArchivo, "generadoEn"> & {
-  /** Spec 072: `true` si se generó con todos los montos en soles (toda versión desde la 072); NULL en las anteriores. */
-  montosEnSoles: boolean;
+  /** Spec 072: `true` en compras (todos los montos en soles). `null` en ventas: sus dólares están sin comprobar (P-1). */
+  montosEnSoles: boolean | null;
 };
 
 export const COLUMNAS_VERSION = `id, cliente_id, periodo, libro, version, formato_id, formato_version, provisional, nombre_txt,

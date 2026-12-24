@@ -433,8 +433,8 @@ export function generarArchivo(d: DepsGenerarArchivo): Procesador {
           ruta,
           trabajoId: t.id,
           generadoPor: usuario,
-          // 072 (R-1): todo lo que se genera desde ahora lleva los montos en soles.
-          montosEnSoles: true,
+          // 072 (R-1): las compras se generan siempre en soles; las ventas en dólares están sin comprobar (P-1, H-072-7).
+          montosEnSoles: libro === "compras" ? true : null,
         });
         return resultadoDe(version, true);
       });
