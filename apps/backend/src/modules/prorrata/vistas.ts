@@ -18,6 +18,7 @@ import {
 import {
   historialMesVistaSchema,
   prorrataVistaSchema,
+  type AvisoIgvEstimado,
   type CoeficienteVista,
   type EstadoPeriodoCompras,
   type HistorialMesVista,
@@ -166,9 +167,9 @@ function aCoeficienteVista(r: ResultadoProrrata): CoeficienteVista {
 /**
  * IGV de ventas de M con las mismas filas y la misma conversión que el resumen de 013: las sumas PEN (hechas en SQL) entran como una
  * fila PEN y cada USD con su tipo de cambio como una fila USD; `resumirVentas` convierte columna por columna y las USD sin tipo de
- * cambio no suman, y lo avisa (H-026-2-6: el aviso pasa al IGV estimado como `ventas_usd_sin_tipo_cambio`).
+ * cambio no suman, y lo avisa (H-026-2-6). Sus avisos (ese y el `usd_sin_comprobar` de 072) pasan al IGV estimado con `ventas_`.
  */
-function igvDeVentas(t: TotalesVentasPeriodo): { igv: Money; sinTipoCambio: boolean } {
+function igvDeVentas(t: TotalesVentasPeriodo): { igv: Money; avisos: AvisoIgvEstimado[] } {
   const cero = "0.00";
   const base = { tipo: "00", isc: cero, icbper: cero, otros: cero, total: cero };
   const filas: FilaResumenVenta[] = [
@@ -195,7 +196,7 @@ function igvDeVentas(t: TotalesVentasPeriodo): { igv: Money; sinTipoCambio: bool
     ),
   ];
   const r = resumirVentas(filas);
-  return { igv: Money.desde(r.total.igv, "PEN"), sinTipoCambio: r.avisos.includes("usd_sin_tipo_cambio") };
+  return { igv: Money.desde(r.total.igv, "PEN"), avisos: r.avisos.map((a) => `ventas_${a}` as const) };
 }
 
 /** IGV estimado de M (R-7). Con el coeficiente tiene precedencia; luego faltan las ventas, luego las compras de M. */
@@ -227,7 +228,7 @@ function aIgvVista(
     situacion: igv.situacion,
     estadoPeriodoCompras: comprasM.estado,
     // Sin aviso la clave se omite (el contrato la lee como lista vacía).
-    ...(ventas.sinTipoCambio ? { avisos: ["ventas_usd_sin_tipo_cambio" as const] } : {}),
+    ...(ventas.avisos.length > 0 ? { avisos: ventas.avisos } : {}),
   };
 }
 

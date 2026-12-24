@@ -105,6 +105,8 @@ const compra = (o: Record<string, unknown> = {}) => ({
   fecha: "2026-10-05",
   moneda: "PEN",
   tipoCambio: null,
+  origen: "sire",
+  monedaMontos: null,
   ...o,
 });
 const detalle = (c = compra(), montos: Record<string, string> = MONTOS) => ({
@@ -483,6 +485,7 @@ describe("obtenerXml: la referencia que recibe el proveedor", () => {
       referencia: {
         fechaEmision: "2026-10-05",
         moneda: "PEN",
+        montosEn: "PEN",
         baseGravada: "21.48",
         igv: "1.61",
         noGravado: "0.00",
@@ -503,6 +506,25 @@ describe("obtenerXml: la referencia que recibe el proveedor", () => {
     n.obtener.mockResolvedValue(respuesta(XML_MIXTA));
     await n.correr([ID(1)]);
     expect(solicitud(n).referencia).toMatchObject({ moneda: "USD", tipoCambio: "3.752" });
+  });
+
+  // 072 (R-1, CA-9): el proveedor sintético necesita saber en qué moneda están los montos de la fila.
+  it.each([
+    ["SIRE en dólares con TC", { moneda: "USD", tipoCambio: "3.752" }, null, "PEN"],
+    ["SIRE en dólares sin TC", { moneda: "USD" }, null, "USD"],
+    ["agregada en dólares por confirmar", { origen: "agregada", moneda: "USD", tipoCambio: "3.752" }, null, "USD"],
+    ["agregada en dólares ya marcada en su versión 1", { origen: "agregada", moneda: "USD", tipoCambio: "3.752", monedaMontos: "PEN" }, "PEN", "PEN"],
+    // La referencia se arma con la versión 1: su marca manda, no la de la versión vigente (convertida después).
+    ["agregada anterior convertida después", { origen: "agregada", moneda: "USD", tipoCambio: "3.752", monedaMontos: "PEN" }, null, "USD"],
+  ])("072: %s → montosEn %s", async (_n, extra, marcaV1, montosEn) => {
+    vi.mocked(leerDetalleCompra).mockResolvedValue({
+      compra: compra(extra),
+      versiones: [{ montos: MONTOS, monedaMontos: marcaV1 }],
+    } as never);
+    const n = armar();
+    n.obtener.mockResolvedValue(respuesta(XML_MIXTA));
+    await n.correr([ID(1)]);
+    expect(solicitud(n).referencia).toMatchObject({ montosEn, total: "23.09" });
   });
 
   it("si los montos no se pueden leer, la solicitud va sin referencia (el proveedor real la ignora) y el lote sigue", async () => {

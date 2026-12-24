@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { VersionArchivoDto } from "@contapp/shared";
 import { fechaHoraLima } from "../../lib/fechas";
 import { Autor } from "../autor";
+import { AvisosMoneda } from "./avisos-moneda";
 import { Alert, Badge, Button } from "../ui";
 import {
   MENSAJES_ARCHIVO as M,
@@ -91,6 +92,7 @@ export function VersionesArchivo({
                   <Badge tono="aviso">{M.provisional}</Badge>
                 </p>
               )}
+              <AvisosMoneda avisos={v.avisosMoneda} textos={M.avisosMoneda.version} />
               <Button
                 variant="secundario"
                 size="sm"

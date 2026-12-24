@@ -43,6 +43,7 @@ function compraDe({ tipo = "01", emision, modificado, bi, igv, moneda = "PEN", d
     numero: "1",
     fecha: emision,
     moneda,
+    tipoCambio: null, origen: "sire", monedaMontos: null,
     clasificada: false,
     montos: { ...CERO, [destino[0]]: bi, [destino[1]]: igv, total: dec(cent(bi) + cent(igv)) },
     ...(modificado === undefined ? {} : { datosOficiales: { modificado: { fecha: modificado } } }),
@@ -104,7 +105,7 @@ function rutas(c: Caso) {
       tipo,
       emision,
       ...(modificado === undefined ? {} : { modificado }),
-    }).cuadre.celdas.find((x) => x.columna === destino[1])!.cuadra,
+    }, { moneda, tipoCambio: null }).cuadre.celdas.find((x) => x.columna === destino[1])!.cuadra,
   };
 }
 const todas = (v: boolean) => ({ reglas: v, compras: v, ventas: v, edicion: v });
@@ -135,15 +136,15 @@ describe("bordes de año en USD y en los tres destinos", () => {
     for (const moneda of ["PEN", "USD"] as const)
       for (const destino of DESTINOS)
         for (const [emision, igv, si] of [
-          ["2025-12-31", "1.43", true],
-          ["2025-12-31", "1.51", false],
-          ["2026-01-01", "1.51", true],
-          ["2026-12-31", "1.43", false],
-          ["2027-01-01", "2.15", true],
-          ["2027-01-01", "1.51", false],
-          ["2028-01-01", "2.15", false],
+          ["2025-12-31", "14.33", true],
+          ["2025-12-31", "15.06", false],
+          ["2026-01-01", "15.06", true],
+          ["2026-12-31", "14.33", false],
+          ["2027-01-01", "21.50", true],
+          ["2027-01-01", "15.06", false],
+          ["2028-01-01", "21.50", false],
         ] as const)
-          expect(rutas({ emision, bi: "14.33", igv, moneda, destino }), `${moneda} ${destino[0]} ${emision} ${igv}`).toEqual(todas(si));
+          expect(rutas({ emision, bi: "143.30", igv, moneda, destino }), `${moneda} ${destino[0]} ${emision} ${igv}`).toEqual(todas(si));
   });
 });
 

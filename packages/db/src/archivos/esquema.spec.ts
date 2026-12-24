@@ -28,7 +28,7 @@ const col = (c: Config, n: string) => c.columns.find((x) => x.name === n)!;
 describe("esquema 012b: archivo_generado", () => {
   const c = getTableConfig(archivoGenerado);
 
-  it("se llama archivo_generado y tiene las 28 columnas del plan; solo los impactos por destino son opcionales", () => {
+  it("se llama archivo_generado y tiene las 29 columnas del plan (072: montos_en_soles); solo los impactos por destino y la marca son opcionales", () => {
     expect(getTableName(archivoGenerado)).toBe("archivo_generado");
     expect(c.columns.map((x) => x.name).sort()).toEqual(
       [
@@ -60,12 +60,15 @@ describe("esquema 012b: archivo_generado", () => {
         "trabajo_id",
         "generado_por",
         "generado_en",
+        // Spec 072 (0113): vacío = generado antes de la 072.
+        "montos_en_soles",
       ].sort(),
     );
     expect(opcionales(c)).toEqual([
       "impacto_igv_dg",
       "impacto_igv_dgng",
       "impacto_igv_dng",
+      "montos_en_soles",
     ]);
   });
 

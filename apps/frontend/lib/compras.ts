@@ -15,6 +15,7 @@ import {
   listadoComprasSchema,
   propuestaComprasSchema,
   resumenComprasSchema,
+  vistaSolesRespuestaSchema,
   type AccionCompraRespuesta,
   type AceptarSugerencia,
   type AgregarCompra,
@@ -27,12 +28,15 @@ import {
   type DescartarCompra,
   type DeshacerRespuesta,
   type DetalleCompra,
+  type DecisionMonedaMontos,
   type DiferenciaComprasDto,
   type EditarCompra,
+  type EstadoMontosCompra,
   type EstadoPeriodoCompras,
   type EstadoPeriodoRespuesta,
   type ExcluirCompra,
   type FilaCompraVista,
+  type FiltroMontosCompra,
   type HallazgoVista,
   type ReglaVista,
   type InformeDescarga,
@@ -41,12 +45,15 @@ import {
   type MasivaAceptar,
   type MasivaClasificar,
   type MasivaExcluir,
+  type MasivaMonedaMontos,
   type MasivaRestaurar,
   type PropuestaComprasDto,
   type ReabrirPeriodo,
   type RestaurarCompra,
   type ResumenComprasVista,
   type VistaCompras,
+  type VistaSoles,
+  type VistaSolesRespuesta,
 } from "@contapp/shared";
 import { MENSAJES } from "./acceso";
 import { api } from "./api";
@@ -67,15 +74,18 @@ export type {
   ClasificarCompra,
   CodigoRechazoMasiva,
   CuadreCompra,
+  DecisionMonedaMontos,
   DescartarCompra,
   DeshacerRespuesta,
   DetalleCompra,
   DiferenciaComprasDto,
   EditarCompra,
   EstadoPeriodoCompras,
+  EstadoMontosCompra,
   EstadoPeriodoRespuesta,
   ExcluirCompra,
   FilaCompraVista,
+  FiltroMontosCompra,
   HallazgoVista,
   InformeDescarga,
   InformeMasiva,
@@ -85,6 +95,7 @@ export type {
   RestaurarCompra,
   ResumenComprasVista,
   VistaCompras,
+  VistaSolesRespuesta,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -336,6 +347,7 @@ export const MENSAJES_COMPRAS = {
     no_excluida: "No está excluida.",
     solicitud_invalida: "La solicitud no es válida para esta compra.",
     no_encontrada: "La compra ya no existe.",
+    montos_ya_confirmados: "No necesita este cambio: sus montos ya están confirmados.",
   } satisfies Record<CodigoRechazoMasiva, string>,
   deshacer: "Deshacer",
   rehacer: "Rehacer",
@@ -390,6 +402,72 @@ export const MENSAJES_COMPRAS = {
     deshacer: "Deshecha",
     rehacer: "Rehecha",
     historial: "Según historial",
+    convertir_soles: "Convertida a soles",
+    confirmar_soles: "Confirmada en soles",
+  },
+
+  // Spec 072: compras en dólares con los montos en soles.
+  montosSoles: {
+    notaLista: "Los montos están en soles (S/), también en las compras en dólares.",
+    notaPorConfirmar: "Las marcadas «Por confirmar» todavía tienen sus montos en dólares.",
+    estado: {
+      en_soles: "Montos en soles",
+      por_confirmar: "Montos en dólares, por confirmar",
+      por_revisar: "Montos en soles, por revisar",
+    } satisfies Record<EstadoMontosCompra, string>,
+    celdaEnSoles: "en soles",
+    celdaEnDolares: "en dólares",
+    totalEnDolares: "en US$",
+    marca: {
+      por_confirmar: "Por confirmar",
+      por_revisar: "Por revisar",
+    } satisfies Record<FiltroMontosCompra, string>,
+    ayudaMarca: {
+      por_confirmar:
+        "Compra agregada con los montos en dólares. Conviértela a soles o indica que ya están en soles.",
+      por_revisar:
+        "Compra del SIRE en dólares que se corrigió cuando la aplicación leía sus montos como dólares. Revísala.",
+    } satisfies Record<FiltroMontosCompra, string>,
+    filtro: {
+      por_confirmar: "Montos por confirmar",
+      por_revisar: "Montos por revisar",
+    } satisfies Record<FiltroMontosCompra, string>,
+    avisoPorConfirmar: (n: number) =>
+      `${n === 1 ? "1 compra en dólares tiene" : `${n} compras en dólares tienen`} los montos por confirmar. ` +
+      "Mientras tanto, el resumen los convierte con el tipo de cambio y no podrás generar el archivo. " +
+      "Búscalas con el filtro «Montos por confirmar», en «Con IGV» y en «Sin IGV».",
+    avisoPorRevisar: (n: number) =>
+      `${n === 1 ? "1 compra en dólares está" : `${n} compras en dólares están`} por revisar: ` +
+      "comprueba que sus montos en soles sean correctos y marca «Ya están en soles». " +
+      "Búscalas con el filtro «Montos por revisar», en «Con IGV» y en «Sin IGV».",
+    convertir: "Convertir a soles",
+    yaEnSoles: "Ya están en soles",
+    explicacionConvertir:
+      "Los montos guardados están en dólares. Se convierten a soles con el tipo de cambio de cada compra.",
+    explicacionYaEnSoles:
+      "Úsalo si las cifras guardadas ya son soles. Las cifras no cambian y dejan de multiplicarse por el tipo de cambio.",
+    explicacionRevisada: "Los montos no cambian. La compra deja de estar «Por revisar».",
+    sePuedeDeshacer: "Puedes revertirlo con «Deshacer».",
+    antes: "Antes",
+    antesDolares: "Antes (dólares)",
+    antesHoy: "Antes (así cuenta hoy)",
+    despues: "Después (soles)",
+    casillero: "Casillero",
+    tipoCambio: (tc: string) => `Tipo de cambio ${tc}`,
+    calculando: "Calculando los montos en soles…",
+    errorVista: "No se pudo calcular el monto en soles. No se ha cambiado nada.",
+    reintentarVista: "Volver a calcular",
+    mostradas: (vistas: number, de: number) =>
+      `Se muestran ${vistas} de ${de} compras. A las demás se les aplica lo mismo, cada una con su tipo de cambio.`,
+    soloAplica: (n: number, de: number) =>
+      `Se aplica a ${n} de las ${de} seleccionadas; las demás no cambian.`,
+    confirmarConvertir: "Sí, convertir a soles",
+    confirmarYaEnSoles: "Sí, ya están en soles",
+    convertida: "Montos convertidos a soles.",
+    confirmada: "Montos confirmados en soles.",
+    historialDolares: (tc: string) => `Comprobante en dólares, tipo de cambio ${tc}.`,
+    historialAntes:
+      "Las versiones anteriores a «Convertida a soles» muestran los montos en dólares.",
   },
   tituloHallazgos: "Hallazgos",
   sinHallazgos: "Sin hallazgos.",
@@ -506,6 +584,8 @@ export interface FiltrosCompras {
   segunHistorial?: boolean;
   /** Solo las filas con el hallazgo R-STD (spec 025, D-8). Ausente = sin filtro; lo aplica el servidor. */
   regla?: "R-STD";
+  /** Spec 072: solo las filas con los montos por confirmar o por revisar. Ausente = sin filtro. */
+  montos?: FiltroMontosCompra;
   q: string;
 }
 
@@ -660,6 +740,7 @@ export function consultaDeListado(
   if (filtros.proveedorNuevo) q.set("proveedorNuevo", "true");
   if (filtros.segunHistorial) q.set("segunHistorial", "true");
   if (filtros.regla !== undefined) q.set("regla", filtros.regla);
+  if (filtros.montos !== undefined) q.set("montos", filtros.montos);
   const busqueda = filtros.q.trim();
   if (busqueda !== "") q.set("q", busqueda);
   if (cursor !== undefined) q.set("cursor", cursor);
@@ -894,17 +975,28 @@ export const agregarCompra = (
     body: datos,
   });
 
+/** Spec 072: cómo quedan en soles unos montos en dólares. Los convierte el servidor; no escribe nada. */
+export const vistaSolesCompra = (
+  clienteId: string,
+  periodo: string,
+  datos: VistaSoles,
+): Promise<ResultadoCompras<VistaSolesRespuesta>> =>
+  pedir(`${base(clienteId, periodo)}/vista-soles`, vistaSolesRespuestaSchema, {
+    method: "POST",
+    body: datos,
+  });
+
 // ---------------------------------------------------------------------------------------------
 // Masivas, deshacer y rehacer, estado del periodo
 // ---------------------------------------------------------------------------------------------
 
 type CuerpoMasiva =
-  MasivaClasificar | MasivaAceptar | MasivaExcluir | MasivaRestaurar;
+  MasivaClasificar | MasivaAceptar | MasivaExcluir | MasivaRestaurar | MasivaMonedaMontos;
 
 const masiva = (
   clienteId: string,
   periodo: string,
-  sufijo: "clasificar" | "aceptar" | "excluir" | "restaurar",
+  sufijo: "clasificar" | "aceptar" | "excluir" | "restaurar" | "moneda-montos",
   body: CuerpoMasiva,
 ): Promise<ResultadoCompras<InformeMasiva>> =>
   pedir(`${base(clienteId, periodo)}/masivas/${sufijo}`, informeMasivaSchema, {
@@ -935,6 +1027,13 @@ export const masivaRestaurarCompras = (
   periodo: string,
   datos: MasivaRestaurar,
 ) => masiva(clienteId, periodo, "restaurar", datos);
+
+/** Spec 072: «Convertir a soles» y «Ya están en soles», de una o varias compras. */
+export const masivaMonedaMontosCompras = (
+  clienteId: string,
+  periodo: string,
+  datos: MasivaMonedaMontos,
+) => masiva(clienteId, periodo, "moneda-montos", datos);
 
 export const deshacerCompras = (
   clienteId: string,

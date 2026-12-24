@@ -51,6 +51,7 @@ describe("ADV-012b-r2 · desborde: una forma imposible en los montos no es un de
       comprobante: { tipo: "01", serie: "F001", numero: "1" },
       proveedor: { tipo: "6", numero: "20100070970" },
       fechaEmision: "2026-10-05",
+      moneda: "PEN",
       montos: falsos,
       tipoCambio: null,
       origenUsd: null,

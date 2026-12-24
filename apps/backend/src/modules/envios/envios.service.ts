@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  avisosMonedaDeArchivos,
   confirmarEnvio,
   erroresDeEnvio,
   leerClienteDto,
@@ -111,10 +112,11 @@ export class EnviosService {
         const version = await leerVersion(tx, versionId, { clienteId, periodo, libro });
         const cliente = await leerClienteDto(tx, clienteId);
         if (confirmacion === null || version === null || cliente === null) throw new AccesoError("no_encontrado");
+        const moneda = await avisosMonedaDeArchivos(tx, [versionId]);
         return {
           confirmacionId: confirmacion.id,
           expiraEn: confirmacion.expiraEn.toISOString(),
-          resumen: aResumenEnvio(cliente, version, v.data.operacion),
+          resumen: aResumenEnvio(cliente, version, v.data.operacion, moneda.get(versionId)),
         };
       });
     } catch (e) {
@@ -216,7 +218,15 @@ export class EnviosService {
       const filas = await listarEnvios(tx, { clienteId, periodo, libro });
       const versiones = await versionesDe(tx, filas, { clienteId, periodo, libro });
       const autores = await autoresDe(tx, filas.map((f) => f.creadoPor));
-      return filas.map((f) => aEnvioVista(f, f.archivoId === null ? null : (versiones.get(f.archivoId) ?? null), autores));
+      const moneda = await avisosMonedaDeArchivos(tx, [...versiones.keys()]);
+      return filas.map((f) =>
+        aEnvioVista(
+          f,
+          f.archivoId === null ? null : (versiones.get(f.archivoId) ?? null),
+          autores,
+          f.archivoId === null ? undefined : moneda.get(f.archivoId),
+        ),
+      );
     });
   }
 
@@ -239,8 +249,14 @@ export class EnviosService {
       const versiones = await versionesDe(tx, [f], { clienteId, periodo, libro });
       const autores = await autoresDe(tx, [f.creadoPor]);
       const { errores, total } = await erroresDeEnvio(tx, f.id);
+      const moneda = await avisosMonedaDeArchivos(tx, [...versiones.keys()]);
       return {
-        vista: aEnvioVista(f, f.archivoId === null ? null : (versiones.get(f.archivoId) ?? null), autores),
+        vista: aEnvioVista(
+          f,
+          f.archivoId === null ? null : (versiones.get(f.archivoId) ?? null),
+          autores,
+          f.archivoId === null ? undefined : moneda.get(f.archivoId),
+        ),
         errores: errores.map((e) => ({ cod: e.cod, mensaje: e.mensaje, linea: e.linea })),
         omitidos: Math.max(0, total - errores.length),
       };

@@ -10,6 +10,7 @@ import {
 import { CircleAlert } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MENSAJES } from "../../lib/acceso";
+import { MENSAJES_ALTA_SOLES as A, useVistaSoles } from "../../lib/alta-soles";
 import { MENSAJES_COMPRAS as M, type ContextoCompras } from "../../lib/compras";
 import {
   MENSAJES_LUPA as L,
@@ -20,6 +21,7 @@ import {
 import { conMiles } from "../../lib/montos-compras";
 import { cn } from "../../lib/utils";
 import type { AlAvisar } from "./accion-compras";
+import { AltaEnSoles } from "./alta-en-soles";
 import { ItemsXml } from "../lupa/items-xml";
 import {
   Alert,
@@ -43,6 +45,7 @@ import {
 // destino de la base imponible y el IGV; en USD, además el tipo de cambio (el XML no lo trae). El envío manda el
 // mismo archivo como cuerpo crudo con el destino en la query; el servidor lo vuelve a leer y valida. Nada se calcula
 // aquí: los montos se muestran con formato. 409 `duplicado` (o `existente` en la vista previa) ofrece ubicar la compra.
+// Spec 072: en USD se muestran además los soles que convierte el servidor; sin esa vista al día no se agrega.
 
 const COLUMNAS = [
   ["biDg", L.desdeXml.base],
@@ -84,6 +87,15 @@ export function AgregarDesdeXml({
     primero.current?.focus();
   }, []);
 
+  const enDolares = vista.requiereTipoCambio;
+  const soles = useVistaSoles(
+    contexto.clienteId,
+    contexto.periodo,
+    enDolares ? { tipoCambio, montos: vista.montos } : null,
+  );
+  // Sin tipo de cambio válido el botón queda activo para que al pulsarlo se explique qué falta.
+  const esperaSoles = enDolares && (soles.estado === "calculando" || soles.estado === "error");
+
   async function enviar(evento: FormEvent<HTMLFormElement>): Promise<void> {
     evento.preventDefault();
     if (ocupado || duplicada !== null) return;
@@ -102,6 +114,10 @@ export function AgregarDesdeXml({
     });
     if (!analisis.success || (vista.requiereTipoCambio && !/[1-9]/.test(cambio))) {
       setError(L.desdeXml.tipoCambioInvalido);
+      return;
+    }
+    if (enDolares && soles.estado !== "lista") {
+      setError(A.espera);
       return;
     }
     setError(null);
@@ -169,6 +185,7 @@ export function AgregarDesdeXml({
           {dato(M.campos.moneda, vista.moneda)}
           {dato(L.desdeXml.proveedor, `${vista.proveedor.numero} · ${vista.proveedor.razonSocial}`)}
         </dl>
+        {enDolares && <p className="m-0 text-sm text-tinta-media">{A.xmlEnDolares}</p>}
         <Table aria-label={L.desdeXml.montos}>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -238,6 +255,8 @@ export function AgregarDesdeXml({
       </div>
       <p className="text-xs text-tinta-suave">{M.destinoAyuda}</p>
 
+      {enDolares && <AltaEnSoles vista={soles} columnas={COLUMNAS} alReintentar={soles.reintentar} />}
+
       {duplicada !== null && (
         <p role="note" className="text-sm text-tinta-media">
           {L.desdeXml.yaExiste}{" "}
@@ -258,7 +277,7 @@ export function AgregarDesdeXml({
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={ocupado || duplicada !== null} className="max-lg:h-11">
+        <Button type="submit" disabled={ocupado || duplicada !== null || esperaSoles} className="max-lg:h-11">
           {ocupado ? L.desdeXml.agregando : L.desdeXml.agregar}
         </Button>
         <Button variant="secundario" onClick={alCancelar} disabled={ocupado} className="max-lg:h-11">

@@ -283,7 +283,7 @@ describe("D-8 · excluidas, descartadas y agregadas en el resumen", () => {
 });
 
 describe("D-8 · filas en USD: se convierten con convertirAPen o salen en filasSinConvertir", () => {
-  it("F001-4062 (USD 0.15 + 0.03 a 3.300) suma lo que da convertirAPen de 010, columna por columna, y no sale en filasSinConvertir", async () => {
+  it("F001-4062 del SIRE (USD, TC 3.300) ya viene en soles: suma 0.50 + 0.10 tal cual, sin convertir otra vez (072, CA-1)", async () => {
     const c = await nuevoCliente();
     const usd = filasFixtureCompras().find((f) => f.numero === "4062")!;
     await v.sembrarCompra(E.tenantId, c.id, {
@@ -296,17 +296,33 @@ describe("D-8 · filas en USD: se convierten con convertirAPen o salen en filasS
       usuarioId: u(),
       montos: { biDg: usd.biDg, igvDg: usd.igvDg, total: usd.total },
     });
-    const esperado = convertirAPen(
-      MontosComprobante.desde("USD", { biDg: usd.biDg, igvDg: usd.igvDg, total: usd.total } as never),
-      TipoCambio.desde(usd.tipoCambio!),
-    );
     const r = await resumen(contador, c);
     expect(r.status, r.text).toBe(200);
     expect(r.body.filasSinConvertir).toEqual([]);
-    for (const k of COLUMNAS) expect(r.body.casilleros.vigente[k], k).toBe(esperado.obtener(k as never).toString());
-    expect(r.body.casilleros.vigente.total).toBe(esperado.total.toString());
+    expect(r.body.casilleros.vigente).toMatchObject({ biDg: "0.50", igvDg: "0.10", total: "0.60" });
     expect(r.body.casilleros.original).toEqual(r.body.casilleros.vigente);
     expect(r.body.conIgv.n).toBe(1);
+  });
+
+  it("una agregada en dólares anterior (por confirmar) se sigue convirtiendo con convertirAPen, columna por columna", async () => {
+    const c = await nuevoCliente();
+    await v.sembrarCompra(E.tenantId, c.id, {
+      serie: "F001",
+      numero: "4062",
+      origen: "agregada",
+      moneda: "USD",
+      tipoCambio: "3.300",
+      usuarioId: u(),
+      montos: { biDg: "0.15", igvDg: "0.03" },
+    });
+    const esperado = convertirAPen(
+      MontosComprobante.desde("USD", { biDg: "0.15", igvDg: "0.03", total: "0.18" }),
+      TipoCambio.desde("3.300"),
+    );
+    const r = await resumen(contador, c);
+    expect(r.status, r.text).toBe(200);
+    for (const k of COLUMNAS) expect(r.body.casilleros.vigente[k], k).toBe(esperado.obtener(k as never).toString());
+    expect(r.body.casilleros.vigente.total).toBe(esperado.total.toString());
   });
 
   it("una fila USD sin tipo de cambio sale en filasSinConvertir (su id) y no suma", async () => {

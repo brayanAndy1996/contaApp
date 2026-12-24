@@ -133,14 +133,14 @@ interface CasoCompra {
   readonly agregada?: boolean;
 }
 
-function montosCompra(moneda: Moneda, cols: ColumnasCompra): MontosComprobante {
+/** Los montos de compras van siempre en soles (072, R-1); `moneda` y el tipo de cambio son los del comprobante. */
+function montosCompra(cols: ColumnasCompra): MontosComprobante {
   const valores = Object.values(cols).filter((v): v is string => v !== undefined);
-  const total = Money.suma(valores.map((v) => Money.desde(v, moneda)), moneda);
-  return MontosComprobante.desde(moneda, { ...cols, total: total.toString() });
+  const total = Money.suma(valores.map((v) => Money.desde(v, "PEN")), "PEN");
+  return MontosComprobante.desde("PEN", { ...cols, total: total.toString() });
 }
 
 function filaCompra(c: CasoCompra, rucDeclarante: string): FilaReemplazo {
-  const moneda = c.moneda ?? "PEN";
   // La propuesta de SUNAT trae el CAR; aquí se simula con el de la Tabla 7. La fila agregada no lo trae.
   const car = c.agregada === true ? undefined : armarCar(emisorCar(c.tipo, c.prov.numero, rucDeclarante), c.tipo, c.serie, c.numero);
   const datos: DatosOficiales = {
@@ -155,7 +155,8 @@ function filaCompra(c: CasoCompra, rucDeclarante: string): FilaReemplazo {
     comprobante: { tipo: c.tipo, serie: c.serie, numero: c.numero },
     proveedor: c.prov,
     fechaEmision: c.fecha,
-    montos: montosCompra(moneda, c.cols),
+    moneda: c.moneda ?? "PEN",
+    montos: montosCompra(c.cols),
     tipoCambio: c.tipoCambio ?? null,
     origenUsd: null,
     datosOficiales: datos,
@@ -181,7 +182,7 @@ export function casosCompras(periodo: string, rucDeclarante: string): { caso: st
     { caso: "mixta 21.48 con IGV 1.61 (BI 8.97 + no gravado 12.51)", tipo: "01", serie: "F001", numero: "2057", fecha: cal.enPeriodo(7), prov: p2, cols: { biDg: "8.97", igvDg: "1.61", noGravado: "12.51" } },
     { caso: "ISC (770.00, sin BI ni IGV)", tipo: "01", serie: "F001", numero: "1040", fecha: cal.enPeriodo(2), prov: p1, cols: { isc: "770.00" } },
     { caso: "ICBPER", tipo: "01", serie: "F001", numero: "3064", fecha: cal.enPeriodo(8), prov: p3, cols: { biDg: "100.00", igvDg: "18.00", icbper: "1.50" } },
-    { caso: "USD con tipo de cambio 3.300", tipo: "01", serie: "F001", numero: "4062", fecha: cal.enPeriodo(12), prov: p4, cols: { biDg: "0.15", igvDg: "0.03" }, moneda: "USD", tipoCambio: "3.3" },
+    { caso: "USD con tipo de cambio 3.300", tipo: "01", serie: "F001", numero: "4062", fecha: cal.enPeriodo(12), prov: p4, cols: { biDg: "0.50", igvDg: "0.10" }, moneda: "USD", tipoCambio: "3.3" },
     { caso: "nota de crédito 07 del periodo", tipo: "07", serie: "F001", numero: "55", fecha: cal.enPeriodo(14), prov: p1, cols: { biDg: "-100.00", igvDg: "-18.00" }, modificado: modActual },
     { caso: "nota de crédito 07 de un periodo anterior", tipo: "07", serie: "F001", numero: "56", fecha: cal.enPeriodo(15), prov: p1, cols: { biDg: "-30.00", igvDg: "-5.40" }, modificado: modAnterior },
     { caso: "nota de crédito 07 que modifica una DAM (código de aduana en el campo 31)", tipo: "07", serie: "FC01", numero: "7", fecha: cal.enPeriodo(16), prov: aduanas, cols: { biDg: "-1000.00", igvDg: "-180.00" }, modificado: { fecha: cal.enMesAnterior(20), tipo: "50", serie: "118", numero: "123456", dam: "118" } },

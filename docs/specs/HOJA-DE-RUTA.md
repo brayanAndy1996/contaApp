@@ -19,8 +19,9 @@ Lee docs/prompt-orquestador.md y actúa como ese ORQUESTADOR, con estas precisio
 | Etapa | Specs | Por qué ahí |
 |---|---|---|
 | 1 · Urgente | **053** | Hoy da falsas alarmas y bloquea archivos; el 2027-01-01 cambia la tasa |
+| 1b · Urgente | **072** → 058 | En compras USD, el SIRE ya trae soles y la app los convierte otra vez: infla el IGV. La 058 suma y corrige esos montos |
 | 2 · XML | **054** → 055 → 056 → 057 | 065 necesita el XML; 054 espera T0. Si T0 falla: 055 y 057 primero |
-| 3 · Grilla y ventas | 058, 059, 060 | No dependen de nadie: se pueden adelantar mientras se espera T0 |
+| 3 · Grilla y ventas | 058, 059, 060 | Salvo la 058 (espera a la 072), no dependen de nadie: se pueden adelantar mientras se espera T0 |
 | 4 · Envío | 061 → 062 | La conciliación necesita los estados nuevos |
 | 5 · IGV | 063 → 064 | El IGV usa el coeficiente; mejor después de 060 y 062 |
 | 6 · Sustentos | 065 | Después de 054 |

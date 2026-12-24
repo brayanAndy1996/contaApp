@@ -27,9 +27,9 @@ import {
   type ContappDb,
   type EstadoObtencionXml,
   type IdentidadXml,
-  type MontosCompra,
+  type VersionHistorialCompra,
 } from "@contapp/db";
-import { Money, compararIdentidad, leerUbl } from "@contapp/domain";
+import { Money, compararIdentidad, leerUbl, monedaDeMontos } from "@contapp/domain";
 import { XML_OBTENER } from "@contapp/queue";
 import { rutaXml, type StorageProvider } from "@contapp/storage";
 import {
@@ -96,15 +96,23 @@ function aBytes(xml: unknown): Uint8Array | null {
 /** La fila del SIRE (versión 1) con la que el mock fabrica un XML coherente; `undefined` si no se puede armar. */
 function referenciaDe(
   c: CompraLeida,
-  original: MontosCompra,
+  version1: VersionHistorialCompra,
   rucCliente: string,
 ): ReferenciaXml | undefined {
   try {
-    const m = c.moneda;
+    const original = version1.montos;
+    // 072 (R-1): en qué moneda están los montos de la versión 1 (su marca, no la de la vigente).
+    const m = monedaDeMontos({
+      origen: c.origen,
+      moneda: c.moneda,
+      tipoCambio: c.tipoCambio,
+      monedaMontos: version1.monedaMontos,
+    });
     const d = (v: string): Money => Money.desde(v, m);
     return {
       fechaEmision: c.fecha,
-      moneda: m,
+      moneda: c.moneda,
+      montosEn: m,
       ...(c.tipoCambio === null ? {} : { tipoCambio: c.tipoCambio }),
       baseGravada: Money.suma([d(original.biDg), d(original.biDgng), d(original.biDng)], m).toString(),
       igv: Money.suma([d(original.igvDg), d(original.igvDgng), d(original.igvDng)], m).toString(),
@@ -122,7 +130,7 @@ function referenciaDe(
 
 interface Pendiente {
   compra: CompraLeida;
-  original: MontosCompra;
+  version1: VersionHistorialCompra;
 }
 
 const identidadDe = (c: CompraLeida): IdentidadXml => ({
@@ -160,10 +168,10 @@ export function obtenerXml(d: DepsObtenerXml): Procesador {
           conHistorial: false, // contapp_worker no tiene SELECT sobre regla_aplicacion
         });
         const c = detalle?.compra;
-        const original = detalle?.versiones[0]?.montos;
+        const version1 = detalle?.versiones[0];
         if (
           c === undefined ||
-          original === undefined ||
+          version1 === undefined ||
           c.docTipo !== TIPO_DOC_RUC ||
           !TIPOS_CON_XML.includes(c.tipoDoc) ||
           (await leerXmlVigente(tx, t.clienteId, identidadDe(c))) !== null
@@ -171,7 +179,7 @@ export function obtenerXml(d: DepsObtenerXml): Procesador {
           resultado.omitidos += 1;
           continue;
         }
-        pendientes.push({ compra: c, original });
+        pendientes.push({ compra: c, version1 });
       }
     });
 
@@ -181,9 +189,9 @@ export function obtenerXml(d: DepsObtenerXml): Procesador {
       );
 
     // (3) y (4) Una compra a la vez.
-    for (const { compra: c, original } of pendientes) {
+    for (const { compra: c, version1 } of pendientes) {
       // El proveedor se llama SIN transacción abierta (008 D6).
-      const referencia = referenciaDe(c, original, t.ruc);
+      const referencia = referenciaDe(c, version1, t.ruc);
       let respuesta;
       try {
         respuesta = await d.xmlProvider.obtener({

@@ -204,7 +204,8 @@ describe("resolverMes: SIRE (ventas de 013)", () => {
       }),
     );
     expect(montos(m)).toEqual(["310.00", "0.00", "0.00", "310.00"]);
-    expect(avisos(m)).toEqual(["sire_sin_exportaciones", "usd_sin_tipo_cambio"]);
+    // 072 (corte 1): la otra fila, USD a 3.000, se convierte y va «sin comprobar».
+    expect(avisos(m)).toEqual(["sire_sin_exportaciones", "usd_sin_comprobar", "usd_sin_tipo_cambio"]);
   });
 
   it("propiedad: gravadas y no gravadas coinciden con `resumirVentas` de 013 para cualquier mezcla PEN/USD, y el aviso USD con sinConvertir", () => {

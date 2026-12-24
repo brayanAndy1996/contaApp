@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   aplicarMasiva,
   confirmarCorreccion,
+  leerEstadosMontos,
   leerHallazgosVigentes,
   type Alcance,
   type ContappDb,
@@ -13,6 +14,7 @@ import {
   masivaAceptarSchema,
   masivaClasificarSchema,
   masivaExcluirSchema,
+  masivaMonedaMontosSchema,
   masivaRestaurarSchema,
   type CodigoRechazoMasiva,
   type InformeMasiva,
@@ -25,13 +27,18 @@ import { contextoDe } from "../clientes/contexto.js";
 import { periodoDe } from "./apoyo.js";
 import { entornoDeReglas, exigirEscritura, type EntornoReglas } from "./escritura.js";
 import {
+  conMarca,
+  estadosUnaVez,
   transformarClasificar,
+  transformarConvertirASoles,
   transformarExcluir,
   transformarRestaurar,
   transformarSugerencia,
+  transformarYaEnSoles,
+  type CargarEstadosMontos,
 } from "./transformar.js";
 
-type AccionMasiva = "clasificar" | "sugerencia" | "excluir" | "restaurar";
+type AccionMasiva = "clasificar" | "sugerencia" | "excluir" | "restaurar" | "convertir_soles" | "confirmar_soles";
 
 function informe(r: ResultadoMasivaCompra): InformeMasiva {
   return {
@@ -57,7 +64,7 @@ interface OpcionesMasiva {
   accion: AccionMasiva;
   items: ItemMasiva[];
   parametros: unknown;
-  armar: (entorno: EntornoReglas, tx: Tx) => TransformarCompra;
+  armar: (entorno: EntornoReglas, tx: Tx, cargarEstados: CargarEstadosMontos) => TransformarCompra;
   /** DU-16: en excluir, una agregada se descarta (no entra en la operación ni en deshacer). */
   descartaAgregadas?: boolean;
 }
@@ -163,6 +170,30 @@ export class MasivasComprasService {
     });
   }
 
+  /**
+   * 072 (P-2, R-7): «Convertir a soles» (solo agregadas por confirmar) o «Ya están en soles» (también las del SIRE por revisar). Lo que
+   * ya está en soles vuelve en `rechazadas` con `montos_ya_confirmados`.
+   */
+  monedaMontos(
+    sesion: SesionResuelta,
+    alcance: Alcance,
+    permisos: ReadonlySet<string>,
+    clienteId: string,
+    periodo: string,
+    cuerpo: unknown,
+  ): Promise<InformeMasiva> {
+    const v = masivaMonedaMontosSchema.safeParse(cuerpo);
+    if (!v.success) throw new AccesoError("solicitud_invalida");
+    const { items, decision } = v.data;
+    const convertir = decision === "convertir";
+    return this.ejecutar(sesion, alcance, permisos, clienteId, periodo, {
+      accion: convertir ? "convertir_soles" : "confirmar_soles",
+      items,
+      parametros: {},
+      armar: (_entorno, _tx, cargarEstados) => (convertir ? transformarConvertirASoles : transformarYaEnSoles(cargarEstados)),
+    });
+  }
+
   private async ejecutar(
     sesion: SesionResuelta,
     alcance: Alcance,
@@ -192,6 +223,9 @@ export class MasivasComprasService {
     return this.db.withTenant(ctx, async (tx) => {
       await exigirEscritura(tx, alcance, permisos, clienteId, periodo, { crear: true, archivado: true });
       const entorno = await entornoDeReglas(tx, clienteId, periodo);
+      const cargarEstados = estadosUnaVez(() =>
+        leerEstadosMontos(tx, clienteId, periodo, o.items.map((i) => i.compraId.toLowerCase())),
+      );
       // Las agregadas que se descartan se bloquean dentro de `aplicarMasiva`, con las demás y en un único orden de id (H-014-1).
       const r = await aplicarMasiva(
         tx,
@@ -204,7 +238,7 @@ export class MasivasComprasService {
           items: o.items,
           descartarAgregadas: o.descartaAgregadas === true,
         },
-        { transformar: o.armar(entorno, tx), evaluar: entorno.evaluar },
+        { transformar: conMarca(o.armar(entorno, tx, cargarEstados), cargarEstados), evaluar: entorno.evaluar },
       );
       const final = informe(r);
       if (final.aplicadas === 0) throw new SinCambios(final);

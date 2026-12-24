@@ -69,4 +69,57 @@ describe("generarUblSintetico", () => {
     expect(f).toThrow("rucReceptor");
     expect(f).not.toThrow("2070");
   });
+
+  // 072 (R-1, CA-9): el SIRE entrega en soles lo que el comprobante emitió en dólares; el XML sintético vuelve a los dólares.
+  const soles = (o: Partial<ReferenciaXml>): ReferenciaXml => ({ ...REF, moneda: "USD", montosEn: "PEN", ...o });
+  const monto = (xml: string, etiqueta: string): string | undefined =>
+    new RegExp(`<cbc:${etiqueta} currencyID="USD">(-?[\\d.]+)<`).exec(xml)?.[1];
+
+  it.each([
+    ["375.00 + 67.50 a 3.750", "3.750", "375.00", "67.50", "442.50", "100.00", "18.00", "118.00"],
+    ["F001-4062: 0.50 + 0.10 a 3.300", "3.300", "0.50", "0.10", "0.60", "0.15", "0.03", "0.18"],
+  ])("montos en soles (%s): el XML sale en dólares", (_n, tipoCambio, base, igv, total, baseUsd, igvUsd, totalUsd) => {
+    const xml = generarUblSintetico(COMP, soles({ tipoCambio, baseGravada: base, igv, total }));
+    expect(xml).toContain("<cbc:DocumentCurrencyCode>USD</cbc:DocumentCurrencyCode>");
+    expect(xml).toContain(`<cbc:CalculationRate>${tipoCambio}</cbc:CalculationRate>`);
+    expect(monto(xml, "PayableAmount")).toBe(totalUsd);
+    expect(monto(xml, "LineExtensionAmount")).toBe(baseUsd);
+    expect(monto(xml, "TaxAmount")).toBe(igvUsd);
+  });
+
+  it("también se dividen ISC, ICBPER, no gravado y otros cargos, y el total sigue cuadrando", () => {
+    const xml = generarUblSintetico(
+      COMP,
+      soles({ tipoCambio: "4.000", baseGravada: "400.00", igv: "72.00", noGravado: "40.00", isc: "20.00", icbper: "2.00", otros: "8.00", total: "542.00" }),
+    );
+    expect(monto(xml, "ChargeTotalAmount")).toBe("2.00");
+    expect(monto(xml, "PayableAmount")).toBe("135.50");
+  });
+
+  it("montosEn «USD» o ausente: los montos pasan tal cual", () => {
+    const base = { tipoCambio: "3.750", baseGravada: "100.00", igv: "18.00", total: "118.00" };
+    for (const montosEn of ["USD", undefined] as const) {
+      const xml = generarUblSintetico(COMP, { ...REF, moneda: "USD", ...base, ...(montosEn === undefined ? {} : { montosEn }) });
+      expect(monto(xml, "PayableAmount")).toBe("118.00");
+    }
+  });
+
+  it("una nota de crédito en soles: los montos negativos se dividen y conservan el signo; el TC puede ir sin decimales", () => {
+    const xml = generarUblSintetico(
+      COMP,
+      soles({ tipoCambio: "4", baseGravada: "-400.00", igv: "-72.02", total: "-472.02" }),
+    );
+    // -72.02 / 4 = -18.005: el medio céntimo se aleja del cero.
+    expect(monto(xml, "TaxAmount")).toBe("-18.01");
+    expect(monto(xml, "PayableAmount")).toBe("-118.01");
+  });
+
+  it("montos en soles sin tipo de cambio, o con tipo de cambio cero, lanza error", () => {
+    expect(() => generarUblSintetico(COMP, soles({}))).toThrow("tipoCambio");
+    expect(() => generarUblSintetico(COMP, soles({ tipoCambio: "0.000" }))).toThrow("tipoCambio");
+  });
+
+  it("un montosEn fuera de PEN/USD lanza error", () => {
+    expect(() => generarUblSintetico(COMP, { ...REF, montosEn: "EUR" as never })).toThrow("montosEn");
+  });
 });

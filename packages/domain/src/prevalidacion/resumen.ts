@@ -40,11 +40,11 @@ function mismoOrigen(a: OrigenUsdCopia | null, b: OrigenUsdCopia | null): boolea
   return mismosMontos(a.montos, b.montos) && mismoTc(a.tipoCambio, b.tipoCambio);
 }
 
-/** Datos literales de la línea del TXT: comprobante, documento, razón social y fecha. */
+/** Datos literales de la línea del TXT: comprobante, documento, razón social, fecha y moneda del documento. */
 function literales(f: FilaCopia): readonly string[] {
   const { comprobante: c, proveedor: p } = f;
   // Razón social ausente y "" dan la misma línea (H-012-4, H-012-27).
-  return [c.tipo, c.serie, c.numero, p.tipo, p.numero, p.razonSocial ?? "", f.fechaEmision];
+  return [c.tipo, c.serie, c.numero, p.tipo, p.numero, p.razonSocial ?? "", f.fechaEmision, f.moneda];
 }
 
 /** Cambia algún dato que va a la línea del TXT (Ratificación 13). El `xml` no cuenta. */

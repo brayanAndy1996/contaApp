@@ -11,6 +11,7 @@ import type {
 } from "@contapp/db";
 import {
   MontosComprobante,
+  monedaDeMontos,
   planificarHistorial,
   type CodigoReglaMotor,
 } from "@contapp/domain";
@@ -59,7 +60,12 @@ export function planificarHistorialDescarga(
       comprobante: { tipo: n.tipoDoc, serie: n.serie, numero: n.numero },
       fechaEmision: n.fecha,
       fechaModificado: n.datosOficiales?.modificado?.fecha,
-      montos: MontosComprobante.desde(n.moneda, n.montos),
+      // 072 (R-1): las filas de la descarga son del SIRE y aún sin versión guardada (sin marca).
+      montos: MontosComprobante.desde(
+        monedaDeMontos({ origen: "sire", moneda: n.moneda, tipoCambio: n.tipoCambio, monedaMontos: null }),
+        n.montos,
+      ),
+      documento: { moneda: n.moneda, tipoCambio: n.tipoCambio },
     })),
     reglas.map((r) => ({
       id: r.reglaId,

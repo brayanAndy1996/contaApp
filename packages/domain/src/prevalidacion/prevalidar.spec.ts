@@ -183,7 +183,7 @@ describe("errores frente a excepciones (D3, plan)", () => {
   });
 
   it("origenUsd en una fila USD, o con una moneda que no corresponde", () => {
-    const usd = filaReemplazo(undefined, { moneda: "USD", tipoCambio: "3.300" });
+    const usd = filaReemplazo(undefined, { moneda: "USD", montosEn: "USD", tipoCambio: "3.300" });
     lanza([{ ...usd, origenUsd: { montos: usd.montos, tipoCambio: "3.300" } }]);
     // origenUsd debe traer montos en USD
     lanza([{ ...base(), origenUsd: { montos: base().montos, tipoCambio: "3.300" } }]);

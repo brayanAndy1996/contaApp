@@ -107,7 +107,7 @@ describe("canonHuella · compras: cambia con cualquier campo del TXT o del resum
   it("la moneda y el tipo de cambio de una USD", () => {
     const cambiaTc = vigenteCon((f) => ({ ...f, tipoCambio: "3.301" }), "F001-4062");
     expect(canon(cambiaTc)).not.toBe(base());
-    const aPen = vigenteCon((f) => ({ ...f, montos: montosDe("PEN", { biDg: "0.15", igvDg: "0.03" }), tipoCambio: null }), "F001-4062");
+    const aPen = vigenteCon((f) => ({ ...f, montos: montosDe("PEN", { biDg: "0.50", igvDg: "0.10" }), moneda: "PEN" as const, tipoCambio: null }), "F001-4062");
     expect(canon(aPen)).not.toBe(base());
   });
 

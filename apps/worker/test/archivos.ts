@@ -236,7 +236,7 @@ const COLUMNAS_DATOS_COMPRA = `v.car, v.fecha_vencimiento::text as fecha_vencimi
 
 const SELECT_COMPRA = `select c.id, c.origen, c.tipo_doc, c.serie, c.numero, c.doc_tipo, c.doc_numero, c.razon_social,
             c.fecha::text as fecha, c.moneda, c.tipo_cambio::text as tipo_cambio, v.n::int as version, v.excluida,
-            ${COLUMNAS_MONTO_COMPRA}, ${COLUMNAS_DATOS_COMPRA}`;
+            v.moneda_montos, ${COLUMNAS_MONTO_COMPRA}, ${COLUMNAS_DATOS_COMPRA}`;
 const SQL_COMPRAS: Record<"original" | "vigente", string> = {
   original: `${SELECT_COMPRA}
        from compra c join compra_version v on v.compra_id = c.id and v.n = 1
@@ -296,6 +296,7 @@ export async function comprasPlanas(
     tipoCambio: f.tipo_cambio as string | null,
     version: f.version as number,
     excluida: f.excluida as boolean,
+    monedaMontos: f.moneda_montos as "PEN" | null,
     montos: {
       biDg: f.bi_dg as string,
       igvDg: f.igv_dg as string,

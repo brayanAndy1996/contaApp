@@ -34,7 +34,7 @@ function porDestino(fila: FilaInterna, ctx: ContextoInterno): Hallazgo[] {
   for (const d of destinosActivos(fila)) {
     if (d.igv.esCero()) {
       hallazgos.push(evaluarIscIgvCero(fila, d));
-    } else if (!igvAceptable(d.bi, d.igv, fila.tasas)) {
+    } else if (!igvAceptable(d.bi, d.igv, fila.tasas, fila.tolerancia)) {
       hallazgos.push(evaluarMix(fila, d));
     } else if (marcado) {
       hallazgos.push(evaluarIscMarcado(fila, d));

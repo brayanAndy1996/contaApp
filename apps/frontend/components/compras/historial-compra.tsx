@@ -99,6 +99,17 @@ export function HistorialCompra({
             <p className="font-mono">{detalle.vigente.proveedor.numero}</p>
             <p>{detalle.vigente.proveedor.razonSocial ?? ""}</p>
             {detalle.vigente.motivo && <p>{detalle.vigente.motivo}</p>}
+            {detalle.vigente.moneda === "USD" && (
+              <>
+                {detalle.vigente.tipoCambio !== null && (
+                  <p>{M.montosSoles.historialDolares(detalle.vigente.tipoCambio)}</p>
+                )}
+                <p className="font-semibold">{M.montosSoles.estado[detalle.vigente.estadoMontos]}</p>
+                {detalle.versiones.some((v) => v.accion === "convertir_soles") && (
+                  <p>{M.montosSoles.historialAntes}</p>
+                )}
+              </>
+            )}
           </section>
 
           <Table aria-label={`${M.valorOriginal} / ${M.valorVigente}`}>

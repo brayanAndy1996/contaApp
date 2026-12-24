@@ -141,6 +141,9 @@ export const compraVersion = pgTable(
     modSerie: varchar("mod_serie", { length: 20 }),
     modNumero: varchar("mod_numero", { length: 20 }),
     modDam: char("mod_dam", { length: 3 }),
+    // Spec 072 (0113_moneda_montos): moneda en que están los montos. NULL en una fila del SIRE = soles; en una agregada USD = por
+    // confirmar. Sin valor por defecto a propósito: quien no la escriba queda «por confirmar», nunca mal marcado.
+    monedaMontos: text("moneda_montos"),
   },
   (t) => [
     unique("compra_version_compra_n_unique").on(t.tenantId, t.compraId, t.n),
@@ -168,6 +171,8 @@ export const compraVersion = pgTable(
     check("compra_version_n_positivo", sql`${t.n} >= 1`),
     check("compra_version_car_formato", sql`${t.car} IS NULL OR ${t.car} ~ '^[0-9A-Z]{1,27}$'`),
     check("compra_version_dam_anio_valido", sql`${t.damAnio} IS NULL OR ${t.damAnio} > 1981`),
+    // En la BD es NOT VALID (0113): rige para toda fila nueva sin recorrer las existentes, que quedan en NULL.
+    check("compra_version_moneda_montos_valida", sql`${t.monedaMontos} IS NULL OR ${t.monedaMontos} = 'PEN'`),
   ],
 );
 

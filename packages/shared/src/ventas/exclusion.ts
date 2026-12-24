@@ -17,6 +17,10 @@ export type ExclusionVenta = z.infer<typeof exclusionVigenteSchema>;
 /** Lo que lleva `VentaDto.exclusion`: la exclusión vigente o null. */
 export const exclusionVentaSchema = exclusionVigenteSchema.nullable();
 
+/** Spec 072: `usd_sin_comprobar` avisa que hay ventas en dólares cuyos montos no se sabe si ya vienen en soles. */
+export const AVISOS_RESUMEN_VENTAS = ["usd_sin_tipo_cambio", "usd_sin_comprobar"] as const;
+export type AvisoResumenVentas = (typeof AVISOS_RESUMEN_VENTAS)[number];
+
 const montosResumenSchema = z.object({
   baseGravada: montoDecimalSchema,
   igv: montoDecimalSchema,
@@ -37,7 +41,7 @@ export const resumenVentasSchema = z.object({
   porTipo: z.array(montosResumenSchema.extend({ tipo: z.string(), cantidad })),
   total: montosResumenSchema.extend({ cantidad }),
   sinConvertir: z.array(z.object({ clave: z.string(), moneda: z.string() })),
-  avisos: z.array(z.literal("usd_sin_tipo_cambio")),
+  avisos: z.array(z.enum(AVISOS_RESUMEN_VENTAS)),
   ...estadoPeriodoRespuestaSchema.shape,
   excluidas: cantidad,
 });

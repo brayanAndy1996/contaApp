@@ -156,7 +156,7 @@ Cuando una factura no está en la propuesta del SIRE pero tienes su XML:
 2. En el formulario, pulsa «Subir XML» (arriba a la derecha) y elige el archivo. Verás «Leyendo el XML…».
 3. El formulario cambia a «Agregar desde XML» y muestra los «Datos leídos del XML» (tipo, comprobante, fecha, moneda, proveedor), los montos y los ítems. Esos datos no se editan: salen del XML.
 4. En «Destino de la base imponible y el IGV» elige DG, DGNG o DNG.
-5. Si el XML está en **USD**, aparece además «Tipo de cambio» con la ayuda «El XML está en USD: indica el tipo de cambio de la compra.». Escríbelo con hasta 3 decimales (por ejemplo `3.752`). En PEN no se pide.
+5. Si el XML está en **USD**, aparece además «Tipo de cambio» con la ayuda «El XML está en USD: indica el tipo de cambio de la compra.». Escríbelo con hasta 3 decimales (por ejemplo `3.752`). En PEN no se pide. Con ese tipo de cambio aparece el panel «Se guardará en soles»: cada monto (base, IGV, etc.) se convierte con él y el total es la suma de los montos convertidos. Revísalo antes del paso 6.
 6. Pulsa «Agregar compra».
 
 **Resultado esperado:** «Compra agregada desde el XML.» La compra aparece en la grilla con la marca «Agregada» y su XML ya guardado (lo ves en su lupa como «XML subido por …»).
@@ -195,7 +195,9 @@ Si te equivocaste de archivo, «Quitar el XML» te devuelve al formulario manual
 | «IGV» | La suma de los tres IGV contra el IGV del XML. |
 | «No gravado», «ISC», «ICBPER», «Otros tributos», «Total» | Columna contra columna. |
 
-Cada fila dice «Coincide», «Difiere» (resaltada, con la regla y su explicación si una regla la cubre) o «Sin XML». Sin XML verás «Sin XML: no hay con qué comparar el SIRE.». Los montos se comparan en la moneda del comprobante, sin convertir.
+Cada fila dice «Coincide», «Difiere» (resaltada, con la regla y su explicación si una regla la cubre) o «Sin XML». Sin XML verás «Sin XML: no hay con qué comparar el SIRE.». Los montos se comparan en la moneda en que están guardados, sin convertir.
+
+**Compra en dólares con XML en dólares.** El SIRE trae los montos de una compra en dólares **en soles** y el XML **en dólares**, así que la lupa no los compara: cada fila dice «No se compara», las cabeceras dicen «SIRE (S/)» y «XML (US$)», y aparece la nota «No se compara: XML en dólares, compra en soles. El XML y sus ítems se muestran en dólares.». No aparece «Difiere», y las reglas no usan esos montos del XML (R-GP sí lee la glosa). Por ahora la lupa no convierte el XML para compararlo.
 
 ### Ítems del XML
 
@@ -259,7 +261,7 @@ Usa el cliente `20700000002`, periodo `202610`, con la propuesta de compras ya d
 7. **Probar un XML ajeno.** En la lupa de F001-3064, el XML es simulado, así que aparece «Subir XML». Sube `20700000011-01-F001-1040.xml`. Debe salir «El XML no corresponde a este comprobante: no coincide …» con el RUC del emisor y el número. No cambia nada.
 8. **Probar un XML no disponible.** Agrega a mano una compra cuyo número termine en **8** (por ejemplo F001-108, proveedor `20700000045`; cómo agregar está en el [módulo 08](08-compras.md)). Ábrela en la lupa: si dice «aún no se solicitó», pulsa «Obtener XML». Al terminar verás «XML no disponible» con «SUNAT no entregó el XML de este comprobante.», más «Reintentar» y «Subir XML». Con un número que termine en **9** verás la causa de credencial, y con **7** la falla pasajera. Son los «centinelas» de la simulación.
 9. **Agregar desde XML (duplicado).** Pulsa «Agregar compra» → «Subir XML» → elige `20700000061-01-F001-4062.xml`. Como F001-4062 ya está en la propuesta, verás «Este comprobante ya está en la propuesta.» con «Ubicar la compra existente».
-10. **Agregar desde XML (nuevo, en USD).** Haz una copia de `20700000061-01-F001-4062.xml` en otra carpeta y, con un editor de texto, cambia `<cbc:ID>F001-4062</cbc:ID>` por `<cbc:ID>F001-4063</cbc:ID>`. Súbela en «Agregar compra». Debe pedirte el tipo de cambio: escribe `3.300`, elige DG y pulsa «Agregar compra». Verás «Compra agregada desde el XML.» y la nueva fila con base 0.15, IGV 0.03 y total 0.18 en USD.
+10. **Agregar desde XML (nuevo, en USD).** Haz una copia de `20700000061-01-F001-4062.xml` en otra carpeta y, con un editor de texto, cambia `<cbc:ID>F001-4062</cbc:ID>` por `<cbc:ID>F001-4063</cbc:ID>`. Súbela en «Agregar compra». Debe pedirte el tipo de cambio: escribe `3.300`, elige DG y revisa «Se guardará en soles»: el XML trae base 0.15, IGV 0.03 y total 0.18 en dólares, y los soles son base 0.50, IGV 0.10 y total 0.60 (cada monto se convierte y el total es la suma). Pulsa «Agregar compra»: verás «Compra agregada desde el XML.» y la nueva fila con «TC 3.300» y «en soles».
 11. **La lupa de una venta.** Ve a «Ventas» del mismo cliente, periodo `202610`, con la propuesta descargada, y abre la lupa de la B001-290. Debe decir «Comprobante de venta B001-290», «Consumidor final» y «Sin XML» con «Subir XML», pero **sin** «Obtener XML». Sube `fixtures/xml/20700000045-01-F001-2056.xml`: sale «El XML no corresponde a este comprobante: no coincide el RUC del emisor, el tipo de comprobante, la serie y el número.». El recorrido completo, con un XML de prueba que sí corresponde a la B001-290, está en el [módulo 07](07-ventas.md).
 
 ## Problemas frecuentes
@@ -290,7 +292,7 @@ Usa el cliente `20700000002`, periodo `202610`, con la propuesta de compras ya d
 1. Sí: con XML simulado, «Subir XML» aparece y tu XML lo reemplaza (el anterior se conserva en el sistema, pero queda vigente el tuyo). Con «XML subido por …» no: un XML subido o real no se reemplaza y el servidor responde «Este comprobante ya tiene un XML guardado.».
 2. Subir el XML, sí: no cambia montos y se permite en cualquier estado del periodo (solo lo impide un cliente archivado). Aceptar la sugerencia, no: con el periodo `generado` hay que reabrirlo primero.
 3. La variable `XML_SIMULADO_EN_REGLAS`: si está en 0 o no está, el XML simulado se ve pero no entra en las reglas. En pruebas se pone en 1; también puedes subir el XML a mano, que siempre cuenta.
-4. «Agregar compra» → «Subir XML» → revisar los datos leídos → elegir el destino → escribir el tipo de cambio (hasta 3 decimales) → «Agregar compra». El dato extra es el tipo de cambio, porque el XML no lo trae.
+4. «Agregar compra» → «Subir XML» → revisar los datos leídos → elegir el destino → escribir el tipo de cambio (hasta 3 decimales) → revisar «Se guardará en soles» → «Agregar compra». El dato extra es el tipo de cambio, porque el XML no lo trae; y los soles que se guardan los calcula el servidor antes de guardar.
 5. Subiste el XML de otro comprobante (misma serie y proveedor, pero otro número). Busca el XML correcto: ContApp solo lo acepta si coinciden RUC del emisor, tipo, serie, número y receptor.
 6. No hace falta: pulsa «Subir XML». Queda vigente y, cuando el trabajo termine, no lo reemplaza.
 7. No. En ventas ContApp no pide los XML ni evalúa reglas: solo muestra la cabecera, el XML que subas y la comparación columna por columna con el SIRE.

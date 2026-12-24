@@ -23,6 +23,7 @@ describe("crearEvaluarCompras · detalle ilegible", () => {
     numero: "2056",
     fecha: "2026-10-05",
     moneda: "PEN",
+    tipoCambio: null, origen: "sire", monedaMontos: null,
     clasificada: false,
     montos: { ...CERO, biDg: "21.48", igvDg: "1.61", total: "23.09" },
   };

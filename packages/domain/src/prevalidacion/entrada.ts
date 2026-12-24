@@ -6,7 +6,7 @@ import type { MontosComprobante } from "../comprobante/index";
 import type { Money, Moneda } from "../dinero/index";
 import type { CabeceraTxt, Libro } from "../formatos/tipos";
 import { esFechaIso } from "../gastos/feriados";
-import { esMoneyReal, esMontosReal } from "../reglas/entrada";
+import { esMoneda, esMoneyReal, esMontosReal } from "../reglas/entrada";
 import type { ResumenXml } from "../reglas/index";
 import { COLUMNAS_VENTA } from "../ventas/columnas";
 import type { ColumnaVenta } from "../ventas/columnas";
@@ -56,6 +56,8 @@ export interface FilaCopia {
   readonly comprobante: ComprobanteCopia;
   readonly proveedor: ProveedorCopia;
   readonly fechaEmision: string;
+  /** La del documento (072); la de los montos es `montos.moneda`. */
+  readonly moneda: Moneda;
   readonly montos: MontosComprobante;
   readonly tipoCambio: string | null;
   readonly origenUsd: OrigenUsdCopia | null;
@@ -85,9 +87,9 @@ export function esVentaCopia(f: FilaTxt): f is FilaVentaCopia {
   return "contraparte" in f;
 }
 
-/** Moneda de la fila (en compras, la de sus montos). */
+/** Moneda del documento, la que va al TXT (072: en compras los montos pueden estar en soles; en ventas es la de sus montos). */
 export function monedaDe(f: FilaTxt): Moneda {
-  return esVentaCopia(f) ? f.moneda : f.montos.moneda;
+  return f.moneda;
 }
 
 // ---------------------------------------------------------------- gramáticas
@@ -108,8 +110,9 @@ const CLAVES_FILA = [
   "origenUsd",
   "xml",
   "datosOficiales",
+  "moneda",
 ];
-const REQUERIDAS_FILA = ["id", "estado", "comprobante", "proveedor", "fechaEmision", "montos", "tipoCambio", "origenUsd"];
+const REQUERIDAS_FILA = ["id", "estado", "comprobante", "proveedor", "fechaEmision", "moneda", "montos", "tipoCambio", "origenUsd"];
 const CLAVES_COMPROBANTE = ["tipo", "serie", "numero"];
 const CLAVES_PROVEEDOR = ["tipo", "numero", "razonSocial"];
 const REQUERIDAS_PROVEEDOR = ["tipo", "numero"];
@@ -315,7 +318,8 @@ function leerFila(o: unknown): FilaCopia {
   const proveedor = leerProveedor(v.get("proveedor"));
   const fechaEmision = texto(v.get("fechaEmision"));
   const montos = v.get("montos");
-  if (!esMontosReal(montos)) invalida();
+  const moneda = v.get("moneda");
+  if (!esMontosReal(montos) || !esMoneda(moneda)) return invalida();
   const tipoCambio = leerTipoCambio(v.get("tipoCambio"));
   const origenUsd = leerOrigenUsd(v.get("origenUsd"), montos.moneda);
   const xml = v.get("xml");
@@ -326,6 +330,7 @@ function leerFila(o: unknown): FilaCopia {
     comprobante,
     proveedor,
     fechaEmision,
+    moneda,
     montos,
     tipoCambio,
     origenUsd,

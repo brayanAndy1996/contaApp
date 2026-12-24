@@ -108,7 +108,7 @@ Ejemplos en soles (todos salen de pruebas reales de `packages/domain/src/dinero/
 | 10.004 | 10.004 | 10.00 |
 | IGV de S/ 8.94 al 18 % | 1.6092 | 1.61 |
 
-Y para el IGV hay un ayudante con tolerancia de ±0.01 (`dinero/igv.ts`): `igvEsperado(base, TASA_IGV_18)` y `igvCuadra(base, igv, tasa)`.
+Y para el IGV hay un ayudante con tolerancia de ±0.01 (`dinero/igv.ts`): `igvEsperado(base, TASA_IGV_18)` y `igvCuadra(base, igv, tasa)`. Un comprobante en dólares con los montos ya en soles tiene otra tolerancia: `toleranciaIgv` (`dinero/tasas-igv.ts`, 072 R-5) da `0.015 × TC + 0.01`, redondeado hacia arriba (±0.07 con TC 3.750). La razón: SUNAT convierte y redondea la base y el IGV por separado.
 
 ## 5. El comprobante: columnas y cuadre
 

@@ -7,6 +7,7 @@ import {
   type DeshacerRespuesta,
   type EstadoPeriodoRespuesta,
   type InformeMasiva,
+  type VistaSolesRespuesta,
 } from "@contapp/shared";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { Sesion } from "../auth/guards/decoradores.js";
@@ -30,7 +31,7 @@ export function accesoDe(req: PeticionAcceso): readonly [Alcance, ReadonlySet<st
  * no asignado e inexistente dan el mismo 404). El periodo y el cuerpo llegan crudos a los servicios, que los validan con los
  * esquemas de `@contapp/shared` (400 `solicitud_invalida`); el estado del periodo se comprueba antes que la versión base.
  *
- * Orden de rutas: las estáticas (`masivas/*`, `deshacer`, `rehacer`, `estado/*`) van antes de `:compraId/...`; si no,
+ * Orden de rutas: las estáticas (`masivas/*`, `vista-soles`, `deshacer`, `rehacer`, `estado/*`) van antes de `:compraId/...`; si no,
  * `masivas/clasificar` se leería como la compra «masivas».
  */
 @Controller("clientes/:clienteId/periodos/:periodo/compras")
@@ -92,6 +93,34 @@ export class ComprasAccionesController {
     @Body() cuerpo: unknown,
   ): Promise<InformeMasiva> {
     return this.masivas.restaurar(sesion, ...accesoDe(req), clienteId, periodo, cuerpo);
+  }
+
+  /** 072: «Convertir a soles» o «Ya están en soles». */
+  @Permiso("sire.clasificar")
+  @Post("masivas/moneda-montos")
+  @HttpCode(200)
+  masivaMonedaMontos(
+    @Sesion() sesion: SesionResuelta,
+    @Req() req: PeticionAcceso,
+    @Param("clienteId") clienteId: string,
+    @Param("periodo") periodo: string,
+    @Body() cuerpo: unknown,
+  ): Promise<InformeMasiva> {
+    return this.masivas.monedaMontos(sesion, ...accesoDe(req), clienteId, periodo, cuerpo);
+  }
+
+  /** 072 (P-3): los soles de un alta en dólares, sin escribir nada. */
+  @Permiso("sire.clasificar")
+  @Post("vista-soles")
+  @HttpCode(200)
+  vistaSoles(
+    @Sesion() sesion: SesionResuelta,
+    @Req() req: PeticionAcceso,
+    @Param("clienteId") clienteId: string,
+    @Param("periodo") periodo: string,
+    @Body() cuerpo: unknown,
+  ): Promise<VistaSolesRespuesta> {
+    return this.acciones.vistaSoles(sesion, accesoDe(req)[0], clienteId, periodo, cuerpo);
   }
 
   @Permiso("sire.clasificar")

@@ -1,6 +1,6 @@
 # Spec 053 · Tasas de IGV con vigencia
 
-Estado: verificada (2026-12-23)
+Estado: hecha (2026-12-23, PR #34)
 Nivel de riesgo: **A** — (1) sí: hoy sugiere partir la base de una factura correcta y bloquea su archivo; (3) sí: aceptar esa sugerencia deja montos mal sin que se note; (4) sí: fecha de emisión, notas, dos libros y cuatro puntos de cálculo.
 Cubre: RF-170 (nuevo, `docs/02-requerimientos.md` M17); corrige RF-082 y RF-088 · Origen: contador, §2.4 y §2.5 de `docs/requerimientos/2026-12-contador.md`
 

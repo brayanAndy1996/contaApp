@@ -30,7 +30,7 @@ Las migraciones son `packages/db/migrations/0032_compra.sql`, `0033_compra_halla
 | Tabla | Qué guarda | Analogía contable |
 |---|---|---|
 | `compra` | La **identidad** del comprobante: clave, tipo, serie, número, proveedor, fecha, moneda, tipo de cambio, `origen` (`sire` o `agregada`) y el puntero `version_vigente` | La ficha del comprobante en el archivador |
-| `compra_version` | Cada versión: `n`, las 10 columnas de monto y el total, `excluida`, `motivo`, `clasificada`, `accion`, usuario y fecha | Los asientos: el original y sus ajustes |
+| `compra_version` | Cada versión: `n`, las 10 columnas de monto y el total, `moneda_montos` (072: en qué moneda están los montos), `excluida`, `motivo`, `clasificada`, `accion`, usuario y fecha | Los asientos: el original y sus ajustes |
 | `compra_operacion` | Cada acción del usuario (una fila o una masiva): periodo, usuario, tipo, estado `vigente`/`deshecha`/`caducada` | El «lote» de asientos de una misma corrección |
 | `compra_hallazgo` | Lo que el motor de reglas de 011 encontró en una versión (regla, sugerencia, lecturas) | Las observaciones del auditor |
 | `compra_periodo` | El estado del periodo por cliente: `abierto`, `revisado` o `generado`, quién lo marcó y cuándo | El sello de «revisado» y «presentado» |
@@ -187,6 +187,16 @@ En bloque solo entran las sugerencias que **no piden confirmación ni dato** (DU
 - **Agregar** (D-7) crea una `compra` con `origen = agregada` y versión 1. Si la clave ya existe, `409 duplicado` con el id de la existente.
 - **Descartar** vale solo para una agregada: la quita (no cuenta como excluida) y libera su clave. Una fila del SIRE nunca se descarta: se excluye. Por eso «excluir» una agregada equivale a descartarla (DU-16).
 
+### Montos en dólares (072)
+
+El documento y los montos se separan: `moneda` y el tipo de cambio describen el comprobante, y los montos guardados están **siempre en soles** (R-1). Lo que cambia es cómo llegan a esa forma:
+
+- **Altas en dólares** (a mano o desde XML): cada componente se convierte con el TC una sola vez, al entrar, y el total es la suma de los componentes convertidos (R-2, 010 D7). La versión queda con `moneda_montos = 'PEN'`. Antes de guardar, `POST …/compras/vista-soles` calcula esos soles y no escribe nada.
+- **Filas del SIRE**: escriben `PEN`. Ya vienen en soles y no se convierten. Una fila del SIRE anterior al cambio, con `moneda_montos` vacía, se lee como soles (R-3).
+- **Agregadas en dólares de antes del cambio**: `moneda_montos` vacía significa «por confirmar» (R-3). No se convierten solas ni se pisan (RNF-052). La prevalidación las marca `MONTOS_POR_CONFIRMAR`, y el archivo no se genera hasta resolverlas.
+- **Resolverlas**: `POST …/compras/masivas/moneda-montos`, con «Convertir a soles» (`convertir_soles`: multiplica con el TC) o «Ya están en soles» (`confirmar_soles`: no cambia los montos, solo los marca como soles). Son versiones nuevas: `deshacer` las revierte.
+- **Filas del SIRE «por revisar»**: aceptaron una sugerencia con XML real en dólares o cambiaron de total. Salen de la lista al editar sus montos, con «Ya están en soles» o al deshacer el cambio que alteró el total. Ninguna otra acción las saca.
+
 ## 5. Estados del periodo
 
 El periodo de compras de un cliente pasa por tres estados (D-9, DU-4), como un expediente que se revisa y se presenta:
@@ -292,7 +302,7 @@ La prueba que lo reproduce está en `apps/backend/src/modules/compras/compras.ad
 
 ## 8. Resumen y Excel con una foto consistente (H-014-2)
 
-El resumen por casillero (D-8) compara la versión 1 de las filas del SIRE con la vigente (sin excluidas ni descartadas) y da la diferencia, todo con `Money`, no con `SUM` de SQL: la conversión USD y el redondeo son los de 010. El Excel (D-17) escribe las vigentes en una hoja y las excluidas en otra, con los montos como números exactos y todo texto que empiece por `=`, `+`, `-` o `@` neutralizado con una comilla (`neutralizarTexto`, `escritor-xlsx.ts:47`).
+El resumen por casillero (D-8) compara la versión 1 de las filas del SIRE con la vigente (sin excluidas ni descartadas) y da la diferencia, todo con `Money`, no con `SUM` de SQL. Los montos del SIRE ya están en soles y se suman tal cual; solo las agregadas en dólares que siguen «Por confirmar» se convierten para el resumen, con su tipo de cambio y el redondeo por componente de 010. El Excel (D-17) escribe las vigentes en una hoja y las excluidas en otra, con los montos como números exactos y todo texto que empiece por `=`, `+`, `-` o `@` neutralizado con una comilla (`neutralizarTexto`, `escritor-xlsx.ts:47`).
 
 Ambos leen **todo el periodo por lotes**, en varias sentencias. **El hallazgo H-014-2**: en `READ COMMITTED` (el nivel normal, módulo 02) cada sentencia ve los datos confirmados en **su** momento. Si alguien excluía una compra entre la lectura de la hoja de vigentes y la de excluidas, esa compra salía en las dos hojas o en ninguna.
 

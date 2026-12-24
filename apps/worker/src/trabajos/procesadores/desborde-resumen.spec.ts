@@ -46,6 +46,7 @@ function compra(n: number, bi: string, igv: string, total: string, usd = false):
     comprobante: { tipo: "01", serie: "F001", numero: String(n) },
     proveedor: { tipo: "6", numero: "20100070970" },
     fechaEmision: "2026-10-05",
+    moneda: usd ? "USD" : "PEN",
     montos: MontosComprobante.desde("PEN", { biDg: bi, igvDg: igv, total }),
     tipoCambio: null,
     origenUsd: usd ? { montos: MontosComprobante.desde("USD", { biDg: "10.00", igvDg: "1.80", total: "11.80" }), tipoCambio: "3.500" } : null,

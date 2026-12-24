@@ -73,6 +73,8 @@ export const archivoGenerado = pgTable(
     trabajoId: uuid("trabajo_id").notNull(),
     generadoPor: uuid("generado_por").notNull(),
     generadoEn: timestamp("generado_en", { withTimezone: true }).notNull().defaultNow(),
+    // Spec 072 (0113_moneda_montos): el worker escribe `true` en compras; NULL = ventas o generado antes de la 072 (ver `avisosMonedaDeArchivos`).
+    montosEnSoles: boolean("montos_en_soles"),
   },
   (t) => [
     unique("archivo_generado_version_unique").on(t.tenantId, t.clienteId, t.periodo, t.libro, t.version),

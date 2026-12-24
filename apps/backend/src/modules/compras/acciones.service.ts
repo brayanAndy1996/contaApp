@@ -5,6 +5,7 @@ import {
   confirmarCorreccion,
   descartar,
   leerDetalleCompra,
+  leerEstadosMontos,
   leerHallazgosVigentes,
   type Alcance,
   type ContappDb,
@@ -13,7 +14,16 @@ import {
   type TransformarCompra,
   type Tx,
 } from "@contapp/db";
-import { aplicarEdicion, claveComprobante, MontosComprobante, type CambiosMontos } from "@contapp/domain";
+import {
+  altaEnSoles,
+  aplicarEdicion,
+  claveComprobante,
+  COLUMNAS_COMPRA,
+  Money,
+  MontosComprobante,
+  type CambiosMontos,
+  type DocumentoMoneda,
+} from "@contapp/domain";
 import {
   aceptarSugerenciaSchema,
   agregarCompraSchema,
@@ -23,21 +33,25 @@ import {
   editarCompraSchema,
   excluirCompraSchema,
   restaurarCompraSchema,
+  vistaSolesSchema,
   type AccionCompraRespuesta,
   type CalcularRespuesta,
   type AgregarCompra,
   type CuadreCompra,
   type DatosOficialesCompraEdicion,
   type EditarCompra,
+  type VistaSolesRespuesta,
 } from "@contapp/shared";
 import { AccesoError } from "../acceso/errores.js";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
 import { contextoDe } from "../clientes/contexto.js";
-import { idDe, periodoDe } from "./apoyo.js";
+import { exigirCliente, idDe, periodoDe } from "./apoyo.js";
 import { fechasDe } from "./evaluable.js";
 import { aErrorHttp, aSolicitudInvalida, entornoDeReglas, exigir, exigirEscritura, type EntornoReglas } from "./escritura.js";
 import {
+  conMarca,
+  estadosUnaVez,
   montosACadenas,
   montosDeDominio,
   transformarClasificar,
@@ -46,16 +60,16 @@ import {
   transformarRestaurar,
   transformarSugerencia,
 } from "./transformar.js";
-import { aFilaVista } from "./vistas.js";
+import { aFilaDetalle } from "./vistas.js";
 
 type AccionDeFila = "clasificar" | "editar" | "sugerencia" | "excluir" | "restaurar";
 
 /** El cuadre por celda de una fila, con la misma función pura que editar y calcular (D-5, D-16). */
 function cuadreDe(
-  c: Pick<DetalleCompraLeido["compra"], "moneda" | "montos" | "tipoDoc" | "fecha" | "datosOficiales">,
+  c: DetalleCompraLeido["compra"],
   cambios: CambiosMontos = {},
 ): CuadreCompra {
-  const { cuadre } = aplicarEdicion(montosDeDominio(c), cambios, fechasDe(c));
+  const { cuadre } = aplicarEdicion(montosDeDominio(c), cambios, fechasDe(c), c);
   return { cuadra: cuadre.cuadra, celdas: cuadre.celdas.map((x) => ({ ...x })) };
 }
 
@@ -206,7 +220,7 @@ export class AccionesComprasService {
       await exigirEscritura(tx, alcance, permisos, clienteId, periodo, { crear: false, archivado: false });
       const previo = exigir(await leerDetalleCompra(tx, clienteId, periodo, compraId));
       try {
-        const r = aplicarEdicion(montosDeDominio(previo.compra), v.data.cambios as CambiosMontos, fechasDe(previo.compra));
+        const r = aplicarEdicion(montosDeDominio(previo.compra), v.data.cambios as CambiosMontos, fechasDe(previo.compra), previo.compra);
         return {
           total: r.total.toString(),
           cuadre: { cuadra: r.cuadre.cuadra, celdas: r.cuadre.celdas.map((x) => ({ ...x })) },
@@ -215,6 +229,21 @@ export class AccionesComprasService {
         throw aSolicitudInvalida(e);
       }
     });
+  }
+
+  /** 072 (P-3): lo que guardaría el alta en dólares, antes de guardar. Solo calcula: no escribe ni mira el estado del periodo. */
+  async vistaSoles(
+    sesion: SesionResuelta,
+    alcance: Alcance,
+    clienteId: string,
+    periodoCrudo: string,
+    cuerpo: unknown,
+  ): Promise<VistaSolesRespuesta> {
+    periodoDe(periodoCrudo);
+    const v = vistaSolesSchema.safeParse(cuerpo);
+    if (!v.success) throw new AccesoError("solicitud_invalida");
+    await this.db.withTenant(contextoDe(sesion), (tx) => exigirCliente(tx, clienteId, alcance, false));
+    return { montos: montosDeAlta(v.data, v.data.montos as CambiosMontos) };
   }
 
   /** D-7: alta manual (`origen = agregada`, versión 1). 409 `duplicado` con el id de la existente. */
@@ -264,7 +293,7 @@ export class AccionesComprasService {
       } catch (e) {
         throw aErrorHttp(e);
       }
-      return { fila: aFilaVista(previo.compra, previo.proveedorNuevo, previo.hallazgos, previo.segunHistorial), cuadre: cuadreDe(previo.compra) };
+      return { fila: aFilaDetalle(previo), cuadre: cuadreDe(previo.compra) };
     });
   }
 
@@ -301,7 +330,7 @@ export class AccionesComprasService {
         } catch (e) {
           throw aErrorHttp(e);
         }
-        const fila = aFilaVista(previo.compra, previo.proveedorNuevo, previo.hallazgos, previo.segunHistorial);
+        const fila = aFilaDetalle(previo);
         return { fila: { ...fila, excluida: true, motivo: o.comoDescarte }, cuadre: cuadreDe(previo.compra) };
       }
       // 027: el contexto de gastos se lee solo para el proveedor de la fila (el CIIU y el historial no dependen de las demás).
@@ -314,9 +343,12 @@ export class AccionesComprasService {
           tx,
           { compraId, versionBase: o.versionBase, accion: o.accion, parametros: o.parametros, usuarioId: ctx.userId },
           {
-            transformar: o.armar(entorno, tx, (d) => {
-              datoPedido = d;
-            }),
+            transformar: conMarca(
+              o.armar(entorno, tx, (d) => {
+                datoPedido = d;
+              }),
+              estadosUnaVez(() => leerEstadosMontos(tx, clienteId, periodo, [compraId.toLowerCase()])),
+            ),
             evaluar: entorno.evaluar,
           },
         );
@@ -334,16 +366,23 @@ function editarParametros(cambios: EditarCompra["cambios"]): { cambios: CambiosM
   return { cambios: montos as CambiosMontos, ...(datosOficiales === undefined ? {} : { datosOficiales }) };
 }
 
-/** Las columnas de la compra agregada: el cuerpo ya validado aplicado sobre una fila en cero. Un monto que el dominio no acepta es 400. */
-export function montosDeAgregada(c: AgregarCompra): MontosCompra {
+/**
+ * Las columnas de un alta (a mano, desde XML o en la vista previa) tal como se guardan: el total es su suma y, si el comprobante es en
+ * dólares, se convierten aquí y solo aquí (072, R-2). Un monto o tipo de cambio que el dominio no acepta es 400.
+ */
+function montosDeAlta(documento: DocumentoMoneda, montos: CambiosMontos): MontosCompra {
   try {
-    const vacia = MontosComprobante.desde(c.moneda, { total: "0.00" });
-    const fechas = fechasDe({ tipoDoc: c.tipo, fecha: c.fecha, datosOficiales: c.datosOficiales });
-    return montosACadenas(aplicarEdicion(vacia, c.montos as CambiosMontos, fechas).montos);
+    const { moneda } = documento;
+    const total = Money.suma(COLUMNAS_COMPRA.map((k) => Money.desde(montos[k] ?? "0.00", moneda)), moneda);
+    return montosACadenas(altaEnSoles(MontosComprobante.desde(moneda, { ...montos, total: total.toString() }), documento));
   } catch (e) {
     throw aSolicitudInvalida(e);
   }
 }
+
+/** Los montos con que se guarda la compra agregada: el cuerpo ya validado, en soles. */
+export const montosDeAgregada = (c: AgregarCompra): MontosCompra =>
+  montosDeAlta({ moneda: c.moneda, tipoCambio: c.tipoCambio ?? null }, c.montos as CambiosMontos);
 
 /**
  * Alta de la compra `agregada` en versión 1 dentro de la transacción de quien llama (D-7; también «agregar desde XML», 016).
@@ -397,5 +436,5 @@ export async function altaCompra(
 /** La fila tal como quedó (versión vigente, hallazgos re-evaluados) y su cuadre. */
 export async function respuestaDe(tx: Tx, clienteId: string, periodo: string, compraId: string): Promise<AccionCompraRespuesta> {
   const d = exigir(await leerDetalleCompra(tx, clienteId, periodo, compraId));
-  return { fila: aFilaVista(d.compra, d.proveedorNuevo, d.hallazgos, d.segunHistorial), cuadre: cuadreDe(d.compra) };
+  return { fila: aFilaDetalle(d), cuadre: cuadreDe(d.compra) };
 }

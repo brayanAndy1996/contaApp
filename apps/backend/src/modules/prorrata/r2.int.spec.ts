@@ -197,14 +197,16 @@ describe("H-026-2-6 · ventas USD de M sin tipo de cambio: el IGV estimado lo av
     expect(r.body.igvEstimado.avisos).toEqual(["ventas_usd_sin_tipo_cambio"]);
   });
 
-  it("control: una venta USD CON tipo de cambio se incluye y no hay aviso", async () => {
+  it("control: una venta USD CON tipo de cambio se incluye y solo avisa que no está comprobada (072)", async () => {
     const c = await conVentasM([facturaVenta("F002", 1, "100.00", "18.00", { moneda: "USD", tipoCambio: "3.700", total: "118.00" })]);
     const r = await ver(c);
     expect(r.status, r.text).toBe(200);
     const rv = await v.http(contador, "GET", `${rutaVentasPeriodo(c.id, M)}/resumen`);
     expect(r.body.igvEstimado.igvVentas).toBe(rv.body.total.igv);
     expect(r.body.igvEstimado.igvVentas).not.toBe("1800.00");
-    expect(r.body.igvEstimado.avisos ?? []).toEqual([]);
+    expect(r.body.igvEstimado.avisos).toEqual(["ventas_usd_sin_comprobar"]);
+    expect(rv.body.avisos).toEqual(["usd_sin_comprobar"]);
+    cumpleContrato(r.body);
   });
 
   it("control: sin ventas USD no hay aviso", async () => {

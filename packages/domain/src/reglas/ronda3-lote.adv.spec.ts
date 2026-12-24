@@ -15,6 +15,7 @@ const fila = (id: string, numero: string, m: Record<string, string>): FilaEvalua
   comprobante: { tipo: "01", serie: "F001", numero: "77" },
   fechaEmision: "2026-10-05",
   montos: MontosComprobante.desde("PEN", { ...CERO, ...m }),
+  documento: { moneda: "PEN", tipoCambio: null },
 });
 const FILAS: FilaEvaluable[] = [
   fila("a", "20100070970", { biDg: "100.00", igvDg: "18.00", total: "118.00" }),

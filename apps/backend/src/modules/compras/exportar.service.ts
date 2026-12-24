@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { listarCompras, type Alcance, type ContappDb, type CursorListadoCompras } from "@contapp/db";
 import { Money } from "@contapp/domain";
-import type { FilaCompraVista } from "@contapp/shared";
+import type { EstadoMontosCompra, FilaCompraVista } from "@contapp/shared";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
 import { contextoDe } from "../clientes/contexto.js";
@@ -35,13 +35,22 @@ const COLUMNAS: readonly ColumnaXlsx[] = [
   { titulo: "Tipo doc. proveedor", ancho: 12 },
   { titulo: "N.º doc. proveedor", ancho: 16 },
   { titulo: "Razón social", ancho: 44 },
-  { titulo: "Moneda", ancho: 9 },
+  { titulo: "Moneda del comprobante", ancho: 24 },
   { titulo: "Tipo de cambio", ancho: 14 },
-  ...MONTOS.map(([, titulo]) => ({ titulo, ancho: 16 })),
+  // 072: los montos van en soles aunque el comprobante sea en dólares; la que falta confirmar lo dice en la última columna.
+  ...MONTOS.map(([, titulo]) => ({ titulo: `${titulo} (S/)`, ancho: 20 })),
   { titulo: "Origen", ancho: 10 },
   { titulo: "Versión", ancho: 9 },
   { titulo: "Motivo de exclusión", ancho: 32 },
+  { titulo: "Estado de los montos", ancho: 32 },
 ];
+
+/** Una agregada por confirmar todavía tiene sus montos en dólares: sin este aviso, el «(S/)» del título mentiría en esa fila. */
+const ESTADO_MONTOS: Readonly<Record<EstadoMontosCompra, string>> = {
+  en_soles: "En soles",
+  por_confirmar: "En dólares, por confirmar",
+  por_revisar: "En soles, por revisar",
+};
 
 const texto = (valor: string | null): CeldaXlsx => (valor === null ? null : { tipo: "texto", valor });
 
@@ -60,10 +69,11 @@ function filaExcel(f: FilaCompraVista): CeldaXlsx[] {
     texto(f.proveedor.razonSocial),
     texto(f.moneda),
     texto(f.tipoCambio),
-    ...MONTOS.map(([k]): CeldaXlsx => ({ tipo: "monto", valor: Money.desde(f.montos[k], f.moneda).toString() })),
+    ...MONTOS.map(([k]): CeldaXlsx => ({ tipo: "monto", valor: Money.desde(f.montos[k], "PEN").toString() })),
     texto(f.origen === "agregada" ? "Agregada" : "SIRE"),
     { tipo: "entero", valor: f.version },
     texto(f.motivo),
+    texto(ESTADO_MONTOS[f.estadoMontos]),
   ];
 }
 
@@ -95,7 +105,7 @@ export class ExportarComprasService {
             ...(vista === undefined ? {} : { vista }),
             ...(cursor === undefined ? {} : { cursor }),
           });
-          for (const l of pagina.filas) filas.push(filaExcel(aFilaVista(l.compra, l.proveedorNuevo, [], l.segunHistorial)));
+          for (const l of pagina.filas) filas.push(filaExcel(aFilaVista(l.compra, l.proveedorNuevo, [], l.segunHistorial, l.estadoMontos)));
           if (pagina.siguiente === null) return filas;
           cursor = pagina.siguiente;
         }

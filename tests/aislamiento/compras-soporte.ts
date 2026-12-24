@@ -69,7 +69,11 @@ export function montos(o: Partial<Montos> = {}): Montos {
 /** Factura gravada tipica: BI 1000.00, IGV 180.00, total 1180.00. */
 export const MONTOS_DG = montos({ biDg: "1000.00", igvDg: "180.00" });
 
+/** Spec 072 (R-3): `PEN` = los montos de la versión están en soles; `null` en una agregada USD = por confirmar. */
+export type MarcaMoneda = "PEN" | null;
+
 export interface DatosVersion {
+  monedaMontos?: MarcaMoneda;
   montos: Montos;
   excluida: boolean;
   motivo: string | null;
@@ -96,6 +100,8 @@ export interface CompraLeida extends IdentidadCompra {
   periodo: string;
   origen: "sire" | "agregada";
   propuestaId: string | null;
+  /** Spec 072. */
+  monedaMontos?: MarcaMoneda;
   /** n de la version que traen `montos`, `excluida`, `motivo` y `clasificada`. */
   version: number;
   excluida: boolean;
@@ -157,6 +163,8 @@ export type ParametrosFalsos =
   | { tipo: "bi"; valor: string }
   | { tipo: "excluir"; motivo?: string }
   | { tipo: "restaurar" }
+  | { tipo: "ya_en_soles" }
+  | { tipo: "convertir"; bi: string; igv: string }
   | { tipo: "rechazar"; codigo: string }
   | { tipo: "lanzar" };
 
@@ -172,6 +180,10 @@ export const transformarFalso: Transformar = (actual, p) => {
     excluida: actual.excluida,
     motivo: actual.motivo,
     clasificada: actual.clasificada,
+    // Spec 072: como el backend, toda acción conserva la marca.
+    ...(actual.monedaMontos === undefined
+      ? {}
+      : { monedaMontos: actual.monedaMontos }),
     ...resto,
   });
   switch (par.tipo) {
@@ -186,6 +198,10 @@ export const transformarFalso: Transformar = (actual, p) => {
       return datos({}, { excluida: true, motivo: par.motivo ?? null });
     case "restaurar":
       return datos({}, { excluida: false, motivo: null });
+    case "ya_en_soles":
+      return datos({}, { monedaMontos: "PEN" });
+    case "convertir":
+      return datos({ biDg: par.bi, igvDg: par.igv }, { monedaMontos: "PEN" });
     case "rechazar":
       return { rechazo: par.codigo };
     case "lanzar":
@@ -211,9 +227,12 @@ export interface OpcionesCompra {
   /** Montos de la version 1. */
   montos?: Partial<Montos>;
   usuarioId?: string | null;
+  /** Spec 072: marca de la version 1. Sin indicarla no se nombra la columna (datos anteriores a la 072: NULL). */
+  monedaMontos?: MarcaMoneda;
 }
 
 export interface OpcionesVersion {
+  monedaMontos?: MarcaMoneda;
   montos?: Partial<Montos>;
   excluida?: boolean;
   motivo?: string | null;
@@ -244,9 +263,11 @@ const SQL_COMPRA = `insert into compra (tenant_id, cliente_id, periodo, propuest
     doc_numero, razon_social, fecha, moneda, tipo_cambio, origen, version_vigente)
   values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 1) returning id`;
 
-const SQL_VERSION = `insert into compra_version (tenant_id, compra_id, n, bi_dg, igv_dg, bi_dgng, igv_dgng, bi_dng, igv_dng,
-    no_gravado, isc, icbper, otros_tributos, total, excluida, motivo, clasificada, accion, operacion_id, usuario_id)
-  values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) returning id`;
+// La columna `moneda_montos` (0113) solo se nombra cuando la prueba la pide: así las suites anteriores no dependen de ella.
+const sqlVersion = (conMarca: boolean): string =>
+  `insert into compra_version (tenant_id, compra_id, n, bi_dg, igv_dg, bi_dgng, igv_dgng, bi_dng, igv_dng,
+    no_gravado, isc, icbper, otros_tributos, total, excluida, motivo, clasificada, accion, operacion_id, usuario_id${conMarca ? ", moneda_montos" : ""})
+  values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20${conMarca ? ", $21" : ""}) returning id`;
 
 export class EscenarioCompras extends EscenarioVentas {
   private readonly tenantsCompras = new Set<string>();
@@ -302,10 +323,11 @@ export class EscenarioCompras extends EscenarioVentas {
       ]);
       const id = r.rows[0].id as string;
       await cx.query(
-        SQL_VERSION,
+        sqlVersion(o.monedaMontos !== undefined),
         versionValores(tenantId, id, 1, m, {
           accion: origen === "sire" ? "original" : "agregada",
           usuarioId: o.usuarioId ?? null,
+          monedaMontos: o.monedaMontos,
         }),
       );
       await cx.query("COMMIT");
@@ -352,7 +374,7 @@ export class EscenarioCompras extends EscenarioVentas {
       ? montos({ ...previos, ...o.montos, total: o.montos.total })
       : previos;
     const r = await this.admin.query(
-      SQL_VERSION,
+      sqlVersion(o.monedaMontos !== undefined),
       versionValores(
         tenantId,
         compraId,
@@ -479,6 +501,7 @@ function versionValores(
     o.accion,
     o.operacionId ?? null,
     o.usuarioId ?? null,
+    ...(o.monedaMontos === undefined ? [] : [o.monedaMontos]),
   ];
 }
 

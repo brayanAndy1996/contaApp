@@ -48,6 +48,7 @@ const descuadrada = (moneda: Moneda, columnas: Columnas, total: string, xml: Res
   id: "f1",
   proveedor: { ...PROV },
   comprobante: { ...C },
+  documento: { moneda, tipoCambio: null },
   fechaEmision: "2026-10-05",
   montos: MontosComprobante.desde(moneda, { ...columnas, total }),
   xml,

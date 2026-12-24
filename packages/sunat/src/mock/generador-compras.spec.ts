@@ -33,9 +33,10 @@ describe("fixtures de compras (T7): razón social y redondeo USD", () => {
     }
   });
 
-  it("la fila USD F001-4062 (redondeo) da BI 0.15, IGV 0.03, total 0.18 y TC 3.300", async () => {
+  it("la fila USD F001-4062 (redondeo) da en soles BI 0.50, IGV 0.10, total 0.60 y TC 3.300", async () => {
     const fila = (await comprasDelMock(CONTRIBUYENTE, "202610")).find((f) => f.numero === "4062");
-    expect(fila).toMatchObject({ moneda: "USD", tipoCambio: "3.300", biDg: "0.15", igvDg: "0.03", total: "0.18" });
+    // 072 (R-1, CA-9): el SIRE trae la fila en soles; el XML sigue en 0.15 + 0.03 dólares.
+    expect(fila).toMatchObject({ moneda: "USD", tipoCambio: "3.300", biDg: "0.50", igvDg: "0.10", total: "0.60" });
   });
 
   it("el conjunto genérico de compras trae la razón social de su proveedor", async () => {
@@ -80,12 +81,26 @@ describe("generarFilasComprasVolumen (CA-15)", () => {
     for (const f of filas) expect(permitidos.has(f.rucContraparte), f.rucContraparte).toBe(true);
   });
 
-  it("cada fila cuadra con Money: IGV = 18 % de su base (010) y total = suma de sus montos", () => {
+  // 072 (R-1, CA-9): el SIRE entrega también las filas USD con los montos en soles.
+  it("las filas USD traen los montos en soles (la base en dólares por 3.300)", () => {
+    const usd = filas.filter((f) => f.moneda === "USD");
+    expect(usd.length).toBeGreaterThan(0);
+    // 150.00, 75.25 y 1000.00 dólares a 3.300.
+    expect([...new Set(usd.map((f) => f.biDg))].sort()).toEqual(["248.33", "3300.00", "495.00"]);
+  });
+
+  it("cada fila cuadra con Money: IGV = 18 % de su base (010; en USD, con la tolerancia de 072 R-5) y total = suma de sus montos", () => {
     for (const f of filas) {
-      const m = f.moneda;
+      // 072 (R-1): los montos de la fila están en soles, también si el comprobante es en dólares.
+      const m = "PEN" as const;
       const bi = dinero(f.biDg, m);
       const ng = dinero(f.biDgng, m);
-      expect(dinero(f.igvDg, m).igual(igvEsperado(bi, TASA_IGV_18)), f.numero).toBe(true);
+      if (f.moneda === "PEN") expect(dinero(f.igvDg, m).igual(igvEsperado(bi, TASA_IGV_18)), f.numero).toBe(true);
+      else {
+        // R-5 con 3.300: 0.015 × TC + 0.01, hacia arriba (±0.06).
+        const dif = dinero(f.igvDg, m).restar(igvEsperado(bi, TASA_IGV_18));
+        expect(["-0.06", "-0.05", "-0.04", "-0.03", "-0.02", "-0.01", "0.00", "0.01", "0.02", "0.03", "0.04", "0.05", "0.06"], f.numero).toContain(dif.toString());
+      }
       expect(dinero(f.igvDgng, m).igual(igvEsperado(ng, TASA_IGV_18)), f.numero).toBe(true);
       const partes = [
         bi,

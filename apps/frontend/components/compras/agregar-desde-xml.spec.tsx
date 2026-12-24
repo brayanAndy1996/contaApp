@@ -13,6 +13,7 @@ import {
   filaDesdeXml,
   vistaPreviaDe,
 } from "../../pruebas/lupa-compras";
+import { RUTA_VISTA_SOLES, VISTA_100_18 } from "../../pruebas/alta-soles";
 import { AgregarCompra } from "./agregar-compra";
 
 // Spec 016 · T16 (nivel C; CA-13, D-8, P-9): «Agregar desde XML». Caso feliz (PEN: vista previa, prellenado, solo
@@ -186,6 +187,8 @@ describe("Agregar desde XML · USD (P-9)", () => {
     const f = instalarFetchCompras({
       extra: {
         [RUTA_VISTA_PREVIA]: { status: 200, cuerpo: USD },
+        // Spec 072: en dólares se agrega recién cuando el servidor muestra los soles.
+        [RUTA_VISTA_SOLES]: VISTA_100_18,
         [RUTA_DESDE_XML]: { status: 201, cuerpo: filaDesdeXml({ moneda: "USD", tipoCambio: "3.752", numero: "4062" }) },
       },
     });
@@ -193,6 +196,9 @@ describe("Agregar desde XML · USD (P-9)", () => {
     await subir(usuario);
     await usuario.selectOptions(await screen.findByLabelText(L.desdeXml.destino), "DG");
     await usuario.type(screen.getByLabelText(L.desdeXml.tipoCambio), "3.752");
+    await vi.waitFor(() =>
+      expect((screen.getByRole("button", { name: L.desdeXml.agregar }) as HTMLButtonElement).disabled).toBe(false),
+    );
     await usuario.click(screen.getByRole("button", { name: L.desdeXml.agregar }));
 
     await vi.waitFor(() => expect(alAgregar).toHaveBeenCalledTimes(1));

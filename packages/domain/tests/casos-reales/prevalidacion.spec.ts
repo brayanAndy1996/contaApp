@@ -98,7 +98,7 @@ describe("CA-2 · tras aplicar las sugerencias de 011", () => {
     const inicial = prev(filasFixture());
     const filas = filasFixture();
     const entornoDe = (f: FilaReemplazo): { filas: FilaEvaluable[]; contexto: ContextoReglas } => ({
-      filas: [{ id: f.id, proveedor: { ...f.proveedor }, comprobante: { ...f.comprobante }, fechaEmision: f.fechaEmision, montos: f.montos }],
+      filas: [{ id: f.id, proveedor: { ...f.proveedor }, comprobante: { ...f.comprobante }, fechaEmision: f.fechaEmision, montos: f.montos, documento: { moneda: f.moneda ?? "PEN", tipoCambio: f.tipoCambio } }],
       contexto: REGLAS,
     });
     const aplicarA = (id: string, h: Hallazgo, confirmacion?: { gravado: Money }): FilaReemplazo => {
@@ -136,7 +136,7 @@ describe("CA-2 · tras aplicar las sugerencias de 011", () => {
       fila("1040", ["02/10/2026", "20700000011", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "770.00", "0.00", "0.00", "770.00"]),
       fila("2056", ["05/10/2026", "20700000045", "8.97", "1.61", "0.00", "0.00", "0.00", "0.00", "12.51", "0.00", "0.00", "0.00", "23.09"]),
       fila("3064", ["08/10/2026", "20700000053", "100.00", "18.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "1.50", "0.00", "119.50"]),
-      fila("4062", ["12/10/2026", "20700000061", "0.15", "0.03", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.18"], "USD", "3.300"),
+      fila("4062", ["12/10/2026", "20700000061", "0.50", "0.10", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.60"], "USD", "3.300"),
       fila("5070", ["14/10/2026", "20700000070", "150.00", "27.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "177.00"]),
     ];
     expect(lineasCrlf(r.bytes)).toEqual(esperado);

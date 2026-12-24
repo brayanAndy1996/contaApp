@@ -11,13 +11,15 @@ import {
   verificarCuadre,
 } from "../dinero/index";
 import type { Cuadrable, Moneda, ResultadoCuadre, VigenciaTasa } from "../dinero/index";
-import { igvAceptable } from "../dinero/tasas-igv";
+import { igvAceptable, toleranciaIgv } from "../dinero/tasas-igv";
 import { PARES_DESTINO } from "../reglas/entrada";
 import type { OrigenUsd } from "../reglas/index";
 import type { FilaCopia, FilaTxt } from "./entrada";
 import { crearError } from "./errores";
 import {
   CUADRE_FUERA_DE_RANGO,
+  MONTOS_EN_DOLARES,
+  MONTOS_POR_CONFIRMAR,
   ORIGEN_DESCUADRADO,
   ORIGEN_FUERA_DE_RANGO,
   TC_EN_PEN,
@@ -105,14 +107,15 @@ export function tasasDeFila(f: FilaTxt): readonly VigenciaTasa[] {
   });
 }
 
-/** IGV por destino (igvAceptable); un error IGV por destino que no lo es. */
+/** IGV por destino (igvAceptable, con la tolerancia del documento: 072, R-5); un error IGV por destino que no lo es. */
 function igvFila(f: FilaCopia): ErrorPrevalidacion[] {
   const errores: ErrorPrevalidacion[] = [];
   const tasas = tasasDeFila(f);
+  const tolerancia = toleranciaIgv(f.montos.moneda, f);
   for (const par of PARES_DESTINO) {
     const bi = f.montos.obtener(par.bi);
     const igv = f.montos.obtener(par.igv);
-    if (igvAceptable(bi, igv, tasas)) continue;
+    if (igvAceptable(bi, igv, tasas, tolerancia)) continue;
     errores.push(
       crearError({
         filaId: f.id,
@@ -161,12 +164,27 @@ function origenFila(f: FilaCopia): Aritmetica {
   return { errores: [conversion(conversionUsd(campo, valor))], origen: evaluable };
 }
 
-/** TC, cuadre, IGV y origenUsd de una fila no excluida. */
+/**
+ * 072: el archivo declara soles, así que una fila con los montos en dólares nunca es apta. Una agregada los tiene por confirmar (P-2);
+ * en un documento en dólares sin un tipo de cambio válido ya lo dicen `USD_SIN_TC` o `TC_INVALIDO`; en cualquier otra fila, los montos no
+ * son los que tocan (H-072-3).
+ */
+function monedaDeLosMontos(f: FilaCopia): ErrorPrevalidacion[] {
+  if (f.montos.moneda !== "USD") return [];
+  if (f.estado === "agregada") {
+    return [crearError({ filaId: f.id, codigo: "MONTOS_POR_CONFIRMAR", campo: null, explicacion: MONTOS_POR_CONFIRMAR })];
+  }
+  if (f.moneda === "USD" && (f.tipoCambio === null || tipoCambioDe(f.tipoCambio) === null)) return [];
+  return [crearError({ filaId: f.id, codigo: "MONTOS_EN_DOLARES", campo: null, explicacion: MONTOS_EN_DOLARES })];
+}
+
+/** TC, moneda de los montos, cuadre, IGV y origenUsd de una fila no excluida. */
 export function validarAritmetica(f: FilaCopia): Aritmetica {
   const origen = origenFila(f);
   return {
     errores: [
-      ...erroresTipoCambio(f.id, f.montos.moneda, f.tipoCambio),
+      ...erroresTipoCambio(f.id, f.moneda, f.tipoCambio),
+      ...monedaDeLosMontos(f),
       ...erroresCuadre(f.id, f.montos),
       ...igvFila(f),
       ...origen.errores,

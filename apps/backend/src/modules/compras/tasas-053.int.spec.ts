@@ -153,7 +153,7 @@ describe("CA-8 · aceptar un R-MIX falso guardado antes de la 053", () => {
   function rMixViejo(): HallazgoSembrado {
     const h = crearEvaluarCompras([{ tipo: "6", numero: RUC_PROVEEDOR }], { xmlSimuladoEnReglas: false })({
       docTipo: "6", docNumero: RUC_PROVEEDOR, tipoDoc: "01", serie: "F001", numero: "5305", fecha: "2025-10-05",
-      moneda: "PEN", clasificada: false,
+      moneda: "PEN", tipoCambio: null, origen: "sire", monedaMontos: null, clasificada: false,
       montos: { biDgng: "0.00", igvDgng: "0.00", biDng: "0.00", igvDng: "0.00", noGravado: "0.00", isc: "0.00",
         icbper: "0.00", otrosTributos: "0.00", ...AL_10_5 },
     }).find((x) => x.regla === "R-MIX");

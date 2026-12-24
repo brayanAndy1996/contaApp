@@ -55,6 +55,10 @@ export const resumenArchivoSchema = z.object({
 });
 export type ResumenArchivoDto = z.infer<typeof resumenArchivoSchema>;
 
+/** Spec 072: avisos sobre un archivo generado antes de guardar los montos en soles. */
+export const avisosMonedaMontosSchema = z.object({ agregadasEnDolares: z.boolean(), impactoInexacto: z.boolean() });
+export type AvisosMonedaMontos = z.infer<typeof avisosMonedaMontosSchema>;
+
 export const excluidaPrevioSchema = z.object({ filaId: z.uuid(), comprobante: z.string(), motivo: z.string() });
 export type ExcluidaPrevioDto = z.infer<typeof excluidaPrevioSchema>;
 
@@ -94,5 +98,6 @@ export const versionArchivoSchema = z.object({
   lineas: entero,
   resumen: resumenArchivoSchema,
   avisos: z.record(z.string(), entero),
+  avisosMoneda: avisosMonedaMontosSchema.optional(),
 });
 export type VersionArchivoDto = z.infer<typeof versionArchivoSchema>;

@@ -4,7 +4,7 @@ import type { ComparacionFila } from "@contapp/shared";
 import { MENSAJES_COMPRAS as M } from "../../lib/compras";
 import { MENSAJES_LUPA as L } from "../../lib/lupa-compras";
 import { conMiles } from "../../lib/montos-compras";
-import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui";
+import { Alert, Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui";
 
 // Comparación SIRE y XML por columna, compartida por compras y ventas (spec 034, D-6; spec 016, D-9, CA-14, RF-093). Las diferencias se resaltan con texto
 // («Difiere») además del fondo y el peso de letra, no solo con color. Cada diferencia lleva la regla y la
@@ -17,34 +17,43 @@ export function ComparacionXml({
   filas,
   hayXml,
   columnas = L.comparacion.columnas,
+  comparable = true,
 }: {
   filas: readonly FilaComparacion[];
   hayXml: boolean;
   /** Etiqueta de cada columna comparada (por defecto, las 7 de compras); venta pasa las suyas. */
   columnas?: Readonly<Record<string, string>>;
+  /** Spec 072: `false` si la compra está en soles y el XML en dólares; entonces nada «difiere». */
+  comparable?: boolean;
 }) {
   const T = L.comparacion;
   return (
     <section aria-label={L.secciones.comparacion} className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold text-tinta">{L.secciones.comparacion}</h3>
       {!hayXml && <p className="text-sm text-tinta-media">{T.sinXmlNota}</p>}
+      {!comparable && (
+        <Alert tono="aviso" role="note">
+          {T.noSeCompara}
+        </Alert>
+      )}
       <Table aria-label={T.tabla}>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead scope="col">{T.columna}</TableHead>
-            <TableHead scope="col" className="text-right">{T.sire}</TableHead>
-            <TableHead scope="col" className="text-right">{T.xml}</TableHead>
+            <TableHead scope="col" className="text-right">{comparable ? T.sire : T.sireSoles}</TableHead>
+            <TableHead scope="col" className="text-right">{comparable ? T.xml : T.xmlDolares}</TableHead>
             <TableHead scope="col" className="pl-4">{T.estado}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {filas.map((f) => {
-            const estado = f.xml === null ? T.sinXml : f.difiere ? T.difiere : T.coincide;
+            const difiere = comparable && f.difiere;
+            const estado = f.xml === null ? T.sinXml : !comparable ? T.sinComparar : difiere ? T.difiere : T.coincide;
             return (
               <TableRow
                 key={f.columna}
-                data-difiere={f.difiere ? "true" : "false"}
-                className={f.difiere ? "bg-aviso-fondo font-medium text-aviso hover:bg-aviso-fondo" : "text-tinta"}
+                data-difiere={difiere ? "true" : "false"}
+                className={difiere ? "bg-aviso-fondo font-medium text-aviso hover:bg-aviso-fondo" : "text-tinta"}
               >
                 <TableHead scope="row" className="whitespace-normal border-0 py-2 text-sm font-normal text-inherit">
                   {columnas[f.columna] ?? f.columna}
@@ -55,12 +64,12 @@ export function ComparacionXml({
                 </TableCell>
                 <TableCell className="py-2 pl-4 text-left">
                   <span>{estado}</span>
-                  {f.difiere && f.regla !== undefined && (
+                  {difiere && f.regla !== undefined && (
                     <Badge tono="aviso" className="ml-2 h-auto min-h-6 whitespace-normal border border-aviso-borde py-0.5">
                       {`${f.regla} · ${M.hallazgos[f.regla]}`}
                     </Badge>
                   )}
-                  {f.difiere && f.explicacion !== undefined && (
+                  {difiere && f.explicacion !== undefined && (
                     <p className="text-xs font-normal">{f.explicacion}</p>
                   )}
                 </TableCell>

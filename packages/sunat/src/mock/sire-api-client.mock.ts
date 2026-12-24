@@ -1,6 +1,13 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { igvEsperado, Money, TASA_IGV_18 } from "@contapp/domain";
+import {
+  convertirAPen,
+  igvEsperado,
+  Money,
+  MontosComprobante,
+  TASA_IGV_18,
+  TipoCambio,
+} from "@contapp/domain";
 import {
   ErrorCredencial,
   ErrorDatos,
@@ -317,6 +324,7 @@ const CERO = "0.00";
 const BASES_PEN = ["100.00", "250.50", "84.75", "1200.00", "35.20", "560.00", "19.90", "3400.00"];
 const BASES_DGNG = ["40.00", "12.50"];
 const BASES_USD = ["150.00", "75.25", "1000.00"];
+const TC_VOLUMEN = "3.300";
 /** 3 bolsas × 0.50: el mismo valor de prueba de 009 (ICBPER). */
 const ICBPER_PRUEBA = "1.50";
 
@@ -364,18 +372,27 @@ type IdentidadFila = Pick<
 
 /**
  * Una fila de volumen, en cuatro formas según `i`: USD con TC 3.300 (cada 20), PEN mixta DG + DGNG (cada 5, desde
- * el 2), PEN con ICBPER (cada 5, desde el 4) y PEN gravada (el resto). El IGV es el de 010 (`igvEsperado`).
+ * el 2), PEN con ICBPER (cada 5, desde el 4) y PEN gravada (el resto). El IGV es el de 010 (`igvEsperado`). Como el
+ * SIRE, la fila en dólares trae los montos en soles (072, R-1); su IGV es el del comprobante convertido.
  */
 function filaDeVolumen(i: number, id: IdentidadFila): FilaPropuestaSire {
   if (i % 20 === 19) {
     const bi = Money.desde(elegir(BASES_USD, i), "USD");
     const igv = igvEsperado(bi, TASA_IGV_18);
+    const soles = convertirAPen(
+      MontosComprobante.desde("USD", {
+        biDg: bi.toString(),
+        igvDg: igv.toString(),
+        total: Money.suma([bi, igv], "USD").toString(),
+      }),
+      TipoCambio.desde(TC_VOLUMEN),
+    );
     return {
       ...id,
       moneda: "USD",
-      tipoCambio: "3.300",
-      biDg: bi.toString(),
-      igvDg: igv.toString(),
+      tipoCambio: TC_VOLUMEN,
+      biDg: soles.obtener("biDg").toString(),
+      igvDg: soles.obtener("igvDg").toString(),
       biDgng: CERO,
       igvDgng: CERO,
       biDng: CERO,
@@ -384,7 +401,7 @@ function filaDeVolumen(i: number, id: IdentidadFila): FilaPropuestaSire {
       isc: CERO,
       icbper: CERO,
       otros: CERO,
-      total: Money.suma([bi, igv], "USD").toString(),
+      total: soles.total.toString(),
     };
   }
   const bi = Money.desde(elegir(BASES_PEN, i), "PEN");

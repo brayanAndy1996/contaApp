@@ -158,7 +158,7 @@ describe("R1a · USD con TC de 3 decimales y redondeos acumulados", () => {
     const orig: FilaReemplazo[] = [];
     for (let i = 1; i <= 1000; i++) {
       const cols = i <= 500 ? { biDg: "0.15", igvDg: "0.03" } : { biDgng: "-0.83", igvDgng: "-0.15" };
-      orig.push(filaN(i, { moneda: "USD", tipoCambio: "3.300" }, cols));
+      orig.push(filaN(i, { moneda: "USD", montosEn: "USD", tipoCambio: "3.300" }, cols));
     }
     const vig = orig.map((f) => ({ ...f, estado: "excluida" as const }));
     const r = resumirCambios(orig, vig);

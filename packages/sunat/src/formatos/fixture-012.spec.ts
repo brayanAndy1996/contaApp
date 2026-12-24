@@ -28,7 +28,9 @@ function aFilaReemplazo(f: FilaPropuestaSire, over: Partial<FilaReemplazo> = {})
     comprobante: { tipo: f.tipo, serie: f.serie, numero: f.numero },
     proveedor: { tipo: "6", numero: f.rucContraparte },
     fechaEmision: f.fechaEmision,
-    montos: MontosComprobante.desde(f.moneda, {
+    // 072 (R-1): el SIRE trae los montos en soles cuando hay tipo de cambio; `moneda` es la del comprobante.
+    moneda: f.moneda,
+    montos: MontosComprobante.desde(f.tipoCambio === undefined ? f.moneda : "PEN", {
       biDg: f.biDg,
       igvDg: f.igvDg,
       biDgng: f.biDgng,

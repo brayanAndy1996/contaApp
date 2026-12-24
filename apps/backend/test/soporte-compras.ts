@@ -242,6 +242,8 @@ export interface OpcionesCompra {
   tipoCambio?: string | null;
   /** Montos de la versión 1. */
   montos?: Partial<Montos>;
+  /** 072 (R-3): `moneda_montos` de la versión 1; sin darla, la columna no se nombra (queda vacía, como lo guardado antes). */
+  monedaMontos?: "PEN" | null;
   usuarioId: string;
   /** Versiones siguientes (n = 2, 3…) con los campos que cambian; la última queda como vigente. */
   versiones?: {
@@ -250,6 +252,8 @@ export interface OpcionesCompra {
     motivo?: string | null;
     clasificada?: boolean;
     accion?: string;
+    /** Sin darla, se arrastra la de la versión anterior. */
+    monedaMontos?: "PEN" | null;
   }[];
   /** Hallazgos de la versión vigente (si se omite, no hay ninguno). */
   hallazgos?: HallazgoSembrado[];
@@ -376,6 +380,10 @@ const SQL_COMPRA = `insert into compra (tenant_id, cliente_id, periodo, propuest
 const SQL_VERSION = `insert into compra_version (tenant_id, compra_id, n, bi_dg, igv_dg, bi_dgng, igv_dgng, bi_dng, igv_dng,
     no_gravado, isc, icbper, otros_tributos, total, excluida, motivo, clasificada, accion, usuario_id)
   values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`;
+/** La misma, nombrando `moneda_montos` (072): solo cuando la prueba pide la marca. */
+const SQL_VERSION_CON_MARCA = `insert into compra_version (tenant_id, compra_id, n, bi_dg, igv_dg, bi_dgng, igv_dgng, bi_dng,
+    igv_dng, no_gravado, isc, icbper, otros_tributos, total, excluida, motivo, clasificada, accion, usuario_id, moneda_montos)
+  values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`;
 
 // 016 P-2: el hallazgo cuelga de una evaluación numerada (`compra_evaluacion`); las siembras usan la evaluación n = 1.
 const SQL_EVALUACION = `insert into compra_evaluacion (tenant_id, compra_id, version_n, n)
@@ -451,8 +459,9 @@ export async function abrirBancoCompras(): Promise<BancoCompras> {
           clasificada: boolean;
           accion: string;
         },
+        marca: "PEN" | null = null,
       ) =>
-        c.query(SQL_VERSION, [
+        c.query(marca === null ? SQL_VERSION : SQL_VERSION_CON_MARCA, [
           tenantId,
           id,
           n,
@@ -472,10 +481,12 @@ export async function abrirBancoCompras(): Promise<BancoCompras> {
           extra.clasificada,
           extra.accion,
           o.usuarioId,
+          ...(marca === null ? [] : [marca]),
         ]);
       let actual = m1;
       let estado = { excluida: false, motivo: null as string | null, clasificada: false };
-      await poner(1, m1, { ...estado, accion: origen === "sire" ? "original" : "agregada" });
+      let marca = o.monedaMontos ?? null;
+      await poner(1, m1, { ...estado, accion: origen === "sire" ? "original" : "agregada" }, marca);
       let n = 1;
       for (const x of versiones) {
         n++;
@@ -485,7 +496,12 @@ export async function abrirBancoCompras(): Promise<BancoCompras> {
           motivo: x.motivo === undefined ? estado.motivo : x.motivo,
           clasificada: x.clasificada ?? estado.clasificada,
         };
-        await poner(n, actual, { ...estado, accion: x.accion ?? "editar" });
+        if (x.monedaMontos !== undefined) marca = x.monedaMontos;
+        // `historial` solo la escribe la función de la BD (0048): la siembra apaga los triggers para esa fila.
+        const historial = x.accion === "historial";
+        if (historial) await c.query("SET LOCAL session_replication_role = replica");
+        await poner(n, actual, { ...estado, accion: x.accion ?? "editar" }, marca);
+        if (historial) await c.query("SET LOCAL session_replication_role = origin");
       }
       for (const h of o.hallazgos ?? []) {
         await c.query(SQL_EVALUACION, [tenantId, id, n]);
@@ -560,7 +576,9 @@ export async function abrirBancoCompras(): Promise<BancoCompras> {
         proveedor: { tipo: "6", numero: f.rucContraparte },
         comprobante: { tipo: f.tipo, serie: f.serie, numero: f.numero },
         fechaEmision: f.fechaEmision,
-        montos: MontosComprobante.desde(f.moneda, {
+        // 072 (R-1, R-2): la fila del SIRE con tipo de cambio ya viene en soles; el documento sigue siendo USD.
+        documento: { moneda: f.moneda, tipoCambio: f.tipoCambio ?? null },
+        montos: MontosComprobante.desde(f.tipoCambio === undefined ? f.moneda : "PEN", {
           biDg: f.biDg,
           igvDg: f.igvDg,
           biDgng: f.biDgng,

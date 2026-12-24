@@ -20,7 +20,7 @@ import { filaReemplazo } from "../../tests/ayudas/filas-reemplazo";
 import type { Columnas } from "../../tests/ayudas/filas-reemplazo";
 
 const num = (n: number) => ({ tipo: "01", serie: "F001", numero: String(n) });
-const fila = (id: string, columnas: Columnas, over: Partial<FilaReemplazo> & { moneda?: "PEN" | "USD" } = {}): FilaReemplazo =>
+const fila = (id: string, columnas: Columnas, over: Partial<FilaReemplazo> & { moneda?: "PEN" | "USD"; montosEn?: "PEN" | "USD" } = {}): FilaReemplazo =>
   filaReemplazo(columnas, { id, comprobante: num(Number(id.replace(/\D/g, "")) || 1), ...over });
 const impacto = (r: ResumenCambios) => ({
   DG: r.impactoIgv.DG.toString(),
@@ -186,7 +186,7 @@ describe("CA-8 · cuándo una fila modificada cuenta", () => {
 
 describe("CA-8 · impacto con USD (conversión por componente de 010)", () => {
   const usd = (id: string, columnas: Columnas, tipoCambio: string | null, estado: FilaReemplazo["estado"] = "original") =>
-    fila(id, columnas, { moneda: "USD", tipoCambio, estado });
+    fila(id, columnas, { moneda: "USD", montosEn: "USD", tipoCambio, estado });
 
   it("convierte el IGV de las USD a PEN con el TC de cada fila, redondeando por componente", () => {
     // 18.00 x 3.350 = 60.30; 18.00 x 3.300 = 59.40.

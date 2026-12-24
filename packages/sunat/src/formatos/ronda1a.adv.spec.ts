@@ -21,7 +21,9 @@ function fila(i: number, usd: boolean): FilaReemplazo {
     comprobante: { tipo: "01", serie: i % 2 ? "F001" : "f002", numero: String(i).padStart((i % 5) + 1, "0") },
     proveedor: { tipo: "6", numero: "20100070970", razonSocial: i % 3 ? "ÑANDÚ & CÍA S.A.C." : "ACME" },
     fechaEmision: `2026-${i % 2 ? "09" : "10"}-${String((i % 28) + 1).padStart(2, "0")}`,
-    montos: MontosComprobante.desde(moneda, { biDg: "10.05", igvDg: "1.81", total: "11.86" }),
+    // 072 (R-1): los montos van en soles; `moneda` y el tipo de cambio describen el comprobante.
+    moneda,
+    montos: MontosComprobante.desde("PEN", { biDg: "10.05", igvDg: "1.81", total: "11.86" }),
     tipoCambio: usd ? "3.759" : null,
     origenUsd: null,
   };

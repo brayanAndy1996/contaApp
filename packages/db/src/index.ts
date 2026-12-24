@@ -314,7 +314,9 @@ export { auditarImportacionCompras } from "./compras/importacion";
 export { leerExistentesCompras, leerProveedoresConocidos } from "./compras/existentes";
 export { leerFilasReemplazo } from "./compras/filas-reemplazo";
 export {
+  contarMontosUsd,
   leerDetalleCompra,
+  leerEstadosMontos,
   leerHallazgosVigentes,
   leerLoteParaResumen,
   leerOrigenesCompras,
@@ -343,10 +345,12 @@ export type {
   DatosVersion as DatosVersionCompra,
   EstadoPeriodo as EstadoPeriodoCompra,
   EstadoPeriodoCompras,
+  EstadoMontos,
   Evaluar as EvaluarCompra,
   ExistenteCompra,
   HallazgoNuevo as HallazgoCompra,
   IdentidadCompra,
+  MarcaMonedaMontos,
   MontosCompra,
   ProveedorConocido,
   ResultadoAccion as ResultadoAccionCompra,
@@ -410,6 +414,9 @@ export { ArchivosRepoError } from "./archivos/errores";
 export { insertarVersion, ultimaVersion } from "./archivos/versiones";
 export type { LibroArchivo, NuevaVersionArchivo, VersionArchivo } from "./archivos/versiones";
 export { leerVersion, listarVersiones } from "./archivos/lectura";
+// Spec 072 (R-7): avisos de moneda de los archivos generados antes de la marca `montos_en_soles`.
+export { avisosMonedaDeArchivos } from "./archivos/avisos-moneda";
+export type { AvisosMonedaArchivo } from "./archivos/avisos-moneda";
 export { archivoGenerado } from "./schema/archivos";
 
 // Spec 017 (T7): tablas de auditoría y notificaciones (RLS, grants, triggers y funciones en 0041–0043). Los repositorios son de T8.

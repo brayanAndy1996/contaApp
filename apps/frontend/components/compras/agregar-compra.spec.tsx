@@ -12,6 +12,7 @@ import {
   uuidDe,
 } from "../../pruebas/compras";
 import { contextoDe } from "../../pruebas/contexto-compras";
+import { RUTA_VISTA_SOLES, VISTA_100_18 } from "../../pruebas/alta-soles";
 import { AgregarCompra } from "./agregar-compra";
 
 // Spec 015 · T9 (CA-11, D-11, P-7): agregar una compra a mano.
@@ -101,12 +102,17 @@ describe("AgregarCompra · caso feliz (CA-11)", () => {
 
   it("USD pide el tipo de cambio y lo envía con la compra", async () => {
     const f = instalarFetchCompras({
-      extra: { [AGREGAR]: { status: 201, cuerpo: accionDe(filaDe({ origen: "agregada", moneda: "USD", tipoCambio: "3.300" })) } },
+      extra: {
+        // Spec 072: en dólares se guarda recién cuando el servidor muestra los soles.
+        [RUTA_VISTA_SOLES]: VISTA_100_18,
+        [AGREGAR]: { status: 201, cuerpo: accionDe(filaDe({ origen: "agregada", moneda: "USD", tipoCambio: "3.300" })) },
+      },
     });
     const { usuario } = montar();
     await llenarBasico(usuario);
     await usuario.selectOptions(screen.getByLabelText(M.campos.moneda), "USD");
     await escribir(usuario, M.campos.tipoCambio, "3.300");
+    await vi.waitFor(() => expect((screen.getByRole("button", { name: M.agregar }) as HTMLButtonElement).disabled).toBe(false));
     await usuario.click(screen.getByRole("button", { name: M.agregar }));
     await vi.waitFor(() => expect(f.de(AGREGAR)).toHaveLength(1));
     expect(f.de(AGREGAR)[0]!.body).toMatchObject({ moneda: "USD", tipoCambio: "3.300" });

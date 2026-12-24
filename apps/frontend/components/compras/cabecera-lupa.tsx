@@ -1,6 +1,6 @@
 "use client";
 
-import type { CabeceraLupa } from "@contapp/shared";
+import type { CabeceraLupa, EstadoMontosCompra } from "@contapp/shared";
 import type { ReactNode } from "react";
 import { MENSAJES_COMPRAS as M } from "../../lib/compras";
 import { MENSAJES_LUPA as L, etiquetaTipo } from "../../lib/lupa-compras";
@@ -23,8 +23,11 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode })
 export function CabeceraLupaCompra({
   cabecera,
   segunHistorial = false,
+  estadoMontos,
 }: {
   cabecera: CabeceraLupa;
+  /** Spec 072: en qué moneda están los montos de la fila vigente; solo se dice en una compra en dólares. */
+  estadoMontos?: EstadoMontosCompra;
   /** La fila vigente la clasificó R-HIS (spec 021): se rotula con texto, no solo con color. */
   segunHistorial?: boolean;
 }) {
@@ -54,7 +57,12 @@ export function CabeceraLupaCompra({
           <span className="font-mono">{`${cabecera.serie}-${cabecera.numero}`}</span>
         </Dato>
         <Dato etiqueta={C.fecha}>{cabecera.fecha}</Dato>
-        <Dato etiqueta={C.moneda}>{cabecera.moneda}</Dato>
+        <Dato etiqueta={C.moneda}>
+          {cabecera.moneda}
+          {cabecera.moneda === "USD" && estadoMontos !== undefined && (
+            <span className="block text-xs text-tinta-suave">{M.montosSoles.estado[estadoMontos]}</span>
+          )}
+        </Dato>
         <Dato etiqueta={C.tipoCambio}>
           <span className="cifras">{cabecera.tipoCambio ?? C.sinDato}</span>
         </Dato>

@@ -1,7 +1,7 @@
 // Contratos públicos de reglas/ (plan 011, Contratos). Montos siempre Money/MontosComprobante
 // de 010; los resultados de evaluarReglas salen congelados.
 import type { ColumnaCompra, Destino, MontosComprobante } from "../comprobante/index";
-import type { Money, Moneda, TipoCambio } from "../dinero/index";
+import type { DocumentoMoneda, Money, Moneda, TipoCambio } from "../dinero/index";
 import type { ContextoGastos } from "../gastos/contexto";
 import type { Senal } from "../gastos/puntaje";
 import type { DiccionarioGlosas, Entero } from "../texto/index";
@@ -76,6 +76,8 @@ export interface FilaEvaluable {
   /** Spec 053 (R-3): fecha del documento modificado de una nota; ausente o «» = desconocida. */
   readonly fechaModificado?: string;
   readonly montos: MontosComprobante;
+  /** Moneda y TC del documento (072, R-1); los de `montos` pueden ser soles aunque sea USD. Obligatorio: decide la tolerancia del IGV. */
+  readonly documento: DocumentoMoneda;
   /** Solo si `montos` está en PEN. */
   readonly origenUsd?: OrigenUsd;
   readonly xml?: ResumenXml;

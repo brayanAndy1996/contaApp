@@ -5,8 +5,7 @@
 //
 // Una compra que las reglas no aceptan (p. ej. una DUA con número de 12 dígitos) NO tumba nada: la evaluación devuelve `[]` y la
 // fila queda sin hallazgos (D-4). Nada de lo evaluado se registra: el error se descarta sin mensaje.
-import { MontosComprobante } from "../comprobante/index";
-import type { ColumnaCompra } from "../comprobante/index";
+import type { ColumnaCompra, MontosComprobante } from "../comprobante/index";
 import { DICCIONARIO_GLOSAS_BASE } from "../texto/index";
 import { DineroError } from "../dinero/index";
 import type { FechasTasa } from "../dinero/index";
@@ -27,6 +26,8 @@ import type { ContextoGastos } from "../gastos/contexto";
 import type { Senal } from "../gastos/puntaje";
 import { aResumenXml } from "../ubl/index";
 import type { DetalleXml } from "../ubl/index";
+import { montosGuardados } from "./moneda-montos";
+import type { MontosGuardados } from "./moneda-montos";
 
 const TIPO_DOC = /^[0-9A-Z]$/;
 const NUMERO_DOC = /^[0-9A-Z-]{1,15}$/;
@@ -69,7 +70,7 @@ export interface OpcionesEvaluar {
 }
 
 /** Lo que la evaluación necesita de una compra (estructural: `packages/db` no depende de este paquete). */
-export interface CompraEvaluable {
+export interface CompraEvaluable extends MontosGuardados {
   readonly docTipo: string;
   readonly docNumero: string;
   readonly tipoDoc: string;
@@ -79,9 +80,8 @@ export interface CompraEvaluable {
   readonly fecha: string;
   /** Spec 053 (R-3): documento modificado de una nota; sin fecha o «» = desconocida. */
   readonly datosOficiales?: { readonly modificado?: { readonly fecha?: string } };
-  readonly moneda: "PEN" | "USD";
   readonly clasificada: boolean;
-  /** Las 10 columnas y el total como cadenas decimales. */
+  /** Las 10 columnas y el total como cadenas decimales, en la moneda de `monedaDeMontos` (072). */
   readonly montos: Readonly<Record<ColumnaCompra | "total", string>>;
   /** XML vigente (016); sin él (`undefined` o `null`, como lo entrega `packages/db`), la evaluación de 014. */
   readonly xml?: XmlEvaluable | null;
@@ -192,6 +192,7 @@ export function filaDeCompra(c: CompraEvaluable, montos: MontosComprobante, xml:
     fechaEmision: emision,
     fechaModificado: modificado,
     montos,
+    documento: { moneda: c.moneda, tipoCambio: c.tipoCambio },
     ...(xml === null ? {} : { xml }),
   };
 }
@@ -201,7 +202,8 @@ export function filaDeCompra(c: CompraEvaluable, montos: MontosComprobante, xml:
  * Se guarda UN hallazgo por regla y versión (la tabla lo exige): si una regla marca varios destinos de la misma compra queda
  * el primero, en el orden del dominio (DG, DGNG, DNG). Un R-NEW resuelto (la fila ya está `clasificada`) no reaparece (D-4).
  * Con XML (016): la fila lleva `xml: aResumenXml(detalle)` si el origen no es `simulado` o `xmlSimuladoEnReglas` está activa;
- * un XML ajeno o en otra moneda no respalda nada (011 lo deja como aviso). 021: `reglasApagadas` no se evalúan y
+ * un XML ajeno o en otra moneda que los montos no respalda nada (011 lo deja como aviso; 072: R-GP sí lee sus glosas si está en la
+ * moneda del documento). 021: `reglasApagadas` no se evalúan y
  * `proveedoresConRegla` cuentan como conocidos (sin R-NEW). 033: `proveedoresIsc` y `proveedoresIcbper` son las marcas del catálogo global (R-ISC marcado y el aviso de R-ICB). 025: con `perfil` que cumple U-4, R-STD sugiere DNG a los
  * proveedores sin regla y se omite en filas clasificadas.
  */
@@ -229,7 +231,7 @@ export function crearEvaluarCompras(
   const evaluarReglas = crearEvaluadorReglas(contexto);
   return (c) => {
     try {
-      const montos = MontosComprobante.desde(c.moneda, c.montos);
+      const montos = montosGuardados(c);
       const resultado = evaluarReglas([filaDeCompra(c, montos, resumenXml(c, opciones))]);
       const porRegla = new Map<string, HallazgoJson>();
       for (const h of resultado.hallazgos) {

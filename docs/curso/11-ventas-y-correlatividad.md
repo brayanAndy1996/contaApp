@@ -218,7 +218,7 @@ Además, el valor se lee del entorno del servidor, **nunca** de la petición.
 
 `GET …/ventas` devuelve una página filtrada y ordenada en el servidor (tipo, serie, número), con `tamano` de 10, 25, 50 o `todas`. «Todas» entrega como máximo **5.000** filas con el aviso `todas_limitada` (D10). Los filtros de monto (`min`, `max`) llegan como cadenas decimales y se comparan en `NUMERIC(14,2)`, nunca como `number` (módulo 08).
 
-`GET …/ventas/resumen` agrupa por tipo de comprobante: cantidad, una suma por cada columna (incluidas exonerada e inafecta, para que un cliente de la Amazonía no vea ceros), IGV y total, **todo en soles** (D11). Las notas de crédito traen montos negativos y restan. Una venta en USD se convierte columna por columna.
+`GET …/ventas/resumen` agrupa por tipo de comprobante: cantidad, una suma por cada columna (incluidas exonerada e inafecta, para que un cliente de la Amazonía no vea ceros), IGV y total, **todo en soles** (D11). Las notas de crédito traen montos negativos y restan. Una venta en USD se convierte columna por columna. Las ventas en USD se siguen convirtiendo como antes hasta comprobar cómo las entrega SUNAT (072, corte 2).
 
 `packages/domain/src/ventas/resumen.ts:65-77`:
 

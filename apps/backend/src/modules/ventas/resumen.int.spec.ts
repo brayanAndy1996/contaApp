@@ -110,7 +110,8 @@ describe("CA-9 · resumen por tipo con las filas del contribuyente de prueba", (
         total: "1784.30",
       },
       sinConvertir: [{ clave: "01|F002|2", moneda: "USD" }],
-      avisos: ["usd_sin_tipo_cambio"],
+      // 072 (corte 1): la USD convertida va además «sin comprobar».
+      avisos: expect.arrayContaining(["usd_sin_tipo_cambio", "usd_sin_comprobar"]),
       estado: "abierto", // 012b: estado del periodo de ventas
       por: null, // 017 P-1: quién y cuándo marcó el periodo (nadie todavía)
       autor: null,
@@ -195,7 +196,8 @@ describe("CA-9 · resumen por tipo con las filas del contribuyente de prueba", (
       },
     ]);
     expect(r.body.sinConvertir).toEqual([]);
-    expect(r.body.avisos).toEqual([]);
+    // 072 (corte 1): los montos de ventas no cambian; solo se avisa que la USD no está comprobada.
+    expect(r.body.avisos).toEqual(["usd_sin_comprobar"]);
   });
 
   it("solo ventas USD sin tipo de cambio: no se suman, salen todas en sinConvertir y la respuesta trae el aviso", async () => {

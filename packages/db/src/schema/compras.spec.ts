@@ -184,6 +184,8 @@ describe("esquema 014: compra_version", () => {
         "mod_serie",
         "mod_numero",
         "mod_dam",
+        // Spec 072 (0113): los montos de la versión están en soles (`PEN`) o sin marca.
+        "moneda_montos",
       ].sort(),
     );
     expect(c.columns.filter((x) => /_at$/.test(x.name))).toEqual([]);
@@ -198,6 +200,7 @@ describe("esquema 014: compra_version", () => {
 
   it("solo motivo, operacion_id y usuario_id son opcionales; motivo es varchar(200); n integer", () => {
     // Spec 043: los 8 datos del formato oficial también son opcionales (NULL = la versión no los trae).
+    // Spec 072: `moneda_montos` vacía = guardada antes de la marca (o USD sin tipo de cambio).
     expect(opcionales(c)).toEqual(
       [
         "car",
@@ -208,6 +211,7 @@ describe("esquema 014: compra_version", () => {
         "mod_numero",
         "mod_serie",
         "mod_tipo",
+        "moneda_montos",
         "motivo",
         "operacion_id",
         "usuario_id",

@@ -785,11 +785,11 @@ describe("CA-8 · agregar y descartar (RF-067, HU-18, D-7)", () => {
     expect(res.body.casilleros.diferencia.total).not.toBe("0.00");
   });
 
-  it("USD con tipo de cambio: se guarda con su tipo de cambio", async () => {
+  it("USD con tipo de cambio: se guarda con su tipo de cambio y los montos en soles (072, R-2)", async () => {
     const { c } = await escenario();
     const r = await post(titular(), c, "", cuerpoAgregar("F001", "9002", { moneda: "USD", tipoCambio: "3.750", montos: { biDg: "10.00", igvDg: "1.80" } }));
     expect(r.status, r.text).toBe(201);
-    expect(esAccion(r).fila).toMatchObject({ moneda: "USD", tipoCambio: "3.750" });
+    expect(esAccion(r).fila).toMatchObject({ moneda: "USD", tipoCambio: "3.750", montos: { biDg: "37.50", igvDg: "6.75", total: "44.25" } });
   });
 
   it("la razón social es texto no confiable: se guarda y se devuelve tal cual, sin interpretarla", async () => {

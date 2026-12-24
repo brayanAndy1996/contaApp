@@ -15,6 +15,8 @@ const CODIGOS_D15 = [
   "no_masiva",
   "solicitud_invalida",
   "no_encontrada",
+  // Spec 072: «Convertir» o «Ya están en soles» sobre una compra que no lo admite.
+  "montos_ya_confirmados",
 ];
 
 describe("M-1 · códigos de rechazo de una masiva (D-15)", () => {
@@ -22,7 +24,7 @@ describe("M-1 · códigos de rechazo de una masiva (D-15)", () => {
     expect([...CODIGOS_RECHAZO_MASIVA]).toContain("solicitud_invalida");
   });
 
-  it("la lista cerrada es exactamente la de D-15", () => {
+  it("la lista cerrada es exactamente la de D-15 más la de la 072", () => {
     expect([...CODIGOS_RECHAZO_MASIVA].sort()).toEqual([...CODIGOS_D15].sort());
   });
 

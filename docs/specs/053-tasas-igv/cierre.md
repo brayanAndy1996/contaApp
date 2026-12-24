@@ -10,7 +10,7 @@
 ## Criterios cumplidos
 - CA-1 a CA-11 y casos reales: cumplidos en la verificación de T9 (`resultados.md`).
 - CA-10: 5.000 comprobantes en 0.29–0.30 s (límite 3 s).
-- E2E: `correo.e2e.ts:226` y `cuenta-segura.e2e.ts:138` fallan igual en `main`; no son de la 053.
+- CI completo en verde (PostgreSQL 17, Mailpit y E2E) en b806311. Los E2E `correo.e2e.ts:226` y `cuenta-segura.e2e.ts:138` solo fallaron en local.
 
 ## Hallazgos
 - H-053-1 (baja, preexistente): corregido en T7. R-MIX no marcaba un IGV de ±0.01 sin base o de signo contrario.
@@ -30,6 +30,5 @@
 
 ## Pendiente
 - Contador: inicio del 10 % (P-2, D-8). No bloquea.
-- CI con PostgreSQL 17 y Mailpit: no verificado en T9.
 - Noviembre de 2027: revisar la tasa especial (P-4; nota en `docs/specs/ESTADO.md`).
-- Mergear el PR (lo abre el orquestador).
+- Publicar la versión en el VPS antes del 2027-01-01 («Al desplegar»).

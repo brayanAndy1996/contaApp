@@ -50,6 +50,7 @@ const fila = (m: MontosComprobante, over: Partial<FilaEvaluable> = {}): FilaEval
   comprobante: { ...COMP },
   fechaEmision: "2026-10-05",
   montos: m,
+  documento: { moneda: m.moneda, tipoCambio: null },
   ...over,
 });
 

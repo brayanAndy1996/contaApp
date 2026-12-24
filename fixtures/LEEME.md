@@ -39,7 +39,7 @@ Archivos base (9 filas de compras, 8 de ventas):
 | F001-1040 | San Juan: DG 770.00, IGV 0.00, total 770.00 (proveedor `20700000011`) |
 | F001-2056 | Mixta: DG 21.48, IGV DG 1.61, total 23.09 |
 | F001-3064 | ICBPER 1.50, DG 100.00, IGV 18.00, total 119.50 |
-| F001-4062 | USD, TC 3.300: DG 0.15, IGV 0.03, total 0.18 |
+| F001-4062 | USD, TC 3.300, montos en soles (072): DG 0.50, IGV 0.10, total 0.60 |
 | F001-5070 | Zapatilla: DG 150.00, IGV 27.00, total 177.00 |
 | NC `07` F001-6 | Negativa: -50.00, -9.00, -59.00 (con columnas de documento modificado, que se ignoran) |
 | F003-20 | Mixta DG + DGNG: DG 100.00/18.00, DGNG 50.00/9.00, total 177.00 |
@@ -98,7 +98,7 @@ Registro presentado de compras (P-3, 5.51; el manual no documenta el TXT: se asu
 | San Juan | `xml/20700000011-01-F001-1040.xml` | ISC 2000 de 770.00 separado; valor 0.00, IGV 0.00, total 770.00 | DG 770.00 e IGV DG 0.00: el ISC va en DG (mal ubicado) |
 | Mixta | `xml/20700000045-01-F001-2056.xml` | Gravado 8.97 con IGV 1.61 (18 %); no gravado (exonerado, 9997) 12.51; valor 21.48; total 23.09 | DG 21.48 e IGV DG 1.61: todo en DG (mal ubicado) |
 | ICBPER | `xml/20700000053-01-F001-3064.xml` | ICBPER 7152 por línea: 3 bolsas × 0.50 = 1.50; IGV 18.00 sobre 100.00; total 119.50 | DG 100.00, IGV DG 18.00, ICBPER 1.50 (correcta) |
-| Redondeo USD | `xml/20700000061-01-F001-4062.xml` | En USD: BI 0.15, IGV 0.03, total 0.18; TC 3.300 (sintético, 010 CA-13) | USD, TC 3.300: DG 0.15, IGV DG 0.03, total 0.18 |
+| Redondeo USD | `xml/20700000061-01-F001-4062.xml` | En USD: BI 0.15, IGV 0.03, total 0.18; TC 3.300 (sintético, 010 CA-13) | `moneda` USD, TC 3.300 y montos en soles (072): DG 0.50, IGV DG 0.10, total 0.60 |
 | Zapatilla | `xml/20700000070-01-F001-5070.xml` | Línea «Par de zapatillas deportivas de prueba»: 150.00 + IGV 27.00 | DG 150.00, IGV DG 27.00, total 177.00 |
 
 ### Ventas (`sire/20700000002-ventas-202610.json`)
@@ -120,7 +120,7 @@ Sin XML. Montos en la moneda del comprobante. Cada (tipo, serie) se evalúa por 
 - **Mixta.** La tabla llama «total 21.48» al valor de venta (8.97 gravado + 12.51 no gravado). El importe total con IGV es 23.09. Es lo que cuadra con IGV 18 %: `igvEsperado(8.97, 18 %) = 1.61` (010).
 - **San Juan.** La fila tiene 770.00 en DG. Como el total de la fila debe igualar al del XML, el XML no tiene valor de venta: valor 0.00, ISC 770.00, total 770.00.
 - **ICBPER.** No hay tarifa documentada en `docs/`, así que se usa 0.50 por bolsa, como indica el plan. Es un valor de prueba.
-- **USD.** Los montos van en la moneda del comprobante. La conversión a PEN la hace 010 con el TC (D7).
+- **USD (spec 072).** En compras, la propuesta y el registro del SIRE traen los montos ya en soles (`moneda` y `tipoCambio` describen el comprobante) y el XML los trae en dólares. En ventas van en la moneda del comprobante y los convierte 010 con el TC (D7).
 - **Genéricos.** El periodo `202610` es de ejemplo. Los genéricos no tienen RUC del contribuyente; el mock los usa cuando no existe el fixture del RUC y periodo pedidos.
 
 ## Qué no es

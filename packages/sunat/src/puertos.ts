@@ -149,6 +149,8 @@ export interface ReferenciaXml {
   fechaEmision: string;
   moneda: "PEN" | "USD";
   tipoCambio?: string;
+  /** 072 (R-1): moneda en que ESTÁN los montos de esta referencia (soles en una fila del SIRE con tipo de cambio). */
+  montosEn?: "PEN" | "USD";
   baseGravada: string;
   igv: string;
   noGravado: string;

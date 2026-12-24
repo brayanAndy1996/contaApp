@@ -7,7 +7,7 @@ import { aplicarEdicion } from "./edicion";
 
 const factura = (emision: string): FechasTasa => ({ tipo: "01", emision });
 const igvDg = (bi: string, igv: string, fechas: FechasTasa) =>
-  aplicarEdicion(montosDe("PEN", {}), { biDg: bi, igvDg: igv }, fechas).cuadre.celdas.find((c) => c.columna === "igvDg")!;
+  aplicarEdicion(montosDe("PEN", {}), { biDg: bi, igvDg: igv }, fechas, { moneda: "PEN", tipoCambio: null }).cuadre.celdas.find((c) => c.columna === "igvDg")!;
 const cuadra = (igv: string, fechas: FechasTasa) => igvDg("100.00", igv, fechas).cuadra;
 
 describe("aplicarEdicion · tasas por fecha", () => {

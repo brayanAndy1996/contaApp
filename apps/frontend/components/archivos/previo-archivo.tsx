@@ -38,6 +38,7 @@ export function PrevioArchivo({
   // Spec 043 (R-4): errores de los datos que pide el formato oficial; una explicación por código y el aviso de filas viejas.
   const codigosOficiales = Object.keys(M.ayudaDatosOficiales).filter((c) => previo.errores.some((e) => e.codigo === c));
   const impacto = resumen.impactoIgv;
+  const porConfirmar = previo.errores.some((e) => e.codigo === "MONTOS_POR_CONFIRMAR");
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2 text-sm">
@@ -78,6 +79,11 @@ export function PrevioArchivo({
             </ul>
             <p className="m-0 font-semibold">{M.filasViejasAviso}</p>
             <p className="m-0">{M.filasViejasEditar}</p>
+          </Alert>
+        )}
+        {porConfirmar && (
+          <Alert tono="aviso" role="note">
+            {M.ayudaMontosPorConfirmar}
           </Alert>
         )}
         {libro === "ventas" && previo.errores.length > 0 && (

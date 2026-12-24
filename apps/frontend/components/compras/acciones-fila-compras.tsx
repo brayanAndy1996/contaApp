@@ -2,6 +2,7 @@
 
 import {
   DESTINOS_COMPRA,
+  type DecisionMonedaMontos,
   type DestinoCompra,
   type FilaCompraVista,
 } from "@contapp/shared";
@@ -18,6 +19,8 @@ import {
   MENSAJES_COMPRAS as M,
   clasificarCompra,
   descartarCompra,
+  masivaMonedaMontosCompras,
+  mensajeDeRechazoMasivo,
   restaurarCompra,
   type ContextoCompras,
   type ResultadoCompras,
@@ -36,8 +39,10 @@ import {
 import { useErrorAnunciado } from "./aviso-unico";
 import { AceptarSugerencias } from "./aceptar-sugerencia";
 import { MENSAJES_DATOS_SUNAT } from "../../lib/datos-sunat";
+import { ConfirmarMontos } from "./confirmar-montos";
 import { EditarDatosSunat } from "./editar-datos-sunat";
 import { ExcluirCompra } from "./excluir-compra";
+import { admiteMontos } from "./montos-soles";
 
 // Menú de acciones de una fila de compras (spec 015, D-7, D-10, D-11; HU-15, HU-17). Se enchufa en la grilla por
 // `renderAcciones(fila)` (T10). Clasificar DG/DGNG/DNG, aceptar sugerencias, excluir, restaurar y descartar (solo en
@@ -45,7 +50,7 @@ import { ExcluirCompra } from "./excluir-compra";
 // con el motivo. Cada acción espera la respuesta del servidor y recarga la fila y el resumen: el navegador no calcula
 // ni mueve montos.
 
-type Panel = "aceptar" | "excluir" | "descartar" | "datos" | null;
+type Panel = "aceptar" | "excluir" | "descartar" | "datos" | DecisionMonedaMontos | null;
 
 // La celda de la grilla recorta su contenido (`overflow-hidden`) y su fila usa `transform`, que además es el bloque
 // contenedor de todo lo `fixed`: el menú y las ventanas salen por un portal a `document.body` (T10), si no se verían
@@ -61,6 +66,8 @@ function Ventana({ children }: { children: ReactNode }) {
 
 /** Alto aproximado del menú: si no cabe debajo del botón, se abre hacia arriba. */
 const ALTO_MENU = 280;
+/** Lo que suman las dos acciones de montos en dólares (072). */
+const ALTO_MENU_MONTOS = 90;
 const ANCHO_MENU = 224;
 
 /** Tolerancia (px) al comparar la caja del botón: el subpíxel no cuenta como movimiento. */
@@ -176,6 +183,34 @@ export function AccionesFilaCompras({
     setOcupado(false);
   }
 
+  /** Spec 072: una sola compra por la ruta del lote; el rechazo llega en el informe, no como error HTTP. */
+  async function cambiarMontos(decision: DecisionMonedaMontos): Promise<void> {
+    if (ocupado) return;
+    setError(null);
+    setOcupado(true);
+    try {
+      const r = await masivaMonedaMontosCompras(contexto.clienteId, contexto.periodo, {
+        items: [{ compraId: fila.id, versionBase: fila.version }],
+        decision,
+      });
+      const rechazo = r.ok ? r.datos.rechazadas[0] : undefined;
+      if (r.ok && !rechazo) {
+        await recargarTrasExito(contexto, fila.id);
+        alAvisar?.(decision === "convertir" ? M.montosSoles.convertida : M.montosSoles.confirmada, "ok");
+      } else {
+        const mensaje = rechazo ? mensajeDeRechazoMasivo(rechazo.codigo) : !r.ok ? r.mensaje : MENSAJES.errorGeneral;
+        if (rechazo) await recargarTrasExito(contexto, fila.id);
+        else if (!r.ok) await recargarTrasError(contexto, fila.id, r);
+        setError(mensaje);
+        avisarError(mensaje);
+      }
+    } catch {
+      setError(MENSAJES.errorGeneral);
+      avisarError(MENSAJES.errorGeneral);
+    }
+    setOcupado(false);
+  }
+
   const clasificar = (destino: DestinoCompra) => {
     cerrarMenu();
     void ejecutar(
@@ -250,12 +285,13 @@ export function AccionesFilaCompras({
         disabled={bloqueo !== null || ocupado}
         title={bloqueo ?? undefined}
         onClick={() => {
+          const alto = admiteMontos(fila, "ya_en_soles") ? ALTO_MENU + ALTO_MENU_MONTOS : ALTO_MENU;
           const caja = boton.current?.getBoundingClientRect();
           cajaAlAbrir.current = caja ?? null;
           if (caja) {
             const left = Math.max(8, Math.min(caja.right - ANCHO_MENU, window.innerWidth - ANCHO_MENU - 8));
             setPosicion(
-              caja.bottom + ALTO_MENU > window.innerHeight && caja.top > ALTO_MENU
+              caja.bottom + alto > window.innerHeight && caja.top > alto
                 ? { bottom: window.innerHeight - caja.top + 4, left }
                 : { top: caja.bottom + 4, left },
             );
@@ -276,6 +312,8 @@ export function AccionesFilaCompras({
           style={{ position: "fixed", ...posicion }}
           className="z-50 flex w-56 flex-col rounded-control border border-linea bg-hoja p-1 text-tinta shadow-flotante"
         >
+          {admiteMontos(fila, "convertir") && item(M.montosSoles.convertir, () => abrirPanel("convertir"))}
+          {admiteMontos(fila, "ya_en_soles") && item(M.montosSoles.yaEnSoles, () => abrirPanel("ya_en_soles"))}
           {fila.excluida ? (
             item(M.restaurar, restaurar)
           ) : (
@@ -318,6 +356,19 @@ export function AccionesFilaCompras({
           document.body,
         )}
 
+      {(panel === "convertir" || panel === "ya_en_soles") && (
+        <ConfirmarMontos
+          contexto={contexto}
+          decision={panel}
+          filas={[fila]}
+          alConfirmar={() => {
+            const decision = panel;
+            setPanel(null);
+            void cambiarMontos(decision);
+          }}
+          alCancelar={cerrarPanel}
+        />
+      )}
       {panel === "aceptar" && (
         <Ventana>
           <AceptarSugerencias

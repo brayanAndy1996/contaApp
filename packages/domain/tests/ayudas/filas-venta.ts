@@ -114,6 +114,7 @@ export function compraLeida(over: Partial<CompraLeidaPlana> = {}): CompraLeidaPl
     razonSocial: "PROVEEDOR DE PRUEBA SAC",
     fecha: "2026-10-05",
     moneda: "PEN",
+    monedaMontos: null,
     tipoCambio: null,
     version: 1,
     excluida: false,

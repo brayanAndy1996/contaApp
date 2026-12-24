@@ -106,10 +106,36 @@ export const MENSAJES_ARCHIVO = {
   descargando: "Descargando…",
   errorDescarga: "No se pudo descargar el archivo.",
   reabiertoTrasUltima: "Reabierto después de la última versión",
+  /** Spec 072: avisos de un archivo generado antes de guardar los montos en soles, según dónde se muestran. */
+  avisosMoneda: {
+    version: {
+      agregadasEnDolares:
+        "Este archivo puede llevar compras que agregaste en dólares sin pasar a soles. Confirma los montos en Compras y genera el archivo de nuevo. Si ya lo subiste a SUNAT, revisa ese periodo.",
+      impactoInexacto:
+        "El impacto en el IGV calculado con este archivo puede estar mal por las compras en dólares. Antes de declarar, revisa el IGV en el resumen de Compras.",
+    },
+    confirmarEnvio: {
+      agregadasEnDolares:
+        "Antes de enviar: este archivo puede llevar compras que agregaste en dólares sin pasar a soles. Cancela, confirma los montos en Compras y genera el archivo de nuevo.",
+      impactoInexacto:
+        "El impacto en el IGV de este resumen puede estar mal por las compras en dólares. Antes de enviar, compáralo con el resumen de Compras.",
+    },
+    envio: {
+      agregadasEnDolares:
+        "El archivo de este envío puede llevar compras que agregaste en dólares sin pasar a soles. Confirma los montos en Compras; si estaban mal, genera y envía el archivo de nuevo.",
+      impactoInexacto:
+        "El impacto en el IGV de este envío puede estar mal por las compras en dólares. Antes de declarar, revisa el IGV en el resumen de Compras.",
+    },
+  },
+  /** Spec 072 (P-2): qué hacer con el error `MONTOS_POR_CONFIRMAR`. */
+  ayudaMontosPorConfirmar:
+    "Hay compras agregadas en dólares sin confirmar. En Compras, filtra «Montos por confirmar» y revisa cada una: si sus montos están en dólares, elige «Convertir a soles»; si ya están en soles, elige «Ya están en soles». Después vuelve a generar el archivo.",
   /** Nombre en español de los códigos del previo que antes se mostraban crudos (spec 020, DT-6). */
   codigosPrevio: {
     CUADRE: "Los montos no cuadran con el total",
     USD_SIN_TC: "Falta el tipo de cambio de un comprobante en USD",
+    MONTOS_POR_CONFIRMAR: "Falta confirmar si los montos están en soles",
+    MONTOS_EN_DOLARES: "Los montos están en dólares y deben ir en soles",
     SALTO_CORRELATIVIDAD: "Salto en la correlatividad de los comprobantes",
     // Spec 043 (R-3, R-4): aviso de archivo vacío y errores de los datos que pide el formato oficial.
     SIN_FILAS: "Sin operaciones",

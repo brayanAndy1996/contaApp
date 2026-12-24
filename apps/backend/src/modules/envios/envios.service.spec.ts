@@ -15,6 +15,9 @@ const bd = vi.hoisted(() => ({
   leerEnvio: vi.fn(),
   listarEnvios: vi.fn(),
   erroresDeEnvio: vi.fn(),
+  avisosMonedaDeArchivos: vi.fn(),
+  confirmarEnvio: vi.fn(),
+  leerEstadoCredenciales: vi.fn(),
 }));
 vi.mock("@contapp/db", async (original) => ({ ...(await original<typeof import("@contapp/db")>()), ...bd }));
 vi.mock("../compras/apoyo.js", async (original) => ({
@@ -62,6 +65,7 @@ const envio = (extra: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   for (const f of [...Object.values(bd), storage.leer]) f.mockReset();
   bd.erroresDeEnvio.mockResolvedValue({ errores: [], total: 0 });
+  bd.avisosMonedaDeArchivos.mockResolvedValue(new Map());
 });
 
 describe("preparar: lo que desaparece entre `prepararEnvio` y su lectura es un 404 sin eco", () => {
@@ -84,6 +88,39 @@ describe("preparar: lo que desaparece entre `prepararEnvio` y su lectura es un 4
       .catch((x: unknown) => x);
     expect(e).toBeInstanceOf(AccesoError);
     expect((e as AccesoError).codigo).toBe("no_encontrado");
+  });
+});
+
+describe("072: el aviso de moneda informa y no bloquea", () => {
+  it("`preparar` lo devuelve en el resumen y `confirmar` encola el envío igual", async () => {
+    const aviso = { agregadasEnDolares: true, impactoInexacto: false };
+    bd.prepararEnvio.mockResolvedValue("env-1");
+    bd.leerConfirmacionEnvio.mockResolvedValue({
+      id: "conf-1",
+      clienteId: CLIENTE,
+      periodo: "202610",
+      libro: "compras",
+      operacion: "reemplazar",
+      expiraEn: new Date("2026-10-05T10:05:00.000Z"),
+    });
+    bd.leerVersion.mockResolvedValue({ periodo: "202610", libro: "compras", version: 1, sha256Zip: "a".repeat(64), resumen: {} });
+    bd.leerClienteDto.mockResolvedValue({ ruc: "20700000002", razonSocial: "Empresa SAC" });
+    bd.avisosMonedaDeArchivos.mockResolvedValue(new Map([[VERSION, aviso]]));
+    bd.confirmarEnvio.mockResolvedValue(ENVIO);
+    bd.leerEstadoCredenciales.mockResolvedValue([{ tipo: "sire_api", estado: "valida" }]);
+    const encolador = {
+      encolarCon: async (_c: unknown, _e: unknown, antes: (tx: unknown) => Promise<void>) => {
+        await antes({});
+        return { trabajo: { id: "job-1" } };
+      },
+    };
+    const s = new EnviosService(db as never, encolador as never, storage as never, true);
+    const ruta = [SESION, ALCANCE, PERMISOS, CLIENTE, "202610", "compras"] as const;
+
+    const prep = await s.preparar(...ruta, { versionId: VERSION, operacion: "reemplazar" });
+    expect(prep.resumen.avisosMoneda).toEqual(aviso);
+    const r = await s.confirmar(...ruta, { confirmacionId: ENVIO, sha256Zip: "a".repeat(64), periodoEscrito: "202610" });
+    expect(r).toEqual({ envioId: ENVIO, jobId: "job-1" });
   });
 });
 

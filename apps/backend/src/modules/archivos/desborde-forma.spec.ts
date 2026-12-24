@@ -84,6 +84,7 @@ function compra(
     comprobante: { tipo: "01", serie: "F001", numero: String(n) },
     proveedor: { tipo: "6", numero: "20100070970" },
     fechaEmision: "2026-10-05",
+    moneda: origenUsd === null ? "PEN" : "USD",
     montos,
     tipoCambio: null,
     origenUsd,

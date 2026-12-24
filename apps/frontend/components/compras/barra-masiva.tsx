@@ -5,7 +5,9 @@ import {
   masivaAceptarSchema,
   masivaClasificarSchema,
   masivaExcluirSchema,
+  masivaMonedaMontosSchema,
   masivaRestaurarSchema,
+  type DecisionMonedaMontos,
   type DestinoCompra,
   type FilaCompraVista,
   type InformeMasiva,
@@ -18,6 +20,7 @@ import {
   masivaAceptarCompras,
   masivaClasificarCompras,
   masivaExcluirCompras,
+  masivaMonedaMontosCompras,
   masivaRestaurarCompras,
   type ContextoCompras,
   type ResultadoCompras,
@@ -27,7 +30,9 @@ import { RecordarTrasClasificar } from "../reglas/recordar-tras-clasificar";
 import { Button, Input, Label, velo } from "../ui";
 import type { AlAvisar } from "./accion-compras";
 import { useErrorAnunciado } from "./aviso-unico";
+import { ConfirmarMontos } from "./confirmar-montos";
 import { InformeMasivo } from "./informe-masivo";
+import { admiteMontos } from "./montos-soles";
 
 // Barra de acciones masivas (spec 015, D-8, RF-063, CA-7). Con filas seleccionadas ofrece clasificar, excluir (motivo
 // opcional), restaurar y «Aceptar R-RED» (en masa solo se acepta R-RED, 014 D-15). Hace UNA petición con el
@@ -81,13 +86,16 @@ export function BarraMasiva({
   const [ocupado, setOcupado] = useState(false);
   const [informe, setInforme] = useState<InformeMasiva | null>(null);
   const [recordar, setRecordar] = useState<OfertaRecordar | null>(null);
+  /** Spec 072: la confirmación abierta, con las compras tal como estaban al abrirla (de ahí el `versionBase`). */
+  const [montos, setMontos] = useState<{ decision: DecisionMonedaMontos; filas: FilaCompraVista[] } | null>(null);
 
   if (!contexto.permisos.clasificar) return null;
   if (seleccion.size === 0 && informe === null && recordar === null) return null;
 
-  const items = filas
-    .filter((f) => seleccion.has(f.id))
-    .map((f) => ({ compraId: f.id, versionBase: f.version }));
+  const elegidas = filas.filter((f) => seleccion.has(f.id));
+  const items = elegidas.map((f) => ({ compraId: f.id, versionBase: f.version }));
+  const porConvertir = elegidas.filter((f) => admiteMontos(f, "convertir"));
+  const porConfirmarSoles = elegidas.filter((f) => admiteMontos(f, "ya_en_soles"));
   const hayRed = filas.some(
     (f) => seleccion.has(f.id) && f.hallazgos.some((h) => h.regla === "R-RED"),
   );
@@ -101,6 +109,7 @@ export function BarraMasiva({
   async function aplicar(
     pedir: () => Promise<ResultadoCompras<InformeMasiva>>,
     destinoOk?: DestinoCompra,
+    enviadas: readonly { compraId: string }[] = items,
   ): Promise<void> {
     if (ocupado) return;
     setError(null);
@@ -118,7 +127,7 @@ export function BarraMasiva({
       const obsoletas = r.datos.rechazadas
         .filter((x) => x.codigo === "version_obsoleta")
         .map((x) => x.compraId);
-      const aplicadas = items
+      const aplicadas = enviadas
         .map((i) => i.compraId)
         .filter((id) => !rechazadas.has(id));
       const recargar = [...aplicadas, ...obsoletas];
@@ -192,6 +201,21 @@ export function BarraMasiva({
     );
   };
 
+  // Spec 072: solo viajan las que se mostraron en la confirmación; el tipo de cambio es el de cada compra.
+  const confirmarMontos = ({ decision, filas: mostradas }: NonNullable<typeof montos>) => {
+    setMontos(null);
+    const cuerpo = masivaMonedaMontosSchema.safeParse({
+      items: mostradas.map((f) => ({ compraId: f.id, versionBase: f.version })),
+      decision,
+    });
+    if (!cuerpo.success) return invalida();
+    void aplicar(
+      () => masivaMonedaMontosCompras(contexto.clienteId, contexto.periodo, cuerpo.data),
+      undefined,
+      cuerpo.data.items,
+    );
+  };
+
   function excluir(evento: FormEvent<HTMLFormElement>): void {
     evento.preventDefault();
     const limpio = motivo.trim();
@@ -246,6 +270,10 @@ export function BarraMasiva({
               setModo("excluir");
             })}
             {boton(M.restaurar, restaurar)}
+            {porConvertir.length > 0 &&
+              boton(M.montosSoles.convertir, () => setMontos({ decision: "convertir", filas: porConvertir }))}
+            {porConfirmarSoles.length > 0 &&
+              boton(M.montosSoles.yaEnSoles, () => setMontos({ decision: "ya_en_soles", filas: porConfirmarSoles }))}
             {boton(M.aceptarRed, aceptarRed, {
               deshabilitado: !hayRed,
               ayuda: hayRed ? undefined : M.aceptarRedSinSugerencia,
@@ -310,6 +338,16 @@ export function BarraMasiva({
             </p>
           )}
         </div>
+      )}
+      {montos !== null && (
+        <ConfirmarMontos
+          contexto={contexto}
+          decision={montos.decision}
+          filas={montos.filas}
+          seleccionadas={elegidas.length}
+          alConfirmar={() => confirmarMontos(montos)}
+          alCancelar={() => setMontos(null)}
+        />
       )}
       {recordar !== null && (
         <RecordarTrasClasificar

@@ -4,7 +4,8 @@
 //
 // Clave (`claveComprobante`): `tipo|SERIE|numero|tipoDoc|DOC`. Comparación (D-18): fecha, moneda, tipo de cambio, documento del
 // proveedor, las 10 columnas de monto y el total, con los mismos nombres y escala que devuelve `leerExistentesCompras`; nunca
-// la razón social. Lo guardado se compara con su versión 1 (el original del SIRE), no con lo que el usuario corrigió después.
+// la razón social. Lo guardado se compara con su versión 1 (el original del SIRE; en una agregada en dólares ya pasada a soles, esa
+// conversión: 072, H-072-4), no con lo que el usuario corrigió después.
 import {
   insertarCompras,
   leerEstadoPeriodo,

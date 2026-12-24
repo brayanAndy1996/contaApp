@@ -9,7 +9,7 @@ const ID = "0190a000-0000-7000-8000-0000000000b1";
 const XML = { origen: "real", detalle: { marca: "x" } } as unknown as NonNullable<CompraConXml["xml"]>;
 const fila = (xml: CompraConXml["xml"]): CompraConXml => ({
   id: ID, clienteId: "c", periodo: "202610", propuestaId: null, origen: "sire", clave: "k", tipoDoc: "01", serie: "F001", numero: "1",
-  docTipo: "6", docNumero: "20100070970", razonSocial: null, fecha: "2026-10-01", moneda: "PEN", tipoCambio: null, version: 1,
+  docTipo: "6", docNumero: "20100070970", razonSocial: null, fecha: "2026-10-01", moneda: "PEN", tipoCambio: null, monedaMontos: null, version: 1,
   excluida: false, motivo: null, clasificada: false, montos: { ...CERO, biDg: "500.00", total: "500.00" }, xml,
 });
 const guardado: HallazgoGuardadoCompra = {

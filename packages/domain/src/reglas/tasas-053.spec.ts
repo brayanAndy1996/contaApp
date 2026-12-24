@@ -172,6 +172,7 @@ const compra = (o: Partial<CompraEvaluable> = {}): CompraEvaluable => ({
   numero: "1040",
   fecha: "2026-10-15",
   moneda: "PEN",
+  tipoCambio: null, origen: "sire", monedaMontos: null,
   clasificada: false,
   montos: { ...CERO, biDg: "100.00", igvDg: "10.50", total: "110.50" },
   ...o,

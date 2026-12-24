@@ -152,14 +152,15 @@ describe("persistidorCompras.preparar: campos comparables (cadenas con la escala
     });
   });
 
-  it("redondeo USD (F001-4062): 0.15 + 0.03 = 0.18 con tipo de cambio 3.300", async () => {
+  // 072 (R-1): el SIRE la trae en soles (0.15 + 0.03 dólares a 3.300 = 0.50 + 0.10).
+  it("redondeo USD (F001-4062): en soles 0.50 + 0.10 = 0.60, con su moneda y tipo de cambio 3.300", async () => {
     const [f] = persistidorCompras.preparar([(await fixture())[3]!]);
     expect(f!.campos).toMatchObject({
       moneda: "USD",
       tipoCambio: "3.300",
-      biDg: "0.15",
-      igvDg: "0.03",
-      total: "0.18",
+      biDg: "0.50",
+      igvDg: "0.10",
+      total: "0.60",
     });
   });
 

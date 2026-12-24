@@ -14,7 +14,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Propuesta: se ajusta al aprobar
 | T8 | Documentos (CA-11) ∥ | devops | haiku | T4 | — | — | [x] |
 | T9 | Verificar criterios | tester | sonnet | T7, T8 | — | — | [x] |
 | T10 | Revisión final contra la spec | arquitecto | opus | T9 | — | — | [x] |
-| T11 | Cierre: PR, `cierre.md`, `ESTADO.md` | devops | haiku | T10 | — | — | [~] |
+| T11 | Cierre: PR, `cierre.md`, `ESTADO.md` | devops | haiku | T10 | — | — | [x] |
 
 Escalamientos: T8 · de haiku a sonnet · el simulador del curso quedó con la regla vieja.
 

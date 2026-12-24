@@ -11,7 +11,8 @@ import {
 } from "./documentos";
 import { leerObtencion, type ObtencionXml } from "./obtencion";
 
-export interface DetalleXmlLeido extends DetalleLeido {
+/** Sin `estadoMontos` (072): la lupa no lo muestra; compara según la marca `compra.monedaMontos`. */
+export interface DetalleXmlLeido extends Omit<DetalleLeido, "estadoMontos"> {
   /** Identidad del comprobante para su XML (RUC del proveedor, tipo, serie y número normalizados). */
   identidad: IdentidadXml;
   /** El XML vigente (mayor `n`) o `null`. */
@@ -40,5 +41,6 @@ export async function leerDetalleXml(
   });
   const xml = await leerXmlVigente(tx, clienteId, identidad);
   const obtencion = await leerObtencion(tx, clienteId, identidad);
-  return { ...d, identidad, xml, obtencion };
+  const { compra, proveedorNuevo, segunHistorial, versiones, hallazgos } = d;
+  return { compra, proveedorNuevo, segunHistorial, versiones, hallazgos, identidad, xml, obtencion };
 }

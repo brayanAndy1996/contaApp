@@ -17,6 +17,7 @@ const ZAPATILLA: CompraEvaluable = {
   numero: "5070",
   fecha: "2026-10-05",
   moneda: "PEN",
+  tipoCambio: null, origen: "sire", monedaMontos: null,
   clasificada: false,
   montos: { ...CERO, biDg: "150.00", igvDg: "27.00", total: "177.00" },
 };

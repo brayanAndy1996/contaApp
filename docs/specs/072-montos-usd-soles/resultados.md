@@ -1,0 +1,187 @@
+# Resultados 072 · Montos en soles para comprobantes en dólares
+
+## T3 · Pruebas de BD y contratos (rojo)
+
+| Suite | Resultado | Causa del rojo |
+|---|---|---|
+| `tests/aislamiento/moneda-montos-072*.spec.ts` | 23 rojas, 3 sin correr, 1 verde (RLS ya activo) | faltan las columnas 0113, la marca en los repositorios, `contarMontosUsd` y `avisosMonedaDeArchivos`; las 3 sin correr fallan en su siembra |
+| `packages/db/src/archivos/migraciones.spec.ts` | 3 rojas | no existe `0113_moneda_montos` |
+| `packages/shared` | 62 rojas, 5194 verdes | esquemas, valores por defecto y códigos nuevos |
+
+- Suites anteriores de compras, archivos y formato oficial: 455 verdes con el soporte cambiado.
+- La siembra y CA-6 (base temporal) se comprobaron con una 0113 provisional, luego retirada.
+- Expectativa vieja cambiada: `correcciones-t22.spec.ts`, la lista de rechazos de masiva suma `montos_ya_confirmados`.
+- `compras-soporte.ts`: la columna `moneda_montos` solo se nombra si la prueba la pide; `transformarFalso` conserva la marca y suma `ya_en_soles` y `convertir`.
+
+## T1 · Pruebas del dominio (rojo)
+
+`pnpm --filter @contapp/domain test`: 66 rojas, 4823 verdes (antes, 4829 verdes). `typecheck`, build y `lint`, limpios.
+
+| Pruebas | Rojas | Causa del rojo |
+|---|---|---|
+| `compras/moneda-montos.spec.ts` | 18 | stubs de `monedaDeMontos`, `montosPorConfirmar` y `altaEnSoles` sin implementar |
+| `dinero/tolerancia-usd-072.spec.ts` | 10 | stub de `toleranciaIgv` sin implementar |
+| `montos-usd-072.spec.ts` (CA-1 a CA-6, CA-8, casos reales) | 22 | se convierte otra vez (IGV 253.13); el XML en USD mueve dólares; sin tolerancia R-5, `MONTOS_POR_CONFIRMAR` ni moneda del documento |
+| `adaptadores`, `preparar`, `fila-reemplazo`, `generar`, `prevalidar` y `casos-reales/prevalidacion` | 16 | F001-4062 en soles con TC da `TC_INVALIDO`: la moneda aún se lee de los montos |
+
+Expectativas viejas cambiadas:
+- F001-4062 pasa de 0.15 / 0.03 / 0.18 a 0.50 / 0.10 / 0.60 (ayuda `filaUsd`, TXT de `casos-reales` y `huella`): el SIRE la trae en soles.
+- `adaptadores.spec`: la compra USD del SIRE con TC lleva montos `PEN` y `moneda` `USD`.
+- `fila-reemplazo.spec`: las filas sin TC se filtran por la moneda del documento, no por la de los montos.
+- `ronda2b.adv` (R2b-1): suma los tres exports. `ronda1b.adv` (Proxy): 17 lecturas pasan a 18, por `moneda`.
+- El resto de cambios en pruebas viejas solo añade los campos nuevos a los literales.
+
+Para T2 (los stubs dejan los campos nuevos como opcionales; al hacerlos obligatorios solo falla código de producción):
+- `CompraEvaluable` necesita además `tipoCambio`; `CompraParaReemplazo`, además `moneda`, con `montos` ya en la moneda de `monedaDeMontos`.
+- `planificarHistorial` (`reglas/r-his.ts`) tiene su propia lista de claves y debe aceptar `documento`.
+- `altaEnSoles` lanza `DineroError` si es USD sin TC válido.
+- La ayuda `filaReemplazo` pone los montos en la moneda del documento salvo `montosEn: "PEN"`.
+- Quitar los `eslint-disable` de los stubs.
+- Para T6: `packages/sunat/src/formatos/fixture-012.spec.ts` arma `FilaReemplazo` sin `moneda`.
+
+## T11 · Alta en dólares y avisos
+
+- Expectativa vieja cambiada: en `agregar-compra.spec.tsx` y `agregar-desde-xml.spec.tsx`, el alta en USD ahora simula `vista-soles` y espera la vista antes de guardar (P-3).
+
+## T4 · Migración 0113 y repositorios
+
+- `moneda-montos-072*` (27) y `migraciones.spec.ts`: verdes. La 0113 sobre 400.000 versiones tarda 3 ms en total; no reescribe ni recorre.
+- Pendientes de cambiar la expectativa (tester): 4 pruebas anteriores fijan la lista exacta de columnas y no contemplan las dos nuevas: `packages/db/src/archivos/esquema.spec.ts` (28 columnas), `packages/db/src/schema/compras.spec.ts` (columnas y opcionales de `compra_version`) y `tests/aislamiento/archivos-tablas.spec.ts` (28 columnas).
+- 5.000 compras, nuevo entre anterior (mediana de 25): listar 1,00 a 1,09 (1,09 a 1,20 en el peor caso: 1.500 en dólares sin marca y con sugerencia); resumir 0,94 a 1,07.
+- `impactoInexacto` solo si cambió el IGV de algún destino o se excluyó una fila con IGV: sin cambio de IGV el impacto era 0.00 también convertido.
+
+## T6 · Fixtures y pruebas de backend, worker y mock (rojo)
+
+| Para | En rojo |
+|---|---|
+| T7 | worker 10 (7 unitarias, 3 de integración); `sunat` 9: 4 nuevas y 5 de `pvsire` (ya rojas desde T2: a `generar-sintetico.ts` le falta `moneda`) |
+| T8 | 33 nuevas (21 en `compras/moneda-montos-072.int`, 5 `detalle.spec`, 5 `transformar.spec`, 1 `resumen.service`, 1 `igv-compras.int`), las expectativas viejas de abajo y las suites que hoy dan 500 por el 4.º argumento de `aplicarEdicion` |
+| T9 | 3 en `envios/avisos-moneda-072.int`; con avisos nuevos, 6 de `domain` (ventas y prorrata) y 4 de integración del backend |
+
+- Suites completas: backend unitarias 26 rojas de 1837 y, de integración, 319 de 5803; con un arreglo provisional solo del 500 (luego retirado) las suites viejas quedan verdes salvo las expectativas de abajo.
+- `db` (2740) y las pruebas 072 de aislamiento y columnas (101): verdes.
+- Único código de producción: `ReferenciaXml.montosEn?` en `puertos.ts`.
+
+Expectativas viejas cambiadas:
+- F001-4062 en el SIRE pasa de 0.15 / 0.03 / 0.18 a 0.50 / 0.10 / 0.60 (fixtures JSON y TXT, `LEEME.md` y sus lectores); su XML no cambia.
+- Alta en USD (`acciones.int`, `desde-xml.int`): se guarda convertida (R-2).
+- Lupa: SIRE USD con XML USD ya no se compara (`comparable: false`); el contrato suma la clave `comparable`.
+- Resumen e IGV estimado: la conversión se prueba con agregadas por confirmar; la del SIRE suma tal cual (R-1).
+- `integracion-012`: la fila USD del SIRE tiene montos `PEN` y `moneda` `USD`. Humo: el XML en dólares se compara convertido.
+- Mock de volumen: las filas USD van en soles y su IGV admite la tolerancia R-5.
+- Ventas y prorrata: suman el aviso `usd_sin_comprobar` / `ventas_usd_sin_comprobar`.
+- Listas de columnas: `archivo_generado` 28 → 29 y `compra_version` suma `moneda_montos`.
+- `*.adv`: `ronda1a` pasa los montos a soles; `ronda1b` y `desborde.adv` solo añaden `moneda`.
+
+Supuestos que fijan las pruebas:
+- El aviso de ventas sale solo si hay una USD convertida (con TC); sin TC queda solo `usd_sin_tipo_cambio`.
+- La referencia del XML sintético usa la marca de la versión 1, no la de la vigente.
+- Excel: los 11 títulos de monto llevan «(S/)» y la columna se llama «Moneda del comprobante».
+- Lote: una compra en soles o ya marcada se rechaza con `montos_ya_confirmados`.
+
+## T7 · Mock y worker
+
+- `sunat` 1518, `sire-archivo` 467 y worker de integración 1052: verdes. Worker unitarias: 1004 verdes y 1 roja por la prueba, no por el código.
+- Pendiente del tester: en `compras-historial.spec.ts`, `beforeEach(() => vi.mocked(...).mockClear())` devuelve el doble y vitest lo llama sin argumentos como limpieza. Con llaves (`{ ...; }`) pasa. T7 queda sin marcar hasta ese cambio.
+- Fuera de `sunat` y el worker: `leerDetalleCompra` (`db`) entrega `monedaMontos` en cada versión; el worker necesita la de la versión 1.
+
+## T13 · Ajustes de pruebas (H-072-3 y R-5 a 0.015 × TC + 0.01)
+
+Datos de entrada corregidos (las 25 rojas de H-072-3):
+- `filaReemplazo`: una fila USD con TC que no es agregada lleva los montos en soles por defecto (R-1); `montosEn: "USD"` para lo contrario.
+- `resumen.spec` y `ronda1a.adv` (conversión por componente de `resumirCambios`) piden `montosEn: "USD"`: conservan cifras y expectativas.
+- `prevalidar.spec` («origenUsd en una fila USD»): `montosEn: "USD"`; sin él pasaba por otra razón.
+- `aritmetica.spec`: solo cambia el título (el IGV se evalúa en soles, sin reconvertir).
+- `tasas-ronda1.adv` (bordes de año): base 14.33 → 143.30 e IGV en proporción; con la base chica, R-5 confundía 10 % con 10.5 %.
+
+Expectativas viejas cambiadas por R-5:
+- `tolerancia-usd-072`: ±0.07 (3.750), ±0.06 (3.300 y 3.000), ±0.03 (1.000), ±150.01 (9999.999); se suma TC 3.755.
+- CA-3 (dominio y backend): 67.58 y 67.59 cuadran, 67.60 no; por abajo 67.45 sí, 67.44 no.
+- `correcciones-072-t13`: rango USD de 21.48 / 1.61 pasa a 8.53 a 9.36.
+- `montos-usd-072.adv`: IGV escondido 0.06 → 0.08 (solo datos y comentarios).
+- `generador-compras.spec` (sunat): el mock admite ±0.06 (seguía verde).
+- Nueva propiedad: lo que cuadra a ±0.01 en dólares cuadra convertido (18 %, 10.5 %, 15 %).
+
+Rojo por R-5: `domain` 11 y backend de integración 1.
+Con el factor puesto de forma provisional (ya revertido): `domain`, `sunat`, unitarias de backend y worker en verde; integración de backend 5846 verdes y 1 roja ajena; de worker 1051 y 1 de rendimiento, que sola pasa.
+
+Pendiente, ajeno a estos ajustes: `aislamiento/hu40-api.int.spec.ts` (CA-12) no tiene caso para `POST …/compras/masivas/moneda-montos` ni `POST …/compras/vista-soles`.
+
+## Segunda ronda adversarial
+
+10 pruebas (`*-072-ronda2.adv*`): 8 verdes y 2 rojas, las dos por H-072-5 (baja). R-MIX, R-5, `MONTOS_EN_DOLARES` y «por revisar», sin fallos.
+
+## T14 · E2E con el backend real, datos antiguos y criterios
+
+E2E nuevos: `tests/e2e/flujos/montos-usd.e2e.ts` (E-18, 7 pruebas; los datos antiguos se siembran con la marca vacía en `soporte/siembra-usd.ts`), a 1366 px y la grilla, convertir y alta a 390 px. Ningún defecto de producción encontrado en los flujos.
+
+| Criterio | Cumple | Evidencia (cifras afirmadas) |
+|---|---|---|
+| CA-1 | Sí | `montos-usd-072.spec` (resumen 375.00 / 67.50 / 442.50, impacto −67.50, línea exacta del TXT); `igv-compras.int` (crédito 67.50, resultado 112.50); E-18 «filas del SIRE» |
+| CA-2 | Sí | `moneda-montos-072.int` (backend, a mano y desde XML: 375.11 / 67.54 / 442.65, `USD`, `3.750`); E-18 «alta» (vista previa, grilla y TXT) |
+| CA-3 | Sí | `montos-usd-072.spec` (67.54, 67.58, 67.59 y 67.45 cuadran; 67.60 y 67.44 no, en regla, edición y previo; PEN 67.53 sí, 67.54 no); `moneda-montos-072.int` |
+| CA-4 | Sí | `montos-usd-072.spec` (R-ISC sigue en 1000.00, nunca 50.00; R-GP «zapatilla»); `moneda-montos-072.int` |
+| CA-5 | Sí | `moneda-montos-072.int`, worker `moneda-montos-072.int`; E-18 «agregada antigua» y «en lote» (previo bloqueado, convertir, deshacer, «Ya están en soles», versión 1 intacta) |
+| CA-6 | Sí | `aislamiento/moneda-montos-072.spec` (filas idénticas al migrar) y `-archivos.spec`; E-18 «archivo anterior» (avisos en versión, confirmación y envío; SHA-256 igual). Además, con `db:migrate` real sobre una base en 0112 con datos: 113 → 114 migraciones, versiones, archivo y SHA-256 idénticos, columnas vacías |
+| CA-7 | Sí | `persistidor-compras.int` (0 nuevas y 0 distintas, con y sin marca); E-18 «alta» |
+| CA-8 | Sí | `montos-usd-072.spec` (propiedad, 200 corridas) |
+| CA-9 | Sí | `generador-compras.spec`, `ubl-sintetico.spec`; E-18 «alta» (grilla «en soles», edición «Montos en soles», lupa sin «Difiere»); Excel con «(S/)» en `moneda-montos-072.int` |
+| CA-10 | Pendiente | Corte 2 |
+| Casos reales | Sí | `montos-usd-072.spec`: redondeo USD, San Juan ISC, mixta 21.48 / 1.61 y zapatilla |
+
+Pruebas añadidas para la cobertura: `ubl-sintetico.spec` (+3; sin ellas la cobertura del worker quedaba en 87 % de ramas en `ubl-sintetico.ts` y el job `cobertura-worker` fallaba), `confirmar-montos.spec.tsx` (7) y un caso en `moneda-montos-072-archivos.spec`.
+
+Cobertura de los archivos de producción de la 072 (unión de las corridas; sentencias / ramas mínimas): domain 90.0 / 90.9, shared 100 / 93.3, sunat 98.3 / 90.8, backend 96.7 / 92.6, worker 95.4 / 91.1. Los umbrales de las configuraciones existentes pasan.
+- Bajo 90 % por líneas anteriores a la 072 (sus líneas nuevas sí se ejecutan): `db/compras/repositorio.ts` (83.3 % de ramas) y `operaciones.ts` (88.1 % de ramas, 88.9 % de funciones); la config de `db` no les fija umbral por archivo.
+- El frontend no tiene configuración de cobertura (medido con `--coverage`): bajo 90 % en alguna métrica `acciones-fila-compras` (ramas 88.7), `agregar-compra` (84.7), `barra-masiva` (86.0), `grilla-compras` (87.7), `cabecera-lupa`, `columnas-compras`, `historial-compra`, `lupa-compra`, `confirmar-envio` y `lib/{archivos,lupa-compras,prorrata,ventas}`. De la 072 quedan sin ejecutar solo guardas defensivas (envío doble, alta sin vista lista, cuerpo de lote inválido y alguna alternativa de mensaje).
+
+Suite completa (PostgreSQL 16):
+
+| Suite | Resultado |
+|---|---|
+| lint, typecheck, build | limpios |
+| domain, shared, sunat, sire-archivo, db | 4910, 5256, 1521, 467, 2740 verdes; rendimiento de domain verde |
+| aislamiento | 5297 verdes y 1 roja conocida (`credencial-r1a.adv.spec.ts:150`, PG 16) |
+| backend unitarias / integración | 1841 / 5861 verdes |
+| worker unitarias / integración / cierre | 1005 / 1052 / 3 verdes |
+| frontend | 2462 verdes (+ 7 nuevas) |
+| crypto, storage, queue, sunat-sol, límites | 291, 427, 1105, 570, 347 verdes |
+| E2E | 127 verdes y 3 rojas ajenas: `correo.e2e.ts:226` y `cuenta-segura.e2e.ts:138` (correo en consola), `bandeja.e2e.ts:300` (intermitente; sola pasa). `@volumen` 2 verdes |
+
+`sunat-sol` necesita `PLAYWRIGHT_BROWSERS_PATH`, que `turbo` no hereda: se corrió con `pnpm --filter`.
+
+Repositorio público: en `git diff f999293...HEAD` y en los archivos nuevos no hay RUC reales nuevos (solo sintéticos `207000000xx`), nombres ni montos de clientes, credenciales ni rutas de máquina.
+
+No verificado: PostgreSQL 17 y el correo por Mailpit (quedan para el CI); una venta USD real (P-1); el archivo aceptado por SUNAT.
+
+## T16 · Revisión final contra la spec
+
+**Veredicto: aprobado el corte 1** (segunda vuelta, tras corregir H-072-6 y H-072-7; ver «T16c»). Lo que sigue es la primera vuelta.
+
+- **R-1 a R-5, cumplen.** Conversión al entrar solo en `altaEnSoles`; toda lectura de compras usa `monedaDeMontos`. Los dólares no llegan al archivo (`MONTOS_POR_CONFIRMAR`, `MONTOS_EN_DOLARES`). La marca de cada versión nueva sale de `conMarca`, `marcaAlEntrar` o la copia de deshacer; la del historial queda vacía y vale soles.
+- **0113, cumple:** solo catálogo; permisos, RLS y triggers cubren las columnas nuevas; lo que escriba la versión anterior queda vacío.
+- **IGV, ventas y prorrata:** `igvAceptable` sigue siendo la única decisión; ventas pasa ±0.01 y solo suma avisos.
+- **Pruebas viejas:** cada cambio viene de la spec; ninguna aserción se relajó. En `tasas-ronda1.adv`, la base 143.30 solo hacía falta en USD (baja).
+- **H-072-6 (media), bloquea CA-6:** el aviso de una versión vieja no se puede quitar tras «Ya están en soles». Reproducido: regenerar devuelve la versión 1 y el aviso sigue. No debe contar la agregada cuya vigente lleve `PEN` y los mismos montos; en ese caso avisar `impactoInexacto`, porque aquel impacto se convirtió de más.
+- **H-072-7 (media):** `montos_en_soles = true` también en ventas. Debe quedar vacío en ese libro.
+- **Bajas:** `holguraRango` compara por identidad del objeto; `xml/detalle.ts` quita `estadoMontos` con un `void`. No sobra nada importante.
+- **Cobertura:** se acepta; no hay lógica nueva sin cubrir. No se repitió la suite.
+
+## T16b · Pruebas de H-072-6 y H-072-7 (rojo)
+
+| Suite | Resultado | Causa del rojo |
+|---|---|---|
+| `aislamiento/moneda-montos-072-archivos.spec` | 2 rojas, 12 verdes | la confirmada con los mismos montos sigue contando como agregada en dólares |
+| backend `envios/avisos-moneda-072.int` | 1 roja («ya_en_soles»), 5 verdes | igual, en la versión y en su envío |
+| worker `moneda-montos-072.int` | 1 roja, 3 verdes | el archivo de ventas queda con `montos_en_soles = true` |
+
+- Expectativa vieja cambiada: en «convertida después sí», la versión posterior ahora cambia los montos (375.00 / 67.50). Con los mismos montos era «Ya están en soles», que ya no avisa. Ninguna prueba fijaba `true` en ventas.
+- Con el periodo generado la decisión da 409 `periodo_generado`: la prueba HTTP lo reabre antes, como haría el contador.
+- Sin fijar: si una confirmada sin IGV también deja `impactoInexacto` (la prueba usa IGV 18.00).
+
+## T16c · Segunda vuelta: aprobado
+
+- **H-072-6 y H-072-7, corregidos.** El aviso de agregadas se apaga si la vigente lleva `PEN` con los mismos montos que tenía al generar; queda `impactoInexacto` solo si tiene IGV. Ventas deja la marca vacía. Las pruebas 072 de aislamiento, envíos y worker, y las de dominio afectadas, en verde.
+- **CA-6, confirmado `[x]`.**
+- **Límite aceptado:** si después de «Ya están en soles» se cambian los montos, el archivo viejo vuelve a avisar. El TXT ya no coincide con los datos: hay que generar otro, que nace sin aviso. Es un aviso de más en una versión superada, nunca uno de menos.
+- **Tiempo aceptado:** 109 ms en el extremo de 50 versiones × 2.000 compras en dólares; solo se paga con archivos anteriores a la 072.

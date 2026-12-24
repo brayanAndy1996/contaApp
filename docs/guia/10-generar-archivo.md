@@ -171,9 +171,11 @@ Hay dos casos en que reabrir cambia:
 
 | Código | Dónde | Qué significa | ¿Bloquea? |
 |---|---|---|---|
-| `IGV` | Compras y ventas | El IGV no corresponde a ninguna tasa vigente de la base. Ejemplo: «1.61 no es 18 % ni 10.5 % de 21.48». | Sí |
+| `IGV` | Compras y ventas | El IGV no corresponde a ninguna tasa vigente de la base. Ejemplo: «1.61 no es 18 % ni 10.5 % de 21.48». La tolerancia es ±0.01 en soles; en un comprobante en dólares, `0.015 × TC + 0.01` redondeado hacia arriba (±0.07 con TC 3.750), porque SUNAT convierte y redondea la base y el IGV por separado. | Sí |
 | «Los montos no cuadran con el total» (`CUADRE`) | Compras y ventas | La suma de las columnas no es igual al total. | Sí |
 | «Falta el tipo de cambio de un comprobante en USD» (`USD_SIN_TC`) | Compras y ventas | Un comprobante en USD no tiene tipo de cambio. | Sí |
+| «Falta confirmar si los montos están en soles» (`MONTOS_POR_CONFIRMAR`) | Solo compras | Una compra agregada en dólares sigue «Por confirmar»: sus montos no están convertidos. Su ayuda: «Hay compras agregadas en dólares sin confirmar. En Compras, filtra «Montos por confirmar» y revisa cada una: si sus montos están en dólares, elige «Convertir a soles»; si ya están en soles, elige «Ya están en soles». Después vuelve a generar el archivo.» Mientras quede una, no se genera, también en lote. | Sí |
+| «Los montos están en dólares y deben ir en soles» (`MONTOS_EN_DOLARES`) | Solo compras | Una compra que no es agregada tiene sus montos en dólares y el archivo los declararía como soles. Con datos normales no sale. Si sale, revisa su «Historial» antes de generar. | Sí |
 | `DUPLICADO`, `FECHA_INVALIDA`, `FECHA_POSTERIOR_AL_PERIODO`, `TC_INVALIDO` | Compras y ventas | Comprobante repetido, fecha mal escrita o posterior al periodo, tipo de cambio inválido. | Sí |
 | «Sin operaciones» (`SIN_FILAS`) | Compras y ventas | «Sin operaciones: se enviará un archivo vacío». El periodo no tiene filas para el archivo. | No: se genera un TXT vacío |
 | «Falta la fecha de vencimiento o de pago» (`FALTA_VENCIMIENTO`) | Compras y ventas | Ver «Errores del formato oficial». | Sí |
@@ -220,6 +222,17 @@ Nacen de lo que pide el formato oficial de SUNAT. Cada uno bloquea la generació
 | Nombre del ZIP y líneas | `LE2070000000220261000080400021112.zip` · «5 líneas» (una por fila no excluida) |
 | «SHA-256 del ZIP» | Los 64 caracteres de la huella, completos. Sirve para comprobar que el archivo que tienes es exactamente el que generó ContApp. |
 | Marca | Las versiones generadas antes del formato oficial conservan «Provisional: no subir a SUNAT». Las nuevas no la llevan. |
+
+### Avisos en versiones de antes del cambio de montos
+
+Una versión generada antes de guardar los montos en soles puede llevar compras que agregaste en dólares sin pasar a soles, o un impacto en el IGV calculado mal. Los archivos ya generados no cambian: ContApp solo lo avisa, en la versión y en su envío.
+
+| Dónde sale | Texto |
+|---|---|
+| En la versión | «Este archivo puede llevar compras que agregaste en dólares sin pasar a soles. Confirma los montos en Compras y genera el archivo de nuevo. Si ya lo subiste a SUNAT, revisa ese periodo.» |
+| En la versión, si el IGV puede estar mal | «El impacto en el IGV calculado con este archivo puede estar mal por las compras en dólares. Antes de declarar, revisa el IGV en el resumen de Compras.» |
+| Antes de enviar | «Antes de enviar: este archivo puede llevar compras que agregaste en dólares sin pasar a soles. Cancela, confirma los montos en Compras y genera el archivo de nuevo.» |
+| En un envío ya hecho | «El archivo de este envío puede llevar compras que agregaste en dólares sin pasar a soles. Confirma los montos en Compras; si estaban mal, genera y envía el archivo de nuevo.» |
 
 ## Reglas y límites
 

@@ -315,6 +315,8 @@ El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-fa
 
 **Resumen** («Importes en soles»): una fila por tipo con «Cantidad», «Base gravada», «IGV», «Exonerada», «Inafecta», «ISC», «ICBPER», «Otros» y «Total», y la fila «Total». Las notas de crédito restan. Las ventas en USD se convierten columna por columna con su tipo de cambio. Una venta en USD **sin** tipo de cambio no se suma y aparece el aviso «Hay ventas en USD sin tipo de cambio: no se incluyen en el resumen.».
 
+Si el periodo tiene ventas en dólares, el resumen muestra además este aviso: «Hay ventas en dólares y aún no está comprobado si sus montos ya vienen en soles. Antes de usar este resumen, compara esas ventas con tus comprobantes.». En ventas, por ahora nada cambia: las ventas en dólares se siguen convirtiendo con su tipo de cambio, como antes, hasta que una venta real en dólares confirme cómo las entrega SUNAT.
+
 **Correlatividad**
 
 | Texto | Significado |

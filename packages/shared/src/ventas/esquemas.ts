@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MONEDAS } from "../clientes/esquemas.js";
 import { datosOficialesVentaSchema, type DatosOficialesVenta } from "../datos-oficiales.js";
-import type { ExclusionVenta } from "./exclusion.js";
+import type { AvisoResumenVentas, ExclusionVenta } from "./exclusion.js";
 
 // Esquemas y DTOs de ventas (spec 013). Reglas duras: los montos viajan SIEMPRE como cadenas decimales
 // (nunca `number`; el frontend no suma ni compara) y las claves desconocidas se descartan (z.object).
@@ -223,7 +223,7 @@ export interface ResumenVentasDto {
   porTipo: ResumenTipoVentasDto[];
   total: MontosVentaDto & { cantidad: number };
   sinConvertir: { clave: string; moneda: string }[];
-  avisos: "usd_sin_tipo_cambio"[];
+  avisos: AvisoResumenVentas[];
 }
 
 export interface FaltanteVentasDto {
