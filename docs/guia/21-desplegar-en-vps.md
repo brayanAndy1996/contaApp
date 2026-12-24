@@ -129,6 +129,20 @@ sudo CONTAPP_VERSION=0.1.1 bash /opt/contapp/despliegue/scripts/actualizar.sh /o
 
 Carga las imágenes, respalda, migra y reinicia **solo** los contenedores de ContApp.
 
+### Al actualizar: montos en soles (spec 072)
+
+Esta versión cambia cómo se guardan las compras en dólares. Antes y después:
+
+- **Antes:** descarga un respaldo de la base con WinSCP (sección 10). El script también respalda, pero **no hay vuelta atrás simple**: la versión anterior volvería a convertir en dólares las compras que ya se guardaron en soles. Si algo sale mal, se corrige hacia adelante.
+- **Durante:** `actualizar.sh` migra la base con la versión anterior en marcha y luego reinicia todo. Lo que se guarde en ese rato queda con la marca vacía, «Por confirmar»: nunca aparece mal marcado, pero hay que revisarlo después.
+- **Después, en cada periodo con compras en dólares:**
+  - Si había un previo abierto o una generación en cola y el periodo tiene compras en dólares, el previo cambió: la generación responde «El periodo cambió desde que viste el previo.». Revisa el previo y genera de nuevo.
+  - Las sugerencias guardadas se vuelven a evaluar solas: las que ya no valen se rechazan. Luego pulsa «Volver a evaluar» en Compras, con el periodo abierto.
+  - Resuelve las «Por confirmar» con «Convertir a soles» o «Ya están en soles». Mientras quede alguna, no se puede generar el archivo.
+  - Revisa las «Por revisar» del SIRE: comprueba sus montos en soles y marca «Ya están en soles», o edítalos.
+  - Si ya enviaste a SUNAT un archivo con compras en dólares agregadas, el aviso dice «Si ya lo subiste a SUNAT, revisa ese periodo.»: revisa ese periodo antes de declarar.
+- **Periodos sin compras en dólares:** no cambia nada.
+
 ## Si algo sale mal
 
 | Situación | Qué hacer |

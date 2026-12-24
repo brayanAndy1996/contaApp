@@ -156,6 +156,17 @@ Las reglas que miran el XML (R-MIX exacta, R-ISC con el ISC del XML, R-GP) depen
 
 **Resultado esperado:** «Compra agregada.»; la fila aparece resaltada con la marca «Agregada». Si el comprobante ya existe (aunque esté excluido), verás «Ya existe en la propuesta» y el botón «Ubicar la compra existente», que te lleva a esa fila. No hay un botón «Duplicar»: cada compra se agrega con su propio formulario.
 
+### Agregar una compra en dólares
+
+Si la factura está en dólares, en «Moneda» elige USD: aparece «Tipo de cambio» (obligatorio) y escribes los montos **en dólares**, tal como figuran en el comprobante.
+
+1. Completa lo de siempre y el «Tipo de cambio», con hasta 3 decimales (por ejemplo `3.750`).
+2. Mira el panel **«Se guardará en soles»**: muestra los montos que se guardarán en soles y su «Total». Cada monto se convierte con ese tipo de cambio, y el total en soles es la suma de los montos convertidos, no el total en dólares multiplicado por el tipo de cambio.
+3. Revísalos. El formulario dice: «Revisa estos montos en soles antes de guardar. Si no coinciden, corrige el tipo de cambio o los montos en dólares.»
+4. Haz clic en «Agregar» solo cuando veas los soles. Mientras tanto dice «Calculando los montos en soles…». Si falta el tipo de cambio o un monto: «Completa el tipo de cambio y los montos para ver cuánto se guardará en soles.». Si no se pueden calcular: «No se pudieron calcular los montos en soles, así que todavía no se puede guardar. Revisa tu conexión y pulsa «Reintentar».»
+
+**Resultado esperado:** la compra se guarda en soles, y su fila dice «TC» y «en soles». Si cambias el tipo de cambio o un monto, los soles se vuelven a calcular: hasta verlos de nuevo, dice «Todavía no se puede guardar: espera a ver los montos en soles.».
+
 ### Completar los datos para SUNAT de una compra
 
 El archivo oficial del RCE pide datos que no son montos: la **fecha de vencimiento o de pago**, el **año de la DAM o DSI**, el **documento que modifica** (en notas de crédito y débito) y el **CAR**. ContApp los guarda al descargar o importar la propuesta, cuando SUNAT los trae, y también los puedes escribir tú. Si faltan, el previo del archivo ([módulo 10](10-generar-archivo.md)) lo avisa.
@@ -215,7 +226,29 @@ El panel «Resumen del periodo» es del **periodo entero** («no cambia con los 
 1. Por casillero: «Original del SIRE», «Vigente» y «Diferencia», con signo y texto: «+770.00 (aumenta)», «-177.00 (disminuye)», «0.00 (sin cambio)».
 2. «Con IGV y sin IGV»: los mismos casilleros repartidos entre «N compras con IGV» y «N compras sin IGV».
 
-Todo va en soles: las compras en USD se convierten con su tipo de cambio. Si una no tiene tipo de cambio, no suma y verás «1 compra en USD no se incluye en el resumen: falta su tipo de cambio.». Las excluidas y las descartadas no suman en «Vigente».
+Todo va en soles. Los montos que trae el SIRE ya están en soles y se suman tal cual, también los de una compra en dólares: no se vuelven a convertir. Solo las compras agregadas en dólares que siguen «Por confirmar» se convierten con su tipo de cambio, como antes, hasta que las confirmes (ver abajo). Una compra en dólares sin tipo de cambio no suma y verás «1 compra en USD no se incluye en el resumen: falta su tipo de cambio.». Las excluidas y las descartadas no suman en «Vigente».
+
+### Compras en dólares: «Por confirmar» y «Por revisar»
+
+Algunas compras en dólares llevan en la columna «Comprobante» la marca **«Por confirmar»** o **«Por revisar»**; una compra del SIRE en dólares sin esa marca ya está bien en soles. Pasa el cursor sobre la marca para leer su ayuda.
+
+| Marca | Qué significa | Qué hacer |
+|---|---|---|
+| **Por confirmar** | Una compra agregada en dólares (a mano o desde XML) **antes de este cambio**. Sus montos siguen en dólares y no están convertidos. Su ayuda: «Compra agregada con los montos en dólares. Conviértela a soles o indica que ya están en soles.» | Elige **«Convertir a soles»** o **«Ya están en soles»**. Mientras quede alguna, no podrás generar el archivo. |
+| **Por revisar** | Una compra del SIRE en dólares que, con la versión anterior de la app, aceptó una sugerencia con el XML en dólares o cambió de total. Sus montos ya están en soles. Su ayuda: «Compra del SIRE en dólares que se corrigió cuando la aplicación leía sus montos como dólares. Revísala.» | Comprueba sus montos en soles y marca **«Ya están en soles»**, o edítalos. Solo sale de la lista al editar sus montos, con «Ya están en soles» o al deshacer el cambio que alteró su total (así vuelve al total del SIRE). Ninguna otra acción la quita. |
+
+**«Convertir a soles»** se usa cuando los montos guardados están en dólares: la app los pasa a soles con el tipo de cambio de la compra. El diálogo muestra cada casillero con su «Después (soles)» y pide confirmar con **«Sí, convertir a soles»**. Resultado: «Montos convertidos a soles.».
+
+**«Ya están en soles»** se usa cuando las cifras guardadas ya son soles: no cambian y dejan de multiplicarse por el tipo de cambio. Pide confirmar con **«Sí, ya están en soles»**. Resultado: «Montos confirmados en soles.». En una compra «Por revisar», el diálogo explica: «Los montos no cambian. La compra deja de estar «Por revisar».».
+
+Puedes marcar varias compras y aplicarlo en bloque. Si alguna no corresponde, el diálogo dice «Se aplica a N de las M seleccionadas; las demás no cambian.». Se puede revertir con «Deshacer».
+
+El resumen te ayuda a encontrarlas:
+
+- «N compras en dólares tienen los montos por confirmar. Mientras tanto, el resumen los convierte con el tipo de cambio y no podrás generar el archivo. Búscalas con el filtro «Montos por confirmar», en «Con IGV» y en «Sin IGV».» (con una sola: «1 compra en dólares tiene los montos por confirmar.»)
+- «N compras en dólares están por revisar: comprueba que sus montos en soles sean correctos y marca «Ya están en soles». Búscalas con el filtro «Montos por revisar», en «Con IGV» y en «Sin IGV».»
+
+Con compras en dólares, la grilla muestra la nota «Los montos están en soles (S/), también en las compras en dólares.» y, si hay compras por confirmar, añade «Las marcadas «Por confirmar» todavía tienen sus montos en dólares.».
 
 ### Marcar el periodo como revisado o reabrirlo
 
@@ -245,12 +278,12 @@ En pantallas de menos de 1024 px de ancho las columnas de los extremos dejan de 
 |---|---|
 | Seleccionar | Casilla para las acciones en bloque. |
 | Tipo | Código del comprobante (`01` factura…). |
-| Comprobante | Serie-número, «⚠ Con alerta: R-…», «Agregada», «Excluida», «Actualizada». |
+| Comprobante | Serie-número, «⚠ Con alerta: R-…», «Agregada», «Excluida», «Actualizada» y, en una compra en dólares, «Por confirmar» o «Por revisar». |
 | Proveedor | Razón social (o «(sin razón social)»), tipo y número de documento y las marcas «Proveedor nuevo» o «Según historial» (la clasificó una regla aprendida, [módulo 13](13-reglas-aprendidas.md)). |
-| Fecha, Moneda | Fecha de emisión; moneda y, en USD, «TC 3.300». |
+| Fecha, Moneda | Fecha de emisión; moneda y, en USD, «TC 3.300» con «en soles» (o «en dólares», si la compra está por confirmar). |
 | Destino | «DG», «DGNG», «DNG», «Mixta» (base en más de un casillero) o «Sin base», y «Clasificada» / «Por clasificar». Es informativo: lo calcula la pantalla según qué bases tienen monto. |
 | Con alerta | Cada regla con su explicación. |
-| DG (Base, IGV), DGNG (Base, IGV), DNG (Base, IGV), No gravado, ISC, ICBPER, Otros | Las 10 columnas de monto editables, en la moneda del comprobante. |
+| DG (Base, IGV), DGNG (Base, IGV), DNG (Base, IGV), No gravado, ISC, ICBPER, Otros | Las 10 columnas de monto, editables. Están en soles; en una compra «Por confirmar» están en dólares y el total dice «en US$». |
 | Total | Suma de las 10 columnas. No se edita. |
 | Lupa | Botón «Ver comprobante» que abre la lupa (módulo 09). El encabezado dice «Lupa». |
 | Acciones | Menú «Acciones» y botón «Historial». |
@@ -263,7 +296,7 @@ Los encabezados de la grilla separan las filas en «Con IGV (N)», «Sin IGV (N)
 |---|---|
 | «Editando F001-3064 · Total …» | Hay una fila abierta; el total es el que estás tecleando. |
 | «Hay cambios sin guardar» | Tocaste celdas que aún no se enviaron. |
-| «(No cuadra)» junto a una explicación | El IGV o el total de esa celda no cuadran. |
+| «(No cuadra)» junto a una explicación | El IGV o el total de esa celda no cuadran. En un comprobante en dólares, el IGV tiene una tolerancia mayor: `0.015 × TC + 0.01`, redondeado hacia arriba (±0.07 con TC 3.750). |
 | «Cuadre no verificado» | No se pudo consultar el cuadre; el total local sigue siendo correcto. |
 | «El monto admite como máximo 2 decimales: corrígelo para guardarlo.» | La celda no se envía hasta corregirla. |
 
@@ -301,7 +334,7 @@ Usa el cliente `20700000002`, su credencial SIRE guardada y el periodo `202610`.
 4. **Editar con teclado (ICBPER).** En F001-3064 ve a «Base DG», Enter, escribe `200.00`, Tab. Verás «Editando F001-3064 · Total 219.50» y «IGV DG: 18.00 no es 18 % ni 10.5 % de 200.00 (No cuadra)». Escribe `36.00`: «Total 237.50» y desaparece «No cuadra». Enter: «Cambios guardados.»; el total del resumen pasa a «1,090.19 | 1,208.19 | +118.00 (aumenta)». Fíjate en que el ICBPER 1.50 sigue en su columna: no es base ni IGV. Ahora, con el foco en la grilla, Ctrl+Z: «Se deshizo la operación (1 compras).» y todo vuelve a 1,090.19.
 5. **San Juan (R-ISC).** Vista «Sin IGV», F001-1040: Base DG 770.00, IGV DG 0.00, total 770.00. «Acciones» → «Aceptar sugerencias» → «Aceptar» en R-ISC. Sin XML te pide confirmar («…Base gravada 770.00 con IGV 0: posible ISC»): «Confirmar». Con XML se aplica directo. Resultado: «Sugerencia aceptada.», Base DG 0.00, ISC 770.00 y total 770.00. En el resumen: Base DG «1,041.98 | 271.98 | -770.00 (disminuye)», ISC «0.00 | 770.00 | +770.00 (aumenta)» y el Total sigue «0.00 (sin cambio)».
 6. **Mixta (R-MIX).** Vista «Con IGV», F001-2056: Base DG 21.48, IGV DG 1.61, total 23.09. «Acciones» → «Aceptar sugerencias» → «Aceptar» en R-MIX. Sin XML aparece «Monto gravado (base con IGV)»: escribe `8.97` y haz clic en «Aceptar sugerencia» (el rango válido va de 8.92 a 8.97; fuera de él se rechaza). Con XML se aplica directo con 8.97. Resultado: Base DG 8.97, IGV DG 1.61, No gravado 12.51 y total 23.09. En el resumen, Base DG vigente 259.47 y No gravado «+12.51 (aumenta)».
-7. **USD.** Mira F001-4062: «Moneda» USD con «TC 3.300» y montos en dólares (0.15, 0.03, 0.18). En el resumen esa compra suma convertida a soles (0.50 de base, 0.10 de IGV, 0.60 de total), por eso el total del periodo es 1,090.19. No sale el aviso de USD sin tipo de cambio.
+7. **USD.** Mira F001-4062: «Moneda» USD con «TC 3.300» y, bajo el tipo de cambio, «en soles». El SIRE ya trae sus montos en soles: 0.50 de base, 0.10 de IGV y 0.60 de total. La app los muestra tal cual, sin convertirlos otra vez. En el resumen suma 0.60, por eso el total del periodo es 1,090.19. No sale ninguna marca «Por confirmar» ni el aviso de USD sin tipo de cambio.
 8. **Zapatilla (R-GP o exclusión manual).** Si ves R-GP en F001-5070, «Aceptar sugerencias» → «Aceptar» → «Confirmar»: la compra pasa a «Excluidas». Si no lo ves (sin XML en las reglas), hazlo a mano: «Acciones» → «Excluir», motivo «Gasto personal: zapatillas», «Excluir». En ambos casos: «Con IGV» queda con 3 filas y el Total del resumen pasa a «1,090.19 | 913.19 | -177.00 (disminuye)». En «Excluidas» la verás con la marca «Excluida». Haz clic en su «Historial»: verás la versión «Excluida» (y el motivo, si lo escribiste). Luego «Acciones» → «Restaurar»: «Compra restaurada.» y el total vuelve a 1,090.19.
 9. **Clasificar en bloque y deshacer.** Marca «Seleccionar F001-3064», «Seleccionar F001-4062» y «Seleccionar F001-5070». En la barra, «Clasificar como DNG». El informe dice «3 aplicadas» y abajo «3 aplicadas · 0 rechazadas». Las tres pasan a «DNG · Clasificada» y pierden la alerta R-NEW. Ctrl+Z: «Se deshizo la operación (3 compras).» y vuelven a «Por clasificar». Ctrl+Y: «Se rehízo la operación (3 compras).».
 10. **Agregar, duplicado y descartar.** «Agregar compra»: serie `F002`, número `1234`, fecha 2026-10-20, documento `20700000096`, razón social `PRUEBA AGREGADA`, Base DG `100.00`, IGV DG `18.00`. El Total muestra 118.00. «Agregar»: «Compra agregada.» y la fila F002-1234 con «Agregada». Repite con la misma serie y número: «Ya existe en la propuesta» → «Ubicar la compra existente». Después, en F002-1234, «Acciones» → «Descartar» → «Confirmar»: «Compra descartada.».
@@ -336,6 +369,9 @@ Usa el cliente `20700000002`, su credencial SIRE guardada y el periodo `202610`.
 | El trabajo `sire.propuesta.importar` terminó «Con error». | El periodo pasó a generado, o el archivo era de otro RUC o periodo. El archivo temporal ya se borró. | Corrige la causa y vuelve a subir el archivo. |
 | Importar me dice «El archivo no es válido…». | No es el TXT o ZIP del SIRE de compras, o se guardó en otra codificación. | Descárgalo de nuevo del portal y súbelo sin guardarlo. |
 | Importo el CSV o Excel de ContApp y no me deja. | En compras solo se importa el archivo real del portal SIRE. | Usa el TXT o el ZIP del portal. |
+| El archivo no se puede generar: «Falta confirmar si los montos están en soles». | Hay compras agregadas en dólares «Por confirmar». | Filtra «Montos por confirmar» y elige «Convertir a soles» o «Ya están en soles» en cada una (o en bloque). |
+| Una compra dice «Por revisar» y no sé si sus montos están bien. | Es una compra del SIRE en dólares que, con la versión anterior de la app, aceptó una sugerencia con el XML en dólares o cambió de total. | Comprueba sus montos en soles y marca «Ya están en soles», o edítalos. |
+| No me deja guardar la compra en dólares. | Los soles todavía no están calculados o falta el tipo de cambio. | Escribe el tipo de cambio y espera a ver «Se guardará en soles»; si dice «Reintentar», pulsa ese botón. |
 
 ## Comprueba lo aprendido
 

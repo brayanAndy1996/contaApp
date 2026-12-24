@@ -43,7 +43,7 @@ El comentario de cabecera del archivo (`prevalidar.ts:1-9`) resume el orden de l
 |---|---|
 | Un campo que rompe el formato: obligatorio vacío, demasiado largo, RUC inválido, `\|`, salto de línea, carácter de control o fuera de la codificación | R-ISC: base gravada con IGV 0.00 (San Juan) |
 | Total ≠ Σ componentes (tolerancia **0.00**) | R-NEW: proveedor nuevo |
-| IGV que no corresponde a ninguna tasa vigente de la base (±0.01) | R-GP: posible gasto personal (la «zapatilla») |
+| IGV que no corresponde a ninguna tasa vigente de la base (±0.01; en un comprobante en dólares, la de 072 R-5: `0.015 × TC + 0.01`) | R-GP: posible gasto personal (la «zapatilla») |
 | Fila USD sin tipo de cambio o con la conversión descuadrada | Ventas: salto de correlatividad («Falta B001-291») |
 | El mismo comprobante dos veces | `RAZON_SOCIAL_RECORTADA` (012b, sección 6) |
 

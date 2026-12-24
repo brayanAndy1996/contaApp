@@ -294,7 +294,7 @@ Las rutas (plan, «Contratos») cuelgan de `/clientes/:clienteId/periodos/:perio
 
 **Subir XML (HU-22).** El XML tiene que ser **de esa compra**: mismo RUC emisor, tipo, serie, número, y el receptor tiene que ser el RUC del cliente (D-3). Si no, `422 xml_ajeno` con los campos que difieren. Es como verificar que la factura que te entregan está a nombre de tu cliente antes de archivarla.
 
-**Agregar desde XML (HU-18, P-9).** Desde «Agregar compra», el contador elige el XML; la vista previa prellena todo y solo pide el **destino** (DG, DGNG, DNG). Si el comprobante es en **USD**, pide además el **tipo de cambio**: el XML no suele traerlo y 014 lo exige. Se valida con el mismo `agregarCompraSchema` que el ingreso manual (`apps/backend/src/modules/compras/desde-xml.service.ts:140-153`).
+**Agregar desde XML (HU-18, P-9).** Desde «Agregar compra», el contador elige el XML; la vista previa prellena todo y solo pide el **destino** (DG, DGNG, DNG). Si el comprobante es en **USD**, pide además el **tipo de cambio**: el XML no suele traerlo y 014 lo exige. Con ese tipo de cambio, el servidor convierte cada componente al entrar (072, R-2: el total es la suma de los componentes convertidos) y `POST …/compras/vista-soles` muestra los soles antes de guardar, sin escribir nada. Se valida con el mismo `agregarCompraSchema` que el ingreso manual (`apps/backend/src/modules/compras/desde-xml.service.ts:140-153`).
 
 USD sin tipo de cambio, o PEN con uno, da `400 solicitud_invalida`. Si la compra ya existe, `409 duplicado`.
 
@@ -305,6 +305,8 @@ USD sin tipo de cambio, o PEN con uno, da `400 solicitud_invalida`. Si la compra
 El teclado (`lupa-compra.tsx:199-234`): **← →** recorren las compras en el orden de la grilla, **Esc** cierra, **Enter** abre la aceptación de la sugerencia visible y un **segundo Enter** la confirma (decisión del usuario (c)). En un campo de texto, las flechas y Enter son del campo.
 
 **«Editar»** (decisión del usuario (b)): la lupa no tiene un formulario propio. El botón recarga la fila, cierra la lupa y abre esa compra en edición en la grilla de 015, con sus mismas rutas y sus mismos 409 y 422 (`lupa-compra.tsx:177-188`). Una sola forma de editar, un solo lugar donde corregir errores.
+
+**Compra en dólares con XML en dólares (072, corte 1).** Los montos del SIRE están en soles (R-1) y los del XML, en dólares: compararlos marcaría todo como distinto. El servidor marca la comparación como no comparable (`comparable = false` en `detalleLupaSchema`, calculado en `esComparable`, `apps/backend/src/modules/compras/detalle.ts`). La tabla muestra «No se compara» en cada fila, las cabeceras «SIRE (S/)» y «XML (US$)», y la nota «No se compara: XML en dólares, compra en soles. El XML y sus ítems se muestran en dólares.». Si el documento es en soles y el XML en dólares, sale el aviso «La moneda del XML (USD) no coincide con la de la fila (PEN). Se muestran sin convertir.». Además (R-4), el XML en dólares no alimenta las reglas de una fila en soles; R-GP sí lee la glosa.
 
 El estado del XML se muestra siempre en texto: «XML simulado», «XML subido por … el …», «Pendiente», o «No disponible» con «Reintentar» y «Subir XML». Las glosas y la razón social se pintan como **texto** (sin `dangerouslySetInnerHTML`): un `<script>` en una glosa se ve como letras, no se ejecuta (CA-17).
 
