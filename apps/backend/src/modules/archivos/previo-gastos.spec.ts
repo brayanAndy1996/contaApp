@@ -76,6 +76,7 @@ const compra = (n: number, extra: Partial<CompraLeidaPlana> = {}): CompraLeidaPl
   fecha: "2026-10-05",
   moneda: "PEN",
   tipoCambio: null,
+  monedaMontos: null,
   version: 1,
   excluida: false,
   montos: {

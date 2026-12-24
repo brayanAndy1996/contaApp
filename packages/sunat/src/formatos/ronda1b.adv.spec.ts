@@ -138,6 +138,7 @@ describe("ronda 1b · generarTxt → empaquetar", () => {
       comprobante: { tipo: "01", serie: "F001", numero: "123" },
       proveedor: { tipo: "6", numero: "20100070970", razonSocial: "ÑANDÚ ¡¿ÿ ÁÉÍÓÚ" },
       fechaEmision: "2026-10-05",
+      moneda: "PEN",
       montos: MontosComprobante.desde("PEN", { biDg: "100.00", igvDg: "18.00", total: "118.00" }),
       tipoCambio: null,
       origenUsd: null,

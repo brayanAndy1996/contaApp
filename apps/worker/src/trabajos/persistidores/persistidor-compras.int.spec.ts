@@ -822,6 +822,34 @@ describe("CA-17 (D-18, DU-2, DU-17): descarga repetida = complementar", () => {
     expect(await contarDiferencias(admin, m.c.id)).toBe(0);
   });
 
+  // 072 (CA-6, CA-7, R-3): el SIRE trae la F001-4062 en soles; se guarda marcada `PEN` y volver a bajarla no la cambia.
+  it("072 · CA-7: la fila en dólares entra en soles con marca `PEN`, y repetir da 0 nuevas y 0 distintas, también si no tenía marca", async () => {
+    const m = await mundoVentas(e, backend, { ruc: RUC_FIXTURE });
+    const antigua = await mundoVentas(e, backend, { ruc: RUC_FIXTURE });
+    const usd = porNumero(await fixtureCompras(), "4062");
+    expect([usd.moneda, usd.biDg, usd.igvDg, usd.total]).toEqual(["USD", "0.50", "0.10", "0.60"]);
+    // La guardada antes de la 072: los mismos montos en soles, sin marca.
+    await sembrarCompra(admin, antigua, usd);
+    const marca = async (cliente: string) =>
+      (
+        await admin.pool.query(
+          `select v.moneda_montos as marca, v.total::text as total from compra c join compra_version v on v.compra_id = c.id
+            where c.cliente_id = $1 and c.numero = '4062' order by v.n`,
+          [cliente],
+        )
+      ).rows as Array<{ marca: string | null; total: string }>;
+    const api = new SireApiControlado();
+    await conWorker(api, async () => {
+      await descargar(m);
+      const segunda = await descargar(m);
+      expect(segunda.resultado).toMatchObject({ nuevas: 0, iguales: 5, distintas: 0 });
+      const sobreAntigua = await descargar(antigua);
+      expect(sobreAntigua.resultado).toMatchObject({ nuevas: 4, iguales: 1, distintas: 0 });
+    });
+    expect(await marca(m.c.id)).toEqual([{ marca: "PEN", total: "0.60" }]);
+    expect(await marca(antigua.c.id)).toEqual([{ marca: null, total: "0.60" }]);
+  });
+
   it("la razón social no cuenta para comparar: la misma fila con otra razón social es igual y no se actualiza", async () => {
     const m = await mundoVentas(e, backend);
     const api = new SireApiControlado();

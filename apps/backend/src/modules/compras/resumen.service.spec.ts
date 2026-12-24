@@ -53,7 +53,7 @@ const montos = (igvDg: string, igvDgng = "0.00", igvDng = "0.00") => ({
   total: Money.suma([igvDg, igvDgng, igvDng].map((v) => Money.desde(v, "PEN")), "PEN").toString(),
 });
 const compra = (id: string, igv: ReturnType<typeof montos>, extra: Partial<CompraParaResumen> = {}): CompraParaResumen =>
-  ({ id, origen: "sire", moneda: "PEN", tipoCambio: null, excluida: false, original: igv, vigente: igv, ...extra }) as CompraParaResumen;
+  ({ id, origen: "sire", moneda: "PEN", tipoCambio: null, monedaMontos: null, excluida: false, original: igv, vigente: igv, ...extra }) as CompraParaResumen;
 
 describe("ResumenComprasService.igvVigente (026, CA-12)", () => {
   const tx = {} as never;
@@ -81,21 +81,31 @@ describe("ResumenComprasService.igvVigente (026, CA-12)", () => {
   it("una suma fuera de NUMERIC(14,2) es `resumen_fuera_de_rango` (ComprasError), no un error de dominio", async () => {
     // Dos USD con tipo de cambio 1.000: cada una cabe, su suma en PEN no (`MontoFueraDeRangoError` del dominio).
     vi.mocked(leerLoteParaResumen).mockResolvedValueOnce([
-      compra("a", montos("999999999999.99"), { moneda: "USD", tipoCambio: "1.000" }),
-      compra("b", montos("999999999999.99"), { moneda: "USD", tipoCambio: "1.000" }),
+      compra("a", montos("999999999999.99"), { origen: "agregada", moneda: "USD", tipoCambio: "1.000" }),
+      compra("b", montos("999999999999.99"), { origen: "agregada", moneda: "USD", tipoCambio: "1.000" }),
     ]);
     const p = new ResumenComprasService(db).igvVigente(tx, "c", "202610");
     await expect(p).rejects.toBeInstanceOf(ComprasError);
     await expect(p).rejects.toMatchObject({ codigo: "resumen_fuera_de_rango" });
   });
 
-  it("las USD con tipo de cambio se convierten fila a fila y se suman a las PEN", async () => {
+  it("las agregadas en dólares por confirmar se convierten fila a fila y se suman a las PEN", async () => {
     vi.mocked(leerLoteParaResumen).mockResolvedValueOnce([
       compra("a", montos("10.00")),
-      compra("b", montos("100.00", "0.00", "0.00"), { moneda: "USD", tipoCambio: "3.500" }),
+      compra("b", montos("100.00", "0.00", "0.00"), { origen: "agregada", moneda: "USD", tipoCambio: "3.500" }),
     ]);
     const r = await new ResumenComprasService(db).igvVigente(tx, "c", "202610");
     expect(r.igvDg).toBe("360.00");
+  });
+
+  // 072 (R-1, CA-1): lo que ya está en soles no se convierte otra vez.
+  it("una USD del SIRE con tipo de cambio y una agregada marcada `PEN` suman tal cual", async () => {
+    vi.mocked(leerLoteParaResumen).mockResolvedValueOnce([
+      compra("a", montos("67.50", "1.00", "2.00"), { moneda: "USD", tipoCambio: "3.750" }),
+      compra("b", montos("67.54"), { origen: "agregada", moneda: "USD", tipoCambio: "3.750", monedaMontos: "PEN" }),
+    ]);
+    const r = await new ResumenComprasService(db).igvVigente(tx, "c", "202610");
+    expect(r).toEqual({ igvDg: "135.04", igvDgng: "1.00", igvDng: "2.00", estado: "abierto" });
   });
 
   it("un error ajeno de lectura se relanza tal cual", async () => {

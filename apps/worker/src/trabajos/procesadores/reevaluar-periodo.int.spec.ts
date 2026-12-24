@@ -546,7 +546,7 @@ describe("053 · CA-8: «Volver a evaluar» quita el R-MIX falso de una compra a
     const id = await sembrarCompra(admin, m, f);
     const h = crearEvaluarCompras([], { xmlSimuladoEnReglas: false })({
       docTipo: "6", docNumero: f.rucContraparte, tipoDoc: f.tipo, serie: f.serie, numero, fecha: "2025-10-05",
-      moneda: "PEN", clasificada: false,
+      moneda: "PEN", tipoCambio: null, origen: "sire", monedaMontos: null, clasificada: false,
       montos: { biDg: f.biDg, igvDg: f.igvDg, biDgng: f.biDgng, igvDgng: f.igvDgng, biDng: f.biDng, igvDng: f.igvDng,
         noGravado: f.noGravado, isc: f.isc, icbper: f.icbper, otrosTributos: f.otros, total: f.total },
     }).find((x) => x.regla === "R-MIX");

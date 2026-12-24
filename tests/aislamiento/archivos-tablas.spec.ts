@@ -134,9 +134,11 @@ describe("0040 · columnas y tipos (D3)", () => {
     "trabajo_id",
     "generado_por",
     "generado_en",
+    // Spec 072 (0113): vacío = generado antes de la 072.
+    "montos_en_soles",
   ];
 
-  it("tiene las 28 columnas del plan; solo los impactos por destino son opcionales", async () => {
+  it("tiene las 29 columnas del plan (072: montos_en_soles); solo los impactos por destino y la marca son opcionales", async () => {
     const cols = await columnasDe(admin, "archivo_generado");
     expect(
       cols.map((c) => c.column_name).sort(),
@@ -147,7 +149,7 @@ describe("0040 · columnas y tipos (D3)", () => {
         .filter((c) => c.is_nullable === "YES")
         .map((c) => c.column_name)
         .sort(),
-    ).toEqual(["impacto_igv_dg", "impacto_igv_dgng", "impacto_igv_dng"]);
+    ).toEqual(["impacto_igv_dg", "impacto_igv_dgng", "impacto_igv_dng", "montos_en_soles"]);
   });
 
   it("los impactos son NUMERIC(14,2) (nunca number), los hashes bytea y los avisos jsonb", async () => {

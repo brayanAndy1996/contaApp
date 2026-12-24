@@ -285,13 +285,14 @@ describe("CA-13 · alta desde XML con destino (PEN)", () => {
 });
 
 describe("CA-13 · USD con tipo de cambio (P-9, F001-4062)", () => {
-  it("destino DG y tipoCambio 3.752: 201 con el tipo de cambio guardado y los montos USD sin convertir", async () => {
+  it("destino DG y tipoCambio 3.752: 201 con el tipo de cambio guardado y los montos ya en soles (072, R-2)", async () => {
     const c = await nuevo();
     const r = await alta(contador, c, "?destino=DG&tipoCambio=3.752", xmlDe("4062", c.ruc));
     expect(r.status, r.texto).toBe(201);
     expect(filaCompraVistaSchema.safeParse(r.json).success, r.texto).toBe(true);
     expect(r.json).toMatchObject({ origen: "agregada", moneda: "USD", tipoCambio: "3.752", serie: "F001", numero: "4062" });
-    expect(r.json.montos).toMatchObject({ biDg: "0.15", igvDg: "0.03", total: "0.18" });
+    // 0.15 y 0.03 a 3.752, por componente; total = suma.
+    expect(r.json.montos).toMatchObject({ biDg: "0.56", igvDg: "0.11", total: "0.67" });
     expect((await v.compras(c.id))[0]).toMatchObject({ moneda: "USD", tipo_cambio: "3.752" });
     expect(await documentosXml(v, c.id)).toHaveLength(1);
     expect(archivosDe(st.dir, E.tenantId, c.id)).toHaveLength(1);

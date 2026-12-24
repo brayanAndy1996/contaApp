@@ -144,7 +144,9 @@ describe("D-13 · listado: forma de la fila y de la página", () => {
     });
     const usd = (r.body.filas as any[]).find((f) => f.id === x["F001-4062"])!;
     expect(usd).toMatchObject({ moneda: "USD", tipoCambio: "3.300" });
-    expect(usd.montos).toMatchObject({ biDg: "0.15", igvDg: "0.03", total: "0.18" });
+    // 072 (R-1): el SIRE la trae en soles.
+    expect(usd.montos).toMatchObject({ biDg: "0.50", igvDg: "0.10", total: "0.60" });
+    expect(usd.estadoMontos).toBe("en_soles");
   });
 
   it("los hallazgos del motor van en la fila: San Juan con R-ISC (pide confirmación) y la mixta con R-MIX (pide el gravado)", async () => {

@@ -388,7 +388,8 @@ describe("R-5, R-2b y CA-3 · origen por mes, rectificatorias y avisos", () => {
     // gravadas = 1000.00 + (100.00 × 3.700 = 370.00) − 100.00 + 30.00 = 1300.00; exportaciones 0.00 (R-2b);
     // no gravadas = 200.00 + 50.00 + (10.00 × 3.700 = 37.00) = 287.00; total = 1587.00.
     expect(m).toMatchObject({ origen: "sire", gravadas: "1300.00", exportaciones: "0.00", noGravadas: "287.00", total: "1587.00", sireCargado: true });
-    expect([...m.avisos].sort()).toEqual(["sire_sin_exportaciones", "usd_sin_tipo_cambio"]);
+    // 072 (corte 1): la USD que sí se convierte va «sin comprobar»; los montos no cambian.
+    expect([...m.avisos].sort()).toEqual(["sire_sin_exportaciones", "usd_sin_comprobar", "usd_sin_tipo_cambio"]);
     // Y es la misma cifra que el resumen de 013 para ese mes (mismas filas: igual `igv` y gravadas del resumen).
     const res = await v.http(contador, "GET", `${rutaVentasPeriodo(c.id, "202601")}/resumen`);
     expect(res.status, res.text).toBe(200);

@@ -41,8 +41,12 @@ describe("IGV estimado de M · compras en USD, excluidas y negativas igual que e
       { numero: "1", doc: "20700001001", extra: { montos: montosCompra("DG", "1000.00", "180.00") } },
       { numero: "2", doc: "20700001002", extra: { montos: montosCompra("DGNG", "500.00", "90.00") } },
       { numero: "3", doc: "20700001003", extra: { montos: montosCompra("DNG", "250.00", "45.00") } },
-      // USD con tipo de cambio: se convierte columna por columna (18.00 × 3.700 = 66.60).
-      { numero: "4", doc: "20700001004", extra: { moneda: "USD", tipoCambio: "3.700", montos: montosCompra("DG", "100.00", "18.00") } },
+      // Agregada en dólares por confirmar: se convierte columna por columna (18.00 × 3.700 = 66.60).
+      {
+        numero: "4",
+        doc: "20700001004",
+        extra: { origen: "agregada", moneda: "USD", tipoCambio: "3.700", montos: montosCompra("DG", "100.00", "18.00") },
+      },
       // USD sin tipo de cambio: no suma en ningún lado.
       { numero: "5", doc: "20700001005", extra: { moneda: "USD", tipoCambio: null, montos: montosCompra("DG", "100.00", "18.00") } },
       // Excluida: no suma.
@@ -65,6 +69,28 @@ describe("IGV estimado de M · compras en USD, excluidas y negativas igual que e
     expect(r.body.igvEstimado.creditoDg).toBe(vigente.igvDg);
     expect(r.body.igvEstimado.igvDgng).toBe(vigente.igvDgng);
     expect(r.body.igvEstimado.igvDng).toBe(vigente.igvDng);
+  });
+
+  // 072 (CA-1, R-1): la fila del SIRE en dólares ya viene en soles; el IGV estimado usa 67.50, no 253.13.
+  it("una compra USD del SIRE entra al IGV estimado con sus soles, sin convertir otra vez", async () => {
+    const c = await v.cliente(E, { responsable: contador.id });
+    await v.sembrarDeclaraciones(E.tenantId, c.id, declaracionesCA1(), { periodoHasta: M });
+    await v.sembrarVentasSire(E.tenantId, c.id, M, [facturaVenta("F001", 1, "1000.00", "180.00")], E.titular.id);
+    const propuestaId = await v.sembrarPropuesta(E.tenantId, c.id, { periodo: M, libro: "compras", nuevas: 1, usuarioId: E.titular.id });
+    await v.sembrarCompra(E.tenantId, c.id, {
+      periodo: M,
+      propuestaId,
+      usuarioId: E.titular.id,
+      serie: "F020",
+      numero: "1",
+      doc: "20700001001",
+      moneda: "USD",
+      tipoCambio: "3.750",
+      montos: montosCompra("DG", "375.00", "67.50"),
+    } as any);
+    const r = await v.http(contador, "GET", rutaVista(c.id, M));
+    expect(r.status, r.text).toBe(200);
+    expect(r.body.igvEstimado).toMatchObject({ estado: "calculado", creditoDg: "67.50", resultado: "112.50" });
   });
 
   it("sin compras en el periodo de M pero con propuesta cargada: IGV de compras en cero y el estado del periodo", async () => {

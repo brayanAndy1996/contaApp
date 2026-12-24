@@ -141,7 +141,8 @@ describe("resumirVentas · USD convertida por columna (D11, CA-9; 010 D7)", () =
     const r = resumirVentas([fila("01", "F002", "1", { moneda: "USD", tipoCambio: "3.300", baseGravada: "200.00", igv: "36.00", total: "236.00" })]);
     expect(r.porTipo).toEqual([{ tipo: "01", cantidad: 1, ...CERO, baseGravada: "660.00", igv: "118.80", total: "778.80" }]);
     expect(r.sinConvertir).toEqual([]);
-    expect(r.avisos).toEqual([]);
+    // 072 (corte 1): una venta USD convertida avisa que no se sabe si ya venía en soles.
+    expect(r.avisos).toEqual(["usd_sin_comprobar"]);
   });
 
   it("redondeo USD (caso real): 0.15 y 0.03 a 3.300 dan 0.50 y 0.10 y el total es 0.60, no 0.59 (0.18 × 3.300 = 0.594)", () => {
@@ -228,7 +229,8 @@ describe("resumirVentas · fixture del contribuyente de prueba (CA-9)", () => {
   it("total general en soles y la F002-2 (USD sin tipo de cambio) aparte, con el aviso", () => {
     expect(r.total).toEqual({ cantidad: 10, ...CERO, baseGravada: "1385.00", igv: "249.30", exonerada: "150.00", total: "1784.30" });
     expect(r.sinConvertir).toEqual([{ clave: "01|F002|2", moneda: "USD" }]);
-    expect(r.avisos).toEqual(["usd_sin_tipo_cambio"]);
+    // 072 (corte 1): además, la F002-1 (USD a 3.300) va «sin comprobar».
+    expect([...r.avisos].sort()).toEqual(["usd_sin_comprobar", "usd_sin_tipo_cambio"]);
   });
 });
 

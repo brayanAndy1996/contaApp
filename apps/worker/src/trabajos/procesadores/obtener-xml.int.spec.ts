@@ -313,6 +313,7 @@ describe("CA-10: lotes tras la descarga de la propuesta", () => {
       referencia: {
         fechaEmision: "2026-10-05",
         moneda: "PEN",
+        montosEn: "PEN",
         baseGravada: "21.48",
         igv: "1.61",
         noGravado: "0.00",
@@ -322,11 +323,13 @@ describe("CA-10: lotes tras la descarga de la propuesta", () => {
         total: "23.09",
       },
     });
+    // 072 (CA-9): la fila del SIRE viene en soles; el proveedor sintético lo sabe por `montosEn`.
     expect(pedidos.get("4062")!.referencia).toMatchObject({
       moneda: "USD",
       tipoCambio: "3.300",
-      igv: "0.03",
-      total: "0.18",
+      montosEn: "PEN",
+      igv: "0.10",
+      total: "0.60",
     });
     expect(pedidos.get("3064")!.referencia).toMatchObject({ icbper: "1.50", total: "119.50" });
   });

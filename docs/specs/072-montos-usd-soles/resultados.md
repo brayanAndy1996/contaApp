@@ -49,3 +49,32 @@ Para T2 (los stubs dejan los campos nuevos como opcionales; al hacerlos obligato
 - Pendientes de cambiar la expectativa (tester): 4 pruebas anteriores fijan la lista exacta de columnas y no contemplan las dos nuevas: `packages/db/src/archivos/esquema.spec.ts` (28 columnas), `packages/db/src/schema/compras.spec.ts` (columnas y opcionales de `compra_version`) y `tests/aislamiento/archivos-tablas.spec.ts` (28 columnas).
 - 5.000 compras, nuevo entre anterior (mediana de 25): listar 1,00 a 1,09 (1,09 a 1,20 en el peor caso: 1.500 en dólares sin marca y con sugerencia); resumir 0,94 a 1,07.
 - `impactoInexacto` solo si cambió el IGV de algún destino o se excluyó una fila con IGV: sin cambio de IGV el impacto era 0.00 también convertido.
+
+## T6 · Fixtures y pruebas de backend, worker y mock (rojo)
+
+| Para | En rojo |
+|---|---|
+| T7 | worker 10 (7 unitarias, 3 de integración); `sunat` 9: 4 nuevas y 5 de `pvsire` (ya rojas desde T2: a `generar-sintetico.ts` le falta `moneda`) |
+| T8 | 33 nuevas (21 en `compras/moneda-montos-072.int`, 5 `detalle.spec`, 5 `transformar.spec`, 1 `resumen.service`, 1 `igv-compras.int`), las expectativas viejas de abajo y las suites que hoy dan 500 por el 4.º argumento de `aplicarEdicion` |
+| T9 | 3 en `envios/avisos-moneda-072.int`; con avisos nuevos, 6 de `domain` (ventas y prorrata) y 4 de integración del backend |
+
+- Suites completas: backend unitarias 26 rojas de 1837 y, de integración, 319 de 5803; con un arreglo provisional solo del 500 (luego retirado) las suites viejas quedan verdes salvo las expectativas de abajo.
+- `db` (2740) y las pruebas 072 de aislamiento y columnas (101): verdes.
+- Único código de producción: `ReferenciaXml.montosEn?` en `puertos.ts`.
+
+Expectativas viejas cambiadas:
+- F001-4062 en el SIRE pasa de 0.15 / 0.03 / 0.18 a 0.50 / 0.10 / 0.60 (fixtures JSON y TXT, `LEEME.md` y sus lectores); su XML no cambia.
+- Alta en USD (`acciones.int`, `desde-xml.int`): se guarda convertida (R-2).
+- Lupa: SIRE USD con XML USD ya no se compara (`comparable: false`); el contrato suma la clave `comparable`.
+- Resumen e IGV estimado: la conversión se prueba con agregadas por confirmar; la del SIRE suma tal cual (R-1).
+- `integracion-012`: la fila USD del SIRE tiene montos `PEN` y `moneda` `USD`. Humo: el XML en dólares se compara convertido.
+- Mock de volumen: las filas USD van en soles y su IGV admite la tolerancia R-5.
+- Ventas y prorrata: suman el aviso `usd_sin_comprobar` / `ventas_usd_sin_comprobar`.
+- Listas de columnas: `archivo_generado` 28 → 29 y `compra_version` suma `moneda_montos`.
+- `*.adv`: `ronda1a` pasa los montos a soles; `ronda1b` y `desborde.adv` solo añaden `moneda`.
+
+Supuestos que fijan las pruebas:
+- El aviso de ventas sale solo si hay una USD convertida (con TC); sin TC queda solo `usd_sin_tipo_cambio`.
+- La referencia del XML sintético usa la marca de la versión 1, no la de la vigente.
+- Excel: los 11 títulos de monto llevan «(S/)» y la columna se llama «Moneda del comprobante».
+- Lote: una compra en soles o ya marcada se rechaza con `montos_ya_confirmados`.

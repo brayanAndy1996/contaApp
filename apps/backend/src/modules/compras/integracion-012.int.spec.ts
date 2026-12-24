@@ -15,6 +15,7 @@ import * as db from "@contapp/db";
 import {
   aFilaReemplazo,
   DICCIONARIO_GLOSAS_BASE,
+  monedaDeMontos,
   MontosComprobante,
   prevalidar,
   REGISTRO_PROVISIONAL,
@@ -66,6 +67,8 @@ interface CompraLeida {
   tipoCambio: string | null;
   version: number;
   excluida: boolean;
+  /** 072 (R-3): la marca de la versión leída. */
+  monedaMontos: "PEN" | null;
   montos: Record<string, string>;
 }
 type LeerFilasReemplazo = (
@@ -84,10 +87,13 @@ function aFila(c: CompraLeida): FilaReemplazo {
     comprobante: { tipo: c.tipoDoc, serie: c.serie, numero: c.numero },
     proveedor: { tipo: c.docTipo, numero: c.docNumero, razonSocial: c.razonSocial },
     fechaEmision: c.fecha,
+    moneda: c.moneda,
     tipoCambio: c.tipoCambio,
     version: c.version,
     excluida: c.excluida,
-    montos: MontosComprobante.desde(c.moneda, {
+    monedaMontos: c.monedaMontos,
+    // 072 (R-1): la moneda de los montos la dice el dominio, no la del comprobante.
+    montos: MontosComprobante.desde(monedaDeMontos(c), {
       biDg: m.biDg,
       igvDg: m.igvDg,
       biDgng: m.biDgng,
@@ -179,7 +185,7 @@ describe("CA-14 · parte A · desde la BD: leerFilasReemplazo + prevalidar + res
     expect(por(vigente)[ids["F001-2056"]!]!.montos.obtener("noGravado").toString()).toBe("12.51");
   });
 
-  it("las filas PEN llevan tipoCambio null y la USD conserva el suyo, sin origenUsd", async () => {
+  it("las filas PEN llevan tipoCambio null; la USD del SIRE conserva su moneda y su TC con los montos en soles, sin origenUsd", async () => {
     const c = await cliente();
     const ids = await v.sembrarFixture(E.tenantId, c.id, { usuarioId: u() });
     const { vigente } = await leer(c);
@@ -191,7 +197,11 @@ describe("CA-14 · parte A · desde la BD: leerFilasReemplazo + prevalidar + res
       }
       expect(f.origenUsd).toBeNull();
     }
-    expect(vigente.find((f) => f.id === ids["F001-4062"])!.montos.moneda).toBe("USD");
+    // 072 (R-1): el SIRE la entrega en soles (0.50 / 0.10 / 0.60); la moneda del comprobante sigue siendo USD.
+    const usd = vigente.find((f) => f.id === ids["F001-4062"])!;
+    expect(usd.moneda).toBe("USD");
+    expect(usd.montos.moneda).toBe("PEN");
+    expect(usd.montos.total.toString()).toBe("0.60");
   });
 
   it("una excluida cuenta como excluida; una agregada, como agregada; una descartada no sale", async () => {

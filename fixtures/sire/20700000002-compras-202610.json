@@ -71,8 +71,8 @@
       "fechaEmision": "2026-10-12",
       "moneda": "USD",
       "tipoCambio": "3.300",
-      "biDg": "0.15",
-      "igvDg": "0.03",
+      "biDg": "0.50",
+      "igvDg": "0.10",
       "biDgng": "0.00",
       "igvDgng": "0.00",
       "biDng": "0.00",
@@ -81,7 +81,7 @@
       "isc": "0.00",
       "icbper": "0.00",
       "otros": "0.00",
-      "total": "0.18"
+      "total": "0.60"
     },
     {
       "tipo": "01",

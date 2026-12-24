@@ -32,6 +32,7 @@ const compra = (o: Partial<CompraConXml> = {}): CompraConXml => ({
   fecha: "2026-10-01",
   moneda: "PEN",
   tipoCambio: null,
+  monedaMontos: null,
   version: 1,
   excluida: false,
   motivo: null,
@@ -184,5 +185,33 @@ describe("transformarSugerencia · R-GP con confirmación usa el XML vigente de 
     const fila = conXml(ZAPATILLAS, "simulado");
     expect(await armar(fila, { flag: true })(fila, {})).toMatchObject({ excluida: true });
     expect(await armar(fila, { flag: false, guardado: guardado(fila, true) })(fila, {})).toEqual({ rechazo: "revisar_de_nuevo" });
+  });
+});
+
+// Spec 072 (R-1, R-3): la moneda de los montos no es la del comprobante, y cada versión nueva arrastra la marca.
+describe("072 · montos en soles y marca de la versión", () => {
+  const usd = { moneda: "USD" as const, tipoCambio: "3.750" };
+
+  it.each([
+    ["en soles", {}, "PEN"],
+    ["del SIRE en dólares con TC", usd, "PEN"],
+    ["del SIRE en dólares sin TC", { moneda: "USD" as const }, "USD"],
+    ["agregada en dólares por confirmar", { ...usd, origen: "agregada" as const }, "USD"],
+    ["agregada en dólares marcada `PEN`", { ...usd, origen: "agregada" as const, monedaMontos: "PEN" as const }, "PEN"],
+  ])("montosDeDominio de una compra %s está en %s", (_n, extra, moneda) => {
+    expect(montosDeDominio(compra(extra)).moneda).toBe(moneda);
+  });
+
+  it("editar una fila del SIRE en dólares con TC escribe `PEN`; una agregada por confirmar conserva la marca vacía", () => {
+    const cambios = { cambios: { biDg: "200.00" } };
+    expect(transformarEditar(compra(usd), cambios)).toMatchObject({ monedaMontos: "PEN", montos: { biDg: "200.00" } });
+    expect(transformarEditar(compra({ ...usd, origen: "agregada" }), cambios)).toMatchObject({ monedaMontos: null });
+  });
+
+  it.each([null, "PEN" as const])("clasificar, excluir y restaurar conservan la marca %s", (monedaMontos) => {
+    const c = compra({ ...usd, monedaMontos });
+    expect(transformarClasificar(c, { destino: "DNG" })).toMatchObject({ monedaMontos });
+    expect(transformarExcluir(c, {})).toMatchObject({ monedaMontos });
+    expect(transformarRestaurar({ ...c, excluida: true }, {})).toMatchObject({ monedaMontos });
   });
 });

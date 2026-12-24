@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
-import { igvEsperado, Money, TASA_IGV_18 } from "@contapp/domain";
+import { convertirAPen, igvEsperado, Money, MontosComprobante, TASA_IGV_18, TipoCambio } from "@contapp/domain";
 import { validarRuc } from "@contapp/shared";
 import { clasificarError, ErrorSunat } from "./errores.js";
 import type { FilaPropuestaSire } from "./puertos.js";
@@ -119,9 +119,37 @@ function esperadoDelXml(x: XmlLeido) {
 
 type CampoMonto = keyof ReturnType<typeof esperadoDelXml>;
 
+/** Un XML en dólares se compara con la fila en soles convirtiendo cada monto con el TC (010 D7; total = suma). */
+function enLaMonedaDeLaFila(x: XmlLeido, f: FilaPropuestaSire): ReturnType<typeof esperadoDelXml> {
+  const e = esperadoDelXml(x);
+  if (x.moneda !== "USD" || monedaDeLosMontos(f) !== "PEN") return e;
+  const c = convertirAPen(
+    MontosComprobante.desde("USD", {
+      biDg: e.baseGravada.toString(),
+      igvDg: e.igv.toString(),
+      noGravado: e.noGravado.toString(),
+      isc: e.isc.toString(),
+      icbper: e.icbper.toString(),
+      total: e.total.toString(),
+    }),
+    TipoCambio.desde(f.tipoCambio!),
+  );
+  return {
+    baseGravada: c.obtener("biDg"),
+    igv: c.obtener("igvDg"),
+    noGravado: c.obtener("noGravado"),
+    isc: c.obtener("isc"),
+    icbper: c.obtener("icbper"),
+    total: c.total,
+  };
+}
+
+/** 072 (R-1): la propuesta trae en soles lo que tiene tipo de cambio, aunque el comprobante sea en dólares. */
+const monedaDeLosMontos = (f: Pick<FilaPropuestaSire, "moneda" | "tipoCambio">): Moneda => (f.tipoCambio === undefined ? f.moneda : "PEN");
+
 /** Montos de la fila tal como vienen de la propuesta (las bases y el IGV suman sus tres columnas). */
 function montosDeFila(f: FilaPropuestaSire) {
-  const m = f.moneda;
+  const m = monedaDeLosMontos(f);
   const d = (v: string): Money => Money.desde(v, m);
   return {
     baseGravada: Money.suma([d(f.biDg), d(f.biDgng), d(f.biDng)], m),
@@ -136,7 +164,7 @@ function montosDeFila(f: FilaPropuestaSire) {
 /** Campos monetarios en que la fila difiere del XML: `[fila, xml]`. Vacío = la fila coincide con el XML. */
 function diferencias(f: FilaPropuestaSire, x: XmlLeido): Partial<Record<CampoMonto, [string, string]>> {
   const fila = montosDeFila(f);
-  const xml = esperadoDelXml(x);
+  const xml = enLaMonedaDeLaFila(x, f);
   const salida: Partial<Record<CampoMonto, [string, string]>> = {};
   for (const campo of Object.keys(xml) as CampoMonto[]) {
     if (!fila[campo].igual(xml[campo])) salida[campo] = [fila[campo].toString(), xml[campo].toString()];
@@ -281,6 +309,8 @@ describe("humo: cada fila de compras coincide con su XML (CA-2)", () => {
       expect(xml.total.toString()).toBe("0.18");
       expect(xml.tipoCambio).toBe("3.300");
       expect(fila.tipoCambio).toBe("3.300");
+      // 072 (CA-9): el SIRE la trae en soles.
+      expect([fila.biDg, fila.igvDg, fila.total]).toEqual(["0.50", "0.10", "0.60"]);
       expect(igvEsperado(Money.desde("0.15", "USD"), TASA_IGV_18).toString()).toBe("0.03");
     });
 

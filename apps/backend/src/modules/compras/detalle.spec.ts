@@ -51,6 +51,7 @@ const leido = (o: { xml?: Partial<NonNullable<DetalleXmlLeido["xml"]>> | null; c
     fecha: "2026-10-05",
     moneda: "PEN",
     tipoCambio: null,
+    monedaMontos: null,
     version: 1,
     excluida: false,
     motivo: null,
@@ -104,6 +105,21 @@ describe("aDetalleLupa", () => {
   it("origenSerie: E, F o null", () => {
     const de = (serie: string) => aDetalleLupa(leido({ compra: { serie } }), []).cabecera.origenSerie;
     expect([de("E001"), de("f001"), de("B001")]).toEqual(["E", "F", null]);
+  });
+
+  // 072 (R-4, corte 1): `comparable` es `false` solo con los montos en soles y el comprobante y el XML en dólares.
+  it.each([
+    ["SIRE en dólares (en soles) con XML en dólares", { moneda: "USD" as const, tipoCambio: "3.300" }, "USD", false],
+    ["agregada en dólares ya marcada `PEN`", { origen: "agregada" as const, moneda: "USD" as const, tipoCambio: "3.300", monedaMontos: "PEN" as const }, "USD", false],
+    ["agregada en dólares por confirmar (montos en dólares)", { origen: "agregada" as const, moneda: "USD" as const, tipoCambio: "3.300" }, "USD", true],
+    ["comprobante en soles con XML en dólares", {}, "USD", true],
+    ["comprobante en dólares con XML en soles", { moneda: "USD" as const, tipoCambio: "3.300" }, "PEN", true],
+  ])("072 · %s: comparable = %s", (_n, compra, monedaXml, comparable) => {
+    const detalle = { ...DETALLE_XML, moneda: monedaXml } as DetalleXml;
+    const dto = aDetalleLupa(leido({ compra, xml: { detalle } }), []);
+    expect(dto.comparable).toBe(comparable);
+    // La BI y el no gravado de la fila difieren del XML: con `comparable: false` no se marca ninguna.
+    expect(dto.comparacion.some((x) => x.difiere)).toBe(comparable);
   });
 });
 
