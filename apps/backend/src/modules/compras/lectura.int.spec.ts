@@ -71,6 +71,7 @@ const u = (): string => E.titular.id;
 
 const CLAVES_FILA = [
   "clasificada",
+  "estadoMontos",
   "excluida",
   "fecha",
   "hallazgos",

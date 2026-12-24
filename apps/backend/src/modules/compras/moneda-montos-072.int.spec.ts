@@ -19,7 +19,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   abrirBancoCompras,
   base,
+  hallazgoIscSinXml,
+  hallazgoIscXml,
+  hallazgoRedXml,
   leerLibroXlsx,
+  montos,
   PERIODO,
   type Actor,
   type BancoCompras,
@@ -480,6 +484,172 @@ describe("R-3 · toda acción conserva la marca; editar una fila del SIRE en dó
     expect((await marcas(marcada)).map((x) => x.marca)).toEqual(["PEN", "PEN"]);
     expect(await fila(c, sire)).toMatchObject({ estadoMontos: "por_revisar" });
     expect(await fila(c, porConfirmar)).toMatchObject({ estadoMontos: "por_confirmar", montos: { biDng: "100.00", total: "118.00" } });
+  });
+});
+
+// --- R-3: qué saca de «por revisar» -----------------------------------------------------------------------------------
+
+/** Una acción que crea versión sin tocar los montos a mano, con la siembra que necesita para poder ejecutarse. */
+interface Accion {
+  nombre: string;
+  /** Montos de la versión 1 (IGV 0 donde la sugerencia mueve la base entera). */
+  montos: { biDg: string; igvDg?: string; total?: string };
+  hallazgo?: (m: ReturnType<typeof montos>) => ReturnType<typeof hallazgoRedXml>;
+  /** `n` es la versión vigente al empezar. */
+  ejecutar: (c: Cliente, id: string, n: number) => Promise<void>;
+}
+
+const BASE = { biDg: "500.00" };
+const item = (compraId: string, versionBase: number) => ({ items: [{ compraId, versionBase }] });
+const enLote = async (c: Cliente, ruta: string, cuerpo: Record<string, unknown>): Promise<void> => {
+  expect(await ok(post(contador, c, `/masivas/${ruta}`, cuerpo))).toMatchObject({ aplicadas: 1, rechazadas: [] });
+};
+const editarDatos = (datosOficiales: Record<string, unknown>) => async (c: Cliente, id: string, n: number) => {
+  await ok(post(contador, c, `/${id}/editar`, { versionBase: n, cambios: { datosOficiales } }));
+};
+
+const SOLO_DATOS: Accion[] = [
+  { nombre: "editar solo el vencimiento", montos: BASE, ejecutar: editarDatos({ fechaVencimiento: "2026-11-05" }) },
+  { nombre: "editar solo el CAR", montos: BASE, ejecutar: editarDatos({ car: "2070000006101F0010000000001" }) },
+];
+
+const OTRAS: Accion[] = [
+  {
+    nombre: "clasificar (mover de destino)",
+    montos: BASE,
+    ejecutar: async (c, id, n) => void (await ok(post(contador, c, `/${id}/clasificar`, { versionBase: n, destino: "DNG" }))),
+  },
+  { nombre: "clasificar en lote", montos: BASE, ejecutar: (c, id, n) => enLote(c, "clasificar", { ...item(id, n), destino: "DNG" }) },
+  {
+    nombre: "excluir y restaurar",
+    montos: BASE,
+    ejecutar: async (c, id, n) => {
+      await ok(post(contador, c, `/${id}/excluir`, { versionBase: n }));
+      await ok(post(contador, c, `/${id}/restaurar`, { versionBase: n + 1 }));
+    },
+  },
+  {
+    nombre: "excluir y restaurar en lote",
+    montos: BASE,
+    ejecutar: async (c, id, n) => {
+      await enLote(c, "excluir", item(id, n));
+      await enLote(c, "restaurar", item(id, n + 1));
+    },
+  },
+  {
+    nombre: "aceptar una sugerencia en la fila",
+    montos: BASE,
+    hallazgo: (m) => hallazgoIscSinXml(m),
+    ejecutar: async (c, id, n) =>
+      void (await ok(post(contador, c, `/${id}/sugerencias/aceptar`, { versionBase: n, regla: "R-ISC", confirmar: true }))),
+  },
+  {
+    nombre: "aceptar una sugerencia en lote",
+    montos: BASE,
+    hallazgo: (m) => hallazgoIscXml(m, m.biDg),
+    ejecutar: (c, id, n) => enLote(c, "aceptar", { ...item(id, n), regla: "R-ISC" }),
+  },
+];
+
+describe("R-3 · de «por revisar» solo se sale editando los montos o con «Ya están en soles»", () => {
+  /** Fila del SIRE anterior a la 072 cuyo total se editó (sin marca): «por revisar». */
+  const porRevisar = async (a: Accion): Promise<{ c: Cliente; id: string }> => {
+    const c = await nuevoCliente();
+    const editados = { ...a.montos, biDg: "510.00" };
+    const id = await sireUsd(c, "1", {
+      montos: a.montos,
+      versiones: [{ montos: editados, accion: "editar" }],
+      ...(a.hallazgo ? { hallazgos: [a.hallazgo(montos(editados))] } : {}),
+    });
+    expect(await fila(c, id)).toMatchObject({ estadoMontos: "por_revisar" });
+    return { c, id };
+  };
+
+  it.each([...SOLO_DATOS, ...OTRAS])("$nombre: conserva la marca vacía y sigue «por revisar»", async (a) => {
+    const { c, id } = await porRevisar(a);
+    await a.ejecutar(c, id, 2);
+    const v = await marcas(id);
+    expect(v.length).toBeGreaterThan(2);
+    expect(v.map((x) => x.marca)).toEqual(v.map(() => null));
+    expect(await fila(c, id)).toMatchObject({ estadoMontos: "por_revisar" });
+    expect((await resumen(c)).montosUsd).toEqual({ porConfirmar: 0, porRevisar: 1 });
+  });
+
+  it("editar los montos (junto con un dato para SUNAT) la saca", async () => {
+    const { c, id } = await porRevisar({ nombre: "editar", montos: BASE, ejecutar: async () => {} });
+    const cambios = { biDg: "505.00", datosOficiales: { fechaVencimiento: "2026-11-05" } };
+    await ok(post(contador, c, `/${id}/editar`, { versionBase: 2, cambios }));
+    expect(await ultima(id)).toMatchObject({ n: 3, marca: "PEN", total: "505.00" });
+    expect(await fila(c, id)).toMatchObject({ estadoMontos: "en_soles" });
+  });
+});
+
+describe("R-3 · control: una fila del SIRE que no está «por revisar» no pasa a estarlo por esas acciones", () => {
+  /** Total con un céntimo de más: aceptar R-RED lo cambia respecto de la versión 1. */
+  const RED = { biDg: "375.00", igvDg: "67.50", total: "442.51" };
+  const CAMBIAN_TOTAL: Accion[] = [
+    {
+      nombre: "aceptar R-RED en la fila (cambia el total)",
+      montos: RED,
+      hallazgo: (m) => hallazgoRedXml(m, "442.50"),
+      ejecutar: async (c, id, n) =>
+        void (await ok(post(contador, c, `/${id}/sugerencias/aceptar`, { versionBase: n, regla: "R-RED", confirmar: true }))),
+    },
+    {
+      nombre: "aceptar R-RED en lote (cambia el total)",
+      montos: RED,
+      hallazgo: (m) => hallazgoRedXml(m, "442.50"),
+      ejecutar: (c, id, n) => enLote(c, "aceptar", { ...item(id, n), regla: "R-RED" }),
+    },
+  ];
+  const casos = [
+    { origenMarca: "bajada con la 072 (`PEN`)", extra: { monedaMontos: "PEN" } as Extra },
+    { origenMarca: "anterior a la 072 (sin marca)", extra: {} as Extra },
+  ].flatMap((f) => [...SOLO_DATOS, ...OTRAS, ...CAMBIAN_TOTAL].map((a) => ({ ...f, ...a })));
+
+  const sigueEnSoles = async (c: Cliente, id: string): Promise<void> => {
+    expect(await fila(c, id)).toMatchObject({ estadoMontos: "en_soles" });
+    expect((await resumen(c)).montosUsd).toEqual({ porConfirmar: 0, porRevisar: 0 });
+  };
+
+  it.each(casos)("$origenMarca, $nombre", async (a) => {
+    const c = await nuevoCliente();
+    const id = await sireUsd(c, "1", {
+      ...a.extra,
+      montos: a.montos,
+      ...(a.hallazgo ? { hallazgos: [a.hallazgo(montos(a.montos))] } : {}),
+    });
+    await a.ejecutar(c, id, 1);
+    await sigueEnSoles(c, id);
+  });
+
+  it.each([
+    { origenMarca: "bajada con la 072 (`PEN`)", extra: { monedaMontos: "PEN" } as Extra },
+    { origenMarca: "anterior a la 072 (sin marca)", extra: {} as Extra },
+  ])("$origenMarca, aceptar R-GP evaluada con el XML real en dólares", async ({ extra }) => {
+    const c = await nuevoCliente();
+    const id = await v.sembrarCompra(E.tenantId, c.id, {
+      serie: "F001",
+      numero: "5070",
+      doc: "20700000070",
+      moneda: "USD",
+      tipoCambio: "3.750",
+      usuarioId: u(),
+      montos: { biDg: "562.50", igvDg: "101.25" },
+      ...extra,
+    });
+    const xml = cambiar(
+      cambiar(xmlDe("5070", c.ruc), 'currencyID="PEN"', 'currencyID="USD"'),
+      ">PEN</cbc:DocumentCurrencyCode>",
+      ">USD</cbc:DocumentCurrencyCode>",
+    );
+    const subida = await pedirXml(v, contador, "POST", `${base(c.id)}/${id}/xml`, bytes(xml));
+    expect(subida.status, subida.texto).toBe(200);
+    await ok(post(contador, c, `/${id}/sugerencias/aceptar`, { versionBase: 1, regla: "R-GP", confirmar: true }));
+    expect(await ultima(id)).toMatchObject({ n: 2, accion: "sugerencia" });
+    // R-GP la excluye: se restaura para verla (y contarla) en la lista principal.
+    await ok(post(contador, c, `/${id}/restaurar`, { versionBase: 2 }));
+    await sigueEnSoles(c, id);
   });
 });
 
