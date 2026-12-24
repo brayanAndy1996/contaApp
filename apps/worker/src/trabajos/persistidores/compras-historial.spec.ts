@@ -44,7 +44,7 @@ const nueva = (numero: string, o: Partial<CompraNueva> = {}): CompraNueva => ({
 const regla: ReglaVigente = { reglaId: "0190a000-0000-7000-8000-000000000001", docTipo: "6", docNumero: RUC, destino: "DNG", version: 1 };
 
 describe("072 · planificarHistorialDescarga con una compra en dólares", () => {
-  beforeEach(() => vi.mocked(planificarHistorial).mockClear());
+  beforeEach(() => { vi.mocked(planificarHistorial).mockClear(); });
 
   it("la del SIRE con tipo de cambio va en soles, con la moneda y el TC del comprobante aparte, y se mueve igual", () => {
     const filas = [nueva("1", { moneda: "USD", tipoCambio: "3.750" }), nueva("2", { moneda: "USD" }), nueva("3")];
