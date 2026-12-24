@@ -792,6 +792,13 @@
       "when": 1797099626444,
       "tag": "0112_escritura_sire_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1798070137347,
+      "tag": "0113_moneda_montos",
+      "breakpoints": true
     }
   ]
 }

@@ -11,7 +11,8 @@ import {
 } from "./documentos";
 import { leerObtencion, type ObtencionXml } from "./obtencion";
 
-export interface DetalleXmlLeido extends DetalleLeido {
+/** Sin `estadoMontos` (072): la lupa no lo muestra; compara según la marca `compra.monedaMontos`. */
+export interface DetalleXmlLeido extends Omit<DetalleLeido, "estadoMontos"> {
   /** Identidad del comprobante para su XML (RUC del proveedor, tipo, serie y número normalizados). */
   identidad: IdentidadXml;
   /** El XML vigente (mayor `n`) o `null`. */
@@ -32,6 +33,8 @@ export async function leerDetalleXml(
 ): Promise<DetalleXmlLeido | null> {
   const d = await leerDetalleCompra(tx, clienteId, periodo, compraId);
   if (d === null) return null;
+  const { estadoMontos: _estadoMontos, ...detalle } = d;
+  void _estadoMontos;
   const identidad = normalizarIdentidadXml({
     rucEmisor: d.compra.docNumero,
     tipo: d.compra.tipoDoc,
@@ -40,5 +43,5 @@ export async function leerDetalleXml(
   });
   const xml = await leerXmlVigente(tx, clienteId, identidad);
   const obtencion = await leerObtencion(tx, clienteId, identidad);
-  return { ...d, identidad, xml, obtencion };
+  return { ...detalle, identidad, xml, obtencion };
 }

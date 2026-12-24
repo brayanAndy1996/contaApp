@@ -19,6 +19,7 @@ import type {
   DatosVersion,
   Evaluar,
   IdentidadCompra,
+  MarcaMonedaMontos,
   MontosCompra,
   VersionFila,
 } from "./tipos";
@@ -82,8 +83,20 @@ const SQL_AGREGAR = `insert into compra (cliente_id, periodo, propuesta_id, clav
 
 const SQL_VIVA_POR_CLAVE = `select id from compra where cliente_id = $1 and periodo = $2 and clave = $3 and descartada_en is null`;
 
-const datosOriginales = (m: MontosCompra, d?: DatosOficialesDb): DatosVersion => ({
+/**
+ * Spec 072 (R-3): todo lo que entra viene en soles (el SIRE lo entrega así y el alta en dólares llega ya convertida), salvo un
+ * comprobante en dólares sin tipo de cambio, que no se pudo convertir: queda sin marca.
+ */
+const marcaAlEntrar = (i: IdentidadCompra): MarcaMonedaMontos =>
+  i.moneda === "USD" && i.tipoCambio === null ? null : "PEN";
+
+const datosOriginales = (
+  i: IdentidadCompra,
+  m: MontosCompra,
+  d?: DatosOficialesDb,
+): DatosVersion => ({
   montos: m,
+  monedaMontos: marcaAlEntrar(i),
   excluida: false,
   motivo: null,
   clasificada: false,
@@ -110,10 +123,14 @@ const comoLeida = (
   motivo: datos.motivo,
   clasificada: datos.clasificada,
   montos: datos.montos,
+  monedaMontos: datos.monedaMontos,
   ...(datos.datosOficiales === undefined ? {} : { datosOficiales: datos.datosOficiales }),
 });
 
-/** Alta manual (D-7): compra `agregada` con su versión 1 (acción `agregada`), sin operación y sin propuesta. */
+/**
+ * Alta manual (D-7): compra `agregada` con su versión 1 (acción `agregada`), sin operación y sin propuesta. Los `montos` llegan en
+ * soles (072, R-2: quien llama ya convirtió los dólares) y así se marcan.
+ */
 export async function agregarCompra(
   tx: TxConsulta,
   e: {
@@ -157,7 +174,7 @@ export async function agregarCompra(
     });
   }
   const id = r.rows[0]!.id as string;
-  const datos = datosOriginales(e.montos, e.datosOficiales);
+  const datos = datosOriginales(i, e.montos, e.datosOficiales);
   const compra = comoLeida(
     id,
     e.clienteId,
@@ -260,7 +277,7 @@ export async function insertarCompras(
     for (const n of parte) {
       const id = idPorClave.get(n.clave)!;
       ids.push(id);
-      const datos = datosOriginales(n.montos, n.datosOficiales);
+      const datos = datosOriginales(n, n.montos, n.datosOficiales);
       lote.push({
         compra: comoLeida(
           id,
@@ -297,6 +314,8 @@ export async function insertarCompras(
           excluida: false,
           motivo: null,
           clasificada: true,
+          // 072: `aplicar_reglas_historial` no la escribe; en una fila del SIRE con tipo de cambio, sin marca son soles.
+          monedaMontos: null,
           ...(p.compra.datosOficiales === undefined ? {} : { datosOficiales: p.compra.datosOficiales }),
         },
         accion: "historial",

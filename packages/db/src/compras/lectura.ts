@@ -9,7 +9,7 @@ import {
   montosDe,
   UNION_VIGENTE,
 } from "./repositorio";
-import type { CompraLeida, MontosCompra } from "./tipos";
+import type { CompraLeida, EstadoMontos, MarcaMonedaMontos, MontosCompra } from "./tipos";
 
 export type VistaListado = "con_igv" | "sin_igv" | "excluidas";
 
@@ -32,6 +32,8 @@ export interface FiltrosListado {
   segunHistorial?: boolean;
   /** Spec 025: solo las filas cuyo hallazgo vigente incluye esta regla (p. ej. `R-STD`). */
   regla?: string;
+  /** Spec 072: solo las compras en dólares cuyos montos faltan confirmar o conviene revisar. */
+  montos?: Exclude<EstadoMontos, "en_soles">;
   q?: string;
 }
 
@@ -53,6 +55,8 @@ export interface CompraListada {
   compra: CompraLeida;
   proveedorNuevo: boolean;
   segunHistorial: SegunHistorialLeido | null;
+  /** Spec 072 (R-7). */
+  estadoMontos: EstadoMontos;
   hallazgos: HallazgoGuardadoFila[];
 }
 
@@ -103,7 +107,7 @@ const ULTIMA_EVALUACION = `(select max(e.n) from compra_evaluacion e where e.ten
  * `(tenant_id, compra_id, version_n)`; sigue marcada aunque la regla se haya eliminado (P-9).
  *
  * H-021-2-2: si la vigente la escribió `deshacer` o `rehacer` (014) y deja la fila como la dejó la regla (los mismos montos,
- * exclusión, motivo y clasificación que la versión `historial`, el mismo criterio por VALOR con el que `revertir` decide que una
+ * marca de moneda, exclusión, motivo y clasificación que la versión `historial`, el mismo criterio por VALOR con el que `revertir` decide que una
  * fila «sigue como la dejó» una operación), vuelve a ser «Según historial» de esa regla. Solo se busca cuando la vigente es de
  * deshacer/rehacer, por el mismo único de `regla_aplicacion` (a lo sumo una fila por compra).
  */
@@ -118,8 +122,28 @@ const REGLA_HISTORIAL = `coalesce(
        and h.bi_dng = v.bi_dng and h.igv_dng = v.igv_dng and h.no_gravado = v.no_gravado and h.isc = v.isc
        and h.icbper = v.icbper and h.otros_tributos = v.otros_tributos and h.total = v.total
        and h.excluida = v.excluida and h.motivo is not distinct from v.motivo and h.clasificada = v.clasificada
+       and h.moneda_montos is not distinct from v.moneda_montos
      order by a.version_n desc limit 1)
   end)`;
+
+/**
+ * Spec 072 (R-7): `EstadoMontos` de la versión vigente `v` de `c`. Solo una compra en dólares sin marca puede no estar en soles:
+ *   por_confirmar  agregada a mano antes de la 072 (o sin tipo de cambio): sus montos pueden estar en dólares.
+ *   por_revisar    del SIRE (sus montos ya venían en soles) con tipo de cambio, cuyo total ya no es el de la versión 1 o que aceptó una
+ *                  sugerencia evaluada con un XML no simulado: alguien pudo escribir o mover dólares.
+ * Las ramas van de lo barato a lo caro: en soles (casi todas las filas) no se busca ninguna otra versión.
+ */
+const ESTADO_MONTOS = `(case
+    when c.moneda <> 'USD' or v.moneda_montos is not null then 'en_soles'
+    when c.origen = 'agregada' then 'por_confirmar'
+    when c.tipo_cambio is null or v.n = 1 then 'en_soles'
+    when v.total <> (select o.total from compra_version o where o.tenant_id = c.tenant_id and o.compra_id = c.id and o.n = 1)
+      or exists (select 1 from compra_version s
+        join compra_evaluacion e on e.tenant_id = s.tenant_id and e.compra_id = s.compra_id and e.version_n = s.n - 1
+        join documento_xml d on d.tenant_id = e.tenant_id and d.id = e.documento_xml_id
+        where s.tenant_id = c.tenant_id and s.compra_id = c.id and s.accion = 'sugerencia' and d.origen <> 'simulado')
+      then 'por_revisar'
+    else 'en_soles' end)`;
 
 /** Número con ceros a la izquierda para ordenar «999» antes de «1000» (el número tiene hasta 15 caracteres). */
 const NUMERO_ORDEN = `lpad(c.numero, 20, '0') collate "C"`;
@@ -153,6 +177,7 @@ select * from (
       or c.razon_social ilike $10::text escape '\\'
       or (c.serie || '-' || c.numero) ilike $10::text escape '\\'
     )
+    and ($15::uuid[] is null or c.id = any($15::uuid[]))
 ) t
 where ($4::boolean is null or t.proveedor_nuevo = $4::boolean)
   and ($5::boolean is null or not $5::boolean or t.con_hallazgos)
@@ -164,6 +189,28 @@ where ($4::boolean is null or t.proveedor_nuevo = $4::boolean)
         or (t.orden_numero = lpad($8::text, 20, '0') collate "C" and t.id > $11::uuid))))))
 order by t.orden_fecha, t.orden_serie, t.orden_numero, t.id
 limit $12`;
+
+const SQL_ESTADOS_MONTOS = `select c.id, ${ESTADO_MONTOS} as estado from compra c cross join lateral ${VERSION_VIGENTE_LATERAL} v
+  where c.cliente_id = $1 and c.periodo = $2 and c.descartada_en is null and c.moneda = 'USD' and v.moneda_montos is null
+    and ($3::uuid[] is null or c.id = any($3::uuid[]))`;
+
+/**
+ * Spec 072 (R-7): las compras vivas del cliente y periodo (todas o solo las de `ids`) cuyos montos no constan en soles; la que no sale
+ * está `en_soles`. Va en su propia sentencia y no en `SQL_LISTADO`: allí sumaba 0,05 s por página aunque no hubiera dólares (más
+ * expresiones que compilar con JIT); aquí solo se paga por las filas en dólares sin marca.
+ */
+export async function leerEstadosMontos(
+  tx: TxConsulta,
+  clienteId: string,
+  periodo: string,
+  ids?: string[],
+): Promise<Map<string, Exclude<EstadoMontos, "en_soles">>> {
+  const mapa = new Map<string, Exclude<EstadoMontos, "en_soles">>();
+  if (ids !== undefined && ids.length === 0) return mapa;
+  const r = await consultar(tx, SQL_ESTADOS_MONTOS, [clienteId, periodo, ids ?? null]);
+  for (const f of r.rows) if (f.estado !== "en_soles") mapa.set(f.id as string, f.estado);
+  return mapa;
+}
 
 const SQL_ORIGENES = `select id, origen from compra
   where id = any($1::uuid[]) and cliente_id = $2 and periodo = $3 and descartada_en is null`;
@@ -236,6 +283,10 @@ export async function listarCompras(
 ): Promise<PaginaListado> {
   const q = filtros.q === undefined || filtros.q === "" ? null : escaparLike(filtros.q);
   const c = filtros.cursor;
+  const pedidos =
+    filtros.montos === undefined
+      ? null
+      : [...(await leerEstadosMontos(tx, clienteId, periodo))].filter(([, e]) => e === filtros.montos).map(([id]) => id);
   const r = await consultar(tx, SQL_LISTADO, [
     clienteId,
     periodo,
@@ -251,14 +302,18 @@ export async function listarCompras(
     filtros.limite + 1,
     filtros.segunHistorial ?? null,
     filtros.regla ?? null,
+    pedidos,
   ]);
   const hayMas = r.rows.length > filtros.limite;
   const filas = hayMas ? r.rows.slice(0, filtros.limite) : r.rows;
   const hallazgos = await leerHallazgosVigentes(tx, filas.map((f) => f.id as string));
-  const salida = filas.map((f) => ({
+  const enDolares = filas.filter((f) => f.moneda === "USD" && f.moneda_montos === null).map((f) => f.id as string);
+  const estados = await leerEstadosMontos(tx, clienteId, periodo, enDolares);
+  const salida = filas.map((f): CompraListada => ({
     compra: aCompraLeida(f),
     proveedorNuevo: f.proveedor_nuevo as boolean,
     segunHistorial: aSegunHistorial(f.regla_historial),
+    estadoMontos: estados.get(f.id as string) ?? "en_soles",
     hallazgos: hallazgos.get(f.id) ?? [],
   }));
   const ultima = salida[salida.length - 1];
@@ -269,6 +324,24 @@ export async function listarCompras(
         ? { fecha: ultima.compra.fecha, serie: ultima.compra.serie, numero: ultima.compra.numero, id: ultima.compra.id }
         : null,
   };
+}
+
+const SQL_CONTAR_MONTOS = `select count(*) filter (where t.estado = 'por_confirmar')::int as por_confirmar,
+    count(*) filter (where t.estado = 'por_revisar')::int as por_revisar
+  from (select ${ESTADO_MONTOS} as estado from compra c cross join lateral ${VERSION_VIGENTE_LATERAL} v
+    where c.cliente_id = $1 and c.periodo = $2 and c.descartada_en is null and c.moneda = 'USD' and not v.excluida) t`;
+
+/**
+ * Spec 072 (R-7): cuántas compras en dólares del periodo faltan confirmar y cuántas conviene revisar. Cuenta lo mismo que
+ * `listarCompras` con `montos` en su lista principal: sin descartadas ni excluidas (una excluida no admite acciones hasta restaurarla).
+ */
+export async function contarMontosUsd(
+  tx: TxConsulta,
+  clienteId: string,
+  periodo: string,
+): Promise<{ porConfirmar: number; porRevisar: number }> {
+  const f = (await consultar(tx, SQL_CONTAR_MONTOS, [clienteId, periodo])).rows[0]!;
+  return { porConfirmar: f.por_confirmar, porRevisar: f.por_revisar };
 }
 
 /** Una versión de la compra con sus montos y quién la hizo (historial). */
@@ -288,12 +361,15 @@ export interface DetalleLeido {
   compra: CompraLeida;
   proveedorNuevo: boolean;
   segunHistorial: SegunHistorialLeido | null;
+  /** Spec 072 (R-7). */
+  estadoMontos: EstadoMontos;
   versiones: VersionHistorial[];
   hallazgos: HallazgoGuardadoFila[];
 }
 
 const sqlDetalle = (conHistorial: boolean): string =>
-  `select ${COLUMNAS_LEIDA}, ${PROVEEDOR_NUEVO} as proveedor_nuevo, ${conHistorial ? REGLA_HISTORIAL : "null::uuid"} as regla_historial from ${UNION_VIGENTE}
+  `select ${COLUMNAS_LEIDA}, ${PROVEEDOR_NUEVO} as proveedor_nuevo, ${conHistorial ? REGLA_HISTORIAL : "null::uuid"} as regla_historial,
+    ${ESTADO_MONTOS} as estado_montos from ${UNION_VIGENTE}
   where c.id = $1 and c.cliente_id = $2 and c.periodo = $3 and c.descartada_en is null`;
 const SQL_DETALLE = sqlDetalle(true);
 const SQL_DETALLE_SIN_HISTORIAL = sqlDetalle(false);
@@ -333,6 +409,7 @@ export async function leerDetalleCompra(
     compra: aCompraLeida(fila),
     proveedorNuevo: fila.proveedor_nuevo as boolean,
     segunHistorial: aSegunHistorial(fila.regla_historial),
+    estadoMontos: fila.estado_montos as EstadoMontos,
     versiones: v.rows.map((f) => ({
       n: f.n,
       accion: f.accion,
@@ -354,6 +431,8 @@ export interface CompraParaResumen {
   origen: "sire" | "agregada";
   moneda: "PEN" | "USD";
   tipoCambio: string | null;
+  /** Spec 072: la marca de la versión vigente. */
+  monedaMontos: MarcaMonedaMontos;
   excluida: boolean;
   original: MontosCompra;
   vigente: MontosCompra;
@@ -364,7 +443,7 @@ const COLUMNAS_PREFIJO = (p: string, alias: string): string =>
     .map((k) => `${alias}.${k}::text as ${p}${k}`)
     .join(", ");
 
-const SQL_LOTE = `select c.id, c.origen, c.moneda, c.tipo_cambio::text as tipo_cambio, vv.excluida,
+const SQL_LOTE = `select c.id, c.origen, c.moneda, c.tipo_cambio::text as tipo_cambio, vv.excluida, vv.moneda_montos,
     ${COLUMNAS_PREFIJO("o_", "v1")}, ${COLUMNAS_PREFIJO("v_", "vv")}
   from compra c
     cross join lateral ${VERSION_UNO_LATERAL} v1
@@ -401,6 +480,7 @@ export async function leerLoteParaResumen(
     origen: f.origen,
     moneda: f.moneda,
     tipoCambio: f.tipo_cambio,
+    monedaMontos: f.moneda_montos,
     excluida: f.excluida,
     original: conPrefijo(f, "o_"),
     vigente: conPrefijo(f, "v_"),

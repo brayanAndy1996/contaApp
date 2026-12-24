@@ -42,3 +42,10 @@ Para T2 (los stubs dejan los campos nuevos como opcionales; al hacerlos obligato
 ## T11 · Alta en dólares y avisos
 
 - Expectativa vieja cambiada: en `agregar-compra.spec.tsx` y `agregar-desde-xml.spec.tsx`, el alta en USD ahora simula `vista-soles` y espera la vista antes de guardar (P-3).
+
+## T4 · Migración 0113 y repositorios
+
+- `moneda-montos-072*` (27) y `migraciones.spec.ts`: verdes. La 0113 sobre 400.000 versiones tarda 3 ms en total; no reescribe ni recorre.
+- Pendientes de cambiar la expectativa (tester): 4 pruebas anteriores fijan la lista exacta de columnas y no contemplan las dos nuevas: `packages/db/src/archivos/esquema.spec.ts` (28 columnas), `packages/db/src/schema/compras.spec.ts` (columnas y opcionales de `compra_version`) y `tests/aislamiento/archivos-tablas.spec.ts` (28 columnas).
+- 5.000 compras, nuevo entre anterior (mediana de 25): listar 1,00 a 1,09 (1,09 a 1,20 en el peor caso: 1.500 en dólares sin marca y con sugerencia); resumir 0,94 a 1,07.
+- `impactoInexacto` solo si cambió el IGV de algún destino o se excluyó una fila con IGV: sin cambio de IGV el impacto era 0.00 también convertido.

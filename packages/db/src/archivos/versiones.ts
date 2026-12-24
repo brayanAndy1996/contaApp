@@ -41,7 +41,10 @@ export interface VersionArchivo {
 }
 
 /** Lo que inserta el worker: la versión y el id los da quien llama (el id es también el nombre del ZIP en el storage). */
-export type NuevaVersionArchivo = Omit<VersionArchivo, "generadoEn">;
+export type NuevaVersionArchivo = Omit<VersionArchivo, "generadoEn"> & {
+  /** Spec 072: `true` si se generó con todos los montos en soles (toda versión desde la 072); NULL en las anteriores. */
+  montosEnSoles: boolean;
+};
 
 export const COLUMNAS_VERSION = `id, cliente_id, periodo, libro, version, formato_id, formato_version, provisional, nombre_txt,
   nombre_zip, encode(sha256_txt, 'hex') as sha256_txt, encode(sha256_zip, 'hex') as sha256_zip, bytes_zip, lineas, huella,
@@ -84,9 +87,10 @@ const SQL_ULTIMA = `select ${COLUMNAS_VERSION} from archivo_generado
 
 const SQL_INSERTAR = `insert into archivo_generado (id, cliente_id, periodo, libro, version, formato_id, formato_version,
     provisional, nombre_txt, nombre_zip, sha256_txt, sha256_zip, bytes_zip, lineas, huella, modificadas, excluidas, agregadas,
-    impacto_igv_dg, impacto_igv_dgng, impacto_igv_dng, impacto_igv_total, avisos, ruta, trabajo_id, generado_por)
+    impacto_igv_dg, impacto_igv_dgng, impacto_igv_dng, impacto_igv_total, avisos, ruta, trabajo_id, generado_por,
+    montos_en_soles)
   values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, decode($11, 'hex'), decode($12, 'hex'), $13, $14, $15, $16, $17, $18,
-          $19, $20, $21, $22, $23::jsonb, $24, $25, $26)
+          $19, $20, $21, $22, $23::jsonb, $24, $25, $26, $27)
   returning ${COLUMNAS_VERSION}`;
 
 /** La mayor versión de (cliente, periodo, libro) o `null` si aún no hay ninguna. */
@@ -136,6 +140,7 @@ export async function insertarVersion(
     v.ruta,
     v.trabajoId,
     v.generadoPor,
+    v.montosEnSoles,
   ]);
   return aVersion(r.rows[0]!);
 }

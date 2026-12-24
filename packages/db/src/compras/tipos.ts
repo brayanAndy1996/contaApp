@@ -21,12 +21,23 @@ export type ColumnaMontoCompra = (typeof COLUMNAS_MONTO)[number];
 /** Las 10 columnas de monto de 010 y el total, todas como cadenas con la escala de NUMERIC(14,2). */
 export type MontosCompra = Record<ColumnaMontoCompra | "total", string>;
 
+/**
+ * Spec 072 (R-3): `PEN` = los montos de la versión están en soles. `null` (datos anteriores, o USD sin tipo de cambio) se interpreta con
+ * `monedaDeMontos` del dominio: en una fila del SIRE con tipo de cambio son soles; en una agregada en dólares, por confirmar.
+ */
+export type MarcaMonedaMontos = "PEN" | null;
+
+/** Spec 072 (R-7): qué falta confirmar de los montos de una compra en dólares. */
+export type EstadoMontos = "en_soles" | "por_confirmar" | "por_revisar";
+
 /** Lo que cambia en cada versión de una compra. */
 export interface DatosVersion {
   montos: MontosCompra;
   excluida: boolean;
   motivo: string | null;
   clasificada: boolean;
+  /** Spec 072: obligatoria a propósito; quien arma una versión nueva decide si conserva la marca o la cambia. */
+  monedaMontos: MarcaMonedaMontos;
   /**
    * Spec 043: datos para SUNAT de esta versión (CAR, vencimiento, DAM, documento modificado). Una versión es una foto completa: lo que
    * trae es lo que queda (ausente = ninguno). Nunca `{}`.
@@ -66,6 +77,8 @@ export interface CompraLeida extends IdentidadCompra {
   motivo: string | null;
   clasificada: boolean;
   montos: MontosCompra;
+  /** Spec 072: la marca de la versión leída. */
+  monedaMontos: MarcaMonedaMontos;
   /** Spec 043: los datos para SUNAT de la versión leída; la propiedad no existe si todos son NULL (CA-12). */
   datosOficiales?: DatosOficialesDb;
 }

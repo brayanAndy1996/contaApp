@@ -49,7 +49,8 @@ export const COLUMNAS_LEIDA = `c.id, c.cliente_id, c.periodo, c.propuesta_id, c.
   c.tipo_cambio::text as tipo_cambio, v.n as version, v.excluida, v.motivo, v.clasificada,
   v.bi_dg::text as bi_dg, v.igv_dg::text as igv_dg, v.bi_dgng::text as bi_dgng, v.igv_dgng::text as igv_dgng,
   v.bi_dng::text as bi_dng, v.igv_dng::text as igv_dng, v.no_gravado::text as no_gravado, v.isc::text as isc,
-  v.icbper::text as icbper, v.otros_tributos::text as otros_tributos, v.total::text as total, ${COLUMNAS_DATOS_COMPRA}`;
+  v.icbper::text as icbper, v.otros_tributos::text as otros_tributos, v.total::text as total, v.moneda_montos,
+  ${COLUMNAS_DATOS_COMPRA}`;
 
 /** Unión de una compra con su versión vigente. */
 export const UNION_VIGENTE = `compra c join compra_version v on v.tenant_id = c.tenant_id and v.compra_id = c.id
@@ -93,6 +94,7 @@ export const aCompraLeida = (f: Fila): CompraLeida => ({
   motivo: f.motivo,
   clasificada: f.clasificada,
   montos: montosDe(f),
+  monedaMontos: f.moneda_montos,
   ...datosDeFilaCompra(f),
 });
 
@@ -101,6 +103,7 @@ const aVersion = (f: Fila): VersionFila => ({
   compraId: f.compra_id,
   n: f.n,
   montos: montosDe(f),
+  monedaMontos: f.moneda_montos,
   excluida: f.excluida,
   motivo: f.motivo,
   clasificada: f.clasificada,
@@ -117,17 +120,19 @@ export const datosDe = (c: CompraLeida): DatosVersion => ({
   excluida: c.excluida,
   motivo: c.motivo,
   clasificada: c.clasificada,
+  monedaMontos: c.monedaMontos,
   ...(c.datosOficiales === undefined ? {} : { datosOficiales: c.datosOficiales }),
 });
 
-/** Igualdad exacta de dos versiones por valor (cadenas, booleanos, motivo y datos para SUNAT). */
+/** Igualdad exacta de dos versiones por valor (cadenas, booleanos, motivo, moneda de los montos y datos para SUNAT). */
 const COLUMNAS_COMPARADAS = [...COLUMNAS_MONTO, "total"] as const;
 
 export function mismosDatos(a: DatosVersion, b: DatosVersion): boolean {
   if (
     a.excluida !== b.excluida ||
     a.clasificada !== b.clasificada ||
-    a.motivo !== b.motivo
+    a.motivo !== b.motivo ||
+    a.monedaMontos !== b.monedaMontos
   )
     return false;
   if (!mismosDatosOficialesCompra(a.datosOficiales, b.datosOficiales)) return false;
@@ -232,16 +237,18 @@ export async function moverPunteros(
 // Spec 043: los 8 datos para SUNAT viajan en el mismo jsonb, como texto, y la BD los convierte (fecha, smallint) y los valida con los
 // CHECK de 0100 (un CAR o un año que no cumplen tumban la escritura entera con 23514: quien llama valida antes).
 const SQL_INSERTAR_VERSIONES_SIN_RETORNO = `insert into compra_version (compra_id, n, ${MONTOS_SQL}, excluida, motivo, clasificada, accion,
-    operacion_id, usuario_id, car, fecha_vencimiento, dam_anio, mod_fecha, mod_tipo, mod_serie, mod_numero, mod_dam)
+    operacion_id, usuario_id, car, fecha_vencimiento, dam_anio, mod_fecha, mod_tipo, mod_serie, mod_numero, mod_dam,
+    moneda_montos)
   select x.compra_id, x.n, ${MONTOS_CAST}, x.excluida, x.motivo, x.clasificada, x.accion, x.operacion_id, x.usuario_id,
-         x.car, x.fecha_vencimiento::date, x.dam_anio::smallint, x.mod_fecha::date, x.mod_tipo, x.mod_serie, x.mod_numero, x.mod_dam
+         x.car, x.fecha_vencimiento::date, x.dam_anio::smallint, x.mod_fecha::date, x.mod_tipo, x.mod_serie, x.mod_numero, x.mod_dam,
+         x.moneda_montos
     from jsonb_to_recordset($1::jsonb) as x(compra_id uuid, n int, ${MONTOS_ENTRADA}, excluida boolean, motivo text,
       clasificada boolean, accion text, operacion_id uuid, usuario_id uuid, car text, fecha_vencimiento text, dam_anio text,
-      mod_fecha text, mod_tipo text, mod_serie text, mod_numero text, mod_dam text)`;
+      mod_fecha text, mod_tipo text, mod_serie text, mod_numero text, mod_dam text, moneda_montos text)`;
 
 const SQL_INSERTAR_VERSIONES = `${SQL_INSERTAR_VERSIONES_SIN_RETORNO}
   returning id, compra_id, n, ${MONTOS_TEXTO}, excluida, motivo, clasificada, accion, operacion_id, usuario_id, creada_en,
-    ${COLUMNAS_DATOS_COMPRA_SIN_ALIAS}`;
+    moneda_montos, ${COLUMNAS_DATOS_COMPRA_SIN_ALIAS}`;
 
 /**
  * Una fila de `compra_version` por entrada, devueltas en el orden de `lote`. Con `devolver = false` no se leen de vuelta (salen
@@ -280,6 +287,7 @@ export async function insertarVersiones(
             accion: p.accion,
             operacion_id: p.operacionId,
             usuario_id: p.usuarioId,
+            moneda_montos: p.datos.monedaMontos,
             ...columnasDeCompra(p.datos.datosOficiales),
           })),
         ),
@@ -317,6 +325,7 @@ export const conVersion = (
   motivo: datos.motivo,
   clasificada: datos.clasificada,
   montos: datos.montos,
+  monedaMontos: datos.monedaMontos,
   ...(datos.datosOficiales === undefined ? {} : { datosOficiales: datos.datosOficiales }),
 });
 
