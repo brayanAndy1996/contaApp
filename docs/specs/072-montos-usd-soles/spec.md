@@ -47,7 +47,7 @@ Nada se convierte solo ni se pisa (RNF-052).
 - [x] CA-3: 375.11 / 67.54 → sin R-MIX ni error `IGV` en regla, edición y previo; con 67.58 y 67.59, tampoco; con 67.60, error. En PEN sigue ±0.01.
 - [x] CA-4: fila del SIRE de 1000.00 con IGV 0.00 y XML con ISC US$ 50.00 → nunca sugiere mover 50.00; con glosa «zapatilla», R-GP sigue.
 - [x] CA-5: una agregada antigua de 100.00 + 18.00 queda «por confirmar» y el previo no es apto (P-2); «Convertir» da 375.00 + 67.50 y «Ya están en soles» no cambia montos; la versión 1 sigue igual y deshacer la vuelve a marcar.
-- [x] CA-6: tras migrar, versiones y SHA-256 de archivos son idénticos; el aviso sale solo donde corresponde.
+- [ ] CA-6: tras migrar, versiones y SHA-256 de archivos son idénticos; el aviso sale solo donde corresponde. *Falta H-072-6.*
 - [x] CA-7: volver a descargar lo mismo → 0 nuevas y 0 distintas.
 - [x] CA-8 (propiedad): el TC de una fila del SIRE no altera ningún total.
 - [x] CA-9: el mock entrega el SIRE en soles y su XML en dólares; grilla, edición y Excel dicen «en soles».

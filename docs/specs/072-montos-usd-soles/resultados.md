@@ -153,3 +153,16 @@ Suite completa (PostgreSQL 16):
 Repositorio público: en `git diff f999293...HEAD` y en los archivos nuevos no hay RUC reales nuevos (solo sintéticos `207000000xx`), nombres ni montos de clientes, credenciales ni rutas de máquina.
 
 No verificado: PostgreSQL 17 y el correo por Mailpit (quedan para el CI); una venta USD real (P-1); el archivo aceptado por SUNAT.
+
+## T16 · Revisión final contra la spec
+
+**Veredicto: todavía no aprobada.** Faltan dos correcciones pequeñas antes del PR; lo demás cumple.
+
+- **R-1 a R-5, cumplen.** Conversión al entrar solo en `altaEnSoles`; toda lectura de compras usa `monedaDeMontos`. Los dólares no llegan al archivo (`MONTOS_POR_CONFIRMAR`, `MONTOS_EN_DOLARES`). La marca de cada versión nueva sale de `conMarca`, `marcaAlEntrar` o la copia de deshacer; la del historial queda vacía y vale soles.
+- **0113, cumple:** solo catálogo; permisos, RLS y triggers cubren las columnas nuevas; lo que escriba la versión anterior queda vacío.
+- **IGV, ventas y prorrata:** `igvAceptable` sigue siendo la única decisión; ventas pasa ±0.01 y solo suma avisos.
+- **Pruebas viejas:** cada cambio viene de la spec; ninguna aserción se relajó. En `tasas-ronda1.adv`, la base 143.30 solo hacía falta en USD (baja).
+- **H-072-6 (media), bloquea CA-6:** el aviso de una versión vieja no se puede quitar tras «Ya están en soles». Reproducido: regenerar devuelve la versión 1 y el aviso sigue. No debe contar la agregada cuya vigente lleve `PEN` y los mismos montos; en ese caso avisar `impactoInexacto`, porque aquel impacto se convirtió de más.
+- **H-072-7 (media):** `montos_en_soles = true` también en ventas. Debe quedar vacío en ese libro.
+- **Bajas:** `holguraRango` compara por identidad del objeto; `xml/detalle.ts` quita `estadoMontos` con un `void`. No sobra nada importante.
+- **Cobertura:** se acepta; no hay lógica nueva sin cubrir. No se repitió la suite.

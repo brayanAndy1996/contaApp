@@ -73,6 +73,8 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 
 - [037] H-5 · baja · aceptado — `packages/storage/src/local.ts`: la purga no es atómica entre comprobar el padre y el `rename`. Límite aceptado por el usuario: requisito de despliegue en `037-*/spec.md` («Límites aceptados»). Caracterización R2-S1: `packages/storage/src/purga-r2.adv.spec.ts`.
+- [072] H-072-6 · media — `packages/db/src/archivos/avisos-moneda.ts:16`: una agregada antigua en dólares cuyos montos ya eran soles deja el aviso «confirma los montos y genera de nuevo» para siempre. Tras «Ya están en soles», el TXT sale idéntico, el worker devuelve la versión anterior (P-5 de 012b) y el aviso sigue, también al enviar. Reproducido en T16.
+- [072] H-072-7 · media — `apps/worker/src/trabajos/procesadores/generar-archivo.ts:437`: los archivos de **ventas** también se marcan `montos_en_soles = true`, aunque sus montos en dólares están sin comprobar (P-1). La fila es inmutable: el corte 2 no podría avisar de ellos.
 
 ## Decisiones pendientes del usuario
 
