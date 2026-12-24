@@ -106,3 +106,7 @@ Rojo por R-5: `domain` 11 y backend de integración 1.
 Con el factor puesto de forma provisional (ya revertido): `domain`, `sunat`, unitarias de backend y worker en verde; integración de backend 5846 verdes y 1 roja ajena; de worker 1051 y 1 de rendimiento, que sola pasa.
 
 Pendiente, ajeno a estos ajustes: `aislamiento/hu40-api.int.spec.ts` (CA-12) no tiene caso para `POST …/compras/masivas/moneda-montos` ni `POST …/compras/vista-soles`.
+
+## Segunda ronda adversarial
+
+10 pruebas (`*-072-ronda2.adv*`): 8 verdes y 2 rojas, las dos por H-072-5 (baja). R-MIX, R-5, `MONTOS_EN_DOLARES` y «por revisar», sin fallos.
