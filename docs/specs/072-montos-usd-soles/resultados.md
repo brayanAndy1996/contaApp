@@ -110,3 +110,46 @@ Pendiente, ajeno a estos ajustes: `aislamiento/hu40-api.int.spec.ts` (CA-12) no 
 ## Segunda ronda adversarial
 
 10 pruebas (`*-072-ronda2.adv*`): 8 verdes y 2 rojas, las dos por H-072-5 (baja). R-MIX, R-5, `MONTOS_EN_DOLARES` y «por revisar», sin fallos.
+
+## T14 · E2E con el backend real, datos antiguos y criterios
+
+E2E nuevos: `tests/e2e/flujos/montos-usd.e2e.ts` (E-18, 7 pruebas; los datos antiguos se siembran con la marca vacía en `soporte/siembra-usd.ts`), a 1366 px y la grilla, convertir y alta a 390 px. Ningún defecto de producción encontrado en los flujos.
+
+| Criterio | Cumple | Evidencia (cifras afirmadas) |
+|---|---|---|
+| CA-1 | Sí | `montos-usd-072.spec` (resumen 375.00 / 67.50 / 442.50, impacto −67.50, línea exacta del TXT); `igv-compras.int` (crédito 67.50, resultado 112.50); E-18 «filas del SIRE» |
+| CA-2 | Sí | `moneda-montos-072.int` (backend, a mano y desde XML: 375.11 / 67.54 / 442.65, `USD`, `3.750`); E-18 «alta» (vista previa, grilla y TXT) |
+| CA-3 | Sí | `montos-usd-072.spec` (67.54, 67.58, 67.59 y 67.45 cuadran; 67.60 y 67.44 no, en regla, edición y previo; PEN 67.53 sí, 67.54 no); `moneda-montos-072.int` |
+| CA-4 | Sí | `montos-usd-072.spec` (R-ISC sigue en 1000.00, nunca 50.00; R-GP «zapatilla»); `moneda-montos-072.int` |
+| CA-5 | Sí | `moneda-montos-072.int`, worker `moneda-montos-072.int`; E-18 «agregada antigua» y «en lote» (previo bloqueado, convertir, deshacer, «Ya están en soles», versión 1 intacta) |
+| CA-6 | Sí | `aislamiento/moneda-montos-072.spec` (filas idénticas al migrar) y `-archivos.spec`; E-18 «archivo anterior» (avisos en versión, confirmación y envío; SHA-256 igual). Además, con `db:migrate` real sobre una base en 0112 con datos: 113 → 114 migraciones, versiones, archivo y SHA-256 idénticos, columnas vacías |
+| CA-7 | Sí | `persistidor-compras.int` (0 nuevas y 0 distintas, con y sin marca); E-18 «alta» |
+| CA-8 | Sí | `montos-usd-072.spec` (propiedad, 200 corridas) |
+| CA-9 | Sí | `generador-compras.spec`, `ubl-sintetico.spec`; E-18 «alta» (grilla «en soles», edición «Montos en soles», lupa sin «Difiere»); Excel con «(S/)» en `moneda-montos-072.int` |
+| CA-10 | Pendiente | Corte 2 |
+| Casos reales | Sí | `montos-usd-072.spec`: redondeo USD, San Juan ISC, mixta 21.48 / 1.61 y zapatilla |
+
+Pruebas añadidas para la cobertura: `ubl-sintetico.spec` (+3; sin ellas la cobertura del worker quedaba en 87 % de ramas en `ubl-sintetico.ts` y el job `cobertura-worker` fallaba), `confirmar-montos.spec.tsx` (7) y un caso en `moneda-montos-072-archivos.spec`.
+
+Cobertura de los archivos de producción de la 072 (unión de las corridas; sentencias / ramas mínimas): domain 90.0 / 90.9, shared 100 / 93.3, sunat 98.3 / 90.8, backend 96.7 / 92.6, worker 95.4 / 91.1. Los umbrales de las configuraciones existentes pasan.
+- Bajo 90 % por líneas anteriores a la 072 (sus líneas nuevas sí se ejecutan): `db/compras/repositorio.ts` (83.3 % de ramas) y `operaciones.ts` (88.1 % de ramas, 88.9 % de funciones); la config de `db` no les fija umbral por archivo.
+- El frontend no tiene configuración de cobertura (medido con `--coverage`): bajo 90 % en alguna métrica `acciones-fila-compras` (ramas 88.7), `agregar-compra` (84.7), `barra-masiva` (86.0), `grilla-compras` (87.7), `cabecera-lupa`, `columnas-compras`, `historial-compra`, `lupa-compra`, `confirmar-envio` y `lib/{archivos,lupa-compras,prorrata,ventas}`. De la 072 quedan sin ejecutar solo guardas defensivas (envío doble, alta sin vista lista, cuerpo de lote inválido y alguna alternativa de mensaje).
+
+Suite completa (PostgreSQL 16):
+
+| Suite | Resultado |
+|---|---|
+| lint, typecheck, build | limpios |
+| domain, shared, sunat, sire-archivo, db | 4910, 5256, 1521, 467, 2740 verdes; rendimiento de domain verde |
+| aislamiento | 5297 verdes y 1 roja conocida (`credencial-r1a.adv.spec.ts:150`, PG 16) |
+| backend unitarias / integración | 1841 / 5861 verdes |
+| worker unitarias / integración / cierre | 1005 / 1052 / 3 verdes |
+| frontend | 2462 verdes (+ 7 nuevas) |
+| crypto, storage, queue, sunat-sol, límites | 291, 427, 1105, 570, 347 verdes |
+| E2E | 127 verdes y 3 rojas ajenas: `correo.e2e.ts:226` y `cuenta-segura.e2e.ts:138` (correo en consola), `bandeja.e2e.ts:300` (intermitente; sola pasa). `@volumen` 2 verdes |
+
+`sunat-sol` necesita `PLAYWRIGHT_BROWSERS_PATH`, que `turbo` no hereda: se corrió con `pnpm --filter`.
+
+Repositorio público: en `git diff f999293...HEAD` y en los archivos nuevos no hay RUC reales nuevos (solo sintéticos `207000000xx`), nombres ni montos de clientes, credenciales ni rutas de máquina.
+
+No verificado: PostgreSQL 17 y el correo por Mailpit (quedan para el CI); una venta USD real (P-1); el archivo aceptado por SUNAT.

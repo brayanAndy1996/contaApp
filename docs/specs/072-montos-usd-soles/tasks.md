@@ -17,7 +17,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` y 
 | T11 | Alta en dólares y avisos ∥ T10 | frontend | sonnet | T5 | — | — | [x] |
 | T12 | Ronda adversarial | adversario | opus | T7, T8, T9 | — | ✓ | [x] |
 | T13 | Corregir hallazgos | backend | opus | T12 | — | — | [x] |
-| T14 | E2E, datos antiguos y criterios | tester | sonnet | T10, T11, T13 | — | — | [ ] |
+| T14 | E2E, datos antiguos y criterios | tester | sonnet | T10, T11, T13 | — | — | [ [x] |
 | T15 | Guía y curso ∥ T14 | devops | haiku | T10, T11, T13 | — | — | [x] |
 | T16 | Revisión final contra la spec | arquitecto | opus | T14, T15 | — | — | [ ] |
 | T17 | Cierre del corte 1 | devops | haiku | T16 | — | — | [ ] |

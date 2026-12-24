@@ -147,6 +147,11 @@ describe("avisosMonedaDeArchivos", () => {
     ).toEqual(NADA);
   });
 
+  it("sin archivos que mirar no hay avisos", async () => {
+    const m = await backend.withTenant({ tenantId: X }, (tx) => avisosMonedaDeArchivos(tx, []));
+    expect(m.size).toBe(0);
+  });
+
   it("el libro de ventas no avisa", async () => {
     expect(await avisoDe((c) => agregada(c), { libro: "ventas" })).toEqual(NADA);
   });

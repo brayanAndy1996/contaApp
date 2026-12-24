@@ -42,17 +42,17 @@ Nada se convierte solo ni se pisa (RNF-052).
 - **Corregir el TC (058):** cambia los soles; la 058 debe revisar R-7, CA-1 y CA-6.
 
 ## Criterios de aceptación
-- [ ] CA-1: la fila del ejemplo → resumen 375.00, 67.50 y 442.50; IGV estimado con 67.50; excluirla da impacto −67.50; su línea del archivo no cambia.
-- [ ] CA-2: agregar US$ 100.03 + 18.01 con TC 3.750, a mano y desde XML → guarda y escribe 375.11, 67.54 y 442.65, `USD`, `3.750`.
-- [ ] CA-3: 375.11 / 67.54 → sin R-MIX ni error `IGV` en regla, edición y previo; con 67.58 y 67.59, tampoco; con 67.60, error. En PEN sigue ±0.01.
-- [ ] CA-4: fila del SIRE de 1000.00 con IGV 0.00 y XML con ISC US$ 50.00 → nunca sugiere mover 50.00; con glosa «zapatilla», R-GP sigue.
-- [ ] CA-5: una agregada antigua de 100.00 + 18.00 queda «por confirmar» y el previo no es apto (P-2); «Convertir» da 375.00 + 67.50 y «Ya están en soles» no cambia montos; la versión 1 sigue igual y deshacer la vuelve a marcar.
-- [ ] CA-6: tras migrar, versiones y SHA-256 de archivos son idénticos; el aviso sale solo donde corresponde.
-- [ ] CA-7: volver a descargar lo mismo → 0 nuevas y 0 distintas.
-- [ ] CA-8 (propiedad): el TC de una fila del SIRE no altera ningún total.
-- [ ] CA-9: el mock entrega el SIRE en soles y su XML en dólares; grilla, edición y Excel dicen «en soles».
-- [ ] CA-10 (corte 2, si P-1 = soles): una venta USD de 375.00 + 67.50 suma eso en resumen, IGV y coeficiente; una boleta de 442.50 no exige nombre.
-- [ ] Casos reales: redondeo USD (cifras inventadas), San Juan ISC, mixta 21.48/1.61 y zapatilla.
+- [x] CA-1: la fila del ejemplo → resumen 375.00, 67.50 y 442.50; IGV estimado con 67.50; excluirla da impacto −67.50; su línea del archivo no cambia.
+- [x] CA-2: agregar US$ 100.03 + 18.01 con TC 3.750, a mano y desde XML → guarda y escribe 375.11, 67.54 y 442.65, `USD`, `3.750`.
+- [x] CA-3: 375.11 / 67.54 → sin R-MIX ni error `IGV` en regla, edición y previo; con 67.58 y 67.59, tampoco; con 67.60, error. En PEN sigue ±0.01.
+- [x] CA-4: fila del SIRE de 1000.00 con IGV 0.00 y XML con ISC US$ 50.00 → nunca sugiere mover 50.00; con glosa «zapatilla», R-GP sigue.
+- [x] CA-5: una agregada antigua de 100.00 + 18.00 queda «por confirmar» y el previo no es apto (P-2); «Convertir» da 375.00 + 67.50 y «Ya están en soles» no cambia montos; la versión 1 sigue igual y deshacer la vuelve a marcar.
+- [x] CA-6: tras migrar, versiones y SHA-256 de archivos son idénticos; el aviso sale solo donde corresponde.
+- [x] CA-7: volver a descargar lo mismo → 0 nuevas y 0 distintas.
+- [x] CA-8 (propiedad): el TC de una fila del SIRE no altera ningún total.
+- [x] CA-9: el mock entrega el SIRE en soles y su XML en dólares; grilla, edición y Excel dicen «en soles».
+- [ ] CA-10 (corte 2, si P-1 = soles): una venta USD de 375.00 + 67.50 suma eso en resumen, IGV y coeficiente; una boleta de 442.50 no exige nombre. *Pendiente: corte 2.*
+- [x] Casos reales: redondeo USD (cifras inventadas), San Juan ISC, mixta 21.48/1.61 y zapatilla.
 
 ## Decisiones cerradas que cambia
 010 D7 (solo dónde se aplica) · 011 CA-10 · 012 D3 · 013 D11 y P-10 · 014 D-8 y D-10 · 016 D-6 y CA-9 · 026 R-2 · 043 punto [B] 6 · 053 R-4 (tolerancia, solo USD).

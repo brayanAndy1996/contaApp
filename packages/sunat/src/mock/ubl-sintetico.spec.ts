@@ -103,4 +103,23 @@ describe("generarUblSintetico", () => {
       expect(monto(xml, "PayableAmount")).toBe("118.00");
     }
   });
+
+  it("una nota de crédito en soles: los montos negativos se dividen y conservan el signo; el TC puede ir sin decimales", () => {
+    const xml = generarUblSintetico(
+      COMP,
+      soles({ tipoCambio: "4", baseGravada: "-400.00", igv: "-72.02", total: "-472.02" }),
+    );
+    // -72.02 / 4 = -18.005: el medio céntimo se aleja del cero.
+    expect(monto(xml, "TaxAmount")).toBe("-18.01");
+    expect(monto(xml, "PayableAmount")).toBe("-118.01");
+  });
+
+  it("montos en soles sin tipo de cambio, o con tipo de cambio cero, lanza error", () => {
+    expect(() => generarUblSintetico(COMP, soles({}))).toThrow("tipoCambio");
+    expect(() => generarUblSintetico(COMP, soles({ tipoCambio: "0.000" }))).toThrow("tipoCambio");
+  });
+
+  it("un montosEn fuera de PEN/USD lanza error", () => {
+    expect(() => generarUblSintetico(COMP, { ...REF, montosEn: "EUR" as never })).toThrow("montosEn");
+  });
 });

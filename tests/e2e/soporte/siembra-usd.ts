@@ -1,0 +1,121 @@
+// Siembra por SQL de compras en dólares tal como quedan tras migrar a la spec 072: la marca `moneda_montos` vacía. La app
+// ya no puede crearlas así. Misma conexión de migraciones que `siembra.ts` y misma regla: solo opera sobre `contapp_e2e`.
+import { randomUUID } from "node:crypto";
+import { Pool, type PoolClient } from "pg";
+import { BD_E2E } from "./pila/entorno.js";
+import type { Cliente } from "./siembra.js";
+
+/** Base DG, IGV DG y total de una versión. */
+export type MontosSembrados = readonly [base: string, igv: string, total: string];
+
+export interface CompraAntigua {
+  readonly origen: "sire" | "agregada";
+  readonly serie: string;
+  readonly numero: number;
+  readonly tipoCambio: string;
+  /** La versión 1 y, si las hay, las ediciones posteriores (todas sin marca). */
+  readonly versiones: readonly MontosSembrados[];
+}
+
+/** Proveedor de las compras sembradas (rol «redondeo USD» de `fixtures/rucs-prueba.json`). */
+const PROVEEDOR = "20700000061";
+
+async function conPool<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
+  const url = process.env.MIGRATIONS_DATABASE_URL;
+  if (url === undefined || new URL(url).pathname !== `/${BD_E2E}`) {
+    throw new Error(`La siembra en dólares solo opera sobre ${BD_E2E}.`);
+  }
+  const pool = new Pool({ connectionString: url, max: 1 });
+  try {
+    const c = await pool.connect();
+    try {
+      await c.query("begin");
+      const salida = await fn(c);
+      await c.query("commit");
+      return salida;
+    } catch (e) {
+      await c.query("rollback");
+      throw e;
+    } finally {
+      c.release();
+    }
+  } finally {
+    await pool.end();
+  }
+}
+
+/** Inserta las compras con la fecha de creación dada (por defecto, ahora). */
+export async function sembrarComprasAntiguas(
+  cliente: Cliente,
+  periodo: string,
+  compras: readonly CompraAntigua[],
+  creadaEn: Date = new Date(),
+): Promise<void> {
+  await conPool(async (c) => {
+    const d = await c.query<{ usuario_id: string }>(
+      `select usuario_id from membresia where tenant_id = $1 and rol = 'dueno' limit 1`,
+      [cliente.tenantId],
+    );
+    const usuarioId = d.rows[0]?.usuario_id;
+    if (usuarioId === undefined) throw new Error("Estudio sin Dueño.");
+    for (const compra of compras) {
+      let propuestaId: string | null = null;
+      if (compra.origen === "sire") {
+        const p = await c.query<{ id: string }>(
+          `insert into propuesta (tenant_id, cliente_id, periodo, libro, fuente, hash, filas_recibidas,
+                                  filas_nuevas, filas_iguales, filas_distintas, usuario_id)
+           values ($1, $2, $3, 'compras', 'api', $4, 1, 1, 0, 0, $5) returning id`,
+          [cliente.tenantId, cliente.id, periodo, randomUUID().replaceAll("-", "").repeat(2), usuarioId],
+        );
+        propuestaId = p.rows[0]!.id;
+      }
+      const r = await c.query<{ id: string }>(
+        `insert into compra (tenant_id, cliente_id, periodo, propuesta_id, clave, tipo_doc, serie, numero,
+                             doc_tipo, doc_numero, razon_social, fecha, moneda, tipo_cambio, origen,
+                             version_vigente, creada_en)
+         values ($1, $2, $3::text, $4, $5, '01', $6, $7, '6', $8, 'PRUEBA PROVEEDOR USD S.A.C.',
+                 to_date($3::text || '12', 'YYYYMMDD'), 'USD', $9, $10, $11, $12) returning id`,
+        [
+          cliente.tenantId,
+          cliente.id,
+          periodo,
+          propuestaId,
+          `01|${compra.serie}|${compra.numero}|6|${PROVEEDOR}`,
+          compra.serie,
+          String(compra.numero),
+          PROVEEDOR,
+          compra.tipoCambio,
+          compra.origen,
+          compra.versiones.length,
+          creadaEn,
+        ],
+      );
+      for (const [i, [base, igv, total]] of compra.versiones.entries()) {
+        const accion = i > 0 ? "editar" : compra.origen === "sire" ? "original" : "agregada";
+        await c.query(
+          `insert into compra_version (tenant_id, compra_id, n, bi_dg, igv_dg, bi_dgng, igv_dgng, bi_dng, igv_dng,
+                                       no_gravado, isc, icbper, otros_tributos, total, accion, creada_en)
+           values ($1, $2, $3, $4, $5, 0, 0, 0, 0, 0, 0, 0, 0, $6, $7, $8)`,
+          [cliente.tenantId, r.rows[0]!.id, i + 1, base, igv, total, accion, creadaEn],
+        );
+      }
+    }
+  });
+}
+
+/**
+ * Deja la versión del archivo como la dejó la app anterior (`montos_en_soles` vacío) y devuelve cuándo se generó.
+ * La tabla es inmutable: se salta el trigger solo en esta transacción, con el superusuario de la siembra.
+ */
+export async function envejecerArchivo(archivoId: string): Promise<Date> {
+  return conPool(async (c) => {
+    await c.query("set local session_replication_role = replica");
+    const r = await c.query<{ generado_en: Date }>(
+      "update archivo_generado set montos_en_soles = null where id = $1 returning generado_en",
+      [archivoId],
+    );
+    const generado = r.rows[0]?.generado_en;
+    if (generado === undefined) throw new Error("No existe el archivo.");
+    return generado;
+  });
+}
