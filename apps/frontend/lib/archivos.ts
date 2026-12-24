@@ -129,7 +129,7 @@ export const MENSAJES_ARCHIVO = {
   },
   /** Spec 072 (P-2): qué hacer con el error `MONTOS_POR_CONFIRMAR`. */
   ayudaMontosPorConfirmar:
-    "Hay compras agregadas en dólares sin confirmar. En Compras, filtra «Por confirmar» y revisa cada una: si sus montos están en dólares, elige «Convertir a soles»; si ya están en soles, elige «Ya están en soles». Después vuelve a generar el archivo.",
+    "Hay compras agregadas en dólares sin confirmar. En Compras, filtra «Montos por confirmar» y revisa cada una: si sus montos están en dólares, elige «Convertir a soles»; si ya están en soles, elige «Ya están en soles». Después vuelve a generar el archivo.",
   /** Nombre en español de los códigos del previo que antes se mostraban crudos (spec 020, DT-6). */
   codigosPrevio: {
     CUADRE: "Los montos no cuadran con el total",
