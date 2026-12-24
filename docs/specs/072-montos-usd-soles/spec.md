@@ -24,7 +24,7 @@ El SIRE entrega las compras en USD con los montos **ya en soles** (comprobado po
 - **R-3 · Marca:** columna nueva `moneda_montos` en `compra_version`: las altas y las filas del SIRE escriben `PEN`. Vacía en una fila del SIRE = soles; en una agregada USD = **por confirmar**, y así sigue aunque se edite.
   Una fila del SIRE «por revisar» solo sale de la lista si se editan sus montos o con «Ya están en soles»; ninguna otra acción la saca.
 - **R-4 · XML en USD:** sus montos no alimentan reglas sobre una fila en soles; R-GP sigue leyendo la glosa.
-- **R-5 · Tolerancia del IGV** si el documento es USD: 0.01 × TC + 0.01, hacia arriba (±0.05 con 3.750). El cuadre del total sigue en 0.00, con la sugerencia de R-RED.
+- **R-5 · Tolerancia del IGV** si el documento es USD: 0.015 × TC + 0.01, hacia arriba (±0.07 con 3.750): lo que cuadra a ±0.01 en dólares también cuadra en soles. El cuadre del total sigue en 0.00, con la sugerencia de R-RED.
 
 ## Alcance
 - **Corte 1 (urgente, compras):** R-1 a R-5, rótulos, «por confirmar» y avisos. La lupa muestra el XML sin convertir, con aviso y sin «difiere». Resumen de ventas y prorrata avisan «ventas en USD sin comprobar».
@@ -44,7 +44,7 @@ Nada se convierte solo ni se pisa (RNF-052).
 ## Criterios de aceptación
 - [ ] CA-1: la fila del ejemplo → resumen 375.00, 67.50 y 442.50; IGV estimado con 67.50; excluirla da impacto −67.50; su línea del archivo no cambia.
 - [ ] CA-2: agregar US$ 100.03 + 18.01 con TC 3.750, a mano y desde XML → guarda y escribe 375.11, 67.54 y 442.65, `USD`, `3.750`.
-- [ ] CA-3: 375.11 / 67.54 → sin R-MIX ni error `IGV` en regla, edición y previo; con 67.58, error. En PEN sigue ±0.01.
+- [ ] CA-3: 375.11 / 67.54 → sin R-MIX ni error `IGV` en regla, edición y previo; con 67.58 y 67.59, tampoco; con 67.60, error. En PEN sigue ±0.01.
 - [ ] CA-4: fila del SIRE de 1000.00 con IGV 0.00 y XML con ISC US$ 50.00 → nunca sugiere mover 50.00; con glosa «zapatilla», R-GP sigue.
 - [ ] CA-5: una agregada antigua de 100.00 + 18.00 queda «por confirmar» y el previo no es apto (P-2); «Convertir» da 375.00 + 67.50 y «Ya están en soles» no cambia montos; la versión 1 sigue igual y deshacer la vuelve a marcar.
 - [ ] CA-6: tras migrar, versiones y SHA-256 de archivos son idénticos; el aviso sale solo donde corresponde.
@@ -65,7 +65,7 @@ Nada se convierte solo ni se pisa (RNF-052).
 - **P-1 · Ventas:** comprobar una venta USD real antes del corte 2; si no hay ninguna, asumir soles.
 - **P-2 · Agregadas «por confirmar»:** impiden generar hasta confirmarlas, también en lote.
 - **P-3 · Alta a mano en USD:** se escriben los dólares y se ven los soles antes de guardar. El contador puede confirmarlo después.
-- **P-4 · Tolerancia del IGV en USD:** la de R-5.
+- **P-4 · Tolerancia del IGV en USD:** la de R-5; ampliada de 0.01 a 0.015 × TC tras T12 (usuario, 2026-12-24).
 - **P-6 · Publicación:** en dos cortes.
 
 ## Pregunta abierta (no bloquea)
