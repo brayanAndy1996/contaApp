@@ -879,6 +879,146 @@ function casosCompras(): Caso[] {
 }
 
 /**
+ * 072: `POST …/compras/masivas/moneda-montos` y `POST …/compras/vista-soles`. Un cliente de B, o uno propio que la asistente no
+ * tiene asignado, da 404 sin leer ni escribir; y los ids de compra de B dentro de un lote sobre un cliente propio se rechazan
+ * igual que un id inexistente, sin cambiar esas filas. Cada compra sembrada es una agregada en dólares «por confirmar».
+ */
+function casosMonedaMontos(): Caso[] {
+  const BASE = "/periodos/202610/compras";
+  const cuerpoVista = { moneda: "USD", tipoCambio: "3.750", montos: { biDg: "100.00", igvDg: "18.00" } };
+  const lote = (ids: string[], decision = "convertir") => ({ items: ids.map((compraId) => ({ compraId, versionBase: 1 })), decision });
+  let ids = { propia: "", noAsignada: "", ajena: "" };
+
+  const sembrarUsd = async (r: Recursos, clienteId: string): Promise<string> => {
+    const f = await h.sql(
+      `with x as (
+         insert into compra (tenant_id, cliente_id, periodo, clave, tipo_doc, serie, numero, doc_tipo, doc_numero, razon_social,
+                             fecha, moneda, tipo_cambio, origen, version_vigente)
+         values ($1, $2, '202610', $3, '01', 'F072', '1', '6', '20700000072', 'PROVEEDOR HU40', '2026-10-05', 'USD', '3.750', 'agregada', 1)
+         returning id
+       )
+       insert into compra_version (tenant_id, compra_id, n, bi_dg, igv_dg, bi_dgng, igv_dgng, bi_dng, igv_dng, no_gravado, isc,
+                                   icbper, otros_tributos, total, excluida, clasificada, accion, usuario_id)
+       select $1, x.id, 1, 100, 18, 0, 0, 0, 0, 0, 0, 0, 0, 118, false, false, 'agregada', $4 from x
+       returning compra_id`,
+      [r.tenantId, clienteId, `01|F072|1|6|20700000072|${hex()}`, r.dueno.id],
+    );
+    return f[0].compra_id as string;
+  };
+  /** La compra y todas sus versiones: lo que un acceso indebido cambiaría. */
+  const foto = async (compraId: string): Promise<unknown[]> =>
+    (
+      await h.sql(
+        `select to_jsonb(x) as compra, to_jsonb(v) as version from compra x join compra_version v on v.compra_id = x.id
+          where x.id = $1 order by v.n`,
+        [compraId],
+      )
+    ).map((f) => ({ compra: f.compra, version: f.version }));
+  /** Filas de compras de los cuatro clientes (la siembra de los estudios no crea ninguna). */
+  const contar = async (c: Contexto) => {
+    const f = await h.sql(
+      `select (select count(*)::int from compra where cliente_id = any($1::uuid[])) as compras,
+              (select count(*)::int from compra_version v join compra x on x.id = v.compra_id where x.cliente_id = any($1::uuid[])) as versiones,
+              (select count(*)::int from compra_operacion where cliente_id = any($1::uuid[])) as operaciones,
+              (select count(*)::int from compra_periodo where cliente_id = any($1::uuid[])) as periodos`,
+      [[...c.mio.clientes, ...c.ajeno.clientes]],
+    );
+    return f[0];
+  };
+  /** Solo la asistente: el segundo cliente de su estudio no es suyo y responde como si no existiera. */
+  const noAsignado = async (c: Contexto, ruta: string, cuerpo: unknown): Promise<void> => {
+    if (c.yo.rol !== "asistente") return;
+    const r = await c.pedir({ metodo: "POST", ruta: `/clientes/${c.mio.clientes[1]}${BASE}${ruta}`, cuerpo });
+    expect(r.status, r.text).toBe(404);
+    expect(r.body).toEqual(NO_ENCONTRADO);
+  };
+  const borrar = async (c: Contexto): Promise<void> => {
+    // Versiones inmutables por trigger: se borran en modo `replica`, dentro de un solo bloque. Los ids vienen de la BD.
+    const lista = [...c.mio.clientes, ...c.ajeno.clientes].map((x) => `'${x}'`).join(",");
+    await h.sql(`do $$ begin
+      set local session_replication_role = replica;
+      delete from compra_hallazgo where compra_id in (select id from compra where cliente_id in (${lista}));
+      delete from compra_evaluacion where compra_id in (select id from compra where cliente_id in (${lista}));
+      delete from compra_version where compra_id in (select id from compra where cliente_id in (${lista}));
+      delete from compra_operacion where cliente_id in (${lista});
+      delete from compra where cliente_id in (${lista});
+      delete from compra_periodo where cliente_id in (${lista});
+      delete from auditoria where accion = 'compra.operacion' and cliente_id in (${lista});
+    end $$`);
+  };
+
+  return [
+    {
+      ruta: "POST /clientes/:clienteId/periodos/:periodo/compras/masivas/moneda-montos",
+      esperado: E404,
+      antes: async (c) => {
+        ids = {
+          propia: await sembrarUsd(c.mio, c.mio.clientes[0]),
+          noAsignada: await sembrarUsd(c.mio, c.mio.clientes[1]),
+          ajena: await sembrarUsd(c.ajeno, c.ajeno.clientes[0]),
+        };
+      },
+      construir: (c) =>
+        idsDeCliente(c.ajeno).map((id) => ({
+          metodo: "POST" as const,
+          ruta: `/clientes/${id}${BASE}/masivas/moneda-montos`,
+          cuerpo: lote([ids.ajena]),
+        })),
+      extra: async (c) => {
+        const ajena = await foto(ids.ajena);
+        const noAsignada = await foto(ids.noAsignada);
+        expect(ajena).toHaveLength(1);
+        expect(noAsignada).toHaveLength(1);
+        await noAsignado(c, "/masivas/moneda-montos", lote([ids.noAsignada]));
+
+        const enPropio = (cuerpo: unknown) =>
+          c.pedir({ metodo: "POST", ruta: `/clientes/${c.mio.clientes[0]}${BASE}/masivas/moneda-montos`, cuerpo });
+        const antes = await contar(c);
+        for (const decision of ["convertir", "ya_en_soles"]) {
+          // La compra de B, la del otro cliente propio y un id inexistente: el mismo rechazo, sin aplicar nada.
+          const inexistente = randomUUID();
+          const r = await enPropio(lote([ids.ajena, ids.noAsignada, inexistente], decision));
+          expect(r.status, r.text).toBe(200);
+          expect(r.body.aplicadas, r.text).toBe(0);
+          expect(r.body.operacionId).toBeNull();
+          const codigos = new Map<string, string>(r.body.rechazadas.map((x: any) => [x.compraId, x.codigo]));
+          expect(codigos.size, r.text).toBe(3);
+          expect(codigos.get(ids.ajena)).toBe(codigos.get(inexistente));
+          expect(codigos.get(ids.noAsignada)).toBe(codigos.get(inexistente));
+          expect(fugas(r, c.ajeno, { ruta: "", eco: true } as Caso)).toEqual([]);
+        }
+        expect(await contar(c)).toEqual(antes);
+
+        // Lote mezclado: se aplica la compra propia (la petición no es vacía) y la de B se rechaza.
+        const mezclado = await enPropio(lote([ids.propia, ids.ajena]));
+        expect(mezclado.status, mezclado.text).toBe(200);
+        expect(mezclado.body.aplicadas, mezclado.text).toBe(1);
+        expect(mezclado.body.rechazadas.map((x: any) => x.compraId)).toEqual([ids.ajena]);
+        expect(await foto(ids.propia)).toHaveLength(2);
+        expect(await foto(ids.ajena)).toEqual(ajena);
+        expect(await foto(ids.noAsignada)).toEqual(noAsignada);
+      },
+      despues: borrar,
+    },
+    {
+      ruta: "POST /clientes/:clienteId/periodos/:periodo/compras/vista-soles",
+      esperado: E404,
+      construir: (c) =>
+        idsDeCliente(c.ajeno).map((id) => ({ metodo: "POST" as const, ruta: `/clientes/${id}${BASE}/vista-soles`, cuerpo: cuerpoVista })),
+      extra: async (c, respuestas) => {
+        for (const r of respuestas) expect(r.body.montos, r.text).toBeUndefined();
+        await noAsignado(c, "/vista-soles", cuerpoVista);
+        // Control: sobre el cliente propio responde los soles, y tampoco escribe.
+        const r = await c.pedir({ metodo: "POST", ruta: `/clientes/${c.mio.clientes[0]}${BASE}/vista-soles`, cuerpo: cuerpoVista });
+        expect(r.status, r.text).toBe(200);
+        expect(r.body.montos).toMatchObject({ biDg: "375.00", igvDg: "67.50" });
+        expect(await contar(c)).toEqual({ compras: 0, versiones: 0, operaciones: 0, periodos: 0 });
+      },
+    },
+  ];
+}
+
+/**
  * 012b (T6): las 12 rutas nuevas: las cuatro de archivos por libro (previo, generar, versiones y descarga del ZIP), las dos de
  * estado de ventas (revisar y reabrir) y las dos de excluir y restaurar ventas. El estudio sale de la sesión y `:clienteId` pasa
  * por `ClienteScopeGuard`: un cliente de B (o un id de otra cosa de B) desde A da 404 antes de leer, escribir o encolar. Los ids de
@@ -3270,6 +3410,7 @@ const CASOS: Caso[] = [
     extra: sinCruceNiTrabajosEnB,
   },
   ...casosCompras(),
+  ...casosMonedaMontos(),
   ...casosArchivos(),
   ...casosEnvios(),
   ...casosNotificaciones(),
