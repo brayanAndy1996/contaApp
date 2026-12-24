@@ -156,7 +156,7 @@ No verificado: PostgreSQL 17 y el correo por Mailpit (quedan para el CI); una ve
 
 ## T16 · Revisión final contra la spec
 
-**Veredicto: todavía no aprobada.** Faltan dos correcciones pequeñas antes del PR; lo demás cumple.
+**Veredicto: aprobado el corte 1** (segunda vuelta, tras corregir H-072-6 y H-072-7; ver «T16c»). Lo que sigue es la primera vuelta.
 
 - **R-1 a R-5, cumplen.** Conversión al entrar solo en `altaEnSoles`; toda lectura de compras usa `monedaDeMontos`. Los dólares no llegan al archivo (`MONTOS_POR_CONFIRMAR`, `MONTOS_EN_DOLARES`). La marca de cada versión nueva sale de `conMarca`, `marcaAlEntrar` o la copia de deshacer; la del historial queda vacía y vale soles.
 - **0113, cumple:** solo catálogo; permisos, RLS y triggers cubren las columnas nuevas; lo que escriba la versión anterior queda vacío.
@@ -178,3 +178,10 @@ No verificado: PostgreSQL 17 y el correo por Mailpit (quedan para el CI); una ve
 - Expectativa vieja cambiada: en «convertida después sí», la versión posterior ahora cambia los montos (375.00 / 67.50). Con los mismos montos era «Ya están en soles», que ya no avisa. Ninguna prueba fijaba `true` en ventas.
 - Con el periodo generado la decisión da 409 `periodo_generado`: la prueba HTTP lo reabre antes, como haría el contador.
 - Sin fijar: si una confirmada sin IGV también deja `impactoInexacto` (la prueba usa IGV 18.00).
+
+## T16c · Segunda vuelta: aprobado
+
+- **H-072-6 y H-072-7, corregidos.** El aviso de agregadas se apaga si la vigente lleva `PEN` con los mismos montos que tenía al generar; queda `impactoInexacto` solo si tiene IGV. Ventas deja la marca vacía. Las pruebas 072 de aislamiento, envíos y worker, y las de dominio afectadas, en verde.
+- **CA-6, confirmado `[x]`.**
+- **Límite aceptado:** si después de «Ya están en soles» se cambian los montos, el archivo viejo vuelve a avisar. El TXT ya no coincide con los datos: hay que generar otro, que nace sin aviso. Es un aviso de más en una versión superada, nunca uno de menos.
+- **Tiempo aceptado:** 109 ms en el extremo de 50 versiones × 2.000 compras en dólares; solo se paga con archivos anteriores a la 072.

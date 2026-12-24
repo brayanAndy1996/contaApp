@@ -19,7 +19,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` y 
 | T13 | Corregir hallazgos | backend | opus | T12 | — | — | [x] |
 | T14 | E2E, datos antiguos y criterios | tester | sonnet | T10, T11, T13 | — | — | [x] |
 | T15 | Guía y curso ∥ T14 | devops | haiku | T10, T11, T13 | — | — | [x] |
-| T16 | Revisión final contra la spec | arquitecto | opus | T14, T15 | — | — | [ ] |
+| T16 | Revisión final contra la spec | arquitecto | opus | T14, T15 | — | — | [x] |
 | T17 | Cierre del corte 1 | devops | haiku | T16 | — | — | [ ] |
 
 Escalamientos: —
