@@ -15,12 +15,14 @@ import {
   previoDe,
   PERIODO,
   REGISTRO_PROVISIONAL,
+  sembrarVentaSire,
+  ventaBoleta,
   versionesDe,
   type ParametrosGenerar,
 } from "../../../test/archivos.js";
 import { filaCompra, limpiarCompras, RUC_FIXTURE, sembrarCompra } from "../../../test/compras.js";
 import { conectarRedis, crearDbAdmin, crearDbRol, Escenario, limpiarPrefijo, nuevoPrefijo } from "../../../test/trabajos.js";
-import { mundoVentas, type MundoVentas } from "../../../test/ventas.js";
+import { limpiarVentas, mundoVentas, sembrarPropuesta, type MundoVentas } from "../../../test/ventas.js";
 import { generarArchivo, type ResultadoGenerarArchivo } from "./generar-archivo.js";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 60_000 });
@@ -48,6 +50,7 @@ afterAll(async () => {
   );
   await limpiarArchivos(admin, e?.estudios ?? []).catch(() => undefined);
   await limpiarCompras(admin, e?.estudios ?? []).catch(() => undefined);
+  await limpiarVentas(admin, e?.estudios ?? []).catch(() => undefined);
   await e?.limpiar();
   await limpiarPrefijo(redis, prefijo).catch(() => undefined);
   redis?.disconnect();
@@ -71,12 +74,16 @@ async function convertida(compraId: string, bi: string, igv: string, total: stri
   await admin.pool.query("update compra set version_vigente = 2 where id = $1", [compraId]);
 }
 
-async function generar(m: MundoVentas, almacen: AlmacenEspia): Promise<{ resultado?: ResultadoGenerarArchivo; error?: Error }> {
+async function generar(
+  m: MundoVentas,
+  almacen: AlmacenEspia,
+  libro: "compras" | "ventas" = "compras",
+): Promise<{ resultado?: ResultadoGenerarArchivo; error?: Error }> {
   const p: ParametrosGenerar = {
     periodo: PERIODO,
-    libro: "compras",
+    libro,
     estadoVisto: "abierto",
-    huella: await huellaDe(admin, m, "compras"),
+    huella: await huellaDe(admin, m, libro),
   };
   const id = await encolarGenerar(admin, backend, redis, prefijo, m, p, { liberar: true });
   const proc = generarArchivo({ db: dbWorker, storage: almacen, registro: REGISTRO_PROVISIONAL });
@@ -135,5 +142,17 @@ describe("072 · archivo.generar con compras en dólares", () => {
     const [linea] = await lineas(almacen);
     expect(linea!.split("|")).toEqual(expect.arrayContaining(["375.00", "67.50", "442.50", "USD", "3.750"]));
     expect(await marcaDelArchivo(m.c.id)).toEqual([true]);
+  });
+
+  // H-072-7: las ventas en dólares no están comprobadas (P-1); su archivo no puede declarar los montos en soles.
+  it("H-072-7: un archivo de ventas queda con `montos_en_soles` vacío", async () => {
+    const m = await mundo();
+    const almacen = new AlmacenEspia();
+    const propuesta = await sembrarPropuesta(admin, m, { filas: 1 });
+    await sembrarVentaSire(admin, m, propuesta, ventaBoleta("290"));
+    const r = await generar(m, almacen, "ventas");
+    expect(r.error).toBeUndefined();
+    expect((await versionesDe(admin, m.c.id)).map((v) => v.libro)).toEqual(["ventas"]);
+    expect(await marcaDelArchivo(m.c.id)).toEqual([null]);
   });
 });

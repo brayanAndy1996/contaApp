@@ -88,3 +88,36 @@ describe("072 · avisos de moneda en la versión y en su envío", () => {
     expect(prep.resumen).not.toHaveProperty("avisosMoneda");
   });
 });
+
+// H-072-6: la agregada antigua ya estaba en soles. Al confirmarlo, el TXT no cambia y el worker devuelve la misma versión, así que
+// el aviso «confirma y genera de nuevo» tiene que desaparecer de esa versión y de su envío.
+describe("072 · H-072-6: avisos de la versión vieja después de decidir sobre la agregada", () => {
+  const DECISIONES: Array<[string, { agregadasEnDolares: boolean; impactoInexacto: boolean }]> = [
+    ["ya_en_soles", { agregadasEnDolares: false, impactoInexacto: true }],
+    // Control: «Convertir a soles» sí cambia las cifras; el archivo viejo las llevó en dólares.
+    ["convertir", { agregadasEnDolares: true, impactoInexacto: false }],
+  ];
+
+  it.each(DECISIONES)("«%s»: la versión, el listado y el detalle del envío", async (decision, avisos) => {
+    const l = await listoCon("agregada");
+    // Con el periodo generado no se edita: el contador lo reabre antes de decidir.
+    await S.X.fijarPeriodo(S.E, l, "abierto");
+    const agregada = (await S.v.compras(l.c.id)).find((x) => x.origen === "agregada")!;
+    const r = await S.v.llamar(S.contador, "POST", `/clientes/${l.c.id}/periodos/${PERIODO}/compras/masivas/moneda-montos`, {
+      items: [{ compraId: agregada.id, versionBase: 1 }],
+      decision,
+    });
+    expect(r.status, r.text).toBe(200);
+    expect(await S.v.versiones(agregada.id)).toHaveLength(2);
+    // El envío se siembra después: uno sin terminar impediría reabrir el periodo.
+    const envioId = await S.X.envio(S.E, l, { estado: "incierto" });
+
+    expect((await versiones(l)).avisosMoneda).toEqual(avisos);
+    const lista = await S.listar(S.contador, l);
+    expect(lista.status, lista.text).toBe(200);
+    expect((lista.body as any[]).find((x) => x.id === envioId)?.avisosMoneda).toEqual(avisos);
+    const detalle = await S.detalle(S.contador, l, envioId);
+    expect(detalle.status, detalle.text).toBe(200);
+    expect(detalle.body.avisosMoneda).toEqual(avisos);
+  });
+});

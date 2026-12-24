@@ -166,3 +166,15 @@ No verificado: PostgreSQL 17 y el correo por Mailpit (quedan para el CI); una ve
 - **H-072-7 (media):** `montos_en_soles = true` también en ventas. Debe quedar vacío en ese libro.
 - **Bajas:** `holguraRango` compara por identidad del objeto; `xml/detalle.ts` quita `estadoMontos` con un `void`. No sobra nada importante.
 - **Cobertura:** se acepta; no hay lógica nueva sin cubrir. No se repitió la suite.
+
+## T16b · Pruebas de H-072-6 y H-072-7 (rojo)
+
+| Suite | Resultado | Causa del rojo |
+|---|---|---|
+| `aislamiento/moneda-montos-072-archivos.spec` | 2 rojas, 12 verdes | la confirmada con los mismos montos sigue contando como agregada en dólares |
+| backend `envios/avisos-moneda-072.int` | 1 roja («ya_en_soles»), 5 verdes | igual, en la versión y en su envío |
+| worker `moneda-montos-072.int` | 1 roja, 3 verdes | el archivo de ventas queda con `montos_en_soles = true` |
+
+- Expectativa vieja cambiada: en «convertida después sí», la versión posterior ahora cambia los montos (375.00 / 67.50). Con los mismos montos era «Ya están en soles», que ya no avisa. Ninguna prueba fijaba `true` en ventas.
+- Con el periodo generado la decisión da 409 `periodo_generado`: la prueba HTTP lo reabre antes, como haría el contador.
+- Sin fijar: si una confirmada sin IGV también deja `impactoInexacto` (la prueba usa IGV 18.00).

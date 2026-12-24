@@ -49,6 +49,8 @@ const IMPACTO: Aviso = { agregadasEnDolares: false, impactoInexacto: true };
 
 const USD: Partial<OpcionesCompra> = { moneda: "USD", tipoCambio: "3.750", montos: { biDg: "100.00", igvDg: "18.00" } };
 const SUBE = { biDg: "200.00", igvDg: "36.00" };
+/** Los montos de `USD` convertidos con su TC (3.750), como los deja «Convertir a soles». */
+const EN_SOLES = { biDg: "375.00", igvDg: "67.50" };
 
 /** Prepara un cliente, deja que `antes` siembre compras, genera el archivo y devuelve su aviso. `despues` corre tras generar. */
 async function avisoDe(
@@ -119,7 +121,7 @@ describe("avisosMonedaDeArchivos", () => {
         async (c) => {
           id = (await agregada(c)).id;
         },
-        { despues: () => ec.version(X, id, 2, { monedaMontos: "PEN" }) },
+        { despues: () => ec.version(X, id, 2, { montos: EN_SOLES, monedaMontos: "PEN" }) },
       ),
     ).toEqual(AGREGADAS);
   });
@@ -171,5 +173,78 @@ describe("avisosMonedaDeArchivos", () => {
     expect([m.get(viejo.id) ?? NADA, m.get(nuevo.id) ?? NADA]).toEqual([AGREGADAS, NADA]);
     const ajeno = await backend.withTenant({ tenantId: Y }, (tx) => avisosMonedaDeArchivos(tx, [viejo.id]));
     expect(ajeno.get(viejo.id) ?? NADA).toEqual(NADA);
+  });
+});
+
+// H-072-6: la agregada antigua ya estaba en soles. «Ya están en soles» no cambia ninguna cifra, el TXT sale igual y el worker
+// devuelve la misma versión: el aviso de agregadas no puede quedarse. Lo inexacto fue el impacto, que se convirtió de más.
+describe("H-072-6 · «Ya están en soles» después de generar", () => {
+  /** Genera con las compras de `antes` y, ya generado, aplica `despues` sobre los ids que devolvió. */
+  async function trasGenerar(
+    antes: (c: ClientePrueba) => Promise<string[]>,
+    despues: (ids: string[]) => Promise<unknown>,
+  ): Promise<Aviso> {
+    let ids: string[] = [];
+    return avisoDe(
+      async (c) => {
+        ids = await antes(c);
+      },
+      { despues: () => despues(ids) },
+    );
+  }
+  const una = async (c: ClientePrueba) => [(await agregada(c)).id];
+  const dos = async (c: ClientePrueba) => [(await agregada(c)).id, (await agregada(c)).id];
+  const yaEnSoles = (id: string, n = 2) => ec.version(X, id, n, { monedaMontos: "PEN", accion: "confirmar_soles" });
+  const convertir = (id: string) => ec.version(X, id, 2, { montos: EN_SOLES, monedaMontos: "PEN", accion: "convertir_soles" });
+
+  it("confirmada con los mismos montos: ya no cuenta como agregada en dólares; queda el impacto inexacto", async () => {
+    expect(await trasGenerar(una, ([id]) => yaEnSoles(id!))).toEqual(IMPACTO);
+  });
+
+  it("compara con los montos que tenía al generar, no con los de la versión 1", async () => {
+    expect(
+      await trasGenerar(
+        async (c) => {
+          const [id] = await una(c);
+          await ec.version(X, id!, 2, { montos: SUBE });
+          return [id!];
+        },
+        ([id]) => yaEnSoles(id!, 3),
+      ),
+    ).toEqual(IMPACTO);
+  });
+
+  it("control: «Convertir a soles» cambió los montos (aunque no tenga IGV): el aviso sigue", async () => {
+    expect((await trasGenerar(una, ([id]) => convertir(id!))).agregadasEnDolares).toBe(true);
+    expect(
+      (
+        await trasGenerar(
+          async (c) => [(await agregada(c, { montos: { noGravado: "100.00" } })).id],
+          ([id]) => ec.version(X, id!, 2, { montos: { noGravado: "375.00" }, monedaMontos: "PEN", accion: "convertir_soles" }),
+        )
+      ).agregadasEnDolares,
+    ).toBe(true);
+  });
+
+  it("control: sin confirmar (otra versión con los mismos montos, o confirmación deshecha), el aviso sigue", async () => {
+    expect(await trasGenerar(una, ([id]) => ec.version(X, id!, 2, { clasificada: true, accion: "clasificar" }))).toEqual(AGREGADAS);
+    expect(
+      await trasGenerar(una, async ([id]) => {
+        await yaEnSoles(id!);
+        await ec.version(X, id!, 3, { monedaMontos: null, accion: "deshacer" });
+      }),
+    ).toEqual(AGREGADAS);
+  });
+
+  it("control: con dos agregadas, basta que una no esté confirmada o que se haya convertido para que el aviso siga", async () => {
+    expect((await trasGenerar(dos, ([a]) => yaEnSoles(a!))).agregadasEnDolares).toBe(true);
+    expect(
+      (
+        await trasGenerar(dos, async ([a, b]) => {
+          await yaEnSoles(a!);
+          await convertir(b!);
+        })
+      ).agregadasEnDolares,
+    ).toBe(true);
   });
 });
