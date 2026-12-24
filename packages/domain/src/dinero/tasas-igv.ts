@@ -111,14 +111,17 @@ export function igvAceptable(
 
 /**
  * 072 R-5: tolerancia del IGV. SUNAT convierte y redondea la base y el IGV por separado, así que en un documento en USD con los
- * montos en soles es 0.01 × TC + 0.01, hacia arriba. En los demás casos (también con un TC inválido, que ya es un error propio),
+ * montos en soles es 0.015 × TC + 0.01, hacia arriba. En los demás casos (también con un TC inválido, que ya es un error propio),
  * `TOLERANCIA_IGV`. Uso interno de packages/domain.
  */
 export function toleranciaIgv(montos: Moneda, d: DocumentoMoneda): Tolerancia {
-  if (montos !== "PEN" || d.moneda !== "USD" || d.tipoCambio === null) return TOLERANCIA_IGV;
+  if (montos !== "PEN" || d.moneda !== "USD" || d.tipoCambio === null)
+    return TOLERANCIA_IGV;
   try {
     const tc = decimalDeMultiplicador(TipoCambio.desde(d.tipoCambio));
-    return Tolerancia.desde(tc.plus(1).div(100).toDecimalPlaces(2, D.ROUND_UP).toFixed(2));
+    return Tolerancia.desde(
+      tc.times("0.015").plus("0.01").toDecimalPlaces(2, D.ROUND_UP).toFixed(2),
+    );
   } catch (e) {
     if (e instanceof FactorInvalidoError) return TOLERANCIA_IGV;
     throw e;
