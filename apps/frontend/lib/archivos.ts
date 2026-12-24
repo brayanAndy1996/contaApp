@@ -135,6 +135,7 @@ export const MENSAJES_ARCHIVO = {
     CUADRE: "Los montos no cuadran con el total",
     USD_SIN_TC: "Falta el tipo de cambio de un comprobante en USD",
     MONTOS_POR_CONFIRMAR: "Falta confirmar si los montos están en soles",
+    MONTOS_EN_DOLARES: "Los montos están en dólares y deben ir en soles",
     SALTO_CORRELATIVIDAD: "Salto en la correlatividad de los comprobantes",
     // Spec 043 (R-3, R-4): aviso de archivo vacío y errores de los datos que pide el formato oficial.
     SIN_FILAS: "Sin operaciones",

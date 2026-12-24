@@ -130,7 +130,9 @@ const REGLA_HISTORIAL = `coalesce(
  * Spec 072 (R-7): `EstadoMontos` de la versión vigente `v` de `c`. Solo una compra en dólares sin marca puede no estar en soles:
  *   por_confirmar  agregada a mano antes de la 072 (o sin tipo de cambio): sus montos pueden estar en dólares.
  *   por_revisar    del SIRE (sus montos ya venían en soles) con tipo de cambio, cuyo total ya no es el de la versión 1 o que aceptó una
- *                  sugerencia evaluada con un XML no simulado: alguien pudo escribir o mover dólares.
+ *                  sugerencia evaluada con un XML no simulado: alguien pudo escribir o mover dólares. Solo cuenta la sugerencia cuya
+ *                  versión tampoco tiene marca: con `PEN` se aceptó desde la 072, con los montos en soles, y deshacerla no deja nada
+ *                  que revisar (H-072-1). Una fila ya por revisar que acepta otra sigue sin marca y en la lista (R-3).
  * Las ramas van de lo barato a lo caro: en soles (casi todas las filas) no se busca ninguna otra versión.
  */
 const ESTADO_MONTOS = `(case
@@ -141,7 +143,8 @@ const ESTADO_MONTOS = `(case
       or exists (select 1 from compra_version s
         join compra_evaluacion e on e.tenant_id = s.tenant_id and e.compra_id = s.compra_id and e.version_n = s.n - 1
         join documento_xml d on d.tenant_id = e.tenant_id and d.id = e.documento_xml_id
-        where s.tenant_id = c.tenant_id and s.compra_id = c.id and s.accion = 'sugerencia' and d.origen <> 'simulado')
+        where s.tenant_id = c.tenant_id and s.compra_id = c.id and s.accion = 'sugerencia'
+          and s.moneda_montos is null and d.origen <> 'simulado')
       then 'por_revisar'
     else 'en_soles' end)`;
 

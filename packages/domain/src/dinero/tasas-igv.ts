@@ -12,7 +12,7 @@ import { FactorInvalidoError } from "./errores";
 import type { Moneda } from "./moneda";
 import type { Money } from "./money";
 import { TipoCambio, decimalDeMultiplicador } from "./tipo-cambio";
-import { TOLERANCIA_IGV, Tolerancia } from "./tolerancia";
+import { TOLERANCIA_CUADRE, TOLERANCIA_IGV, Tolerancia } from "./tolerancia";
 
 export interface VigenciaTasa {
   readonly tasa: TasaIgv;
@@ -123,4 +123,13 @@ export function toleranciaIgv(montos: Moneda, d: DocumentoMoneda): Tolerancia {
     if (e instanceof FactorInvalidoError) return TOLERANCIA_IGV;
     throw e;
   }
+}
+
+/**
+ * Holgura del rango del gravado de R-MIX, a partir de la tolerancia de la fila (`toleranciaIgv`). Con montos convertidos de dólares es
+ * esa misma: el rango acepta exactamente lo que acepta `igvAceptable` al editar (H-072-2). Con `TOLERANCIA_IGV` el rango sigue siendo
+ * el del IGV exacto (011 CA-4: 21.48 / 1.61 da 8.92 a 8.97). Uso interno de packages/domain.
+ */
+export function holguraRango(tolerancia: Tolerancia): Tolerancia {
+  return tolerancia === TOLERANCIA_IGV ? TOLERANCIA_CUADRE : tolerancia;
 }

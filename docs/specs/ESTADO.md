@@ -73,10 +73,6 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 
 - [037] H-5 · baja · aceptado — `packages/storage/src/local.ts`: la purga no es atómica entre comprobar el padre y el `rename`. Límite aceptado por el usuario: requisito de despliegue en `037-*/spec.md` («Límites aceptados»). Caracterización R2-S1: `packages/storage/src/purga-r2.adv.spec.ts`.
-- [072] H-072-1 · baja · 072 — `packages/db/src/compras/lectura.ts:144`: aceptar R-GP con el XML real en USD y deshacer deja «por revisar» una fila del SIRE cuyos montos no cambiaron (anterior a la 072, o nueva con versión `historial`). Prueba: `apps/backend/src/modules/compras/moneda-montos-072.adv.int.spec.ts`.
-- [072] H-072-2 · media · 072 — `packages/domain/src/reglas/r-mix.ts:67`: el rango del gravado de R-MIX no usa la tolerancia de R-5: en una mixta USD rechaza el gravado real (33.64; rango 33.53 a 33.58), que la edición sí acepta. Prueba: `packages/domain/src/montos-usd-072.adv.spec.ts`.
-- [072] H-072-3 · baja · 072 — `packages/domain/src/prevalidacion/aritmetica.ts:168`: `prevalidar` da por apta una fila PEN con montos en USD, o una USD no agregada con TC y montos en USD. Hoy ninguna ruta las arma. Prueba: `packages/domain/src/montos-usd-072.adv.spec.ts`.
-- [072] H-072-4 · baja · preexistente — `packages/db/src/compras/existentes.ts:18`: si el SIRE trae después una agregada USD antigua ya convertida, la descarga la marca «distinta» aunque los montos coinciden (compara con la versión 1, en dólares). Prueba: `apps/backend/src/modules/compras/moneda-montos-072.adv.int.spec.ts`.
 
 ## Decisiones pendientes del usuario
 

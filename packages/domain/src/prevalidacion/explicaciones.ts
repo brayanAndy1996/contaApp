@@ -43,6 +43,9 @@ export const TC_EN_PEN = "El campo tipoCambio debe quedar vacío en un comproban
 export const MONTOS_POR_CONFIRMAR =
   "Los montos de esta compra agregada en dólares están sin confirmar: conviértelos a soles o indica que ya están en soles";
 
+export const MONTOS_EN_DOLARES =
+  "Los montos de esta compra están en dólares y el archivo los declararía como soles";
+
 export const TC_ORIGEN_INVALIDO =
   "El tipo de cambio de origenUsd no es válido: mayor que cero, hasta 4 enteros y 3 decimales";
 

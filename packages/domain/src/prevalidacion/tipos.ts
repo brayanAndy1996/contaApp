@@ -68,6 +68,8 @@ export type CodigoError =
   | "CONVERSION_USD"
   // 072 (P-2): agregada con los montos en dólares, sin confirmar.
   | "MONTOS_POR_CONFIRMAR"
+  // 072 (H-072-3): montos en dólares en una fila que debe llevarlos en soles.
+  | "MONTOS_EN_DOLARES"
   | "DUPLICADO"
   | "SIN_FILAS"
   // 043 (R-4): condicionales de los formatos oficiales.

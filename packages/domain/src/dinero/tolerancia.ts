@@ -47,6 +47,11 @@ export const TOLERANCIA_CUADRE: Tolerancia = Tolerancia.desde("0.00");
 /** D2: ±0.01 solo para IGV contra base × tasa. */
 export const TOLERANCIA_IGV: Tolerancia = Tolerancia.desde("0.01");
 
+/** Uso interno de packages/domain: la tolerancia como monto («0.05»). */
+export function textoTolerancia(tol: Tolerancia): string {
+  return leerTolerancia(tol).toFixed(2);
+}
+
 /**
  * Uso interno de dinero/: |diferencia| ≤ tolerancia (inclusivo). La diferencia es un
  * decimal sin límite de rango: una diferencia fuera de NUMERIC(14,2) simplemente no cuadra

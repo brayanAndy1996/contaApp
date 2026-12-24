@@ -18,6 +18,7 @@ import type { FilaCopia, FilaTxt } from "./entrada";
 import { crearError } from "./errores";
 import {
   CUADRE_FUERA_DE_RANGO,
+  MONTOS_EN_DOLARES,
   MONTOS_POR_CONFIRMAR,
   ORIGEN_DESCUADRADO,
   ORIGEN_FUERA_DE_RANGO,
@@ -163,19 +164,27 @@ function origenFila(f: FilaCopia): Aritmetica {
   return { errores: [conversion(conversionUsd(campo, valor))], origen: evaluable };
 }
 
-/** 072 (P-2): una agregada con los montos en dólares bloquea el archivo hasta que se conviertan o se confirmen. */
-function porConfirmar(f: FilaCopia): ErrorPrevalidacion[] {
-  if (f.estado !== "agregada" || f.montos.moneda !== "USD") return [];
-  return [crearError({ filaId: f.id, codigo: "MONTOS_POR_CONFIRMAR", campo: null, explicacion: MONTOS_POR_CONFIRMAR })];
+/**
+ * 072: el archivo declara soles, así que una fila con los montos en dólares nunca es apta. Una agregada los tiene por confirmar (P-2);
+ * en un documento en dólares sin un tipo de cambio válido ya lo dicen `USD_SIN_TC` o `TC_INVALIDO`; en cualquier otra fila, los montos no
+ * son los que tocan (H-072-3).
+ */
+function monedaDeLosMontos(f: FilaCopia): ErrorPrevalidacion[] {
+  if (f.montos.moneda !== "USD") return [];
+  if (f.estado === "agregada") {
+    return [crearError({ filaId: f.id, codigo: "MONTOS_POR_CONFIRMAR", campo: null, explicacion: MONTOS_POR_CONFIRMAR })];
+  }
+  if (f.moneda === "USD" && (f.tipoCambio === null || tipoCambioDe(f.tipoCambio) === null)) return [];
+  return [crearError({ filaId: f.id, codigo: "MONTOS_EN_DOLARES", campo: null, explicacion: MONTOS_EN_DOLARES })];
 }
 
-/** TC, montos por confirmar, cuadre, IGV y origenUsd de una fila no excluida. */
+/** TC, moneda de los montos, cuadre, IGV y origenUsd de una fila no excluida. */
 export function validarAritmetica(f: FilaCopia): Aritmetica {
   const origen = origenFila(f);
   return {
     errores: [
       ...erroresTipoCambio(f.id, f.moneda, f.tipoCambio),
-      ...porConfirmar(f),
+      ...monedaDeLosMontos(f),
       ...erroresCuadre(f.id, f.montos),
       ...igvFila(f),
       ...origen.errores,
