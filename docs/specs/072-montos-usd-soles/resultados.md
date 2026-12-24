@@ -78,3 +78,9 @@ Supuestos que fijan las pruebas:
 - La referencia del XML sintético usa la marca de la versión 1, no la de la vigente.
 - Excel: los 11 títulos de monto llevan «(S/)» y la columna se llama «Moneda del comprobante».
 - Lote: una compra en soles o ya marcada se rechaza con `montos_ya_confirmados`.
+
+## T7 · Mock y worker
+
+- `sunat` 1518, `sire-archivo` 467 y worker de integración 1052: verdes. Worker unitarias: 1004 verdes y 1 roja por la prueba, no por el código.
+- Pendiente del tester: en `compras-historial.spec.ts`, `beforeEach(() => vi.mocked(...).mockClear())` devuelve el doble y vitest lo llama sin argumentos como limpieza. Con llaves (`{ ...; }`) pasa. T7 queda sin marcar hasta ese cambio.
+- Fuera de `sunat` y el worker: `leerDetalleCompra` (`db`) entrega `monedaMontos` en cada versión; el worker necesita la de la versión 1.

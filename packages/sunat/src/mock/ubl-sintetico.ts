@@ -5,12 +5,47 @@ import type { ReferenciaXml } from "../puertos.js";
 /**
  * UBL 2.1 sintético (spec 009, D4): una línea, IGV 18 %, y totales, IGV y moneda iguales a la fila del SIRE
  * (`referencia`). Todo monto pasa por `Money` (nunca `number`). Datos inventados y marcados «PRUEBA».
+ * Spec 072 (R-1): si la fila trae en soles un comprobante en dólares (`montosEn`), el XML vuelve a los dólares.
  * Lanza `MontoInvalidoError` / `Error` si la `referencia` no cumple la gramática; el mock lo traduce a `ErrorDatos`.
  */
 
 const RE_FECHA = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 const RE_RUC = /^[0-9]{11}$/;
 const RE_TIPO_CAMBIO = /^[0-9]{1,4}(\.[0-9]{1,3})?$/;
+
+/** Los montos de la referencia que suman el total. */
+const PARTES = ["baseGravada", "igv", "noGravado", "isc", "icbper", "otros"] as const;
+type MontosRef = Pick<ReferenciaXml, (typeof PARTES)[number] | "total">;
+
+/** «375.00» -> 37500n. */
+const aCentimos = (v: string): bigint => BigInt(Money.desde(v, "PEN").toString().replace(".", ""));
+
+function deCentimos(c: bigint): string {
+  const abs = c < 0n ? -c : c;
+  return `${c < 0n ? "-" : ""}${abs / 100n}.${String(abs % 100n).padStart(2, "0")}`;
+}
+
+/**
+ * Cada monto en soles entre el tipo de cambio, con enteros (céntimos y milésimas) y al medio céntimo alejándose del cero. El
+ * total es la suma de las partes ya divididas, así el XML cuadra; si la fila venía descuadrada, conserva esa diferencia.
+ */
+function enDolares(ref: ReferenciaXml): MontosRef {
+  const [entero = "", decimales = ""] = (ref.tipoCambio ?? "").split(".");
+  const milesimas = BigInt(entero + decimales.padEnd(3, "0"));
+  if (milesimas === 0n) throw new Error("tipoCambio");
+  const dividir = (centimos: bigint): bigint => {
+    const abs = centimos < 0n ? -centimos : centimos;
+    const q = (abs * 2000n + milesimas) / (milesimas * 2n);
+    return centimos < 0n ? -q : q;
+  };
+  const soles = PARTES.map((p) => aCentimos(ref[p]));
+  const dolares = soles.map(dividir);
+  const sumar = (l: readonly bigint[]): bigint => l.reduce((a, b) => a + b, 0n);
+  const total = sumar(dolares) + dividir(aCentimos(ref.total) - sumar(soles));
+  const montos = { total: deCentimos(total) } as Record<keyof MontosRef, string>;
+  PARTES.forEach((p, i) => (montos[p] = deCentimos(dolares[i]!)));
+  return montos;
+}
 
 export function generarUblSintetico(
   c: PartesComprobante,
@@ -30,13 +65,17 @@ export function generarUblSintetico(
   const receptorTipo = ref.rucReceptor === undefined ? "0" : "6";
   const receptorDoc = ref.rucReceptor ?? "-";
 
-  const base = Money.desde(ref.baseGravada, moneda);
-  const igv = Money.desde(ref.igv, moneda);
-  const noGravado = Money.desde(ref.noGravado, moneda);
-  const isc = Money.desde(ref.isc, moneda);
-  const icbper = Money.desde(ref.icbper, moneda);
-  const otros = Money.desde(ref.otros, moneda);
-  const total = Money.desde(ref.total, moneda);
+  const montosEn = ref.montosEn ?? moneda;
+  if (montosEn !== "PEN" && montosEn !== "USD") throw new Error("montosEn");
+  const montos: MontosRef = moneda === "USD" && montosEn === "PEN" ? enDolares(ref) : ref;
+
+  const base = Money.desde(montos.baseGravada, moneda);
+  const igv = Money.desde(montos.igv, moneda);
+  const noGravado = Money.desde(montos.noGravado, moneda);
+  const isc = Money.desde(montos.isc, moneda);
+  const icbper = Money.desde(montos.icbper, moneda);
+  const otros = Money.desde(montos.otros, moneda);
+  const total = Money.desde(montos.total, moneda);
 
   const valorVenta = base.sumar(noGravado);
   const tributos = Money.suma([igv, isc, icbper], moneda);

@@ -433,6 +433,8 @@ export function generarArchivo(d: DepsGenerarArchivo): Procesador {
           ruta,
           trabajoId: t.id,
           generadoPor: usuario,
+          // 072 (R-1): todo lo que se genera desde ahora lleva los montos en soles.
+          montosEnSoles: true,
         });
         return resultadoDe(version, true);
       });

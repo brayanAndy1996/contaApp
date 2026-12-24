@@ -355,6 +355,8 @@ export interface VersionHistorial {
   motivo: string | null;
   clasificada: boolean;
   montos: MontosCompra;
+  /** Spec 072 (R-1): la marca de esa versión; el worker la necesita de la versión 1. */
+  monedaMontos: MarcaMonedaMontos;
 }
 
 export interface DetalleLeido {
@@ -381,7 +383,7 @@ export interface OpcionesDetalle {
    */
   conHistorial?: boolean;
 }
-const SQL_VERSIONES = `select v.n, v.accion, v.operacion_id, v.usuario_id, v.creada_en, v.excluida, v.motivo, v.clasificada,
+const SQL_VERSIONES = `select v.n, v.accion, v.operacion_id, v.usuario_id, v.creada_en, v.excluida, v.motivo, v.clasificada, v.moneda_montos,
     v.bi_dg::text as bi_dg, v.igv_dg::text as igv_dg, v.bi_dgng::text as bi_dgng, v.igv_dgng::text as igv_dgng,
     v.bi_dng::text as bi_dng, v.igv_dng::text as igv_dng, v.no_gravado::text as no_gravado, v.isc::text as isc,
     v.icbper::text as icbper, v.otros_tributos::text as otros_tributos, v.total::text as total
@@ -420,6 +422,7 @@ export async function leerDetalleCompra(
       motivo: f.motivo,
       clasificada: f.clasificada,
       montos: montosDe(f),
+      monedaMontos: f.moneda_montos,
     })),
     hallazgos: hallazgos.get(compraId) ?? [],
   };
