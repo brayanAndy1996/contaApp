@@ -77,6 +77,9 @@ export const MENSAJES_VENTAS = {
   importesEnSoles: "Importes en soles",
   avisoUsdSinTipoCambio:
     "Hay ventas en USD sin tipo de cambio: no se incluyen en el resumen.",
+  // Spec 072: hasta el corte 2 no se sabe si las ventas en dólares del SIRE ya vienen en soles.
+  avisoUsdSinComprobar:
+    "Hay ventas en dólares y aún no está comprobado si sus montos ya vienen en soles. Antes de usar este resumen, compara esas ventas con tus comprobantes.",
   faltaUno: (clave: string) => `Falta ${clave}`,
   faltaRango: (desde: string, hasta: string) => `Faltan ${desde} a ${hasta}`,
   numeracionCompleta: "Numeración completa",

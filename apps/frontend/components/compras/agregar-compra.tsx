@@ -9,6 +9,7 @@ import {
 import { CircleAlert } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MENSAJES } from "../../lib/acceso";
+import { MENSAJES_ALTA_SOLES as A, useVistaSoles } from "../../lib/alta-soles";
 import {
   MENSAJES_COMPRAS as M,
   agregarCompra,
@@ -29,6 +30,7 @@ import {
 import { conMiles, sumar, validarMonto } from "../../lib/montos-compras";
 import { cn } from "../../lib/utils";
 import type { AlAvisar } from "./accion-compras";
+import { AltaEnSoles } from "./alta-en-soles";
 import { AgregarDesdeXml } from "./agregar-desde-xml";
 import { SeccionDatosSunat } from "../datos-sunat/seccion-datos-sunat";
 import { SelectorXml } from "../lupa/selector-xml";
@@ -39,6 +41,7 @@ import { Alert, AlertDescription, Button, Input, Label, Select, anilloFoco, cifr
 // servidor lo recalcula). Todo se valida con `agregarCompraSchema` de shared antes de enviar. 409 `duplicado` avisa
 // «Ya existe en la propuesta» con un enlace que ubica la fila existente (también si está excluida). «Subir XML» (016, T16)
 // lee el XML con la vista previa del servidor y pasa a `AgregarDesdeXml` (solo destino; en USD, tipo de cambio). Los montos son cadenas; no se convierten a número.
+// Spec 072: en USD se escriben los dólares y se ven los soles que convierte el servidor; sin esa vista al día no se guarda.
 
 type Campo =
   | "tipo"
@@ -124,6 +127,28 @@ export function AgregarCompra({
     primero.current?.focus();
   }, []);
 
+  // Cada columna se valida con `validarMonto`; el total en vivo solo existe si todas son válidas.
+  const revisadas = COLUMNAS_MONTO_COMPRA.map((c) => ({
+    columna: c,
+    resultado: validarMonto(v[c]),
+  }));
+  const validos = revisadas.flatMap((r) =>
+    r.resultado.ok ? [r.resultado.valor] : [],
+  );
+  const totalVivo =
+    validos.length === revisadas.length ? sumar(validos) : null;
+  const montos: Record<string, string> = {};
+  for (const r of revisadas) if (r.resultado.ok) montos[r.columna] = r.resultado.valor;
+
+  const enDolares = v.moneda === "USD";
+  const soles = useVistaSoles(
+    contexto.clienteId,
+    contexto.periodo,
+    enDolares && totalVivo !== null ? { tipoCambio: v.tipoCambio, montos } : null,
+  );
+  // Con datos incompletos el botón queda activo para que al pulsarlo se explique qué falta.
+  const esperaSoles = enDolares && (soles.estado === "calculando" || soles.estado === "error");
+
   const bloqueo =
     !contexto.permisos.clasificar ? M.soloLectura.sinPermiso : contexto.soloLectura;
   if (bloqueo !== null) {
@@ -181,17 +206,6 @@ export function AgregarCompra({
     setDuplicada(null);
   };
 
-  // Cada columna se valida con `validarMonto`; el total en vivo solo existe si todas son válidas.
-  const revisadas = COLUMNAS_MONTO_COMPRA.map((c) => ({
-    columna: c,
-    resultado: validarMonto(v[c]),
-  }));
-  const validos = revisadas.flatMap((r) =>
-    r.resultado.ok ? [r.resultado.valor] : [],
-  );
-  const totalVivo =
-    validos.length === revisadas.length ? sumar(validos) : null;
-
   async function enviar(evento: FormEvent<HTMLFormElement>): Promise<void> {
     evento.preventDefault();
     if (ocupado) return;
@@ -205,8 +219,6 @@ export function AgregarCompra({
       setError(`${M.casilleros[invalido.columna]}: ${invalido.resultado.motivo}`);
       return;
     }
-    const montos: Record<string, string> = {};
-    for (const r of revisadas) if (r.resultado.ok) montos[r.columna] = r.resultado.valor;
     // Spec 043: «Datos para SUNAT» solo con los campos que pide el tipo; los vacíos no viajan.
     const oficiales = armarAlta("compras", v.tipo, datos);
     if (!oficiales.ok) {
@@ -233,6 +245,10 @@ export function AgregarCompra({
         ...new Set(analisis.error.issues.map((i) => etiquetaDeRuta(i.path))),
       ];
       setError(`${M.datosInvalidos} ${campos.join(", ")}.`);
+      return;
+    }
+    if (enDolares && soles.estado !== "lista") {
+      setError(A.espera);
       return;
     }
     setError(null);
@@ -346,6 +362,8 @@ export function AgregarCompra({
         {texto("razonSocial", { ancho: "w-full sm:w-96" })}
       </div>
 
+      {enDolares && <p className="m-0 text-sm text-tinta-media">{A.escribeEnDolares}</p>}
+
       <div className="flex flex-wrap gap-3">
         {revisadas.map((r) => (
           <div key={r.columna} className="flex flex-col gap-1">
@@ -386,6 +404,14 @@ export function AgregarCompra({
         </div>
       </div>
 
+      {enDolares && (
+        <AltaEnSoles
+          vista={soles}
+          columnas={COLUMNAS_MONTO_COMPRA.map((c) => [c, M.casilleros[c]] as const)}
+          alReintentar={soles.reintentar}
+        />
+      )}
+
       <SeccionDatosSunat libro="compras" tipo={v.tipo} valores={datos} alCambiar={ponerDato} />
 
       {error && (
@@ -410,7 +436,7 @@ export function AgregarCompra({
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={ocupado} className="max-lg:h-11">
+        <Button type="submit" disabled={ocupado || esperaSoles} className="max-lg:h-11">
           {M.agregar}
         </Button>
         <Button variant="secundario" onClick={alCancelar} disabled={ocupado} className="max-lg:h-11">

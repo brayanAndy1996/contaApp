@@ -3,8 +3,10 @@
 import { useRef, useState, type FormEvent } from "react";
 import type { ConfirmarEnvioRespuestaDto, OperacionEnvio, PrepararEnvioRespuestaDto, ResumenEnvioDto } from "@contapp/shared";
 import { MENSAJES } from "../../lib/acceso";
+import { MENSAJES_ARCHIVO } from "../../lib/archivos";
 import { conMiles } from "../../lib/montos-compras";
 import { MENSAJES_ENVIO as M, confirmarEnvio, type LibroEnvio } from "../../lib/envios";
+import { AvisosMoneda } from "../archivos/avisos-moneda";
 import {
   Alert,
   Button,
@@ -144,6 +146,8 @@ export function ConfirmarEnvio({
               </div>
             ))}
           </dl>
+
+          <AvisosMoneda avisos={r.avisosMoneda} textos={MENSAJES_ARCHIVO.avisosMoneda.confirmarEnvio} />
 
           <Label htmlFor="envio-periodo-escrito">
             {M.etiquetaPeriodo}

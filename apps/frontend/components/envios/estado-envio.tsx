@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EnvioDetalleDto, TrabajoVista } from "@contapp/shared";
 import { MENSAJES } from "../../lib/acceso";
+import { MENSAJES_ARCHIVO } from "../../lib/archivos";
 import {
   MENSAJES_ENVIO as M,
   TIPOS_TRABAJO_ENVIO,
@@ -15,6 +16,7 @@ import {
 } from "../../lib/envios";
 import { useSecuencia } from "../../lib/secuencia";
 import { seguirTrabajos } from "../../lib/trabajos";
+import { AvisosMoneda } from "../archivos/avisos-moneda";
 import { Alert, Badge, Button } from "../ui";
 import { ErroresEnvio } from "./errores-envio";
 
@@ -175,6 +177,8 @@ export function EstadoEnvio({
         </Badge>
         {e.numTicket !== null && <span className="text-sm text-tinta-media">{M.ticket(e.numTicket)}</span>}
       </div>
+
+      <AvisosMoneda avisos={e.avisosMoneda} textos={MENSAJES_ARCHIVO.avisosMoneda.envio} />
 
       {puedeEnviar && sinVerificar && !ambiguo && <p className="m-0 text-sm text-tinta-suave">{M.verificarAntesDeReenviar}</p>}
       {puedeEnviar && sinCoincidencia && <p className="m-0 text-sm text-tinta-suave">{M.sinCoincidencia}</p>}

@@ -38,3 +38,7 @@ Para T2 (los stubs dejan los campos nuevos como opcionales; al hacerlos obligato
 - La ayuda `filaReemplazo` pone los montos en la moneda del documento salvo `montosEn: "PEN"`.
 - Quitar los `eslint-disable` de los stubs.
 - Para T6: `packages/sunat/src/formatos/fixture-012.spec.ts` arma `FilaReemplazo` sin `moneda`.
+
+## T11 · Alta en dólares y avisos
+
+- Expectativa vieja cambiada: en `agregar-compra.spec.tsx` y `agregar-desde-xml.spec.tsx`, el alta en USD ahora simula `vista-soles` y espera la vista antes de guardar (P-3).
