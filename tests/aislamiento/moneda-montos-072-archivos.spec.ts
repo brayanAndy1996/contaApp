@@ -214,6 +214,13 @@ describe("H-072-6 · «Ya están en soles» después de generar", () => {
     ).toEqual(IMPACTO);
   });
 
+  it("sin IGV en ningún destino y confirmada con los mismos montos: la versión anterior queda sin ningún aviso", async () => {
+    const sinIgv = async (c: ClientePrueba) => [(await agregada(c, { montos: { noGravado: "100.00" } })).id];
+    // Antes de confirmar sí avisa: la agregada está en el archivo.
+    expect(await trasGenerar(sinIgv, async () => undefined)).toEqual(AGREGADAS);
+    expect(await trasGenerar(sinIgv, ([id]) => yaEnSoles(id!))).toEqual(NADA);
+  });
+
   it("control: «Convertir a soles» cambió los montos (aunque no tenga IGV): el aviso sigue", async () => {
     expect((await trasGenerar(una, ([id]) => convertir(id!))).agregadasEnDolares).toBe(true);
     expect(
