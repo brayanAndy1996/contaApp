@@ -20,6 +20,7 @@
 - P-1 (ventas: una venta USD real antes del corte 2; si no hay ninguna, soles), P-2 (agregadas «por confirmar» bloquean generar, también en lote), P-3 (alta en dólares: se ven los soles antes de guardar) y P-6 (dos cortes).
 - P-4: tolerancia 0.015 × TC + 0.01, ampliada tras T12 (usuario, 2026-12-24).
 - «Ya están en soles» en las «Por revisar» (usuario, 2026-12-23).
+- P-5: no se envió a SUNAT ningún archivo con compras USD agregadas (usuario, 2026-12-24).
 
 ## Límite aceptado (T16)
 - Si tras «Ya están en soles» se cambian los montos, el archivo viejo vuelve a avisar. Su TXT ya no coincide con los datos: hay que generar otro, que nace sin aviso. Es un aviso de más en una versión superada, nunca uno de menos.
@@ -34,11 +35,10 @@
 1. Backend y worker juntos. `despliegue/scripts/actualizar.sh` migra (0113) con la versión anterior en marcha y luego reinicia todo.
 2. Lo que la versión anterior escriba en ese rato queda con marca vacía: una agregada en USD sale «por confirmar», nunca mal marcada.
 3. «Volver a evaluar» en cada periodo abierto: revisa de nuevo las sugerencias guardadas y rechaza las viejas. Un previo abierto o una generación en cola con compras USD cambia de huella y responde `resumen_cambiado`.
-4. Avisar al contador: revisar las filas «por revisar» y las agregadas «por confirmar». Si hay un archivo ya enviado con agregadas en USD, ver P-5.
+4. Avisar al contador: revisar las filas «por revisar» y las agregadas «por confirmar».
 5. Sin vuelta atrás simple: la versión anterior volvería a convertir las altas nuevas. Se corrige hacia adelante.
 
 ## Pendiente
-- P-5 (usuario): ¿ya se envió a SUNAT un archivo con compras USD agregadas? Si sí, corregir esos periodos primero. No bloquea.
 - Corte 2 (espera P-1): ventas en soles (CA-10); alta de ventas en USD y agregadas antiguas; lupa y reglas con el XML convertido; quitar los avisos «sin comprobar»; adversarial, E2E y documentos. Lista en `tasks.md`.
 - 058 (`058-grilla-compras`): revisar R-1, R-2, R-7, CA-1 y CA-6 (ESTADO; la spec 072 nombra R-7, CA-1 y CA-6). Riesgos:
   - Poner TC a una fila del SIRE USD que no lo tenía: sin TC, SUNAT dejó los montos en dólares, y `monedaDeMontos` toma una fila del SIRE con TC como soles. Los dólares pasarían sin convertir. La R-6 de la 058 (TC solo en USD) no lo impide.

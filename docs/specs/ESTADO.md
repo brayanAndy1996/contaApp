@@ -78,7 +78,6 @@ Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 
 - [054] T0: la prueba en Postman (`tools/sire-postman/README.md`).
 - [055 a 071] D-1 a D-12 de [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md); casi todas las responde el contador.
-- [072] P-5: ¿ya se envió a SUNAT un archivo con compras USD agregadas? Si sí, corregir esos periodos primero (`072-*/spec.md`).
 
 ## Notas para specs futuras
 

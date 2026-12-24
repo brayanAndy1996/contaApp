@@ -69,4 +69,4 @@ Nada se convierte solo ni se pisa (RNF-052).
 - **P-6 · Publicación:** en dos cortes.
 
 ## Pregunta abierta (no bloquea)
-- **P-5 · ¿Ya se envió a SUNAT un archivo con compras USD agregadas? (usuario):** si es así, corregir esos periodos primero.
+- **P-5 · ¿Ya se envió a SUNAT un archivo con compras USD agregadas? (usuario, 2026-12-24):** no se envió ninguno; no hay periodos que corregir.
