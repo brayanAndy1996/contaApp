@@ -2,6 +2,7 @@ import {
   LIMITE_MAX_LISTADO,
   accionCompraRespuestaSchema,
   calcularRespuestaSchema,
+  conAlgoVisible,
   deshacerRespuestaSchema,
   detalleCompraSchema,
   diferenciaComprasSchema,
@@ -16,6 +17,7 @@ import {
   motivoExclusionSchema,
   propuestaComprasSchema,
   resumenComprasSchema,
+  textoDeUnaLinea,
   totalesComprasSchema,
   vistaSolesRespuestaSchema,
   type AccionCompraRespuesta,
@@ -335,6 +337,8 @@ export const MENSAJES_COMPRAS = {
   motivoObligatorio: "Escribe el motivo de la exclusión.",
   sinMotivo: "Sin motivo registrado",
   motivoMaximo: "El motivo admite hasta 200 caracteres en una sola línea.",
+  motivoCaracter:
+    "El motivo tiene un carácter que no se puede guardar (un emoji incompleto, un salto de línea o una tabulación). Bórralo y vuelve a escribirlo.",
   confirmarExcluirAgregada:
     "Esta compra se agregó a mano: excluirla equivale a descartarla. ¿Continuar?",
   confirmarDescartar: (comprobante: string) =>
@@ -556,9 +560,9 @@ export function mensajeDeErrorCompras(status: number, datos: unknown): string {
 /** Spec 058a (R-4): qué decirle al usuario de un motivo que el esquema no admite; `null` si es válido. */
 export function errorDeMotivo(motivo: string): string | null {
   if (motivoExclusionSchema.safeParse(motivo).success) return null;
-  return /^[\s\p{Z}\p{Cf}]*$/u.test(motivo)
-    ? MENSAJES_COMPRAS.motivoObligatorio
-    : MENSAJES_COMPRAS.motivoMaximo;
+  if (!conAlgoVisible(motivo)) return MENSAJES_COMPRAS.motivoObligatorio;
+  if (!textoDeUnaLinea(motivo)) return MENSAJES_COMPRAS.motivoCaracter;
+  return MENSAJES_COMPRAS.motivoMaximo;
 }
 
 /**

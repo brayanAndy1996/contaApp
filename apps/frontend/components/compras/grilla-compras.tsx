@@ -65,7 +65,7 @@ import {
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { Badge, Button, Input, cifra } from "../ui";
 import { debeEnfocar, type MarcaFoco } from "./foco-grilla";
-import { ChipGasto } from "../gastos/chip-gasto";
+import { ComprobanteCompra } from "./comprobante-compra";
 import { OrdenarPor } from "./orden-compras";
 import { PieCompras } from "./pie-compras";
 import { SelectorColumnas } from "./selector-columnas";
@@ -901,36 +901,9 @@ export function GrillaCompras({
       );
     }
     if (id === "comprobante") {
-      const reglas = f.hallazgos.map((h) => h.regla).join(", ");
-      const resaltada = resaltadas?.has(f.id) === true;
       return (
         <div key={id} {...comun} className={CELDA}>
-          <span className="truncate font-mono font-medium">{comprobante}</span>
-          <span className="flex flex-wrap items-center gap-x-1 text-xs">
-            {f.hallazgos.length > 0 && (
-              <Badge
-                tono="aviso"
-                className="h-5 min-w-0 max-w-full gap-0 px-2"
-                title={`${T.alertaDe(reglas)} · ${f.hallazgos.map((h) => h.explicacion).join(" · ")}`}
-              >
-                <span aria-hidden="true" className="shrink-0">⚠ </span>
-                <span className="truncate">{T.alertaDe(reglas)}</span>
-              </Badge>
-            )}
-            <ChipGasto hallazgos={f.hallazgos} />
-            {f.origen === "agregada" && <Badge className="h-5 px-2">{M.agregada}</Badge>}
-            {f.excluida && <Badge className="h-5 px-2">{M.excluida}</Badge>}
-            {f.estadoMontos !== "en_soles" && (
-              <Badge
-                tono={f.estadoMontos === "por_confirmar" ? "aviso" : "info"}
-                className="h-5 px-2"
-                title={M.montosSoles.ayudaMarca[f.estadoMontos]}
-              >
-                {f.estadoMontos === "por_confirmar" ? T.porConfirmar : T.porRevisar}
-              </Badge>
-            )}
-            {resaltada && <Badge tono="info" className="h-5 px-2">{T.actualizada}</Badge>}
-          </span>
+          <ComprobanteCompra fila={f} resaltada={resaltadas?.has(f.id) === true} />
         </div>
       );
     }
