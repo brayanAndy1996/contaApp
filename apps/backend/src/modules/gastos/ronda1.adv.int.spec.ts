@@ -58,7 +58,7 @@ const unica = (p: string): string => `${p}${Math.random().toString(36).slice(2, 
 const conGlosa = (b: Banco027, glosa: string, o: OpcionesCompraXml = {}) =>
   compraConXml(v, b.est, b.contador, { ...o, cambios: [[GLOSA_XML[o.xml ?? "5070"], glosa]] });
 const excluir = async (a: Actor, x: { c: { id: string }; id: string }) => {
-  const r = await v.llamar(a, "POST", `${base(x.c.id)}/${x.id}/excluir`, { versionBase: 1 });
+  const r = await v.llamar(a, "POST", `${base(x.c.id)}/${x.id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" });
   expect(r.status, r.text).toBe(200);
 };
 const propias = async (tenantId: string) => (await v.propiasBd(tenantId)).map((p: any) => p.palabra).sort();

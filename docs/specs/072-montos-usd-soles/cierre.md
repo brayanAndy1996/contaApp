@@ -29,7 +29,7 @@
 - Suite completa en T14 (PostgreSQL 16; lint, typecheck y build limpios). Tras los arreglos de H-072-6 y 7 (T16) corrieron solo las pruebas 072 y las afectadas.
 - Rojas ajenas, conocidas: `credencial-r1a.adv.spec.ts:150` (PG 16) y E2E `correo.e2e.ts:226`, `cuenta-segura.e2e.ts:138` y `bandeja.e2e.ts:300` (intermitente).
 - Cobertura: cumple los umbrales, con la salvedad de dos archivos de `db`: `packages/db/src/compras/repositorio.ts` (83.3 % de ramas) y `packages/db/src/compras/operaciones.ts` (88.1 %). Sus líneas anteriores a la 072 quedan bajo 90 %; la config de `db` no les fija umbral. El frontend no tiene configuración de cobertura.
-- No verificado aquí: PostgreSQL 17 y Mailpit (quedan para el CI), una venta USD real (P-1) y el archivo aceptado por SUNAT.
+- CI completo en verde en 4af3d04 (PostgreSQL 17, Mailpit y E2E). Sin verificar: una venta USD real (P-1) y el archivo aceptado por SUNAT.
 
 ## Al desplegar
 1. Backend y worker juntos. `despliegue/scripts/actualizar.sh` migra (0113) con la versión anterior en marcha y luego reinicia todo.

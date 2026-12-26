@@ -72,3 +72,33 @@ describe("createDb: ciclo de vida del pool", () => {
     expect(fin).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("createDb: opciones de arranque (sin JIT)", () => {
+  // El pool crea cada conexión con `new pool.Client(pool.options)`; construirla no la abre.
+  function opcionesDeArranque(url: string): string | undefined {
+    const pool = crear({ rolApp: "contapp_backend", url }).pool as unknown as {
+      Client: new (config: unknown) => { connectionParameters: { options?: string } };
+      options: unknown;
+    };
+    return new pool.Client(pool.options).connectionParameters.options;
+  }
+
+  it.each([
+    ["sin options", URL_FALSA],
+    ["con options vacío", `${URL_FALSA}?options=`],
+  ])("%s en la URL: solo jit=off", (_n, url) => {
+    vi.stubEnv("PGOPTIONS", "");
+    expect(opcionesDeArranque(url)).toBe("-c jit=off");
+  });
+
+  it("las de la URL van detrás de jit=off (pg deja que la URL gane sobre la configuración)", () => {
+    vi.stubEnv("PGOPTIONS", "-c statement_timeout=1");
+    const url = `${URL_FALSA}?options=${encodeURIComponent("-c statement_timeout=2")}`;
+    expect(opcionesDeArranque(url)).toBe("-c jit=off -c statement_timeout=2");
+  });
+
+  it("sin options en la URL conserva las de PGOPTIONS", () => {
+    vi.stubEnv("PGOPTIONS", "-c statement_timeout=1");
+    expect(opcionesDeArranque(URL_FALSA)).toBe("-c jit=off -c statement_timeout=1");
+  });
+});

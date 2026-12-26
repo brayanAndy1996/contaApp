@@ -26,6 +26,8 @@ import {
   fila,
   filasDeCompras,
   irACelda,
+  irAlInicio,
+  mostrarAcciones,
   rutaCompras,
   separador,
   totalDelResumen,
@@ -247,6 +249,7 @@ test("clasificar F001-3064 de DG a DNG desde el menú de acciones", async ({
 
   // El servidor mueve la base y el IGV al casillero DNG; la alerta de proveedor nuevo desaparece.
   await expect(estado(page, "Compra clasificada.")).toHaveCount(1);
+  await irAlInicio(page);
   await expect(celda(page, "F001-3064", "destino")).toContainText("DNG");
   await expect(celda(page, "F001-3064", "destino")).toContainText("Clasificada");
   await expect(celda(page, "F001-3064", "biDg")).toHaveText("0.00");
@@ -281,7 +284,7 @@ test("excluir y restaurar la zapatilla F001-5070 con su motivo", async ({
   const menuExcluir = await abrirMenuAcciones(page, "F001-5070");
   await menuExcluir.getByRole("menuitem", { name: "Excluir", exact: true }).click();
   const dialogo = page.getByRole("dialog", { name: "Excluir F001-5070" });
-  await dialogo.getByLabel("Motivo (opcional)").fill("Gasto personal: zapatillas");
+  await dialogo.getByLabel("Motivo", { exact: true }).fill("Gasto personal: zapatillas");
   await dialogo.getByRole("button", { name: "Excluir", exact: true }).click();
 
   // Sale de la lista principal y del total del periodo; aparece en «Excluidas» con su motivo.
@@ -583,6 +586,7 @@ test("clasificar una fila que otra sesión ya cambió: «version_obsoleta» reca
     "Otra persona cambió esta compra. Se recargó la fila: revisa y repite.",
   );
   await expect(aviso).toHaveCount(1);
+  await irAlInicio(page);
   await expect(celda(page, "F001-5070", "destino")).toContainText("DNG");
   await expect(celda(page, "F001-5070", "destino")).toContainText("Clasificada");
   // No se aplicó la clasificación vieja: el servidor sigue en la versión 2.
@@ -610,6 +614,7 @@ test("marcar el periodo como revisado y reabrirlo, con confirmación", async ({
   await expect(region).toContainText("Dueño E2E");
   await expect(region.getByRole("button", { name: "Marcar como revisado" })).toHaveCount(0);
   // Quien puede aprobar y generar sigue pudiendo modificar.
+  await mostrarAcciones(page);
   await expect(page.getByRole("button", { name: "Acciones F001-3064" })).toBeEnabled();
 
   await region.getByRole("button", { name: "Reabrir" }).click();
@@ -642,6 +647,7 @@ test("un asistente no modifica un periodo revisado: aviso único y sin acciones"
   await expect(aviso).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Reabrir" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Agregar compra" })).toBeDisabled();
+  await mostrarAcciones(page);
   await expect(page.getByRole("button", { name: "Acciones F001-3064" })).toBeDisabled();
 
   // Enter sobre una celda de monto no abre la edición.
@@ -688,6 +694,7 @@ test("canarios: la razón social y el motivo se ven como texto y el Excel los gu
   expect(await page.evaluate(() => "__pwn" in window && window.__pwn !== undefined)).toBe(false);
   await page.getByRole("radio", { name: "Excluidas" }).check();
   await expect(filasDeCompras(page)).toHaveCount(1);
+  await mostrarAcciones(page);
   await page.getByRole("button", { name: "Historial de F001-5070" }).click();
   const historial = page.getByRole("complementary", { name: "Historial de la compra" });
   await expect(historial.getByText(MOTIVO, { exact: true })).toHaveCount(2);

@@ -6,6 +6,7 @@ import {
   obtenerDetalleCompra,
   TOPE_SELECCION,
   type FiltrosCompras,
+  type OrdenListado,
 } from "./compras";
 import { useSecuencia } from "./secuencia";
 
@@ -44,6 +45,8 @@ export interface OpcionesFilasCompras {
   /** Solo se carga con permiso para ver y un periodo válido. */
   activo: boolean;
   filtros: FiltrosCompras;
+  /** Spec 058a: cambiarlo no vacía las filas ni la selección. */
+  orden?: OrdenListado;
   /** Error de una recarga de fila o del listado silencioso (la carga principal lo informa en `errorCarga`). */
   alFallar: (status: number, mensaje: string) => void;
 }
@@ -53,6 +56,7 @@ export function useFilasCompras({
   periodo,
   activo,
   filtros,
+  orden,
   alFallar,
 }: OpcionesFilasCompras) {
   const [filas, setFilas] = useState<FilaCompraVista[]>([]);
@@ -71,7 +75,13 @@ export function useFilasCompras({
   const filtrosActuales = useRef(filtros);
   const cargaActual = useRef<EstadoCarga>("cargando");
   const aviso = useRef(alFallar);
+  const ordenActual = useRef(orden);
+  /** Lo que decide qué filas hay (sin el orden): si no cambió, la carga nueva solo las reordena. */
+  const cargado = useRef<readonly unknown[] | null>(null);
+  // Por valor: quien llama puede armar el objeto en cada render.
+  const claveOrden = `${orden?.orden ?? "fecha"} ${orden?.sentido ?? "asc"}`;
   useEffect(() => {
+    ordenActual.current = orden;
     filasActuales.current = filas;
     filtrosActuales.current = filtros;
     cargaActual.current = carga;
@@ -79,26 +89,42 @@ export function useFilasCompras({
   });
 
   // Carga por cursor: bloques de 1.000 hasta que `siguiente` sea `null`; la grilla se usa desde el primer bloque.
-  // Cambiar de filtro, de periodo o de cliente cancela la carga anterior y descarta sus respuestas.
+  // Cambiar de filtro, de periodo o de cliente cancela la carga anterior y descarta sus respuestas. Cambiar solo el
+  // orden (spec 058a) conserva filas y selección hasta que llega el primer bloque.
   useEffect(() => {
-    if (!activo) return;
+    if (!activo) {
+      cargado.current = null;
+      return;
+    }
+    const datos = [clienteId, periodo, filtros, reintento];
+    const soloOrden = cargado.current?.every((d, i) => d === datos[i]) ?? false;
+    cargado.current = datos;
+    const llegadas = new Set<string>();
     const control = new AbortController();
     const id = sFilas.nueva();
     generacion.current += 1;
     porFila.current.clear();
-    setFilas([]);
-    setSeleccion(new Set());
+    if (!soloOrden) {
+      setFilas([]);
+      setSeleccion(new Set());
+    }
     setErrorCarga(null);
     setCarga("cargando");
     cargarPeriodo(clienteId, periodo, filtros, {
       senal: control.signal,
+      orden: ordenActual.current,
       alBloque: (bloque, info) => {
         if (!sFilas.vigente(id)) return;
+        for (const f of bloque) llegadas.add(f.id);
         setFilas((previas) => fusionar(info.primero ? [] : previas, bloque));
       },
     })
       .then((r) => {
         if (!sFilas.vigente(id) || r.estado === "cancelada") return;
+        // Al reordenar, lo seleccionado que ya no vino deja de estarlo (si no llegó nada, se conserva).
+        if (soloOrden && (r.estado === "completa" || llegadas.size > 0)) {
+          setSeleccion((previa) => new Set([...previa].filter((x) => llegadas.has(x))));
+        }
         if (r.estado === "completa") {
           setCarga("completa");
           return;
@@ -117,7 +143,7 @@ export function useFilasCompras({
       generacion.current += 1;
     };
     // `sFilas` es estable (solo envuelve un ref).
-  }, [activo, clienteId, periodo, filtros, reintento]);
+  }, [activo, clienteId, periodo, filtros, reintento, claveOrden]);
 
   const quitarFila = useCallback((id: string) => {
     setFilas((previas) => previas.filter((f) => f.id !== id));
@@ -132,6 +158,7 @@ export function useFilasCompras({
   /**
    * Actualiza una fila con la respuesta del servidor. Si el id no está cargado la inserta (así aparece una compra
    * recién agregada, aunque el filtro vigente no la incluiría); si el servidor ya no la tiene (404), la quita.
+   * Devuelve `true` si con eso cambió la lista (otra versión, fila nueva o quitada).
    */
   const recargarFila = useCallback(
     async (id: string) => {
@@ -140,16 +167,22 @@ export function useFilasCompras({
       porFila.current.set(id, orden);
       try {
         const r = await obtenerDetalleCompra(clienteId, periodo, id);
-        if (generacion.current !== mia || porFila.current.get(id) !== orden) return;
+        if (generacion.current !== mia || porFila.current.get(id) !== orden) return false;
+        const anterior = filasActuales.current.find((f) => f.id === id);
         if (!r.ok) {
-          if (r.status === 404) quitarFila(id);
-          else aviso.current(r.status, r.mensaje);
-          return;
+          if (r.status !== 404) {
+            aviso.current(r.status, r.mensaje);
+            return false;
+          }
+          quitarFila(id);
+          return anterior !== undefined;
         }
         const nueva = r.datos.vigente;
         setFilas((previas) => fusionar(previas, [nueva]));
+        return anterior?.version !== nueva.version;
       } catch {
         if (generacion.current === mia) aviso.current(0, M.errorCarga);
+        return false;
       }
     },
     [clienteId, periodo, quitarFila],
@@ -174,6 +207,7 @@ export function useFilasCompras({
       const r = await cargarPeriodo(clienteId, periodo, filtrosActuales.current, {
         senal: new AbortController().signal,
         tamanoBloque: TOPE_SELECCION,
+        orden: ordenActual.current,
         alBloque: (bloque) => {
           for (const f of bloque) acumuladas.push(f);
         },

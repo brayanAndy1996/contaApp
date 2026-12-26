@@ -15,7 +15,7 @@ import {
 //    (5001 se rechaza: 400), sin `compraId` repetido (aunque cambie el versionBase).
 //  - masivaClasificarSchema {items, destino: "DG" | "DGNG" | "DNG"}; masivaAceptarSchema {items, regla}
 //    (regla ∈ R-ISC | R-MIX | R-RED | R-NEW | R-GP; NO lleva `confirmar` ni `dato`: en masa solo se aceptan
-//    las que no los piden, así que si llegan se descartan); masivaExcluirSchema {items, motivo?} (motivo hasta
+//    las que no los piden, así que si llegan se descartan); masivaExcluirSchema {items, motivo} (058a R-4: obligatorio; motivo hasta
 //    200 caracteres); masivaRestaurarSchema {items}.
 //  - Las claves desconocidas se descartan (z.object).
 interface Esquema {
@@ -135,8 +135,8 @@ describe("masiva de aceptar: regla, sin confirmar ni dato", () => {
 });
 
 describe("masiva de excluir: motivo", () => {
-  it("el motivo es opcional", () => {
-    expect(ok(masivaExcluirSchema, { items: items(1) })).toBe(true);
+  it("el motivo es obligatorio (058a R-4)", () => {
+    expect(ok(masivaExcluirSchema, { items: items(1) })).toBe(false);
   });
   it("200 caracteres sí, 201 no", () => {
     expect(ok(masivaExcluirSchema, { items: items(1), motivo: "a".repeat(200) })).toBe(true);

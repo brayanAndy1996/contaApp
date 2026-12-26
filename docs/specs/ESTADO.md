@@ -64,8 +64,8 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 044-importar-archivo-sire | A | hecha | — | Mergeada en `main` (6586a1e, PR #15). Paquete `sire-archivo`; importar TXT/ZIP real en ventas y compras. Migraciones 0098–0099 (siguiente libre: 0100). Detalle: `044-*/cierre.md` |
 | 053-tasas-igv | A | hecha | — | Mergeada en `main` (b38589b, PR #34). Sin migraciones. Al desplegar: backend y worker juntos y «Volver a evaluar». Pendiente del contador: inicio del 10 % (D-8). Detalle: `053-*/cierre.md` |
 | 054-xml-cpe | A | borrador | T0 | XML real por la API `consultacpe`, no documentada. Bloqueada por T0: prueba del usuario en Postman. Detalle: `054-*/spec.md` |
-| 072-montos-usd-soles | A | en curso | — | Corte 1 verificado 2026-12-24 (falta mergear): compras en soles, H-072-1 a 7 corregidos. Corte 2 (ventas) espera P-1. Migración 0113 (siguiente libre: 0114). Detalle: `072-*/cierre.md` |
-| 058-grilla-compras | A | borrador | — | **Depende de la 072** (corte 1). Spec ajustada a montos en soles, con regla del TC por origen. Espera aprobación y P-1, P-2 y P-4 a P-10. Detalle: `058-*/spec.md` |
+| 072-montos-usd-soles | A | en curso | — | Corte 1 en `main` (58fcb93, PR #35): compras en soles. Corte 2 (ventas) espera P-1. Migración 0113 (siguiente libre: 0114). Detalle: `072-*/cierre.md` |
+| 058-grilla-compras | A | en curso | — | 058a verificada, PR pendiente; 058b espera P-2, P-8 y P-9. Detalle: `058-*/cierre.md` |
 | 055 a 057 y 059 a 071 | — | pendiente | — | Requerimientos del contador, con orden y ficha por spec: [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md) |
 
 ## Hallazgos adversariales abiertos
@@ -165,8 +165,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [real] SIRE 5.51: `codProceso` 70 y `codMoneda` obligatorio sin efecto de filtro (una sola solicitud). → `041-*/cierre.md`
 - [041] El tope de 24 h de `expires_in` no está en la spec de 041: debe fijarlo la del token (008). → `041-*/cierre.md`
 - [041] 256 MiB acumulados de TXT se vuelven objetos fila que ocupan varias veces ese tamaño: vigilar el heap del worker. → `041-*/cierre.md`
-- [pruebas] `obtener-xml-027.int.spec.ts` inestable bajo carga en el int del worker (ajena a 041). → `041-*/cierre.md`
-- [pruebas] `obtener-xml-027.int` y `cruzar-emitidos.int` cuentan en una foto las transacciones de TODO el worker (`dbEstado.abiertas`): pueden fallar por una ajena, como fallaba `obtener-declaraciones.int` CA-7 (CI 51165517217). Pasarlas a `dbEstado.envolventes`.
+- [pruebas] `obtener-xml-027.int` y `cruzar-emitidos.int` ya usan `dbEstado.envolventes` (antes fallaban por una transacción ajena del worker). Quedan 13 sitios que aún leen `dbEstado.abiertas` en una foto, con el mismo riesgo (`grep -rn "=> [wp].dbEstado.abiertas" apps/worker`). → `041-*/cierre.md`
 - [pruebas] La prueba de rendimiento de 027 (CA-15) pasó a `test:rendimiento` de domain, paso en serie de la CI (inestable dentro de `turbo test`; decisión del usuario 2026-11-28).
 - [035] SOL real de emitidos sin contrastar: confirmar que lista boletas una a una y qué montos entrega; hoy solo mock. → `035-*/cierre.md`
 - [033] CI no mide la cobertura por archivo de `packages/db/src/catalogo/**` ni de `shared/plataforma/catalogo.ts` (resultados T20). → `033-*/cierre.md`
@@ -185,3 +184,4 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [053] En noviembre de 2027, revisar la tasa especial de IGV: SUNAT solo publica hasta 2027. → `053-*/spec.md` P-4
 - [072] Una compra en otra moneda, o en USD sin tipo de cambio, hace fallar toda la descarga del SIRE (se mantiene). → `072-*/cierre.md`
 - [072] El texto «Se deshizo la operación (1 compras).» es preexistente: el plural no concuerda con 1 (`apps/frontend/lib/compras.ts`). → `072-*/cierre.md`
+- [059] El motivo de exclusión de ventas (`packages/shared/src/ventas/exclusion.ts`) solo exige `textoDeUnaLinea`: acepta un texto hecho únicamente de caracteres invisibles. Compras usa `conAlgoVisible` (H-058-2). → `058-*/cierre.md`

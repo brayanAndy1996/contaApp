@@ -174,6 +174,35 @@ describe("cargarPeriodo · carga por cursor (D-4)", () => {
   });
 });
 
+describe("058a · orden del listado", () => {
+  it("cargarPeriodo manda orden y sentido en cada bloque y recibe las filas en ese orden", async () => {
+    const f = instalarFetchCompras({ estado: { filas: generarFilas(1500) } });
+    const totales: string[] = [];
+    await cargarPeriodo(CLIENTE_ID, PERIODO, FILTROS_INICIALES, {
+      senal: new AbortController().signal,
+      orden: { orden: "total", sentido: "desc" },
+      alBloque: (b) => totales.push(...b.map((x) => x.montos.total)),
+    });
+    const consultas = f.listados().map((l) => consultaDe(l.url));
+    expect(consultas.map((c) => [c.get("orden"), c.get("sentido")])).toEqual([
+      ["total", "desc"],
+      ["total", "desc"],
+    ]);
+    expect(totales[0]).toBe("1456.78");
+  });
+
+  it("sin orden pide el de siempre (fecha ascendente)", async () => {
+    const f = instalarFetchCompras();
+    await cargarPeriodo(CLIENTE_ID, PERIODO, FILTROS_INICIALES, {
+      senal: new AbortController().signal,
+      alBloque: () => undefined,
+    });
+    const consulta = consultaDe(f.listados()[0]!.url);
+    expect(consulta.get("orden") ?? "fecha").toBe("fecha");
+    expect(consulta.get("sentido") ?? "asc").toBe("asc");
+  });
+});
+
 describe("listado, filtros y lecturas", () => {
   it("feliz: los filtros viajan al servidor con sus parámetros", async () => {
     const f = instalarFetchCompras();

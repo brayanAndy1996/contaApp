@@ -157,7 +157,7 @@ describe("<GrillaCompras />", () => {
     expect(filas.length).toBeLessThan(40);
     expect(atributo(screen.getByRole("grid"), "aria-rowcount")).toBe(String(5000 + 2 + 2));
 
-    // 21 columnas en total: las del centro se pintan por ventana.
+    // Más de 20 columnas en total: las del centro se pintan por ventana.
     const celdas = filas[0]!.querySelectorAll('[role="gridcell"]');
     expect(celdas.length).toBeLessThan(21);
     expect(celdas.length).toBeGreaterThan(7);
@@ -200,7 +200,7 @@ describe("<GrillaCompras />", () => {
     expect(posicion()).toBe("3,3");
 
     await usuario.keyboard("{Control>}{End}{/Control}");
-    expect(posicion()).toBe("4,20");
+    expect(posicion()).toBe(`4,${Number(atributo(screen.getByRole("grid"), "aria-colcount")) - 1}`);
     await usuario.keyboard("{Control>}{Home}{/Control}");
     expect(posicion()).toBe("0,0");
 

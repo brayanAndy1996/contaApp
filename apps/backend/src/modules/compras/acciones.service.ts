@@ -6,10 +6,12 @@ import {
   descartar,
   leerDetalleCompra,
   leerEstadosMontos,
+  leerExtrasGrilla,
   leerHallazgosVigentes,
   type Alcance,
   type ContappDb,
   type DetalleCompraLeido,
+  type ExtrasGrillaCompra,
   type MontosCompra,
   type TransformarCompra,
   type Tx,
@@ -137,10 +139,10 @@ export class AccionesComprasService {
     return this.deFila(sesion, alcance, permisos, clienteId, periodo, compraId, {
       accion: "excluir",
       versionBase: v.data.versionBase,
-      parametros: v.data.motivo === undefined ? {} : { motivo: v.data.motivo },
+      parametros: { motivo: v.data.motivo },
       armar: () => transformarExcluir,
       // DU-16: excluir una agregada equivale a descartarla (se quita, no queda `excluida`).
-      comoDescarte: v.data.motivo ?? null,
+      comoDescarte: v.data.motivo,
     });
   }
 
@@ -288,12 +290,14 @@ export class AccionesComprasService {
     return this.db.withTenant(ctx, async (tx) => {
       await exigirEscritura(tx, alcance, permisos, clienteId, periodo, { crear: true, archivado: true });
       const previo = exigir(await leerDetalleCompra(tx, clienteId, periodo, compraId));
+      // Antes de descartarla: después ya no es una compra viva.
+      const extras = await extrasDe(tx, compraId);
       try {
         await descartar(tx, { compraId, versionBase: v.data.versionBase, usuarioId: ctx.userId });
       } catch (e) {
         throw aErrorHttp(e);
       }
-      return { fila: aFilaDetalle(previo), cuadre: cuadreDe(previo.compra) };
+      return { fila: aFilaDetalle(previo, extras), cuadre: cuadreDe(previo.compra) };
     });
   }
 
@@ -313,8 +317,8 @@ export class AccionesComprasService {
         tx: Tx,
         alPedirDato: (dato: "gravado" | "destino") => void,
       ) => TransformarCompra;
-      /** Excluir: si la fila es una agregada se descarta; el motivo (o `null`) se informa como si estuviera excluida. */
-      comoDescarte?: string | null;
+      /** Excluir: si la fila es una agregada se descarta; el motivo se informa como si estuviera excluida. */
+      comoDescarte?: string;
     },
   ): Promise<AccionCompraRespuesta> {
     const periodo = periodoDe(periodoCrudo);
@@ -325,12 +329,13 @@ export class AccionesComprasService {
       // La compra de otro cliente, periodo o estudio es 404: `packages/db` busca por id y no conoce el cliente.
       const previo = exigir(await leerDetalleCompra(tx, clienteId, periodo, compraId));
       if (o.comoDescarte !== undefined && previo.compra.origen === "agregada") {
+        const extras = await extrasDe(tx, compraId);
         try {
           await descartar(tx, { compraId, versionBase: o.versionBase, usuarioId: ctx.userId });
         } catch (e) {
           throw aErrorHttp(e);
         }
-        const fila = aFilaDetalle(previo);
+        const fila = aFilaDetalle(previo, extras);
         return { fila: { ...fila, excluida: true, motivo: o.comoDescarte }, cuadre: cuadreDe(previo.compra) };
       }
       // 027: el contexto de gastos se lee solo para el proveedor de la fila (el CIIU y el historial no dependen de las demás).
@@ -433,8 +438,12 @@ export async function altaCompra(
   }
 }
 
+/** 058 (R-1): glosa y corregida de una compra ya leída de este cliente y periodo en la misma transacción. */
+export const extrasDe = async (tx: Tx, compraId: string): Promise<ExtrasGrillaCompra> =>
+  exigir((await leerExtrasGrilla(tx, [compraId])).get(compraId.toLowerCase()) ?? null);
+
 /** La fila tal como quedó (versión vigente, hallazgos re-evaluados) y su cuadre. */
 export async function respuestaDe(tx: Tx, clienteId: string, periodo: string, compraId: string): Promise<AccionCompraRespuesta> {
   const d = exigir(await leerDetalleCompra(tx, clienteId, periodo, compraId));
-  return { fila: aFilaDetalle(d), cuadre: cuadreDe(d.compra) };
+  return { fila: aFilaDetalle(d, await extrasDe(tx, compraId)), cuadre: cuadreDe(d.compra) };
 }

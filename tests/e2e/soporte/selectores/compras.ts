@@ -25,15 +25,20 @@ export const fila = (page: Page, comprobante: string): Locator =>
 export const filasDeCompras = (page: Page): Locator =>
   grilla(page).locator("[data-fila]");
 
-/** Id de columna (`data-col`) de la grilla, de izquierda a derecha. */
+/** Id de columna (`data-col`) de la grilla. TC, Glosa y Origen están ocultas al inicio (spec 058a, P-6). */
 export type ColumnaGrilla =
   | "seleccionar"
   | "tipo"
   | "comprobante"
   | "proveedor"
   | "fecha"
+  | "vencimiento"
   | "moneda"
+  | "tipoCambio"
+  | "glosa"
+  | "origen"
   | "destino"
+  | "estado"
   | "alertas"
   | "biDg"
   | "igvDg"
@@ -49,14 +54,20 @@ export type ColumnaGrilla =
   | "lupa"
   | "acciones";
 
+/**
+ * Orden en pantalla con las columnas visibles al inicio y la ventana de 1440 px o menos (la de la E2E): ahí quedan
+ * fijas solo la casilla, el comprobante y el total (spec 058a, «Desvíos»), así que el total va al final.
+ */
 export const ORDEN_COLUMNAS: readonly ColumnaGrilla[] = [
   "seleccionar",
-  "tipo",
   "comprobante",
+  "tipo",
   "proveedor",
   "fecha",
+  "vencimiento",
   "moneda",
   "destino",
+  "estado",
   "alertas",
   "biDg",
   "igvDg",
@@ -68,10 +79,32 @@ export const ORDEN_COLUMNAS: readonly ColumnaGrilla[] = [
   "isc",
   "icbper",
   "otrosTributos",
-  "total",
   "lupa",
   "acciones",
+  "total",
 ];
+
+/** Los 11 casilleros del pie y del resumen, con su nombre en pantalla. */
+export const CASILLEROS = [
+  ["biDg", "Base DG"],
+  ["igvDg", "IGV DG"],
+  ["biDgng", "Base DGNG"],
+  ["igvDgng", "IGV DGNG"],
+  ["biDng", "Base DNG"],
+  ["igvDng", "IGV DNG"],
+  ["noGravado", "No gravado"],
+  ["isc", "ISC"],
+  ["icbper", "ICBPER"],
+  ["otrosTributos", "Otros tributos"],
+  ["total", "Total"],
+] as const;
+
+/** La fila de totales al pie de la grilla. */
+export const pie = (page: Page): Locator => grilla(page).locator("[data-pie]");
+
+/** Una celda del pie por su columna. */
+export const celdaPie = (page: Page, columna: ColumnaGrilla): Locator =>
+  pie(page).locator(`[data-col="${columna}"]`);
 
 /** Una celda de una fila de la grilla por su columna. */
 export const celda = (
@@ -144,6 +177,37 @@ export const totalDelResumen = (page: Page): Locator =>
   casilleroDelResumen(page, "Total");
 
 /**
+ * Lleva a la vista las columnas del final. A 1440 px o menos «Ver comprobante» y «Acciones» van en el centro de la
+ * grilla (spec 058a, «Desvíos») y las columnas se virtualizan: hasta desplazarse a ellas no están en el DOM.
+ */
+export async function mostrarAcciones(page: Page): Promise<void> {
+  await filasDeCompras(page).first().waitFor();
+  await grilla(page).evaluate(async (g) => {
+    g.scrollLeft = g.scrollWidth;
+    await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+  });
+}
+
+/** Desplaza la grilla a lo ancho hasta que la columna de ese encabezado quede a la derecha de las fijas. */
+export async function desplazarA(page: Page, encabezado: string): Promise<void> {
+  await grilla(page).evaluate(async (g, nombre) => {
+    const columna = g.querySelector<HTMLElement>(`[role="columnheader"][aria-label="${nombre}"]`);
+    if (!columna) throw new Error(`No hay columna ${nombre}.`);
+    // 270 px: la casilla y el comprobante, fijos.
+    g.scrollLeft += columna.getBoundingClientRect().left - g.getBoundingClientRect().left - 270;
+    await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+  }, encabezado);
+}
+
+/** Vuelve a la primera columna del centro. */
+export async function irAlInicio(page: Page): Promise<void> {
+  await grilla(page).evaluate(async (g) => {
+    g.scrollLeft = 0;
+    await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+  });
+}
+
+/**
  * Abre el menú «Acciones» de una fila y devuelve el menú. Antes de pulsar se lleva el botón a la vista y se deja
  * pasar un cuadro de animación: el menú se cierra con cualquier evento `scroll`, y el desplazamiento que haría el
  * propio clic de Playwright llegaría justo después de abrirlo (un usuario no desplaza y pulsa en el mismo cuadro).
@@ -152,7 +216,8 @@ export async function abrirMenuAcciones(
   page: Page,
   comprobante: string,
 ): Promise<Locator> {
-  const boton = page.getByRole("button", { name: `Acciones ${comprobante}` });
+  const boton = page.getByRole("button", { name: `Acciones ${comprobante}`, exact: true });
+  await mostrarAcciones(page);
   await boton.scrollIntoViewIfNeeded();
   await page.evaluate(
     () =>
@@ -161,7 +226,7 @@ export async function abrirMenuAcciones(
       ),
   );
   await boton.click();
-  const menu = page.getByRole("menu", { name: `Acciones ${comprobante}` });
+  const menu = page.getByRole("menu", { name: `Acciones ${comprobante}`, exact: true });
   await menu.waitFor();
   return menu;
 }

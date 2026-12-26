@@ -19,7 +19,7 @@ import { ResumenComprasService } from "./resumen.service.js";
  * `clientes.ver`; descargar: `sire.descargar`) y el alcance, `ClienteScopeGuard` (`:clienteId`: ajeno, no asignado e inexistente
  * dan el mismo 404). El periodo y la query llegan crudos al servicio, que los valida (400 `solicitud_invalida`).
  *
- * Orden de rutas: las estáticas (`descargar`, `resumen`, `propuestas`) van antes de `:compraId`. `exportar.xlsx` (T17) va en un
+ * Orden de rutas: las estáticas (`descargar`, `resumen`, `propuestas`) van antes de `:compraId`. `exportar.xlsx` (T17) y `totales` (058) van en un
  * controlador propio que se registra ANTES de este en `ComprasModule`, o `:compraId` lo capturaría.
  */
 @Controller("clientes/:clienteId/periodos/:periodo/compras")

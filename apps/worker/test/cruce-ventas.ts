@@ -165,7 +165,7 @@ type ModoFalla = "credencial" | "transitorio" | "error";
 export interface LlamadaEmitidos {
   ruc: string;
   periodo: string;
-  /** Transacciones del worker abiertas en el instante de la llamada. */
+  /** Transacciones que envuelven la llamada. */
   tx: number;
 }
 
@@ -184,7 +184,7 @@ export class EmitidosControlado implements SolEmitidos {
   private desdeArmado = 0;
   readonly llamadas: LlamadaEmitidos[] = [];
   readonly credenciales: CredencialSol[] = [];
-  /** Transacciones abiertas del worker en este instante (se conecta con `ProcesoWorker.dbEstado`). */
+  /** Transacciones que envuelven la llamada (se conecta con `ProcesoWorker.dbEstado.envolventes`). */
   contarTx: () => number = () => 0;
   demoraMs = 0;
 

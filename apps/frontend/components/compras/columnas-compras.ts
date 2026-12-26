@@ -5,6 +5,7 @@ import {
   tableFeatures,
 } from "@tanstack/react-table";
 import type { ColumnaMontoCompra, FilaCompraVista } from "@contapp/shared";
+import { NOMBRES_COLUMNAS } from "../../lib/columnas-compras";
 import { MENSAJES_COMPRAS as M } from "../../lib/compras";
 import { iguales, sumar } from "../../lib/montos-compras";
 
@@ -53,7 +54,12 @@ export const ENCABEZADOS: Readonly<Record<string, Encabezado>> = {
   comprobante: simple(M.columnas.comprobante),
   proveedor: simple(M.columnas.proveedor),
   fecha: simple(M.columnas.fecha),
+  vencimiento: simple(NOMBRES_COLUMNAS.vencimiento),
   moneda: simple(M.columnas.moneda),
+  tipoCambio: { corto: "TC", completo: NOMBRES_COLUMNAS.tipoCambio },
+  glosa: simple(NOMBRES_COLUMNAS.glosa),
+  origen: simple(NOMBRES_COLUMNAS.origen),
+  estado: simple(NOMBRES_COLUMNAS.estado),
   destino: simple(M.columnas.destino),
   alertas: simple(M.conAlerta),
   biDg: base(M.casilleros.biDg),
@@ -91,8 +97,13 @@ export const esMonto = (id: string): id is ColumnaMontoCompra | "total" =>
 /** Grupo de encabezado de cada columna del centro (casilleros DG, DGNG, DNG, no gravado, ISC, ICBPER, otros). */
 export const GRUPO_DE_COLUMNA: Readonly<Record<string, string>> = {
   fecha: TEXTOS_GRILLA.grupoDatos,
+  vencimiento: TEXTOS_GRILLA.grupoDatos,
   moneda: TEXTOS_GRILLA.grupoDatos,
+  tipoCambio: TEXTOS_GRILLA.grupoDatos,
+  glosa: TEXTOS_GRILLA.grupoDatos,
+  origen: TEXTOS_GRILLA.grupoDatos,
   destino: TEXTOS_GRILLA.grupoDatos,
+  estado: TEXTOS_GRILLA.grupoDatos,
   alertas: TEXTOS_GRILLA.grupoDatos,
   biDg: "DG",
   igvDg: "DG",
@@ -106,8 +117,20 @@ export const GRUPO_DE_COLUMNA: Readonly<Record<string, string>> = {
   otrosTributos: "Otros tributos",
 };
 
-export const IDS_INICIO = ["seleccionar", "tipo", "comprobante", "proveedor"];
-export const IDS_FIN = ["total", "lupa", "acciones"];
+/**
+ * De 1024 a 1440 px tipo, proveedor, lupa y acciones se desplazan con el centro: aquí sus grupos y los de los
+ * extremos, que quedan con menos columnas.
+ */
+export const GRUPOS_FIJAS_MEDIAS = {
+  inicio: "Comprobante",
+  fin: "Total",
+  centro: {
+    tipo: "Tipo y proveedor",
+    proveedor: "Tipo y proveedor",
+    lupa: "Acciones",
+    acciones: "Acciones",
+  } as Readonly<Record<string, string>>,
+} as const;
 
 /** Texto de un monto de la fila por id de columna (siempre cadena del servidor). */
 export function montoDeFila(fila: FilaCompraVista, id: ColumnaMontoCompra | "total"): string {
@@ -128,8 +151,13 @@ export const COLUMNAS_COMPRAS = ayudante.columns([
     size: 250,
   }),
   ayudante.accessor((f) => f.fecha, { id: "fecha", header: M.columnas.fecha, size: 100 }),
+  ayudante.display({ id: "vencimiento", header: M.columnas.vencimiento, size: 116 }),
   ayudante.accessor((f) => f.moneda, { id: "moneda", header: M.columnas.moneda, size: 92 }),
+  ayudante.display({ id: "tipoCambio", header: M.columnas.tipoCambio, size: 80 }),
+  ayudante.display({ id: "glosa", header: M.columnas.glosa, size: 240 }),
+  ayudante.display({ id: "origen", header: M.columnas.origen, size: 148 }),
   ayudante.display({ id: "destino", header: M.columnas.destino, size: 116 }),
+  ayudante.display({ id: "estado", header: M.columnas.estado, size: 200 }),
   ayudante.display({ id: "alertas", header: M.conAlerta, size: 300 }),
   ...COLUMNAS_MONTO_GRILLA.map((id) =>
     ayudante.accessor((f) => montoDeFila(f, id), {
@@ -146,9 +174,6 @@ export const COLUMNAS_COMPRAS = ayudante.columns([
   ayudante.display({ id: "lupa", header: M.columnas.lupa, size: 56 }),
   ayudante.display({ id: "acciones", header: M.columnas.acciones, size: 200 }),
 ]);
-
-/** Estado inicial de las columnas fijas: identidad a la izquierda, total y acciones a la derecha (P-8). */
-export const FIJAS_COMPRAS = { start: IDS_INICIO, end: IDS_FIN } as const;
 
 // ---------------------------------------------------------------------------------------------
 // Separación «con IGV» / «sin IGV» / «excluidas» (D-5)

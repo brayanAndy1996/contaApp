@@ -3,6 +3,7 @@
 import {
   Fragment,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -13,8 +14,22 @@ import {
 } from "react";
 import { useTable, type Column, type Row } from "@tanstack/react-table";
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
-import type { CalcularRespuesta, ColumnaMontoCompra, FilaCompraVista } from "@contapp/shared";
-import { MENSAJES_COMPRAS as M, type ResultadoCompras } from "../../lib/compras";
+import {
+  ORDENES_COMPRAS,
+  estadoDeCompra,
+  origenDeCompra,
+  type CalcularRespuesta,
+  type ColumnaMontoCompra,
+  type FilaCompraVista,
+  type OrdenCompras,
+  type TotalesCompras,
+} from "@contapp/shared";
+import {
+  MENSAJES_COMPRAS as M,
+  motivoRegistrado,
+  type OrdenListado,
+  type ResultadoCompras,
+} from "../../lib/compras";
 import {
   aplicarCuadre,
   cambiarCelda,
@@ -31,13 +46,15 @@ import {
   type CambiosFila,
   type EstadoEdicion,
 } from "../../lib/edicion-compras";
+import { COLUMNAS_FIJAS, OCULTAS_INICIALES, useRangoAncho } from "../../lib/columnas-compras";
 import { conMiles, destinoDe, validarMonto } from "../../lib/montos-compras";
 import { MENSAJES_REGLAS as R } from "../../lib/reglas";
+import type { EstadoTotales } from "../../lib/totales-compras";
 import {
   COLUMNAS_COMPRAS,
   ENCABEZADOS,
   FEATURES_COMPRAS,
-  FIJAS_COMPRAS,
+  GRUPOS_FIJAS_MEDIAS,
   GRUPO_DE_COLUMNA,
   ORDEN_SECCIONES,
   TEXTOS_GRILLA as T,
@@ -46,10 +63,13 @@ import {
   seccionDe,
   type SeccionCompras,
 } from "./columnas-compras";
-import { Search } from "lucide-react";
+import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { Badge, Button, Input, cifra } from "../ui";
 import { debeEnfocar, type MarcaFoco } from "./foco-grilla";
-import { ChipGasto } from "../gastos/chip-gasto";
+import { ComprobanteCompra } from "./comprobante-compra";
+import { OrdenarPor } from "./orden-compras";
+import { PieCompras } from "./pie-compras";
+import { SelectorColumnas } from "./selector-columnas";
 
 // Grilla de compras del periodo (spec 015, T4 y T6; D-5, D-6, D-16; P-3, P-5, P-8, P-9; RF-061, RF-064).
 // TanStack Table 9 da el modelo de columnas y filas (con las columnas fijas y los anchos) y TanStack Virtual
@@ -69,10 +89,16 @@ const ALTO_FILA = 52;
 const ALTO_SECCION = 30;
 const ALTO_GRUPO = 28;
 const ALTO_ENCABEZADO = 36;
-const ALTO_CABECERA = ALTO_GRUPO + ALTO_ENCABEZADO;
+/** Bajo 1024 px el encabezado que ordena se toca con el dedo: 44 px. */
+const ALTO_ENCABEZADO_TACTIL = 44;
+/** El pie de totales tapa el borde inferior de la grilla: la fila activa debe quedar por encima. */
+const ALTO_PIE = ALTO_FILA;
 const SALTO_PAGINA = 10;
 const MARGEN_FILAS = 6;
 const MARGEN_COLUMNAS = 2;
+/** El borde izquierdo de las filas (4 px) y los de la grilla: sin contarlos, la celda traída a la vista queda bajo el total. */
+const HOLGURA_FIN = 6;
+const ORDENABLES: ReadonlySet<string> = new Set(ORDENES_COMPRAS);
 /** Espera sin teclear antes de pedir el cuadre a `calcular` (D-6). */
 export const RETARDO_CALCULAR_MS = 300;
 
@@ -111,8 +137,21 @@ export interface PropsGrillaCompras {
    * celda de monto, con la misma regla de `puedeEditar`. Se responde por `alAtenderEdicion`.
    */
   edicionPedida?: string | null;
-  /** La grilla atendió `edicionPedida`: `true` si la fila quedó abierta en edición, `false` si no se pudo. */
-  alAtenderEdicion?: (abierta: boolean) => void;
+  /**
+   * La grilla atendió `edicionPedida`: `true` si la fila quedó abierta en edición, `false` si no se pudo; `motivo`
+   * solo llega cuando hay algo más preciso que decir (ninguna columna de montos visible, spec 058a).
+   */
+  alAtenderEdicion?: (abierta: boolean, motivo?: string) => void;
+  /** Spec 058a (R-3): columnas ocultas por el usuario; las fijas nunca llegan aquí. Sin ella, las del inicio. */
+  columnasOcultas?: readonly string[];
+  /** Con ella se ofrece el botón «Columnas». La fila en edición se guarda antes de cambiar lo visible. */
+  alCambiarColumnas?: (ocultas: string[]) => void;
+  /** Spec 058a (R-3): orden vigente, que aplica el servidor. */
+  orden?: OrdenListado;
+  /** Con ella los encabezados ordenan y se ofrece «Ordenar por». La fila en edición se guarda antes. */
+  alOrdenar?: (orden: OrdenListado) => void;
+  /** Spec 058a (R-2): totales de todo lo filtrado, sumados por el servidor. Sin ellos no hay pie. */
+  totales?: { totales: TotalesCompras | null; estado: EstadoTotales; alReintentar: () => void };
 }
 
 type Item =
@@ -127,31 +166,18 @@ interface Activa {
 }
 
 /** Agrupa tramos consecutivos de columnas del centro con el mismo grupo de encabezado. */
-function tramosDeGrupo(centro: readonly ColumnaGrilla[]): { titulo: string; ancho: number }[] {
+function tramosDeGrupo(
+  centro: readonly ColumnaGrilla[],
+  extra: Readonly<Record<string, string>> = {},
+): { titulo: string; ancho: number }[] {
   const tramos: { titulo: string; ancho: number }[] = [];
   for (const columna of centro) {
-    const titulo = GRUPO_DE_COLUMNA[columna.id] ?? "";
+    const titulo = GRUPO_DE_COLUMNA[columna.id] ?? extra[columna.id] ?? "";
     const ultimo = tramos[tramos.length - 1];
     if (ultimo && ultimo.titulo === titulo) ultimo.ancho += columna.getSize();
     else tramos.push({ titulo, ancho: columna.getSize() });
   }
   return tramos;
-}
-
-/** Bajo este ancho (el `lg` de Tailwind) las columnas fijas de los extremos no dejan sitio al resto de la grilla. */
-const ANCHO_ANGOSTO = "(max-width: 1023px)";
-
-function usePantallaAngosta(): boolean {
-  const [angosta, setAngosta] = useState(false);
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const consulta = window.matchMedia(ANCHO_ANGOSTO);
-    const leer = () => setAngosta(consulta.matches);
-    leer();
-    consulta.addEventListener("change", leer);
-    return () => consulta.removeEventListener("change", leer);
-  }, []);
-  return angosta;
 }
 
 /** Rango por defecto más los índices que deben seguir en el DOM (la celda activa conserva el foco). */
@@ -200,6 +226,11 @@ export function GrillaCompras({
   alAbrirLupa,
   edicionPedida,
   alAtenderEdicion,
+  columnasOcultas = OCULTAS_INICIALES,
+  alCambiarColumnas,
+  orden,
+  alOrdenar,
+  totales,
 }: PropsGrillaCompras) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const enfocarRef = useRef<MarcaFoco>(null);
@@ -238,23 +269,27 @@ export function GrillaCompras({
     };
   }, [filas]);
 
+  const columnas = useMemo(
+    () => COLUMNAS_COMPRAS.filter((c) => !columnasOcultas.includes(c.id ?? "")),
+    [columnasOcultas],
+  );
+
+  // Qué columnas quedan fijas depende del ancho de la ventana (015 P-8 y T23a-1; 058a): la definición está en
+  // `COLUMNAS_FIJAS`. El estado inicial ya es el del ancho actual y al redimensionar se cambia antes de pintar.
+  const rango = useRangoAncho();
+  const fijas = COLUMNAS_FIJAS[rango];
+  const columnPinning = () => ({ start: [...fijas.inicio], end: [...fijas.fin] });
   const table = useTable({
     features: FEATURES_COMPRAS,
-    columns: COLUMNAS_COMPRAS,
+    columns: columnas,
     data: datos,
     getRowId: (f) => f.id,
-    initialState: { columnPinning: { start: [...FIJAS_COMPRAS.start], end: [...FIJAS_COMPRAS.end] } },
+    initialState: { columnPinning: columnPinning() },
   });
-
-  // En pantalla angosta no se fijan columnas (T23a-1): las fijas suman 886 px y a 390 px la de la derecha tapaba
-  // Comprobante, Proveedor y Destino. Sin fijar, el orden de las columnas es el mismo y todo se alcanza desplazando.
-  const angosta = usePantallaAngosta();
-  useEffect(() => {
-    table.setColumnPinning(
-      angosta ? { start: [], end: [] } : { start: [...FIJAS_COMPRAS.start], end: [...FIJAS_COMPRAS.end] },
-    );
-    // `table` es estable entre renders; solo importa el cambio de ancho.
-  }, [angosta]);
+  useLayoutEffect(() => {
+    table.setColumnPinning(columnPinning());
+    // `table` es estable entre renders; solo importa el cambio de rango.
+  }, [rango]);
 
   const filasTabla = table.getRowModel().rows;
   const inicio = table.getStartLeafColumns();
@@ -291,6 +326,11 @@ export function GrillaCompras({
   };
   const itemActivo = nFilas > 0 ? filaAItem[activa.r] : undefined;
   const centroActivo = activa.c - inicio.length;
+  const altoEncabezado = rango === "angosta" ? ALTO_ENCABEZADO_TACTIL : ALTO_ENCABEZADO;
+  const altoCabecera = ALTO_GRUPO + altoEncabezado;
+  const hayPie = totales !== undefined;
+  const media = rango === "media";
+  const rellenoFin = media ? anchoFin + HOLGURA_FIN : anchoFin;
 
   const filasVirtuales = useVirtualizer({
     count: items.length,
@@ -298,7 +338,9 @@ export function GrillaCompras({
     estimateSize: (i) => (items[i]?.tipo === "seccion" ? ALTO_SECCION : ALTO_FILA),
     getItemKey: (i) => items[i]?.clave ?? i,
     overscan: MARGEN_FILAS,
-    scrollPaddingStart: ALTO_CABECERA,
+    scrollPaddingStart: altoCabecera,
+    // La cabecera va dentro del desplazamiento y el pie tapa el borde inferior: la fila activa queda entre ambos.
+    scrollPaddingEnd: altoCabecera + (hayPie ? ALTO_PIE : 0),
     rangeExtractor: (range) => conIndices(range, itemActivo === undefined ? [] : [itemActivo]),
   });
 
@@ -311,7 +353,7 @@ export function GrillaCompras({
     overscan: MARGEN_COLUMNAS,
     scrollMargin: anchoInicio,
     scrollPaddingStart: anchoInicio,
-    scrollPaddingEnd: anchoFin,
+    scrollPaddingEnd: rellenoFin,
     rangeExtractor: (range) => conIndices(range, centroActivo >= 0 ? [centroActivo] : []),
   });
 
@@ -370,6 +412,14 @@ export function GrillaCompras({
     return () => clearTimeout(temporizador);
   }, [filaEditada, cambiosEnVivo]);
 
+  /** Desplaza lo necesario para que la columna `c`, si es del centro, no quede bajo las fijas. */
+  function mostrarColumna(c: number) {
+    const enCentro = c - inicio.length;
+    if (enCentro >= 0 && enCentro < centro.length) {
+      columnasVirtuales.scrollToIndex(enCentro, { align: "auto" });
+    }
+  }
+
   function irA(r: number, c: number) {
     if (nFilas === 0) return;
     const rr = limitar(r, 0, nFilas - 1);
@@ -378,10 +428,7 @@ export function GrillaCompras({
     enfocarRef.current = { r: rr, c: cc };
     const item = filaAItem[rr];
     if (item !== undefined) filasVirtuales.scrollToIndex(item, { align: "auto" });
-    const enCentro = cc - inicio.length;
-    if (enCentro >= 0 && enCentro < centro.length) {
-      columnasVirtuales.scrollToIndex(enCentro, { align: "auto" });
-    }
+    mostrarColumna(cc);
   }
 
   irARef.current = irA;
@@ -427,6 +474,11 @@ export function GrillaCompras({
     if (edicionPedida == null || cargando) return;
     const r = filasTabla.findIndex((row) => row.id === edicionPedida);
     const c = todas.findIndex((col) => esColumnaEditable(col.id));
+    const row = filasTabla[r];
+    if (row && c < 0 && puedeEditar(row.original)) {
+      alAtenderEdicion?.(false, M.editarSinMontos);
+      return;
+    }
     let abierta = false;
     if (r >= 0 && c >= 0 && !edicionRef.current?.guardando) {
       abierta = empezarEdicion(r, c);
@@ -466,7 +518,7 @@ export function GrillaCompras({
    * Sale de la fila en edición (P-3): un solo `editar` con las celdas cambiadas. Con un monto inválido no se envía
    * nada y el cursor vuelve a esa celda; si el guardado falla el borrador sigue abierto. Devuelve si la fila se cerró.
    */
-  async function salirDeFila(destino: Activa | null): Promise<boolean> {
+  async function salirDeFila(destino: Activa | null, devolverFoco = true): Promise<boolean> {
     const ed = edicionRef.current;
     if (!ed || ed.guardando) return false;
     const { cambios, invalidas } = cambiosParaEnviar(ed.estado);
@@ -474,7 +526,7 @@ export function GrillaCompras({
       turnoCalcular.current += 1;
       setEdicion(null);
       if (destino) irARef.current(destino.r, destino.c);
-      else enfocarRef.current = "activa";
+      else if (devolverFoco) enfocarRef.current = "activa";
     };
     if (invalidas.length > 0) {
       const siguiente = { ...ed, columna: invalidas[0]! };
@@ -502,6 +554,32 @@ export function GrillaCompras({
     }
     cerrar();
     return true;
+  }
+
+  /**
+   * Ordenar o cambiar las columnas visibles (spec 058a): con una fila en edición, primero se guarda; si no se puede
+   * (monto inválido, guardado fallido o en curso), no se hace y el borrador queda a la vista.
+   */
+  function trasGuardarFila(accion: () => void) {
+    if (!edicionRef.current) {
+      accion();
+      return;
+    }
+    void salirDeFila(null, false).then((cerrada) => {
+      if (cerrada) accion();
+    });
+  }
+
+  function ordenarPor(siguiente: OrdenListado) {
+    trasGuardarFila(() => alOrdenar?.(siguiente));
+  }
+
+  /** Encabezado: la misma columna invierte el sentido; otra empieza en ascendente. */
+  function ordenarPorColumna(columna: OrdenCompras) {
+    ordenarPor({
+      orden: columna,
+      sentido: orden?.orden === columna && orden.sentido === "asc" ? "desc" : "asc",
+    });
   }
 
   function alTeclearCampo(e: KeyboardEvent<HTMLInputElement>) {
@@ -742,6 +820,10 @@ export function GrillaCompras({
       onDoubleClick: () => {
         if (esColumnaEditable(columna.id)) empezarEdicion(r, c);
       },
+      // El navegador no trae a la vista lo que ya asoma bajo una columna fija: al entrar con Tab o Enter, aquí.
+      onKeyUp: (e: KeyboardEvent) => {
+        if (media && (e.key === "Tab" || e.key === "Enter")) mostrarColumna(c);
+      },
     };
     const id = columna.id;
     const enEdicion = edicion && edicion.estado.filaId === f.id ? edicion : null;
@@ -819,36 +901,9 @@ export function GrillaCompras({
       );
     }
     if (id === "comprobante") {
-      const reglas = f.hallazgos.map((h) => h.regla).join(", ");
-      const resaltada = resaltadas?.has(f.id) === true;
       return (
         <div key={id} {...comun} className={CELDA}>
-          <span className="truncate font-mono font-medium">{comprobante}</span>
-          <span className="flex flex-wrap items-center gap-x-1 text-xs">
-            {f.hallazgos.length > 0 && (
-              <Badge
-                tono="aviso"
-                className="h-5 min-w-0 max-w-full gap-0 px-2"
-                title={`${T.alertaDe(reglas)} · ${f.hallazgos.map((h) => h.explicacion).join(" · ")}`}
-              >
-                <span aria-hidden="true" className="shrink-0">⚠ </span>
-                <span className="truncate">{T.alertaDe(reglas)}</span>
-              </Badge>
-            )}
-            <ChipGasto hallazgos={f.hallazgos} />
-            {f.origen === "agregada" && <Badge className="h-5 px-2">{M.agregada}</Badge>}
-            {f.excluida && <Badge className="h-5 px-2">{M.excluida}</Badge>}
-            {f.estadoMontos !== "en_soles" && (
-              <Badge
-                tono={f.estadoMontos === "por_confirmar" ? "aviso" : "info"}
-                className="h-5 px-2"
-                title={M.montosSoles.ayudaMarca[f.estadoMontos]}
-              >
-                {f.estadoMontos === "por_confirmar" ? T.porConfirmar : T.porRevisar}
-              </Badge>
-            )}
-            {resaltada && <Badge tono="info" className="h-5 px-2">{T.actualizada}</Badge>}
-          </span>
+          <ComprobanteCompra fila={f} resaltada={resaltadas?.has(f.id) === true} />
         </div>
       );
     }
@@ -881,6 +936,64 @@ export function GrillaCompras({
       return (
         <div key={id} {...comun} className={CELDA}>
           {f.fecha}
+        </div>
+      );
+    }
+    if (id === "vencimiento") {
+      return (
+        <div key={id} {...comun} className={CELDA}>
+          {f.datosOficiales?.fechaVencimiento ?? M.sinDato}
+        </div>
+      );
+    }
+    if (id === "tipoCambio") {
+      return (
+        <div key={id} {...comun} className={CELDA_MONTO}>
+          {(f.moneda === "USD" && f.tipoCambio) || M.sinDato}
+        </div>
+      );
+    }
+    if (id === "glosa") {
+      // Texto del XML (no confiable): React lo escapa.
+      const glosa = f.glosa;
+      return (
+        <div key={id} {...comun} className={CELDA}>
+          {glosa === null ? (
+            M.sinDato
+          ) : (
+            <>
+              <span
+                className={`break-words text-xs ${glosa.mas > 0 ? "truncate" : "line-clamp-2"}`}
+                title={glosa.texto}
+              >
+                {glosa.texto}
+              </span>
+              {glosa.mas > 0 && <span className="text-xs text-tinta-suave">{M.glosaMas(glosa.mas)}</span>}
+            </>
+          )}
+        </div>
+      );
+    }
+    if (id === "origen") {
+      return (
+        <div key={id} {...comun} className={CELDA}>
+          {M.origenesCompra[origenDeCompra(f)]}
+        </div>
+      );
+    }
+    if (id === "estado") {
+      const estado = estadoDeCompra(f);
+      const motivo = motivoRegistrado(f.motivo) ?? M.sinMotivo;
+      return (
+        <div key={id} {...comun} className={CELDA}>
+          <span className={estado === "con_observacion" ? "font-semibold text-aviso" : undefined}>
+            {M.estadosCompra[estado]}
+          </span>
+          {estado === "excluida" && (
+            <span className="line-clamp-2 break-words text-xs leading-4 text-tinta-suave" title={motivo}>
+              {motivo}
+            </span>
+          )}
         </div>
       );
     }
@@ -1042,7 +1155,7 @@ export function GrillaCompras({
     );
   }
 
-  const tramos = tramosDeGrupo(centro);
+  const tramos = tramosDeGrupo(centro, media ? GRUPOS_FIJAS_MEDIAS.centro : undefined);
   const vacio = items.length === 0;
 
   const filaAbierta = edicion
@@ -1054,6 +1167,17 @@ export function GrillaCompras({
 
   return (
     <>
+    {(alOrdenar || alCambiarColumnas) && (
+      <div className="flex flex-wrap items-start gap-3 lg:items-end">
+        {orden && alOrdenar && <OrdenarPor {...orden} alCambiar={ordenarPor} />}
+        {alCambiarColumnas && (
+          <SelectorColumnas
+            ocultas={columnasOcultas}
+            alCambiar={(ocultas) => trasGuardarFila(() => alCambiarColumnas(ocultas))}
+          />
+        )}
+      </div>
+    )}
     {hayDolares && (
       <p className="m-0 text-sm text-tinta-suave">
         {M.montosSoles.notaLista}
@@ -1064,16 +1188,23 @@ export function GrillaCompras({
       ref={scrollRef}
       role="grid"
       aria-label={M.tablaCompras}
-      aria-rowcount={items.length + 2}
+      aria-rowcount={items.length + 2 + (hayPie ? 1 : 0)}
       aria-colcount={nColumnas}
       aria-multiselectable="true"
       aria-busy={cargando}
       onKeyDown={alTeclear}
       className="relative h-[65vh] min-h-[360px] overflow-auto rounded-control border border-linea bg-hoja text-tinta"
+      // Lo que el navegador trae a la vista al enfocar no debe quedar debajo de las columnas fijas.
+      style={media ? { scrollPaddingLeft: anchoInicio, scrollPaddingRight: rellenoFin } : undefined}
     >
       <div style={{ width: anchoTotal, minWidth: "100%" }}>
         <div role="rowgroup" className="sticky top-0 z-30 bg-hoja-alterna text-tinta-media" style={{ width: anchoTotal }}>
-          <div role="row" aria-rowindex={1} className="flex" style={{ height: ALTO_GRUPO, width: anchoTotal }}>
+          <div
+            role="row"
+            aria-rowindex={1}
+            className="flex border-l-4 border-l-transparent"
+            style={{ height: ALTO_GRUPO, width: anchoTotal }}
+          >
             {inicio.length > 0 && (
               <div
                 role="columnheader"
@@ -1081,7 +1212,7 @@ export function GrillaCompras({
                 className="sticky left-0 z-20 shrink-0 truncate border-b border-linea bg-neutro-fondo px-2 text-xs font-semibold leading-7"
                 style={{ width: anchoInicio }}
               >
-                {T.grupoIdentidad}
+                {media ? GRUPOS_FIJAS_MEDIAS.inicio : T.grupoIdentidad}
               </div>
             )}
             {tramos.map((t, i) => (
@@ -1101,27 +1232,60 @@ export function GrillaCompras({
                 className="sticky right-0 z-20 shrink-0 truncate border-b border-l border-linea bg-neutro-fondo px-2 text-xs font-semibold leading-7"
                 style={{ width: anchoFin }}
               >
-                {T.grupoFin}
+                {media ? GRUPOS_FIJAS_MEDIAS.fin : T.grupoFin}
               </div>
             )}
           </div>
-          <div role="row" aria-rowindex={2} className="flex" style={{ height: ALTO_ENCABEZADO, width: anchoTotal }}>
+          <div
+            role="row"
+            aria-rowindex={2}
+            className="flex border-l-4 border-l-transparent"
+            style={{ height: altoEncabezado, width: anchoTotal }}
+          >
             {todas.map((col, c) => {
               const region = c < inicio.length ? "start" : c >= inicio.length + centro.length ? "end" : null;
               const enc = ENCABEZADOS[col.id];
+              const derecha = esMonto(col.id) || col.id === "tipoCambio";
+              const ordenable = alOrdenar !== undefined && ORDENABLES.has(col.id);
+              const sentido = ordenable && orden?.orden === col.id ? orden.sentido : null;
+              const Flecha = sentido === "desc" ? ArrowDown : ArrowUp;
               return (
                 <div
                   key={col.id}
                   role="columnheader"
                   aria-colindex={c + 1}
                   aria-label={enc?.completo}
+                  aria-sort={sentido === null ? undefined : sentido === "asc" ? "ascending" : "descending"}
                   title={enc?.completo}
-                  className={`shrink-0 truncate border-b border-linea px-2 text-xs font-semibold leading-9 ${
+                  className={`shrink-0 truncate border-b border-linea px-2 text-xs font-semibold ${
                     region ? "bg-neutro-fondo" : "bg-hoja-alterna"
-                  } ${esMonto(col.id) ? "text-right" : ""}`}
-                  style={region ? estiloFija(col, region) : { width: col.getSize() }}
+                  } ${derecha ? "text-right" : ""}`}
+                  style={{
+                    lineHeight: `${altoEncabezado}px`,
+                    ...(region ? estiloFija(col, region) : { width: col.getSize() }),
+                  }}
                 >
-                  {col.id === "seleccionar" ? <span className="sr-only">{enc?.completo}</span> : enc?.corto}
+                  {col.id === "seleccionar" ? (
+                    <span className="sr-only">{enc?.completo}</span>
+                  ) : ordenable ? (
+                    <button
+                      type="button"
+                      aria-label={M.ordenarPorColumna(enc?.completo ?? col.id)}
+                      onClick={() => ordenarPorColumna(col.id as OrdenCompras)}
+                      // Con el tabulador, una columna del centro tapada por las fijas se trae a la vista.
+                      onKeyUp={(e) => {
+                        if (e.key === "Tab" && !region) columnasVirtuales.scrollToIndex(c - inicio.length);
+                      }}
+                      className={`flex h-full w-full cursor-pointer items-center gap-0.5 font-semibold hover:text-tinta focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primario ${
+                        derecha ? "justify-end" : ""
+                      }`}
+                    >
+                      <span className="truncate">{enc?.corto}</span>
+                      {sentido !== null && <Flecha aria-hidden="true" className="size-3 shrink-0" />}
+                    </button>
+                  ) : (
+                    enc?.corto
+                  )}
                 </div>
               );
             })}
@@ -1169,6 +1333,18 @@ export function GrillaCompras({
             return filaCuerpo(item, v.start, v.index);
           })}
         </div>
+        {totales && (
+          <PieCompras
+            columnas={todas.map((col, c) => {
+              const region = c < inicio.length ? "start" : c >= inicio.length + centro.length ? "end" : null;
+              return { id: col.id, ancho: col.getSize(), estilo: region ? estiloFija(col, region) : undefined };
+            })}
+            totales={totales.totales}
+            estado={totales.estado}
+            alReintentar={totales.alReintentar}
+            indiceFila={items.length + 3}
+          />
+        )}
       </div>
     </div>
     {edicion && filaAbierta && (

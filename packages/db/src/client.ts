@@ -1,6 +1,6 @@
 // createDb: pool de conexiones como contapp_app (DATABASE_URL) y acceso a datos solo mediante
 // withTenant / withUsuario / withAuth. Nunca registra ni expone la URL de conexión.
-import { Pool } from "pg";
+import { Client, Pool, type ClientConfig } from "pg";
 import { crearAuthRepo, type AuthRepo } from "./auth/repositorio";
 import { crearSesionesRepo, type SesionesRepo } from "./auth/sesiones";
 import { crearTotpRepo, type TotpRepo } from "./auth/totp";
@@ -52,6 +52,22 @@ export interface ContappDb {
   close(): Promise<void>;
 }
 
+/**
+ * Conexión que arranca con `jit=off` (058, D-3): compilar con JIT costaba segundos en el listado de compras. Como
+ * opción de arranque, `RESET ALL` vuelve a `off`. Se antepone a las `options` efectivas de `pg` (las de la URL o, si
+ * no hay, PGOPTIONS), que se conservan; si el operador fija `jit` ahí, gana lo suyo. No sirve pasar `options` al
+ * `Pool`: `pg` deja que la URL las pise y, al darlas, ignora PGOPTIONS.
+ */
+class ClienteSinJit extends Client {
+  constructor(config?: ClientConfig) {
+    super(config);
+    const { connectionParameters: p } = this as unknown as {
+      connectionParameters: { options?: string };
+    };
+    p.options = p.options ? `-c jit=off ${p.options}` : "-c jit=off";
+  }
+}
+
 export function createDb(o: OpcionesDb): ContappDb {
   const rolApp: unknown = o?.rolApp;
   if (!esRolApp(rolApp)) throw new ConfiguracionDbError("rol");
@@ -61,6 +77,7 @@ export function createDb(o: OpcionesDb): ContappDb {
   }
 
   const pool = new Pool({
+    Client: ClienteSinJit,
     connectionString: url,
     ...(o.poolMax !== undefined ? { max: o.poolMax } : {}),
   });

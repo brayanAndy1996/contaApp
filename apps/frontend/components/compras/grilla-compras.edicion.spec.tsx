@@ -20,7 +20,7 @@ import { GrillaCompras, type PropsGrillaCompras } from "./grilla-compras";
 
 beforeEach(() => {
   // jsdom no mide el diseño: ancho de sobra para que estén pintadas todas las columnas.
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(3200);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(6000);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
 });
 afterEach(() => {

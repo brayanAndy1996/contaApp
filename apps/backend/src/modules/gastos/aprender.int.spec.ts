@@ -68,7 +68,7 @@ async function compra(o: { glosa?: string; excluir?: boolean; estudio?: Estudio;
   const { glosa = GLOSA_AUDIFONOS, excluir = true, estudio = E, actor = contador, ...resto } = o;
   const x = await compraConXml(v, estudio, actor, { ...resto, cambios: [[GLOSA_XML[resto.xml ?? "5070"], glosa]] });
   if (excluir) {
-    const r = await v.llamar(actor, "POST", `${base(x.c.id)}/${x.id}/excluir`, { versionBase: 1 });
+    const r = await v.llamar(actor, "POST", `${base(x.c.id)}/${x.id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" });
     expect(r.status, r.text).toBe(200);
   }
   return x;
@@ -122,7 +122,7 @@ describe("GET …/gastos/aprender/:compraId (R-7, CA-9)", () => {
     const sinExcluir = await proponer(contador, x.c, x.id);
     expect(sinExcluir.status, sinExcluir.text).toBe(409);
     expect(sinExcluir.body).toEqual({ codigo: "compra_no_excluida" });
-    expect((await v.llamar(contador, "POST", `${base(x.c.id)}/${x.id}/excluir`, { versionBase: 1 })).status).toBe(200);
+    expect((await v.llamar(contador, "POST", `${base(x.c.id)}/${x.id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" })).status).toBe(200);
     expect((await v.llamar(contador, "POST", `${base(x.c.id)}/${x.id}/restaurar`, { versionBase: 2 })).status).toBe(200);
     const restaurada = await proponer(contador, x.c, x.id);
     expect(restaurada.status, restaurada.text).toBe(409);

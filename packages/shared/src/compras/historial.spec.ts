@@ -153,6 +153,7 @@ describe("filtro segunHistorial de listarComprasSchema", () => {
   });
   it("se combina con vista, alertas y proveedorNuevo (masiva por filtro, CA-3)", () => {
     const d = datos({ vista: "con_igv", alertas: "false", proveedorNuevo: "true", segunHistorial: "true", limite: "50" });
-    expect(d).toEqual({ vista: "con_igv", alertas: false, proveedorNuevo: true, segunHistorial: true, limite: 50 });
+    // 058a: el orden trae sus valores por defecto.
+    expect(d).toEqual({ vista: "con_igv", alertas: false, proveedorNuevo: true, segunHistorial: true, limite: 50, orden: "fecha", sentido: "asc" });
   });
 });

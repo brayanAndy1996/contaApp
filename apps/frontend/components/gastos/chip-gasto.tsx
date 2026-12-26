@@ -13,12 +13,21 @@ export function puntajeGasto(hallazgos: readonly HallazgoVista[]): number | null
   return s !== null && s.tipo === "excluir" && "puntaje" in s ? s.puntaje : null;
 }
 
-export function ChipGasto({ hallazgos }: { hallazgos: readonly HallazgoVista[] }) {
+/** Con `claseUnaLinea` (celda de alto fijo de la grilla) el chip no se parte: se recorta y el texto entero queda en `title`. */
+export function ChipGasto({ hallazgos, claseUnaLinea }: { hallazgos: readonly HallazgoVista[]; claseUnaLinea?: string }) {
   const puntaje = puntajeGasto(hallazgos);
   if (puntaje === undefined) return null;
+  const texto = puntaje === null ? M.chipSinPuntaje : M.chip(puntaje);
+  if (claseUnaLinea !== undefined) {
+    return (
+      <Badge tono="error" className={`${claseUnaLinea} min-w-0 max-w-full px-2`} title={texto}>
+        <span className="truncate">{texto}</span>
+      </Badge>
+    );
+  }
   return (
     <Badge tono="error" className="h-auto min-h-5 min-w-0 max-w-full whitespace-normal px-2 py-0.5">
-      {puntaje === null ? M.chipSinPuntaje : M.chip(puntaje)}
+      {texto}
     </Badge>
   );
 }

@@ -142,6 +142,7 @@ test("zapatillas → chip y lupa → excluir → aprender → volver a evaluar m
     await abrirMenuAccionesLupa(lupa, "F001-5070");
     await page.getByRole("menuitem", { name: "Excluir", exact: true }).click();
     const excluirLupa = page.getByRole("dialog", { name: "Excluir F001-5070" });
+    await excluirLupa.getByLabel("Motivo", { exact: true }).fill(MOTIVO);
     await excluirLupa.getByRole("button", { name: "Excluir", exact: true }).click();
     const ofrecido = dialogoAprender(page);
     await expect(ofrecido).toBeVisible();
@@ -164,7 +165,7 @@ test("zapatillas → chip y lupa → excluir → aprender → volver a evaluar m
     await page.getByRole("button", { name: "Acciones F001-5070" }).click();
     await page.getByRole("menuitem", { name: "Excluir", exact: true }).click();
     const excluir = page.getByRole("dialog", { name: "Excluir F001-5070" });
-    await excluir.getByLabel("Motivo (opcional)").fill(MOTIVO);
+    await excluir.getByLabel("Motivo", { exact: true }).fill(MOTIVO);
     await excluir.getByRole("button", { name: "Excluir", exact: true }).click();
 
     const aprender = dialogoAprender(page);

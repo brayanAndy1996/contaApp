@@ -107,7 +107,29 @@ describe("transformarSugerencia", () => {
 
   it("R-GP excluye la fila", async () => {
     const t = transformarSugerencia({ ...base, regla: "R-GP", cargarHallazgos: async () => new Map([[ID, [gp]]]) });
-    expect(await t(FILA, {})).toMatchObject({ excluida: true, motivo: null });
+    // 058a (R-4): toda exclusión dice por qué; R-GP escribe el suyo.
+    expect(await t(FILA, {})).toMatchObject({ excluida: true, motivo: "Gasto personal (R-GP): zapatillas" });
+  });
+
+  it("058 R-4: una sugerencia R-GP antigua sin palabra deja «Gasto personal (R-GP)»", async () => {
+    const antigua: HallazgoGuardadoCompra = {
+      ...gp,
+      sugerencia: { tipo: "excluir", palabra: null, categoria: null, puntaje: 3, senales: [{ codigo: "S2", puntos: 3 }] },
+    };
+    const t = transformarSugerencia({ ...base, regla: "R-GP", cargarHallazgos: async () => new Map([[ID, [antigua]]]) });
+    expect(await t(FILA, {})).toMatchObject({ excluida: true, motivo: "Gasto personal (R-GP)" });
+  });
+
+  it("058 R-4: el motivo de R-GP no pasa de 200 caracteres", async () => {
+    const larga = "z".repeat(300);
+    const t = transformarSugerencia({
+      ...base,
+      regla: "R-GP",
+      cargarHallazgos: async () => new Map([[ID, [{ ...gp, sugerencia: { tipo: "excluir", palabra: larga, categoria: "calzado" } }]]]),
+    });
+    const r = (await t(FILA, {})) as { motivo: string };
+    expect(r.motivo).toBe(`Gasto personal (R-GP): ${larga}`.slice(0, 200));
+    expect(r.motivo).toHaveLength(200);
   });
 
   it("sin hallazgo: revisar_de_nuevo; el dato pedido se avisa solo si hay quien lo escuche", async () => {

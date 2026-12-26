@@ -8,7 +8,7 @@ import { GrillaCompras, type PropsGrillaCompras } from "./grilla-compras";
 
 beforeEach(() => {
   // jsdom no mide el diseño: se da un ancho que deja en el DOM todas las columnas; lo angosto lo decide matchMedia.
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(3200);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(6000);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(480);
 });
 afterEach(() => {

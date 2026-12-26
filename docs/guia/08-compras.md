@@ -31,7 +31,7 @@ Los permisos salen de `packages/shared/src/acceso/roles.ts`. Dueño y Administra
 
 | Permiso | Para qué |
 |---|---|
-| `clientes.ver` | Abrir la pantalla, ver, filtrar, «Historial» y «Exportar a Excel». Sin él: «No tienes permiso para ver las compras de este cliente.». |
+| `clientes.ver` | Abrir la pantalla, ver, filtrar, ver los totales al pie, «Historial» y «Exportar a Excel». Sin él: «No tienes permiso para ver las compras de este cliente.». |
 | `sire.descargar` | Botón «Descargar» y enlace «Importar propuesta». |
 | `sire.clasificar` | Editar celdas, «Acciones» (clasificar, aceptar sugerencias, «Editar datos para SUNAT», excluir, restaurar, descartar), acciones sobre la selección, «Agregar compra», «Deshacer», «Rehacer» y «Marcar como revisado». |
 | `sire.aprobar_generar` | «Reabrir», modificar un periodo revisado y generar el archivo. |
@@ -88,6 +88,13 @@ Sirve cuando tienes la propuesta de compras en un archivo en vez de descargarla 
 
 **Resultado esperado:** el contador debajo de los filtros dice «N compras cargadas», o «Ninguna compra coincide con los filtros.». Los filtros piden los datos al servidor: con miles de filas, la grilla se puede usar desde el primer bloque mientras dice «Cargando…».
 
+### Ordenar la grilla y elegir las columnas
+
+1. **Ordenar:** haz clic en el encabezado de una columna, por ejemplo «Total» o «Proveedor». La primera vez ordena de forma ascendente; si ya ordenas por esa columna, otro clic invierte el sentido. También puedes usar las listas «Ordenar por» y «Sentido» (Ascendente o Descendente), encima de la grilla.
+2. **Columnas:** haz clic en «Columnas» y marca o desmarca cada casilla. Para cerrar la lista, pulsa Esc o haz clic fuera. «Tipo de cambio», «Glosa» y «Origen» vienen ocultas al empezar.
+
+**Resultado esperado:** el servidor ordena todo lo filtrado, aunque la grilla siga cargando. Cada sección («Con IGV», «Sin IGV» y «Excluidas») se ordena por dentro y no se mezcla con las demás. Las celdas vacías van al final, en los dos sentidos. Una compra «Por confirmar» se ordena por su monto guardado, en dólares. Si tienes una fila abierta para editar, primero se guarda; si no se puede, no se ordena y la fila queda a la vista. Las columnas que elegiste se recuerdan **en este navegador**. Ordenar u ocultar columnas no cambia ningún dato.
+
 ### Editar una fila con el teclado (cuadre en vivo)
 
 1. Ubícate en una celda de monto (por ejemplo «Base DG» de F001-3064) y pulsa Enter o F2, o haz doble clic.
@@ -117,7 +124,7 @@ Cada fila con hallazgos muestra «⚠ Con alerta: R-…» en la columna «Compro
 | R-RED | «Redondeo» | La suma de las columnas no da el total por céntimos. | Ajustar el total a la suma (o la columna que indique el XML). |
 | R-NEW | «Proveedor nuevo» | El proveedor no aparece en otros periodos de este cliente. En el primer periodo de un cliente, todos son nuevos. | Elegir el destino (DG, DGNG o DNG). |
 | R-STD | «DNG por perfil» | El cliente es de la Amazonía, vende exonerado y no tiene ventas mixtas, y la compra tiene base en DG o DGNG de un proveedor sin regla aprendida. Solo en esos clientes ([módulo 13](13-reglas-aprendidas.md)). | Pasar la compra a DNG. No pide dato ni confirmación. |
-| R-GP | «Glosa de gasto personal» | Posible gasto no deducible: la compra suma puntos por señales como una palabra de consumo personal en la descripción del XML (zapatilla, polo, casaca…), un rubro del proveedor ajeno al giro del cliente o una fecha feriada. Si llega al umbral, la grilla muestra el chip «Posible gasto no deducible · N puntos». Es un indicio, no una prueba ([módulo 16](16-gastos-no-deducibles.md)). | Excluir la compra del registro. |
+| R-GP | «Glosa de gasto personal» | Posible gasto no deducible: la compra suma puntos por señales como una palabra de consumo personal en la descripción del XML (zapatilla, polo, casaca…), un rubro del proveedor ajeno al giro del cliente o una fecha feriada. Si llega al umbral, la grilla muestra el chip «Posible gasto no deducible · N puntos». Es un indicio, no una prueba ([módulo 16](16-gastos-no-deducibles.md)). | Excluir la compra del registro. Si aceptas la sugerencia, el motivo queda como «Gasto personal (R-GP): zapatilla», con la palabra que la disparó. |
 
 Las reglas que miran el XML (R-MIX exacta, R-ISC con el ISC del XML, R-GP) dependen de que el XML haya llegado. En tu entorno de prueba, el XML simulado entra en las reglas solo si `XML_SIMULADO_EN_REGLAS=1` (así viene en `.env.example`). Ver [09 · La lupa y el XML](09-lupa-y-xml.md).
 
@@ -136,17 +143,21 @@ Las reglas que miran el XML (R-MIX exacta, R-ISC con el ISC del XML, R-GP) depen
 
 1. Marca las casillas «Seleccionar …» de varias filas, o haz clic en «Seleccionar las N del filtro» (cuando la carga terminó, hasta 5.000).
 2. Aparece la barra «Acciones sobre la selección» con «N seleccionadas» y los botones «Clasificar como DG», «Clasificar como DGNG», «Clasificar como DNG», «Excluir», «Restaurar», «Aceptar R-RED», «Aceptar R-STD» y «Quitar selección».
-3. Elige la acción.
+3. Elige la acción. Para «Excluir», escribe el «Motivo» una sola vez: es obligatorio y vale para todas las seleccionadas (ver «Excluir y restaurar una compra»).
 
 **Resultado esperado:** el diálogo «Resultado de la acción masiva» con «N aplicadas» y, si hubo, «N rechazadas» y la tabla «Compras rechazadas» (comprobante y motivo, por ejemplo «Otra persona la cambió; se recargó la fila.»). Cierra con «Cerrar». En bloque **solo** se acepta R-RED, y solo la que no pide confirmación; las demás sugerencias se aceptan fila por fila. Para «aplicar a todas las del proveedor», busca su RUC y usa «Seleccionar las N del filtro». Si todas las filas que clasificaste en bloque son del mismo proveedor, aparece también el aviso «¿Recordar para este proveedor en este cliente?» ([módulo 13](13-reglas-aprendidas.md)).
 
 ### Excluir y restaurar una compra
 
 1. «Acciones» → «Excluir».
-2. En el diálogo, escribe el «Motivo (opcional)» (hasta 200 caracteres, una línea), por ejemplo «Gasto personal: zapatillas», y haz clic en «Excluir».
+2. En el diálogo, escribe el «Motivo» (**obligatorio**: de 1 a 200 caracteres, en una sola línea; los espacios solos no cuentan), por ejemplo «Gasto personal: zapatillas», y haz clic en «Excluir».
 3. Para devolverla: vista «Excluidas» → «Acciones» → «Restaurar».
 
-**Resultado esperado:** «Compra excluida.»; la compra sale de la vista principal y de los totales y aparece en «Excluidas» con la marca «Excluida». Al restaurar, «Compra restaurada.». Una compra excluida no se puede editar: primero se restaura.
+Si el motivo está vacío o solo tiene espacios, el diálogo dice «Escribe el motivo de la exclusión.» y no excluye nada.
+
+**Excluir varias a la vez.** Marca las filas, pulsa «Excluir» en la barra «Acciones sobre la selección» y escribe **un solo** «Motivo»: se guarda en cada compra seleccionada. Sin motivo, la barra no excluye ninguna.
+
+**Resultado esperado:** «Compra excluida.»; la compra sale de la vista principal y de los totales y aparece en «Excluidas» con la marca «Excluida» y, en la columna «Estado», su motivo. Al restaurar, «Compra restaurada.». Una compra excluida no se puede editar: primero se restaura. Descartar una agregada no pide motivo.
 
 ### Agregar una compra que falta
 
@@ -216,7 +227,7 @@ Detalles que conviene saber:
 ### Ver el historial de una fila
 
 1. En la fila, haz clic en «Historial».
-2. El panel «Historial de la compra» muestra el «Valor original del SIRE» frente al «Valor vigente» por casillero (con «(cambió)»), las «Versiones» («Versión N · usuario · fecha» y la acción: «Original del SIRE», «Editada», «Clasificada», «Sugerencia aceptada», «Excluida», «Restaurada», «Deshecha», «Según historial»…) y los «Hallazgos». La versión que crea una regla aprendida no tiene usuario: dice «Según historial» en lugar del nombre.
+2. El panel «Historial de la compra» muestra el «Valor original del SIRE» frente al «Valor vigente» por casillero (con «(cambió)»), las «Versiones» («Versión N · usuario · fecha» y la acción: «Original del SIRE», «Editada», «Clasificada», «Sugerencia aceptada», «Excluida», «Restaurada», «Deshecha», «Según historial»…) y los «Hallazgos». La versión que crea una regla aprendida no tiene usuario: dice «Según historial» en lugar del nombre. Una versión «Excluida» muestra su motivo; si no lo tiene (exclusiones hechas antes de que fuera obligatorio), dice «Sin motivo registrado».
 3. Ciérralo con «Cerrar».
 
 ### Revisar el resumen y las diferencias con la propuesta
@@ -226,7 +237,22 @@ El panel «Resumen del periodo» es del **periodo entero** («no cambia con los 
 1. Por casillero: «Original del SIRE», «Vigente» y «Diferencia», con signo y texto: «+770.00 (aumenta)», «-177.00 (disminuye)», «0.00 (sin cambio)».
 2. «Con IGV y sin IGV»: los mismos casilleros repartidos entre «N compras con IGV» y «N compras sin IGV».
 
-Todo va en soles. Los montos que trae el SIRE ya están en soles y se suman tal cual, también los de una compra en dólares: no se vuelven a convertir. Solo las compras agregadas en dólares que siguen «Por confirmar» se convierten con su tipo de cambio, como antes, hasta que las confirmes (ver abajo). Una compra en dólares sin tipo de cambio no suma y verás «1 compra en USD no se incluye en el resumen: falta su tipo de cambio.». Las excluidas y las descartadas no suman en «Vigente».
+Todo va en soles. Los montos que trae el SIRE ya están en soles y se suman tal cual, también los de una compra en dólares: no se vuelven a convertir. Solo las compras agregadas en dólares que siguen «Por confirmar» se convierten con su tipo de cambio, como antes, hasta que las confirmes (ver abajo). Una compra en dólares sin tipo de cambio no suma y verás «1 compra en USD no se incluye en el resumen: falta su tipo de cambio.». Las excluidas y las descartadas no suman en «Vigente». Ese aviso puede dar otro número que el pie de la grilla, porque el resumen también cuenta las excluidas.
+
+### Totales al pie de la grilla
+
+Debajo de la grilla hay una fila «Totales». Suma **solo la vista marcada** («Con IGV», «Sin IGV» o «Excluidas»), con los filtros que tengas puestos y en soles. Sin filtros, «Con IGV» más «Sin IGV» es igual a «Vigente» del resumen, casillero por casillero. Las excluidas solo suman en «Excluidas».
+
+Lo que dice el pie:
+
+- **«N compras»**: cuántas compras hay en el filtro, **todas**, también las que no suman.
+- **«N por confirmar»**: cuántas de las compras «Por confirmar» ya suman en el pie, con su tipo de cambio.
+- **«N sin tipo de cambio»**: cuántas compras en dólares no suman por no tener tipo de cambio. Cuentan en «N compras», pero no en las cifras.
+- **«Calculando…»** mientras se pide. Si falla, aparece **«No se pudieron calcular los totales»** con **«Reintentar»** y sin cifras: el navegador nunca suma por su cuenta.
+
+Si editas una compra y deja de tener IGV, la fila sigue a la vista hasta que recargues la pantalla, pero el pie ya no la suma.
+
+**Resultado esperado:** en los datos de prueba (paso 14 de «Pruébalo»), «Con IGV» suma 320.19 en «Total» (4 compras) y «Sin IGV», 770.00 (1 compra): juntos, 1,090.19, igual que «Vigente».
 
 ### Compras en dólares: «Por confirmar» y «Por revisar»
 
@@ -258,7 +284,7 @@ Igual que en ventas: en «Estado del periodo», «Marcar como revisado» → «C
 
 1. Haz clic en «Exportar a Excel» (junto al periodo). Mientras tanto dice «Exportando…».
 
-**Resultado esperado:** se descarga `compras-202610.xlsx` con dos hojas: «Compras» (las vigentes) y «Excluidas». Exporta el periodo entero, no el filtro. Si falla: «No se pudo exportar el Excel.».
+**Resultado esperado:** se descarga `compras-202610.xlsx` con dos hojas: «Compras» (las vigentes) y «Excluidas». Exporta el periodo entero, no el filtro, y no añade las columnas nuevas de la grilla. En «Excluidas», una compra sin motivo dice «Sin motivo registrado». Si falla: «No se pudo exportar el Excel.».
 
 ## Qué ves en pantalla
 
@@ -270,21 +296,27 @@ Igual que en ventas: en «Estado del periodo», «Marcar como revisado» → «C
 
 *Compras en un celular: el menú pasa a la barra inferior, la grilla se desplaza hacia los lados y «Generar archivo» queda fijo abajo, sobre la barra.*
 
-En pantallas de menos de 1024 px de ancho las columnas de los extremos dejan de estar fijas, para que no tapen el resto; el orden de las columnas no cambia. En un celular (menos de 768 px), el botón «Generar archivo» se queda fijo al pie de la pantalla, a todo lo ancho.
+Qué columnas quedan fijas al desplazarte depende del ancho de la pantalla. Entre 1024 y 1440 px quedan fijas la casilla, el comprobante y el total; las demás se desplazan con la grilla. Por encima de 1440 px quedan fijas, además, el tipo y el proveedor a la izquierda, y la lupa y las acciones a la derecha. Por debajo de 1024 px no se fija ninguna, para que no tapen el resto. El orden de las columnas no cambia. En un celular (menos de 768 px), el botón «Generar archivo» se queda fijo al pie de la pantalla, a todo lo ancho.
 
-**Columnas de la grilla** (en pantallas anchas, comprobante y proveedor quedan fijos a la izquierda; total y acciones, a la derecha)
+**Columnas de la grilla.** Seleccionar, Tipo, Comprobante, Proveedor, Total, Lupa y Acciones no se pueden ocultar; las demás se marcan o desmarcan en «Columnas».
 
 | Columna | Qué muestra |
 |---|---|
 | Seleccionar | Casilla para las acciones en bloque. |
 | Tipo | Código del comprobante (`01` factura…). |
-| Comprobante | Serie-número, «⚠ Con alerta: R-…», «Agregada», «Excluida», «Actualizada» y, en una compra en dólares, «Por confirmar» o «Por revisar». |
+| Comprobante | Serie-número y sus marcas, en este orden: «Excluida», «Por confirmar» o «Por revisar» (en dólares), «⚠ Con alerta: R-…», el chip de gasto, «Actualizada» y «Agregada». Con más de dos marcas se ven dos y el resto va en «+N»; pasa el cursor sobre «+N» para leerlas. |
 | Proveedor | Razón social (o «(sin razón social)»), tipo y número de documento y las marcas «Proveedor nuevo» o «Según historial» (la clasificó una regla aprendida, [módulo 13](13-reglas-aprendidas.md)). |
-| Fecha, Moneda | Fecha de emisión; moneda y, en USD, «TC 3.300» con «en soles» (o «en dólares», si la compra está por confirmar). |
+| Fecha | Fecha de emisión. |
+| Vencimiento | Fecha de vencimiento o de pago, la que trae SUNAT o la que escribiste en «Editar datos para SUNAT»; «—» si no hay. |
+| Moneda | Moneda; en USD, «TC 3.300» con «en soles» (o «en dólares», si la compra está por confirmar). |
+| Tipo de cambio | El tipo de cambio de una compra en USD; «—» en soles o si falta. Oculta al empezar. |
+| Glosa | Texto del primer ítem del XML (solo lectura), con «y N más» si el comprobante tiene varios ítems. «—» sin XML real. Oculta al empezar. |
+| Origen | «A mano» (compra agregada), «SUNAT» (propuesta del SIRE) o «SUNAT · corregida» (sus montos cambiaron respecto de la versión 1). Oculta al empezar. Corregir la fecha o el tipo de cambio todavía no está disponible. |
 | Destino | «DG», «DGNG», «DNG», «Mixta» (base en más de un casillero) o «Sin base», y «Clasificada» / «Por clasificar». Es informativo: lo calcula la pantalla según qué bases tienen monto. |
+| Estado | «OK», «Con observación» (hallazgos, o montos por confirmar o revisar) o «Excluida». En las excluidas, debajo, el motivo o «Sin motivo registrado». |
 | Con alerta | Cada regla con su explicación. |
 | DG (Base, IGV), DGNG (Base, IGV), DNG (Base, IGV), No gravado, ISC, ICBPER, Otros | Las 10 columnas de monto, editables. Están en soles; en una compra «Por confirmar» están en dólares y el total dice «en US$». |
-| Total | Suma de las 10 columnas. No se edita. |
+| Total | Suma de las 10 columnas. No se edita ni se oculta. |
 | Lupa | Botón «Ver comprobante» que abre la lupa (módulo 09). El encabezado dice «Lupa». |
 | Acciones | Menú «Acciones» y botón «Historial». |
 
@@ -321,6 +353,10 @@ Los encabezados de la grilla separan las filas en «Con IGV (N)», «Sin IGV (N)
 | «El cliente está archivado: las compras son de solo lectura.» | Cliente archivado. | Reactívalo (módulo 05). |
 | «Hay más de 5000 compras en el filtro: filtra más para seleccionarlas.» | La selección en bloque tiene tope de 5.000. | Filtra más. |
 | «Solo se puede pegar un valor en la celda; no se pegan varias celdas a la vez.» | Pegaste un rango copiado de Excel. | Pega celda por celda. |
+| «Escribe el motivo de la exclusión.» | El motivo está vacío o solo tiene espacios (fila o lote). | Escribe el motivo. |
+| «El motivo admite hasta 200 caracteres en una sola línea.» | El motivo pasa de 200 caracteres. | Acórtalo. |
+| «El motivo tiene un carácter que no se puede guardar (un emoji incompleto, un salto de línea o una tabulación). Bórralo y vuelve a escribirlo.» | Pegaste un texto con un salto de línea, una tabulación o un emoji partido. | Bórralo y escribe el motivo otra vez. |
+| «No se pudieron calcular los totales» | No llegó el cálculo del pie. | «Reintentar», en el pie. |
 
 Otros límites: una importación admite hasta 20.000 filas; el total, la fecha, el proveedor y la moneda no se editan en la grilla (los «Datos para SUNAT» sí, con «Editar datos para SUNAT»). Las acciones se aplican con la versión de la fila que tienes en pantalla; si cambió, el sistema te avisa en vez de pisar el cambio ajeno.
 
@@ -335,13 +371,14 @@ Usa el cliente `20700000002`, su credencial SIRE guardada y el periodo `202610`.
 5. **San Juan (R-ISC).** Vista «Sin IGV», F001-1040: Base DG 770.00, IGV DG 0.00, total 770.00. «Acciones» → «Aceptar sugerencias» → «Aceptar» en R-ISC. Sin XML te pide confirmar («…Base gravada 770.00 con IGV 0: posible ISC»): «Confirmar». Con XML se aplica directo. Resultado: «Sugerencia aceptada.», Base DG 0.00, ISC 770.00 y total 770.00. En el resumen: Base DG «1,041.98 | 271.98 | -770.00 (disminuye)», ISC «0.00 | 770.00 | +770.00 (aumenta)» y el Total sigue «0.00 (sin cambio)».
 6. **Mixta (R-MIX).** Vista «Con IGV», F001-2056: Base DG 21.48, IGV DG 1.61, total 23.09. «Acciones» → «Aceptar sugerencias» → «Aceptar» en R-MIX. Sin XML aparece «Monto gravado (base con IGV)»: escribe `8.97` y haz clic en «Aceptar sugerencia» (el rango válido va de 8.92 a 8.97; fuera de él se rechaza). Con XML se aplica directo con 8.97. Resultado: Base DG 8.97, IGV DG 1.61, No gravado 12.51 y total 23.09. En el resumen, Base DG vigente 259.47 y No gravado «+12.51 (aumenta)».
 7. **USD.** Mira F001-4062: «Moneda» USD con «TC 3.300» y, bajo el tipo de cambio, «en soles». El SIRE ya trae sus montos en soles: 0.50 de base, 0.10 de IGV y 0.60 de total. La app los muestra tal cual, sin convertirlos otra vez. En el resumen suma 0.60, por eso el total del periodo es 1,090.19. No sale ninguna marca «Por confirmar» ni el aviso de USD sin tipo de cambio.
-8. **Zapatilla (R-GP o exclusión manual).** Si ves R-GP en F001-5070, «Aceptar sugerencias» → «Aceptar» → «Confirmar»: la compra pasa a «Excluidas». Si no lo ves (sin XML en las reglas), hazlo a mano: «Acciones» → «Excluir», motivo «Gasto personal: zapatillas», «Excluir». En ambos casos: «Con IGV» queda con 3 filas y el Total del resumen pasa a «1,090.19 | 913.19 | -177.00 (disminuye)». En «Excluidas» la verás con la marca «Excluida». Haz clic en su «Historial»: verás la versión «Excluida» (y el motivo, si lo escribiste). Luego «Acciones» → «Restaurar»: «Compra restaurada.» y el total vuelve a 1,090.19.
+8. **Zapatilla (R-GP o exclusión manual).** Si ves R-GP en F001-5070, «Aceptar sugerencias» → «Aceptar» → «Confirmar»: la compra pasa a «Excluidas», con el motivo «Gasto personal (R-GP): zapatilla» debajo de «Excluida». Si no lo ves (sin XML en las reglas), hazlo a mano: «Acciones» → «Excluir», motivo «Gasto personal: zapatillas», «Excluir». En ambos casos: «Con IGV» queda con 3 filas y el Total del resumen pasa a «1,090.19 | 913.19 | -177.00 (disminuye)». En «Excluidas» la verás con la marca «Excluida». Haz clic en su «Historial»: verás la versión «Excluida» (y el motivo, si lo escribiste). Luego «Acciones» → «Restaurar»: «Compra restaurada.» y el total vuelve a 1,090.19.
 9. **Clasificar en bloque y deshacer.** Marca «Seleccionar F001-3064», «Seleccionar F001-4062» y «Seleccionar F001-5070». En la barra, «Clasificar como DNG». El informe dice «3 aplicadas» y abajo «3 aplicadas · 0 rechazadas». Las tres pasan a «DNG · Clasificada» y pierden la alerta R-NEW. Ctrl+Z: «Se deshizo la operación (3 compras).» y vuelven a «Por clasificar». Ctrl+Y: «Se rehízo la operación (3 compras).».
 10. **Agregar, duplicado y descartar.** «Agregar compra»: serie `F002`, número `1234`, fecha 2026-10-20, documento `20700000096`, razón social `PRUEBA AGREGADA`, Base DG `100.00`, IGV DG `18.00`. El Total muestra 118.00. «Agregar»: «Compra agregada.» y la fila F002-1234 con «Agregada». Repite con la misma serie y número: «Ya existe en la propuesta» → «Ubicar la compra existente». Después, en F002-1234, «Acciones» → «Descartar» → «Confirmar»: «Compra descartada.».
 11. **Exportar.** «Exportar a Excel» descarga `compras-202610.xlsx` con las hojas «Compras» y «Excluidas».
 12. **Estado.** «Marcar como revisado» → «Confirmar». Si entras con un Asistente asignado al cliente, verás «El periodo está revisado: solo quien puede aprobar y generar lo modifica.», con «Agregar compra» y «Acciones» deshabilitados. Con el Dueño, «Reabrir» → «Confirmar».
 13. **Descarga complementaria.** «Descargar» otra vez: «0 nuevas, 0 distintas». Tus correcciones siguen ahí.
-14. **Importar el archivo real del SIRE.** Usa `fixtures/sire/http/compras-propuesta-202610.txt`, un TXT con el formato del portal (80 columnas separadas por `|`, 9 compras) del contribuyente de prueba, periodo `202610`. Hazlo en un periodo sin compras (por ejemplo antes del paso 1); si ya descargaste, rige el complemento y no se pisa nada.
+14. **Columnas, orden y totales.** Haz clic en «Columnas» y marca «Tipo de cambio», que viene oculta: en F001-4062 dice «3.300» y en las demás, «—». En «Ordenar por», elige «Total» y «Descendente»: en «Con IGV» queda arriba F001-5070 (177.00) y abajo F001-4062 (0.60). El pie de «Con IGV» suma 320.19 en «Total» (4 compras) y el de «Sin IGV», 770.00: juntos, 1,090.19, como «Vigente» del resumen.
+15. **Importar el archivo real del SIRE.** Usa `fixtures/sire/http/compras-propuesta-202610.txt`, un TXT con el formato del portal (80 columnas separadas por `|`, 9 compras) del contribuyente de prueba, periodo `202610`. Hazlo en un periodo sin compras (por ejemplo antes del paso 1); si ya descargaste, rige el complemento y no se pisa nada.
     - En «Compras», clic en «Importar propuesta». Elige el archivo y «Revisar archivo»: «Filas válidas: 9» y «Filas con error: 0». «Confirmar importación» → «La importación quedó en cola. Cuando termine verás las compras del periodo.». Abre «Trabajos» y espera `sire.propuesta.importar` en «Completado».
     - «Ver compras del periodo»: debe decir «9 nuevas, 0 distintas». La F001-2056 trae R-MIX («1.61 no es 18 % ni 10.5 % de 21.48») y R-NEW, y la F001-1040 (770.00 sin IGV, en «Sin IGV») trae R-ISC: las mismas alertas que la descarga.
     - **El mismo archivo en ZIP.** Comprime el TXT en un `.zip` y repite: debe dar las mismas 9 filas válidas; al confirmar y terminar, no agrega compras repetidas.
@@ -372,6 +409,12 @@ Usa el cliente `20700000002`, su credencial SIRE guardada y el periodo `202610`.
 | El archivo no se puede generar: «Falta confirmar si los montos están en soles». | Hay compras agregadas en dólares «Por confirmar». | Filtra «Montos por confirmar» y elige «Convertir a soles» o «Ya están en soles» en cada una (o en bloque). |
 | Una compra dice «Por revisar» y no sé si sus montos están bien. | Es una compra del SIRE en dólares que, con la versión anterior de la app, aceptó una sugerencia con el XML en dólares o cambió de total. | Comprueba sus montos en soles y marca «Ya están en soles», o edítalos. |
 | No me deja guardar la compra en dólares. | Los soles todavía no están calculados o falta el tipo de cambio. | Escribe el tipo de cambio y espera a ver «Se guardará en soles»; si dice «Reintentar», pulsa ese botón. |
+| No veo «Tipo de cambio», «Glosa» ni «Origen». | Vienen ocultas al empezar. | «Columnas» → marca la que quieras. |
+| Una compra que acabo de editar sigue en «Con IGV» y el pie ya no la suma. | Dejó de tener IGV. La fila no cambia de sitio hasta que recargas la pantalla. | Recarga la pantalla (F5): pasa a «Sin IGV». |
+| La glosa dice «—». | Sin XML, o con el XML simulado de prueba, no hay glosa. | Consulta el XML en la lupa ([módulo 09](09-lupa-y-xml.md)). |
+| El pie dice «N sin tipo de cambio». | Hay compras en dólares sin tipo de cambio: no suman en el pie ni en las cifras del resumen. | Hoy no se corrige desde la grilla: la corrección de fecha y tipo de cambio todavía no está disponible. |
+| El aviso del resumen da otro número que el pie. | El resumen cuenta también las excluidas; el pie, solo la vista marcada. | Es lo esperado: cambia de vista para ver cada parte. |
+| El pie dice «No se pudieron calcular los totales». | Falló el cálculo del pie. | «Reintentar»; si sigue, recarga la pantalla. |
 
 ## Comprueba lo aprendido
 
@@ -390,7 +433,7 @@ Usa el cliente `20700000002`, su credencial SIRE guardada y el periodo `202610`.
 2. Sí, el descuadre no impide guardar: queda señalado. Pero la prevalidación del módulo 10 lo marcará como error y no te dejará generar hasta corregirlo.
 3. Ctrl+Z con el foco en la grilla (o «Deshacer»): una acción en bloque se deshace en un solo paso.
 4. Busca su RUC en «Buscar por RUC, razón social o serie-número», haz clic en «Seleccionar las N del filtro» y en la barra elige «Clasificar como DG».
-5. Excluir saca una compra (del SIRE o no) del archivo y de los totales, con motivo opcional, y se puede restaurar. Descartar solo vale para compras agregadas a mano: la quita del todo y no cuenta como excluida.
+5. Excluir saca una compra (del SIRE o no) del archivo y de los totales, con motivo obligatorio, y se puede restaurar. Descartar solo vale para compras agregadas a mano: la quita del todo y no cuenta como excluida.
 6. «Acciones» → «Editar datos para SUNAT» en esa fila. En «Documento que modifica» completa fecha, tipo, serie y número del documento modificado (y el código de aduana si es una DAM o DSI) y «Guardar».
 7. No: el CAR lo asigna SUNAT al descargar la propuesta y la pantalla solo lo muestra («Sin CAR» si no lo tiene).
 

@@ -148,7 +148,7 @@ describe("CA-1 · la fila del SIRE en dólares ya viene en soles", () => {
   it("excluirla da impacto −67.50 en el previo y en el resumen", async () => {
     const c = await nuevoCliente();
     const id = await sireUsd(c);
-    await ok(post(contador, c, `/${id}/excluir`, { versionBase: 1 }));
+    await ok(post(contador, c, `/${id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" }));
     expect((await ok(previo(c))).resumen.impactoIgv.total).toBe("-67.50");
     expect((await resumen(c)).casilleros.diferencia).toMatchObject({ biDg: "-375.00", igvDg: "-67.50", total: "-442.50" });
   });
@@ -479,7 +479,7 @@ describe("R-3 · toda acción conserva la marca; editar una fila del SIRE en dó
     const porConfirmar = await agregadaAntigua(c, "2");
     const marcada = await agregadaAntigua(c, "3", { monedaMontos: "PEN" });
     await ok(post(contador, c, `/${sire}/clasificar`, { versionBase: 2, destino: "DNG" }));
-    await ok(post(contador, c, `/${sire}/excluir`, { versionBase: 3 }));
+    await ok(post(contador, c, `/${sire}/excluir`, { versionBase: 3, motivo: "gasto ajeno al giro" }));
     await ok(post(contador, c, `/${sire}/restaurar`, { versionBase: 4 }));
     await ok(post(contador, c, `/${porConfirmar}/clasificar`, { versionBase: 1, destino: "DNG" }));
     await ok(post(contador, c, `/${marcada}/clasificar`, { versionBase: 1, destino: "DNG" }));
@@ -528,7 +528,7 @@ const OTRAS: Accion[] = [
     nombre: "excluir y restaurar",
     montos: BASE,
     ejecutar: async (c, id, n) => {
-      await ok(post(contador, c, `/${id}/excluir`, { versionBase: n }));
+      await ok(post(contador, c, `/${id}/excluir`, { versionBase: n, motivo: "gasto ajeno al giro" }));
       await ok(post(contador, c, `/${id}/restaurar`, { versionBase: n + 1 }));
     },
   },
@@ -536,7 +536,7 @@ const OTRAS: Accion[] = [
     nombre: "excluir y restaurar en lote",
     montos: BASE,
     ejecutar: async (c, id, n) => {
-      await enLote(c, "excluir", item(id, n));
+      await enLote(c, "excluir", { ...item(id, n), motivo: "gasto ajeno al giro" });
       await enLote(c, "restaurar", item(id, n + 1));
     },
   },

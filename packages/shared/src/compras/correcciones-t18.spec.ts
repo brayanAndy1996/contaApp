@@ -76,13 +76,13 @@ describe("H-014-3 · el motivo de exclusión no admite caracteres de control (in
     }
   });
 
-  it("caso feliz: un motivo con tildes y comillas, o ausente, se acepta; el máximo sigue siendo 200", () => {
+  it("caso feliz: un motivo con tildes y comillas se acepta, ausente ya no (058a R-4); el máximo sigue siendo 200", () => {
     for (const motivo of ["No es del giro: «gasto personal» — nº 3", "a".repeat(200)]) {
       expect(excluirCompraSchema.safeParse({ versionBase: 1, motivo }).data?.motivo).toBe(motivo);
       expect(masivaExcluirSchema.safeParse({ items: ITEMS, motivo }).data?.motivo).toBe(motivo);
     }
-    expect(excluirCompraSchema.safeParse({ versionBase: 1 }).success).toBe(true);
-    expect(masivaExcluirSchema.safeParse({ items: ITEMS }).success).toBe(true);
+    expect(excluirCompraSchema.safeParse({ versionBase: 1 }).success).toBe(false);
+    expect(masivaExcluirSchema.safeParse({ items: ITEMS }).success).toBe(false);
     expect(excluirCompraSchema.safeParse({ versionBase: 1, motivo: "a".repeat(201) }).success).toBe(false);
   });
 });

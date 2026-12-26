@@ -68,6 +68,7 @@ import {
   type ContextoCompras,
   type EstadoPeriodoCompras,
   type FiltrosCompras,
+  type OrdenListado,
   type PermisosCompras,
 } from "../../../../../lib/compras";
 import { PERMISO_ENVIAR_SIRE } from "../../../../../lib/envios";
@@ -77,7 +78,13 @@ import {
   PERMISO_REGLAS_GESTIONAR,
   listarReglas,
 } from "../../../../../lib/reglas";
+import {
+  OCULTAS_INICIALES,
+  guardarColumnasOcultas,
+  leerColumnasOcultas,
+} from "../../../../../lib/columnas-compras";
 import { useFilasCompras } from "../../../../../lib/filas-compras";
+import { useTotalesCompras } from "../../../../../lib/totales-compras";
 import { MENSAJES_LUPA } from "../../../../../lib/lupa-compras";
 import { useSecuencia } from "../../../../../lib/secuencia";
 
@@ -91,6 +98,9 @@ import { useSecuencia } from "../../../../../lib/secuencia";
 
 /** Cuánto dura el resalte de las filas afectadas por deshacer, «Ver filas» o ubicar una compra. */
 const DURACION_RESALTE_MS = 6000;
+
+/** Orden de siempre: el listado se pide sin parámetros de orden. */
+const ORDEN_INICIAL: OrdenListado = { orden: "fecha", sentido: "asc" };
 
 const SIN_PERMISOS: PermisosCompras = {
   ver: false,
@@ -133,6 +143,16 @@ function Compras() {
   }));
   const sResumen = useSecuencia();
   const sPropuestas = useSecuencia();
+
+  // Spec 058a (R-3): el orden lo aplica el servidor; las columnas ocultas se recuerdan por navegador y se leen en un
+  // efecto (en el servidor no hay `localStorage`).
+  const [orden, setOrden] = useState<OrdenListado>(ORDEN_INICIAL);
+  const [ocultas, setOcultas] = useState<readonly string[]>(OCULTAS_INICIALES);
+  useEffect(() => setOcultas(leerColumnasOcultas()), []);
+  const cambiarColumnas = useCallback((siguientes: string[]) => {
+    setOcultas(siguientes);
+    guardarColumnasOcultas(siguientes);
+  }, []);
 
   const verCompras = permisos?.ver === true;
   const archivado = cliente?.archivado === true;
@@ -268,8 +288,24 @@ function Compras() {
     periodo,
     activo: verCompras && periodoValido,
     filtros,
+    orden: orden.orden === ORDEN_INICIAL.orden && orden.sentido === ORDEN_INICIAL.sentido ? undefined : orden,
     alFallar: falla,
   });
+
+  // Spec 058a (R-2): totales al pie de todo lo filtrado. Se piden solos al cambiar los filtros; tras una acción que
+  // cambie montos o filas, junto con el resumen.
+  const {
+    totales,
+    estado: estadoTotales,
+    recargar: recargarTotales,
+  } = useTotalesCompras({ clienteId, periodo, activo: verCompras && periodoValido, filtros });
+  const recargarResumen = useCallback(async () => {
+    await Promise.all([cargarResumen(), recargarTotales()]);
+  }, [cargarResumen, recargarTotales]);
+  const recargarLista = useCallback(() => {
+    reintentar();
+    void recargarTotales();
+  }, [reintentar, recargarTotales]);
 
   // Aviso de lo que pasó con una acción de la pantalla (único anunciador: `role` alert/status, D-16, 018 P-2).
   const [aviso, setAviso] = useState<{ texto: string; tipo: "ok" | "error" | "info" } | null>(null);
@@ -314,21 +350,23 @@ function Compras() {
       const r = await editarCompra(clienteId, periodo, id, { versionBase, cambios });
       if (r.ok) {
         aplicarFila(r.datos.fila);
-        void cargarResumen().catch(() => setErrorGeneral(MENSAJES.errorGeneral));
+        void recargarResumen().catch(() => setErrorGeneral(MENSAJES.errorGeneral));
         alAvisar(M.filaGuardada, "ok");
         registrar();
         return "cerrar";
       }
       if (r.status === 401) return "mantener";
       alAvisar(r.codigo === "version_obsoleta" ? M.versionObsoleta : r.mensaje, "error");
-      if (r.codigo === "version_obsoleta") {
-        // La fila cambió en otro lado: se recarga y se descarta el borrador para que el usuario revise y repita.
+      if (r.codigo === "version_obsoleta" || r.status === 404) {
+        // La fila cambió o se quitó en otro lado: se recargan fila, resumen y pie (T14b) y se descarta el borrador
+        // para que el usuario revise y repita.
+        void recargarResumen().catch(() => setErrorGeneral(MENSAJES.errorGeneral));
         await recargarFila(id);
         return "cerrar";
       }
       return "mantener";
     },
-    [clienteId, periodo, aplicarFila, cargarResumen, recargarFila, alAvisar, registrar],
+    [clienteId, periodo, aplicarFila, recargarResumen, recargarFila, alAvisar, registrar],
   );
 
   /** Vista previa del total y del cuadre mientras se teclea (D-6, DU-10): no escribe nada. */
@@ -361,7 +399,7 @@ function Compras() {
     setMarca(
       r.en === null ? null : { estado: r.estado, en: r.en, autor: r.autor },
     );
-    void cargarResumen().catch(() => setErrorGeneral(MENSAJES.errorGeneral));
+    void recargarResumen().catch(() => setErrorGeneral(MENSAJES.errorGeneral));
   }
 
   const permisosVigentes = permisos ?? SIN_PERMISOS;
@@ -379,7 +417,7 @@ function Compras() {
       soloLectura,
       recargarFila,
       recargarFilas,
-      recargarResumen: cargarResumen,
+      recargarResumen,
       reglas: reglas === null ? undefined : { lista: reglas, recargar: recargarReglas },
     }),
     [
@@ -388,7 +426,7 @@ function Compras() {
       permisosVigentes,
       estado,
       soloLectura,
-      cargarResumen,
+      recargarResumen,
       recargarFila,
       recargarFilas,
       reglas,
@@ -404,28 +442,43 @@ function Compras() {
       filas.filter((f) => (filtros.vista === "excluidas" ? f.excluida : !f.excluida)),
     [filas, filtros.vista],
   );
+  // Al reordenar (spec 058a) una seleccionada puede no haber llegado todavía: sigue contando, y así la barra masiva
+  // espera en vez de actuar sobre una parte.
   const seleccionVista = useMemo(() => {
     const visibles = new Set(filasVista.map((f) => f.id));
+    const cargadas = new Set(filas.map((f) => f.id));
     const propias = new Set<string>();
-    for (const id of seleccion) if (visibles.has(id)) propias.add(id);
+    for (const id of seleccion) {
+      if (visibles.has(id) || (carga !== "completa" && !cargadas.has(id))) propias.add(id);
+    }
     return propias;
-  }, [filasVista, seleccion]);
+  }, [filas, filasVista, seleccion, carga]);
 
   // El control de deshacer/rehacer se muestra en su propio bloque, con sus avisos: no se repite en el aviso general.
   const deshacer = useDeshacerCompras({ contexto, filas: filasVista, alResaltar: resaltar });
   registrarRef.current = deshacer.registrarOperacion;
 
+  /** Recarga una fila que pudo tocar otra persona; si cambió o ya no existe, también el resumen y el pie (T14b). */
+  const revisarFila = useCallback(
+    async (id: string) => {
+      if (await recargarFila(id)) {
+        void recargarResumen().catch(() => setErrorGeneral(MENSAJES.errorGeneral));
+      }
+    },
+    [recargarFila, recargarResumen],
+  );
+
   /** Ubica una compra que ya existe (duplicado): la pide al servidor y la deja resaltada en la vista que le toca. */
   const ubicar = useCallback(
     async (id: string) => {
       try {
-        await recargarFila(id);
+        await revisarFila(id);
       } catch {
         // Si no se pudo pedir, igual se intenta ubicar entre las cargadas.
       }
       setPorUbicar(id);
     },
-    [recargarFila],
+    [revisarFila],
   );
 
   useEffect(() => {
@@ -566,7 +619,7 @@ function Compras() {
             autor={marca !== null && marca.estado === estado ? marca.autor : null}
             alCambiar={alCambiarEstado}
             alRecargar={() =>
-              void cargarResumen().catch(() =>
+              void recargarResumen().catch(() =>
                 setErrorGeneral(MENSAJES.errorGeneral),
               )
             }
@@ -592,14 +645,14 @@ function Compras() {
             puedeGenerar={permisos.aprobarGenerar && !archivado}
             puedeEnviar={permisos.enviar === true && !archivado}
             alEnvioCambiado={() =>
-              void cargarResumen().catch(() =>
+              void recargarResumen().catch(() =>
                 setErrorGeneral(MENSAJES.errorGeneral),
               )
             }
             recarga={resumen}
             alUbicarFila={(id) => void ubicar(id)}
             alGenerado={() =>
-              void cargarResumen().catch(() =>
+              void recargarResumen().catch(() =>
                 setErrorGeneral(MENSAJES.errorGeneral),
               )
             }
@@ -616,7 +669,7 @@ function Compras() {
           cargadas={propuestas !== null}
           alCompletar={() => {
             void cargarTodo();
-            reintentar();
+            recargarLista();
           }}
         />
 
@@ -663,7 +716,7 @@ function Compras() {
                     >
                       {errorCarga ?? M.errorCarga}
                     </p>
-                    <Button variant="secundario" size="sm" onClick={reintentar} className="min-h-11 lg:min-h-8">
+                    <Button variant="secundario" size="sm" onClick={recargarLista} className="min-h-11 lg:min-h-8">
                       {M.reintentar}
                     </Button>
                   </>
@@ -730,10 +783,15 @@ function Compras() {
                   alAbrirHistorial={setHistorialId}
                   alAbrirLupa={(id, orden) => setLupa({ id, orden })}
                   edicionPedida={editarPedida}
-                  alAtenderEdicion={(abierta) => {
+                  alAtenderEdicion={(abierta, motivo) => {
                     setEditarPedida(null);
-                    if (!abierta) alAvisar(MENSAJES_LUPA.editarNoDisponible, "error");
+                    if (!abierta) alAvisar(motivo ?? MENSAJES_LUPA.editarNoDisponible, "error");
                   }}
+                  columnasOcultas={ocultas}
+                  alCambiarColumnas={cambiarColumnas}
+                  orden={orden}
+                  alOrdenar={setOrden}
+                  totales={{ totales, estado: estadoTotales, alReintentar: () => void recargarTotales() }}
                 />
               </div>
             </section>
@@ -773,6 +831,7 @@ function Compras() {
                 alCambiar={(id) => setLupa({ ...lupa, id })}
                 alCerrar={() => setLupa(null)}
                 alAvisarDe={avisarDeFila}
+                alRevisarFila={revisarFila}
                 alEditar={(id) => {
                   setLupa(null);
                   setEditarPedida(id);

@@ -61,7 +61,7 @@ const compra = async (b: Banco, glosa: string, o: { excluir?: boolean } & Omit<O
   const { excluir = true, ...resto } = o;
   const x = await compraConXml(v, b.est, b.contador, { ...resto, cambios: [[GLOSA_XML[resto.xml ?? "5070"], glosa]] });
   if (excluir) {
-    const r = await v.llamar(b.contador, "POST", `${base(x.c.id)}/${x.id}/excluir`, { versionBase: 1 });
+    const r = await v.llamar(b.contador, "POST", `${base(x.c.id)}/${x.id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" });
     expect(r.status, r.text).toBe(200);
   }
   return x;

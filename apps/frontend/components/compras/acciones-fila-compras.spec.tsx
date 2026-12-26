@@ -60,7 +60,7 @@ describe("AccionesFilaCompras · clasificar (CA-6)", () => {
     expect(alAvisar).toHaveBeenCalledWith(M.compraClasificada, "ok");
   });
 
-  it("409 version_obsoleta: recarga la fila, no el resumen, y muestra el mensaje", async () => {
+  it("409 version_obsoleta: recarga la fila y el resumen, y muestra el mensaje", async () => {
     instalarFetchCompras({
       extra: {
         [ruta(C_3064_BOLSAS.id, "clasificar")]: {
@@ -78,7 +78,7 @@ describe("AccionesFilaCompras · clasificar (CA-6)", () => {
 
     expect((await screen.findByRole("alert")).textContent).toBe(M.versionObsoleta);
     expect(contexto.recargarFila).toHaveBeenCalledWith(C_3064_BOLSAS.id);
-    expect(contexto.recargarResumen).not.toHaveBeenCalled();
+    expect(contexto.recargarResumen).toHaveBeenCalledTimes(1);
   });
 });
 

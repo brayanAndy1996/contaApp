@@ -59,6 +59,19 @@ describe("aceptar R-GP con XML (defecto previo de 014/016)", () => {
     expect(vs[1]).toMatchObject({ accion: "sugerencia", excluida: true, biDg: antes.biDg, igvDg: antes.igvDg, total: antes.total });
   });
 
+  it("058 (caso real zapatilla): la exclusión queda con el motivo «Gasto personal (R-GP): <palabra>», en la fila, la versión y «Excluidas»", async () => {
+    const { c, id } = await zapatilla(true);
+    const palabra = ((await v.hallazgosDe(id, 1)).find((h) => h.regla === "R-GP")!.sugerencia as { palabra: string }).palabra;
+    expect(palabra).toMatch(/^zapatilla/);
+    const motivo = `Gasto personal (R-GP): ${palabra}`;
+    const r = await aceptarGp(c, id);
+    expect(r.status, r.text).toBe(200);
+    expect(r.body.fila.motivo).toBe(motivo);
+    expect((await v.versiones(id))[1]!.motivo).toBe(motivo);
+    const excluidas = await v.llamar(contador, "GET", `${base(c.id)}?vista=excluidas`);
+    expect(excluidas.body.filas.map((f: { motivo: string }) => f.motivo)).toEqual([motivo]);
+  });
+
   it("sin XML no hay R-GP que aceptar: 409 revisar_de_nuevo y no escribe", async () => {
     const { c, id } = await zapatilla(false);
     const antes = await v.foto(c.id);

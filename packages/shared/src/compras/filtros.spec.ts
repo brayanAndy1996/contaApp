@@ -109,11 +109,12 @@ describe("listarComprasSchema", () => {
 
   it("todos los filtros juntos", () => {
     const d = datos({ cursor: "abc", limite: "100", vista: "con_igv", alertas: "true", proveedorNuevo: "false", q: "F001" });
-    expect(d).toEqual({ cursor: "abc", limite: 100, vista: "con_igv", alertas: true, proveedorNuevo: false, q: "F001" });
+    expect(d).toEqual({ cursor: "abc", limite: 100, vista: "con_igv", alertas: true, proveedorNuevo: false, q: "F001", orden: "fecha", sentido: "asc" });
   });
 
   it("descarta claves desconocidas (tenantId, clienteId, periodo)", () => {
     const d = datos({ limite: "10", tenantId: "x", clienteId: "y", periodo: "202610" });
-    expect(Object.keys(d)).toEqual(["limite"]);
+    // 058a (R-3): orden y sentido llegan siempre, con su valor por defecto.
+    expect(Object.keys(d).sort()).toEqual(["limite", "orden", "sentido"]);
   });
 });

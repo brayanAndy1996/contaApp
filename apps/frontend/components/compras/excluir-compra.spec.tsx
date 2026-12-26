@@ -6,6 +6,7 @@ import {
   BASE,
   C_5070_ZAPATILLAS,
   MENSAJES_COMPRAS as M,
+  TEXTOS_058,
   accionDe,
   filaDe,
   instalarFetchCompras,
@@ -13,7 +14,8 @@ import {
 import { contextoDe } from "../../pruebas/contexto-compras";
 import { ExcluirCompra } from "./excluir-compra";
 
-// Spec 015 · T7 (CA-9, D-10): excluir con motivo opcional (hasta 200, una línea) y aviso si la compra es agregada.
+// Spec 015 · T7 (CA-9, D-10): excluir una compra y aviso si es agregada. Spec 058a (R-4): el motivo es obligatorio
+// (1 a 200 caracteres, no solo espacios).
 
 const ruta = (id: string) => `POST ${BASE}/${id}/excluir`;
 
@@ -47,7 +49,28 @@ describe("ExcluirCompra", () => {
     expect(alAvisar).toHaveBeenCalledWith(M.compraExcluida, "ok");
   });
 
-  it("sin motivo no envía la clave; con más de 200 caracteres no envía nada y lo explica", async () => {
+  it.each([
+    ["vacío", ""],
+    ["solo espacios", "   "],
+  ])("058 CA-4 · motivo %s: no envía nada, lo pide y marca el campo", async (_caso, texto) => {
+    const f = instalarFetchCompras();
+    const alTerminar = vi.fn();
+    const usuario = userEvent.setup();
+    render(
+      <ExcluirCompra contexto={contextoDe()} fila={C_5070_ZAPATILLAS} alTerminar={alTerminar} alCancelar={vi.fn()} />,
+    );
+
+    const campo = screen.getByLabelText(TEXTOS_058.motivo);
+    if (texto !== "") await usuario.type(campo, texto);
+    await usuario.click(screen.getByRole("button", { name: M.excluir }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(TEXTOS_058.motivoObligatorio);
+    expect(campo.getAttribute("aria-invalid")).toBe("true");
+    expect(f.de(ruta(C_5070_ZAPATILLAS.id))).toHaveLength(0);
+    expect(alTerminar).not.toHaveBeenCalled();
+  });
+
+  it("058 CA-4 · 201 caracteres no se envían; 200 sí, recortando los espacios de los bordes", async () => {
     const f = instalarFetchCompras({
       extra: {
         [ruta(C_5070_ZAPATILLAS.id)]: { status: 200, cuerpo: accionDe({ ...C_5070_ZAPATILLAS, excluida: true }) },
@@ -65,9 +88,10 @@ describe("ExcluirCompra", () => {
     expect(f.de(ruta(C_5070_ZAPATILLAS.id))).toHaveLength(0);
 
     await usuario.clear(screen.getByLabelText(M.motivoExclusion));
+    await usuario.paste(`  ${"x".repeat(200)}  `);
     await usuario.click(screen.getByRole("button", { name: M.excluir }));
     await vi.waitFor(() => expect(f.de(ruta(C_5070_ZAPATILLAS.id))).toHaveLength(1));
-    expect(f.de(ruta(C_5070_ZAPATILLAS.id))[0]!.body).toEqual({ versionBase: 1 });
+    expect(f.de(ruta(C_5070_ZAPATILLAS.id))[0]!.body).toEqual({ versionBase: 1, motivo: "x".repeat(200) });
   });
 
   it("error del servidor (409 periodo_generado): muestra su mensaje y no cierra", async () => {
@@ -79,6 +103,7 @@ describe("ExcluirCompra", () => {
     render(
       <ExcluirCompra contexto={contextoDe()} fila={C_5070_ZAPATILLAS} alTerminar={alTerminar} alCancelar={vi.fn()} />,
     );
+    await usuario.type(screen.getByLabelText(M.motivoExclusion), "Gasto personal");
     await usuario.click(screen.getByRole("button", { name: M.excluir }));
     expect((await screen.findByRole("alert")).textContent).toBe(M.errores.periodo_generado);
     expect(alTerminar).not.toHaveBeenCalled();

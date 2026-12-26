@@ -2,6 +2,7 @@ import {
   LIMITE_MAX_LISTADO,
   accionCompraRespuestaSchema,
   calcularRespuestaSchema,
+  conAlgoVisible,
   deshacerRespuestaSchema,
   detalleCompraSchema,
   diferenciaComprasSchema,
@@ -13,8 +14,11 @@ import {
   estadoPeriodoRespuestaSchema,
   informeMasivaSchema,
   listadoComprasSchema,
+  motivoExclusionSchema,
   propuestaComprasSchema,
   resumenComprasSchema,
+  textoDeUnaLinea,
+  totalesComprasSchema,
   vistaSolesRespuestaSchema,
   type AccionCompraRespuesta,
   type AceptarSugerencia,
@@ -31,6 +35,7 @@ import {
   type DecisionMonedaMontos,
   type DiferenciaComprasDto,
   type EditarCompra,
+  type EstadoCompra,
   type EstadoMontosCompra,
   type EstadoPeriodoCompras,
   type EstadoPeriodoRespuesta,
@@ -42,6 +47,10 @@ import {
   type InformeDescarga,
   type InformeMasiva,
   type ListadoCompras,
+  type OrdenCompras,
+  type OrigenCompra,
+  type SentidoOrden,
+  type TotalesCompras,
   type MasivaAceptar,
   type MasivaClasificar,
   type MasivaExcluir,
@@ -222,12 +231,31 @@ export const MENSAJES_COMPRAS = {
     fecha: "Fecha",
     moneda: "Moneda",
     tipoCambio: "Tipo de cambio",
+    vencimiento: "Vencimiento",
+    glosa: "Glosa",
+    origen: "Origen",
+    estado: "Estado",
     destino: "Destino",
     acciones: "Acciones",
     seleccionar: "Seleccionar",
     lupa: "Ver comprobante",
   },
   lupaDeshabilitada: "Disponible con el detalle del comprobante (016)",
+  // Spec 058a (R-1 y R-3): celdas de las columnas nuevas, orden y edición sin columnas de montos.
+  sinDato: "—",
+  glosaMas: (n: number) => `y ${n} más`,
+  estadosCompra: {
+    ok: "OK",
+    con_observacion: "Con observación",
+    excluida: "Excluida",
+  } satisfies Record<EstadoCompra, string>,
+  origenesCompra: {
+    a_mano: "A mano",
+    sunat: "SUNAT",
+    sunat_corregida: "SUNAT · corregida",
+  } satisfies Record<OrigenCompra, string>,
+  ordenarPorColumna: (columna: string) => `Ordenar por ${columna}`,
+  editarSinMontos: "Muestra una columna de montos para editar",
   seleccionarFila: (comprobante: string) => `Seleccionar ${comprobante}`,
   seleccionarTodasVisibles: "Seleccionar las compras visibles",
   grupoConIgv: "Con IGV",
@@ -266,6 +294,8 @@ export const MENSAJES_COMPRAS = {
   seleccionarDemasiadas: (tope: number) =>
     `Hay más de ${tope} compras en el filtro: filtra más para seleccionarlas.`,
   limpiarSeleccion: "Quitar selección",
+  seleccionSinCargar:
+    "Aún faltan cargar compras seleccionadas: espera a que termine la carga.",
 
   // Edición por fila (D-6, D-16).
   editar: "Editar",
@@ -303,8 +333,12 @@ export const MENSAJES_COMPRAS = {
   cancelar: "Cancelar",
   guardar: "Guardar",
   cerrar: "Cerrar",
-  motivoExclusion: "Motivo (opcional)",
+  motivoExclusion: "Motivo",
+  motivoObligatorio: "Escribe el motivo de la exclusión.",
+  sinMotivo: "Sin motivo registrado",
   motivoMaximo: "El motivo admite hasta 200 caracteres en una sola línea.",
+  motivoCaracter:
+    "El motivo tiene un carácter que no se puede guardar (un emoji incompleto, un salto de línea o una tabulación). Bórralo y vuelve a escribirlo.",
   confirmarExcluirAgregada:
     "Esta compra se agregó a mano: excluirla equivale a descartarla. ¿Continuar?",
   confirmarDescartar: (comprobante: string) =>
@@ -523,6 +557,22 @@ export function mensajeDeErrorCompras(status: number, datos: unknown): string {
   return MENSAJES.errorGeneral;
 }
 
+/** Spec 058a (R-4): qué decirle al usuario de un motivo que el esquema no admite; `null` si es válido. */
+export function errorDeMotivo(motivo: string): string | null {
+  if (motivoExclusionSchema.safeParse(motivo).success) return null;
+  if (!conAlgoVisible(motivo)) return MENSAJES_COMPRAS.motivoObligatorio;
+  if (!textoDeUnaLinea(motivo)) return MENSAJES_COMPRAS.motivoCaracter;
+  return MENSAJES_COMPRAS.motivoMaximo;
+}
+
+/**
+ * Spec 058a (CA-5): el motivo de una exclusión tal como se muestra, o `null` si no lo tiene. Hasta la 058 la API
+ * admitía `""`, así que un motivo en blanco cuenta como sin motivo.
+ */
+export function motivoRegistrado(motivo: string | null): string | null {
+  return motivo?.trim() ? motivo : null;
+}
+
 /** Texto legible de un rechazo de una masiva; un código desconocido da el genérico. */
 export function mensajeDeRechazoMasivo(codigo: string): string {
   const textos: Readonly<Record<string, string>> = MENSAJES_COMPRAS.rechazoMasiva;
@@ -562,7 +612,7 @@ export interface ContextoCompras {
   permisos: PermisosCompras;
   estado: EstadoPeriodoCompras;
   soloLectura: string | null;
-  recargarFila: (id: string) => Promise<void>;
+  recargarFila: (id: string) => Promise<unknown>;
   recargarFilas: (ids: string[]) => Promise<void>;
   recargarResumen: () => Promise<void>;
   /**
@@ -596,6 +646,12 @@ export const FILTROS_INICIALES: FiltrosCompras = {
   segunHistorial: false,
   q: "",
 };
+
+/** Spec 058a (R-3): orden del listado; lo aplica el servidor. */
+export interface OrdenListado {
+  orden: OrdenCompras;
+  sentido: SentidoOrden;
+}
 
 /** Bloque de la carga por cursor (D-4) y tope de filas que admite una selección o una masiva. */
 export const TAMANO_BLOQUE = 1000;
@@ -727,14 +783,8 @@ export const rutaCompras = base;
 export const rutaDe = (clienteId: string, periodo: string, compraId: string): string =>
   `${base(clienteId, periodo)}/${encodeURIComponent(compraId)}`;
 
-/** Query del listado: solo manda lo que tiene valor; los textos viajan codificados por `URLSearchParams`. */
-export function consultaDeListado(
-  filtros: FiltrosCompras,
-  cursor?: string,
-  limite: number = TAMANO_BLOQUE,
-): string {
-  const q = new URLSearchParams();
-  q.set("limite", String(limite));
+/** Los filtros en la query: solo lo que tiene valor; los textos viajan codificados por `URLSearchParams`. */
+function ponerFiltros(q: URLSearchParams, filtros: FiltrosCompras): void {
   q.set("vista", filtros.vista);
   if (filtros.alertas) q.set("alertas", "true");
   if (filtros.proveedorNuevo) q.set("proveedorNuevo", "true");
@@ -743,6 +793,22 @@ export function consultaDeListado(
   if (filtros.montos !== undefined) q.set("montos", filtros.montos);
   const busqueda = filtros.q.trim();
   if (busqueda !== "") q.set("q", busqueda);
+}
+
+/** Query del listado. Sin `orden`, el servidor usa el de siempre (fecha ascendente). */
+export function consultaDeListado(
+  filtros: FiltrosCompras,
+  cursor?: string,
+  limite: number = TAMANO_BLOQUE,
+  orden?: OrdenListado,
+): string {
+  const q = new URLSearchParams();
+  q.set("limite", String(limite));
+  ponerFiltros(q, filtros);
+  if (orden !== undefined) {
+    q.set("orden", orden.orden);
+    q.set("sentido", orden.sentido);
+  }
   if (cursor !== undefined) q.set("cursor", cursor);
   return q.toString();
 }
@@ -757,11 +823,23 @@ export const listarCompras = (
   filtros: FiltrosCompras,
   cursor?: string,
   limite: number = TAMANO_BLOQUE,
+  orden?: OrdenListado,
 ): Promise<ResultadoCompras<ListadoCompras>> =>
   pedir(
-    `${base(clienteId, periodo)}?${consultaDeListado(filtros, cursor, limite)}`,
+    `${base(clienteId, periodo)}?${consultaDeListado(filtros, cursor, limite, orden)}`,
     listadoComprasSchema,
   );
+
+/** Spec 058a (R-2): totales de todo lo filtrado, sumados por el servidor. No dependen del orden ni de la página. */
+export function obtenerTotalesCompras(
+  clienteId: string,
+  periodo: string,
+  filtros: FiltrosCompras,
+): Promise<ResultadoCompras<TotalesCompras>> {
+  const q = new URLSearchParams();
+  ponerFiltros(q, filtros);
+  return pedir(`${base(clienteId, periodo)}/totales?${q.toString()}`, totalesComprasSchema);
+}
 
 export interface OpcionesCarga {
   /** Al abortarla no se piden más bloques y lo que llegue después se descarta. */
@@ -772,6 +850,8 @@ export interface OpcionesCarga {
     info: { primero: boolean; ultimo: boolean },
   ) => void;
   tamanoBloque?: number;
+  /** Spec 058a: sin él, el de siempre (fecha ascendente). */
+  orden?: OrdenListado;
 }
 
 export type ResultadoCarga =
@@ -798,7 +878,7 @@ export async function cargarPeriodo(
   let bloques = 0;
   for (;;) {
     if (o.senal.aborted) return { estado: "cancelada" };
-    const r = await listarCompras(clienteId, periodo, filtros, cursor, tamano);
+    const r = await listarCompras(clienteId, periodo, filtros, cursor, tamano, o.orden);
     if (o.senal.aborted) return { estado: "cancelada" };
     if (!r.ok) return { estado: "error", error: r };
     bloques += 1;

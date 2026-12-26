@@ -309,7 +309,7 @@ describe("CA-4 · clasificar 12 filas es una sola operación y el resumen lo ref
 
   it("una fila excluida se rechaza con fila_excluida y una con versionBase vieja con version_obsoleta; el resto se aplica", async () => {
     const { c, ids } = await doceGravadas();
-    expect((await accion(contador, c, `/${ids[0]}/excluir`, { versionBase: 1 })).status).toBe(200);
+    expect((await accion(contador, c, `/${ids[0]}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" })).status).toBe(200);
     expect((await accion(contador, c, `/${ids[1]}/editar`, { versionBase: 1, cambios: { biDg: "101.00" } })).status).toBe(200);
     const mezcla = [
       { compraId: ids[0], versionBase: 2 }, // excluida
@@ -348,8 +348,8 @@ describe("excluir y restaurar en masa (D-6, D-15)", () => {
 
   it("excluir una ya excluida es fila_excluida en su fila; el motivo de más de 200 caracteres es 400", async () => {
     const { c, ids } = await doceGravadas();
-    expect((await accion(contador, c, `/${ids[0]}/excluir`, { versionBase: 1 })).status).toBe(200);
-    const inf = informe(await masiva(contador, c, "excluir", { items: [{ compraId: ids[0], versionBase: 2 }, { compraId: ids[1], versionBase: 1 }] }));
+    expect((await accion(contador, c, `/${ids[0]}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" })).status).toBe(200);
+    const inf = informe(await masiva(contador, c, "excluir", { items: [{ compraId: ids[0], versionBase: 2 }, { compraId: ids[1], versionBase: 1 }], motivo: "gasto ajeno al giro" }));
     expect(inf.aplicadas).toBe(1);
     expect(inf.rechazadas).toEqual([{ compraId: ids[0], codigo: "fila_excluida" }]);
     const largo = await masiva(contador, c, "excluir", { items: items([ids[2]!]), motivo: "x".repeat(201) });

@@ -44,7 +44,7 @@ const HECHO = { status: 200, cuerpo: { operacionId: uuidDe(9, 1), aplicadas: 1, 
 beforeEach(() => {
   reiniciarSesion();
   // jsdom no mide el diseño: se da un ancho que deja en el DOM todas las columnas de la grilla.
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(3200);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(6000);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(480);
 });
 afterEach(() => {

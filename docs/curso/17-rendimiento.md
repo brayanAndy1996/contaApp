@@ -2,7 +2,7 @@
 
 > Módulo anterior: [16-reglas-aprendidas.md](16-reglas-aprendidas.md) · Siguiente: [18-diseno-visual.md](18-diseno-visual.md) · Índice: [00-indice.md](00-indice.md)
 >
-> Cubre la spec **022** (rendimiento de R1 antes de buzones) y la corrección posterior de la migración 0053. Conviene haber leído [02](02-postgresql.md), [04](04-redis.md), [05](05-bullmq-y-la-cola.md) y [12](12-compras.md).
+> Cubre la spec **022** (rendimiento de R1 antes de buzones), la corrección posterior de la migración 0053 y, desde la 058a, el pie de totales y el orden por columna de la grilla de compras (RP-7). Conviene haber leído [02](02-postgresql.md), [04](04-redis.md), [05](05-bullmq-y-la-cola.md) y [12](12-compras.md).
 
 ## Lo que aprenderás
 
@@ -224,6 +224,12 @@ Solo se corta lo que viaja a la pantalla; `generar` usa la lista completa, así 
 Resultado medido en E-06 sin carga (T13): mediana 1.365 ms; ESTADO resume 1,83 → 1,37 s. La meta inicial era ≤ 1,0 s; bajar más exigía cambiar el esquema, y el usuario aceptó ~1,5 s (P-3 revisada). El tope de E-06 **bajó** de 10 s a 3 s.
 
 **RP-6 · Archivo de 20.000 filas.** El perfil mostró que el costo era aritmética `decimal.js`: solo `esMontosReal`, que comprobaba la clase real de los montos con una suma por fila, pesaba ~0,6 s. Se bajó de ~3,1 s a ~2,4 s sin tocar el límite de 5 s (P-4 revisada).
+
+**RP-7 · Totales y orden por columna (058a).** La grilla de compras tiene dos lecturas nuevas que no pueden depender de lo que el navegador ya cargó:
+
+- **El pie.** `GET …/compras/totales` (`totales.controller.ts`, registrado antes que la ruta `:compraId`) suma todo lo filtrado, no solo el primer bloque. Usa el mismo `WHERE` que el listado (`idsDelFiltro`), lee los lotes y aplica la misma fórmula que el resumen (`aCompraResumen` y `resumirCompras`). Así el pie no cambia con el orden ni con la página, y el navegador no suma nada.
+- **El orden.** No se añadió ningún índice: cada página ya calcula el periodo entero por `compra_lectura_idx`, y los 5.000 registros se ordenan en memoria. Para que dos páginas no repitan ni salten filas, la clave de orden va seguida de fecha, serie, número e id, y el cursor lleva `{ o, d, k }`. Si el cursor no coincide con la petición o `k` no es del tipo de la columna, la respuesta es 400.
+- **El criterio.** CA-13 fija el listón: con 5.000 filas, la carga tarda menos de 2 s, los totales menos de 1 s y ordenar menos de 500 ms.
 
 ## 7. Medir bien: BD nueva o `ANALYZE`
 

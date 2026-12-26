@@ -8,6 +8,7 @@ import {
   C_1040_ISC,
   C_2056_MIXTA,
   MENSAJES_COMPRAS as M,
+  TEXTOS_058,
   TEXTO_HOSTIL,
   detalleDe,
   filaDe,
@@ -140,6 +141,43 @@ describe("HistorialCompra", () => {
     render(<HistorialCompra contexto={contextoDe()} compraId={uuidDe(4, 99)} alCerrar={vi.fn()} />);
     expect((await screen.findByRole("alert")).textContent).toBe(M.errores.no_encontrada);
     expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("058 CA-5 · cada versión excluida sin motivo dice «Sin motivo registrado»; las demás no", async () => {
+    const original = versionOriginalDe(C_1040_ISC);
+    const version = (n: number, excluida: boolean, motivo: string | null) => ({
+      ...original,
+      n,
+      accion: excluida ? ("excluir" as const) : ("restaurar" as const),
+      operacionId: uuidDe(9, n),
+      excluida,
+      motivo,
+    });
+    instalarFetchCompras({
+      extra: {
+        [`GET ${BASE}/${C_1040_ISC.id}`]: {
+          status: 200,
+          cuerpo: {
+            original,
+            vigente: filaDe({ ...C_1040_ISC, version: 5, excluida: true, motivo: null }),
+            versiones: [
+              original,
+              version(2, true, null),
+              version(3, false, null),
+              version(4, true, "Gasto personal (R-GP): zapatillas"),
+              version(5, true, null),
+            ],
+            hallazgos: [],
+          },
+        },
+      },
+    });
+    render(<HistorialCompra contexto={contextoDe()} compraId={C_1040_ISC.id} alCerrar={vi.fn()} />);
+    await screen.findByRole("table");
+
+    const items = within(screen.getByRole("region", { name: M.versiones })).getAllByRole("listitem");
+    expect(items.map((i) => i.textContent!.includes(TEXTOS_058.sinMotivo))).toEqual([false, true, false, false, true]);
+    expect(items[3]!.textContent).toContain("Gasto personal (R-GP): zapatillas");
   });
 
   it("Cerrar llama a alCerrar", async () => {

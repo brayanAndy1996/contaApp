@@ -133,7 +133,7 @@ describe("AceptarSugerencias · R-NEW pide el destino", () => {
 });
 
 describe("AceptarSugerencias · 409", () => {
-  it("revisar_de_nuevo: recarga la fila, avisa y no cierra", async () => {
+  it("revisar_de_nuevo: recarga la fila y el resumen, avisa y no cierra", async () => {
     instalarFetchCompras({
       extra: { [ruta(C_2056_MIXTA.id)]: { status: 409, cuerpo: { codigo: "revisar_de_nuevo" } } },
     });
@@ -145,7 +145,7 @@ describe("AceptarSugerencias · 409", () => {
     expect(await screen.findByText(M.errores.revisar_de_nuevo)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(contexto.recargarFila).toHaveBeenCalledWith(C_2056_MIXTA.id);
-    expect(contexto.recargarResumen).not.toHaveBeenCalled();
+    expect(contexto.recargarResumen).toHaveBeenCalledTimes(1);
     expect(alTerminar).not.toHaveBeenCalled();
     expect(alAvisar).toHaveBeenCalledWith(M.errores.revisar_de_nuevo, "error");
   });

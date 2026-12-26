@@ -17,6 +17,7 @@ import { MENSAJES } from "../../lib/acceso";
 import {
   MENSAJES_COMPRAS as M,
   TOPE_SELECCION,
+  errorDeMotivo,
   masivaAceptarCompras,
   masivaClasificarCompras,
   masivaExcluirCompras,
@@ -34,8 +35,8 @@ import { ConfirmarMontos } from "./confirmar-montos";
 import { InformeMasivo } from "./informe-masivo";
 import { admiteMontos } from "./montos-soles";
 
-// Barra de acciones masivas (spec 015, D-8, RF-063, CA-7). Con filas seleccionadas ofrece clasificar, excluir (motivo
-// opcional), restaurar y «Aceptar R-RED» (en masa solo se acepta R-RED, 014 D-15). Hace UNA petición con el
+// Barra de acciones masivas (spec 015, D-8, RF-063, CA-7). Con filas seleccionadas ofrece clasificar, excluir (con un
+// motivo obligatorio para todas, spec 058a), restaurar y «Aceptar R-RED» (en masa solo se acepta R-RED, 014 D-15). Hace UNA petición con el
 // `versionBase` de cada fila cargada. Las masivas son parciales: el informe muestra las aplicadas y las rechazadas con
 // su motivo; se recargan las aplicadas y las `version_obsoleta` (lo demás no cambió). Sin actualización optimista.
 
@@ -104,7 +105,9 @@ export function BarraMasiva({
   );
   const demasiadas = items.length > TOPE_SELECCION;
   const bloqueo = contexto.soloLectura;
-  const deshabilitado = ocupado || bloqueo !== null || demasiadas;
+  // Mientras se reordena puede haber seleccionadas sin cargar: actuar aplicaría solo a una parte.
+  const sinCargar = elegidas.length < seleccion.size;
+  const deshabilitado = ocupado || bloqueo !== null || demasiadas || sinCargar;
 
   async function aplicar(
     pedir: () => Promise<ResultadoCompras<InformeMasiva>>,
@@ -218,13 +221,10 @@ export function BarraMasiva({
 
   function excluir(evento: FormEvent<HTMLFormElement>): void {
     evento.preventDefault();
-    const limpio = motivo.trim();
-    const cuerpo = masivaExcluirSchema.safeParse({
-      items,
-      ...(limpio === "" ? {} : { motivo: limpio }),
-    });
+    if (deshabilitado) return;
+    const cuerpo = masivaExcluirSchema.safeParse({ items, motivo });
     if (!cuerpo.success) {
-      setError(M.motivoMaximo);
+      setError(errorDeMotivo(motivo) ?? M.datosInvalidos);
       return;
     }
     void aplicar(() =>
@@ -307,6 +307,8 @@ export function BarraMasiva({
                   type="text"
                   autoComplete="off"
                   autoFocus
+                  required
+                  aria-invalid={error === M.motivoObligatorio || error === M.motivoMaximo}
                   value={motivo}
                   onChange={(e) => setMotivo(e.target.value)}
                   className="w-72 max-w-full max-lg:h-11"
@@ -319,7 +321,10 @@ export function BarraMasiva({
                 variant="secundario"
                 size="sm"
                 disabled={ocupado}
-                onClick={() => setModo("barra")}
+                onClick={() => {
+                  setError(null);
+                  setModo("barra");
+                }}
                 className="max-lg:h-11"
               >
                 {M.cancelar}
@@ -331,6 +336,7 @@ export function BarraMasiva({
               {M.seleccionarDemasiadas(TOPE_SELECCION)}
             </p>
           )}
+          {sinCargar && <p className="text-sm text-aviso">{M.seleccionSinCargar}</p>}
           {bloqueo !== null && <p className="text-sm">{bloqueo}</p>}
           {error && (
             <p role={rolDe(error)} className="text-sm text-error">

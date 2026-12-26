@@ -54,6 +54,13 @@ const ESTADO_MONTOS: Readonly<Record<EstadoMontosCompra, string>> = {
 
 const texto = (valor: string | null): CeldaXlsx => (valor === null ? null : { tipo: "texto", valor });
 
+/** 058 (R-4): una exclusión anterior a la 058 puede no tener motivo; el Excel lo dice. */
+const motivoDe = (f: FilaCompraVista): string | null =>
+  f.excluida && (f.motivo === null || f.motivo.trim() === "") ? "Sin motivo registrado" : f.motivo;
+
+/** El Excel no lleva glosa ni origen «corregida» (058): no se leen. */
+const SIN_EXTRAS = { corregida: false, glosa: null };
+
 /**
  * Una compra vigente como fila del Excel. Cada monto pasa por `Money` (valida rango y escala de NUMERIC(14,2)) y se escribe como
  * número desde su cadena exacta; la razón social y el motivo, que vienen del SIRE o del usuario, se neutralizan al escribirlos.
@@ -72,7 +79,7 @@ function filaExcel(f: FilaCompraVista): CeldaXlsx[] {
     ...MONTOS.map(([k]): CeldaXlsx => ({ tipo: "monto", valor: Money.desde(f.montos[k], "PEN").toString() })),
     texto(f.origen === "agregada" ? "Agregada" : "SIRE"),
     { tipo: "entero", valor: f.version },
-    texto(f.motivo),
+    texto(motivoDe(f)),
     texto(ESTADO_MONTOS[f.estadoMontos]),
   ];
 }
@@ -105,7 +112,9 @@ export class ExportarComprasService {
             ...(vista === undefined ? {} : { vista }),
             ...(cursor === undefined ? {} : { cursor }),
           });
-          for (const l of pagina.filas) filas.push(filaExcel(aFilaVista(l.compra, l.proveedorNuevo, [], l.segunHistorial, l.estadoMontos)));
+          for (const l of pagina.filas) {
+            filas.push(filaExcel(aFilaVista(l.compra, l.proveedorNuevo, [], l.segunHistorial, l.estadoMontos, SIN_EXTRAS)));
+          }
           if (pagina.siguiente === null) return filas;
           cursor = pagina.siguiente;
         }

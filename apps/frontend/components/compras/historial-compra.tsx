@@ -4,6 +4,7 @@ import type { DetalleCompra, MontosCompra } from "@contapp/shared";
 import { useEffect, useState } from "react";
 import {
   MENSAJES_COMPRAS as M,
+  motivoRegistrado,
   obtenerDetalleCompra,
   type ContextoCompras,
 } from "../../lib/compras";
@@ -98,7 +99,7 @@ export function HistorialCompra({
             <p className="font-mono font-medium">{comprobanteDe(detalle.vigente)}</p>
             <p className="font-mono">{detalle.vigente.proveedor.numero}</p>
             <p>{detalle.vigente.proveedor.razonSocial ?? ""}</p>
-            {detalle.vigente.motivo && <p>{detalle.vigente.motivo}</p>}
+            {motivoRegistrado(detalle.vigente.motivo) && <p>{detalle.vigente.motivo}</p>}
             {detalle.vigente.moneda === "USD" && (
               <>
                 {detalle.vigente.tipoCambio !== null && (
@@ -168,7 +169,7 @@ export function HistorialCompra({
                     {conMiles(ver.montos.total)}
                     {ver.excluida ? ` · ${M.excluida}` : ""}
                   </p>
-                  {ver.motivo && <p>{ver.motivo}</p>}
+                  {motivoRegistrado(ver.motivo) ? <p>{ver.motivo}</p> : ver.excluida && <p>{M.sinMotivo}</p>}
                 </li>
               ))}
             </ol>

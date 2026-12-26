@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reiniciarSesion } from "../../lib/sesion";
 import {
+  TEXTOS_058,
   BASE,
   MENSAJES_COMPRAS as M,
   filaDe,
@@ -116,6 +117,35 @@ describe("BarraMasiva · clasificar en masa (CA-7)", () => {
 });
 
 describe("BarraMasiva · excluir, restaurar y R-RED", () => {
+  it.each([
+    ["vacío", ""],
+    ["solo espacios", "   "],
+  ])("058 CA-4 · excluir en lote con motivo %s: ninguna petición y lo pide", async (_caso, texto) => {
+    const f = instalarFetchCompras();
+    const { usuario } = montar();
+
+    await usuario.click(screen.getByRole("button", { name: M.excluir }));
+    if (texto !== "") await usuario.type(screen.getByLabelText(M.motivoExclusion), texto);
+    await usuario.click(within(screen.getByRole("form")).getByRole("button", { name: M.excluir }));
+
+    expect(await screen.findByText(TEXTOS_058.motivoObligatorio)).toBeTruthy();
+    expect(screen.getByLabelText(M.motivoExclusion).getAttribute("aria-invalid")).toBe("true");
+    expect(f.de(ruta("excluir"))).toHaveLength(0);
+  });
+
+  it("058 CA-4 · excluir en lote con 201 caracteres: ninguna petición", async () => {
+    const f = instalarFetchCompras();
+    const { usuario } = montar();
+
+    await usuario.click(screen.getByRole("button", { name: M.excluir }));
+    await usuario.click(screen.getByLabelText(M.motivoExclusion));
+    await usuario.paste("x".repeat(201));
+    await usuario.click(within(screen.getByRole("form")).getByRole("button", { name: M.excluir }));
+
+    expect(await screen.findByText(M.motivoMaximo)).toBeTruthy();
+    expect(f.de(ruta("excluir"))).toHaveLength(0);
+  });
+
   it("excluir con motivo manda items y motivo en una petición; sin rechazadas limpia la selección", async () => {
     const f = instalarFetchCompras({
       extra: { [ruta("excluir")]: { status: 200, cuerpo: { operacionId: OP, aplicadas: 12, rechazadas: [] } } },
@@ -127,7 +157,10 @@ describe("BarraMasiva · excluir, restaurar y R-RED", () => {
     await usuario.click(within(screen.getByRole("form")).getByRole("button", { name: M.excluir }));
 
     await screen.findByRole("dialog", { name: M.informeMasivo });
-    expect((f.de(ruta("excluir"))[0]!.body as { motivo: string }).motivo).toBe("Gasto personal");
+    const cuerpo = f.de(ruta("excluir"))[0]!.body as { items: unknown[]; motivo: string };
+    // Un solo motivo para las 12 (058a, CA-4).
+    expect(cuerpo.items).toHaveLength(12);
+    expect(cuerpo.motivo).toBe("Gasto personal");
     expect(alLimpiarSeleccion).toHaveBeenCalledTimes(1);
   });
 
@@ -187,5 +220,41 @@ describe("BarraMasiva · permisos y solo lectura", () => {
     const boton = screen.getByRole("button", { name: M.clasificarComo("DG") }) as HTMLButtonElement;
     expect(boton.disabled).toBe(true);
     expect(boton.title).toBe(M.soloLectura.generado);
+  });
+});
+
+describe("BarraMasiva · formulario de motivo (058a, T12)", () => {
+  it("«Cancelar» cierra el formulario con su error y no pide nada", async () => {
+    const f = instalarFetchCompras({});
+    const { usuario } = montar();
+
+    await usuario.click(screen.getByRole("button", { name: M.excluir }));
+    const formulario = screen.getByRole("form");
+    await usuario.click(within(formulario).getByRole("button", { name: M.excluir }));
+    expect(screen.getByRole("alert").textContent).toBe(M.motivoObligatorio);
+    await usuario.click(within(formulario).getByRole("button", { name: M.cancelar }));
+
+    expect(screen.queryByRole("form")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(f.de(ruta("excluir"))).toHaveLength(0);
+  });
+
+  it("con seleccionadas aún sin cargar, Enter en el motivo no excluye solo una parte", async () => {
+    const f = instalarFetchCompras({});
+    const filas = docefilas();
+    const seleccion = new Set(filas.map((x) => x.id));
+    const contexto = contextoDe();
+    const usuario = userEvent.setup();
+    const barra = (cargadas: typeof filas) => (
+      <BarraMasiva contexto={contexto} filas={cargadas} seleccion={seleccion} />
+    );
+    const { rerender } = render(barra(filas));
+
+    await usuario.click(screen.getByRole("button", { name: M.excluir }));
+    rerender(barra(filas.slice(0, 5)));
+    await usuario.type(screen.getByRole("textbox", { name: M.motivoExclusion }), "gasto ajeno al giro{Enter}");
+
+    expect(screen.getByText(M.seleccionSinCargar)).toBeTruthy();
+    expect(f.de(ruta("excluir"))).toHaveLength(0);
   });
 });

@@ -2,6 +2,7 @@
 // `apps/frontend/lib/{compras,lupa-compras}.ts`: la lupa es un diálogo con el título «Comprobante <serie-número>».
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { Api, TrabajoApi } from "../api.js";
+import { mostrarAcciones } from "./compras.js";
 
 export const rutaCompras = (clienteId: string, periodo: string): string =>
   `/clientes/${clienteId}/compras?periodo=${periodo}`;
@@ -65,6 +66,7 @@ export async function abrirLupaConEnter(
   comprobante: string,
 ): Promise<Locator> {
   const boton = botonLupa(page, comprobante);
+  await mostrarAcciones(page);
   await expect(boton).toBeVisible();
   await boton.focus();
   await page.keyboard.press("Enter");

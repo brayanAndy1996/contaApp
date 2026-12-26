@@ -8,52 +8,15 @@ import {
   type ContappDb,
   type Tx,
 } from "@contapp/db";
-import {
-  COLUMNAS_COMPRA,
-  monedaDeMontos,
-  MontoFueraDeRangoError,
-  MontosComprobante,
-  Money,
-  resumirCompras,
-  type Casilleros,
-  type ColumnaCompra,
-  type CompraResumen,
-} from "@contapp/domain";
+import { monedaDeMontos, MontoFueraDeRangoError, Money, resumirCompras } from "@contapp/domain";
 import type { EstadoPeriodoCompras, ResumenComprasVista } from "@contapp/shared";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
 import { contextoDe } from "../clientes/contexto.js";
+import { aCompraResumen, cadenas, cero, restar, sumar, TAMANO_LOTE, tiposCambioDe } from "./acumulado.js";
 import { exigirCliente, periodoDe } from "./apoyo.js";
 import { respuestaEstado } from "./periodo.service.js";
 import { ComprasError } from "./errores.js";
-
-/** Compras por lote al leer el periodo (DU-20): acota la memoria sin tope de filas. */
-const TAMANO_LOTE = 2000;
-const CASILLEROS: readonly (ColumnaCompra | "total")[] = [...COLUMNAS_COMPRA, "total"];
-
-type Acumulado = Record<ColumnaCompra | "total", Money>;
-const cero = (): Acumulado => Object.fromEntries(CASILLEROS.map((c) => [c, Money.cero("PEN")])) as Acumulado;
-const sumar = (a: Acumulado, b: Casilleros): Acumulado =>
-  Object.fromEntries(CASILLEROS.map((c) => [c, a[c].sumar(b[c])])) as Acumulado;
-const restar = (a: Acumulado, b: Acumulado): Acumulado =>
-  Object.fromEntries(CASILLEROS.map((c) => [c, a[c].restar(b[c])])) as Acumulado;
-const cadenas = (a: Acumulado): ResumenComprasVista["casilleros"]["original"] =>
-  Object.fromEntries(CASILLEROS.map((c) => [c, a[c].toString()])) as ResumenComprasVista["casilleros"]["original"];
-
-/**
- * 072 (R-1): cada versión va en la moneda en que ESTÁN sus montos. La marca leída es la de la vigente; la versión 1 solo suma en las filas
- * del SIRE, donde la moneda no depende de la marca (soles con tipo de cambio), así que se arma sin ella.
- */
-function aCompraResumen(c: CompraParaResumen): CompraResumen {
-  return {
-    id: c.id,
-    origen: c.origen,
-    excluida: c.excluida,
-    descartada: false,
-    original: MontosComprobante.desde(monedaDeMontos({ ...c, monedaMontos: null }), c.original),
-    vigente: MontosComprobante.desde(monedaDeMontos(c), c.vigente),
-  };
-}
 
 /** Céntimos de un monto de NUMERIC(14,2) en texto («-1.50» → -150n): las sumas PEN de `igvVigente` se hacen exactas, sin `number`. */
 const centimos = (monto: string): bigint => BigInt(monto.replace(".", ""));
@@ -105,9 +68,7 @@ export class ResumenComprasService {
           const lote = await leerLoteParaResumen(tx, clienteId, periodo, despuesDe, TAMANO_LOTE);
           if (lote.length === 0) break;
           hayUsd ||= lote.some((c) => c.moneda === "USD");
-          const tiposCambio = new Map<string, string>();
-          for (const c of lote) if (c.tipoCambio !== null) tiposCambio.set(c.id, c.tipoCambio);
-          const r = resumirCompras(lote.map(aCompraResumen), tiposCambio);
+          const r = resumirCompras(lote.map(aCompraResumen), tiposCambioDe(lote));
           original = sumar(original, r.casilleros.original);
           vigente = sumar(vigente, r.casilleros.vigente);
           conIgv = sumar(conIgv, r.conIgv.casilleros);
@@ -161,9 +122,7 @@ export class ResumenComprasService {
           }
         }
         if (filasUsd.length > 0) {
-          const tiposCambio = new Map<string, string>();
-          for (const c of filasUsd) if (c.tipoCambio !== null) tiposCambio.set(c.id, c.tipoCambio);
-          const v = resumirCompras(filasUsd.map(aCompraResumen), tiposCambio).casilleros.vigente;
+          const v = resumirCompras(filasUsd.map(aCompraResumen), tiposCambioDe(filasUsd)).casilleros.vigente;
           usd = { igvDg: usd.igvDg.sumar(v.igvDg), igvDgng: usd.igvDgng.sumar(v.igvDgng), igvDng: usd.igvDng.sumar(v.igvDng) };
         }
         despuesDe = lote[lote.length - 1]!.id;

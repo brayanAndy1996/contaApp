@@ -169,12 +169,46 @@ export const filaCompraVistaSchema = z.object({
   datosOficiales: datosOficialesCompraSchema.optional(),
   /** Spec 072: un servidor anterior no lo envía → `en_soles`. */
   estadoMontos: z.enum(ESTADOS_MONTOS_COMPRA).default("en_soles"),
+  /**
+   * Spec 058a (R-1): primer ítem del XML vigente no simulado y cuántos ítems más hay; texto no confiable. Un servidor anterior
+   * no la envía → null.
+   */
+  glosa: z.object({ texto: z.string().max(200), mas: entero }).nullable().default(null),
+  /** Spec 058a (R-1): fila del SIRE con algún monto distinto del de la versión 1. Un servidor anterior no lo envía → false. */
+  corregida: z.boolean().default(false),
 });
 export type FilaCompraVista = z.infer<typeof filaCompraVistaSchema>;
+
+export type EstadoCompra = "excluida" | "con_observacion" | "ok";
+export type OrigenCompra = "a_mano" | "sunat" | "sunat_corregida";
+
+/** Spec 058a (R-1): excluida manda; con observación si hay hallazgos o los montos están por confirmar o por revisar. */
+export function estadoDeCompra(f: Pick<FilaCompraVista, "excluida" | "hallazgos" | "estadoMontos">): EstadoCompra {
+  if (f.excluida) return "excluida";
+  return f.hallazgos.length > 0 || f.estadoMontos !== "en_soles" ? "con_observacion" : "ok";
+}
+
+/** Spec 058a (R-1): una agregada es siempre «a mano», aunque después se haya editado. */
+export function origenDeCompra(f: Pick<FilaCompraVista, "origen" | "corregida">): OrigenCompra {
+  if (f.origen === "agregada") return "a_mano";
+  return f.corregida ? "sunat_corregida" : "sunat";
+}
 
 /** GET …/compras */
 export const listadoComprasSchema = z.object({ filas: z.array(filaCompraVistaSchema), siguiente: z.string().nullable() });
 export type ListadoCompras = z.infer<typeof listadoComprasSchema>;
+
+/**
+ * GET …/compras/totales (spec 058a, R-2): pie de la grilla, de todo lo filtrado. `porConfirmar` cuenta las compras sumadas ya
+ * convertidas que faltan confirmar y `sinConvertir`, las que no suman por no tener tipo de cambio.
+ */
+export const totalesComprasSchema = z.object({
+  n: entero,
+  casilleros: montosCompraSchema,
+  porConfirmar: entero,
+  sinConvertir: entero,
+});
+export type TotalesCompras = z.infer<typeof totalesComprasSchema>;
 
 /** GET …/compras/:compraId */
 export const detalleCompraSchema = z.object({

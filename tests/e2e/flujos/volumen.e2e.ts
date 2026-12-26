@@ -23,12 +23,16 @@ import {
   rutaCompras,
 } from "../soporte/selectores/compras.js";
 import type { Siembra } from "../soporte/siembra.js";
+import { sembrarVolumen } from "../soporte/siembra-grilla.js";
 
 const TOTAL = 5_000;
 const EXCLUIDAS = 150;
 const MASIVA = TOTAL - EXCLUIDAS; // 4.850, como en 015 T11
 const TOPE_PRIMERAS_FILAS_MS = 2_000;
 const TOPE_DESHACER_MS = 3_000;
+/** Spec 058a (CA-13): carga, totales al pie y ordenar, con 5.000 filas. */
+const TOPE_TOTALES_MS = 1_000;
+const TOPE_ORDENAR_MS = 500;
 /** Carga completa del listado y la masiva de 4.850 filas, con holgura: no es la medida, es el tope de la espera. */
 const ESPERA_TRABAJO_MS = 30_000;
 
@@ -182,6 +186,135 @@ test.describe("E-06 volumen", { tag: "@volumen" }, () => {
     anotar(testInfo, "tiempo-deshacer-total", deshacerMs);
     expect(deshacerMs).toBeLessThanOrEqual(TOPE_DESHACER_MS);
     await expect(grilla(page)).toBeVisible();
+  });
+
+  test("CA-13 (058a): con 5.000 filas y XML, carga < 2 s, totales < 1 s y ordenar < 500 ms", async ({
+    siembra,
+    sesiones,
+    api,
+  }, testInfo) => {
+    test.setTimeout(240_000);
+    const estudio: Estudio = await siembra.estudio();
+    const cliente: Cliente = await siembra.cliente(estudio.tenantId);
+    await sembrarVolumen(cliente, PERIODO, TOTAL, { conXml: true });
+    const abierta = await sesiones.paginaDe(estudio.dueno);
+    const page = abierta.page;
+    const llamadas = api(abierta.sesion);
+    const ruta = apiCompras(cliente.id, PERIODO);
+    // La base de la compra `i` va de 100.00 a 149.99 en céntimos, sin repetirse (`sembrarVolumen`).
+    const suma = Array.from({ length: TOTAL }, (_, k) => 10_000 + k).reduce((s, b) => s + b + Math.round((b * 18) / 100), 0);
+    const sumaTexto = (suma / 100).toLocaleString("en-US", { minimumFractionDigits: 2 });
+
+    const mediana = (ms: number[]) => [...ms].sort((a, b) => a - b)[Math.floor(ms.length / 2)]!;
+    const informar = (tipo: string, ms: number) => {
+      anotar(testInfo, tipo, ms);
+      console.log(`CA-13 ${tipo}: ${ms} ms`);
+    };
+    const http = async (tipo: string, camino: string): Promise<number> => {
+      const tiempos: number[] = [];
+      for (let i = 0; i < 3; i += 1) {
+        const desde = performance.now();
+        await llamadas.exigir("GET", camino);
+        tiempos.push(milisegundos(desde));
+      }
+      informar(tipo, mediana(tiempos));
+      return mediana(tiempos);
+    };
+
+    // Por HTTP.
+    expect(await http("http-carga-1000", `${ruta}?vista=con_igv&limite=1000`)).toBeLessThan(TOPE_PRIMERAS_FILAS_MS);
+    expect(await http("http-carga-5000", `${ruta}?vista=con_igv&limite=${TOTAL}`)).toBeLessThan(TOPE_PRIMERAS_FILAS_MS);
+    expect(await http("http-totales", `${ruta}/totales?vista=con_igv`)).toBeLessThan(TOPE_TOTALES_MS);
+    const ordenes = [
+      "tipo", "comprobante", "proveedor", "fecha", "vencimiento", "tipoCambio", "glosa", "estado", "origen", "moneda",
+      "destino", "alertas", "biDg", "igvDg", "biDgng", "igvDgng", "biDng", "igvDng", "noGravado", "isc", "icbper",
+      "otrosTributos", "total",
+    ];
+    const lentos: string[] = [];
+    for (const orden of ordenes) {
+      const sentido = orden === "fecha" ? "desc" : "asc";
+      const ms = await http(`http-orden-${orden}`, `${ruta}?vista=con_igv&limite=1000&orden=${orden}&sentido=${sentido}`);
+      if (ms >= TOPE_ORDENAR_MS) lentos.push(`${orden} ${ms}`);
+    }
+    expect(lentos).toEqual([]);
+
+    // Percibido en el navegador: hasta ver las filas y las cifras.
+    const primera = (columna: string, texto: string) =>
+      page.waitForFunction(
+        ([c, t]) =>
+          document.querySelector(`[role="grid"] [data-r="0"][data-col="${c}"]`)?.textContent?.includes(t!) === true,
+        [columna, texto],
+        { polling: "raf" },
+      );
+    const pieCon = (texto: string) =>
+      page.waitForFunction(
+        (t) => document.querySelector('[data-pie] [data-col="total"]')?.textContent === t,
+        texto,
+        { polling: "raf" },
+      );
+    const cargas: number[] = [];
+    const cargasPie: number[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      await page.goto("about:blank");
+      const desde = performance.now();
+      await page.goto(rutaCompras(cliente.id, PERIODO), { waitUntil: "commit" });
+      await Promise.all([
+        primera("comprobante", "F001-1").then(() => cargas.push(milisegundos(desde))),
+        pieCon(sumaTexto).then(() => cargasPie.push(milisegundos(desde))),
+      ]);
+    }
+    informar("navegador-carga-primeras-filas", mediana(cargas));
+    informar("navegador-carga-pie", mediana(cargasPie));
+    const todas = page.getByRole("button", { name: `Seleccionar las ${TOTAL} del filtro` });
+    await expect(todas).toBeEnabled({ timeout: ESPERA_TRABAJO_MS });
+
+    // Totales: al cambiar de vista se vuelven a pedir.
+    const totales: number[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      await page.getByRole("radio", { name: "Sin IGV" }).check();
+      await pieCon("0.00");
+      const desde = performance.now();
+      await page.getByRole("radio", { name: "Con IGV" }).check();
+      await pieCon(sumaTexto);
+      totales.push(milisegundos(desde));
+    }
+    informar("navegador-totales", mediana(totales));
+    await expect(todas).toBeEnabled({ timeout: ESPERA_TRABAJO_MS });
+
+    // Ordenar: desde pulsar el encabezado hasta ver la primera fila del orden nuevo. El orden de la prueba hace que cada
+    // paso cambie la primera fila: antes de pulsar se comprueba que todavía no es la esperada.
+    const ordenarPor = async (nombre: string, columna: string, texto: string) => {
+      const boton = page.getByRole("button", { name: `Ordenar por ${nombre}`, exact: true });
+      await boton.scrollIntoViewIfNeeded();
+      const celdaPrimera = page.locator(`[role="grid"] [data-r="0"][data-col="${columna}"]`);
+      await expect(celdaPrimera).not.toContainText(texto);
+      const desde = performance.now();
+      await boton.click();
+      await primera(columna, texto);
+      const ms = milisegundos(desde);
+      informar(`navegador-ordenar-${columna}-${texto}`, ms);
+      await expect(todas).toBeEnabled({ timeout: ESPERA_TRABAJO_MS });
+      return ms;
+    };
+    // Primer clic: ascendente, que en «Total» empieza en la misma fila que por fecha; no se mide.
+    await page.getByRole("button", { name: "Ordenar por Total", exact: true }).click();
+    await expect(todas).toBeEnabled({ timeout: ESPERA_TRABAJO_MS });
+    const ordenados = [
+      await ordenarPor("Total", "total", "176.99"),
+      await ordenarPor("Total", "total", "118.00"),
+    ];
+    await page.getByRole("button", { name: "Ordenar por Comprobante", exact: true }).click();
+    await expect(todas).toBeEnabled({ timeout: ESPERA_TRABAJO_MS });
+    ordenados.push(await ordenarPor("Comprobante", "comprobante", `F001-${TOTAL}`));
+    ordenados.push(await ordenarPor("Proveedor", "proveedor", "PRUEBA PROVEEDOR 00000"));
+    await page.getByRole("button", { name: "Ordenar por Fecha", exact: true }).click();
+    await expect(todas).toBeEnabled({ timeout: ESPERA_TRABAJO_MS });
+    ordenados.push(await ordenarPor("Fecha", "comprobante", "F001-28"));
+
+    expect.soft(mediana(cargas)).toBeLessThan(TOPE_PRIMERAS_FILAS_MS);
+    expect.soft(mediana(cargasPie)).toBeLessThan(TOPE_PRIMERAS_FILAS_MS);
+    expect.soft(mediana(totales)).toBeLessThan(TOPE_TOTALES_MS);
+    expect.soft(Math.max(...ordenados)).toBeLessThan(TOPE_ORDENAR_MS);
   });
 
   test("error: con más de 5.000 compras en el filtro no se selecciona todo y pide filtrar", async ({
