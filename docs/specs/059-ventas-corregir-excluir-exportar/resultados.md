@@ -1,0 +1,17 @@
+# Resultados 059a · Excluir y exportar ventas
+
+La evidencia la anota el orquestador con lo que devuelve cada agente.
+
+## T1 · Pruebas de `shared`, dominio y backend (3163d2d2)
+- Rojo/verde al escribirlas: `shared` 22/62, dominio 8/25, backend unitarias 9/6, int de ventas 36/154, `hu40` 5/828, worker 0/43 (el archivo de 3 líneas de CA-1 ya pasaba). Los rojos, solo por lo nuevo.
+- Pruebas viejas que pasan a la regla nueva (012b D12, «solo con error»): `exclusion.int`, `exclusion-oficial.int`, `exclusion-por-id`, `exclusion.service`. Por el campo `excluidas`: `cruce.spec` del dominio y `cruce-sol.int`.
+- Las cifras de CA-1 posteriores a la exclusión se comprobaron excluyendo por SQL en una copia temporal.
+
+## T2 · Pruebas del frontend (15e557d4)
+- 41 nuevas y 2 viejas en rojo, 319 verdes en ventas, archivos y exportar compras. Viejas cambiadas: el texto del 409 `no_excluible` en `page.archivo-t15` y `page.avisos-t1`.
+- CA-6 de `cruce-sol.spec` exige que la tarjeta sola no relea: tras un «Agregar» rechazado, relee la página.
+
+## T3 · `shared`, dominio y backend (2074c4fd)
+- T1 en verde: `shared` 84/84, dominio 28/28, backend unitarias 15/15. Int de ventas, archivos, prorrata, exportar de compras y `hu40`: 2064/2064. Unitarias completas: `shared` 5402, dominio 4916, backend 1858. Lint y tipos limpios.
+- Excel con 5.000 filas: 206 a 228 ms en tres corridas (límite, 2 s).
+- Sin migración y sin cambios en `packages/db`, el worker ni las sumas.
