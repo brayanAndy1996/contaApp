@@ -15,6 +15,7 @@
 - H-058-1 a 5: corregidos en T11 (`HALLAZGOS.md`). Ninguno abierto.
 - D-1: corregido en T14b (`eedc744`).
 - D-2: corregido en T14b. Los RUC nuevos no tienen dígito verificador válido o son del catálogo sintético `fixtures/rucs-prueba.json`.
+- D-3 (CI, preexistente): el listado tardaba segundos por la compilación JIT de PostgreSQL. Corregido: las conexiones de la app arrancan con `jit=off` (`HALLAZGOS.md`).
 
 ## Decisiones del usuario
 - Aprobación de la 058a (2026-12-26) y partir la 058 en 058a y 058b (P-1).
