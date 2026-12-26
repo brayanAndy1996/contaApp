@@ -39,14 +39,14 @@ Ver más datos, corregir fecha y TC sin perder el original y que toda exclusión
 
 ## Criterios de aceptación
 **058a**
-- [ ] CA-1: factura 100.00 + 18.00; nota −50.00 − 9.00; USD del SIRE 370.00 + 66.60; excluida de 236.00 → pie 420.00, 75.60 y 495.60; en «Excluidas», 236.00. Con una «por confirmar» de 100.00 + 18.00 y TC 3.750: 795.00, 143.10, 938.10 y «1 por confirmar».
-- [ ] CA-2: sin filtros (en pantalla, «Con IGV» más «Sin IGV»), el pie es igual a «Vigente» del resumen en sus 11 casilleros, también con filas por confirmar o sin TC.
-- [ ] CA-3: cada columna, con y sin dato; al deshacer, el origen vuelve a «SUNAT».
-- [ ] CA-4: sin motivo o con espacios, 400 y nada escrito; un lote de 12 lo guarda en las 12; R-GP deja el suyo.
-- [ ] CA-5 (P-4): una exclusión antigua dice «Sin motivo registrado» y no bloquea.
-- [ ] CA-12: estado, permiso, versión obsoleta y compra ajena, como editar hoy (014); aquí, al excluir y en los totales.
-- [ ] CA-13: con 5.000 filas, carga < 2 s, totales < 1 s y ordenar < 500 ms; a 390 px solo se desplaza la grilla.
-- [ ] Casos reales: zapatilla (motivo de R-GP) y San Juan (ISC en el pie).
+- [x] CA-1: factura 100.00 + 18.00; nota −50.00 − 9.00; USD del SIRE 370.00 + 66.60; excluida de 236.00 → pie 420.00, 75.60 y 495.60; en «Excluidas», 236.00. Con una «por confirmar» de 100.00 + 18.00 y TC 3.750: 795.00, 143.10, 938.10 y «1 por confirmar».
+- [x] CA-2: sin filtros (en pantalla, «Con IGV» más «Sin IGV»), el pie es igual a «Vigente» del resumen en sus 11 casilleros, también con filas por confirmar o sin TC.
+- [x] CA-3: cada columna, con y sin dato; al deshacer, el origen vuelve a «SUNAT».
+- [x] CA-4: sin motivo o con espacios, 400 y nada escrito; un lote de 12 lo guarda en las 12; R-GP deja el suyo.
+- [x] CA-5 (P-4): una exclusión antigua dice «Sin motivo registrado» y no bloquea.
+- [x] CA-12: estado, permiso, versión obsoleta y compra ajena, como editar hoy (014); aquí, al excluir y en los totales.
+- [x] CA-13: con 5.000 filas, carga < 2 s, totales < 1 s y ordenar < 500 ms; a 390 px solo se desplaza la grilla.
+- [x] Casos reales: zapatilla (motivo de R-GP) y San Juan (ISC en el pie).
 
 **058b**
 - [ ] CA-6 (P-8): SIRE 370.00 + 66.60, TC de 3.700 a 3.750 → 375.00 + 67.50; resumen 436.60, 442.50 y +5.90; archivo con `3.750`. Agregada 375.11 + 67.54, de 3.750 a 3.700 → 370.11 + 66.64; de vuelta, 442.65.

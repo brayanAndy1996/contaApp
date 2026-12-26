@@ -16,6 +16,7 @@ import {
   type Sesion,
   type Sesiones,
 } from "../soporte/fixtures.js";
+import { mostrarAcciones } from "../soporte/selectores/compras.js";
 import type { Siembra } from "../soporte/siembra.js";
 import { lineasDe, primeraEntradaZip, sha256 } from "../soporte/zip.js";
 import {
@@ -254,6 +255,7 @@ test.describe("E-08 · generar archivo", () => {
     await expect(
       estado(page, "El periodo ya está generado: reábrelo para modificarlo."),
     ).toHaveCount(1);
+    await mostrarAcciones(page);
     await expect(
       page.getByRole("button", { name: "Acciones F001-3064" }),
     ).toBeDisabled();

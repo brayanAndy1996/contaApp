@@ -108,3 +108,60 @@ Pruebas de T8: 14 de T6 y 4 propias (`components/compras/piezas-grilla.tactil.sp
 - Cambiar las columnas visibles guarda antes la fila en edición, igual que ordenar.
 - **Chromium con los dobles, 1366 y 390 px:** pie y cabecera alineados con las filas (también desplazando y con columnas ocultas), la página no se desplaza en horizontal y la fila activa no queda bajo el pie.
 - **Para el usuario (015 P-8):** a 1366 px las fijas suman 946 de 1060 px y quedan 114 para las demás. Glosa (240), Estado (200), Origen (148) y Alertas (300) nunca se ven enteras; el motivo completo queda en el `title` y en Historial.
+
+## T12 · E2E, volumen y criterios
+
+E2E con backend, worker y base reales (PostgreSQL 16, adaptadores en `mock`). Nuevas: `tests/e2e/flujos/grilla-058.e2e.ts` (12 pruebas, E-19) y CA-13 en `volumen.e2e.ts`. No se tocó código de producción.
+
+| Criterio | Estado | Evidencia (E2E = `grilla-058`; int = backend) |
+|---|---|---|
+| CA-1 | cumple | E2E «cifras de CA-1»: 420.00 / 75.60 / 495.60, 236.00, 795.00 / 143.10 / 938.10, «1 por confirmar»; `totales.int` «CA-1» |
+| CA-2 | cumple | E2E «el pie es «Vigente»…» (dos pruebas: editar, excluir, deshacer, filtrar; por confirmar y sin TC, 11 casilleros); `totales.int` «CA-2» |
+| CA-3 | cumple | E2E «columnas nuevas con y sin dato»; deshacer devuelve «SUNAT» |
+| CA-4 | cumple | E2E «motivo obligatorio en fila, en lote de 12 y en la API» (400 y sin versión nueva) e historial; `grilla-058.int` «R-4 · CA-4»; R-GP en «casos reales» |
+| CA-5 | cumple | E2E con motivo `NULL` y en blanco: «Sin motivo registrado», restaurar y deshacer; `grilla-058.int` «CA-5» (revisado y Excel) |
+| CA-12 | cumple | `totales.int` «CA-12»; `acciones.int` (matriz estado × permiso, 409 `periodo_generado` y `version_obsoleta`, 403 lectura); `hu40-api.int` (404 ajeno). Sin E2E propio |
+| CA-13 | cumple | Tiempos abajo; E2E «a 390 px solo se desplaza la grilla» |
+| Casos reales | cumple | E2E: «Gasto personal (R-GP): zapatilla» y San Juan con ISC 770.00 en el pie |
+
+**CA-13** (5.000 filas con XML sembradas por SQL; mediana de 3 salvo ordenar en navegador; rango de tres corridas)
+
+| Medida | ms | Tope |
+|---|---|---|
+| HTTP: primera página de 1.000 / de 5.000 | 56 a 81 / 267 a 327 | 2.000 |
+| HTTP: totales | 171 a 187 | 1.000 |
+| HTTP: ordenar por las 23 columnas (1.000 filas) | 49 a 282 (máximo: origen y estado) | 500 |
+| Navegador: primeras filas / pie | 389 a 495 / 438 a 490 | 2.000 |
+| Navegador: totales al cambiar de vista | 226 a 250 | 1.000 |
+| Navegador: ordenar desde el encabezado | 116 a 151 | 500 |
+
+**Otras comprobaciones:** 2.300 filas ordenadas por Total (ambos sentidos) y Proveedor, leídas enteras de la grilla; reordenar con todo seleccionado bloquea la barra hasta cargar y el lote aplica a las 2.300; a 1366×768 fijas solo casilla, comprobante y total, sin celdas tapadas con el teclado.
+
+**E2E viejos cambiados**
+- Motivo obligatorio (P-4): `grilla-compras`, `gastos` y `montos-usd`.
+- Orden y columnas nuevas: `ORDEN_COLUMNAS`; a 1440 px «Total» es la última, y «Ver comprobante», «Acciones» y los montos quedan fuera de la ventana y virtualizados (`mostrarAcciones`, `desplazarA`, `irAlInicio`) en `archivo`, `grilla-compras`, `montos-usd`, `reglas` y el selector de la lupa.
+
+**Suite completa**
+
+| Suite | Resultado |
+|---|---|
+| domain · shared · sunat · sire-archivo | 4910 (3 todo) · 5378 · 1521 · 467 |
+| db · crypto · storage · correo · queue · sunat-sol · limites | 2761 · 291 · 427 · 118 · 1105 · 570 · 347 |
+| aislamiento | 5383 verdes, 1 roja conocida (`credencial-r1a.adv:150`, PG 16), 2 expected fail |
+| backend (unitarias · integración) | 1855 · 5960 (1 expected fail) |
+| worker (unitarias · integración) · queue int | 1005 · 1053 · 123 |
+| frontend | 2558 |
+| E2E · volumen | 140 verdes, 2 rojas conocidas (`correo:226`, `cuenta-segura:138`) · 3 |
+| lint, typecheck, build | en verde |
+
+Los intermitentes conocidos no fallaron.
+
+**Cobertura** (configuraciones de `backend` y `db`; `shared` y `frontend` con `--coverage` puntual)
+- Backend, db y shared: todos los archivos tocados ≥ 90 % (mínimo 92 %). `totales.service.ts` estaba en 83,33 % de ramas y habría hecho fallar `cobertura:backend`; se añadió `totales.service.spec.ts` (100 %).
+- Frontend (sin configuración de cobertura): líneas nuevas o cambiadas, 97,7 % de sentencias y 95,3 % de ramas. Por archivo entero quedan bajo 90 %: `page.tsx` 76,1 (funciones), `columnas-compras.ts` 70,6, `filas-compras.ts` 77,0, `excluir-compra.tsx` 80,8, `barra-masiva.tsx` 87,1 y `grilla-compras.tsx` 88,0.
+
+**Repositorio público:** en `58fcb93...HEAD` no hay credenciales, rutas de máquina, correos ni nombres de clientes. Los RUC nuevos son secuencias inventadas en pruebas; dos (`20100070902` y `20100070911`, en `compras-grilla-058.spec.ts`) tienen dígito verificador válido y no salen de `rucs-prueba.json`.
+
+**Para saber**
+- El teclado desplaza la grilla, no la página (de 015): con la grilla a medias en la ventana, la celda activa puede quedar fuera. Se verificó con la grilla entera a la vista.
+- Sin verificar: PostgreSQL 17 y el CI, dispositivo táctil y lector de pantalla reales, XML reales (glosa).

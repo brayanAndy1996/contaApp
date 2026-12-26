@@ -222,3 +222,39 @@ describe("BarraMasiva · permisos y solo lectura", () => {
     expect(boton.title).toBe(M.soloLectura.generado);
   });
 });
+
+describe("BarraMasiva · formulario de motivo (058a, T12)", () => {
+  it("«Cancelar» cierra el formulario con su error y no pide nada", async () => {
+    const f = instalarFetchCompras({});
+    const { usuario } = montar();
+
+    await usuario.click(screen.getByRole("button", { name: M.excluir }));
+    const formulario = screen.getByRole("form");
+    await usuario.click(within(formulario).getByRole("button", { name: M.excluir }));
+    expect(screen.getByRole("alert").textContent).toBe(M.motivoObligatorio);
+    await usuario.click(within(formulario).getByRole("button", { name: M.cancelar }));
+
+    expect(screen.queryByRole("form")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(f.de(ruta("excluir"))).toHaveLength(0);
+  });
+
+  it("con seleccionadas aún sin cargar, Enter en el motivo no excluye solo una parte", async () => {
+    const f = instalarFetchCompras({});
+    const filas = docefilas();
+    const seleccion = new Set(filas.map((x) => x.id));
+    const contexto = contextoDe();
+    const usuario = userEvent.setup();
+    const barra = (cargadas: typeof filas) => (
+      <BarraMasiva contexto={contexto} filas={cargadas} seleccion={seleccion} />
+    );
+    const { rerender } = render(barra(filas));
+
+    await usuario.click(screen.getByRole("button", { name: M.excluir }));
+    rerender(barra(filas.slice(0, 5)));
+    await usuario.type(screen.getByRole("textbox", { name: M.motivoExclusion }), "gasto ajeno al giro{Enter}");
+
+    expect(screen.getByText(M.seleccionSinCargar)).toBeTruthy();
+    expect(f.de(ruta("excluir"))).toHaveLength(0);
+  });
+});

@@ -10,6 +10,7 @@ import {
   test,
 } from "../soporte/fixtures.js";
 import {
+  irAlInicio,
   casilleroDelResumen,
   celda,
   compraPorComprobante,
@@ -52,7 +53,9 @@ test("«Recordar» → descarga siguiente → «Según historial» → filtro �
 
   // CA-1 · Clasificar F001-6010 en DNG solo con el teclado: celda de acciones → menú → «Clasificar como DNG».
   await celda(page, COMPRAS[0], "comprobante").focus();
+  // 058a: de 1024 a 1440 px «Total» es la última columna y «Acciones» la anterior.
   await page.keyboard.press("End");
+  await page.keyboard.press("ArrowLeft");
   await expect(celda(page, COMPRAS[0], "acciones")).toBeFocused();
   await page.keyboard.press("Enter");
   const boton = page.getByRole("button", { name: `Acciones ${COMPRAS[0]}` });
@@ -68,6 +71,7 @@ test("«Recordar» → descarga siguiente → «Según historial» → filtro �
   await expect(menu.getByRole("menuitem", { name: "Clasificar como DNG" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(estado(page, "Compra clasificada.")).toHaveCount(1);
+  await irAlInicio(page);
   await expect(celda(page, COMPRAS[0], "destino")).toContainText("DNG");
 
   // El aviso se ofrece sin quitar el foco del flujo de teclado y declara su atajo; Alt+R lo acepta.
