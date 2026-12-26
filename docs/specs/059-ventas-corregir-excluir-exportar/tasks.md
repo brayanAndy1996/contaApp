@@ -11,7 +11,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` y 
 | T5 | Ronda adversarial ∥ T4 | adversario | opus | T3 | — | ✓ | [x] |
 | T6 | Corregir hallazgos ∥ T4 | backend | sonnet | T5 | — | — | [x] |
 | T6b | Pruebas del aviso de notas (rojo) | tester | sonnet | T4, T6 | ✓ | — | [x] |
-| T6c | Aviso de notas: servidor | backend | sonnet | T6b | ✓ | — | [ ] |
+| T6c | Aviso de notas: servidor | backend | sonnet | T6b | ✓ | — | [x] |
 | T6d | Aviso de notas: pantalla | frontend | sonnet | T6c | ✓ | — | [ ] |
 | T7 | E2E y criterios | tester | sonnet | T6d | — | — | [ ] |
 | T8 | Guía, curso y requerimientos ∥ T7 | devops | haiku | T6d | — | — | [ ] |

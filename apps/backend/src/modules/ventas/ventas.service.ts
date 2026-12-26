@@ -17,11 +17,13 @@ import {
   VentasRepoError,
   type Alcance,
   type ContappDb,
+  type VentaFila,
 } from "@contapp/db";
 import {
   analizarCorrelatividad,
   claveNormalizada,
   MontoFueraDeRangoError,
+  notasDeVentas,
   resumirVentas,
   validarFilaVenta,
 } from "@contapp/domain";
@@ -33,6 +35,7 @@ import {
   type CorrelatividadVentasDto,
   type DatosOficialesVenta,
   type DiferenciaVentasDto,
+  type NotasDeVentaDto,
   type PaginaVentasDto,
   type PropuestaVentasDto,
   type ResumenVentasVista,
@@ -53,6 +56,8 @@ const UNICA_VIOLADA = "23505";
 const TAMANO_POR_OMISION = 25;
 /** Cuántos números excluidos se nombran por serie; el resto solo cuenta en `total` (059a R-3). */
 const MAXIMO_EXCLUIDAS_NOMBRADAS = 10;
+/** Cuántas notas se nombran por venta modificada; el resto solo cuenta en `total` (059a R-13). */
+const MAXIMO_NOTAS_NOMBRADAS = 10;
 
 /** Orden numérico de dos números ya sin ceros a la izquierda: el más corto es menor. */
 const porNumero = (a: string, b: string): number => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
@@ -73,6 +78,34 @@ function excluidasDeSerie(
     .map((clave) => clave.slice(prefijo.length));
   if (numeros.length === 0) return undefined;
   return { total: numeros.length, numeros: numeros.sort(porNumero).slice(0, MAXIMO_EXCLUIDAS_NOMBRADAS) };
+}
+
+/**
+ * 059a (R-13): por cada venta del SIRE no excluida (la única que ofrece «Excluir»), las notas vigentes que la modifican, con las
+ * ventas y sus notas en el orden de la grilla (el de `filas`).
+ */
+function notasPorVenta(filas: readonly VentaFila[]): NotasDeVentaDto[] {
+  const porId = new Map(filas.map((f) => [f.id, f]));
+  const pares = notasDeVentas(
+    filas.map((f) => ({
+      id: f.id,
+      estado: f.exclusion !== null ? "excluida" : f.origen === "manual" ? "agregada" : "original",
+      comprobante: { tipo: f.tipo, serie: f.serie, numero: f.numero },
+      datosOficiales: f.datosOficiales,
+    })),
+  );
+  const notas = new Map<string, NotasDeVentaDto["notas"]>();
+  for (const { notaId, ventaId } of pares) {
+    const nota = porId.get(notaId)!;
+    const lista = notas.get(ventaId) ?? [];
+    lista.push({ comprobante: `${nota.serie}-${nota.numero}`, manual: nota.origen === "manual" });
+    notas.set(ventaId, lista);
+  }
+  return filas.flatMap((f) => {
+    const lista = notas.get(f.id);
+    if (lista === undefined || f.origen !== "sire" || f.exclusion !== null) return [];
+    return [{ ventaId: f.id, total: lista.length, notas: lista.slice(0, MAXIMO_NOTAS_NOMBRADAS) }];
+  });
 }
 
 /**
@@ -222,7 +255,10 @@ export class VentasService {
     );
     // 059a R-3: la excluida cuenta como presente (arriba) y además la serie la declara.
     const excluidas = filas.filter((f) => f.exclusion !== null);
+    // 059a R-13: el diálogo de excluir avisa con las notas que ya se leen aquí (sin otra petición).
+    const notas = notasPorVenta(filas);
     return {
+      ...(notas.length === 0 ? {} : { notas }),
       series: r.series.map((s) => {
         // Misma elección que el dominio: de las justificaciones de la serie (por `desde`, estable) la primera que cubre sola.
         const delaSerie = justificados

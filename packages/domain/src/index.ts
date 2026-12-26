@@ -33,3 +33,5 @@ export * from "./prorrata/index";
 export * from "./gastos/index";
 export * from "./correo/index";
 export * from "./cruce-ventas/index";
+export { notasDeVentas } from "./notas-venta/index";
+export type { ParNotaVenta, VentaConNota } from "./notas-venta/index";

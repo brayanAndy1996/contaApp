@@ -6,6 +6,7 @@ import type { Faltante, Justificado } from "../correlatividad/index";
 import { seleccionarFormato } from "../formatos/registro";
 import type { RegistroFormatos } from "../formatos/registro";
 import type { CabeceraTxt } from "../formatos/tipos";
+import { notasDeVentas } from "../notas-venta/index";
 import { invalida, leerArreglo, leerCabecera, leerFilas, leerFilasVenta, leerObjeto } from "../prevalidacion/entrada";
 import type { FilaVentaCopia } from "../prevalidacion/entrada";
 import type { ResultadoPrevalidacion } from "../prevalidacion/index";
@@ -46,6 +47,23 @@ function avisosDeSaltos(vigente: readonly FilaVentaCopia[], saltos: readonly Jus
       if (f.estado === "justificado") continue;
       avisos.push(Object.freeze({ codigo: "SALTO_CORRELATIVIDAD", filaId: null, explicacion: falta(s.serie, f) }));
     }
+  }
+  return avisos;
+}
+
+// ---------------------------------------------------------------- notas de una venta excluida (059a R-13)
+/** Un aviso NOTA_DE_EXCLUIDA por nota vigente cuya venta está excluida, en el orden de las filas. Nunca bloquea. */
+function avisosDeNotas(vigente: readonly FilaVentaCopia[]): AvisoArchivo[] {
+  const porId = new Map(vigente.map((f) => [f.id, f]));
+  const avisos: AvisoArchivo[] = [];
+  for (const { notaId, ventaId } of notasDeVentas(vigente)) {
+    const venta = porId.get(ventaId)!;
+    if (venta.estado !== "excluida") continue;
+    const { serie, numero } = venta.comprobante;
+    // Una nota agregada a mano no se excluye: se quita.
+    const revisa = porId.get(notaId)!.estado === "agregada" ? "Revisa si también la quitas." : "Revisa si también va excluida.";
+    const explicacion = `Modifica a ${serie}-${numero}, que excluiste. ${revisa}`;
+    avisos.push(Object.freeze({ codigo: "NOTA_DE_EXCLUIDA", filaId: notaId, explicacion }));
   }
   return avisos;
 }
@@ -105,13 +123,14 @@ function prepararVentas(
   const formato = seleccionarFormato(cabecera.libro, cabecera.periodo, registroDe(v));
   const { resultado } = prevalidarCopia(vigente, cabecera, formato, null);
   const resumen = resumirCopiasVentas(original, vigente);
-  const avisos = [...avisosDeSaltos(vigente, saltos), ...avisoSinFilas(formato.permiteVacio, vigente)];
+  // Las notas van antes que los saltos: el DTO del previo corta en 1.000 avisos.
+  const avisos = [...avisosDeNotas(vigente), ...avisosDeSaltos(vigente, saltos), ...avisoSinFilas(formato.permiteVacio, vigente)];
   return { resultado, resumen, avisos, canon: canonDeCopias(cabecera, resultado.formato, original, vigente) };
 }
 
 /**
  * Previo del periodo: `resultado` = prevalidar de la vigente, `resumen` = resumirCambios del libro,
- * `avisos` (R-ISC/R-NEW/R-GP en compras con `reglas`; SALTO_CORRELATIVIDAD en ventas), `generable`
+ * `avisos` (R-ISC/R-NEW/R-GP en compras con `reglas`; NOTA_DE_EXCLUIDA y SALTO_CORRELATIVIDAD en ventas), `generable`
  * (apto y formato oficial o `permitirProvisional`), su `motivo` y el `canon` de la huella. `libro` debe
  * ser el de la cabecera y las filas, de ese libro; ventas no lleva `reglas` ni compras `saltos`. Forma
  * imposible → EntradaPrevalidacionInvalidaError. Pura; no muta la entrada.
