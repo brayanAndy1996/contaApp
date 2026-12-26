@@ -14,6 +14,7 @@ import {
   VERSION_UNO_LATERAL,
   VERSION_VIGENTE_LATERAL,
 } from "./fragmentos";
+import { porIndice } from "./por-indice";
 import { claveDeCursor, ORDENES_SQL, type OrdenListado, type SentidoListado } from "./orden";
 import {
   aCompraLeida,
@@ -241,7 +242,7 @@ export async function leerEstadosMontos(
 ): Promise<Map<string, Exclude<EstadoMontos, "en_soles">>> {
   const mapa = new Map<string, Exclude<EstadoMontos, "en_soles">>();
   if (ids !== undefined && ids.length === 0) return mapa;
-  const r = await consultar(tx, SQL_ESTADOS_MONTOS, [clienteId, periodo, ids ?? null]);
+  const r = await porIndice(tx, () => consultar(tx, SQL_ESTADOS_MONTOS, [clienteId, periodo, ids ?? null]));
   for (const f of r.rows) if (f.estado !== "en_soles") mapa.set(f.id as string, f.estado);
   return mapa;
 }
@@ -270,9 +271,11 @@ export async function leerOrigenesCompras(
 /** `%`, `_` y `\` como texto literal en un LIKE. */
 export const escaparLike = (q: string): string => q.replace(/[\\%_]/g, (c) => `\\${c}`);
 
+// Los de cada compra, en su propio lateral (`offset 0`): siempre se entra por `compra` una vez con los ids. Como join plano, con
+// `compra_hallazgo` sin estadísticas PostgreSQL entraba por los hallazgos y comparaba cada uno con todos los ids (5.000: 3,4 s).
 const SQL_HALLAZGOS = `select h.compra_id, h.regla, h.sugerencia, h.lecturas, h.requiere_confirmacion
-  from compra c join compra_hallazgo h on h.tenant_id = c.tenant_id and h.compra_id = c.id and h.version_n = c.version_vigente
-    and h.evaluacion_n = ${ULTIMA_EVALUACION}
+  from compra c cross join lateral (select * from compra_hallazgo x where x.tenant_id = c.tenant_id and x.compra_id = c.id
+    and x.version_n = c.version_vigente and x.evaluacion_n = ${ULTIMA_EVALUACION} offset 0) h
   where c.id = any($1::uuid[])
   order by h.compra_id, ${POSICION_REGLA("h.regla")}`;
 
@@ -294,7 +297,7 @@ export async function leerHallazgosVigentes(
 ): Promise<Map<string, HallazgoGuardadoFila[]>> {
   const mapa = new Map<string, HallazgoGuardadoFila[]>();
   if (compraIds.length === 0) return mapa;
-  const r = await consultar(tx, SQL_HALLAZGOS, [compraIds]);
+  const r = await porIndice(tx, () => consultar(tx, SQL_HALLAZGOS, [compraIds]));
   for (const f of r.rows) {
     const h = aHallazgo(f);
     const lista = mapa.get(h.compraId);
@@ -347,7 +350,9 @@ export async function idsDelFiltro(
   periodo: string,
   filtros: FiltrosSeleccion,
 ): Promise<string[]> {
-  const r = await consultar(tx, SQL_IDS, await parametrosListado(tx, clienteId, periodo, filtros, undefined, null));
+  const r = await porIndice(tx, async () =>
+    consultar(tx, SQL_IDS, await parametrosListado(tx, clienteId, periodo, filtros, undefined, null)),
+  );
   return r.rows.map((f) => f.id as string);
 }
 
@@ -370,13 +375,16 @@ export async function listarCompras(
   const sql = porDefecto ? SQL_LISTADO : SQL_LISTADO_POR.get(`${orden} ${sentido}`);
   if (sql === undefined) throw new ComprasReglaError("orden_invalido");
   const clave = claveDeCursor(filtros.cursor, porDefecto, orden, sentido);
-  const parametros = await parametrosListado(tx, clienteId, periodo, filtros, filtros.cursor, filtros.limite + 1);
-  const r = await consultar(tx, sql, porDefecto ? parametros : [...parametros, clave]);
-  const hayMas = r.rows.length > filtros.limite;
-  const filas = hayMas ? r.rows.slice(0, filtros.limite) : r.rows;
-  const hallazgos = await leerHallazgosVigentes(tx, filas.map((f) => f.id as string));
-  const enDolares = filas.filter((f) => f.moneda === "USD" && f.moneda_montos === null).map((f) => f.id as string);
-  const estados = await leerEstadosMontos(tx, clienteId, periodo, enDolares);
+  // Una sola protección para las tres o cuatro sentencias de la página.
+  const { hayMas, filas, hallazgos, estados } = await porIndice(tx, async () => {
+    const parametros = await parametrosListado(tx, clienteId, periodo, filtros, filtros.cursor, filtros.limite + 1);
+    const r = await consultar(tx, sql, porDefecto ? parametros : [...parametros, clave]);
+    const hayMas = r.rows.length > filtros.limite;
+    const filas = hayMas ? r.rows.slice(0, filtros.limite) : r.rows;
+    const hallazgos = await leerHallazgosVigentes(tx, filas.map((f) => f.id as string));
+    const enDolares = filas.filter((f) => f.moneda === "USD" && f.moneda_montos === null).map((f) => f.id as string);
+    return { hayMas, filas, hallazgos, estados: await leerEstadosMontos(tx, clienteId, periodo, enDolares) };
+  });
   const salida = filas.map((f): CompraListada => ({
     compra: aCompraLeida(f),
     proveedorNuevo: f.proveedor_nuevo as boolean,
@@ -436,7 +444,7 @@ export async function leerExtrasGrilla(tx: TxConsulta, ids: string[]): Promise<M
   const mapa = new Map<string, ExtrasGrilla>();
   const validos = ids.filter(esUuid);
   if (validos.length === 0) return mapa;
-  const r = await consultar(tx, SQL_EXTRAS, [validos]);
+  const r = await porIndice(tx, () => consultar(tx, SQL_EXTRAS, [validos]));
   for (const f of r.rows) {
     mapa.set(f.id as string, {
       corregida: f.corregida as boolean,
@@ -460,7 +468,7 @@ export async function contarMontosUsd(
   clienteId: string,
   periodo: string,
 ): Promise<{ porConfirmar: number; porRevisar: number }> {
-  const f = (await consultar(tx, SQL_CONTAR_MONTOS, [clienteId, periodo])).rows[0]!;
+  const f = (await porIndice(tx, () => consultar(tx, SQL_CONTAR_MONTOS, [clienteId, periodo]))).rows[0]!;
   return { porConfirmar: f.por_confirmar, porRevisar: f.por_revisar };
 }
 
@@ -605,7 +613,9 @@ export async function leerLoteParaResumen(
 ): Promise<CompraParaResumen[]> {
   const base = [clienteId, periodo, despuesDe, tamano];
   if (ids !== undefined && ids.length === 0) return [];
-  const r = ids === undefined ? await consultar(tx, SQL_LOTE, base) : await consultar(tx, SQL_LOTE_IDS, [...base, ids]);
+  const r = await porIndice(tx, () =>
+    ids === undefined ? consultar(tx, SQL_LOTE, base) : consultar(tx, SQL_LOTE_IDS, [...base, ids]),
+  );
   return r.rows.map((f) => ({
     id: f.id,
     origen: f.origen,

@@ -1,5 +1,6 @@
 // Lecturas de compras para el persistidor de la descarga (spec 014, D-4, D-18). Solo SQL estático dentro de la tx de `withTenant`.
 import { consultar, type TxConsulta } from "./errores";
+import { porIndice } from "./por-indice";
 import type { ExistenteCompra, ProveedorConocido } from "./tipos";
 
 // `campos` salen de la versión 1 (el original que trajo el SIRE), nunca de la vigente: la descarga repetida compara contra
@@ -41,7 +42,7 @@ export async function leerExistentesCompras(
   clienteId: string,
   periodo: string,
 ): Promise<ExistenteCompra[]> {
-  const r = await consultar(tx, SQL_EXISTENTES, [clienteId, periodo]);
+  const r = await porIndice(tx, () => consultar(tx, SQL_EXISTENTES, [clienteId, periodo]));
   return r.rows.map((f) => ({
     clave: f.clave,
     origen: f.origen === "agregada" ? "manual" : "sire",

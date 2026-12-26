@@ -27,6 +27,7 @@ import {
   type VersionPorEscribir,
   xmlDeCompras,
 } from "./repositorio";
+import { porIndice } from "./por-indice";
 import type {
   CompraConXml,
   CompraLeida,
@@ -309,10 +310,11 @@ async function revertir(
     ),
   );
   const antes = new Map(
-    (await consultar(tx, SQL_VERSIONES_PREVIAS, [operacion])).rows.map((r) => [
-      r.compra_id as string,
-      aDatos(r),
-    ]),
+    (
+      await porIndice(tx, () =>
+        consultar(tx, SQL_VERSIONES_PREVIAS, [operacion]),
+      )
+    ).rows.map((r) => [r.compra_id as string, aDatos(r)]),
   );
   // Qué debe tener hoy la fila para poder tratarla, y qué se escribe.
   const esperado = sentido === "deshacer" ? dejo : antes;

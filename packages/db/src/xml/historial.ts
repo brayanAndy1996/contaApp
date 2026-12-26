@@ -2,6 +2,7 @@
 // proveedor en los 6 periodos anteriores al pedido, a lo sumo 50, con las tres bases de su versión vigente. El destino lo deriva
 // la pantalla. Montos como cadenas NUMERIC exactas (`::text`).
 import { consultar, type TxConsulta } from "../compras/errores";
+import { porIndice } from "../compras/por-indice";
 
 /** Tope de filas del historial. */
 export const TOPE_HISTORIAL = 50;
@@ -32,13 +33,15 @@ export async function leerHistorialProveedor(
   periodo: string,
   proveedor: { docTipo: string; docNumero: string },
 ): Promise<CompraHistorialProveedor[]> {
-  const r = await consultar(tx, SQL_HISTORIAL, [
-    clienteId,
-    periodo,
-    proveedor.docTipo,
-    proveedor.docNumero,
-    TOPE_HISTORIAL,
-  ]);
+  const r = await porIndice(tx, () =>
+    consultar(tx, SQL_HISTORIAL, [
+      clienteId,
+      periodo,
+      proveedor.docTipo,
+      proveedor.docNumero,
+      TOPE_HISTORIAL,
+    ]),
+  );
   return r.rows.map((f) => ({
     periodo: f.periodo,
     serie: f.serie,
