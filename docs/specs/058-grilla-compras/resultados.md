@@ -198,3 +198,22 @@ Los intermitentes conocidos no fallaron.
 7. Capturas de la guía: no bloquean; rehacerlas con la 058b, que vuelve a cambiar la grilla.
 
 **Sin verificar:** no se repitieron los E2E, los tiempos ni la suite completa (vale T12); faltan PostgreSQL 17 y el CI, táctil y lector de pantalla reales, y glosas de XML reales.
+
+## T15 · Verificación de cierre (2026-12-26)
+
+Rama `claude/blissful-brown-8xbn0x`, tras `eedc744` (T14b). Entorno: Node 24.24.0, PostgreSQL 16 (online), Redis (PONG) y adaptadores en `mock`. E2E con `E2E_CORREO=consola` (sin Docker) y `--trace off`.
+
+| Suite | Resultado |
+|---|---|
+| `apps/frontend` (vitest) | 248 ficheros, 2564 pruebas: 2564 pasan (EXIT 0) |
+| `packages/shared` (vitest) | 98 ficheros, 5378 pruebas: 5378 pasan (EXIT 0) |
+| lint (turbo) | 14 tareas, 0 fallos; 12 desde caché de turbo |
+| typecheck (turbo) | 24 tareas, 0 fallos; 4 desde caché |
+| build (turbo) | 13 tareas, 0 fallos; 10 desde caché |
+| E2E `grilla-058`, `grilla-compras`, `lupa`, `montos-usd`, `gastos`, `aprendizaje`, `reglas`, `archivo` | 51 pruebas: 51 pasan, 0 fallan, 0 omitidas |
+
+Ningún fallo ajeno apareció en estas suites. No se corrieron `aislamiento`, `backend`, `worker` ni `db` en T15.
+
+**RUC de prueba (D-2):** en las líneas añadidas de pruebas (sin los `contenido.js` generados de las guías), 6 de 40 literales tipo RUC tienen dígito verificador válido según `packages/shared/src/clientes/ruc.ts`. Están en `desde-xml-058.spec.ts` (2), `grilla-058.adv.int.spec.ts` (2) y `tests/e2e/flujos/grilla-058.e2e.ts` (2). T12 decía que ninguno lo tenía. Sin valores en este documento.
+
+**Sin verificar:** PostgreSQL 17 y el CI (pendiente del PR), táctil y lector de pantalla reales, glosas de XML reales.
