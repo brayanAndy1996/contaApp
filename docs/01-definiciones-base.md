@@ -175,7 +175,7 @@ Cada fila de compras y ventas tiene una **lupa**. Al presionarla se abre un moda
 - Aceptar la sugerencia.
 - Editar cualquier monto (con recálculo y validación de cuadre en vivo).
 - Cambiar clasificación DG / DGNG / DNG.
-- **No deducible / excluir** (gasto personal, ajeno al negocio) con motivo opcional.
+- **No deducible / excluir** (gasto personal, ajeno al negocio) con motivo obligatorio (de 1 a 200 caracteres).
 - "Recordar para este proveedor" → crea o actualiza la regla aprendida.
 - Ver o descargar el XML y el PDF (representación impresa).
 - Anterior / siguiente comprobante sin cerrar el modal (atajos de teclado ← →, Enter = aceptar).

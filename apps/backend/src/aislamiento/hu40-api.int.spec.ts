@@ -792,7 +792,7 @@ async function sinCruceNiTrabajosEnB(c: Contexto): Promise<void> {
 }
 
 /**
- * 014 (T10): las 23 rutas de compras. El estudio sale de la sesión y `:clienteId` pasa por `ClienteScopeGuard`: un cliente de B
+ * 014 (T10): las rutas de compras (058a suma `GET /totales`). El estudio sale de la sesión y `:clienteId` pasa por `ClienteScopeGuard`: un cliente de B
  * (o un id de otra cosa de B) desde A da 404 antes de leer, escribir o encolar. Las lecturas no devuelven nada de B; las
  * escrituras no dejan compra, versión, operación, estado de periodo ni trabajo en B. Los ids de compra y de propuesta son al
  * azar: la ruta se resuelve por el cliente, antes que por ellos. Una ruta nueva de compras sin caso rompe «toda ruta tiene caso».
@@ -849,6 +849,7 @@ function casosCompras(): Caso[] {
     })),
     caso("POST", "/descargar", () => "/descargar"),
     caso("GET", "/resumen", () => "/resumen"),
+    caso("GET", "/totales", () => "/totales?vista=excluidas"), // 058a
     caso("GET", "/exportar.xlsx", () => "/exportar.xlsx"),
     caso("GET", "/propuestas", () => "/propuestas"),
     caso("GET", "/propuestas/:propuestaId/diferencias", () => `/propuestas/${randomUUID()}/diferencias`),
@@ -857,12 +858,12 @@ function casosCompras(): Caso[] {
     caso("POST", "/:compraId/editar", () => `/${compra()}/editar`, () => ({ versionBase: 1, cambios: { biDg: "1.00" } })),
     caso("POST", "/:compraId/calcular", () => `/${compra()}/calcular`, () => ({ cambios: { biDg: "1.00" } }), false),
     caso("POST", "/:compraId/sugerencias/aceptar", () => `/${compra()}/sugerencias/aceptar`, () => ({ versionBase: 1, regla: "R-ISC", confirmar: true })),
-    caso("POST", "/:compraId/excluir", () => `/${compra()}/excluir`, () => ({ versionBase: 1 })),
+    caso("POST", "/:compraId/excluir", () => `/${compra()}/excluir`, () => ({ versionBase: 1, motivo: "Intruso HU40" })),
     caso("POST", "/:compraId/restaurar", () => `/${compra()}/restaurar`, () => ({ versionBase: 2 })),
     caso("POST", "/:compraId/descartar", () => `/${compra()}/descartar`, () => ({ versionBase: 1 })),
     caso("POST", "/masivas/clasificar", () => "/masivas/clasificar", () => ({ items: items(), destino: "DNG" })),
     caso("POST", "/masivas/aceptar", () => "/masivas/aceptar", () => ({ items: items(), regla: "R-RED" })),
-    caso("POST", "/masivas/excluir", () => "/masivas/excluir", () => ({ items: items() })),
+    caso("POST", "/masivas/excluir", () => "/masivas/excluir", () => ({ items: items(), motivo: "Intruso HU40" })),
     caso("POST", "/masivas/restaurar", () => "/masivas/restaurar", () => ({ items: items() })),
     caso("POST", "/deshacer", () => "/deshacer", () => ({})),
     caso("POST", "/rehacer", () => "/rehacer", () => ({})),

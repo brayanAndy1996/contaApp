@@ -27,6 +27,9 @@ import {
   versiones,
 } from "../soporte/selectores/archivo.js";
 import {
+  desplazarA,
+  irACelda,
+  irAlInicio,
   abrirMenuAcciones,
   apiCompras,
   casilleroDelResumen,
@@ -129,9 +132,14 @@ async function detalleDe({ llamadas, cliente }: Preparado, comprobante: string):
 const montosDe = (m: Montos): string[] => [m.biDg, m.igvDg, m.total];
 
 async function esperarFila(page: Page, comprobante: string, [base, igv, total]: readonly string[]): Promise<void> {
-  await expect(celda(page, comprobante, "biDg")).toHaveText(base!);
-  await expect(celda(page, comprobante, "igvDg")).toHaveText(igv!);
+  // 058a: con las columnas nuevas, los montos quedan fuera de la ventana y las columnas se virtualizan.
+  await expect(async () => {
+    await desplazarA(page, "Base DG");
+    await expect(celda(page, comprobante, "biDg")).toHaveText(base!, { timeout: 1_000 });
+    await expect(celda(page, comprobante, "igvDg")).toHaveText(igv!, { timeout: 1_000 });
+  }).toPass();
   await expect(celda(page, comprobante, "total")).toContainText(total!);
+  await irAlInicio(page);
 }
 
 /** La vista «Se guardará en soles» del alta. */
@@ -226,8 +234,7 @@ test.describe("E-18 · compras en dólares con los montos en soles", () => {
     await expect(totalDelResumen(page)).toHaveText(["1,090.19", "1,975.49", "+885.30 (aumenta)"]);
 
     // 3. La edición dice en qué moneda se escribe (CA-9).
-    await celda(page, "F002-1003", "comprobante").focus();
-    for (let i = 0; i < 6; i += 1) await page.keyboard.press("ArrowRight");
+    await irACelda(page, "F002-1003", "biDg");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("region", { name: "Editando F002-1003" })).toContainText("Montos en soles");
     await page.keyboard.press("Escape");
@@ -387,6 +394,7 @@ test.describe("E-18 · compras en dólares con los montos en soles", () => {
     const menu = await abrirMenuAcciones(page, "F007-1");
     await menu.getByRole("menuitem", { name: "Excluir", exact: true }).click();
     const excluir = page.getByRole("dialog", { name: "Excluir F007-1" });
+    await excluir.getByLabel("Motivo", { exact: true }).fill("Prueba E2E: resta de la suma");
     await excluir.getByRole("button", { name: "Excluir", exact: true }).click();
     const aprender = dialogoAprender(page);
     await expect(aprender.or(estado(page, "Compra excluida.")).first()).toBeVisible();

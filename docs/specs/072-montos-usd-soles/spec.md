@@ -1,6 +1,6 @@
 # Spec 072 · Montos en soles para comprobantes en dólares
 
-Estado: corte 1 verificado (2026-12-24); corte 2 pendiente de P-1 (aprobada por el usuario, 2026-12-23)
+Estado: corte 1 hecho (2026-12-24, PR #35); corte 2 pendiente de P-1 (aprobada por el usuario, 2026-12-23)
 Nivel de riesgo: **A** — (1) sí: infla el crédito fiscal; (3) sí: nada lo señala; (4) sí: origen, tipo de cambio (TC), XML y datos guardados.
 Cubre: RF-193 (nuevo, M17); corrige RF-067, RF-069, RF-093, RF-100, RF-102 y RF-134 · HU-18, HU-25, HU-36
 

@@ -295,7 +295,10 @@ describe("<ExcluirCompra /> · ofrece aprender tras excluir (R-7, CA-8)", () => 
     );
     return { f, contexto, alTerminar, alAvisar, usuario: userEvent.setup() };
   }
-  const excluir = (usuario: ReturnType<typeof userEvent.setup>) => usuario.click(screen.getByRole("button", { name: MC.excluir }));
+  async function excluir(usuario: ReturnType<typeof userEvent.setup>) {
+    await usuario.type(screen.getByLabelText(MC.motivoExclusion), "Gasto personal");
+    await usuario.click(screen.getByRole("button", { name: MC.excluir }));
+  }
 
   it("con reglas.gestionar: primero la exclusión de siempre; después el diálogo, y «alTerminar» recién al cerrarlo", async () => {
     const { f, contexto, alTerminar, alAvisar, usuario } = montarExcluir({ gestionarReglas: true });
@@ -356,7 +359,9 @@ describe("<ExcluirCompra /> · ofrece aprender tras excluir (R-7, CA-8)", () => 
       />,
     );
 
-    await userEvent.setup().click(screen.getByRole("button", { name: MC.excluir }));
+    const usuario = userEvent.setup();
+    await usuario.type(screen.getByLabelText(MC.motivoExclusion), "Gasto personal");
+    await usuario.click(screen.getByRole("button", { name: MC.excluir }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(MC.errores.periodo_generado);
     expect(f.de(rutaPropuesta(original.id))).toHaveLength(0);

@@ -6,9 +6,11 @@ import type {
   HallazgoVista,
   ListadoCompras,
   ResumenComprasVista,
+  TotalesCompras,
   VersionCompraVista,
 } from "@contapp/shared";
 import { MENSAJES_COMPRAS } from "../lib/compras";
+import { vi } from "vitest";
 import { iguales, sumar } from "../lib/montos-compras";
 import { rutaSesion, yoDe } from "./acceso";
 import { clienteDe } from "./clientes";
@@ -26,6 +28,20 @@ import {
 // montos son SIEMPRE cadenas y el total sale de `sumar`, nunca de aritmética con `number`.
 
 export { MENSAJES_COMPRAS };
+
+/** Spec 058a: textos visibles que fijan las pruebas (los de `MENSAJES_COMPRAS` salen de allí). */
+export const TEXTOS_058 = {
+  motivo: "Motivo",
+  motivoObligatorio: "Escribe el motivo de la exclusión.",
+  sinMotivo: "Sin motivo registrado",
+  totales: "Totales",
+  errorTotales: "No se pudieron calcular los totales",
+  editarSinMontos: "Muestra una columna de montos para editar",
+  vacio: "—",
+} as const;
+
+/** Spec 058a (P-6): clave de la preferencia de columnas en `localStorage`. */
+export const CLAVE_COLUMNAS = "contapp.compras.columnas";
 
 export const CLIENTE_ID = "c-1";
 export const PERIODO = "202610";
@@ -94,6 +110,8 @@ export function filaDe(parcial: Partial<FilaCompraVista> = {}): FilaCompraVista 
     hallazgos: [],
     segunHistorial: null,
     estadoMontos: "en_soles",
+    glosa: null,
+    corregida: false,
     ...parcial,
   };
 }
@@ -343,6 +361,80 @@ export function resumenDe(
   };
 }
 
+/**
+ * Totales de unas filas ya filtradas (spec 058a, R-2). A diferencia del servidor, NO convierte las «por confirmar»:
+ * las pruebas que fijan cifras pasan `estado.totales`. `n` cuenta todas, también las USD sin tipo de cambio, que
+ * no suman y van en `sinConvertir`.
+ */
+export function totalesDe(
+  filas: FilaCompraVista[],
+  parcial: Partial<TotalesCompras> = {},
+): TotalesCompras {
+  const suman = filas.filter((f) => f.moneda !== "USD" || f.tipoCambio !== null);
+  const casilleros = { ...montosDe() };
+  for (const c of Object.keys(casilleros) as (keyof Montos)[]) {
+    casilleros[c] = sumar(suman.map((f) => f.montos[c]));
+  }
+  return {
+    n: filas.length,
+    casilleros,
+    porConfirmar: filas.filter((f) => f.estadoMontos === "por_confirmar").length,
+    sinConvertir: filas.length - suman.length,
+    ...parcial,
+  };
+}
+
+/** Clave de orden de la simulación; `""` es «sin dato» y va al final en los dos sentidos. */
+function claveDeOrden(f: FilaCompraVista, orden: string): string {
+  if (orden === "proveedor") return f.proveedor.razonSocial ?? "";
+  if (orden === "comprobante") return `${f.serie}-${f.numero.padStart(20, "0")}`;
+  if (orden === "vencimiento") return f.datosOficiales?.fechaVencimiento ?? "";
+  if (orden === "fecha") return f.fecha;
+  if (orden in f.montos) return f.montos[orden as keyof Montos].padStart(20, "0");
+  return "";
+}
+
+/** `orden` y `sentido` del listado. Sin ellos, o con fecha ascendente, se respeta el orden de `filas`. */
+export function ordenarFilas(
+  filas: FilaCompraVista[],
+  consulta: URLSearchParams,
+): FilaCompraVista[] {
+  const orden = consulta.get("orden") ?? "fecha";
+  const signo = consulta.get("sentido") === "desc" ? -1 : 1;
+  if (orden === "fecha" && signo === 1) return filas;
+  return [...filas].sort((a, b) => {
+    const x = claveDeOrden(a, orden);
+    const y = claveDeOrden(b, orden);
+    if (x === y) return 0;
+    if (x === "") return 1;
+    if (y === "") return -1;
+    return x < y ? -signo : signo;
+  });
+}
+
+/** Retiene las respuestas de las URL que cumplan, hasta `soltar()`: para ver la pantalla mientras algo está en vuelo. */
+export function retener(cumple: (url: string) => boolean): { soltar: () => void; retenidas: () => number } {
+  const real = globalThis.fetch;
+  const pendientes: (() => void)[] = [];
+  let abierta = false;
+  let n = 0;
+  vi.stubGlobal("fetch", async (entrada: RequestInfo | URL, init?: RequestInit) => {
+    const respuesta = await real(entrada, init);
+    if (!abierta && cumple(String(entrada))) {
+      n += 1;
+      await new Promise<void>((resolver) => pendientes.push(resolver));
+    }
+    return respuesta;
+  });
+  return {
+    soltar: () => {
+      abierta = true;
+      for (const resolver of pendientes.splice(0)) resolver();
+    },
+    retenidas: () => n,
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // fetch simulado
 // ---------------------------------------------------------------------------------------------
@@ -353,6 +445,8 @@ export interface EstadoCompras {
   /** Si se da, es el cuerpo de `GET …/resumen`; si no, se calcula de `filas`. */
   resumen: ResumenComprasVista | null;
   estado: EstadoPeriodoCompras;
+  /** Si se da, es el cuerpo de `GET …/totales`; si no, se calcula de las filas filtradas. */
+  totales: TotalesCompras | null;
   /** La más reciente primero. */
   propuestas: unknown[];
   /** Por `propuestaId`. */
@@ -423,6 +517,7 @@ export function instalarFetchCompras(opciones: OpcionesCompras = {}): FetchCompr
     filas: [...FILAS_014],
     resumen: null,
     estado: "abierto",
+    totales: null,
     propuestas: [],
     diferencias: {},
     trabajos: [],
@@ -448,7 +543,7 @@ export function instalarFetchCompras(opciones: OpcionesCompras = {}): FetchCompr
       if (!Number.isInteger(desde) || desde < 0 || !Number.isInteger(limite) || limite < 1) {
         return { status: 400, cuerpo: { codigo: "solicitud_invalida" } };
       }
-      const todas = filtrarFilas(estado.filas, consulta);
+      const todas = ordenarFilas(filtrarFilas(estado.filas, consulta), consulta);
       const hasta = desde + limite;
       return {
         status: 200,
@@ -461,6 +556,11 @@ export function instalarFetchCompras(opciones: OpcionesCompras = {}): FetchCompr
     [`GET ${BASE}/resumen`]: () => ({
       status: 200,
       cuerpo: estado.resumen ?? resumenDe(estado.filas, {}, estado.estado),
+    }),
+    [`GET ${BASE}/totales`]: (llamada) => ({
+      status: 200,
+      cuerpo:
+        estado.totales ?? totalesDe(filtrarFilas(estado.filas, consultaDe(llamada.url))),
     }),
     [`GET ${BASE}/propuestas`]: () => ({ status: 200, cuerpo: estado.propuestas }),
     "GET /api/trabajos": () => ({ status: 200, cuerpo: estado.trabajos }),

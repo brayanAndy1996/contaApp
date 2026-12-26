@@ -165,6 +165,7 @@ describe("T18 · concurrencia", () => {
             { compraId: s2, versionBase: 1 },
             { compraId: g1, versionBase: 1 },
           ],
+          motivo: "gasto ajeno al giro",
         });
         // Espera a que la masiva quede bloqueada (ya tomó s2 y pide g1).
         for (let i = 0; i < 100; i++) {
@@ -229,7 +230,7 @@ describe("T18 · concurrencia", () => {
     const agitador = (async () => {
       while (!detener) {
         for (const ruta of ["excluir", "restaurar"]) {
-          const r = await post(contador, c, `/${objetivo}/${ruta}`, { versionBase: version });
+          const r = await post(contador, c, `/${objetivo}/${ruta}`, { versionBase: version, ...(ruta === "excluir" ? { motivo: "gasto ajeno al giro" } : {}) });
           if (r.status !== 200) fallosAgitador.push(`${ruta} ${r.status} ${r.text}`);
           else version = r.body.fila.version;
         }
@@ -289,6 +290,7 @@ describe("T18 · concurrencia", () => {
           { compraId: s2, versionBase: 2 },
           { compraId: g1, versionBase: 2 },
         ],
+        motivo: "gasto ajeno al giro",
       });
       await esperando(1);
       des = post(E.titular, c, "/deshacer");
@@ -368,6 +370,7 @@ describe("T18 · alcance", () => {
     const yaDescartada = await agregada(c.id, "5", { descartada: true });
     const r = await post(contador, c, "/masivas/excluir", {
       items: [propia, sire, deOtro, deOtroPeriodo, yaDescartada].map((compraId) => ({ compraId, versionBase: 1 })),
+      motivo: "gasto ajeno al giro",
     });
     expect(r.status, r.text).toBe(200);
     expect(r.body.aplicadas).toBe(2);

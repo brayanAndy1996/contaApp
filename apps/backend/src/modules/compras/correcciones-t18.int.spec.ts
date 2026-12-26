@@ -182,6 +182,7 @@ describe("H-014-1 · la masiva de excluir bloquea en un único orden por id (D-2
           { compraId: s2, versionBase: 1 },
           { compraId: g1, versionBase: 1 },
         ],
+        motivo: "gasto ajeno al giro",
       });
       await esperarBloqueados(retenedor.xid, 1);
       retieneS2 = await filaRetenida(s2);
@@ -213,6 +214,7 @@ describe("H-014-1 · la masiva de excluir bloquea en un único orden por id (D-2
           { compraId: s2, versionBase: 2 },
           { compraId: g1, versionBase: 2 },
         ],
+        motivo: "gasto ajeno al giro",
       });
       await esperarBloqueados(retenedor.xid, 1);
       des = post(E.titular, c, "/deshacer");
@@ -321,7 +323,7 @@ describe("H-014-2 · el Excel es una foto consistente del periodo (D-17)", () =>
     const espiada = dbEspiada(async (k) => {
       if (k > PARES) return;
       cadena = cadena.then(async () => {
-        const e = await post(contador, c, `/${x[k - 1]}/excluir`, { versionBase: 1 });
+        const e = await post(contador, c, `/${x[k - 1]}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" });
         if (e.status !== 200) fallos.push(`excluir ${e.status} ${e.text}`);
         const r = await post(contador, c, `/${y[k - 1]}/restaurar`, { versionBase: 2 });
         if (r.status !== 200) fallos.push(`restaurar ${r.status} ${r.text}`);
@@ -355,7 +357,7 @@ describe("H-014-2 · el resumen es una foto consistente del periodo (D-8, DU-20)
       const id = finales[k - 1];
       if (id === undefined) return;
       cadena = cadena.then(async () => {
-        const r = await post(contador, c, `/${id}/excluir`, { versionBase: 1 });
+        const r = await post(contador, c, `/${id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" });
         if (r.status !== 200) fallos.push(`excluir ${r.status} ${r.text}`);
       });
       await Promise.race([cadena, espera(4000)]);

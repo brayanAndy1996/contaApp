@@ -1,7 +1,20 @@
 // Lecturas de compras para el backend (spec 014, D-4, D-8, D-13): listado con cursor y filtros, detalle con versiones y
 // hallazgos, y lotes del periodo para el resumen. Solo SQL estático y parametrizado: ningún dato (ni `q`) entra en el texto; los
 // comodines de `q` se escapan aquí. Los NUMERIC se leen con `::text` (cadenas exactas); nada pasa por `number`.
-import { consultar, type Fila, type TxConsulta } from "./errores";
+import { ComprasReglaError, consultar, type Fila, type TxConsulta } from "./errores";
+import {
+  CORREGIDA,
+  ESTADO_MONTOS,
+  ITEMS_XML_VIGENTE,
+  NUMERO_ORDEN,
+  POSICION_REGLA,
+  SERIE_ORDEN,
+  TEXTO_GLOSA,
+  ULTIMA_EVALUACION,
+  VERSION_UNO_LATERAL,
+  VERSION_VIGENTE_LATERAL,
+} from "./fragmentos";
+import { claveDeCursor, ORDENES_SQL, type OrdenListado, type SentidoListado } from "./orden";
 import {
   aCompraLeida,
   COLUMNAS_LEIDA,
@@ -13,18 +26,27 @@ import type { CompraLeida, EstadoMontos, MarcaMonedaMontos, MontosCompra } from 
 
 export type VistaListado = "con_igv" | "sin_igv" | "excluidas";
 
-/** Posición en el orden fecha, serie, número, id: la fila después de la cual sigue la página. */
+/**
+ * La fila después de la cual sigue la página. En el orden por defecto (fecha ascendente) son solo fecha, serie, número e id; en cualquier
+ * otro (spec 058) lleva además el orden, el sentido y la clave de esa fila en texto (`null` = vacía).
+ */
 export interface CursorListado {
   fecha: string;
   serie: string;
   numero: string;
   id: string;
+  orden?: OrdenListado;
+  sentido?: SentidoListado;
+  clave?: string | null;
 }
 
 export interface FiltrosListado {
   cursor?: CursorListado;
   /** 1 a 5.000. */
   limite: number;
+  /** Spec 058 (R-3): columna y sentido; por defecto, fecha ascendente. Los vacíos van al final en ambos sentidos. */
+  orden?: OrdenListado;
+  sentido?: SentidoListado;
   vista?: VistaListado;
   alertas?: boolean;
   proveedorNuevo?: boolean;
@@ -36,6 +58,9 @@ export interface FiltrosListado {
   montos?: Exclude<EstadoMontos, "en_soles">;
   q?: string;
 }
+
+/** Los filtros que eligen filas, sin página ni orden (spec 058). */
+export type FiltrosSeleccion = Omit<FiltrosListado, "cursor" | "limite" | "orden" | "sentido">;
 
 /** Hallazgo guardado de la versión vigente de una compra. */
 export interface HallazgoGuardadoFila {
@@ -85,23 +110,6 @@ const PROVEEDOR_NUEVO = `(not v.clasificada and not exists (
 const CON_IGV = `(v.igv_dg + v.igv_dgng + v.igv_dng) <> 0`;
 
 /**
- * La versión vigente de `c` por búsqueda de índice `(tenant_id, compra_id, n)`. `offset 0` impide que el planificador aplane la
- * subconsulta y, con estadísticas todavía viejas (la descarga acaba de insertar miles de filas), elija recorrer el índice
- * entero por cada compra: con 5.000 filas eran 12 millones de comparaciones.
- */
-const VERSION_VIGENTE_LATERAL = `(select * from compra_version x where x.tenant_id = c.tenant_id and x.compra_id = c.id
-    and x.n = c.version_vigente offset 0)`;
-const VERSION_UNO_LATERAL = `(select * from compra_version x where x.tenant_id = c.tenant_id and x.compra_id = c.id
-    and x.n = 1 offset 0)`;
-
-/**
- * Número de la última evaluación de la versión vigente de `c` (016 D-5): los hallazgos vigentes son los suyos. Búsqueda por el
- * índice único `(tenant_id, compra_id, version_n, n)` recorrido al revés.
- */
-const ULTIMA_EVALUACION = `(select max(e.n) from compra_evaluacion e where e.tenant_id = c.tenant_id and e.compra_id = c.id
-    and e.version_n = c.version_vigente)`;
-
-/**
  * Regla de la que viene la versión vigente `v` de `c` (021): `regla_aplicacion` tiene una fila por versión `historial` y solo esa,
  * así que una fila corregida después (vigente distinta) o sin aplicación no se marca. Búsqueda por el único
  * `(tenant_id, compra_id, version_n)`; sigue marcada aunque la regla se haya eliminado (P-9).
@@ -127,49 +135,24 @@ const REGLA_HISTORIAL = `coalesce(
   end)`;
 
 /**
- * Spec 072 (R-7): `EstadoMontos` de la versión vigente `v` de `c`. Solo una compra en dólares sin marca puede no estar en soles:
- *   por_confirmar  agregada a mano antes de la 072 (o sin tipo de cambio): sus montos pueden estar en dólares.
- *   por_revisar    del SIRE (sus montos ya venían en soles) con tipo de cambio, cuyo total ya no es el de la versión 1 o que aceptó una
- *                  sugerencia evaluada con un XML no simulado: alguien pudo escribir o mover dólares. Solo cuenta la sugerencia cuya
- *                  versión tampoco tiene marca: con `PEN` se aceptó desde la 072, con los montos en soles, y deshacerla no deja nada
- *                  que revisar (H-072-1). Una fila ya por revisar que acepta otra sigue sin marca y en la lista (R-3).
- * Las ramas van de lo barato a lo caro: en soles (casi todas las filas) no se busca ninguna otra versión.
- */
-const ESTADO_MONTOS = `(case
-    when c.moneda <> 'USD' or v.moneda_montos is not null then 'en_soles'
-    when c.origen = 'agregada' then 'por_confirmar'
-    when c.tipo_cambio is null or v.n = 1 then 'en_soles'
-    when v.total <> (select o.total from compra_version o where o.tenant_id = c.tenant_id and o.compra_id = c.id and o.n = 1)
-      or exists (select 1 from compra_version s
-        join compra_evaluacion e on e.tenant_id = s.tenant_id and e.compra_id = s.compra_id and e.version_n = s.n - 1
-        join documento_xml d on d.tenant_id = e.tenant_id and d.id = e.documento_xml_id
-        where s.tenant_id = c.tenant_id and s.compra_id = c.id and s.accion = 'sugerencia'
-          and s.moneda_montos is null and d.origen <> 'simulado')
-      then 'por_revisar'
-    else 'en_soles' end)`;
-
-/** Número con ceros a la izquierda para ordenar «999» antes de «1000» (el número tiene hasta 15 caracteres). */
-const NUMERO_ORDEN = `lpad(c.numero, 20, '0') collate "C"`;
-const SERIE_ORDEN = `c.serie collate "C"`;
-
-/**
  * El listado calcula los proveedores conocidos UNA vez (el cliente en otros periodos) y los cruza con un anti-join por hash, en
  * lugar de una subconsulta correlacionada por fila, que con 5.000 filas recorre el historial 5.000 veces (CA-15).
  */
-const SQL_LISTADO = `with conocidos as materialized (
+const CONOCIDOS = `with conocidos as materialized (
   select distinct doc_tipo, doc_numero from compra where cliente_id = $1 and periodo <> $2 and descartada_en is null
 ), r_new as materialized (
   select not exists (select 1 from estudio_regla_motor m where m.codigo = 'R-NEW' and not m.activa) as activa
-)
-select * from (
-  select ${COLUMNAS_LEIDA},
+)`;
+
+/** Las compras vivas del periodo que pasan los filtros de `compra`; `clave` es la columna por la que se ordena (spec 058), si no es la fecha. */
+const interior = (clave = ""): string => `  select ${COLUMNAS_LEIDA},
     (not v.clasificada and not exists (select 1 from conocidos k where k.doc_tipo = c.doc_tipo and k.doc_numero = c.doc_numero)
       and r.activa) as proveedor_nuevo, ${SERIE_ORDEN} as orden_serie, ${NUMERO_ORDEN} as orden_numero,
     c.fecha as orden_fecha, ${REGLA_HISTORIAL} as regla_historial,
     exists (select 1 from compra_hallazgo z where z.tenant_id = c.tenant_id and z.compra_id = c.id
       and z.version_n = c.version_vigente and z.evaluacion_n = ${ULTIMA_EVALUACION}) as con_hallazgos,
     ($14::text is null or exists (select 1 from compra_hallazgo z where z.tenant_id = c.tenant_id and z.compra_id = c.id
-      and z.version_n = c.version_vigente and z.evaluacion_n = ${ULTIMA_EVALUACION} and z.regla::text = $14::text)) as con_regla
+      and z.version_n = c.version_vigente and z.evaluacion_n = ${ULTIMA_EVALUACION} and z.regla::text = $14::text)) as con_regla${clave}
   from compra c cross join lateral ${VERSION_VIGENTE_LATERAL} v cross join r_new r
   where c.cliente_id = $1 and c.periodo = $2 and c.descartada_en is null
     and (case when $3::text = 'excluidas' then v.excluida else not v.excluida end)
@@ -180,17 +163,65 @@ select * from (
       or c.razon_social ilike $10::text escape '\\'
       or (c.serie || '-' || c.numero) ilike $10::text escape '\\'
     )
-    and ($15::uuid[] is null or c.id = any($15::uuid[]))
-) t
-where ($4::boolean is null or t.proveedor_nuevo = $4::boolean)
+    and ($15::uuid[] is null or c.id = any($15::uuid[]))`;
+
+/** Los filtros que se resuelven sobre las columnas calculadas. Junto con `interior` son el `WHERE` común del listado e `idsDelFiltro`. */
+const FILTRO = `($4::boolean is null or t.proveedor_nuevo = $4::boolean)
   and ($5::boolean is null or not $5::boolean or t.con_hallazgos)
   and ($13::boolean is null or (t.regla_historial is not null) = $13::boolean)
-  and t.con_regla
-  and ($6::date is null or t.orden_fecha > $6::date
+  and t.con_regla`;
+
+/** La fila va después de la del cursor por fecha, serie, número e id (es un `or`: entre paréntesis al combinarla con un `and`). */
+const DESPUES_DE = `t.orden_fecha > $6::date
     or (t.orden_fecha = $6::date and (t.orden_serie > $7::text collate "C"
       or (t.orden_serie = $7::text collate "C" and (t.orden_numero > lpad($8::text, 20, '0') collate "C"
-        or (t.orden_numero = lpad($8::text, 20, '0') collate "C" and t.id > $11::uuid))))))
-order by t.orden_fecha, t.orden_serie, t.orden_numero, t.id
+        or (t.orden_numero = lpad($8::text, 20, '0') collate "C" and t.id > $11::uuid)))))`;
+const DESEMPATE = `t.orden_fecha, t.orden_serie, t.orden_numero, t.id`;
+
+/** Orden por defecto (fecha ascendente). */
+const SQL_LISTADO = `${CONOCIDOS}
+select * from (
+${interior()}
+) t
+where ${FILTRO}
+  and ($6::date is null or ${DESPUES_DE})
+order by ${DESEMPATE}
+limit $12`;
+
+/**
+ * Spec 058 (R-3): el listado en otro orden, con una sentencia fija por columna y sentido, armadas al cargar el módulo desde
+ * `ORDENES_SQL`; lo que llega en la petición solo elige una del mapa. La página sigue a la fila del cursor por la clave (vacíos al final en
+ * los dos sentidos) y, si empatan, por fecha, serie, número e id ascendentes, así que ni los empates ni los vacíos repiten o saltan filas.
+ */
+const sqlListadoPor = (orden: OrdenListado, sentido: SentidoListado): string => {
+  const o = ORDENES_SQL[orden];
+  const mayor = sentido === "asc" ? ">" : "<";
+  return `${CONOCIDOS}
+select t.*, ${o.aTexto("t.orden_clave")} as cursor_clave from (
+${interior(`,\n    ${o.clave} as orden_clave`)}
+) t
+where ${FILTRO}
+  and ($6::date is null
+    or ($16::text is null and t.orden_clave is null and (${DESPUES_DE}))
+    or ($16::text is not null and (t.orden_clave is null or t.orden_clave ${mayor} ${o.deTexto("$16")}
+      or (t.orden_clave = ${o.deTexto("$16")} and (${DESPUES_DE})))))
+order by t.orden_clave ${sentido} nulls last, ${DESEMPATE}
+limit $12`;
+};
+const SQL_LISTADO_POR = new Map<string, string>(
+  Object.keys(ORDENES_SQL).flatMap((o) =>
+    (["asc", "desc"] as const).map((s): [string, string] => [`${o} ${s}`, sqlListadoPor(o as OrdenListado, s)]),
+  ),
+);
+
+/** Mismos parámetros que el listado (sin cursor ni límite) para que ninguno de los dos pueda filtrar distinto. */
+const SQL_IDS = `${CONOCIDOS}
+select t.id from (
+${interior()}
+) t
+where ${FILTRO}
+  and ($6::date is null or ${DESPUES_DE})
+order by t.id
 limit $12`;
 
 const SQL_ESTADOS_MONTOS = `select c.id, ${ESTADO_MONTOS} as estado from compra c cross join lateral ${VERSION_VIGENTE_LATERAL} v
@@ -243,7 +274,7 @@ const SQL_HALLAZGOS = `select h.compra_id, h.regla, h.sugerencia, h.lecturas, h.
   from compra c join compra_hallazgo h on h.tenant_id = c.tenant_id and h.compra_id = c.id and h.version_n = c.version_vigente
     and h.evaluacion_n = ${ULTIMA_EVALUACION}
   where c.id = any($1::uuid[])
-  order by h.compra_id, array_position(array['R-ISC','R-MIX','R-RED','R-NEW','R-GP','R-STD'], h.regla::text)`;
+  order by h.compra_id, ${POSICION_REGLA("h.regla")}`;
 
 const aSegunHistorial = (reglaId: unknown): SegunHistorialLeido | null =>
   typeof reglaId === "string" ? { reglaId } : null;
@@ -273,24 +304,21 @@ export async function leerHallazgosVigentes(
   return mapa;
 }
 
-/**
- * Una página del listado: compras vivas del cliente y periodo en la versión vigente, por fecha, serie y número (el número como
- * entero de hasta 15 caracteres, no como texto) y id. La lista principal no trae excluidas; `vista` las separa o divide por IGV.
- * `q` busca por prefijo de RUC, fragmento de razón social o de serie-número, sin distinguir mayúsculas.
- */
-export async function listarCompras(
+/** Los 15 parámetros comunes de `SQL_LISTADO`, `SQL_LISTADO_POR` y `SQL_IDS`. */
+async function parametrosListado(
   tx: TxConsulta,
   clienteId: string,
   periodo: string,
-  filtros: FiltrosListado,
-): Promise<PaginaListado> {
+  filtros: FiltrosSeleccion,
+  c: CursorListado | undefined,
+  limite: number | null,
+): Promise<unknown[]> {
   const q = filtros.q === undefined || filtros.q === "" ? null : escaparLike(filtros.q);
-  const c = filtros.cursor;
   const pedidos =
     filtros.montos === undefined
       ? null
       : [...(await leerEstadosMontos(tx, clienteId, periodo))].filter(([, e]) => e === filtros.montos).map(([id]) => id);
-  const r = await consultar(tx, SQL_LISTADO, [
+  return [
     clienteId,
     periodo,
     filtros.vista ?? null,
@@ -302,11 +330,48 @@ export async function listarCompras(
     q === null ? null : `${q}%`,
     q === null ? null : `%${q}%`,
     c?.id ?? null,
-    filtros.limite + 1,
+    limite,
     filtros.segunHistorial ?? null,
     filtros.regla ?? null,
     pedidos,
-  ]);
+  ];
+}
+
+/**
+ * Spec 058 (R-2): los ids de TODAS las compras que muestra el listado con esos filtros (mismo `WHERE` y mismos parámetros), por id
+ * ascendente y sin tope. Con ellos `leerLoteParaResumen` suma los totales del pie.
+ */
+export async function idsDelFiltro(
+  tx: TxConsulta,
+  clienteId: string,
+  periodo: string,
+  filtros: FiltrosSeleccion,
+): Promise<string[]> {
+  const r = await consultar(tx, SQL_IDS, await parametrosListado(tx, clienteId, periodo, filtros, undefined, null));
+  return r.rows.map((f) => f.id as string);
+}
+
+/**
+ * Una página del listado: compras vivas del cliente y periodo en la versión vigente, por fecha, serie y número (el número como
+ * entero de hasta 15 caracteres, no como texto) y id. La lista principal no trae excluidas; `vista` las separa o divide por IGV.
+ * `q` busca por prefijo de RUC, fragmento de razón social o de serie-número, sin distinguir mayúsculas.
+ *
+ * Spec 058: `orden` y `sentido` cambian la columna. Un orden que no está en la lista (`orden_invalido`), o un cursor de otro orden o con una
+ * clave que no es de su tipo (`cursor_invalido`), lanza `ComprasReglaError` sin consultar nada.
+ */
+export async function listarCompras(
+  tx: TxConsulta,
+  clienteId: string,
+  periodo: string,
+  filtros: FiltrosListado,
+): Promise<PaginaListado> {
+  const { orden = "fecha", sentido = "asc" } = filtros;
+  const porDefecto = orden === "fecha" && sentido === "asc";
+  const sql = porDefecto ? SQL_LISTADO : SQL_LISTADO_POR.get(`${orden} ${sentido}`);
+  if (sql === undefined) throw new ComprasReglaError("orden_invalido");
+  const clave = claveDeCursor(filtros.cursor, porDefecto, orden, sentido);
+  const parametros = await parametrosListado(tx, clienteId, periodo, filtros, filtros.cursor, filtros.limite + 1);
+  const r = await consultar(tx, sql, porDefecto ? parametros : [...parametros, clave]);
   const hayMas = r.rows.length > filtros.limite;
   const filas = hayMas ? r.rows.slice(0, filtros.limite) : r.rows;
   const hallazgos = await leerHallazgosVigentes(tx, filas.map((f) => f.id as string));
@@ -324,9 +389,61 @@ export async function listarCompras(
     filas: salida,
     siguiente:
       hayMas && ultima !== undefined
-        ? { fecha: ultima.compra.fecha, serie: ultima.compra.serie, numero: ultima.compra.numero, id: ultima.compra.id }
+        ? {
+            fecha: ultima.compra.fecha,
+            serie: ultima.compra.serie,
+            numero: ultima.compra.numero,
+            id: ultima.compra.id,
+            ...(porDefecto ? {} : { orden, sentido, clave: filas[filas.length - 1]!.cursor_clave as string | null }),
+          }
         : null,
   };
+}
+
+/** Primer ítem del XML y cuántos más hay: «Cerveza 620 ml y 2 más». */
+export interface GlosaCompra {
+  /** Hasta 200 caracteres. */
+  texto: string;
+  mas: number;
+}
+
+/** Lo que la grilla muestra y no está en la compra ni en su versión vigente (spec 058, R-1). */
+export interface ExtrasGrilla {
+  corregida: boolean;
+  glosa: GlosaCompra | null;
+}
+
+const LARGO_GLOSA = 200;
+
+/** Corta a 200 como los cuenta el contrato (`string.length`), sin partir un carácter de dos unidades (un emoji). */
+function cortarGlosa(texto: string): string {
+  if (texto.length <= LARGO_GLOSA) return texto;
+  const ultimo = texto.charCodeAt(LARGO_GLOSA - 1);
+  return texto.slice(0, ultimo >= 0xd800 && ultimo <= 0xdbff ? LARGO_GLOSA - 1 : LARGO_GLOSA);
+}
+
+const SQL_EXTRAS = `select c.id, ${CORREGIDA} as corregida, left(${TEXTO_GLOSA}, ${LARGO_GLOSA}) as glosa,
+    case when jsonb_typeof(g.items) = 'array' then jsonb_array_length(g.items) - 1 end as mas
+  from compra c cross join lateral ${VERSION_VIGENTE_LATERAL} v left join lateral ${ITEMS_XML_VIGENTE} g on true
+  where c.id = any($1::uuid[]) and c.descartada_en is null`;
+
+/**
+ * Spec 058 (R-1): `corregida` y `glosa` de cada compra viva de `ids`, con una entrada por cada una (las que no existen, son de otro estudio
+ * por RLS o están descartadas no salen). Va en su propia sentencia, solo por las filas de la página, para no encarecer el listado. Del
+ * `detalle` del XML solo salen el texto del primer ítem y cuántos hay; el de un XML simulado no se lee.
+ */
+export async function leerExtrasGrilla(tx: TxConsulta, ids: string[]): Promise<Map<string, ExtrasGrilla>> {
+  const mapa = new Map<string, ExtrasGrilla>();
+  const validos = ids.filter(esUuid);
+  if (validos.length === 0) return mapa;
+  const r = await consultar(tx, SQL_EXTRAS, [validos]);
+  for (const f of r.rows) {
+    mapa.set(f.id as string, {
+      corregida: f.corregida as boolean,
+      glosa: typeof f.glosa === "string" ? { texto: cortarGlosa(f.glosa), mas: (f.mas as number | null) ?? 0 } : null,
+    });
+  }
+  return mapa;
 }
 
 const SQL_CONTAR_MONTOS = `select count(*) filter (where t.estado = 'por_confirmar')::int as por_confirmar,
@@ -449,13 +566,15 @@ const COLUMNAS_PREFIJO = (p: string, alias: string): string =>
     .map((k) => `${alias}.${k}::text as ${p}${k}`)
     .join(", ");
 
-const SQL_LOTE = `select c.id, c.origen, c.moneda, c.tipo_cambio::text as tipo_cambio, vv.excluida, vv.moneda_montos,
+const sqlLote = (soloIds: string): string => `select c.id, c.origen, c.moneda, c.tipo_cambio::text as tipo_cambio, vv.excluida, vv.moneda_montos,
     ${COLUMNAS_PREFIJO("o_", "v1")}, ${COLUMNAS_PREFIJO("v_", "vv")}
   from compra c
     cross join lateral ${VERSION_UNO_LATERAL} v1
     cross join lateral ${VERSION_VIGENTE_LATERAL} vv
-  where c.cliente_id = $1 and c.periodo = $2 and c.descartada_en is null and ($3::uuid is null or c.id > $3::uuid)
+  where c.cliente_id = $1 and c.periodo = $2 and c.descartada_en is null and ($3::uuid is null or c.id > $3::uuid)${soloIds}
   order by c.id limit $4`;
+const SQL_LOTE = sqlLote("");
+const SQL_LOTE_IDS = sqlLote(" and c.id = any($5::uuid[])");
 
 const conPrefijo = (f: Fila, p: string): MontosCompra =>
   montosDe({
@@ -472,15 +591,21 @@ const conPrefijo = (f: Fila, p: string): MontosCompra =>
     total: f[`${p}total`],
   });
 
-/** Un lote de las compras vivas del periodo, por id ascendente a partir de `despuesDe`: se pide hasta que llegue vacío. */
+/**
+ * Un lote de las compras vivas del periodo, por id ascendente a partir de `despuesDe`: se pide hasta que llegue vacío. Con `ids` (spec 058:
+ * los de `idsDelFiltro`), solo esas; las que no son de ese cliente y periodo no salen.
+ */
 export async function leerLoteParaResumen(
   tx: TxConsulta,
   clienteId: string,
   periodo: string,
   despuesDe: string | null,
   tamano: number,
+  ids?: string[],
 ): Promise<CompraParaResumen[]> {
-  const r = await consultar(tx, SQL_LOTE, [clienteId, periodo, despuesDe, tamano]);
+  const base = [clienteId, periodo, despuesDe, tamano];
+  if (ids !== undefined && ids.length === 0) return [];
+  const r = ids === undefined ? await consultar(tx, SQL_LOTE, base) : await consultar(tx, SQL_LOTE_IDS, [...base, ids]);
   return r.rows.map((f) => ({
     id: f.id,
     origen: f.origen,

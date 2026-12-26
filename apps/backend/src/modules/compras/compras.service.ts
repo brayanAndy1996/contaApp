@@ -3,11 +3,13 @@ import {
   leerDetalleCompra,
   leerEstadoCredenciales,
   leerEstadoPeriodo,
+  leerExtrasGrilla,
   listarCompras,
   listarDiferencias,
   listarPropuestas,
   type Alcance,
   type ContappDb,
+  type PaginaListadoCompras,
 } from "@contapp/db";
 import {
   listarComprasSchema,
@@ -26,6 +28,9 @@ import { aDiferenciaDto, aPropuestaDto, escrituraEnPeriodo, exigirCliente, idDe,
 import { codificarCursor, decodificarCursor } from "./cursor.js";
 import { ComprasError } from "./errores.js";
 import { autoresDe } from "./autor.js";
+import { extrasDe } from "./acciones.service.js";
+import { aErrorHttp, exigir } from "./escritura.js";
+import { seleccionDe } from "./filtros.js";
 import { aDetalleVista, aFilaListada } from "./vistas.js";
 
 const LIMITE_POR_OMISION = 200;
@@ -79,7 +84,7 @@ export class ComprasService {
     return { trabajoId: r.trabajo.id };
   }
 
-  /** D-13: página por cursor, filtrada y ordenada en el servidor. */
+  /** D-13: página por cursor, filtrada y ordenada en el servidor. Un orden o un cursor que no valen (058, R-3) son 400. */
   async listar(
     sesion: SesionResuelta,
     alcance: Alcance,
@@ -90,23 +95,30 @@ export class ComprasService {
     const periodo = periodoDe(periodoCrudo);
     const filtros = listarComprasSchema.safeParse(query);
     if (!filtros.success) throw new AccesoError("solicitud_invalida");
-    const { cursor, limite = LIMITE_POR_OMISION, vista, alertas, proveedorNuevo, segunHistorial, regla, montos, q } = filtros.data;
+    const { cursor, limite = LIMITE_POR_OMISION, orden, sentido } = filtros.data;
     const posicion = cursor === undefined ? undefined : decodificarCursor(cursor);
-    const pagina = await this.db.withTenant(contextoDe(sesion), async (tx) => {
+    // Una foto: la página y sus extras son del mismo instante (una compra descartada en medio no deja la fila sin extras).
+    return this.db.withTenant({ ...contextoDe(sesion), foto: true }, async (tx) => {
       await exigirCliente(tx, clienteId, alcance, false);
-      return listarCompras(tx, clienteId, periodo, {
-        limite,
-        ...(posicion === undefined ? {} : { cursor: posicion }),
-        ...(vista === undefined ? {} : { vista }),
-        ...(alertas === undefined ? {} : { alertas }),
-        ...(proveedorNuevo === undefined ? {} : { proveedorNuevo }),
-        ...(segunHistorial === undefined ? {} : { segunHistorial }),
-        ...(regla === undefined ? {} : { regla }),
-        ...(montos === undefined ? {} : { montos }),
-        ...(q === undefined ? {} : { q }),
-      });
+      let pagina: PaginaListadoCompras;
+      try {
+        pagina = await listarCompras(tx, clienteId, periodo, {
+          limite,
+          orden,
+          sentido,
+          ...(posicion === undefined ? {} : { cursor: posicion }),
+          ...seleccionDe(filtros.data),
+        });
+      } catch (e) {
+        throw aErrorHttp(e);
+      }
+      // 058 (R-1): solo por las compras de la página, que son de este cliente y periodo.
+      const extras = await leerExtrasGrilla(tx, pagina.filas.map((l) => l.compra.id));
+      return {
+        filas: pagina.filas.map((l) => aFilaListada(l, exigir(extras.get(l.compra.id) ?? null))),
+        siguiente: pagina.siguiente === null ? null : codificarCursor(pagina.siguiente),
+      };
     });
-    return { filas: pagina.filas.map(aFilaListada), siguiente: pagina.siguiente === null ? null : codificarCursor(pagina.siguiente) };
   }
 
   /** D-6: la versión 1, la vigente, todas las versiones y los hallazgos de la vigente. */
@@ -119,14 +131,15 @@ export class ComprasService {
   ): Promise<DetalleCompra> {
     const periodo = periodoDe(periodoCrudo);
     const compraId = idDe(compraCruda);
-    const leido = await this.db.withTenant(contextoDe(sesion), async (tx) => {
+    const leido = await this.db.withTenant({ ...contextoDe(sesion), foto: true }, async (tx) => {
       await exigirCliente(tx, clienteId, alcance, false);
       const detalle = await leerDetalleCompra(tx, clienteId, periodo, compraId);
       // D-12: los autores del Historial se resuelven por lote, en la misma transacción.
-      return detalle === null ? null : { detalle, autores: await autoresDe(tx, detalle.versiones.map((v) => v.usuarioId)) };
+      if (detalle === null) return null;
+      return { detalle, autores: await autoresDe(tx, detalle.versiones.map((v) => v.usuarioId)), extras: await extrasDe(tx, compraId) };
     });
     if (leido === null) throw new AccesoError("no_encontrado");
-    return aDetalleVista(leido.detalle, leido.autores);
+    return aDetalleVista(leido.detalle, leido.autores, leido.extras);
   }
 
   /** DU-19: historial de descargas de compras del periodo, la más reciente primero. */

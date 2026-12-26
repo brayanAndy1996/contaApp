@@ -95,9 +95,9 @@ La marca no cambia la compra. Si decides que no es del negocio:
 
 1. En la fila, «Acciones» → «Aceptar sugerencias». En el diálogo, junto a «R-GP · Glosa de gasto personal», haz clic en «Aceptar».
 2. Lee «Esta sugerencia pide tu confirmación antes de aplicarse.» y haz clic en «Confirmar».
-3. O bien, «Acciones» → «Excluir», con su «Motivo (opcional)» ([módulo 08](08-compras.md)).
+3. O bien, «Acciones» → «Excluir», y escribe el «Motivo», que es obligatorio ([módulo 08](08-compras.md)).
 
-**Resultado esperado:** «Compra excluida.» (o «Sugerencia aceptada.»). La compra pasa a «Excluidas». La sugerencia de gasto personal **siempre** pide confirmación y no se acepta en bloque: va fila por fila.
+**Resultado esperado:** «Compra excluida.» (o «Sugerencia aceptada.»). La compra pasa a «Excluidas». Si aceptaste la sugerencia, el motivo queda como «Gasto personal (R-GP): zapatilla», con la palabra que la disparó, y se ve debajo de «Excluida». La sugerencia de gasto personal **siempre** pide confirmación y no se acepta en bloque: va fila por fila.
 
 Si la marca es falsa, no hagas nada. La compra sigue vigente, con su chip, y puedes generar el archivo igual. R-GP solo avisa y no bloquea ([módulo 10](10-generar-archivo.md)).
 

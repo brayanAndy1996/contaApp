@@ -231,7 +231,7 @@ describe("CA-4 · clasificar (RF-062, D-5)", () => {
   it("D-6: una compra excluida no se clasifica: 409 fila_excluida", async () => {
     const { c, ids } = await escenario();
     const id = ids["F001-3064"]!;
-    expect((await post(titular(), c, `/${id}/excluir`, { versionBase: 1 })).status).toBe(200);
+    expect((await post(titular(), c, `/${id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" })).status).toBe(200);
     const antes = await v.foto(c.id);
     const r = await post(titular(), c, `/${id}/clasificar`, { versionBase: 2, destino: "DNG" });
     expect(r.status, r.text).toBe(409);
@@ -376,7 +376,7 @@ describe("CA-5 · editar con cuadre por celda (RF-064, D-5)", () => {
   it("D-6: editar una compra excluida es 409 fila_excluida", async () => {
     const { c, ids } = await escenario();
     const id = ids["F001-3064"]!;
-    expect((await post(titular(), c, `/${id}/excluir`, { versionBase: 1 })).status).toBe(200);
+    expect((await post(titular(), c, `/${id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" })).status).toBe(200);
     const antes = await v.foto(c.id);
     const r = await post(titular(), c, `/${id}/editar`, { versionBase: 2, cambios: { biDg: "1.00" } });
     expect(r.status, r.text).toBe(409);
@@ -689,12 +689,12 @@ describe("CA-7 · excluir y restaurar (RF-066, HU-17, D-6)", () => {
   it("con el periodo generado, excluir y restaurar son 409 periodo_generado", async () => {
     const { c, ids } = await escenario();
     const id = ids["F001-3064"]!;
-    expect((await post(titular(), c, `/${id}/excluir`, { versionBase: 1 })).status).toBe(200);
+    expect((await post(titular(), c, `/${id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" })).status).toBe(200);
     expect((await post(titular(), c, `/${id}/restaurar`, { versionBase: 2 })).status).toBe(200);
     await v.estadoPeriodo(E.tenantId, c.id, PERIODO, "generado", contador.id);
     const antes = await v.foto(c.id);
-    const a = await post(titular(), c, `/${ids["F001-5070"]}/excluir`, { versionBase: 1 });
-    const b = await post(titular(), c, `/${id}/excluir`, { versionBase: 3 });
+    const a = await post(titular(), c, `/${ids["F001-5070"]}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" });
+    const b = await post(titular(), c, `/${id}/excluir`, { versionBase: 3, motivo: "gasto ajeno al giro" });
     for (const r of [a, b]) {
       expect(r.status, r.text).toBe(409);
       expect(r.body).toEqual({ codigo: "periodo_generado" });
@@ -705,14 +705,14 @@ describe("CA-7 · excluir y restaurar (RF-066, HU-17, D-6)", () => {
   it("restaurar una compra excluida con el periodo generado también es 409 periodo_generado", async () => {
     const { c, ids } = await escenario();
     const id = ids["F001-3064"]!;
-    expect((await post(titular(), c, `/${id}/excluir`, { versionBase: 1 })).status).toBe(200);
+    expect((await post(titular(), c, `/${id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" })).status).toBe(200);
     await v.estadoPeriodo(E.tenantId, c.id, PERIODO, "generado", contador.id);
     const r = await post(titular(), c, `/${id}/restaurar`, { versionBase: 2 });
     expect(r.status, r.text).toBe(409);
     expect(r.body).toEqual({ codigo: "periodo_generado" });
   });
 
-  it("el motivo es opcional y de hasta 200 caracteres; 201 es 400", async () => {
+  it("058 P-4: el motivo es obligatorio y de hasta 200 caracteres; 201 y sin motivo son 400", async () => {
     const { c, ids } = await escenario();
     const largo = await post(titular(), c, `/${ids["F001-3064"]}/excluir`, { versionBase: 1, motivo: "x".repeat(201) });
     expect(largo.status, largo.text).toBe(400);
@@ -720,18 +720,18 @@ describe("CA-7 · excluir y restaurar (RF-066, HU-17, D-6)", () => {
     const justo = await post(titular(), c, `/${ids["F001-3064"]}/excluir`, { versionBase: 1, motivo: "x".repeat(200) });
     expect(justo.status, justo.text).toBe(200);
     const sin = await post(titular(), c, `/${ids["F001-5070"]}/excluir`, { versionBase: 1 });
-    expect(sin.status, sin.text).toBe(200);
-    expect(esAccion(sin).fila.motivo).toBeNull();
+    expect(sin.status, sin.text).toBe(400);
+    expect(sin.body).toEqual({ codigo: "solicitud_invalida" });
   });
 
   it("excluir una ya excluida es 409 fila_excluida; con versionBase obsoleta, version_obsoleta", async () => {
     const { c, ids } = await escenario();
     const id = ids["F001-3064"]!;
-    expect((await post(titular(), c, `/${id}/excluir`, { versionBase: 1 })).status).toBe(200);
-    const dos = await post(titular(), c, `/${id}/excluir`, { versionBase: 2 });
+    expect((await post(titular(), c, `/${id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" })).status).toBe(200);
+    const dos = await post(titular(), c, `/${id}/excluir`, { versionBase: 2, motivo: "gasto ajeno al giro" });
     expect(dos.status, dos.text).toBe(409);
     expect(dos.body).toEqual({ codigo: "fila_excluida" });
-    const vieja = await post(titular(), c, `/${id}/excluir`, { versionBase: 1 });
+    const vieja = await post(titular(), c, `/${id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" });
     expect(vieja.status, vieja.text).toBe(409);
     expect(vieja.body).toEqual({ codigo: "version_obsoleta", versionVigente: 2 });
   });
@@ -739,7 +739,7 @@ describe("CA-7 · excluir y restaurar (RF-066, HU-17, D-6)", () => {
   it("una excluida sigue siendo historial del proveedor: no se vuelve a agregar su clave (CA-8)", async () => {
     const { c, ids } = await escenario();
     const id = ids["F001-3064"]!;
-    expect((await post(titular(), c, `/${id}/excluir`, { versionBase: 1 })).status).toBe(200);
+    expect((await post(titular(), c, `/${id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" })).status).toBe(200);
     const r = await post(
       titular(),
       c,
@@ -861,7 +861,7 @@ describe("CA-8 · agregar y descartar (RF-067, HU-18, D-7)", () => {
     const { c } = await escenario();
     const a = await post(titular(), c, "", cuerpoAgregar("F001", "9200"));
     const id = esAccion(a).fila.id;
-    const r = await post(titular(), c, `/${id}/excluir`, { versionBase: 1 });
+    const r = await post(titular(), c, `/${id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" });
     expect(r.status, r.text).toBe(200);
     expect((await get(titular(), c, "?vista=excluidas")).body.filas).toEqual([]);
     expect((await get(titular(), c)).body.filas.map((f: any) => f.id)).not.toContain(id);
@@ -957,7 +957,7 @@ describe("CA-3 · dos acciones simultáneas con el mismo versionBase (D-2)", () 
     const id = ids["F001-5070"]!;
     const [a, b] = await Promise.all([
       post(titular(), c, `/${id}/editar`, { versionBase: 1, cambios: { biDg: "200.00" } }),
-      post(contador, c, `/${id}/excluir`, { versionBase: 1 }),
+      post(contador, c, `/${id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" }),
     ]);
     expect([a.status, b.status].sort(), `${a.text} | ${b.text}`).toEqual([200, 409]);
     expect((await v.versiones(id)).map((x) => x.n)).toEqual([1, 2]);
@@ -1032,7 +1032,7 @@ describe("CA-11 · deshacer y rehacer (RF-065, D-14)", () => {
     const a = ids["F001-3064"]!;
     const b = ids["F001-5070"]!;
     await post(contador, c, `/${a}/clasificar`, { versionBase: 1, destino: "DNG" });
-    await post(contador, c, `/${b}/excluir`, { versionBase: 1 });
+    await post(contador, c, `/${b}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" });
     const d1 = await post(contador, c, "/deshacer");
     expect(d1.body.filas).toEqual([b]);
     const d2 = await post(contador, c, "/deshacer");
@@ -1056,7 +1056,7 @@ describe("CA-11 · deshacer y rehacer (RF-065, D-14)", () => {
     // Cada operación toca una fila distinta: deshacer una exige que la fila siga en la versión que esa operación creó.
     await post(contador, c, `/${e}/editar`, { versionBase: 1, cambios: { biDg: "150.00" } });
     await post(contador, c, `/${s}/sugerencias/aceptar`, { versionBase: 1, regla: "R-ISC", confirmar: true });
-    await post(contador, c, `/${ids["F001-5070"]}/excluir`, { versionBase: 1 });
+    await post(contador, c, `/${ids["F001-5070"]}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" });
     await post(contador, c, `/${yaExcluida}/restaurar`, { versionBase: 2 });
     for (let i = 0; i < 4; i++) expect((await post(contador, c, "/deshacer")).status, `paso ${i}`).toBe(200);
     expect((await post(contador, c, "/deshacer")).status).toBe(409);
@@ -1165,12 +1165,12 @@ const ACCIONES: { nombre: string; llamar: (a: Actor, x: Contexto) => ReturnType<
   { nombre: "editar", llamar: (a, x) => post(a, x.c, `/${x.ids["F001-3064"]}/editar`, { versionBase: 1, cambios: { biDg: "101.00" } }) },
   { nombre: "calcular", llamar: (a, x) => post(a, x.c, `/${x.ids["F001-3064"]}/calcular`, { cambios: { biDg: "101.00" } }) },
   { nombre: "aceptar sugerencia", llamar: (a, x) => post(a, x.c, `/${x.ids["F001-1040"]}/sugerencias/aceptar`, { versionBase: 1, regla: "R-ISC", confirmar: true }) },
-  { nombre: "excluir", llamar: (a, x) => post(a, x.c, `/${x.ids["F001-5070"]}/excluir`, { versionBase: 1 }) },
+  { nombre: "excluir", llamar: (a, x) => post(a, x.c, `/${x.ids["F001-5070"]}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" }) },
   { nombre: "restaurar", llamar: (a, x) => post(a, x.c, `/${x.excluida}/restaurar`, { versionBase: 2 }) },
   { nombre: "agregar", llamar: (a, x) => post(a, x.c, "", cuerpoAgregar("F001", "9700")) },
   { nombre: "descartar", llamar: (a, x) => post(a, x.c, `/${x.agregada}/descartar`, { versionBase: 1 }) },
   { nombre: "masiva clasificar", llamar: (a, x) => post(a, x.c, "/masivas/clasificar", { items: [{ compraId: x.ids["F001-3064"], versionBase: 1 }], destino: "DNG" }) },
-  { nombre: "masiva excluir", llamar: (a, x) => post(a, x.c, "/masivas/excluir", { items: [{ compraId: x.ids["F001-5070"], versionBase: 1 }] }) },
+  { nombre: "masiva excluir", llamar: (a, x) => post(a, x.c, "/masivas/excluir", { items: [{ compraId: x.ids["F001-5070"], versionBase: 1 }], motivo: "gasto ajeno al giro" }) },
   { nombre: "deshacer", llamar: (a, x) => post(a, x.c, "/deshacer") },
   { nombre: "rehacer", llamar: (a, x) => post(a, x.c, "/rehacer") },
 ];
@@ -1343,13 +1343,13 @@ const RUTAS: Ruta[] = [
   { nombre: "editar", escribe: true, metodo: "POST", ruta: (i) => `/${i["F001-3064"]}/editar`, cuerpo: () => ({ versionBase: 1, cambios: { biDg: "110.00" } }) },
   { nombre: "calcular", escribe: false, metodo: "POST", ruta: (i) => `/${i["F001-3064"]}/calcular`, cuerpo: () => ({ cambios: { biDg: "110.00" } }) },
   { nombre: "aceptar sugerencia", escribe: true, metodo: "POST", ruta: (i) => `/${i["F001-1040"]}/sugerencias/aceptar`, cuerpo: () => ({ versionBase: 1, regla: "R-ISC", confirmar: true }) },
-  { nombre: "excluir", escribe: true, metodo: "POST", ruta: (i) => `/${i["F001-3064"]}/excluir`, cuerpo: () => ({ versionBase: 1 }) },
+  { nombre: "excluir", escribe: true, metodo: "POST", ruta: (i) => `/${i["F001-3064"]}/excluir`, cuerpo: () => ({ versionBase: 1, motivo: "gasto ajeno al giro" }) },
   { nombre: "restaurar", escribe: true, metodo: "POST", ruta: (i) => `/${i["F001-3064"]}/restaurar`, cuerpo: () => ({ versionBase: 2 }) },
   { nombre: "descartar", escribe: true, metodo: "POST", ruta: (i) => `/${i["F001-3064"]}/descartar`, cuerpo: () => ({ versionBase: 1 }) },
   { nombre: "agregar", escribe: true, metodo: "POST", ruta: () => "", cuerpo: () => cuerpoAgregar("F001", "9800") },
   { nombre: "masiva clasificar", escribe: true, metodo: "POST", ruta: () => "/masivas/clasificar", cuerpo: (i) => ({ items: [{ compraId: i["F001-3064"], versionBase: 1 }], destino: "DNG" }) },
   { nombre: "masiva aceptar", escribe: true, metodo: "POST", ruta: () => "/masivas/aceptar", cuerpo: (i) => ({ items: [{ compraId: i["F001-3064"], versionBase: 1 }], regla: "R-RED" }) },
-  { nombre: "masiva excluir", escribe: true, metodo: "POST", ruta: () => "/masivas/excluir", cuerpo: (i) => ({ items: [{ compraId: i["F001-3064"], versionBase: 1 }] }) },
+  { nombre: "masiva excluir", escribe: true, metodo: "POST", ruta: () => "/masivas/excluir", cuerpo: (i) => ({ items: [{ compraId: i["F001-3064"], versionBase: 1 }], motivo: "gasto ajeno al giro" }) },
   { nombre: "masiva restaurar", escribe: true, metodo: "POST", ruta: () => "/masivas/restaurar", cuerpo: (i) => ({ items: [{ compraId: i["F001-3064"], versionBase: 2 }] }) },
   { nombre: "deshacer", escribe: true, metodo: "POST", ruta: () => "/deshacer", cuerpo: () => ({}) },
   { nombre: "rehacer", escribe: true, metodo: "POST", ruta: () => "/rehacer", cuerpo: () => ({}) },
@@ -1494,13 +1494,13 @@ describe("CA-13 · sin permiso, sin sesión y cliente archivado", () => {
     await ok("rehacer", 200);
     await ok("revisar", 200);
     await ok("reabrir", 200);
-    expect((await post(titular(), c, `/${ids["F001-5070"]}/excluir`, { versionBase: 1 })).status).toBe(200);
+    expect((await post(titular(), c, `/${ids["F001-5070"]}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" })).status).toBe(200);
     expect((await post(titular(), c, `/${ids["F001-5070"]}/restaurar`, { versionBase: 2 })).status).toBe(200);
     expect(
       (await post(titular(), c, "/masivas/clasificar", { items: [{ compraId: ids["F001-5070"], versionBase: 3 }], destino: "DNG" })).status,
     ).toBe(200);
     expect(
-      (await post(titular(), c, "/masivas/excluir", { items: [{ compraId: ids["F001-5070"], versionBase: 4 }] })).status,
+      (await post(titular(), c, "/masivas/excluir", { items: [{ compraId: ids["F001-5070"], versionBase: 4 }], motivo: "gasto ajeno al giro" })).status,
     ).toBe(200);
     expect(
       (await post(titular(), c, "/masivas/restaurar", { items: [{ compraId: ids["F001-5070"], versionBase: 5 }] })).status,
@@ -1533,7 +1533,7 @@ describe("CA-15 · una acción sobre una fila con 5.000 filas en el periodo (RNF
           ? await post(contador, c, `/${id}/clasificar`, { versionBase: 1, destino: "DGNG" })
           : i % 3 === 1
             ? await post(contador, c, `/${id}/editar`, { versionBase: 1, cambios: { biDg: "101.00" } })
-            : await post(contador, c, `/${id}/excluir`, { versionBase: 1 });
+            : await post(contador, c, `/${id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" });
       expect(r.status, r.text).toBe(200);
       tiempos.push(r.ms);
     }

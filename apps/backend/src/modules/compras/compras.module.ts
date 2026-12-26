@@ -15,6 +15,8 @@ import { ImportarPropuestaComprasService } from "./importar-propuesta.service.js
 import { MasivasComprasService } from "./masivas.service.js";
 import { PeriodoComprasService } from "./periodo.service.js";
 import { ResumenComprasService } from "./resumen.service.js";
+import { TotalesComprasController } from "./totales.controller.js";
+import { TotalesComprasService } from "./totales.service.js";
 import { XmlComprasController } from "./xml.controller.js";
 import { XmlComprasService } from "./xml.service.js";
 
@@ -27,6 +29,8 @@ import { XmlComprasService } from "./xml.service.js";
 @Module({
   controllers: [
     ExportarComprasController,
+    // 058: `GET totales` antes de `GET :compraId`.
+    TotalesComprasController,
     DetalleComprasController,
     XmlComprasController,
     DesdeXmlComprasController,
@@ -38,6 +42,7 @@ import { XmlComprasService } from "./xml.service.js";
   providers: [
     ComprasService,
     ResumenComprasService,
+    TotalesComprasService,
     ExportarComprasService,
     AccionesComprasService,
     MasivasComprasService,

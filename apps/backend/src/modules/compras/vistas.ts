@@ -5,6 +5,7 @@ import type {
   CompraListada,
   DetalleCompraLeido,
   EstadoMontos,
+  ExtrasGrillaCompra,
   HallazgoGuardadoCompra,
   SegunHistorialCompra,
   VersionHistorialCompra,
@@ -33,12 +34,17 @@ export function aHallazgoVista(h: HallazgoGuardadoCompra, fechas: FechasTasa): H
   };
 }
 
+/**
+ * `extras` es obligatorio (spec 058, R-1): toda respuesta con fila trae `corregida` y `glosa`, o la grilla borraría esas celdas al actuar
+ * sobre la fila.
+ */
 export function aFilaVista(
   c: CompraLeida,
   proveedorNuevo: boolean,
   hallazgos: HallazgoGuardadoCompra[],
   segunHistorial: SegunHistorialCompra | null,
   estadoMontos: EstadoMontos,
+  extras: ExtrasGrillaCompra,
 ): FilaCompraVista {
   const fechas = fechasDe(c);
   return {
@@ -60,17 +66,19 @@ export function aFilaVista(
     segunHistorial: segunHistorial === null ? null : { reglaId: segunHistorial.reglaId },
     hallazgos: hallazgos.map((h) => aHallazgoVista(h, fechas)),
     estadoMontos,
+    corregida: extras.corregida,
+    glosa: extras.glosa,
     // Spec 043: datos para SUNAT de la versión vigente; la propiedad no existe si la compra no tiene ninguno (CA-12).
     ...(c.datosOficiales === undefined ? {} : { datosOficiales: c.datosOficiales }),
   };
 }
 
-export const aFilaListada = (l: CompraListada): FilaCompraVista =>
-  aFilaVista(l.compra, l.proveedorNuevo, l.hallazgos, l.segunHistorial, l.estadoMontos);
+export const aFilaListada = (l: CompraListada, extras: ExtrasGrillaCompra): FilaCompraVista =>
+  aFilaVista(l.compra, l.proveedorNuevo, l.hallazgos, l.segunHistorial, l.estadoMontos, extras);
 
 /** La fila vigente de un detalle ya leído. */
-export const aFilaDetalle = (d: DetalleCompraLeido): FilaCompraVista =>
-  aFilaVista(d.compra, d.proveedorNuevo, d.hallazgos, d.segunHistorial, d.estadoMontos);
+export const aFilaDetalle = (d: DetalleCompraLeido, extras: ExtrasGrillaCompra): FilaCompraVista =>
+  aFilaVista(d.compra, d.proveedorNuevo, d.hallazgos, d.segunHistorial, d.estadoMontos, extras);
 
 export function aVersionVista(v: VersionHistorialCompra, autores: Autores): VersionCompraVista {
   return {
@@ -87,8 +95,8 @@ export function aVersionVista(v: VersionHistorialCompra, autores: Autores): Vers
   };
 }
 
-export function aDetalleVista(d: DetalleCompraLeido, autores: Autores): DetalleCompra {
-  const vigente = aFilaDetalle(d);
+export function aDetalleVista(d: DetalleCompraLeido, autores: Autores, extras: ExtrasGrillaCompra): DetalleCompra {
+  const vigente = aFilaDetalle(d, extras);
   const versiones = d.versiones.map((v) => aVersionVista(v, autores));
   return { original: versiones[0]!, vigente, versiones, hallazgos: vigente.hallazgos };
 }

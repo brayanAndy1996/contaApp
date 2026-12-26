@@ -126,6 +126,8 @@ Las rutas viven bajo `/clientes/:clienteId/periodos/:periodo/compras`, repartida
 | `POST …/masivas/{clasificar,aceptar,excluir,restaurar}` | Lo mismo en masa, hasta 5.000 filas | `sire.clasificar` |
 | `POST …/deshacer` · `…/rehacer` | Pila de deshacer del usuario en el periodo | `sire.clasificar` |
 | `GET …/resumen` · `GET …/exportar.xlsx` | Resumen por casillero y Excel del periodo | `clientes.ver` |
+| `GET …` (listado) | Compras por bloques, con `cursor`, `orden` y `sentido` (058a) | `clientes.ver` |
+| `GET …/totales?<filtros>` | Pie de la grilla: suma todo lo filtrado de la vista marcada, en soles (058a). Controlador propio, registrado antes que `:compraId` | `clientes.ver` |
 
 ### `versionBase`: «lo que viste es lo que corriges»
 
@@ -183,7 +185,7 @@ En bloque solo entran las sugerencias que **no piden confirmación ni dato** (DU
 
 ### Excluir, restaurar, agregar y descartar
 
-- **Excluir** (D-6) es una versión con `excluida = true` y motivo opcional (hasta 200 caracteres): sale de los totales y pasa a la vista «excluidas». Restaurar es otra versión.
+- **Excluir** (D-6) es una versión con `excluida = true` y motivo **obligatorio** desde la 058a: de 1 a 200 caracteres, en una línea y no solo espacios. El esquema compartido lo valida en la fila y en el lote, así que sin motivo la API responde 400 y no escribe nada. La exclusión sale de los totales y pasa a la vista «excluidas». Restaurar es otra versión. Las exclusiones anteriores pueden no tener motivo: la pantalla dice «Sin motivo registrado» y no bloquea nada.
 - **Agregar** (D-7) crea una `compra` con `origen = agregada` y versión 1. Si la clave ya existe, `409 duplicado` con el id de la existente.
 - **Descartar** vale solo para una agregada: la quita (no cuenta como excluida) y libera su clave. Una fila del SIRE nunca se descarta: se excluye. Por eso «excluir» una agregada equivale a descartarla (DU-16).
 
@@ -334,7 +336,7 @@ La pantalla es `apps/frontend/app/(app)/clientes/[clienteId]/compras/page.tsx`, 
 
 5.000 filas × ~20 columnas son 100.000 celdas. Si el navegador dibujara todas, la pantalla se arrastraría. **Virtualizar** es dibujar solo lo que se ve más un pequeño margen, y reciclar las filas al desplazarse: como una ventanilla que se mueve sobre un libro enorme.
 
-- **TanStack Table** da el modelo de columnas y filas (con columnas fijas a izquierda y derecha, P-8).
+- **TanStack Table** da el modelo de columnas y filas (con columnas fijas a izquierda y derecha, P-8, según el ancho de la ventana desde la 058a).
 - **TanStack Virtual** decide qué filas y qué columnas están en la ventana.
 - El teclado, `role="grid"` y la edición son propios.
 
@@ -357,6 +359,14 @@ El listado no pide 5.000 filas de golpe: las pide en bloques de 1.000 (`TAMANO_B
 
 A diferencia de «página 3 de 5», un cursor no se desordena si alguien agrega una compra mientras cargas.
 
+Desde la 058a el cursor también lleva el orden elegido (`{ o, d, k }`): si no coincide con la petición, o `k` no es del tipo de la columna, la respuesta es 400. El detalle del orden y del pie de totales está en el RP-7 del [módulo 17](17-rendimiento.md).
+
+### Columnas, orden y totales al pie (058a)
+
+- **Columnas.** La lista de columnas está en `apps/frontend/lib/columnas-compras.ts` (`COLUMNAS_GRILLA`) y las fijas en `COLUMNAS_FIJAS`: más de 1440 px, casilla, tipo, comprobante y proveedor a la izquierda, y total, lupa y acciones a la derecha; de 1024 a 1440 px, solo casilla y comprobante a la izquierda y total a la derecha; menos de 1024 px, ninguna. Lo que no está fijo se puede ocultar. La preferencia vive en `localStorage["contapp.compras.columnas"]` (`{"v":1,"ocultas":[…]}`) y es por navegador: los ids desconocidos o fijos se ignoran y, sin datos válidos, empiezan ocultas `tipoCambio`, `glosa` y `origen`.
+- **Orden.** `listarCompras` acepta `orden` y `sentido`. Cada columna tiene una sentencia fija de un mapa cerrado: lo que escribe el usuario nunca entra en el texto SQL. Los vacíos van al final en los dos sentidos.
+- **Totales.** `GET …/totales?<filtros>` suma todo lo filtrado en una sola lectura (`totales.service.ts`), con la misma fórmula que el resumen. El navegador solo muestra lo que llega: si la petición falla, dice «No se pudieron calcular los totales» y no suma nada.
+
 ### Edición por fila con teclado y cuadre en vivo
 
 Como en una hoja de cálculo (D-6, P-3): Enter, F2 o doble clic abren la fila; Tab y Shift+Tab pasan entre celdas de monto; Esc descarta. Al salir de la fila se envía **un solo** `editar` con todas las celdas cambiadas: una versión y un Ctrl+Z por fila.
@@ -377,7 +387,7 @@ Entra texto, sale texto. La prueba estática `apps/frontend/compras.estatico.spe
 
 ### Acciones masivas con informe
 
-Casillas por fila, «seleccionar las N del filtro» (tope 5.000) y una barra con clasificar, excluir, restaurar y «Aceptar R-RED» (`barra-masiva.tsx`). Cada ítem lleva el `versionBase` de la fila cargada. El resultado se muestra en `informe-masivo.tsx`: «N aplicadas» y la lista de rechazadas con el comprobante y un motivo legible por código; las `version_obsoleta` se recargan.
+Casillas por fila, «seleccionar las N del filtro» (tope 5.000) y una barra con clasificar, excluir, restaurar y «Aceptar R-RED» (`barra-masiva.tsx`). Excluir pide un motivo obligatorio, el mismo para todas las seleccionadas (058a). Cada ítem lleva el `versionBase` de la fila cargada. El resultado se muestra en `informe-masivo.tsx`: «N aplicadas» y la lista de rechazadas con el comprobante y un motivo legible por código; las `version_obsoleta` se recargan.
 
 ### Ctrl+Z / Ctrl+Y
 

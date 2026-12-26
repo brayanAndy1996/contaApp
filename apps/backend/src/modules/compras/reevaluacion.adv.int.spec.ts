@@ -109,7 +109,7 @@ describe("T21 · caja negra · bandera P-4 cambiada entre evaluar y aceptar (D-7
     const [doc] = await documentosXml(v, c.id);
     await forzarOrigen(v, doc!.id, "simulado"); // el XML vigente es el del mock (P-4)
     // Una versión nueva se evalúa con el simulado y la bandera en 1 (excluir y restaurar no cambian montos).
-    expect((await post(contador, c, id, "/excluir", { versionBase: 1 })).status).toBe(200);
+    expect((await post(contador, c, id, "/excluir", { versionBase: 1, motivo: "gasto ajeno al giro" })).status).toBe(200);
     expect((await post(contador, c, id, "/restaurar", { versionBase: 2 })).status).toBe(200);
     const antes = await detalle(c, id);
     expect(antes.body.xml).toMatchObject({ estado: "disponible", origen: "simulado" });

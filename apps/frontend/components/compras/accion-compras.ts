@@ -31,14 +31,17 @@ export async function recargarTrasExito(
   ]);
 }
 
-/** Tras un error del servidor: recarga la fila solo si lo que se veía quedó viejo. */
+/**
+ * Tras un error del servidor: recarga solo si lo que se veía quedó viejo (409) o ya no existe (404). Otra persona lo
+ * cambió, así que también se movieron el resumen y el pie (058a T14b).
+ */
 export async function recargarTrasError(
   contexto: ContextoCompras,
   compraId: string,
   error: ErrorCompras,
 ): Promise<void> {
-  if (CODIGOS_FILA_VIEJA.has(error.codigo)) {
-    await contexto.recargarFila(compraId);
+  if (error.status === 404 || CODIGOS_FILA_VIEJA.has(error.codigo)) {
+    await recargarTrasExito(contexto, compraId);
   }
 }
 

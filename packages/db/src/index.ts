@@ -315,8 +315,10 @@ export { leerExistentesCompras, leerProveedoresConocidos } from "./compras/exist
 export { leerFilasReemplazo } from "./compras/filas-reemplazo";
 export {
   contarMontosUsd,
+  idsDelFiltro,
   leerDetalleCompra,
   leerEstadosMontos,
+  leerExtrasGrilla,
   leerHallazgosVigentes,
   leerLoteParaResumen,
   leerOrigenesCompras,
@@ -327,13 +329,18 @@ export type {
   CompraParaResumen,
   CursorListado as CursorListadoCompras,
   DetalleLeido as DetalleCompraLeido,
+  ExtrasGrilla as ExtrasGrillaCompra,
   FiltrosListado as FiltrosListadoCompras,
+  FiltrosSeleccion as FiltrosSeleccionCompras,
   HallazgoGuardadoFila as HallazgoGuardadoCompra,
   PaginaListado as PaginaListadoCompras,
   SegunHistorialLeido as SegunHistorialCompra,
   VersionHistorial as VersionHistorialCompra,
   VistaListado as VistaListadoCompras,
 } from "./compras/lectura";
+// Spec 058: columnas por las que se ordena el listado (lista cerrada).
+export { ORDENES_LISTADO as ORDENES_LISTADO_COMPRAS } from "./compras/orden";
+export type { OrdenListado as OrdenListadoCompras, SentidoListado as SentidoListadoCompras } from "./compras/orden";
 export { COLUMNAS_MONTO as COLUMNAS_MONTO_COMPRA } from "./compras/tipos";
 // Spec 043: datos para SUNAT (CAR, vencimiento, DAM, documento modificado, nombre del cliente) de una versión de compra o de una venta.
 export type { DatosOficialesDb, DocumentoModificadoDb } from "./datos-oficiales";

@@ -97,7 +97,7 @@ describe("DU-16 · excluir una agregada la descarta (individual y en masa)", () 
   it("excluir con una versionBase vieja es 409 version_obsoleta y la agregada sigue viva", async () => {
     const c = await nuevoCliente();
     const id = await sembrar(c, 5, { origen: "agregada" });
-    const r = await post(c, `/${id}/excluir`, { versionBase: 9 });
+    const r = await post(c, `/${id}/excluir`, { versionBase: 9, motivo: "gasto ajeno al giro" });
     expect(r.status, r.text).toBe(409);
     expect(r.body).toEqual({ codigo: "version_obsoleta", versionVigente: 1 });
     expect((await v.compras(c.id)).find((x) => x.id === id)!.descartada).toBe(false);
@@ -135,7 +135,7 @@ describe("DU-16 · excluir una agregada la descarta (individual y en masa)", () 
   it("en masa con solo agregadas: se descartan y no hay operación", async () => {
     const c = await nuevoCliente();
     const agregadas = [await sembrar(c, 11, { origen: "agregada" }), await sembrar(c, 12, { origen: "agregada" })];
-    const r = await post(c, "/masivas/excluir", { items: agregadas.map((compraId) => ({ compraId, versionBase: 1 })) });
+    const r = await post(c, "/masivas/excluir", { items: agregadas.map((compraId) => ({ compraId, versionBase: 1 })), motivo: "gasto ajeno al giro" });
     expect(r.status, r.text).toBe(200);
     expect(r.body).toEqual({ operacionId: null, aplicadas: 2, rechazadas: [] });
     expect((await v.compras(c.id)).filter((x) => x.descartada)).toHaveLength(2);
@@ -146,7 +146,7 @@ describe("DU-16 · excluir una agregada la descarta (individual y en masa)", () 
   it("un id inexistente al excluir en masa se informa no_encontrada", async () => {
     const c = await nuevoCliente();
     const inexistente = randomUUID();
-    const r = await post(c, "/masivas/excluir", { items: [{ compraId: inexistente, versionBase: 1 }] });
+    const r = await post(c, "/masivas/excluir", { items: [{ compraId: inexistente, versionBase: 1 }], motivo: "gasto ajeno al giro" });
     expect(r.status, r.text).toBe(200);
     expect(r.body.rechazadas).toEqual([{ compraId: inexistente, codigo: "no_encontrada" }]);
   });

@@ -112,7 +112,7 @@ describe("H-016-10 · aceptar re-evalúa con el entorno actual: la bandera P-4 c
     const [doc] = await documentosXml(v, c.id);
     await forzarOrigen(v, doc!.id, "simulado");
     // Versión nueva evaluada con el simulado y la bandera en 1 (excluir y restaurar no cambian montos): versión vigente 3.
-    expect((await post(c, id, "/excluir", { versionBase: 1 })).status).toBe(200);
+    expect((await post(c, id, "/excluir", { versionBase: 1, motivo: "gasto ajeno al giro" })).status).toBe(200);
     expect((await post(c, id, "/restaurar", { versionBase: 2 })).status).toBe(200);
     const visto = await detalle(c, id);
     expect(visto.body.xml).toMatchObject({ estado: "disponible", origen: "simulado" });

@@ -145,6 +145,9 @@ export function evaluarPorPeriodo(tx: Tx, clienteId: string): (periodo: string) 
   };
 }
 
+/** 058: un orden fuera de la lista o un cursor que no es de la petición son una query mal formada. */
+const SOLICITUD_INVALIDA: ReadonlySet<string> = new Set(["solicitud_invalida", "orden_invalido", "cursor_invalido"]);
+
 const CODIGOS_PROPIOS: ReadonlySet<string> = new Set<CodigoCompras>([
   "version_obsoleta",
   "fila_excluida",
@@ -168,7 +171,7 @@ const CODIGOS_PROPIOS: ReadonlySet<string> = new Set<CodigoCompras>([
 export function aErrorHttp(e: unknown, datoPedido?: "gravado" | "destino"): unknown {
   if (!(e instanceof ComprasReglaError)) return e;
   if (e.codigo === "no_encontrada") return new AccesoError("no_encontrado");
-  if (e.codigo === "solicitud_invalida") return new AccesoError("solicitud_invalida");
+  if (SOLICITUD_INVALIDA.has(e.codigo)) return new AccesoError("solicitud_invalida");
   if (!CODIGOS_PROPIOS.has(e.codigo)) return e;
   const codigo = e.codigo as CodigoCompras;
   return new ComprasError(codigo, {

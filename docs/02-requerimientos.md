@@ -105,7 +105,7 @@ Fecha: 2026-10-24 · Base: [01-definiciones-base.md](01-definiciones-base.md), c
 | RF-063 | Clasificación masiva: seleccionar varias filas (o filtrar por proveedor) y asignar destino. | M | R1 |
 | RF-064 | **Edición tipo Excel**: editar cualquier monto de la fila con recálculo del total y validación de cuadre en vivo. | M | R1 |
 | RF-065 | Deshacer / rehacer cambios dentro de la sesión de trabajo del periodo. | S | R1 |
-| RF-066 | Excluir una compra ("No deducible") con motivo opcional; queda visible en una sección de excluidas y puede restaurarse. | M | R1 |
+| RF-066 | Excluir una compra ("No deducible") con motivo obligatorio de 1 a 200 caracteres (RF-177, hecho en 058a); queda visible en una sección de excluidas y puede restaurarse. | M | R1 |
 | RF-067 | Agregar una compra no propuesta por el SIRE (formulario o subiendo XML que se interpreta automáticamente). | M | R1 |
 | RF-068 | Separar visualmente "compras con IGV" y "compras sin IGV" (no generan crédito fiscal). | M | R1 |
 | RF-069 | Resumen por casillero (BI y IGV en DG, DGNG, DNG, no gravadas, ISC, otros) con diferencia entre la propuesta original y la corregida. | M | R1 |
@@ -240,8 +240,8 @@ Se aprueban con la spec que los cubre. Origen: [requerimientos/2026-12-contador.
 | RF-173 | Subir varios XML o un ZIP y emparejarlos con las compras del periodo. | S | 055 |
 | RF-174 | Validar en lote si los comprobantes están vigentes o anulados antes de enviar. | S | 056 |
 | RF-175 | Importar los XML que llegan a un correo de compras. | C | 057 |
-| RF-176 | Grilla de compras: vencimiento, tipo de cambio, total en soles, glosa, estado y totales al pie. | S | 058 |
-| RF-177 | Corregir fecha y tipo de cambio de una compra con su valor anterior; motivo obligatorio al excluir. Cambia RF-066. | S | 058 |
+| RF-176 | Grilla de compras: vencimiento, tipo de cambio, total en soles, glosa, estado y totales al pie. *Hecho en 058a.* | S | 058 |
+| RF-177 | Corregir fecha y tipo de cambio de una compra con su valor anterior (*pendiente, 058b*); motivo obligatorio al excluir (*hecho en 058a*). Cambia RF-066. | S | 058 |
 | RF-178 | Ventas: corregir montos, excluir cualquier fila con motivo y exportar a Excel. | S | 059 |
 | RF-179 | Aceptar ventas con exportación, IVAP y descuentos en la descarga, la grilla y el archivo oficial. | M | 060 |
 | RF-180 | Estados del periodo hasta «Presentado», eliminar el preliminar y generar el registro final. | S | 061 |
