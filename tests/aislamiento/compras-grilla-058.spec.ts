@@ -207,7 +207,7 @@ describe("listarCompras · orden por cada columna, en ambos sentidos", () => {
     const o1 = { serie: "F001", numero: "1000", docNumero: "20100070901", razonSocial: "gamma sac", fecha: "2026-10-05", montos: { biDg: "100.00", igvDg: "18.00" } };
     const r1 = await poner("r1", o1, { tipo: 1, comprobante: 4, proveedor: 4, vencimiento: 2, tipoCambio: null, glosa: 3, estado: 2, origen: 2, moneda: 1, destino: 1, alertas: null });
     // r2: SUNAT, USD, DNG, con R-ISC, sin vencimiento.
-    const o2 = { tipoDoc: "03", serie: "F001", numero: "999", docNumero: "20100070902", razonSocial: "BETA SAC", fecha: "2026-10-05", moneda: "USD" as const, tipoCambio: "3.750", montos: { biDng: "200.00", igvDng: "36.00" } };
+    const o2 = { tipoDoc: "03", serie: "F001", numero: "999", docNumero: "20100070908", razonSocial: "BETA SAC", fecha: "2026-10-05", moneda: "USD" as const, tipoCambio: "3.750", montos: { biDng: "200.00", igvDng: "36.00" } };
     const r2 = await poner("r2", o2, { tipo: 2, comprobante: 3, proveedor: 2, vencimiento: null, tipoCambio: 2, glosa: 1, estado: 1, origen: 2, moneda: 2, destino: 3, alertas: 1 });
     // r3: a mano, USD sin marca (montos por confirmar → con observación), DGNG, sin XML.
     const o3 = { origen: "agregada" as const, tipoDoc: "03", serie: "B001", numero: "7", docNumero: "20100070903", razonSocial: "Álamo SAC", fecha: "2026-10-10", moneda: "USD" as const, tipoCambio: "3.700", montos: { biDgng: "50.00", igvDgng: "9.00" } };
@@ -303,7 +303,7 @@ describe("idsDelFiltro · las mismas compras que el listado, con cada filtro", (
   beforeAll(async () => {
     c = await ec.cliente(X);
     const s = async (nombre: string, o: Sembrar) => (id[nombre] = (await sembrar(c, o)).id);
-    await s("conIgv", { serie: "F001", numero: "1", docNumero: "20100070911", razonSocial: "ALFA SAC" });
+    await s("conIgv", { serie: "F001", numero: "1", docNumero: "20100070921", razonSocial: "ALFA SAC" });
     await s("sinIgv", { serie: "B001", numero: "2", docNumero: "20100070912", razonSocial: "BETA SAC", montos: { noGravado: "20.00" } });
     await s("alerta", { serie: "F001", numero: "3", docNumero: "20100070913", razonSocial: "GAMMA SAC" });
     await s("conocida", { serie: "F001", numero: "4", docNumero: "20100070914", razonSocial: "DELTA SAC" });

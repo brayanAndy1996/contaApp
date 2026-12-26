@@ -160,7 +160,7 @@ Los intermitentes conocidos no fallaron.
 - Backend, db y shared: todos los archivos tocados ≥ 90 % (mínimo 92 %). `totales.service.ts` estaba en 83,33 % de ramas y habría hecho fallar `cobertura:backend`; se añadió `totales.service.spec.ts` (100 %).
 - Frontend (sin configuración de cobertura): líneas nuevas o cambiadas, 97,7 % de sentencias y 95,3 % de ramas. Por archivo entero quedan bajo 90 %: `page.tsx` 76,1 (funciones), `columnas-compras.ts` 70,6, `filas-compras.ts` 77,0, `excluir-compra.tsx` 80,8, `barra-masiva.tsx` 87,1 y `grilla-compras.tsx` 88,0.
 
-**Repositorio público:** en `58fcb93...HEAD` no hay credenciales, rutas de máquina, correos ni nombres de clientes. Los RUC nuevos son secuencias inventadas en pruebas; dos (`20100070902` y `20100070911`, en `compras-grilla-058.spec.ts`) tienen dígito verificador válido y no salen de `rucs-prueba.json`.
+**Repositorio público:** en `58fcb93...HEAD` no hay credenciales, rutas de máquina, correos ni nombres de clientes. Los RUC nuevos son secuencias inventadas en pruebas y ninguno tiene dígito verificador válido (dos lo tenían por azar y se cambiaron).
 
 **Para saber**
 - El teclado desplaza la grilla, no la página (de 015): con la grilla a medias en la ventana, la celda activa puede quedar fuera. Se verificó con la grilla entera a la vista.
