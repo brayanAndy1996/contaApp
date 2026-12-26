@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- cuerpos JSON dinámicos en pruebas */
 // Spec 043 (T12b): con el formato OFICIAL (registro de producción, sin el mock del provisional), excluir sigue siendo la salida de
-// una venta del SIRE con error de su propia fila (012b D12), también cuando el error es una condicional nueva de R-4 (nombre del
+// una venta del SIRE con error de su propia fila (012b D12; desde 059a, de cualquier venta del SIRE), también cuando el error es una condicional nueva de R-4 (nombre del
 // cliente, documento modificado) o cuando la fila tiene varios errores. Una fila con dos errores sale dos veces en `errores` del
 // previo, pero se excluye una sola vez: el segundo intento es `ya_excluida`, no `no_excluible`.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -87,11 +87,12 @@ describe("043 · excluir una venta del SIRE con errores del formato oficial", ()
     expect(await A.exclusiones(c.id)).toHaveLength(1);
   });
 
-  it("una boleta sin error sigue sin ser excluible: 409 no_excluible", async () => {
+  // Cambiada por 059a (R-1, P-1 aprobada): fijaba «solo con error» (012b D12) y esperaba 409 `no_excluible`.
+  it("una boleta sin error también es excluible: 200", async () => {
     const { c, ids } = await conVentas();
     const r = await excluir(c, ids[0]!);
-    expect(r.status, r.text).toBe(409);
-    expect(r.body).toEqual({ codigo: "no_excluible" });
-    expect(await A.exclusiones(c.id)).toEqual([]);
+    expect(r.status, r.text).toBe(200);
+    expect(r.body.exclusion).toMatchObject({ motivo: MOTIVO });
+    expect(await A.exclusiones(c.id)).toEqual([expect.objectContaining({ venta_id: ids[0], restaurada: false })]);
   });
 });

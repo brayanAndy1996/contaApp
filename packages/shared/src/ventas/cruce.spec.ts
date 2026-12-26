@@ -139,3 +139,29 @@ describe("ventas/index.ts reexporta el cruce", () => {
     expect((ventas as Record<string, unknown>).solicitudCruceSchema).toBeDefined();
   });
 });
+
+// Spec 059a · T1 (R-4, CA-2; P-4 aprobada). `cruceVentasSchema` (listo) gana `excluidas: z.array(emitidoDtoSchema).default([])`:
+// emitidos vigentes en SOL que están en la propuesta como venta excluida. `conteos` no cambia.
+describe("059 · CruceVentasDto.excluidas", () => {
+  const excluidasDe = (v: unknown): unknown => (cruceVentasSchema.parse(v) as { excluidas?: unknown }).excluidas;
+  const f001 = emitido({ tipo: "01", serie: "F001", numero: "11", clave: "01|F001|11", tipoDocReceptor: "6", docReceptor: "20700000011" });
+
+  it("conserva los emitidos excluidos con la forma de un emitido", () => {
+    expect(excluidasDe(listo({ excluidas: [f001] }))).toEqual([f001]);
+  });
+
+  it("sin la clave queda la lista vacía (una respuesta anterior sigue valiendo)", () => {
+    expect(excluidasDe(listo())).toEqual([]);
+  });
+
+  it("sus montos también son cadenas, nunca number", () => {
+    expect(ok(listo({ excluidas: [emitido({ total: 236 })] }))).toBe(false);
+    expect(ok(listo({ excluidas: [emitido({ igv: 36 })] }))).toBe(false);
+    expect(ok(listo({ excluidas: "F001-11" }))).toBe(false);
+  });
+
+  it("los conteos no ganan claves", () => {
+    const r = cruceVentasSchema.parse(listo({ conteos: { emitidos: 4, vigentes: 3, anulados: 1, faltantes: 1, excluidas: 1 } }));
+    expect((r as { conteos: object }).conteos).toEqual({ emitidos: 4, vigentes: 3, anulados: 1, faltantes: 1 });
+  });
+});

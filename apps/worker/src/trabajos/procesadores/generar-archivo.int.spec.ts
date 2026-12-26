@@ -59,7 +59,7 @@ import {
   limpiarPrefijo,
   nuevoPrefijo,
 } from "../../../test/trabajos.js";
-import { mundoVentas, sembrarManual, sembrarPropuesta, sembrarSalto, type MundoVentas } from "../../../test/ventas.js";
+import { fila, mundoVentas, sembrarManual, sembrarPropuesta, sembrarSalto, type MundoVentas } from "../../../test/ventas.js";
 import { ErrorArchivo, generarArchivo, type DepsGenerarArchivo, type ResultadoGenerarArchivo } from "./generar-archivo.js";
 
 // Spec 012b, T5 (rojo; integración con PostgreSQL y Redis reales, BullMQ real y un storage en memoria): el procesador
@@ -428,6 +428,40 @@ describe("CA-2 / CA-10: ventas genera el RVIE provisional", () => {
     await fijarEstado(admin, "ventas", m, "revisado");
     await generar(m, almacen, await parametros(m, "ventas", "revisado"));
     expect(await estadoDe(admin, "ventas", m.c.id)).toMatchObject({ estado: "generado", marcado_por: m.u });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Spec 059a · CA-1: la excluida sin error no va en el archivo (el worker ya lo hace; no cambia con 059a)
+// ---------------------------------------------------------------------------------------------------------------
+
+describe("059 CA-1: excluida F001-11 (cuadra, sin error), el archivo tiene 3 líneas", () => {
+  it("TXT sin F001-11, versión con excluidas = 1 e impacto -36.00", async () => {
+    const m = await mundo();
+    const almacen = new AlmacenEspia();
+    const prop = await sembrarPropuesta(admin, m, { filas: 4 });
+    await sembrarVentaSire(admin, m, prop, ventaFactura("F001", "10", { baseGravada: "1000.00", igv: "180.00", total: "1180.00" }));
+    const f11 = await sembrarVentaSire(admin, m, prop, ventaFactura("F001", "11", { baseGravada: "200.00", igv: "36.00", total: "236.00" }));
+    await sembrarVentaSire(admin, m, prop, ventaFactura("F001", "12", { baseGravada: "500.00", igv: "90.00", total: "590.00" }));
+    await sembrarVentaSire(
+      admin,
+      m,
+      prop,
+      fila("B001", "20", { baseGravada: "0.00", igv: "0.00", exonerada: "300.00", total: "300.00" }),
+    );
+    await sembrarExclusion(admin, m, f11, "Emitida por error");
+
+    await generar(m, almacen, await parametros(m, "ventas"));
+
+    const [v] = await versionesDe(admin, m.c.id);
+    expect(v).toMatchObject({ lineas: 3, excluidas: 1, agregadas: 0, modificadas: 0, impacto_total: "-36.00" });
+    const lineas = lineasDeTxt(leerZipUnico(await almacen.leer(v!.ruta)).contenido);
+    expect(lineas).toHaveLength(3);
+    const campos = lineas.map((l) => l.split("|"));
+    // F001-10, F001-12 y B001-20; ninguna línea es la 11 de la serie F001.
+    expect(campos.filter((c) => c.includes("F001")).length).toBe(2);
+    expect(campos.filter((c) => c.includes("F001") && c.includes("11"))).toEqual([]);
+    expect(campos.filter((c) => c.includes("B001") && c.includes("20")).length).toBe(1);
   });
 });
 

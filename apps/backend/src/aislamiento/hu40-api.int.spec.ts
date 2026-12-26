@@ -1069,6 +1069,7 @@ function casosArchivos(): Caso[] {
     caso("POST", "ventas", "/estado/reabrir", () => "/estado/reabrir", () => ({ estadoVisto: "revisado" })),
     caso("POST", "ventas", "/:ventaId/excluir", () => `/${randomUUID()}/excluir`, () => ({ motivo: "Intruso HU40" })),
     caso("POST", "ventas", "/:ventaId/restaurar", () => `/${randomUUID()}/restaurar`, () => ({})),
+    caso("GET", "ventas", "/exportar.xlsx", () => "/exportar.xlsx"), // 059a (R-6, R-12)
   ];
 }
 

@@ -126,11 +126,13 @@ const CLAVES_EMITIDO = [
   "tipoDocReceptor",
   "total",
 ];
+// 059a (R-4): la respuesta gana `excluidas` (campo nuevo; vacío si no hay ventas excluidas).
 const CLAVES_LISTO = [
   "anulados",
   "conteos",
   "ejecutadoEn",
   "estado",
+  "excluidas",
   "faltantes",
 ];
 
@@ -1036,5 +1038,54 @@ describe("CA-8 · ni claves, ni montos, ni documentos en logs, errores ni audito
       expect(r.text).not.toContain(CANARIO.docReceptor);
       expect(r.text).not.toContain(CANARIO.nombre);
     }
+  });
+});
+
+// Spec 059a (R-4, CA-2; P-4 aprobada). `CruceVentasDto.excluidas`: emitidos VIGENTES del cruce cuya clave es la de una venta excluida,
+// en el orden de `faltantes`. No son faltantes y `conteos` no gana claves.
+describe("059 CA-2 · emitidas en SOL y excluidas de la propuesta", () => {
+  const f001 = (numero: string, extra: Record<string, unknown> = {}) =>
+    emitido({ tipo: "01", serie: "F001", numero, baseGravada: "100.00", igv: "18.00", total: "118.00", ...extra });
+  async function conF001(numeros: number[], excluidos: number[]): Promise<Cliente> {
+    const c = await nuevo();
+    const ids = await b.v.sembrarVentas(
+      E.tenantId,
+      c.id,
+      numeros.map((n) => fila("F001", n, { tipo: "01" })),
+      { usuarioId: E.titular.id },
+    );
+    for (const [i, n] of numeros.entries()) if (excluidos.includes(n)) await b.excluir(E.tenantId, c.id, ids[i]!, contador.id);
+    return c;
+  }
+
+  it("F001-11 excluida y vigente en SOL: en excluidas, con la forma de un emitido, y no en faltantes", async () => {
+    const c = await conF001([10, 11, 12], [11]);
+    await b.sembrarCruce(E.tenantId, c.id, [f001("10"), f001("11"), f001("12")]);
+    const r = await leer(contador, c);
+    expect(r.status, r.text).toBe(200);
+    expect(r.body.faltantes).toEqual([]);
+    expect(r.body.conteos).toEqual({ emitidos: 3, vigentes: 3, anulados: 0, faltantes: 0 });
+    expect(claves(r.body.excluidas)).toEqual(["01|F001|11"]);
+    expect(Object.keys(r.body.excluidas[0]).sort()).toEqual(CLAVES_EMITIDO);
+    expect(r.body.excluidas[0]).toMatchObject({ serie: "F001", numero: "11", total: "118.00", estado: "vigente" });
+  });
+
+  it("sin excluidas la lista va vacía; excluir después la llena sin volver a cruzar", async () => {
+    const c = await conF001([10, 11], []);
+    await b.sembrarCruce(E.tenantId, c.id, [f001("10"), f001("11")]);
+    expect((await leer(contador, c)).body.excluidas).toEqual([]);
+    const [fila11] = (await b.v.ventas(c.id)).filter((x) => x.numero === "11");
+    await b.excluir(E.tenantId, c.id, fila11!.id, contador.id);
+    expect(claves((await leer(contador, c)).body.excluidas)).toEqual(["01|F001|11"]);
+  });
+
+  it("anulada en SOL y excluida: solo en anulados; excluida que SOL no lista: en ninguna; orden numérico", async () => {
+    const c = await conF001([9, 10, 11, 12], [9, 10, 11, 12]);
+    await b.sembrarCruce(E.tenantId, c.id, [f001("10"), f001("9"), f001("11", { estado: "anulado" })]);
+    const r = await leer(contador, c);
+    expect(r.status, r.text).toBe(200);
+    expect(claves(r.body.excluidas)).toEqual(["01|F001|9", "01|F001|10"]);
+    expect(claves(r.body.anulados)).toEqual(["01|F001|11"]);
+    expect(r.body.faltantes).toEqual([]);
   });
 });

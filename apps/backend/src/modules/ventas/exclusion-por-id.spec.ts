@@ -12,18 +12,12 @@ vi.mock("@contapp/db", async (original) => ({
   leerFilasVentas: vi.fn(),
   leerFilaVenta: vi.fn(),
 }));
-vi.mock("@contapp/domain", async (original) => ({
-  ...(await original<typeof import("@contapp/domain")>()),
-  erroresDeFilaVenta: vi.fn(),
-  ventaAFila: vi.fn(),
-}));
 vi.mock("./apoyo.js", async (original) => ({
   ...(await original<typeof import("./apoyo.js")>()),
   exigirEscrituraVentas: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { excluirVenta, leerClienteDto, leerFilasVentas, leerFilaVenta, restaurarVenta, type Alcance } from "@contapp/db";
-import { erroresDeFilaVenta } from "@contapp/domain";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { ExclusionVentasService } from "./exclusion.service.js";
 
@@ -61,7 +55,7 @@ const fila = (exclusion: unknown = null) => ({
   isc: "0.00",
   icbper: "0.00",
   otros: "0.00",
-  total: "119.00",
+  total: "118.00",
   exclusion,
 });
 
@@ -70,8 +64,8 @@ beforeEach(() => {
   vi.mocked(restaurarVenta).mockReset().mockResolvedValue(true);
   vi.mocked(leerFilasVentas).mockReset();
   vi.mocked(leerFilaVenta).mockReset().mockResolvedValue(fila() as never);
-  vi.mocked(leerClienteDto).mockResolvedValue({ ruc: "20100000001" } as never);
-  vi.mocked(erroresDeFilaVenta).mockReturnValue([{ codigo: "IGV" }] as never);
+  // Cambiada por 059a (R-1): excluir ya no evalúa los errores de la fila (012b D12), así que no lee al cliente.
+  vi.mocked(leerClienteDto).mockReset().mockRejectedValue(new Error("excluir no lee al cliente (059a R-1)"));
 });
 
 describe("CA-8 · excluir lee la venta por id", () => {
@@ -80,6 +74,12 @@ describe("CA-8 · excluir lee la venta por id", () => {
     expect(leerFilaVenta).toHaveBeenCalledTimes(1);
     expect(leerFilaVenta).toHaveBeenCalledWith(TX, CLIENTE, "202610", VENTA);
     expect(leerFilasVentas).not.toHaveBeenCalled();
+  });
+
+  it("059a R-1: una venta del SIRE que cuadra se excluye y no se lee al cliente", async () => {
+    await expect(excluir()).resolves.toMatchObject({ id: VENTA, total: "118.00", exclusion: { motivo: "boleta duplicada" } });
+    expect(excluirVenta).toHaveBeenCalledTimes(1);
+    expect(leerClienteDto).not.toHaveBeenCalled();
   });
 
   it("sin fila (otro cliente, otro periodo o RLS) es 404 no_encontrado y no excluye", async () => {

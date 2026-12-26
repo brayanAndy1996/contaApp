@@ -616,3 +616,72 @@ describe("D5 · permisos y alcance (sire.clasificar)", () => {
     expect((await corr(contador, c.id)).status).toBe(200);
   });
 });
+
+// Spec 059a (R-3, CA-2). `SerieCorrelatividadDto.excluidas?: { total: number; numeros: string[] }`: solo en las series con ventas
+// excluidas; `numeros`, hasta 10, en orden numérico. La excluida sigue contando como presente (012b D12): nunca es un faltante.
+describe("059 · R-3: la excluida cuenta como presente y la serie la declara", () => {
+  async function conExcluidas(filas: FilaV[], excluir: (f: FilaV) => boolean) {
+    const c = await v.cliente(E, { responsable: contador.id, colaboradores: [asistente.id, lectura.id] });
+    const ids = await v.sembrarVentas(E.tenantId, c.id, filas, { usuarioId: E.titular.id });
+    for (const [i, f] of filas.entries()) {
+      if (!excluir(f)) continue;
+      await v.b.sql(
+        `insert into venta_exclusion (tenant_id, cliente_id, periodo, venta_id, motivo, excluida_por)
+         values ($1, $2, '202610', $3, 'Emitida por error', $4)`,
+        [E.tenantId, c.id, ids[i], contador.id],
+      );
+    }
+    return c;
+  }
+
+  it("CA-2: F001-11 excluida: «completa», sin faltantes y con excluidas {1, [11]}; otra serie no lleva la clave", async () => {
+    const filas = [...serieDe("01", "F001", [10, 11, 12]), ...serieDe("03", "B001", [1, 2])];
+    const c = await conExcluidas(filas, (f) => f.serie === "F001" && f.numero === "11");
+    const r = await corr(contador, c.id);
+    expect(r.status, r.text).toBe(200);
+    expect(serie(r, "01", "F001")).toEqual({
+      tipo: "01",
+      serie: "F001",
+      estado: "completa",
+      faltantes: [],
+      noEvaluables: 0,
+      excluidas: { total: 1, numeros: ["11"] },
+    });
+    expect(serie(r, "03", "B001")).not.toHaveProperty("excluidas");
+  });
+
+  it("con faltantes: falta la boleta 291 y la 293, la mayor, está excluida (cuenta para el rango y no falta)", async () => {
+    const c = await conExcluidas(serieDe("03", "B001", [290, 292, 293]), (f) => f.numero === "293");
+    const r = await corr(contador, c.id);
+    expect(r.status, r.text).toBe(200);
+    expect(serie(r, "03", "B001")).toEqual({
+      tipo: "03",
+      serie: "B001",
+      estado: "con_faltantes",
+      faltantes: [{ desde: 291, hasta: 291, estado: "pendiente" }],
+      noEvaluables: 0,
+      excluidas: { total: 1, numeros: ["293"] },
+    });
+  });
+
+  it("2 excluidas van en orden numérico (9 antes que 10)", async () => {
+    const c = await conExcluidas(serieDe("01", "F001", [10, 9, 11]), (f) => f.numero !== "11");
+    const r = await corr(contador, c.id);
+    expect(serie(r, "01", "F001").excluidas).toEqual({ total: 2, numeros: ["9", "10"] });
+  });
+
+  it("12 excluidas: total 12 y solo las 10 primeras en orden numérico", async () => {
+    const numeros = Array.from({ length: 13 }, (_, i) => i + 1);
+    const c = await conExcluidas(serieDe("01", "F001", [...numeros].reverse()), (f) => f.numero !== "1");
+    const r = await corr(contador, c.id);
+    expect(serie(r, "01", "F001")).toMatchObject({ estado: "completa", faltantes: [] });
+    expect(serie(r, "01", "F001").excluidas).toEqual({ total: 12, numeros: ["2", "3", "4", "5", "6", "7", "8", "9", "10", "11"] });
+  });
+
+  it("restaurada, la serie vuelve a no llevar la clave", async () => {
+    const c = await conExcluidas(serieDe("01", "F001", [10, 11]), (f) => f.numero === "11");
+    expect(serie(await corr(contador, c.id), "01", "F001").excluidas).toEqual({ total: 1, numeros: ["11"] });
+    await v.b.sql("update venta_exclusion set restaurada_por = $2, restaurada_en = now() where cliente_id = $1", [c.id, contador.id]);
+    expect(serie(await corr(contador, c.id), "01", "F001")).not.toHaveProperty("excluidas");
+  });
+});

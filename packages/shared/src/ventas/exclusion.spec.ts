@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { motivoExclusionSchema } from "../compras/index.js";
+import * as ventas from "./index.js";
 import { exclusionVentaSchema, excluirVentaSchema, restaurarVentaSchema } from "./index.js";
 
 // Spec 012b · T2 (rojo). Excluir y restaurar ventas (D12, P-8; CA-15, CA-16; plan, Contratos: HTTP).
@@ -93,5 +95,53 @@ describe("exclusionVentaSchema (VentaDto.exclusion)", () => {
     expect(ok({ ...e, en: "ayer" })).toBe(false);
     expect(ok({ ...e, motivo: 5 })).toBe(false);
     expect(ok(undefined)).toBe(false);
+  });
+});
+
+// Spec 059a · T1. R-2 (motivo con la regla de compras) y «Datos existentes» (un motivo antiguo invisible se lee como sin motivo).
+// Contrato (plan 059a): `excluirVentaSchema = z.strictObject({ motivo: motivoExclusionSchema })` (el de compras, importado) y
+// `motivoLegible(motivo: string): string`, exportados por `ventas/index.ts`.
+describe("059 · R-2: el motivo de ventas sigue la regla de compras (CA-3)", () => {
+  const acepta = (motivo: string): boolean => excluirVentaSchema.safeParse({ motivo }).success;
+
+  it.each([
+    ["espacio de ancho cero", "\u200b\u200b"],
+    ["relleno Hangul", "\u3164"],
+    ["braille vacío", "\u2800"],
+    ["selector de variación", "\ufe0f"],
+    ["invisibles entre espacios", " \u200b "],
+  ])("un motivo sin nada visible (%s) se rechaza", (_nombre, motivo) => {
+    expect(acepta(motivo)).toBe(false);
+    expect(motivoExclusionSchema.safeParse(motivo).success).toBe(false);
+  });
+
+  it.each([
+    ["salto al final", "anulada en caja\n"],
+    ["salto al inicio", "\nanulada en caja"],
+    ["tabulación al borde", "\tanulada en caja"],
+    ["retorno al final", "anulada en caja\r"],
+  ])("un control al borde (%s) se rechaza antes de recortar, como en compras", (_nombre, motivo) => {
+    expect(acepta(motivo)).toBe(false);
+  });
+
+  it("acepta y rechaza lo mismo que `motivoExclusionSchema`, y devuelve el mismo texto recortado", () => {
+    for (const motivo of ["  uso personal ", "zapatillas \u{1f45f}", "x".repeat(200), "x".repeat(201), "", "   ", "a\u2028b", "\ud83d"]) {
+      const ventas = excluirVentaSchema.safeParse({ motivo });
+      const compras = motivoExclusionSchema.safeParse(motivo);
+      expect(ventas.success, JSON.stringify(motivo)).toBe(compras.success);
+      if (ventas.success) expect(ventas.data.motivo).toBe(compras.data);
+    }
+  });
+});
+
+describe("059 · motivoLegible (una exclusión antigua puede no tener nada visible)", () => {
+  const motivoLegible = (motivo: string): string => (ventas as unknown as { motivoLegible: (m: string) => string }).motivoLegible(motivo);
+
+  it.each(["", "   ", "\u200b\u200b", "\u3164", "\u2800", " \u200b\t"])("%j se lee «Sin motivo registrado»", (motivo) => {
+    expect(motivoLegible(motivo)).toBe("Sin motivo registrado");
+  });
+
+  it.each(["Llegó descuadrada", "<script>alert(1)</script> | línea \u{1f600}", "=1+1", "x\u200b"])("%j se devuelve tal cual", (motivo) => {
+    expect(motivoLegible(motivo)).toBe(motivo);
   });
 });
