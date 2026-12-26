@@ -338,14 +338,14 @@ export type RespuestaCiiu = string | null | "datos" | "transitorio";
 
 export interface LlamadaCiiu {
   ruc: string;
-  /** Transacciones del worker abiertas en el instante de la llamada (0 = ninguna, 008 D6). */
+  /** Transacciones que envuelven la llamada (0 = ninguna, 008 D6). */
   en: number;
 }
 
 /** `ConsultaRuc` con respuestas por RUC que anota cada llamada. Los RUC que no se nombran responden `porDefecto`. */
 export class ConsultaRucCiiu implements ConsultaRuc {
   readonly llamadas: LlamadaCiiu[] = [];
-  /** Cuántas transacciones tiene abiertas el worker (se conecta con `ProcesoWorker.dbEstado`). */
+  /** Transacciones que envuelven la llamada (se conecta con `ProcesoWorker.dbEstado.envolventes`). */
   contarTx: () => number = () => 0;
   constructor(
     private readonly respuestas: Record<string, RespuestaCiiu> = {},
@@ -383,7 +383,7 @@ export async function arrancarConCiiu(
   extra: Record<string, unknown> = {},
 ): Promise<ProcesoWorker> {
   const w = await arrancarXml(prefijo, p, { simuladoEnReglas: true, consultaRuc: consulta, ...extra });
-  consulta.contarTx = () => w.dbEstado.abiertas;
+  consulta.contarTx = () => w.dbEstado.envolventes;
   return w;
 }
 

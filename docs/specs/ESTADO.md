@@ -165,8 +165,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [real] SIRE 5.51: `codProceso` 70 y `codMoneda` obligatorio sin efecto de filtro (una sola solicitud). → `041-*/cierre.md`
 - [041] El tope de 24 h de `expires_in` no está en la spec de 041: debe fijarlo la del token (008). → `041-*/cierre.md`
 - [041] 256 MiB acumulados de TXT se vuelven objetos fila que ocupan varias veces ese tamaño: vigilar el heap del worker. → `041-*/cierre.md`
-- [pruebas] `obtener-xml-027.int.spec.ts` inestable bajo carga en el int del worker (ajena a 041). → `041-*/cierre.md`
-- [pruebas] `obtener-xml-027.int` y `cruzar-emitidos.int` cuentan en una foto las transacciones de TODO el worker (`dbEstado.abiertas`): pueden fallar por una ajena, como fallaba `obtener-declaraciones.int` CA-7 (CI 51165517217). Pasarlas a `dbEstado.envolventes`.
+- [pruebas] `obtener-xml-027.int` y `cruzar-emitidos.int` ya usan `dbEstado.envolventes` (antes fallaban por una transacción ajena del worker). Quedan 13 sitios que aún leen `dbEstado.abiertas` en una foto, con el mismo riesgo (`grep -rn "=> [wp].dbEstado.abiertas" apps/worker`). → `041-*/cierre.md`
 - [pruebas] La prueba de rendimiento de 027 (CA-15) pasó a `test:rendimiento` de domain, paso en serie de la CI (inestable dentro de `turbo test`; decisión del usuario 2026-11-28).
 - [035] SOL real de emitidos sin contrastar: confirmar que lista boletas una a una y qué montos entrega; hoy solo mock. → `035-*/cierre.md`
 - [033] CI no mide la cobertura por archivo de `packages/db/src/catalogo/**` ni de `shared/plataforma/catalogo.ts` (resultados T20). → `033-*/cierre.md`

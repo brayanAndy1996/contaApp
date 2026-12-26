@@ -129,7 +129,7 @@ async function conWorker<T>(
     solEmitidos: puerto,
     ...extra,
   } as Parameters<typeof arrancar007b>[0]);
-  puerto.contarTx = () => w.dbEstado.abiertas;
+  puerto.contarTx = () => w.dbEstado.envolventes;
   try {
     return await fn(w);
   } finally {
