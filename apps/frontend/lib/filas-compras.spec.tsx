@@ -1,18 +1,23 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FILTROS_INICIALES } from "./compras";
+import { FILTROS_INICIALES, type OrdenListado } from "./compras";
 import { UMBRAL_RECARGA_INDIVIDUAL, useFilasCompras } from "./filas-compras";
 import { reiniciarSesion } from "./sesion";
 import {
   BASE,
   CLIENTE_ID,
   FILAS_014,
+  C_2056_MIXTA,
   C_3064_BOLSAS,
+  C_4062_USD,
+  C_5070_ZAPATILLAS,
   PERIODO,
+  consultaDe,
   filaDe,
   generarFilas,
   instalarFetchCompras,
   montosDe,
+  retener,
   uuidDe,
 } from "../pruebas/compras";
 
@@ -171,5 +176,76 @@ describe("useFilasCompras", () => {
     await act(() => result.current.recargarFilas(ids));
     expect(alFallar).toHaveBeenCalledTimes(1);
     expect(result.current.filas).toEqual(antes);
+  });
+});
+
+// Spec 058a (R-3): el orden lo pone el servidor; cambiarlo no vacía la grilla ni la selección.
+describe("useFilasCompras · orden (058a)", () => {
+  const POR_FECHA: OrdenListado = { orden: "fecha", sentido: "asc" };
+  const POR_TOTAL: OrdenListado = { orden: "total", sentido: "desc" };
+  /** «Con IGV» de las 5 de 014, tal como llegan y de mayor a menor total. */
+  const IDS_FECHA = [C_2056_MIXTA, C_3064_BOLSAS, C_4062_USD, C_5070_ZAPATILLAS].map((x) => x.id);
+  const IDS_TOTAL = [C_5070_ZAPATILLAS, C_3064_BOLSAS, C_2056_MIXTA, C_4062_USD].map((x) => x.id);
+
+  function montarOrdenado() {
+    return renderHook(
+      ({ orden }: { orden: OrdenListado }) =>
+        useFilasCompras({
+          clienteId: CLIENTE_ID,
+          periodo: PERIODO,
+          activo: true,
+          filtros: FILTROS_INICIALES,
+          orden,
+          alFallar: vi.fn(),
+        }),
+      { initialProps: { orden: POR_FECHA } },
+    );
+  }
+
+  it("conserva filas y selección hasta el primer bloque y después muestra el orden del servidor", async () => {
+    instalarFetchCompras();
+    const { result, rerender } = montarOrdenado();
+    await waitFor(() => expect(result.current.carga).toBe("completa"));
+    act(() => result.current.setSeleccion(new Set([C_3064_BOLSAS.id])));
+    const puerta = retener((url) => url.includes("orden=total"));
+
+    rerender({ orden: POR_TOTAL });
+    await waitFor(() => expect(puerta.retenidas()).toBe(1));
+    expect(result.current.filas.map((x) => x.id)).toEqual(IDS_FECHA);
+    expect([...result.current.seleccion]).toEqual([C_3064_BOLSAS.id]);
+
+    await act(async () => puerta.soltar());
+    await waitFor(() => expect(result.current.filas.map((x) => x.id)).toEqual(IDS_TOTAL));
+    expect([...result.current.seleccion]).toEqual([C_3064_BOLSAS.id]);
+  });
+
+  it("la respuesta de un orden anterior que llega tarde no pisa al vigente", async () => {
+    instalarFetchCompras();
+    const { result, rerender } = montarOrdenado();
+    await waitFor(() => expect(result.current.carga).toBe("completa"));
+    const puerta = retener((url) => url.includes("orden=total"));
+
+    rerender({ orden: POR_TOTAL });
+    await waitFor(() => expect(puerta.retenidas()).toBe(1));
+    rerender({ orden: { orden: "comprobante", sentido: "desc" } });
+    await waitFor(() => expect(result.current.filas.map((x) => x.id)).toEqual([...IDS_FECHA].reverse()));
+    await act(async () => puerta.soltar());
+    expect(result.current.filas.map((x) => x.id)).toEqual([...IDS_FECHA].reverse());
+  });
+
+  it("la recarga del listado completo respeta el orden vigente", async () => {
+    const f = instalarFetchCompras({ estado: { filas: generarFilas(200) } });
+    const { result, rerender } = montarOrdenado();
+    await waitFor(() => expect(result.current.carga).toBe("completa"));
+    rerender({ orden: POR_TOTAL });
+    await waitFor(() => expect(result.current.filas[0]!.montos.total).toBe("1456.78"));
+    const antes = f.listados().length;
+
+    const ids = result.current.filas.slice(0, UMBRAL_RECARGA_INDIVIDUAL + 1).map((x) => x.id);
+    await act(() => result.current.recargarFilas(ids));
+
+    const nuevas = f.listados().slice(antes).map((l) => consultaDe(l.url));
+    expect(nuevas.map((c) => [c.get("orden"), c.get("sentido")])).toEqual([["total", "desc"]]);
+    expect(result.current.filas[0]!.montos.total).toBe("1456.78");
   });
 });

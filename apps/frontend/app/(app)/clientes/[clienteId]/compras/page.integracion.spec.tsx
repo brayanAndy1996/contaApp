@@ -88,7 +88,7 @@ describe("/clientes/:id/compras · ensamblado (spec 015 T10)", () => {
     busqueda.actual = new URLSearchParams();
     reiniciarSesion();
     // jsdom no mide el diseño: el virtualizador lee `clientWidth`/`clientHeight` del contenedor.
-    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(3200);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(6000);
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(700);
   });
   afterEach(() => {
@@ -201,6 +201,7 @@ describe("/clientes/:id/compras · ensamblado (spec 015 T10)", () => {
       await user.click(accionesDe("F001-5070")!);
       await user.click(screen.getByRole("menuitem", { name: M.excluir }));
       const dialogo = await screen.findByRole("dialog", { name: `${M.excluir} F001-5070` });
+      await user.type(within(dialogo).getByLabelText(M.motivoExclusion), "Gasto personal");
       await user.click(within(dialogo).getByRole("button", { name: M.excluir }));
 
       expect(await screen.findByText(M.compraExcluida)).toBeTruthy();

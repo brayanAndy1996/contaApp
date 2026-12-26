@@ -43,3 +43,27 @@ El 400 por motivo ausente o inválido ya está en verde por los contratos de T2.
 - `totales.n` cuenta lo filtrado; no se fija si incluye las filas sin TC.
 - R-GP antigua sin palabra: por HTTP siempre da `revisar_de_nuevo` (027); se prueba en `transformarSugerencia`, sin pedir confirmación.
 - El motivo de R-GP se espera desde `transformar.ts`.
+
+## T6 · Pruebas del frontend (rojo)
+
+`vitest` de `apps/frontend`: 41 rojas de 2513 (T7 12, T8 14, T9 15). `tsc` y `lint`, en verde. `t22a.spec.tsx` (prorrata, ajena) falló una vez con la suite entera y pasa sola.
+
+| Para | Archivos | Rojas |
+|---|---|---|
+| T7 | `lib/{compras,filas-compras,totales-compras}`, `{excluir-compra,barra-masiva,historial-compra}` | 12 |
+| T8 | `lib/columnas-compras`, `{selector-columnas,orden-compras,pie-compras}` | 14 |
+| T9 | `compras/page.grilla-058.spec.tsx` | 15 |
+
+**Expectativas viejas cambiadas**
+- Motivo obligatorio (P-4): `excluir-compra` (antes enviaba sin la clave), y las exclusiones ahora lo escriben en `acciones-fila-compras.aprender`, `aprender-palabras`, `lupa-gastos` y `page.integracion`.
+- Columnas nuevas (R-1): `grilla-compras` toma la última columna de `aria-colcount`; el ancho simulado pasa de 3200 a 6000.
+- `pruebas/compras.ts`: filas con `glosa` y `corregida`; simula `/totales` y el orden.
+
+**Contratos que fijan las pruebas** (stubs creados)
+- `lib/totales-compras.ts`: `useTotalesCompras({clienteId, periodo, activo, filtros})` → `{totales, estado: "cargando"|"listo"|"error", recargar}`.
+- `lib/compras.ts`: `OrdenListado {orden, sentido}`, opción `orden` de `cargarPeriodo` y de `useFilasCompras`.
+- `lib/columnas-compras.ts`: `leerColumnasOcultas()` y `guardarColumnasOcultas(ids)`, clave `contapp.compras.columnas`.
+- `SelectorColumnas {ocultas, alCambiar}`, `OrdenarPor {orden, sentido, alCambiar}`, `PieCompras {columnas, totales, estado, alReintentar}`.
+- DOM: pie con `data-pie` y `role="row"` dentro de la grilla, celdas `data-col`; encabezado que ordena, con botón y `aria-sort`.
+- Textos: «Motivo», «Escribe el motivo de la exclusión.», «Columnas» (grupo «Columnas visibles»), «Ordenar por», «Sentido», «Ascendente», «Descendente», «Totales», «N por confirmar», «N sin tipo de cambio», «No se pudieron calcular los totales».
+- Sin totales, `GrillaCompras` no pinta pie (su prueba de `aria-rowcount` no cambia).

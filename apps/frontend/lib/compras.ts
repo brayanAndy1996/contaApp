@@ -42,6 +42,8 @@ import {
   type InformeDescarga,
   type InformeMasiva,
   type ListadoCompras,
+  type OrdenCompras,
+  type SentidoOrden,
   type MasivaAceptar,
   type MasivaClasificar,
   type MasivaExcluir,
@@ -597,6 +599,12 @@ export const FILTROS_INICIALES: FiltrosCompras = {
   q: "",
 };
 
+/** Spec 058a (R-3): orden del listado. Stub de T6: lo conecta T7. */
+export interface OrdenListado {
+  orden: OrdenCompras;
+  sentido: SentidoOrden;
+}
+
 /** Bloque de la carga por cursor (D-4) y tope de filas que admite una selección o una masiva. */
 export const TAMANO_BLOQUE = 1000;
 export const TOPE_SELECCION = LIMITE_MAX_LISTADO;
@@ -772,6 +780,8 @@ export interface OpcionesCarga {
     info: { primero: boolean; ultimo: boolean },
   ) => void;
   tamanoBloque?: number;
+  /** Spec 058a: sin él, el de siempre (fecha ascendente). */
+  orden?: OrdenListado;
 }
 
 export type ResultadoCarga =

@@ -156,6 +156,7 @@ describe("Lupa · «Aprender estas palabras» tras excluir (R-7, CA-8, CA-9)", (
     await screen.findByRole("region", { name: L.secciones.hallazgos });
     await usuario.click(await screen.findByRole("button", { name: `${MC.columnas.acciones} F001-5070` }));
     await usuario.click(screen.getByRole("menuitem", { name: MC.excluir }));
+    await usuario.type(screen.getByLabelText(MC.motivoExclusion), "Gasto personal");
     await usuario.click(screen.getByRole("button", { name: MC.excluir }));
   }
   const excluida = accionDe(filaDe({ ...FILA_ZAPATILLA, version: 2, excluida: true }));

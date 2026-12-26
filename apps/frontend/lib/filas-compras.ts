@@ -6,6 +6,7 @@ import {
   obtenerDetalleCompra,
   TOPE_SELECCION,
   type FiltrosCompras,
+  type OrdenListado,
 } from "./compras";
 import { useSecuencia } from "./secuencia";
 
@@ -44,6 +45,8 @@ export interface OpcionesFilasCompras {
   /** Solo se carga con permiso para ver y un periodo válido. */
   activo: boolean;
   filtros: FiltrosCompras;
+  /** Spec 058a: cambiarlo no vacía las filas ni la selección. */
+  orden?: OrdenListado;
   /** Error de una recarga de fila o del listado silencioso (la carga principal lo informa en `errorCarga`). */
   alFallar: (status: number, mensaje: string) => void;
 }

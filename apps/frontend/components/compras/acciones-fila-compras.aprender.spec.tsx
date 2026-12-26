@@ -56,6 +56,7 @@ async function excluirDesdeLaFila(usuario: ReturnType<typeof userEvent.setup>) {
   await usuario.click(await screen.findByRole("button", { name: `${M.columnas.acciones} F001-5070` }));
   await usuario.click(screen.getByRole("menuitem", { name: M.excluir }));
   const dialogo = await screen.findByRole("dialog", { name: `${M.excluir} F001-5070` });
+  await usuario.type(screen.getByLabelText(M.motivoExclusion), "Gasto personal");
   await usuario.click(dialogo.querySelector<HTMLButtonElement>('button[type="submit"]')!);
 }
 
