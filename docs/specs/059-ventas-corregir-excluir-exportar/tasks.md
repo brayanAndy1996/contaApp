@@ -7,7 +7,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` y 
 | T1 | Pruebas de `shared`, dominio y backend (rojo) | tester | sonnet | — | ✓ | — | [x] |
 | T2 | Pruebas del frontend (rojo) ∥ T1, T3 | tester | sonnet | — | ✓ | — | [x] |
 | T3 | `shared`, dominio y backend | backend | sonnet | T1 | ✓ | — | [x] |
-| T4 | Pantalla de ventas y Excel ∥ T5, T6 | frontend | sonnet | T2, T3 | ✓ | — | [ ] |
+| T4 | Pantalla de ventas y Excel ∥ T5, T6 | frontend | sonnet | T2, T3 | ✓ | — | [x] |
 | T5 | Ronda adversarial ∥ T4 | adversario | opus | T3 | — | ✓ | [x] |
 | T6 | Corregir hallazgos ∥ T4 | backend | sonnet | T5 | — | — | [x] |
 | T7 | E2E y criterios | tester | sonnet | T4, T6 | — | — | [ ] |

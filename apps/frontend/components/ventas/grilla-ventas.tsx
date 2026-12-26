@@ -72,9 +72,11 @@ function FilaVenta({
   // `exclusion` llega con 012b; un servidor anterior no la manda y la venta cuenta como no excluida.
   const exclusion = (v as { exclusion?: VentaDto["exclusion"] }).exclusion ?? null;
   const clave = `${v.serie}-${v.numero}`;
+  const alternar = exclusion ? alRestaurar : alExcluir;
   return (
     <TableRow
       style={{ height: ALTO_FILA }}
+      data-venta={v.id}
       data-resaltada={resaltada ? "true" : undefined}
       className={`${resaltada ? "bg-aviso-fondo hover:bg-aviso-fondo" : ""} ${exclusion ? "text-tinta-suave" : ""}`}
     >
@@ -140,30 +142,18 @@ function FilaVenta({
             {DS.editarDatosCorto}
           </Button>
         )}
-        {!exclusion && alExcluir && (
+        {/* Un solo botón que cambia entre «Excluir» y «Restaurar»: así el foco sigue en la fila al recargar. */}
+        {alternar && (
           <Button
             type="button"
             variant="secundario"
-            aria-label={M.excluirComprobante(clave)}
+            aria-label={exclusion ? `${M.restaurar} ${clave}` : M.excluirComprobante(clave)}
             disabled={bloqueo !== null}
             title={bloqueo ?? undefined}
-            onClick={() => alExcluir(v)}
+            onClick={() => alternar(v)}
             className={`${BOTON_FILA} font-sans`}
           >
-            {M.excluir}
-          </Button>
-        )}
-        {exclusion && alRestaurar && (
-          <Button
-            type="button"
-            variant="secundario"
-            aria-label={`${M.restaurar} ${clave}`}
-            disabled={bloqueo !== null}
-            title={bloqueo ?? undefined}
-            onClick={() => alRestaurar(v)}
-            className={`${BOTON_FILA} font-sans`}
-          >
-            {M.restaurar}
+            {exclusion ? M.restaurar : M.excluir}
           </Button>
         )}
       </TableCell>
@@ -208,7 +198,7 @@ export function GrillaVentas({
   alRestaurar?: (v: VentaDto) => void;
   /** «Datos SUNAT» (spec 043, T8b): abre «Editar datos para SUNAT» de la fila; sin esta función no hay botón. */
   alEditarDatos?: (v: VentaDto) => void;
-  /** La venta del SIRE tiene un error que bloquea la generación (la pantalla lo sabe por el previo y por «No cuadra»). */
+  /** Qué ventas se pueden excluir (059a: toda venta del SIRE); la excluida muestra «Restaurar». */
   puedeExcluir?: (v: VentaDto) => boolean;
   /** Motivo del bloqueo de las escrituras por el estado del periodo: los botones quedan deshabilitados con este texto. */
   bloqueo?: string | null;
@@ -217,6 +207,15 @@ export function GrillaVentas({
 }) {
   const [desplazamiento, setDesplazamiento] = useState(0);
   const contenedor = useRef<HTMLDivElement>(null);
+  const filaConFoco = useRef<string | null>(null);
+
+  // Si la fila que tenía el foco desaparece (venta quitada), el foco pasa a la grilla y no se pierde en la página.
+  useEffect(() => {
+    const id = filaConFoco.current;
+    if (id === null || filas.some((f) => f.id === id)) return;
+    filaConFoco.current = null;
+    if (document.activeElement === document.body) contenedor.current?.focus({ preventScroll: true });
+  }, [filas]);
 
   // Ubicar una venta: se desplaza hasta su fila (alto fijo) y se resalta.
   useEffect(() => {
@@ -245,6 +244,9 @@ export function GrillaVentas({
     <div
       ref={contenedor}
       tabIndex={0}
+      onFocus={(e) => {
+        filaConFoco.current = e.target.closest("tr")?.dataset.venta ?? null;
+      }}
       onScroll={(e) => setDesplazamiento(e.currentTarget.scrollTop)}
       style={{ maxHeight: ALTO_VENTANA }}
       className={`overflow-auto rounded-control border border-linea bg-hoja ${anilloFoco}`}

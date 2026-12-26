@@ -21,6 +21,7 @@ import {
 } from "@contapp/shared";
 import { MENSAJES } from "./acceso";
 import { api, type RespuestaApi } from "./api";
+import { descargarExcel, type ArchivoExcel } from "./exportar-excel";
 import { MENSAJES_ARCHIVO_SIRE, mensajeDeArchivoSire } from "./importar-sire";
 
 // Cliente HTTP y textos de la pantalla de ventas (spec 013, D14). Solo envía y recibe lo del contrato de
@@ -83,6 +84,11 @@ export const MENSAJES_VENTAS = {
   faltaUno: (clave: string) => `Falta ${clave}`,
   faltaRango: (desde: string, hasta: string) => `Faltan ${desde} a ${hasta}`,
   numeracionCompleta: "Numeración completa",
+  /** 059a (R-3): las excluidas de una serie; `claves` son las que manda el servidor y `total`, todas. */
+  excluidasDeSerie: (total: number, claves: readonly string[]) =>
+    `${total} ${total === 1 ? "excluida" : "excluidas"}: ${claves.join(", ")}${
+      total > claves.length ? ` y ${total - claves.length} más` : ""
+    }`,
   noEvaluable: "No evaluable",
   justificado: "Justificado",
   justificadoEnParte: "Justificado en parte",
@@ -202,7 +208,8 @@ export const MENSAJES_VENTAS = {
   excluirVenta: "Excluir venta",
   excluirComprobante: (clave: string) => `Excluir venta ${clave}`,
   avisoExcluir:
-    "La venta no irá en el archivo: el RVIE no la declarará aunque SUNAT la tenga registrada. Puedes restaurarla después.",
+    "La venta no irá en el archivo y SUNAT puede ver un salto en la numeración. Puedes restaurarla después.",
+  avisoExcluirAnulada: "Si está anulada o de baja, no la excluyas: debe ir en 0.00.",
   motivoExclusion: "Motivo (obligatorio, hasta 200 caracteres)",
   motivoExclusionInvalido: "Escribe un motivo de 1 a 200 caracteres en una sola línea.",
   ventaExcluida: "Venta excluida del archivo.",
@@ -214,6 +221,9 @@ export const MENSAJES_VENTAS = {
   noSeUbico: "No se encontró la venta en la lista del periodo.",
   marcaExcluida: "Excluida",
   motivoDeExclusion: (motivo: string) => `Motivo: ${motivo}`,
+  exportar: "Exportar a Excel",
+  exportando: "Exportando…",
+  errorExportar: "No se pudo exportar el Excel.",
   errores: {
     periodo_generado: "El periodo ya está generado: reábrelo para modificarlo.",
     periodo_revisado:
@@ -223,8 +233,7 @@ export const MENSAJES_VENTAS = {
     requiere_confirmacion_enviado:
       "SUNAT ya tiene esa versión: confirma el aviso para reabrir el periodo.",
     envio_en_curso: "Hay un envío a SUNAT en curso de este periodo: espera a que termine.",
-    no_excluible:
-      "Esta venta no se puede excluir: solo las ventas del SIRE con un error que bloquea la generación.",
+    no_excluible: "Esta venta la agregaste a mano: usa «Quitar».",
     ya_excluida: "La venta ya está excluida.",
     no_excluida: "La venta no está excluida.",
     solicitud_invalida: "Revisa los datos: la solicitud no es válida.",
@@ -560,6 +569,25 @@ export const restaurarVenta = (
     method: "POST",
     body: {},
   });
+
+const rechazoDeExcel = (status: number, datos: unknown): ErrorEscrituraVentas => ({
+  ok: false,
+  status,
+  codigo: codigoDe(datos),
+  mensaje: mensajeDeErrorEscrituraVentas(status, datos),
+});
+
+/** `GET …/ventas/exportar.xlsx` (`clientes.ver`, spec 059a): el periodo entero, sin filtros. */
+export const exportarVentas = (
+  clienteId: string,
+  periodo: string,
+): Promise<ArchivoExcel | ErrorEscrituraVentas> =>
+  descargarExcel(
+    `${base(clienteId, periodo)}/exportar.xlsx`,
+    `ventas-${periodo}.xlsx`,
+    rechazoDeExcel,
+    (status) => ({ ok: false, status, codigo: "respuesta_invalida", mensaje: MENSAJES.errorGeneral }),
+  );
 
 /** Lo mínimo que se comprueba de la venta devuelta al editar sus datos para SUNAT; la grilla la pinta tal cual. */
 const esquemaVentaDto: EsquemaVentas<VentaDto> = {

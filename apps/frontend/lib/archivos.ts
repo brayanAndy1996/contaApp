@@ -56,7 +56,8 @@ export const MENSAJES_ARCHIVO = {
   excluirComprobante: (comprobante: string) => `Excluir la venta ${comprobante}`,
   excluirVenta: (comprobante: string) => `Excluir la venta ${comprobante}`,
   tituloExcluidas: "Ventas excluidas",
-  excluidasAyuda: "Estas ventas no irán en el archivo. Restaurarlas las vuelve a validar.",
+  excluidasAyuda:
+    "Estas ventas no irán en el archivo: SUNAT puede ver un salto en la numeración. Restaurarlas las vuelve a validar.",
   excluidaMotivo: (motivo: string) => `Motivo: ${motivo}`,
   restaurar: "Restaurar",
   restaurarVenta: (comprobante: string) => `Restaurar la venta ${comprobante}`,

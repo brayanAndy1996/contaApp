@@ -7,10 +7,10 @@ import { useRestaurarFoco } from "../../lib/restaurar-foco";
 import { MENSAJES_VENTAS as M, excluirVenta } from "../../lib/ventas";
 import { Alert, Button, Input, Label, panelDialogo } from "../ui";
 
-// Excluir una venta del SIRE cuyo error bloquea la generación (spec 012b, T15; D12, P-8; CA-15). `alertdialog`
-// con motivo obligatorio de 1 a 200 caracteres en una línea, el aviso de que la venta no irá en el archivo y
-// «Confirmar»/«Cancelar». Espera la respuesta del servidor (sin actualización optimista); el motivo es texto del
-// usuario y nunca se interpreta como HTML. La regla «solo lo que bloquea» la valida el backend (409 `no_excluible`).
+// Excluir una venta del SIRE, con error o sin él (spec 012b, T15; 059a, R-1, R-2). `alertdialog` con motivo obligatorio
+// de 1 a 200 caracteres en una línea, los avisos (salto en la numeración; una anulada va en 0.00) y «Confirmar»/«Cancelar».
+// Espera la respuesta del servidor (sin actualización optimista); el motivo es texto del usuario y nunca se interpreta
+// como HTML. Que solo se excluya lo del SIRE lo valida el backend (409 `no_excluible`).
 
 export function ExcluirVenta({
   clienteId,
@@ -73,7 +73,7 @@ export function ExcluirVenta({
       role="alertdialog"
       aria-modal="true"
       aria-label={titulo}
-      aria-describedby="excluir-venta-aviso"
+      aria-describedby="excluir-venta-aviso excluir-venta-anulada"
       onSubmit={(e) => void enviar(e)}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !ocupado) alCancelar();
@@ -87,6 +87,9 @@ export function ExcluirVenta({
         className="m-0 rounded-control border border-aviso-borde bg-aviso-fondo px-3.5 py-3 text-sm text-aviso"
       >
         {M.avisoExcluir}
+      </p>
+      <p id="excluir-venta-anulada" className="m-0 text-sm text-tinta-media">
+        {M.avisoExcluirAnulada}
       </p>
       <Label>
         {M.motivoExclusion}
