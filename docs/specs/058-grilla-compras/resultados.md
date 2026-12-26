@@ -76,3 +76,9 @@ Pruebas de T8: 14 de T6 y 4 propias (`components/compras/piezas-grilla.tactil.sp
 - Qué es fijo se define solo en `COLUMNAS_FIJAS` (`lib/columnas-compras.ts`). `components/compras/columnas-compras.ts` (ruta de T9) aún repite `IDS_INICIO` e `IDS_FIN`: deben salir de ahí. `COLUMNAS_GRILLA` y `NOMBRES_COLUMNAS` dan el orden y los nombres.
 - `PieCompras` recibe todas las columnas visibles (sin virtualizar), con el estilo de las fijas, y va dentro del desplazamiento, tras las filas. `indiceFila` (opcional) es su `aria-rowindex`; sumarlo a `aria-rowcount`. Sin totales, la grilla no lo monta.
 - La preferencia se lee en un efecto, no en el primer render (hidratación).
+
+## T7 · Cliente HTTP, motivo e historial
+
+- Las 12 rojas de T7, en verde; `compras` y `gastos` del frontend: 448 de 448. Suite completa: 2502 de 2517, las 15 restantes son de T9. `tsc` y `lint`, en verde.
+- Además del plan: al reordenar, la barra masiva se deshabilita mientras falten cargar compras seleccionadas (texto `M.seleccionSinCargar`), para no aplicar la acción solo a una parte.
+- Para T9: `useTotalesCompras().recargar` usa siempre los filtros vigentes (sirve dentro de `recargarResumen`).

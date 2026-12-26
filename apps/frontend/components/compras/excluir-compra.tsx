@@ -7,6 +7,7 @@ import { cn } from "../../lib/utils";
 import { Button, Input, Label, panelDialogo } from "../ui";
 import {
   MENSAJES_COMPRAS as M,
+  errorDeMotivo,
   excluirCompra,
   type ContextoCompras,
 } from "../../lib/compras";
@@ -20,7 +21,7 @@ import { useErrorAnunciado } from "./aviso-unico";
 import { useOfrecerAprender } from "../gastos/anfitrion-aprender";
 import { AprenderPalabras } from "../gastos/aprender-palabras";
 
-// Excluir una compra (spec 015, D-10, HU-17): motivo opcional de hasta 200 caracteres en una línea. Excluir una
+// Excluir una compra (spec 015, D-10, HU-17): motivo obligatorio (spec 058a, R-4) de 1 a 200 caracteres en una línea. Excluir una
 // agregada a mano equivale a descartarla (014 DU-16): se avisa antes de enviar. Espera la respuesta del servidor
 // (no hay actualización optimista) y recarga la fila y el resumen. El motivo es texto del usuario: nunca HTML.
 // Spec 027 (R-7): con `reglas.gestionar`, tras excluir bien se ofrece «Aprender estas palabras» (la propuesta sale del XML de la
@@ -57,13 +58,10 @@ export function ExcluirCompra({
   async function enviar(evento: FormEvent<HTMLFormElement>): Promise<void> {
     evento.preventDefault();
     if (ocupado) return;
-    const limpio = motivo.trim();
-    const analisis = excluirCompraSchema.safeParse({
-      versionBase: fila.version,
-      ...(limpio === "" ? {} : { motivo: limpio }),
-    });
+    const analisis = excluirCompraSchema.safeParse({ versionBase: fila.version, motivo });
     if (!analisis.success) {
-      setError(M.motivoMaximo);
+      setError(errorDeMotivo(motivo) ?? M.datosInvalidos);
+      campo.current?.focus();
       return;
     }
     setError(null);
@@ -125,7 +123,8 @@ export function ExcluirCompra({
           autoComplete="off"
           value={motivo}
           onChange={(e) => setMotivo(e.target.value)}
-          aria-invalid={error !== null && motivo.trim().length > 200}
+          required
+          aria-invalid={error === M.motivoObligatorio || error === M.motivoMaximo}
           className="max-lg:h-11"
         />
       </Label>

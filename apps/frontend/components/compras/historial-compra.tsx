@@ -168,7 +168,7 @@ export function HistorialCompra({
                     {conMiles(ver.montos.total)}
                     {ver.excluida ? ` · ${M.excluida}` : ""}
                   </p>
-                  {ver.motivo && <p>{ver.motivo}</p>}
+                  {ver.motivo ? <p>{ver.motivo}</p> : ver.excluida && <p>{M.sinMotivo}</p>}
                 </li>
               ))}
             </ol>

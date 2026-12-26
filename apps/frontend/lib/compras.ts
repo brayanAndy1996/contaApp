@@ -13,8 +13,10 @@ import {
   estadoPeriodoRespuestaSchema,
   informeMasivaSchema,
   listadoComprasSchema,
+  motivoExclusionSchema,
   propuestaComprasSchema,
   resumenComprasSchema,
+  totalesComprasSchema,
   vistaSolesRespuestaSchema,
   type AccionCompraRespuesta,
   type AceptarSugerencia,
@@ -44,6 +46,7 @@ import {
   type ListadoCompras,
   type OrdenCompras,
   type SentidoOrden,
+  type TotalesCompras,
   type MasivaAceptar,
   type MasivaClasificar,
   type MasivaExcluir,
@@ -268,6 +271,8 @@ export const MENSAJES_COMPRAS = {
   seleccionarDemasiadas: (tope: number) =>
     `Hay más de ${tope} compras en el filtro: filtra más para seleccionarlas.`,
   limpiarSeleccion: "Quitar selección",
+  seleccionSinCargar:
+    "Aún faltan cargar compras seleccionadas: espera a que termine la carga.",
 
   // Edición por fila (D-6, D-16).
   editar: "Editar",
@@ -305,7 +310,9 @@ export const MENSAJES_COMPRAS = {
   cancelar: "Cancelar",
   guardar: "Guardar",
   cerrar: "Cerrar",
-  motivoExclusion: "Motivo (opcional)",
+  motivoExclusion: "Motivo",
+  motivoObligatorio: "Escribe el motivo de la exclusión.",
+  sinMotivo: "Sin motivo registrado",
   motivoMaximo: "El motivo admite hasta 200 caracteres en una sola línea.",
   confirmarExcluirAgregada:
     "Esta compra se agregó a mano: excluirla equivale a descartarla. ¿Continuar?",
@@ -525,6 +532,14 @@ export function mensajeDeErrorCompras(status: number, datos: unknown): string {
   return MENSAJES.errorGeneral;
 }
 
+/** Spec 058a (R-4): qué decirle al usuario de un motivo que el esquema no admite; `null` si es válido. */
+export function errorDeMotivo(motivo: string): string | null {
+  if (motivoExclusionSchema.safeParse(motivo).success) return null;
+  return /^[\s\p{Z}\p{Cf}]*$/u.test(motivo)
+    ? MENSAJES_COMPRAS.motivoObligatorio
+    : MENSAJES_COMPRAS.motivoMaximo;
+}
+
 /** Texto legible de un rechazo de una masiva; un código desconocido da el genérico. */
 export function mensajeDeRechazoMasivo(codigo: string): string {
   const textos: Readonly<Record<string, string>> = MENSAJES_COMPRAS.rechazoMasiva;
@@ -599,7 +614,7 @@ export const FILTROS_INICIALES: FiltrosCompras = {
   q: "",
 };
 
-/** Spec 058a (R-3): orden del listado. Stub de T6: lo conecta T7. */
+/** Spec 058a (R-3): orden del listado; lo aplica el servidor. */
 export interface OrdenListado {
   orden: OrdenCompras;
   sentido: SentidoOrden;
@@ -735,14 +750,8 @@ export const rutaCompras = base;
 export const rutaDe = (clienteId: string, periodo: string, compraId: string): string =>
   `${base(clienteId, periodo)}/${encodeURIComponent(compraId)}`;
 
-/** Query del listado: solo manda lo que tiene valor; los textos viajan codificados por `URLSearchParams`. */
-export function consultaDeListado(
-  filtros: FiltrosCompras,
-  cursor?: string,
-  limite: number = TAMANO_BLOQUE,
-): string {
-  const q = new URLSearchParams();
-  q.set("limite", String(limite));
+/** Los filtros en la query: solo lo que tiene valor; los textos viajan codificados por `URLSearchParams`. */
+function ponerFiltros(q: URLSearchParams, filtros: FiltrosCompras): void {
   q.set("vista", filtros.vista);
   if (filtros.alertas) q.set("alertas", "true");
   if (filtros.proveedorNuevo) q.set("proveedorNuevo", "true");
@@ -751,6 +760,22 @@ export function consultaDeListado(
   if (filtros.montos !== undefined) q.set("montos", filtros.montos);
   const busqueda = filtros.q.trim();
   if (busqueda !== "") q.set("q", busqueda);
+}
+
+/** Query del listado. Sin `orden`, el servidor usa el de siempre (fecha ascendente). */
+export function consultaDeListado(
+  filtros: FiltrosCompras,
+  cursor?: string,
+  limite: number = TAMANO_BLOQUE,
+  orden?: OrdenListado,
+): string {
+  const q = new URLSearchParams();
+  q.set("limite", String(limite));
+  ponerFiltros(q, filtros);
+  if (orden !== undefined) {
+    q.set("orden", orden.orden);
+    q.set("sentido", orden.sentido);
+  }
   if (cursor !== undefined) q.set("cursor", cursor);
   return q.toString();
 }
@@ -765,11 +790,23 @@ export const listarCompras = (
   filtros: FiltrosCompras,
   cursor?: string,
   limite: number = TAMANO_BLOQUE,
+  orden?: OrdenListado,
 ): Promise<ResultadoCompras<ListadoCompras>> =>
   pedir(
-    `${base(clienteId, periodo)}?${consultaDeListado(filtros, cursor, limite)}`,
+    `${base(clienteId, periodo)}?${consultaDeListado(filtros, cursor, limite, orden)}`,
     listadoComprasSchema,
   );
+
+/** Spec 058a (R-2): totales de todo lo filtrado, sumados por el servidor. No dependen del orden ni de la página. */
+export function obtenerTotalesCompras(
+  clienteId: string,
+  periodo: string,
+  filtros: FiltrosCompras,
+): Promise<ResultadoCompras<TotalesCompras>> {
+  const q = new URLSearchParams();
+  ponerFiltros(q, filtros);
+  return pedir(`${base(clienteId, periodo)}/totales?${q.toString()}`, totalesComprasSchema);
+}
 
 export interface OpcionesCarga {
   /** Al abortarla no se piden más bloques y lo que llegue después se descarta. */
@@ -808,7 +845,7 @@ export async function cargarPeriodo(
   let bloques = 0;
   for (;;) {
     if (o.senal.aborted) return { estado: "cancelada" };
-    const r = await listarCompras(clienteId, periodo, filtros, cursor, tamano);
+    const r = await listarCompras(clienteId, periodo, filtros, cursor, tamano, o.orden);
     if (o.senal.aborted) return { estado: "cancelada" };
     if (!r.ok) return { estado: "error", error: r };
     bloques += 1;
