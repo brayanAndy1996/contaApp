@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 // Cobertura de 010 (DoD A), 011 (CA-13), 012 (CA-11), 013 (T9) y 014 (T3): mide dinero/, comprobante/,
 // reglas/, texto/, prevalidacion/, formatos/, compras/, clave-comprobante/, correlatividad/, complemento/
@@ -6,9 +6,11 @@ import { defineConfig } from "vitest/config";
 // vitest.config.mts; desde 026 prorrata/. Umbral de 90 % por archivo.
 // testTimeout igual que vitest.config.mts: con instrumentación v8 en el runner de CI las
 // propiedades de fast-check (1000 corridas) superan los 5 s por defecto sin fallar aserciones.
+// Las de rendimiento (`*.rendimiento.spec.ts`) comparan tiempos y la instrumentación los falsea: corren solas en `test:rendimiento`.
 export default defineConfig({
   test: {
     include: ["src/**/*.spec.ts", "tests/**/*.spec.ts"],
+    exclude: [...configDefaults.exclude, "**/*.rendimiento.spec.ts"],
     testTimeout: 30_000,
     hookTimeout: 30_000,
     coverage: {
