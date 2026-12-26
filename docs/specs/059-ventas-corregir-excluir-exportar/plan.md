@@ -1,6 +1,6 @@
 # Plan 059a · Excluir y exportar
 
-Solo la 059a. Rutas verificadas contra `3c92555c`. Backend y frontend: **sin migración** y sin tocar el worker.
+Solo la 059a. Rutas verificadas contra `3c92555c`. **Sin migración** ni cambios en el código del worker (se vuelve a desplegar por el dominio, R-13).
 
 ## Sin migración: comprobado
 `venta_exclusion` no exige un error. Sus disparadores (0039; 0095 solo cambia el segundo) son:
@@ -51,6 +51,13 @@ Una sola lectura (`leerFilasVentas`) repartida en «Ventas» y «Excluidas», co
 - `excluir-venta.tsx`, `correlatividad-ventas.tsx`, `cruce-sol.tsx`: textos de abajo.
 - **Excel:** `lib/exportar-excel.ts` y `components/exportar-excel.tsx` reciben lo común de `exportarCompras` y `ExportarCompras`; compras y ventas quedan como envoltorios. Botón junto a «Importar propuesta»; se ve sin permiso de escritura y con el periodo generado.
 
+## Notas de una venta excluida (R-13)
+- **Dominio:** `packages/domain/src/notas-venta/`, función pura `notasDeVentas(ventas)` → pares `{ notaId, ventaId }`: notas (`esNota`: 07, 08, 87, 88) no excluidas cuyo `claveNormalizada(modTipo, modSerie, modNumero)` es otra venta de la lista. La fecha no decide. Sin tipo, serie o número, o con varios comprobantes en la misma nota, no hay par. La usan el previo y el diálogo.
+- **Previo:** `prepararVentas` (`archivos/preparar.ts`) emite un aviso por nota cuya venta está excluida: código `NOTA_DE_EXCLUIDA`, `filaId` de la nota, antes que los saltos (tope de 1.000). La pantalla ya antepone «FC01-1». El worker cuenta el código en la versión sin cambiar su código.
+- **Huella:** no cambia, porque los avisos no entran. Un previo ya abierto sigue valiendo y muestra el aviso al recargarse; excluir la nota cambia la huella, como hoy.
+- **Diálogo:** sale de `GET …/ventas/correlatividad`, que ya lee todo el periodo y la página ya tiene cargada: ni otra petición ni depende de filtros o páginas. `CorrelatividadVentasDto.notas?: { ventaId, total, notas: { comprobante, manual }[] }[]`, solo de ventas del SIRE no excluidas; hasta 10 por venta. Si la correlatividad no cargó, el diálogo calla y el previo avisa.
+- Guardar «Datos SUNAT» recarga también la correlatividad: puede cambiar lo que modifica una nota.
+
 ## Textos
 | Dónde | Texto |
 |---|---|
@@ -59,6 +66,8 @@ Una sola lectura (`leerFilasVentas`) repartida en «Ventas» y «Excluidas», co
 | Previo, excluidas | «Estas ventas no irán en el archivo: SUNAT puede ver un salto en la numeración. Restaurarlas las vuelve a validar.» |
 | Serie | «Numeración completa · 1 excluida: F001-11»; varias, «2 excluidas: …»; más de 10, «y N más». Con faltantes, en línea aparte |
 | SOL | «Emitidas y excluidas por ti: 1» y su lista, sin acciones; con cero, nada |
+| Diálogo, notas | «FC01-1 modifica a F001-11, que vas a excluir. Revisa si también va excluida.»; varias, «FC01-1 y FD01-1 modifican a …», «y N más»; una manual, «FC01-1 (a mano: se quita)» |
+| Previo, `NOTA_DE_EXCLUIDA` | «Nota de una venta excluida»: «Modifica a F001-11, que excluiste. Revisa si también va excluida.»; manual, «… Revisa si también la quitas.» |
 | `no_excluible` | «Esta venta la agregaste a mano: usa «Quitar».» |
 
 ## Pruebas que fijan la regla vieja (012b D12, CA-16)
@@ -71,7 +80,7 @@ Las cambia el tester, con el motivo anotado:
 - Aparte, por el campo nuevo: `cruce-ventas/cruce.spec.ts` (dos `toEqual` exactos).
 
 ## Despliegue
-Backend y frontend juntos. Una pestaña vieja recibe 400 si el motivo es solo invisible; sin motivo ya lo recibía. Volver atrás no daña nada: una venta sin error excluida se lee y restaura igual.
+Worker, y luego backend y frontend juntos. Una pestaña vieja recibe 400 si el motivo es solo invisible; sin motivo ya lo recibía. Con el código de aviso nuevo, no puede leer el previo hasta recargarse. Volver atrás no daña nada: una venta sin error excluida se lee y restaura igual.
 
 ## Riesgos
 - **Excluir de más:** ahora cada fila del SIRE tiene «Excluir». Lo frenan motivo, avisos, conteo en el previo e impacto en IGV.
