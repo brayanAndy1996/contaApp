@@ -29,7 +29,7 @@ import {
 //  - destinoCompraSchema: "DG" | "DGNG" | "DNG".
 //  - clasificarCompraSchema {versionBase, destino}; editarCompraSchema {versionBase, cambios};
 //    calcularCompraSchema {cambios} (sin versionBase, D-16); aceptarSugerenciaSchema {versionBase, regla,
-//    confirmar?, dato?}; excluirCompraSchema {versionBase, motivo?}; restaurarCompraSchema y
+//    confirmar?, dato?}; excluirCompraSchema {versionBase, motivo} (058a); restaurarCompraSchema y
 //    descartarCompraSchema {versionBase}.
 //  - `cambios` / `montos`: subconjunto de las 10 columnas de 010 (biDg, igvDg, biDgng, igvDgng, biDng,
 //    igvDng, noGravado, isc, icbper, otrosTributos), cada una un montoDecimal. El `total` no se edita: nunca
@@ -37,7 +37,7 @@ import {
 //    usuarioId del cuerpo no viaja.
 //  - aceptarSugerenciaSchema: `regla` ∈ R-ISC | R-MIX | R-RED | R-NEW | R-GP; `confirmar` booleano;
 //    `dato` es {gravado: montoDecimal} o {destino: Destino} (lo que pide el 422 requiere_dato).
-//  - excluirCompraSchema.motivo: cadena de hasta 200 caracteres, opcional.
+//  - excluirCompraSchema.motivo: cadena de 1 a 200 caracteres, obligatoria (058a R-4; antes opcional).
 //  - agregarCompraSchema {tipo, serie, numero, proveedor: {tipo, numero, razonSocial}, fecha, moneda,
 //    tipoCambio?, montos}: tipo 2 dígitos, serie 1 a 4 caracteres [0-9A-Z], número 1 a 8 dígitos, fecha
 //    AAAA-MM-DD real, moneda "PEN" | "USD"; tipoCambio obligatorio en USD y prohibido en PEN (cadena con
@@ -236,8 +236,8 @@ describe("aceptarSugerenciaSchema (D-4)", () => {
 });
 
 describe("excluir, restaurar y descartar", () => {
-  it("excluir: motivo opcional", () => {
-    expect(ok(excluirCompraSchema, { versionBase: 1 })).toBe(true);
+  it("excluir: motivo obligatorio (058a R-4)", () => {
+    expect(ok(excluirCompraSchema, { versionBase: 1 })).toBe(false);
     expect(datos(excluirCompraSchema, { versionBase: 1, motivo: "zapatillas" }).motivo).toBe("zapatillas");
   });
 
