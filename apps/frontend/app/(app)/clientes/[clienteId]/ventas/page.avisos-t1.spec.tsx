@@ -16,6 +16,7 @@ import {
   PERIODO,
   PERMISOS,
   RESUMEN_BASE,
+  TEXTOS_059,
   V290,
   V292,
   V_DESCUADRADA,
@@ -202,9 +203,10 @@ describe("Ventas · avisos únicos (spec 018 T1, CA-10)", () => {
     await user.type(within(dialogo).getByLabelText(M.motivoExclusion), MOTIVO);
     await user.click(within(dialogo).getByRole("button", { name: M.confirmar }));
 
-    await within(dialogo).findByText(M.errores.no_excluible!);
-    expect(anunciadores(M.errores.no_excluible!)).toHaveLength(1);
-    expect(regionesVivas(M.errores.no_excluible!)).toHaveLength(0);
+    // 059a: texto nuevo de `no_excluible` (la venta agregada a mano).
+    await within(dialogo).findByText(TEXTOS_059.noExcluible);
+    expect(anunciadores(TEXTOS_059.noExcluible)).toHaveLength(1);
+    expect(regionesVivas(TEXTOS_059.noExcluible)).toHaveLength(0);
   });
 
   it("el motivo del periodo `generado` sale en un solo aviso", async () => {

@@ -173,6 +173,8 @@ export type CrucePrueba =
       conteos: { emitidos: number; vigentes: number; anulados: number; faltantes: number };
       faltantes: EmitidoPrueba[];
       anulados: EmitidoPrueba[];
+      /** 059a (P-4): emitidos vigentes de una venta excluida; `conteos` no cambia. */
+      excluidas: EmitidoPrueba[];
     };
 
 export const SIN_CRUCE: CrucePrueba = { estado: "sin_cruce" };
@@ -182,6 +184,7 @@ export function cruceDe(
   faltantes: EmitidoPrueba[],
   anulados: EmitidoPrueba[] = [],
   ejecutadoEn = EJECUTADO_EN,
+  excluidas: EmitidoPrueba[] = [],
 ): CrucePrueba {
   return {
     estado: "listo",
@@ -194,6 +197,7 @@ export function cruceDe(
     },
     faltantes,
     anulados,
+    excluidas,
   };
 }
 
