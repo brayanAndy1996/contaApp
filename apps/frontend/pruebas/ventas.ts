@@ -196,6 +196,14 @@ export const TEXTOS_059 = {
   motivoInvalido: "Escribe un motivo de 1 a 200 caracteres en una sola línea.",
   exportar: "Exportar a Excel",
   errorExportar: "No se pudo exportar el Excel.",
+  // R-13 (T6b): aviso de notas en el diálogo y nombre del código en el previo.
+  notaModifica: (nota: string, venta: string) =>
+    `${nota} modifica a ${venta}, que vas a excluir. Revisa si también va excluida.`,
+  /** Varias: se fija hasta «que vas a excluir.»; el plan no da la frase final en plural. */
+  notasModifican: (notas: string, venta: string) => `${notas} modifican a ${venta}, que vas a excluir.`,
+  notaManual: (nota: string) => `${nota} (a mano: se quita)`,
+  codigoNotaExcluida: "Nota de una venta excluida",
+  explicacionNotaExcluida: (venta: string) => `Modifica a ${venta}, que excluiste. Revisa si también va excluida.`,
 } as const;
 
 /** Permisos de prueba. */

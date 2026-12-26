@@ -465,6 +465,30 @@ describe("059 CA-1: excluida F001-11 (cuadra, sin error), el archivo tiene 3 lí
   });
 });
 
+describe("059 CA-14: la nota de una venta excluida se genera y la versión cuenta su aviso", () => {
+  it("TXT con FC01-1 y sin F001-11; avisos = { NOTA_DE_EXCLUIDA: 1 } y la huella del previo vale", async () => {
+    const m = await mundo();
+    const almacen = new AlmacenEspia();
+    const prop = await sembrarPropuesta(admin, m, { filas: 3 });
+    await sembrarVentaSire(admin, m, prop, ventaFactura("F001", "10", { baseGravada: "1000.00", igv: "180.00", total: "1180.00" }));
+    const f11 = await sembrarVentaSire(admin, m, prop, ventaFactura("F001", "11", { baseGravada: "200.00", igv: "36.00", total: "236.00" }));
+    const fc1 = await sembrarVentaSire(
+      admin,
+      m,
+      prop,
+      ventaFactura("FC01", "1", { tipo: "07", baseGravada: "-200.00", igv: "-36.00", total: "-236.00" }),
+    );
+    await admin.pool.query("update venta set mod_fecha = '2026-10-03', mod_tipo = '01', mod_serie = 'F001', mod_numero = '11' where id = $1", [fc1]);
+    await sembrarExclusion(admin, m, f11, "Emitida por error");
+
+    await generar(m, almacen, await parametros(m, "ventas"));
+
+    const [v] = await versionesDe(admin, m.c.id);
+    expect(v).toMatchObject({ lineas: 2, excluidas: 1 });
+    expect(v!.avisos).toEqual({ NOTA_DE_EXCLUIDA: 1 });
+  });
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // CA-15 · ventas excluidas
 // ---------------------------------------------------------------------------------------------------------------

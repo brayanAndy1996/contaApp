@@ -623,3 +623,55 @@ describe("D9 / P-4 / CA-9 · quién ve el previo", () => {
     expect(r.body.errores).toEqual([expect.objectContaining({ codigo: "SIN_FILAS" })]);
   });
 });
+
+// Spec 059a (R-13, CA-14, T6b): el previo avisa de la nota vigente de una venta excluida; no bloquea ni cambia sumas.
+describe("059 CA-14 · previo y resumen con la nota de una venta excluida", () => {
+  const TEXTO = "Modifica a F001-11, que excluiste. Revisa si también va excluida.";
+  const factura = (serie: string, numero: number, baseGravada: string, igv: string, total: string, tipo = "01") =>
+    fila(serie, numero, { tipo, baseGravada, igv, total });
+  const FILAS = () => [
+    factura("F001", 10, "1000.00", "180.00", "1180.00"),
+    factura("F001", 11, "200.00", "36.00", "236.00"),
+    factura("F001", 12, "500.00", "90.00", "590.00"),
+    fila("B001", 20, { baseGravada: "0.00", igv: "0.00", exonerada: "300.00", total: "300.00" }),
+    factura("FC01", 1, "-200.00", "-36.00", "-236.00", "07"),
+  ];
+  const rutaVentas = (c: Cliente) => `/clientes/${c.id}/periodos/${PERIODO}/ventas`;
+  const accion = async (c: Cliente, id: string, que: "excluir" | "restaurar") => {
+    const r = await post(contador, `${rutaVentas(c)}/${id}/${que}`, que === "excluir" ? { motivo: "Emitida por error" } : {});
+    expect(r.status, r.text).toBe(200);
+  };
+  async function sumas(c: Cliente): Promise<string[]> {
+    const r = await v.llamar(contador, "GET", `${rutaVentas(c)}/resumen`);
+    expect(r.status, r.text).toBe(200);
+    return [r.body.total.baseGravada, r.body.total.igv, r.body.total.total];
+  }
+  const notas = (body: any) => (body.avisos as any[]).filter((a) => a.codigo === "NOTA_DE_EXCLUIDA");
+
+  it("excluir F001-11 avisa en FC01-1; excluir la nota lo quita; restaurarla lo devuelve", async () => {
+    const { c, ids } = await ventas(FILAS());
+    const [, f11, , , fc1] = ids as [string, string, string, string, string];
+    await v.b.sql("update venta set mod_fecha = '2026-10-03', mod_tipo = '01', mod_serie = 'F001', mod_numero = '11' where id = $1", [fc1]);
+    const aviso = { filaId: fc1, comprobante: "FC01-1", codigo: "NOTA_DE_EXCLUIDA", explicacion: TEXTO };
+
+    expect(await sumas(c)).toEqual(["1500.00", "270.00", "2070.00"]);
+    expect(notas((await previoOk(contador, c, "ventas")).body)).toEqual([]);
+
+    await accion(c, f11, "excluir");
+    expect(await sumas(c)).toEqual(["1300.00", "234.00", "1834.00"]);
+    const con = (await previoOk(contador, c, "ventas")).body;
+    expect(con).toMatchObject({ apto: true, generable: true, motivo: null, errores: [] });
+    expect(notas(con)).toEqual([aviso]);
+
+    await accion(c, fc1, "excluir");
+    expect(await sumas(c)).toEqual(["1500.00", "270.00", "2070.00"]);
+    const sin = (await previoOk(contador, c, "ventas")).body;
+    expect(notas(sin)).toEqual([]);
+    expect(sin.huella).not.toBe(con.huella);
+
+    await accion(c, fc1, "restaurar");
+    const otraVez = (await previoOk(contador, c, "ventas")).body;
+    expect(notas(otraVez)).toEqual([aviso]);
+    expect(otraVez.huella).toBe(con.huella);
+  });
+});

@@ -332,6 +332,77 @@ describe("prepararArchivo · ventas · CA-15: excluir y restaurar", () => {
   });
 });
 
+// Spec 059a (R-13, CA-14, T6b): aviso por nota vigente cuya venta está excluida. Va antes que los saltos y no bloquea, no
+// cambia sumas ni entra en la huella. `codigo` se compara como texto hasta que T6c lo agregue a `CodigoAvisoArchivo`.
+describe("prepararArchivo · ventas · 059 R-13: notas de una venta excluida (CA-14)", () => {
+  const TEXTO = "Modifica a F001-11, que excluiste. Revisa si también va excluida.";
+  const F10 = ventaNum("01", "F001", "10", { montos: { baseGravada: "1000.00", igv: "180.00" } });
+  const F11 = ventaNum("01", "F001", "11", { montos: { baseGravada: "200.00", igv: "36.00" } });
+  const F12 = ventaNum("01", "F001", "12", { montos: { baseGravada: "500.00", igv: "90.00" } });
+  const B20 = ventaNum("03", "B001", "20", { montos: { exonerada: "300.00" } });
+  const nota = (tipo: string, serie: string, numero: string, mod: Record<string, string> = {}, estado: FilaReemplazoVenta["estado"] = "original"): FilaReemplazoVenta => ({
+    ...ventaNum(tipo, serie, numero, { montos: { baseGravada: "-200.00", igv: "-36.00" } }),
+    estado,
+    datosOficiales: { modificado: { fecha: "2026-10-03", tipo: "01", serie: "F001", numero: "11", ...mod } },
+  });
+  const FC1 = nota("07", "FC01", "1");
+  const BASE = [F10, F11, F12, B20, FC1];
+  const excluyendo = (filas: FilaReemplazoVenta[], ...ids: string[]) => filas.map((f) => (ids.includes(f.id) ? comoExcluida(f) : f));
+  const notas = (p: ArchivoPreparado) => p.avisos.filter((a) => (a.codigo as string) === "NOTA_DE_EXCLUIDA");
+
+  it("CA-14: excluir F001-11 da el aviso en la nota; el periodo sigue generable y la huella es la de canonHuella", () => {
+    const vigente = excluyendo(BASE, F11.id);
+    const p = ventas(BASE, vigente);
+    expect(p.resultado.errores).toEqual([]);
+    expect(p).toMatchObject({ generable: true, motivo: null });
+    expect(notas(p)).toEqual([{ codigo: "NOTA_DE_EXCLUIDA", filaId: FC1.id, explicacion: TEXTO }]);
+    expect(p.resumen).toMatchObject({ excluidas: 1 });
+    expect(p.canon).toBe(canonHuella({ cabecera: CABECERA_VENTAS, formato: p.resultado.formato, original: BASE, vigente }));
+  });
+
+  it("CA-14: excluida también la nota no hay aviso; restaurada, vuelve", () => {
+    expect(notas(ventas(BASE, BASE))).toEqual([]);
+    expect(notas(ventas(BASE, excluyendo(BASE, FC1.id)))).toEqual([]);
+    expect(notas(ventas(BASE, excluyendo(BASE, FC1.id, F11.id)))).toEqual([]);
+    expect(notas(ventas(BASE, excluyendo(BASE, F11.id)))).toHaveLength(1);
+  });
+
+  it("crédito y débito: un aviso por nota, en el orden de las filas", () => {
+    const debito = nota("08", "FD01", "1");
+    const filas = [...BASE, debito];
+    const p = ventas(filas, excluyendo(filas, F11.id));
+    expect(notas(p).map((a) => [a.filaId, a.explicacion])).toEqual([
+      [FC1.id, TEXTO],
+      [debito.id, TEXTO],
+    ]);
+  });
+
+  it("una nota manual lo dice: «Revisa si también la quitas.»", () => {
+    const manual = nota("07", "FC01", "2", {}, "agregada");
+    const original = [F10, F11, F12, B20];
+    const p = ventas(original, [F10, comoExcluida(F11), F12, B20, manual]);
+    expect(notas(p)).toEqual([
+      { codigo: "NOTA_DE_EXCLUIDA", filaId: manual.id, explicacion: "Modifica a F001-11, que excluiste. Revisa si también la quitas." },
+    ]);
+  });
+
+  it("con f001 / 0011 en la nota se empareja y el texto nombra la venta como está guardada (F001-11)", () => {
+    const filas = [F10, F11, nota("07", "FC01", "1", { serie: "f001", numero: "0011" })];
+    expect(notas(ventas(filas, excluyendo(filas, F11.id))).map((a) => a.explicacion)).toEqual([TEXTO]);
+  });
+
+  it("sin serie, sin número o de un comprobante de otro periodo no avisa (la nota bien formada de al lado, sí)", () => {
+    const filas = [...BASE, nota("07", "FC01", "2", { serie: "" }), nota("07", "FC01", "3", { numero: "" }), nota("07", "FC01", "4", { numero: "999" })];
+    expect(notas(ventas(filas, excluyendo(filas, F11.id))).map((a) => a.filaId)).toEqual([FC1.id]);
+  });
+
+  it("va antes que los saltos de correlatividad (así sobrevive al tope de 1.000)", () => {
+    const filas = [...BASE, ventaNum("03", "B002", "1"), ventaNum("03", "B002", "3")];
+    const codigos = ventas(filas, excluyendo(filas, F11.id)).avisos.map((a) => a.codigo as string);
+    expect(codigos).toEqual(["NOTA_DE_EXCLUIDA", "SALTO_CORRELATIVIDAD"]);
+  });
+});
+
 describe("prepararArchivo · entrada imposible lanza", () => {
   it("ventas con `reglas` lanza (con la misma llamada sin ellas funciona)", () => {
     const v = filaVenta();

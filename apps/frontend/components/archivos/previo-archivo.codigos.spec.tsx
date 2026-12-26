@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { FILA_ID, MENSAJES_ARCHIVO as M, previoConErrorDe } from "../../pruebas/archivos";
+import { TEXTOS_059 as T } from "../../pruebas/ventas";
 import { PrevioArchivo } from "./previo-archivo";
 
 // Spec 020, T7 (DT-6, CA-8): CUADRE, USD_SIN_TC y SALTO_CORRELATIVIDAD se muestran con su texto, no como código crudo.
@@ -34,6 +35,17 @@ describe("<PrevioArchivo /> · códigos de ventas con texto (spec 020 T7)", () =
     for (const crudo of ["CUADRE", "USD_SIN_TC", "SALTO_CORRELATIVIDAD"]) {
       expect(screen.queryByText(crudo)).toBeNull();
     }
+  });
+
+  it("059 R-13: NOTA_DE_EXCLUIDA sale con su nombre, la nota y la explicación del servidor, no como código", () => {
+    const aviso = { filaId: FILA_ID, comprobante: "FC01-1", codigo: "NOTA_DE_EXCLUIDA", explicacion: T.explicacionNotaExcluida("F001-11") };
+    render(<PrevioArchivo previo={previoConErrorDe({ errores: [], avisos: [aviso as never] })} libro="ventas" />);
+
+    const avisos = screen.getByRole("region", { name: M.tituloAvisos });
+    expect(within(avisos).getByText(T.codigoNotaExcluida)).toBeTruthy();
+    expect(avisos.textContent).toContain("FC01-1");
+    expect(avisos.textContent).toContain(aviso.explicacion);
+    expect(avisos.textContent).not.toContain("NOTA_DE_EXCLUIDA");
   });
 
   it("error: un código sin texto propio se muestra tal cual, sin inventar uno", () => {

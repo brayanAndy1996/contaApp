@@ -10,7 +10,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` y 
 | T4 | Pantalla de ventas y Excel ∥ T5, T6 | frontend | sonnet | T2, T3 | ✓ | — | [x] |
 | T5 | Ronda adversarial ∥ T4 | adversario | opus | T3 | — | ✓ | [x] |
 | T6 | Corregir hallazgos ∥ T4 | backend | sonnet | T5 | — | — | [x] |
-| T6b | Pruebas del aviso de notas (rojo) | tester | sonnet | T4, T6 | ✓ | — | [ ] |
+| T6b | Pruebas del aviso de notas (rojo) | tester | sonnet | T4, T6 | ✓ | — | [x] |
 | T6c | Aviso de notas: servidor | backend | sonnet | T6b | ✓ | — | [ ] |
 | T6d | Aviso de notas: pantalla | frontend | sonnet | T6c | ✓ | — | [ ] |
 | T7 | E2E y criterios | tester | sonnet | T6d | — | — | [ ] |

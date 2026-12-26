@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MENSAJES } from "../../../../../lib/acceso";
+import { MENSAJES_DATOS_SUNAT as D } from "../../../../../lib/datos-sunat";
 import { reiniciarSesion } from "../../../../../lib/sesion";
 import { MENSAJES_VENTAS as TEXTOS } from "../../../../../lib/ventas";
 import { MENSAJES_ARCHIVO as MA, USUARIO_ID, previoDe } from "../../../../../pruebas/archivos";
@@ -477,5 +478,182 @@ describe("Ventas · exportar a Excel (059a R-6)", () => {
     await userEvent.setup().click(await boton());
     expect(await screen.findByText(MENSAJES.sinPermiso)).toBeTruthy();
     expect(clics).toHaveLength(0);
+  });
+});
+
+// Spec 059a (R-13, CA-14, T6b): el diálogo de excluir avisa de las notas de la venta. Salen de la correlatividad ya cargada
+// (`notas?: { ventaId, total, notas: { comprobante, manual }[] }[]`): sin otra petición y sin depender de la página ni de los filtros.
+describe("Ventas · notas de la venta que se va a excluir (059a R-13)", () => {
+  const F10 = ventaDe({ tipo: "01", serie: "F001", numero: "10" });
+  const F11 = ventaDe({ tipo: "01", serie: "F001", numero: "11" });
+  const NC = ventaDe({ tipo: "07", serie: "FC01", numero: "1", baseGravada: "-200.00", igv: "-36.00", total: "-236.00" });
+  const nota = (comprobante: string, manual = false) => ({ comprobante, manual });
+  const notasDe = (ventaId: string, notas: ReturnType<typeof nota>[], total = notas.length) => ({ ventaId, total, notas });
+  const correlatividad = (...notas: ReturnType<typeof notasDe>[]) => ({
+    series: [serieDe("01", "F001")],
+    ...(notas.length > 0 ? { notas } : {}),
+  });
+
+  async function abrirDialogo(user: ReturnType<typeof userEvent.setup>, clave: string) {
+    await screen.findByText(M.numeracionCompleta, { exact: false });
+    await user.click(excluirDe(await fila(clave), clave)!);
+    return screen.findByRole("alertdialog");
+  }
+  const descripcion = (dialogo: HTMLElement) =>
+    (dialogo.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent ?? "")
+      .join(" ");
+
+  it("CA-14: el diálogo nombra la nota, también en su descripción, y tras confirmar el previo la avisa", async () => {
+    let excluida = false;
+    const POST = `POST ${BASE}/${F11.id}/excluir`;
+    const aviso = { filaId: NC.id, comprobante: "FC01-1", codigo: "NOTA_DE_EXCLUIDA", explicacion: T.explicacionNotaExcluida("F001-11") };
+    await montar({
+      estado: { pagina: paginaDe([F11, NC]), correlatividad: correlatividad(notasDe(F11.id, [nota("FC01-1")])) },
+      previo: () => ({ status: 200, cuerpo: excluida ? previoVentas({ avisos: [aviso as never] }) : previoVentas() }),
+      extra: (e) => ({
+        [POST]: () => {
+          excluida = true;
+          e.correlatividad = correlatividad();
+          e.resumen = { ...resumenDe([], {}), estado: "abierto", excluidas: 1 };
+          return { status: 200, cuerpo: conExclusion(F11) };
+        },
+      }),
+    });
+    const user = userEvent.setup();
+    const panel = await abrirPanel(user);
+    const dialogo = await abrirDialogo(user, "F001-11");
+    const texto = T.notaModifica("FC01-1", "F001-11");
+    expect(await within(dialogo).findByText(texto)).toBeTruthy();
+    for (const esperado of [texto, T.avisoSalto, T.avisoAnulada]) expect(descripcion(dialogo)).toContain(esperado);
+
+    // No bloquea: se confirma como siempre.
+    await user.type(within(dialogo).getByLabelText(M.motivoExclusion), MOTIVO);
+    await user.click(within(dialogo).getByRole("button", { name: M.confirmar }));
+    expect(await within(panel).findByText(T.codigoNotaExcluida)).toBeTruthy();
+    expect(panel.textContent).toContain(aviso.explicacion);
+  });
+
+  it("2 notas van juntas en plural y la agregada a mano lo dice", async () => {
+    await montar({
+      estado: {
+        pagina: paginaDe([F10, F11]),
+        correlatividad: correlatividad(
+          notasDe(F11.id, [nota("FC01-1"), nota("FD01-1")]),
+          notasDe(F10.id, [nota("FC01-2", true)]),
+        ),
+      },
+    });
+    const user = userEvent.setup();
+    let dialogo = await abrirDialogo(user, "F001-11");
+    await vi.waitFor(() => expect(dialogo.textContent).toContain(T.notasModifican("FC01-1 y FD01-1", "F001-11")));
+    expect(dialogo.textContent).not.toContain("FC01-2"); // es de la otra venta
+
+    await user.click(within(dialogo).getByRole("button", { name: M.cancelar }));
+    dialogo = await abrirDialogo(user, "F001-10");
+    await vi.waitFor(() =>
+      expect(dialogo.textContent).toContain(`${T.notaManual("FC01-2")} modifica a F001-10, que vas a excluir.`),
+    );
+    expect(dialogo.textContent).not.toContain("FD01-1");
+  });
+
+  it("con 12 notas lista las 10 que manda el servidor y «y 2 más»", async () => {
+    const diez = Array.from({ length: 10 }, (_, i) => nota(`FC01-${i + 1}`));
+    await montar({ estado: { pagina: paginaDe([F11]), correlatividad: correlatividad(notasDe(F11.id, diez, 12)) } });
+    const dialogo = await abrirDialogo(userEvent.setup(), "F001-11");
+    const lista = diez.map((n) => n.comprobante).join(", ");
+    await vi.waitFor(() => expect(dialogo.textContent).toContain(T.notasModifican(`${lista} y 2 más`, "F001-11")));
+  });
+
+  it("abierta desde el previo, con la venta fuera de la página, también nombra la venta y sus notas", async () => {
+    await montar({
+      estado: { pagina: paginaDe([F10]), correlatividad: correlatividad(notasDe(F11.id, [nota("FC01-1")])) },
+      previo: () => ({
+        status: 200,
+        cuerpo: previoVentas({
+          apto: false,
+          generable: false,
+          motivo: "prevalidacion_fallida",
+          errores: [
+            {
+              filaId: F11.id,
+              comprobante: "F001-11",
+              codigo: "CUADRE",
+              campo: "total",
+              destino: null,
+              explicacion: "El total no cuadra.",
+              diferencia: null,
+              excluible: true,
+            },
+          ],
+        }),
+      }),
+    });
+    const user = userEvent.setup();
+    const panel = await abrirPanel(user);
+    await screen.findByText(M.numeracionCompleta, { exact: false });
+    await user.click(await within(panel).findByRole("button", { name: MA.excluirComprobante("F001-11") }));
+    const dialogo = await screen.findByRole("alertdialog");
+    expect(await within(dialogo).findByText(T.notaModifica("FC01-1", "F001-11"))).toBeTruthy();
+  });
+
+  it("abrir el diálogo no pide nada más", async () => {
+    const f = await montar({
+      estado: { pagina: paginaDe([F11]), correlatividad: correlatividad(notasDe(F11.id, [nota("FC01-1")])) },
+    });
+    await screen.findByText(M.numeracionCompleta, { exact: false });
+    await fila("F001-11");
+    await new Promise((r) => setTimeout(r, 50));
+    const antes = f.llamadas.length;
+    const dialogo = await abrirDialogo(userEvent.setup(), "F001-11");
+    expect(await within(dialogo).findByText(T.notaModifica("FC01-1", "F001-11"))).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(f.llamadas.length).toBe(antes);
+  });
+
+  it.each([
+    ["sin notas de esa venta", () => ({ status: 200, cuerpo: correlatividad(notasDe(F10.id, [nota("FC01-1")])) })],
+    ["si la correlatividad no cargó (avisa el previo)", () => ({ status: 500, cuerpo: { codigo: "error_interno" } })],
+  ])("el diálogo calla %s", async (_caso, responder) => {
+    const f = await montar({
+      estado: { pagina: paginaDe([F10, F11]) },
+      extra: () => ({ [`GET ${BASE}/correlatividad`]: responder }),
+    });
+    await vi.waitFor(() => expect(f.lecturas("/correlatividad").length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 50));
+    await userEvent.setup().click(excluirDe(await fila("F001-11"), "F001-11")!);
+    const dialogo = await screen.findByRole("alertdialog");
+    expect(within(dialogo).getByText(T.avisoSalto)).toBeTruthy();
+    expect(dialogo.textContent).not.toContain("modifica");
+  });
+
+  it("guardar «Datos SUNAT» de una nota vuelve a pedir la correlatividad y el diálogo ya la nombra", async () => {
+    const modificado = (numero: string) => ({ fecha: "2026-10-05", tipo: "01", serie: "F001", numero });
+    const notaDe = (numero: string) => ({ ...NC, datosOficiales: { modificado: modificado(numero) } });
+    const RUTA = `POST ${BASE}/${NC.id}/datos-sunat`;
+    const f = await montar({
+      estado: { pagina: paginaDe([F10, F11, notaDe("10")] as never), correlatividad: correlatividad(notasDe(F10.id, [nota("FC01-1")])) },
+      extra: (e) => ({
+        [RUTA]: () => {
+          e.correlatividad = correlatividad(notasDe(F11.id, [nota("FC01-1")]));
+          return { status: 200, cuerpo: notaDe("11") };
+        },
+      }),
+    });
+    const user = userEvent.setup();
+    await screen.findByText(M.numeracionCompleta, { exact: false });
+    await user.click(await screen.findByRole("button", { name: `${D.editarDatos} FC01-1` }));
+    const edicion = await screen.findByRole("dialog", { name: D.tituloEdicion("FC01-1") });
+    const numero = within(edicion).getByLabelText(new RegExp(D.campos.modNumero));
+    await user.clear(numero);
+    await user.type(numero, "11");
+    const antes = f.lecturas("/correlatividad").length;
+    await user.click(within(edicion).getByRole("button", { name: D.guardar }));
+    await vi.waitFor(() => expect(f.de(RUTA)).toHaveLength(1));
+    await vi.waitFor(() => expect(f.lecturas("/correlatividad").length).toBeGreaterThan(antes));
+
+    const dialogo = await abrirDialogo(user, "F001-11");
+    expect(await within(dialogo).findByText(T.notaModifica("FC01-1", "F001-11"))).toBeTruthy();
   });
 });
