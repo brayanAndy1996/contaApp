@@ -76,9 +76,11 @@ export const textoDeUnaLinea = (s: string): boolean => !/[\p{Cc}\p{Cs}\p{Zl}\p{Z
 
 /**
  * Algo que se vea: ni separadores (\p{Z}), ni invisibles de formato (\p{Cf}), ni lo que Unicode manda no dibujar (\p{DI}: relleno
- * Hangul, selectores de variación, U+034F), ni el braille vacío U+2800 (H-058-2). `packages/db` usa la misma lista en `TEXTO_GLOSA`.
+ * Hangul, selectores de variación, U+034F), ni el braille vacío U+2800 (H-058-2), ni lo que el Excel quita porque XML no lo admite:
+ * U+FFFE, U+FFFF y los sustitutos sueltos (\p{Cs}) (H-059-2). `packages/db` usa la misma lista en `TEXTO_GLOSA`, sin los sustitutos,
+ * que PostgreSQL no guarda.
  */
-export const conAlgoVisible = (s: string): boolean => /[^\p{Cc}\p{Z}\p{Cf}\p{DI}\u2800]/u.test(s);
+export const conAlgoVisible = (s: string): boolean => /[^\p{Cc}\p{Cs}\p{Z}\p{Cf}\p{DI}\u2800\uFFFE\uFFFF]/u.test(s);
 
 export const MOTIVO_EXCLUSION_MAX = 200;
 /**

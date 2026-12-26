@@ -176,7 +176,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [036] El «último uso» cuenta `sesion.ingreso` con la hora del login y excluye trabajos del sistema; el CI no mide el frontend. → `036-*/cierre.md`
 - [037] Borrar el estudio completo va en una spec propia con RF nuevo (027 y 028 lo esperaban de 037). → `037-*/spec.md`
 - [pruebas] `compras-existentes-022.spec.ts` CA-7: la razón ya no usa el reloj, cuenta filas del plan (usuario 2026-12-22). Abierto: sus topes de 1,0 s también corren en `cobertura:db`, que no fija `CONTAPP_COBERTURA`. → `022-*/plan.md` desvío 14
-- [035] El mock de SOL repite la clave normalizada B001-291/B001-00000291: la lista del cruce puede mostrar una fila duplicada → `035-*/cierre.md`
+- [035] `faltantes` (y `anulados`) puede repetir un comprobante que SOL liste dos veces (sin comprobar que SOL lo haga; el mock repite B001-291/B001-00000291). `excluidas` ya cuenta una vez (059a T6). → `035-*/cierre.md`
 - [033] El historial del catálogo muestra claves crudas en snake_case (`razon_social`) → `033-*/cierre.md`
 - [037] Rendimiento: `gnd_ciiu_guardar` busca en `compra.doc_numero` (sin índice) cuando el estudio tiene eliminaciones y el RUC no está en caché. Proponer índice `compra(tenant_id, doc_numero)` si hace falta; no urgente. → `037-*/cierre.md`
 - [043/5.37] Excluidos del RCE (5.37): encabezado de 80 columnas y filas de 41 celdas; una spec que los use debe aceptar filas cortas y fijar plazo máximo. → `043-*/cierre.md`

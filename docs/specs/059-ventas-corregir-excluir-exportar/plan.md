@@ -20,7 +20,7 @@ cruceVentasSchema (listo): excluidas: z.array(emitidoDtoSchema).default([])   //
 
 ## Dominio
 - **Correlatividad:** `analizarCorrelatividad` y el aviso `SALTO_CORRELATIVIDAD` no cambian: la excluida ya cuenta como presente.
-- **Cruce:** `VentaPresente.excluida?: boolean` y `ResultadoCruce.excluidas`: emitidos vigentes cuya clave es la de una venta excluida, en el orden de `faltantes`. Un anulado en SOL sigue solo en `anulados`. No se comparan montos (035 P-1).
+- **Cruce:** `VentaPresente.excluida?: boolean` y `ResultadoCruce.excluidas`: una entrada por venta excluida que SOL lista como vigente (misma clave), aunque SOL la traiga dos veces; en el orden de `faltantes`. Un anulado en SOL sigue solo en `anulados`. No se comparan montos (035 P-1).
 - **Resumen, prorrata, impacto y archivo:** ya descuentan la excluida. No se toca ninguna suma ni la huella.
 
 ## Backend (`apps/backend/src/modules`)
