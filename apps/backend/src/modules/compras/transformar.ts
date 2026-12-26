@@ -32,7 +32,7 @@ import {
   type ContextoGastos,
   type MontosGuardados,
 } from "@contapp/domain";
-import type { DatoSugerencia, DatosOficialesCompraEdicion, DestinoCompra } from "@contapp/shared";
+import { MOTIVO_EXCLUSION_MAX, type DatoSugerencia, type DatosOficialesCompraEdicion, type DestinoCompra } from "@contapp/shared";
 import { aEvaluable, fechasDe } from "./evaluable.js";
 
 /** La fila en el dominio, con `Money` en la moneda en que ESTÁN sus montos (072, R-1), que no es siempre la del comprobante. */
@@ -149,6 +149,15 @@ export const transformarYaEnSoles =
   (cargarEstados: CargarEstadosMontos): TransformarCompra =>
   async (actual) =>
     (await cargarEstados()).has(actual.id) ? marcarEnSoles(actual, actual.montos) : YA_CONFIRMADOS;
+
+/** 058 (R-4): por qué queda excluida al aceptar R-GP. Una sugerencia antigua puede no traer la palabra. */
+function motivoGastoPersonal(sugerencia: unknown): string {
+  const palabra = (sugerencia as { palabra?: unknown } | null)?.palabra;
+  const base = "Gasto personal (R-GP)";
+  if (typeof palabra !== "string" || palabra === "") return base;
+  // El corte no deja medio carácter de dos unidades (la BD lo rechazaría).
+  return `${base}: ${palabra}`.slice(0, MOTIVO_EXCLUSION_MAX).replace(/[\ud800-\udbff]$/, "");
+}
 
 /** Los estados (072, R-7) de las filas de la petición que no constan en soles. */
 export type CargarEstadosMontos = () => Promise<ReadonlyMap<string, Exclude<EstadoMontos, "en_soles">>>;
@@ -290,7 +299,7 @@ export function transformarSugerencia(ctx: ContextoSugerencia): TransformarCompr
     return {
       montos: r.montos,
       excluida: r.excluir ? true : actual.excluida,
-      motivo: r.excluir ? null : actual.motivo,
+      motivo: r.excluir ? motivoGastoPersonal(guardado.sugerencia) : actual.motivo,
       clasificada: actual.clasificada || r.clasifica,
       ...arrastrar(actual),
     };

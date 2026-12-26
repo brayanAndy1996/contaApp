@@ -31,7 +31,7 @@ totalesComprasSchema = { n, casilleros: montosCompraSchema, porConfirmar, sinCon
 ```
 Fijado en T1: `totales.sinConvertir` es un contador entero; los ids de orden son `tipoCambio`, `biDg`…`total`; en `alertas`, sin reglas cuenta como vacío y va al final.
 
-Ruta nueva: `GET …/compras/totales?<filtros>`, permiso `clientes.ver`, declarada antes de `:compraId`. Sus errores son los del resumen, con 422 `resumen_fuera_de_rango`.
+Ruta nueva: `GET …/compras/totales?<filtros>`, permiso `clientes.ver`, en un controlador propio registrado antes que el de `:compraId`. Sus errores son los del resumen, con 422 `resumen_fuera_de_rango`.
 
 ## Contratos · `packages/db/src/compras/lectura.ts`
 - `listarCompras` acepta `orden` y `sentido`. Una sentencia fija por columna, de un mapa cerrado; la petición nunca entra en el texto. Fecha ascendente usa la sentencia y el cursor de hoy.
@@ -42,7 +42,7 @@ Ruta nueva: `GET …/compras/totales?<filtros>`, permiso `clientes.ver`, declara
 - `leerExtrasGrilla(tx, ids)` → `Map<id, { corregida, glosa }>`. `corregida`: SIRE con algún monto distinto del de la versión 1, por valor. `glosa`: primer ítem del XML vigente (mayor `n`) si no es simulado; extrae solo esos dos datos del `jsonb`.
 
 ## Backend (`apps/backend/src/modules/compras`)
-- **Totales:** `totales.service.ts`, en una sola foto: ids del filtro → lotes → `aCompraResumen` y `resumirCompras`, sin otra fórmula. En «excluidas» pasa `excluida: false`. `porConfirmar` usa `montosPorConfirmar`; `sinConvertir`, `filasSinConvertir`.
+- **Totales:** `totales.service.ts`, en una sola foto: ids del filtro → lotes → `aCompraResumen` y `resumirCompras`, sin otra fórmula. En «excluidas» pasa `excluida: false`. `n` cuenta **todas** las compras del filtro, también las que no suman por no tener tipo de cambio; `sinConvertir` (`filasSinConvertir`) dice cuántas son. `porConfirmar` usa `montosPorConfirmar` y cuenta solo las que suman.
 - **Motivo:** fila y lote, por el esquema. R-GP escribe «Gasto personal (R-GP): <palabra>», cortado a 200; una sugerencia antigua sin palabra, «Gasto personal (R-GP)». `/descartar` no lo pide; `/excluir` sí, también en una agregada (ahí no se guarda: se descarta, 014 DU-16).
 - `aFilaVista` exige los extras en todas las respuestas con fila: si faltaran, la celda se borraría al editar.
 - **Excel:** sin columnas nuevas; en «Excluidas», «Sin motivo registrado» donde falte.

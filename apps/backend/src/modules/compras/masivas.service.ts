@@ -146,7 +146,7 @@ export class MasivasComprasService {
     return this.ejecutar(sesion, alcance, permisos, clienteId, periodo, {
       accion: "excluir",
       items: v.data.items,
-      parametros: v.data.motivo === undefined ? {} : { motivo: v.data.motivo },
+      parametros: { motivo: v.data.motivo },
       armar: () => transformarExcluir,
       descartaAgregadas: true,
     });

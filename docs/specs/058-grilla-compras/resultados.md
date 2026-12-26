@@ -82,3 +82,19 @@ Pruebas de T8: 14 de T6 y 4 propias (`components/compras/piezas-grilla.tactil.sp
 - Las 12 rojas de T7, en verde; `compras` y `gastos` del frontend: 448 de 448. Suite completa: 2502 de 2517, las 15 restantes son de T9. `tsc` y `lint`, en verde.
 - Además del plan: al reordenar, la barra masiva se deshabilita mientras falten cargar compras seleccionadas (texto `M.seleccionSinCargar`), para no aplicar la acción solo a una parte.
 - Para T9: `useTotalesCompras().recargar` usa siempre los filtros vigentes (sirve dentro de `recargarResumen`).
+
+## T5 · Backend
+
+`test:int` de `compras`, `gastos`, `archivos`, `prorrata` y `aislamiento`: 2793 verdes, 1 roja. Unitarias, `typecheck` y `lint`, en verde.
+
+**Roja por la prueba, no por el código:** `grilla-058.int.spec.ts` «una agregada es «a mano»» exige 200 al agregar (`accion(c, "", …)`), pero el alta responde 201 desde la 014 (D-7; lo fija `acciones.int.spec.ts`). Con 201 en esa línea, pasa entera (comprobado en una copia).
+
+**CA-13** (HTTP, 5.000 compras con XML, mediana de 5)
+
+| Petición | ms |
+|---|---|
+| Listar, primera página de 1.000 / de 5.000 | 67 / 172 |
+| Siguiente página de 1.000: por fecha / total / glosa | 61 / 60 / 148 |
+| Ordenar, 1.000 filas, las 23 columnas | 58 a 97 |
+| Ordenar por glosa, 5.000 filas | 206 |
+| Totales sin filtro / resumen | 280 / 256 |
