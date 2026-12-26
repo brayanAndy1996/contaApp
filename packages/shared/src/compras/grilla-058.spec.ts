@@ -95,7 +95,7 @@ const fila = (o: Record<string, unknown> = {}) => ({
   tipo: "01",
   serie: "F001",
   numero: "1",
-  proveedor: { tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR SINTETICO SAC" },
+  proveedor: { tipo: "6", numero: "20700000024", razonSocial: "PROVEEDOR SINTETICO SAC" },
   fecha: "2026-10-05",
   moneda: "PEN",
   tipoCambio: null,

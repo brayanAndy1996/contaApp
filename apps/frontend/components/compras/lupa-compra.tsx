@@ -81,6 +81,7 @@ export function LupaCompra({
   alCerrar,
   alAvisarDe,
   alEditar,
+  alRevisarFila,
   subir,
 }: {
   contexto: ContextoCompras;
@@ -98,11 +99,17 @@ export function LupaCompra({
    * no se ofrece el botón.
    */
   alEditar?: (id: string) => void;
+  /**
+   * Recarga la fila al cerrar o al pasar a editar. La página, además, actualiza resumen y pie si la fila cambió (058a
+   * T14b); sin esta función solo se recarga la fila.
+   */
+  alRevisarFila?: (id: string) => Promise<void>;
   /** «Subir XML» (T16): se ofrece cuando el XML no está disponible. */
   subir?: (alSubido: () => void) => ReactNode;
 }) {
   const { clienteId, periodo } = contexto;
   const fila = filas.find((f) => f.id === compraId) ?? null;
+  const revisarFila = alRevisarFila ?? contexto.recargarFila;
   const version = fila?.version;
   const raiz = useRef<HTMLDivElement>(null);
 
@@ -171,7 +178,7 @@ export function LupaCompra({
   function cerrar(): void {
     void (async () => {
       try {
-        await contexto.recargarFila(compraId);
+        await revisarFila(compraId);
       } catch {
         // La grilla se refresca en la próxima carga.
       }
@@ -201,7 +208,7 @@ export function LupaCompra({
     // Primero se recarga la fila (su versión es la base del `editar`) y luego se cede la edición a la grilla.
     void (async () => {
       try {
-        await contexto.recargarFila(compraId);
+        await revisarFila(compraId);
       } catch {
         // La grilla se refresca en la próxima carga.
       }

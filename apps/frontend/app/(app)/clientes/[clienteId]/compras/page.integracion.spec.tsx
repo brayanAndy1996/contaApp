@@ -460,6 +460,33 @@ describe("/clientes/:id/compras · ensamblado (spec 015 T10)", () => {
       );
       expect(f.listados().some((l) => l.url.includes("vista=excluidas"))).toBe(true);
     });
+
+    it("error: «Ubicar» una compra que agregó otra persona la suma también al pie (058a T14b)", async () => {
+      let estado!: { filas: unknown[] };
+      const f = await montar({
+        estado: { filas: [C_3064_BOLSAS] },
+        extra: (e) => {
+          estado = e;
+          return {
+            [`POST ${BASE}`]: () => {
+              estado.filas = [C_3064_BOLSAS, C_5070_ZAPATILLAS];
+              return { status: 409, cuerpo: { codigo: "duplicado", id: C_5070_ZAPATILLAS.id } };
+            },
+          };
+        },
+      });
+      const user = userEvent.setup();
+      await screen.findByText(M.cargaCompleta(1));
+      await vi.waitFor(() => expect(f.de(`GET ${BASE}/totales`)).toHaveLength(1));
+
+      await user.click(screen.getByRole("button", { name: M.agregarCompra }));
+      await llenar(user);
+      await user.click(screen.getByRole("button", { name: M.agregar }));
+      await user.click(await screen.findByRole("button", { name: M.ubicarExistente }));
+
+      await vi.waitFor(() => expect(fila(C_5070_ZAPATILLAS.id)).not.toBeNull());
+      await vi.waitFor(() => expect(f.de(`GET ${BASE}/totales`)).toHaveLength(2));
+    });
   });
 
   describe("historial y lupa (P-6)", () => {

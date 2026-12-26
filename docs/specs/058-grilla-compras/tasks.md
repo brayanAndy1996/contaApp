@@ -18,7 +18,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` y 
 | T12 | E2E, volumen y criterios | tester | sonnet | T9, T11 | — | — | [x] |
 | T13 | Guía, curso y requerimientos ∥ T12 | devops | haiku | T9, T11 | — | — | [x] |
 | T14 | Revisión final contra la spec | arquitecto | opus | T12, T13 | — | — | [x] |
-| T14b | Pie al día tras recargar una fila (D-1) | frontend | sonnet | T14 | ✓ | — | [ ] |
+| T14b | Pie al día tras recargar una fila (D-1) | frontend | sonnet | T14 | ✓ | — | [x] |
 | T15 | Cierre de la 058a | devops | haiku | T14b | — | — | [ ] |
 
 Escalamientos: —

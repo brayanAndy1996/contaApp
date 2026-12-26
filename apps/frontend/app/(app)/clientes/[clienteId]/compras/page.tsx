@@ -357,8 +357,10 @@ function Compras() {
       }
       if (r.status === 401) return "mantener";
       alAvisar(r.codigo === "version_obsoleta" ? M.versionObsoleta : r.mensaje, "error");
-      if (r.codigo === "version_obsoleta") {
-        // La fila cambió en otro lado: se recarga y se descarta el borrador para que el usuario revise y repita.
+      if (r.codigo === "version_obsoleta" || r.status === 404) {
+        // La fila cambió o se quitó en otro lado: se recargan fila, resumen y pie (T14b) y se descarta el borrador
+        // para que el usuario revise y repita.
+        void recargarResumen().catch(() => setErrorGeneral(MENSAJES.errorGeneral));
         await recargarFila(id);
         return "cerrar";
       }
@@ -456,17 +458,27 @@ function Compras() {
   const deshacer = useDeshacerCompras({ contexto, filas: filasVista, alResaltar: resaltar });
   registrarRef.current = deshacer.registrarOperacion;
 
+  /** Recarga una fila que pudo tocar otra persona; si cambió o ya no existe, también el resumen y el pie (T14b). */
+  const revisarFila = useCallback(
+    async (id: string) => {
+      if (await recargarFila(id)) {
+        void recargarResumen().catch(() => setErrorGeneral(MENSAJES.errorGeneral));
+      }
+    },
+    [recargarFila, recargarResumen],
+  );
+
   /** Ubica una compra que ya existe (duplicado): la pide al servidor y la deja resaltada en la vista que le toca. */
   const ubicar = useCallback(
     async (id: string) => {
       try {
-        await recargarFila(id);
+        await revisarFila(id);
       } catch {
         // Si no se pudo pedir, igual se intenta ubicar entre las cargadas.
       }
       setPorUbicar(id);
     },
-    [recargarFila],
+    [revisarFila],
   );
 
   useEffect(() => {
@@ -819,6 +831,7 @@ function Compras() {
                 alCambiar={(id) => setLupa({ ...lupa, id })}
                 alCerrar={() => setLupa(null)}
                 alAvisarDe={avisarDeFila}
+                alRevisarFila={revisarFila}
                 alEditar={(id) => {
                   setLupa(null);
                   setEditarPedida(id);

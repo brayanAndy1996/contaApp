@@ -4,7 +4,7 @@ import { listarComprasSchema, motivoExclusionSchema, proveedorCompraSchema } fro
 
 // Spec 058a · T11: H-058-1 a H-058-3 en cada campo que se guarda en una línea.
 const MEDIO_EMOJI = "zapatillas \ud83d";
-const razon = (razonSocial: string): boolean => proveedorCompraSchema.safeParse({ tipo: "6", numero: "20100070970", razonSocial }).success;
+const razon = (razonSocial: string): boolean => proveedorCompraSchema.safeParse({ tipo: "6", numero: "20700000024", razonSocial }).success;
 const venta = (motivo: string): boolean => excluirVentaSchema.safeParse({ motivo }).success;
 const compra = (motivo: string): boolean => motivoExclusionSchema.safeParse(motivo).success;
 

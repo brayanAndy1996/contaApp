@@ -186,6 +186,8 @@ Los intermitentes conocidos no fallaron.
 - **D-1 (media-baja, frontend):** tras un 409 `version_obsoleta` se recarga la fila pero no el pie (`page.tsx:362`, `accion-compras.ts:41`). Reproducido: otra persona deja la compra de 119.50 en 354.00; la fila muestra 354.00 y el pie sigue en 320.19, sin aviso, hasta la siguiente acción. El resumen ya se quedaba igual antes de la 058.
 - **D-2 (baja, tester; no bloquea):** T12 dice que ningún RUC nuevo tiene dígito verificador válido, y no es exacto: `shared/src/compras/grilla-058.spec.ts:98` y `texto-linea-058.spec.ts:7` repiten uno válido, y `desde-xml-058.spec.ts:10`, otro de una secuencia inventada. Los dos ya estaban en `main`. Conviene usar uno inventado en los archivos nuevos.
 
+**Corregido (T14b):** D-1, con «058a · T14b» de `page.grilla-058-t9.spec.tsx` (409 al editar en la grilla y desde la fila, 404, cierre de la lupa) y «Ubicar» de `page.integracion.spec.tsx`; D-2, en `grilla-058.spec.ts` y `texto-linea-058.spec.ts` de `shared`.
+
 **Puntos vistos**
 1. «(solo USD)» es del tipo de cambio: consta. Vencimiento vale para toda moneda.
 2. Aviso «sin TC» distinto en resumen y pie: consta. Cada uno cuenta lo que le falta, y la guía lo explica.

@@ -158,6 +158,7 @@ export function useFilasCompras({
   /**
    * Actualiza una fila con la respuesta del servidor. Si el id no está cargado la inserta (así aparece una compra
    * recién agregada, aunque el filtro vigente no la incluiría); si el servidor ya no la tiene (404), la quita.
+   * Devuelve `true` si con eso cambió la lista (otra versión, fila nueva o quitada).
    */
   const recargarFila = useCallback(
     async (id: string) => {
@@ -166,16 +167,22 @@ export function useFilasCompras({
       porFila.current.set(id, orden);
       try {
         const r = await obtenerDetalleCompra(clienteId, periodo, id);
-        if (generacion.current !== mia || porFila.current.get(id) !== orden) return;
+        if (generacion.current !== mia || porFila.current.get(id) !== orden) return false;
+        const anterior = filasActuales.current.find((f) => f.id === id);
         if (!r.ok) {
-          if (r.status === 404) quitarFila(id);
-          else aviso.current(r.status, r.mensaje);
-          return;
+          if (r.status !== 404) {
+            aviso.current(r.status, r.mensaje);
+            return false;
+          }
+          quitarFila(id);
+          return anterior !== undefined;
         }
         const nueva = r.datos.vigente;
         setFilas((previas) => fusionar(previas, [nueva]));
+        return anterior?.version !== nueva.version;
       } catch {
         if (generacion.current === mia) aviso.current(0, M.errorCarga);
+        return false;
       }
     },
     [clienteId, periodo, quitarFila],

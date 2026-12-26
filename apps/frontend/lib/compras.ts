@@ -612,7 +612,7 @@ export interface ContextoCompras {
   permisos: PermisosCompras;
   estado: EstadoPeriodoCompras;
   soloLectura: string | null;
-  recargarFila: (id: string) => Promise<void>;
+  recargarFila: (id: string) => Promise<unknown>;
   recargarFilas: (ids: string[]) => Promise<void>;
   recargarResumen: () => Promise<void>;
   /**

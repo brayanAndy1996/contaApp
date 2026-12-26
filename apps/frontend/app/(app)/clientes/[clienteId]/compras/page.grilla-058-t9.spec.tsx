@@ -20,11 +20,15 @@ import {
   filaDe,
   instalarFetchCompras,
   listadoDe,
+  montosDe,
   uuidDe,
   versionOriginalDe,
+  type EstadoCompras,
   type FetchCompras,
   type OpcionesCompras,
 } from "../../../../../pruebas/compras";
+import { MENSAJES_LUPA as L } from "../../../../../lib/lupa-compras";
+import { detalleLupaDe, rutaDetalle } from "../../../../../pruebas/lupa-compras";
 import Pagina from "./page";
 
 // Spec 058a · T9: lo que solo se ve con la grilla integrada en la página (selección mientras se reordena, pie con
@@ -164,6 +168,140 @@ describe("058a · T9 · grilla integrada", () => {
 
     await user.click(screen.getByRole("button", { name: M.deshacer }));
     await vi.waitFor(() => expect(pedidos()).toBe(3));
+  });
+});
+
+describe("058a · T14b · el pie al día cuando otra persona cambió la fila", () => {
+  // Otra persona deja la compra F001-3064 de 119.50 en 354.00: el pie pasa de 320.19 a 554.69.
+  const AJENA = filaDe({
+    ...C_3064_BOLSAS,
+    version: 2,
+    montos: montosDe({ biDg: "300.00", igvDg: "54.00" }),
+  });
+  const cambiarPorOtro = (estado: EstadoCompras) => {
+    estado.filas = estado.filas.map((f) => (f.id === AJENA.id ? AJENA : f));
+  };
+  const descartarPorOtro = (estado: EstadoCompras) => {
+    estado.filas = estado.filas.filter((f) => f.id !== AJENA.id);
+  };
+  const rechazo = (estado: EstadoCompras, cambio = cambiarPorOtro) => () => {
+    cambio(estado);
+    return { status: 409, cuerpo: { codigo: "version_obsoleta", versionVigente: 2 } };
+  };
+  const totalDeFila = () => fila(C_3064_BOLSAS.id)!.querySelector('[data-col="total"]')!.textContent;
+  const pedidosDe = (f: FetchCompras) => f.de(`GET ${BASE}/totales`).length;
+
+  async function editarEnGrilla(user: ReturnType<typeof userEvent.setup>) {
+    fila(C_3064_BOLSAS.id)!.querySelector<HTMLElement>('[data-col="biDg"]')!.focus();
+    await user.keyboard("{Enter}");
+    await user.keyboard("150.00{Enter}");
+  }
+
+  const calcular = {
+    [`POST ${BASE}/${C_3064_BOLSAS.id}/calcular`]: {
+      status: 200,
+      cuerpo: { total: "178.50", cuadre: { cuadra: true, celdas: [] } },
+    },
+  };
+
+  it("tras un 409 version_obsoleta al editar en la grilla, el pie se vuelve a pedir y cuadra con la fila", async () => {
+    const f = await montar({
+      extra: (estado) => ({
+        ...calcular,
+        [`POST ${BASE}/${C_3064_BOLSAS.id}/editar`]: rechazo(estado),
+      }),
+    });
+    const user = userEvent.setup();
+    await vi.waitFor(() => expect(totalAlPie()).toBe("320.19"));
+
+    await editarEnGrilla(user);
+
+    await vi.waitFor(() => expect(totalDeFila()).toBe("354.00"));
+    await vi.waitFor(() => expect(totalAlPie()).toBe("554.69"));
+    expect(pedidosDe(f)).toBe(2);
+    expect(f.de(`GET ${BASE}/resumen`)).toHaveLength(2);
+  });
+
+  it("tras un 409 version_obsoleta desde una acción de la fila, igual", async () => {
+    const f = await montar({
+      extra: (estado) => ({ [`POST ${BASE}/${C_3064_BOLSAS.id}/clasificar`]: rechazo(estado) }),
+    });
+    const user = userEvent.setup();
+    await vi.waitFor(() => expect(totalAlPie()).toBe("320.19"));
+
+    await user.click(
+      within(fila(C_3064_BOLSAS.id)!).getByRole("button", { name: `${M.columnas.acciones} F001-3064` }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: M.clasificarComo("DGNG") }));
+
+    await vi.waitFor(() => expect(totalDeFila()).toBe("354.00"));
+    await vi.waitFor(() => expect(totalAlPie()).toBe("554.69"));
+    expect(pedidosDe(f)).toBe(2);
+    expect(f.de(`GET ${BASE}/resumen`)).toHaveLength(2);
+  });
+
+  it("si la compra ya no existe (404) al editar en la grilla, sale de la lista y del pie", async () => {
+    await montar({
+      extra: (estado) => ({
+        ...calcular,
+        [`POST ${BASE}/${C_3064_BOLSAS.id}/editar`]: () => {
+          descartarPorOtro(estado);
+          return { status: 404, cuerpo: { codigo: "no_encontrada" } };
+        },
+      }),
+    });
+    const user = userEvent.setup();
+    await vi.waitFor(() => expect(totalAlPie()).toBe("320.19"));
+
+    await editarEnGrilla(user);
+
+    await vi.waitFor(() => expect(fila(C_3064_BOLSAS.id)).toBeNull());
+    await vi.waitFor(() => expect(totalAlPie()).toBe("200.69"));
+  });
+
+  async function abrirLupa(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(
+      within(fila(C_3064_BOLSAS.id)!).getByRole("button", { name: `${M.columnas.lupa} F001-3064` }),
+    );
+    await screen.findByRole("region", { name: L.secciones.cabecera });
+  }
+  const detalleDeLupa = {
+    [rutaDetalle(C_3064_BOLSAS.id)]: { status: 200, cuerpo: detalleLupaDe(C_3064_BOLSAS) },
+  };
+
+  it("al cerrar la lupa, si otra persona cambió la compra, el pie también se actualiza", async () => {
+    let estado!: EstadoCompras;
+    await montar({
+      extra: (e) => {
+        estado = e;
+        return detalleDeLupa;
+      },
+    });
+    const user = userEvent.setup();
+    await vi.waitFor(() => expect(totalAlPie()).toBe("320.19"));
+    await abrirLupa(user);
+    cambiarPorOtro(estado);
+
+    await user.keyboard("{Escape}");
+
+    await vi.waitFor(() => expect(totalDeFila()).toBe("354.00"));
+    await vi.waitFor(() => expect(totalAlPie()).toBe("554.69"));
+  });
+
+  it("cerrar la lupa sin cambios no vuelve a pedir el resumen ni el pie", async () => {
+    const f = await montar({ extra: detalleDeLupa });
+    const user = userEvent.setup();
+    await vi.waitFor(() => expect(totalAlPie()).toBe("320.19"));
+    await abrirLupa(user);
+    const lecturas = () => f.de(`GET ${BASE}/${C_3064_BOLSAS.id}`).length;
+    const antes = lecturas();
+
+    await user.keyboard("{Escape}");
+
+    await vi.waitFor(() => expect(lecturas()).toBe(antes + 1));
+    await new Promise((resolver) => setTimeout(resolver, 50));
+    expect(pedidosDe(f)).toBe(1);
+    expect(f.de(`GET ${BASE}/resumen`)).toHaveLength(1);
   });
 });
 
