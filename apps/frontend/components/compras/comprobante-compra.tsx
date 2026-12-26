@@ -27,8 +27,21 @@ const simple = (texto: string, tono?: "aviso" | "info", title?: string): Marca =
   ),
 });
 
+// El orden es por importancia: las dos primeras son las que se ven, así que delante va lo que impide generar el archivo
+// o cambia lo que se suma. Una marca nueva de menor peso va al final. El lector de pantalla las anuncia en este mismo orden.
 function marcasDe(f: FilaCompraVista, resaltada: boolean): Marca[] {
   const marcas: Marca[] = [];
+  if (f.excluida) marcas.push(simple(M.excluida));
+  if (f.estadoMontos !== "en_soles") {
+    const porConfirmar = f.estadoMontos === "por_confirmar";
+    marcas.push(
+      simple(
+        porConfirmar ? T.porConfirmar : T.porRevisar,
+        porConfirmar ? "aviso" : "info",
+        M.montosSoles.ayudaMarca[f.estadoMontos],
+      ),
+    );
+  }
   if (f.hallazgos.length > 0) {
     const texto = T.alertaDe(f.hallazgos.map((h) => h.regla).join(", "));
     const title = `${texto} · ${f.hallazgos.map((h) => h.explicacion).join(" · ")}`;
@@ -49,19 +62,8 @@ function marcasDe(f: FilaCompraVista, resaltada: boolean): Marca[] {
       insignia: (alto) => <ChipGasto hallazgos={f.hallazgos} claseUnaLinea={alto} />,
     });
   }
-  if (f.origen === "agregada") marcas.push(simple(M.agregada));
-  if (f.excluida) marcas.push(simple(M.excluida));
-  if (f.estadoMontos !== "en_soles") {
-    const porConfirmar = f.estadoMontos === "por_confirmar";
-    marcas.push(
-      simple(
-        porConfirmar ? T.porConfirmar : T.porRevisar,
-        porConfirmar ? "aviso" : "info",
-        M.montosSoles.ayudaMarca[f.estadoMontos],
-      ),
-    );
-  }
   if (resaltada) marcas.push(simple(T.actualizada, "info"));
+  if (f.origen === "agregada") marcas.push(simple(M.agregada));
   return marcas;
 }
 

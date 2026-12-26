@@ -12,6 +12,8 @@ afterEach(cleanup);
 
 const insignias = () => [...document.querySelectorAll<HTMLElement>("[data-slot=badge]")];
 const numero = (texto: string) => screen.getByText(texto);
+const alertaZapatillas = T.alertaDe(C_5070_ZAPATILLAS.hallazgos.map((h) => h.regla).join(", "));
+const textoDe = (i: HTMLElement) => i.textContent!.replace("⚠ ", "");
 
 describe("ComprobanteCompra", () => {
   it("sin marcas solo pinta el número", () => {
@@ -44,9 +46,54 @@ describe("ComprobanteCompra", () => {
     const fila = filaDe({ ...C_5070_ZAPATILLAS, origen: "agregada", excluida: true, estadoMontos: "por_revisar" });
     render(<ComprobanteCompra fila={fila} resaltada />);
     expect(insignias()).toHaveLength(2);
-    const ocultas = [M.agregada, M.excluida, T.porRevisar, T.actualizada];
+    const ocultas = [alertaZapatillas, MENSAJES_GASTOS.chipSinPuntaje, T.actualizada, M.agregada];
     const mas = screen.getByText("+4").parentElement!;
     expect(mas.getAttribute("title")).toBe(ocultas.join(" · "));
     for (const texto of ocultas) expect(screen.getByText(texto).className).toBe("sr-only");
+  });
+
+  // Las dos visibles son las de más peso; el resto queda en «+N», en el mismo orden para el `title` y el lector.
+  it.each([
+    {
+      caso: "3 marcas: excluida y por confirmar quedan a la vista",
+      cambios: { origen: "agregada", excluida: true, estadoMontos: "por_confirmar" },
+      resaltada: false,
+      visibles: [M.excluida, T.porConfirmar],
+      ocultas: [M.agregada],
+    },
+    {
+      caso: "3 marcas: por confirmar no lo esconden la alerta ni el gasto",
+      cambios: { ...C_5070_ZAPATILLAS, estadoMontos: "por_confirmar" },
+      resaltada: false,
+      visibles: [T.porConfirmar, alertaZapatillas],
+      ocultas: [MENSAJES_GASTOS.chipSinPuntaje],
+    },
+    {
+      caso: "4 marcas: excluida va antes que la alerta",
+      cambios: { ...C_5070_ZAPATILLAS, origen: "agregada", excluida: true },
+      resaltada: false,
+      visibles: [M.excluida, alertaZapatillas],
+      ocultas: [MENSAJES_GASTOS.chipSinPuntaje, M.agregada],
+    },
+    {
+      caso: "4 marcas: por revisar primero y actualizada antes que agregada",
+      cambios: { ...C_5070_ZAPATILLAS, origen: "agregada", estadoMontos: "por_revisar" },
+      resaltada: false,
+      visibles: [T.porRevisar, alertaZapatillas],
+      ocultas: [MENSAJES_GASTOS.chipSinPuntaje, M.agregada],
+    },
+    {
+      caso: "3 marcas sin alerta: actualizada antes que agregada",
+      cambios: { origen: "agregada", excluida: true },
+      resaltada: true,
+      visibles: [M.excluida, T.actualizada],
+      ocultas: [M.agregada],
+    },
+  ] as const)("$caso", ({ cambios, resaltada, visibles, ocultas }) => {
+    render(<ComprobanteCompra fila={filaDe({ ...cambios })} resaltada={resaltada} />);
+    expect(insignias().map(textoDe)).toEqual(visibles);
+    const mas = screen.getByText(`+${ocultas.length}`).parentElement!;
+    expect(mas.getAttribute("title")).toBe(ocultas.join(" · "));
+    expect([...mas.querySelectorAll(".sr-only")].map((n) => n.textContent!.trim())).toEqual(ocultas);
   });
 });
