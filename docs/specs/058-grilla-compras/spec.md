@@ -65,7 +65,7 @@ Ver más datos, corregir fecha y TC sin perder el original y que toda exclusión
 - **P-1 · Partir:** 058a = entrega 1 y 058b = entrega 2.
 - **P-4 · Motivo:** obligatorio; cambia RF-066, 014 D-6 y 015 D-8 y D-10. Las exclusiones antiguas quedan marcadas y no bloquean. En lote, un motivo para todas.
 - **P-5 · Glosa:** del XML, solo lectura. El contador puede confirmarla después.
-- **P-6 · Columnas:** ocultables y recordadas; TC, Glosa y Origen, ocultas al inicio. Cambia 015 P-8 en eso.
+- **P-6 · Columnas:** ocultables y recordadas; TC, Glosa y Origen, ocultas al inicio. Cambia 015 P-8 en eso. 2026-12-26: de 1024 a 1440 px quedan fijas solo la casilla, el comprobante y el total (lo que se puede ocultar no cambia).
 - **P-7 · Totales al pie:** lo filtrado, en soles. El contador puede confirmarla después.
 - **P-10 · Descarga que falla por una compra sin TC o en otra moneda:** spec aparte, tras la 058b. Mientras, el TC que falte se completa en SUNAT (Anexo 10).
 

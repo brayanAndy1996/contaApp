@@ -3,6 +3,7 @@
 import {
   Fragment,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -45,7 +46,7 @@ import {
   type CambiosFila,
   type EstadoEdicion,
 } from "../../lib/edicion-compras";
-import { OCULTAS_INICIALES } from "../../lib/columnas-compras";
+import { COLUMNAS_FIJAS, OCULTAS_INICIALES, useRangoAncho } from "../../lib/columnas-compras";
 import { conMiles, destinoDe, validarMonto } from "../../lib/montos-compras";
 import { MENSAJES_REGLAS as R } from "../../lib/reglas";
 import type { EstadoTotales } from "../../lib/totales-compras";
@@ -53,7 +54,7 @@ import {
   COLUMNAS_COMPRAS,
   ENCABEZADOS,
   FEATURES_COMPRAS,
-  FIJAS_COMPRAS,
+  GRUPOS_FIJAS_MEDIAS,
   GRUPO_DE_COLUMNA,
   ORDEN_SECCIONES,
   TEXTOS_GRILLA as T,
@@ -95,6 +96,8 @@ const ALTO_PIE = ALTO_FILA;
 const SALTO_PAGINA = 10;
 const MARGEN_FILAS = 6;
 const MARGEN_COLUMNAS = 2;
+/** El borde izquierdo de las filas (4 px) y los de la grilla: sin contarlos, la celda traída a la vista queda bajo el total. */
+const HOLGURA_FIN = 6;
 const ORDENABLES: ReadonlySet<string> = new Set(ORDENES_COMPRAS);
 /** Espera sin teclear antes de pedir el cuadre a `calcular` (D-6). */
 export const RETARDO_CALCULAR_MS = 300;
@@ -163,31 +166,18 @@ interface Activa {
 }
 
 /** Agrupa tramos consecutivos de columnas del centro con el mismo grupo de encabezado. */
-function tramosDeGrupo(centro: readonly ColumnaGrilla[]): { titulo: string; ancho: number }[] {
+function tramosDeGrupo(
+  centro: readonly ColumnaGrilla[],
+  extra: Readonly<Record<string, string>> = {},
+): { titulo: string; ancho: number }[] {
   const tramos: { titulo: string; ancho: number }[] = [];
   for (const columna of centro) {
-    const titulo = GRUPO_DE_COLUMNA[columna.id] ?? "";
+    const titulo = GRUPO_DE_COLUMNA[columna.id] ?? extra[columna.id] ?? "";
     const ultimo = tramos[tramos.length - 1];
     if (ultimo && ultimo.titulo === titulo) ultimo.ancho += columna.getSize();
     else tramos.push({ titulo, ancho: columna.getSize() });
   }
   return tramos;
-}
-
-/** Bajo este ancho (el `lg` de Tailwind) las columnas fijas de los extremos no dejan sitio al resto de la grilla. */
-const ANCHO_ANGOSTO = "(max-width: 1023px)";
-
-function usePantallaAngosta(): boolean {
-  const [angosta, setAngosta] = useState(false);
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const consulta = window.matchMedia(ANCHO_ANGOSTO);
-    const leer = () => setAngosta(consulta.matches);
-    leer();
-    consulta.addEventListener("change", leer);
-    return () => consulta.removeEventListener("change", leer);
-  }, []);
-  return angosta;
 }
 
 /** Rango por defecto más los índices que deben seguir en el DOM (la celda activa conserva el foco). */
@@ -284,23 +274,22 @@ export function GrillaCompras({
     [columnasOcultas],
   );
 
+  // Qué columnas quedan fijas depende del ancho de la ventana (015 P-8 y T23a-1; 058a): la definición está en
+  // `COLUMNAS_FIJAS`. El estado inicial ya es el del ancho actual y al redimensionar se cambia antes de pintar.
+  const rango = useRangoAncho();
+  const fijas = COLUMNAS_FIJAS[rango];
+  const columnPinning = () => ({ start: [...fijas.inicio], end: [...fijas.fin] });
   const table = useTable({
     features: FEATURES_COMPRAS,
     columns: columnas,
     data: datos,
     getRowId: (f) => f.id,
-    initialState: { columnPinning: { start: [...FIJAS_COMPRAS.start], end: [...FIJAS_COMPRAS.end] } },
+    initialState: { columnPinning: columnPinning() },
   });
-
-  // En pantalla angosta no se fijan columnas (T23a-1): las fijas suman 886 px y a 390 px la de la derecha tapaba
-  // Comprobante, Proveedor y Destino. Sin fijar, el orden de las columnas es el mismo y todo se alcanza desplazando.
-  const angosta = usePantallaAngosta();
-  useEffect(() => {
-    table.setColumnPinning(
-      angosta ? { start: [], end: [] } : { start: [...FIJAS_COMPRAS.start], end: [...FIJAS_COMPRAS.end] },
-    );
-    // `table` es estable entre renders; solo importa el cambio de ancho.
-  }, [angosta]);
+  useLayoutEffect(() => {
+    table.setColumnPinning(columnPinning());
+    // `table` es estable entre renders; solo importa el cambio de rango.
+  }, [rango]);
 
   const filasTabla = table.getRowModel().rows;
   const inicio = table.getStartLeafColumns();
@@ -337,9 +326,11 @@ export function GrillaCompras({
   };
   const itemActivo = nFilas > 0 ? filaAItem[activa.r] : undefined;
   const centroActivo = activa.c - inicio.length;
-  const altoEncabezado = angosta ? ALTO_ENCABEZADO_TACTIL : ALTO_ENCABEZADO;
+  const altoEncabezado = rango === "angosta" ? ALTO_ENCABEZADO_TACTIL : ALTO_ENCABEZADO;
   const altoCabecera = ALTO_GRUPO + altoEncabezado;
   const hayPie = totales !== undefined;
+  const media = rango === "media";
+  const rellenoFin = media ? anchoFin + HOLGURA_FIN : anchoFin;
 
   const filasVirtuales = useVirtualizer({
     count: items.length,
@@ -362,7 +353,7 @@ export function GrillaCompras({
     overscan: MARGEN_COLUMNAS,
     scrollMargin: anchoInicio,
     scrollPaddingStart: anchoInicio,
-    scrollPaddingEnd: anchoFin,
+    scrollPaddingEnd: rellenoFin,
     rangeExtractor: (range) => conIndices(range, centroActivo >= 0 ? [centroActivo] : []),
   });
 
@@ -421,6 +412,14 @@ export function GrillaCompras({
     return () => clearTimeout(temporizador);
   }, [filaEditada, cambiosEnVivo]);
 
+  /** Desplaza lo necesario para que la columna `c`, si es del centro, no quede bajo las fijas. */
+  function mostrarColumna(c: number) {
+    const enCentro = c - inicio.length;
+    if (enCentro >= 0 && enCentro < centro.length) {
+      columnasVirtuales.scrollToIndex(enCentro, { align: "auto" });
+    }
+  }
+
   function irA(r: number, c: number) {
     if (nFilas === 0) return;
     const rr = limitar(r, 0, nFilas - 1);
@@ -429,10 +428,7 @@ export function GrillaCompras({
     enfocarRef.current = { r: rr, c: cc };
     const item = filaAItem[rr];
     if (item !== undefined) filasVirtuales.scrollToIndex(item, { align: "auto" });
-    const enCentro = cc - inicio.length;
-    if (enCentro >= 0 && enCentro < centro.length) {
-      columnasVirtuales.scrollToIndex(enCentro, { align: "auto" });
-    }
+    mostrarColumna(cc);
   }
 
   irARef.current = irA;
@@ -824,6 +820,10 @@ export function GrillaCompras({
       onDoubleClick: () => {
         if (esColumnaEditable(columna.id)) empezarEdicion(r, c);
       },
+      // El navegador no trae a la vista lo que ya asoma bajo una columna fija: al entrar con Tab o Enter, aquí.
+      onKeyUp: (e: KeyboardEvent) => {
+        if (media && (e.key === "Tab" || e.key === "Enter")) mostrarColumna(c);
+      },
     };
     const id = columna.id;
     const enEdicion = edicion && edicion.estado.filaId === f.id ? edicion : null;
@@ -1155,7 +1155,7 @@ export function GrillaCompras({
     );
   }
 
-  const tramos = tramosDeGrupo(centro);
+  const tramos = tramosDeGrupo(centro, media ? GRUPOS_FIJAS_MEDIAS.centro : undefined);
   const vacio = items.length === 0;
 
   const filaAbierta = edicion
@@ -1194,6 +1194,8 @@ export function GrillaCompras({
       aria-busy={cargando}
       onKeyDown={alTeclear}
       className="relative h-[65vh] min-h-[360px] overflow-auto rounded-control border border-linea bg-hoja text-tinta"
+      // Lo que el navegador trae a la vista al enfocar no debe quedar debajo de las columnas fijas.
+      style={media ? { scrollPaddingLeft: anchoInicio, scrollPaddingRight: rellenoFin } : undefined}
     >
       <div style={{ width: anchoTotal, minWidth: "100%" }}>
         <div role="rowgroup" className="sticky top-0 z-30 bg-hoja-alterna text-tinta-media" style={{ width: anchoTotal }}>
@@ -1210,7 +1212,7 @@ export function GrillaCompras({
                 className="sticky left-0 z-20 shrink-0 truncate border-b border-linea bg-neutro-fondo px-2 text-xs font-semibold leading-7"
                 style={{ width: anchoInicio }}
               >
-                {T.grupoIdentidad}
+                {media ? GRUPOS_FIJAS_MEDIAS.inicio : T.grupoIdentidad}
               </div>
             )}
             {tramos.map((t, i) => (
@@ -1230,7 +1232,7 @@ export function GrillaCompras({
                 className="sticky right-0 z-20 shrink-0 truncate border-b border-l border-linea bg-neutro-fondo px-2 text-xs font-semibold leading-7"
                 style={{ width: anchoFin }}
               >
-                {T.grupoFin}
+                {media ? GRUPOS_FIJAS_MEDIAS.fin : T.grupoFin}
               </div>
             )}
           </div>

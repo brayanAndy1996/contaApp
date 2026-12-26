@@ -5,7 +5,7 @@ import {
   tableFeatures,
 } from "@tanstack/react-table";
 import type { ColumnaMontoCompra, FilaCompraVista } from "@contapp/shared";
-import { COLUMNAS_FIJAS, NOMBRES_COLUMNAS } from "../../lib/columnas-compras";
+import { NOMBRES_COLUMNAS } from "../../lib/columnas-compras";
 import { MENSAJES_COMPRAS as M } from "../../lib/compras";
 import { iguales, sumar } from "../../lib/montos-compras";
 
@@ -117,6 +117,21 @@ export const GRUPO_DE_COLUMNA: Readonly<Record<string, string>> = {
   otrosTributos: "Otros tributos",
 };
 
+/**
+ * De 1024 a 1440 px tipo, proveedor, lupa y acciones se desplazan con el centro: aquí sus grupos y los de los
+ * extremos, que quedan con menos columnas.
+ */
+export const GRUPOS_FIJAS_MEDIAS = {
+  inicio: "Comprobante",
+  fin: "Total",
+  centro: {
+    tipo: "Tipo y proveedor",
+    proveedor: "Tipo y proveedor",
+    lupa: "Acciones",
+    acciones: "Acciones",
+  } as Readonly<Record<string, string>>,
+} as const;
+
 /** Texto de un monto de la fila por id de columna (siempre cadena del servidor). */
 export function montoDeFila(fila: FilaCompraVista, id: ColumnaMontoCompra | "total"): string {
   return fila.montos[id];
@@ -159,9 +174,6 @@ export const COLUMNAS_COMPRAS = ayudante.columns([
   ayudante.display({ id: "lupa", header: M.columnas.lupa, size: 56 }),
   ayudante.display({ id: "acciones", header: M.columnas.acciones, size: 200 }),
 ]);
-
-/** Estado inicial de las columnas fijas: identidad a la izquierda, total y acciones a la derecha (P-8). */
-export const FIJAS_COMPRAS = { start: COLUMNAS_FIJAS.inicio, end: COLUMNAS_FIJAS.fin } as const;
 
 // ---------------------------------------------------------------------------------------------
 // Separación «con IGV» / «sin IGV» / «excluidas» (D-5)
