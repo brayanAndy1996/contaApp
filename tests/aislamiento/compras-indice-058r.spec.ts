@@ -75,7 +75,7 @@ async function cargar(): Promise<void> {
     `with nuevas as (
        insert into compra (tenant_id, cliente_id, periodo, propuesta_id, clave, tipo_doc, serie, numero, doc_tipo, doc_numero,
                            razon_social, fecha, moneda, tipo_cambio, origen, version_vigente)
-       select $1, $2, $3, $4, '01|F001|' || i || '|6|20100070970', '01', 'F001', i::text, '6', '20100070970', 'PROVEEDOR SINTETICO SAC',
+       select $1, $2, $3, $4, '01|F001|' || i || '|6|20700000011', '01', 'F001', i::text, '6', '20700000011', 'PROVEEDOR SINTETICO SAC',
               date '2026-03-05', case when i % 5 = 0 then 'USD' else 'PEN' end, case when i % 5 = 0 then 3.7 end, 'sire', 1
          from generate_series(1, $5::int) i returning id)
      insert into compra_version (tenant_id, compra_id, n, bi_dg, igv_dg, bi_dgng, igv_dgng, bi_dng, igv_dng, no_gravado, isc, icbper,
@@ -178,14 +178,14 @@ const LECTURAS: [string, (tx: Tx) => Promise<unknown>][] = [
       tx,
       { clienteId: c.id, periodo: P },
       ids.map((_, i) => ({
-        clave: `01|F001|${i + 1}|6|20100070970`,
+        clave: `01|F001|${i + 1}|6|20700000011`,
         datosOficiales: { modificado: { fecha: "2026-02-01", tipo: "01", serie: "F001", numero: "1" } },
       })),
     )],
   ["las filas del archivo de reemplazo", (tx) => de("leerFilasReemplazo")(tx, c.id, P, (x: unknown) => x)],
   ["los avisos de moneda del archivo", (tx) => de("avisosMonedaDeArchivos")(tx, [archivo])],
   ["el historial del proveedor", (tx) =>
-    de("leerHistorialProveedor")(tx, c.id, "202604", { docTipo: "6", docNumero: "20100070970" })],
+    de("leerHistorialProveedor")(tx, c.id, "202604", { docTipo: "6", docNumero: "20700000011" })],
 ];
 
 /** Las que tienen algún recorrido de `compra_version` que se repitió por fila. */
