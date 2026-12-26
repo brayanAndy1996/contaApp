@@ -53,6 +53,8 @@ export function AtencionMensaje({
   const botonRef = useRef<HTMLButtonElement>(null);
   const comentarioRef = useRef<HTMLTextAreaElement>(null);
   const devolverFoco = useRef(false);
+  // Huella que había al enviar con éxito: mientras siga igual, el estado nuevo no llegó y el foco sigue pendiente.
+  const huellaEnviada = useRef<string | null>(null);
   const huellaEstado = `${atencion.estado}|${atencion.en ?? ""}|${historial.length}`;
 
   useEffect(() => setEsperandoEstado(false), [huellaEstado]);
@@ -63,11 +65,18 @@ export function AtencionMensaje({
   }, [esperandoEstado]);
 
   useEffect(() => {
-    if (!devolverFoco.current || enviando || esperandoEstado) return;
-    devolverFoco.current = false;
+    // `enCurso`: un efecto rezagado de un render anterior puede correr cuando el envío ya empezó.
+    if (!devolverFoco.current || enCurso.current || enviando || esperandoEstado) return;
     const boton = botonRef.current;
-    // Si el botón sigue inactivo (p. ej. un crítico que vuelve a pedir comentario), el foco va al cuadro del comentario.
-    (boton && !boton.disabled ? boton : comentarioRef.current)?.focus();
+    const activo = document.activeElement;
+    // Si la persona llevó el foco a otro sitio, no se le quita.
+    const movido = activo !== null && activo !== document.body && activo !== boton;
+    const pendiente = huellaEnviada.current === huellaEstado;
+    if (movido || !pendiente) devolverFoco.current = false;
+    if (movido) return;
+    if (boton && !boton.disabled) boton.focus();
+    // Con el estado ya visto, un botón inactivo (un crítico que vuelve a pedir comentario) cede el foco al comentario.
+    else if (!pendiente) comentarioRef.current?.focus();
   });
 
   const atendido = atencion.estado === "atendido";
@@ -80,6 +89,7 @@ export function AtencionMensaje({
     if (enCurso.current || esperandoEstado || falta) return;
     enCurso.current = true;
     devolverFoco.current = document.activeElement !== null && document.activeElement === botonRef.current;
+    huellaEnviada.current = null;
     setEnviando(true);
     setError(null);
     try {
@@ -87,6 +97,7 @@ export function AtencionMensaje({
       if (r.status === 401) return;
       if (r.ok) {
         setComentario("");
+        huellaEnviada.current = huellaEstado;
         setEsperandoEstado(true);
         alCambiar();
       } else {
