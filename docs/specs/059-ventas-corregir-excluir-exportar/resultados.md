@@ -25,3 +25,13 @@ La evidencia la anota el orquestador con lo que devuelve cada agente.
 - H-059-1: una excluida cuenta una vez por clave, sin depender del orden. `faltantes` y `anulados`, igual que en la 035.
 - H-059-2: U+FFFE, U+FFFF y los sustitutos sueltos cuentan como invisibles, en la regla y en su espejo SQL.
 - Verde: las 3 adversariales; int de ventas y compras, 1809; `shared` 5402; dominio 4916; `fragmentos.spec`. Los sustitutos sueltos se probaron solo a mano.
+
+## T4 · Pantalla y Excel (cc967255)
+- T2 en verde sin cambios; suite del frontend, 2625/2625; lint y tipos. En navegador con servidor real a 390, 1366 y 1440 px: sin desplazamiento horizontal, filas de 36 px, foco y teclado.
+- Corregido de paso: el texto de error de un motivo con medio emoji (lo había cambiado T6) y el foco tras quitar, excluir y restaurar.
+- Visto: un motivo de 200 caracteres ensanchaba «Comprobante». Va en T6d.
+
+## T6b y T6c · Aviso de notas: pruebas y servidor (14e93a98, 0cd3a30f)
+- 49 pruebas nuevas. Verde: int de ventas, archivos y `hu40`, 1759; worker 44; backend unitarias 1858; `shared` 5403; dominio.
+- `ronda2b.adv` R2b-1 fija la lista de exportaciones del dominio: se añadió `notasDeVentas`, prevista en el plan.
+- Coste con 5.000 ventas y 500 notas: 1.5 ms en el previo y 2.1 ms en la numeración.
