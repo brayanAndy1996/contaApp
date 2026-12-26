@@ -363,21 +363,23 @@ export function resumenDe(
 
 /**
  * Totales de unas filas ya filtradas (spec 058a, R-2). A diferencia del servidor, NO convierte las «por confirmar»:
- * las pruebas que fijan cifras pasan `estado.totales`.
+ * las pruebas que fijan cifras pasan `estado.totales`. `n` cuenta todas, también las USD sin tipo de cambio, que
+ * no suman y van en `sinConvertir`.
  */
 export function totalesDe(
   filas: FilaCompraVista[],
   parcial: Partial<TotalesCompras> = {},
 ): TotalesCompras {
+  const suman = filas.filter((f) => f.moneda !== "USD" || f.tipoCambio !== null);
   const casilleros = { ...montosDe() };
   for (const c of Object.keys(casilleros) as (keyof Montos)[]) {
-    casilleros[c] = sumar(filas.map((f) => f.montos[c]));
+    casilleros[c] = sumar(suman.map((f) => f.montos[c]));
   }
   return {
     n: filas.length,
     casilleros,
     porConfirmar: filas.filter((f) => f.estadoMontos === "por_confirmar").length,
-    sinConvertir: filas.filter((f) => f.moneda === "USD" && f.tipoCambio === null).length,
+    sinConvertir: filas.length - suman.length,
     ...parcial,
   };
 }
