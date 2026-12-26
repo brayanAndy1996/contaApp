@@ -29,6 +29,8 @@ listarComprasSchema += orden (por defecto fecha), sentido (asc | desc; por defec
 totalesComprasQuerySchema // los filtros, sin cursor, limite, orden ni sentido
 totalesComprasSchema = { n, casilleros: montosCompraSchema, porConfirmar, sinConvertir }
 ```
+Fijado en T1: `totales.sinConvertir` es un contador entero; los ids de orden son `tipoCambio`, `biDg`…`total`; en `alertas`, sin reglas cuenta como vacío y va al final.
+
 Ruta nueva: `GET …/compras/totales?<filtros>`, permiso `clientes.ver`, declarada antes de `:compraId`. Sus errores son los del resumen, con 422 `resumen_fuera_de_rango`.
 
 ## Contratos · `packages/db/src/compras/lectura.ts`

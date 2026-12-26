@@ -68,7 +68,17 @@ export const reglaCompraSchema = z.enum(CODIGOS_REGLA);
 export const sinControles = (s: string): boolean => !/\p{Cc}/u.test(s);
 
 export const MOTIVO_EXCLUSION_MAX = 200;
-const motivoSchema = z.string().max(MOTIVO_EXCLUSION_MAX).refine(sinControles);
+/** Algo que se vea: un motivo hecho solo de separadores (\p{Z}) o de invisibles de formato (\p{Cf}) no dice nada. */
+const CON_ALGO_VISIBLE = /[^\p{Z}\p{Cf}]/u;
+/**
+ * Spec 058a (R-4): motivo de exclusión, el mismo para una fila y para un lote. Los controles se rechazan ANTES de recortar (un
+ * salto de línea al borde no se perdona) y el largo se mide ya recortado.
+ */
+export const motivoExclusionSchema = z
+  .string()
+  .refine(sinControles)
+  .transform((s) => s.trim())
+  .pipe(z.string().min(1).max(MOTIVO_EXCLUSION_MAX).regex(CON_ALGO_VISIBLE));
 
 export const clasificarCompraSchema = z.object({ versionBase: versionBaseSchema, destino: destinoCompraSchema });
 export type ClasificarCompra = z.infer<typeof clasificarCompraSchema>;
@@ -105,7 +115,7 @@ export const aceptarSugerenciaSchema = z.object({
 });
 export type AceptarSugerencia = z.infer<typeof aceptarSugerenciaSchema>;
 
-export const excluirCompraSchema = z.object({ versionBase: versionBaseSchema, motivo: motivoSchema.optional() });
+export const excluirCompraSchema = z.object({ versionBase: versionBaseSchema, motivo: motivoExclusionSchema });
 export type ExcluirCompra = z.infer<typeof excluirCompraSchema>;
 
 export const restaurarCompraSchema = z.object({ versionBase: versionBaseSchema });
