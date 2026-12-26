@@ -8,7 +8,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` y 
 | T2 | Contratos en `shared` | backend | sonnet | T1 | ✓ | — | [x] |
 | T3 | Lecturas en `packages/db` ∥ T2, T4, T6 | backend | opus | T1 | ✓ | — | [x] |
 | T4 | Pruebas del backend y aislamiento (rojo) | tester | sonnet | T2 | ✓ | — | [x] |
-| T5 | Backend: totales, orden y motivo | backend | opus | T3, T4 | ✓ | — | [ ] |
+| T5 | Backend: totales, orden y motivo | backend | opus | T3, T4 | ✓ | — | [x] |
 | T6 | Pruebas del frontend (rojo) ∥ T4 | tester | sonnet | T2 | ✓ | — | [x] |
 | T7 | Cliente HTTP, motivo e historial ∥ T5, T8 | frontend | sonnet | T6 | ✓ | — | [x] |
 | T8 | Piezas de la grilla ∥ T5, T7 | frontend | sonnet | T6 | — | — | [x] |

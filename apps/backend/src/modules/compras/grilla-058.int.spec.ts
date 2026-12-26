@@ -428,10 +428,15 @@ describe("R-1 · CA-3 · glosa y corregida en toda respuesta con fila", () => {
   }
   const enLista = async (c: Cliente, id: string, query = "") =>
     (await filas(c, query)).find((f) => f.id === id);
-  /** La fila de una acción: 200 y las dos propiedades presentes (sin ellas la celda se borraría al editar). */
-  async function accion(c: Cliente, ruta: string, cuerpo: unknown) {
+  /** La fila de una acción: el estado pedido (200 por defecto; 201 si agrega) y las dos propiedades presentes (sin ellas la celda se borraría al editar). */
+  async function accion(
+    c: Cliente,
+    ruta: string,
+    cuerpo: unknown,
+    estadoEsperado = 200,
+  ) {
     const r = await post(c, ruta, cuerpo);
-    expect(r.status, `${ruta}: ${r.text}`).toBe(200);
+    expect(r.status, `${ruta}: ${r.text}`).toBe(estadoEsperado);
     expect(Object.keys(r.body.fila), ruta).toEqual(
       expect.arrayContaining(["glosa", "corregida"]),
     );
@@ -521,19 +526,24 @@ describe("R-1 · CA-3 · glosa y corregida en toda respuesta con fila", () => {
 
   it("una agregada es «a mano»: ni al agregarla ni al editarla se marca corregida", async () => {
     const c = await nuevoCliente();
-    const alta = await accion(c, "", {
-      tipo: "01",
-      serie: "E001",
-      numero: "1",
-      proveedor: {
-        tipo: "6",
-        numero: "20700000099",
-        razonSocial: "AGREGADA SAC",
+    const alta = await accion(
+      c,
+      "",
+      {
+        tipo: "01",
+        serie: "E001",
+        numero: "1",
+        proveedor: {
+          tipo: "6",
+          numero: "20700000099",
+          razonSocial: "AGREGADA SAC",
+        },
+        fecha: "2026-10-05",
+        moneda: "PEN",
+        montos: { biDg: "100.00", igvDg: "18.00" },
       },
-      fecha: "2026-10-05",
-      moneda: "PEN",
-      montos: { biDg: "100.00", igvDg: "18.00" },
-    });
+      201,
+    );
     expect(alta).toMatchObject({ glosa: null, corregida: false });
     const [f] = await filas(c);
     expect(
