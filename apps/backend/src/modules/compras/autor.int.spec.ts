@@ -79,7 +79,7 @@ describe("CA-13 · Historial de la compra (015): cada versión trae su autor", (
   it("una acción real deja su autor: el contador que excluye figura en la versión nueva", async () => {
     const c = await cliente();
     const id = await compraDe(c, E.titular.id);
-    const ex = await post(contador, c, `/${id}/excluir`, { versionBase: 1 });
+    const ex = await post(contador, c, `/${id}/excluir`, { versionBase: 1, motivo: "gasto ajeno al giro" });
     expect(ex.status, ex.text).toBe(200);
     const r = await historial(E.titular, c, id);
     expect(r.status, r.text).toBe(200);

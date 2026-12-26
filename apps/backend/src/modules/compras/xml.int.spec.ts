@@ -746,11 +746,11 @@ describe("CA-15 · las acciones de 014 desde la lupa dan los mismos 409 y 422 co
     const vieja = await post(contador, c, id, "/clasificar", { versionBase: 1, destino: "DNG" });
     expect(vieja.status, vieja.text).toBe(409);
     expect(vieja.body).toEqual({ codigo: "version_obsoleta", versionVigente: 2 });
-    const sin = await post(lectura, c, id, "/excluir", { versionBase: 2 });
+    const sin = await post(lectura, c, id, "/excluir", { versionBase: 2, motivo: "gasto ajeno al giro" });
     expect(sin.status).toBe(403);
     expect(sin.body).toEqual({ codigo: "permiso_denegado" });
     await v.estadoPeriodo(E.tenantId, c.id, PERIODO, "generado", contador.id);
-    const gen = await post(contador, c, id, "/excluir", { versionBase: 2 });
+    const gen = await post(contador, c, id, "/excluir", { versionBase: 2, motivo: "gasto ajeno al giro" });
     expect(gen.status, gen.text).toBe(409);
     expect(gen.body).toEqual({ codigo: "periodo_generado" });
   });

@@ -300,7 +300,7 @@ describe("CA-12 · tras corregir, R-HIS no vuelve a sugerir ni a aplicar y la re
     expect(antes).toMatchObject({ destino: "DNG", version: 1, activa: true, aplicada: 1, aceptada: 0 });
     expect((await post(contador, c, `/${id}/clasificar`, { versionBase: 2, destino: "DG" })).status).toBe(200);
     // Las acciones siguientes sobre la fila tampoco la devuelven al destino de la regla ni la vuelven a marcar.
-    expect((await post(contador, c, `/${id}/excluir`, { versionBase: 3 })).status).toBe(200);
+    expect((await post(contador, c, `/${id}/excluir`, { versionBase: 3, motivo: "gasto ajeno al giro" })).status).toBe(200);
     expect((await post(contador, c, `/${id}/restaurar`, { versionBase: 4 })).status).toBe(200);
     expect(await acciones(id!)).toEqual(["original", "historial", "clasificar", "excluir", "restaurar"]);
     const fila = filasDe(await listar(contador, c)).find((f) => f.id === id)!;
