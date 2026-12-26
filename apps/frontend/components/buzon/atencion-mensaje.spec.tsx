@@ -1,8 +1,9 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { fechaHoraLima } from "../../lib/fechas";
 import { reiniciarSesion } from "../../lib/sesion";
@@ -24,6 +25,7 @@ import { MENSAJES_BUZON as M } from "../../pruebas/buzon";
 import { TEXTO_HOSTIL, uuidDe } from "../../pruebas/compras";
 import { instalarFetchFalso, type Manejador } from "../../pruebas/soporte";
 import { AtencionMensaje } from "./atencion-mensaje";
+import type { EventoAtencion } from "../../lib/buzon";
 import { DetalleMensaje } from "./detalle-mensaje";
 
 // Spec 024 · T5 (rojo; D-5 a D-8, U-1, U-2, CA-4, CA-5, CA-6, CA-11). Bloque de atención del detalle de un mensaje.
@@ -325,8 +327,8 @@ describe("<DetalleMensaje /> · con la atención integrada (024, P-9)", () => {
 describe("<AtencionMensaje /> · foco y comentario (T15a-3, T15a-4)", () => {
   const propsBase = { clienteId: CLIENTE_A, mensajeId: MENSAJE, critico: false, historial: [] as never[] };
 
-  it("marcar con Enter deja el foco en el botón «Deshacer», y deshacer lo deja en «Marcar como atendido»", async () => {
-    // jsdom no suelta el foco de un botón que se deshabilita; los navegadores sí (el foco cae a `body`).
+  // jsdom no suelta el foco de un botón que se deshabilita; los navegadores sí (el foco cae a `body`).
+  function soltarFocoAlDeshabilitar() {
     const vigilante = new MutationObserver((cambios) => {
       for (const c of cambios) {
         const el = c.target as HTMLButtonElement;
@@ -341,6 +343,10 @@ describe("<AtencionMensaje /> · foco y comentario (T15a-3, T15a-4)", () => {
     });
     vigilante.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["disabled"] });
     onTestFinished(() => vigilante.disconnect());
+  }
+
+  it("marcar con Enter deja el foco en el botón «Deshacer», y deshacer lo deja en «Marcar como atendido»", async () => {
+    soltarFocoAlDeshabilitar();
     const alCambiar = vi.fn();
     instalarFetchFalso(rutasBase(PERMISOS_ATENDER, { [RUTA]: { status: 200, cuerpo: { atencion: ATENDIDO } } }));
     const usuario = userEvent.setup();
@@ -389,5 +395,126 @@ describe("<AtencionMensaje /> · foco y comentario (T15a-3, T15a-4)", () => {
     expect(((await caja()) as HTMLTextAreaElement).value).toBe("");
     expect(screen.getByText(B.contador(0))).toBeTruthy();
   });
-});
 
+  // El detalle nuevo puede llegar después de la espera del botón (1500 ms).
+  const DEMORA = 1700;
+  type Estado = typeof PENDIENTE | typeof ATENDIDO;
+
+  /** Monta el bloque junto a otro control, envía con el foco en el botón y deja los temporizadores falsos. */
+  async function enviarConFoco({ critico = false, atencion, comentario = "" }: { critico?: boolean; atencion: Estado; comentario?: string }) {
+    soltarFocoAlDeshabilitar();
+    const alCambiar = vi.fn();
+    instalarFetchFalso(rutasBase(PERMISOS_ATENDER, { [RUTA]: { status: 200, cuerpo: { atencion: ATENDIDO } } }));
+    const vista = (a: Estado, historial: EventoAtencion[]) => (
+      <>
+        <button type="button">Otro control</button>
+        <AtencionMensaje {...propsBase} critico={critico} atencion={{ ...a }} historial={historial} alCambiar={alCambiar} />
+      </>
+    );
+    const r = render(vista(atencion, []));
+    const boton = (await screen.findByRole("button", {
+      name: atencion.estado === "atendido" ? B.deshacer : B.marcar,
+    })) as HTMLButtonElement;
+    if (comentario) fireEvent.change(await caja(), { target: { value: comentario } });
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    boton.focus();
+    await act(async () => void fireEvent.click(boton));
+    expect(alCambiar).toHaveBeenCalledTimes(1);
+    return {
+      boton,
+      pasar: (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms))),
+      llegaElEstado: (a: Estado) => act(async () => r.rerender(vista(a, [EVENTOS[0]]))),
+    };
+  }
+
+  it("deshacer un crítico con el estado a los 1700 ms deja el foco en el comentario", async () => {
+    const { boton, pasar, llegaElEstado } = await enviarConFoco({ critico: true, atencion: ATENDIDO });
+    await pasar(DEMORA);
+    expect(document.activeElement).toBe(boton); // el botón se reactivó: mientras tanto conserva el foco
+    await llegaElEstado(PENDIENTE);
+    expect(boton.disabled).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: B.comentario }));
+  });
+
+  it("marcar un no crítico con el estado a los 1700 ms deja el foco en el botón", async () => {
+    const { boton, pasar, llegaElEstado } = await enviarConFoco({ atencion: PENDIENTE });
+    await pasar(DEMORA);
+    await llegaElEstado(ATENDIDO);
+    expect(boton.textContent).toBe(B.deshacer);
+    expect(document.activeElement).toBe(boton);
+  });
+
+  it("marcar un crítico con el estado a los 1700 ms deja el foco en «Deshacer», no en el comentario", async () => {
+    const { boton, pasar, llegaElEstado } = await enviarConFoco({ critico: true, atencion: PENDIENTE, comentario: "Lo llamé" });
+    await pasar(DEMORA);
+    await llegaElEstado(ATENDIDO);
+    expect(document.activeElement).toBe(boton);
+  });
+
+  it.each([
+    ["a otro control", () => screen.getByRole("button", { name: "Otro control" })],
+    ["al cuadro del comentario", () => screen.getByRole("textbox", { name: B.comentario })],
+  ])("si la persona movió el foco %s durante la espera, no se le quita", async (_, destino) => {
+    const { pasar, llegaElEstado } = await enviarConFoco({ atencion: PENDIENTE });
+    const elegido = destino();
+    elegido.focus();
+    await pasar(DEMORA);
+    expect(document.activeElement).toBe(elegido);
+    await llegaElEstado(ATENDIDO);
+    expect(document.activeElement).toBe(elegido);
+  });
+
+  it("si movió el foco después de que el botón se reactivara, tampoco se le quita", async () => {
+    const { pasar, llegaElEstado } = await enviarConFoco({ critico: true, atencion: ATENDIDO });
+    await pasar(DEMORA);
+    const otro = screen.getByRole("button", { name: "Otro control" });
+    otro.focus();
+    await llegaElEstado(PENDIENTE);
+    expect(document.activeElement).toBe(otro);
+  });
+
+  it("tras un error del servidor el foco vuelve al botón", async () => {
+    soltarFocoAlDeshabilitar();
+    instalarFetchFalso(rutasBase(PERMISOS_ATENDER, { [RUTA]: { status: 500, cuerpo: {} } }));
+    const usuario = userEvent.setup();
+    render(<AtencionMensaje {...propsBase} atencion={{ ...PENDIENTE }} alCambiar={vi.fn()} />);
+    const boton = await botonMarcar();
+    boton.focus();
+    await usuario.keyboard("{Enter}");
+    await screen.findByRole("alert");
+    await vi.waitFor(() => expect(document.activeElement).toBe(boton));
+  });
+
+  it("un efecto rezagado del render anterior no consume el foco pendiente", async () => {
+    soltarFocoAlDeshabilitar();
+    const alCambiar = vi.fn();
+    instalarFetchFalso(rutasBase(PERMISOS_ATENDER, { [RUTA]: { status: 200, cuerpo: { atencion: ATENDIDO } } }));
+    type Vista = { atencion: Estado; historial: EventoAtencion[] };
+    let poner!: (v: Vista) => void;
+    function Envoltorio() {
+      const [v, setV] = useState<Vista>({ atencion: PENDIENTE, historial: [] });
+      poner = setV;
+      return <AtencionMensaje {...propsBase} atencion={v.atencion} historial={v.historial} alCambiar={alCambiar} />;
+    }
+    render(<Envoltorio />);
+    const boton = await botonMarcar();
+    boton.focus();
+    // Fuera de `act`, React deja los efectos para otra tarea: el clic (microtarea) entra entre el commit y ellos.
+    const entorno = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const antes = entorno.IS_REACT_ACT_ENVIRONMENT;
+    entorno.IS_REACT_ACT_ENVIRONMENT = false;
+    onTestFinished(() => void (entorno.IS_REACT_ACT_ENVIRONMENT = antes));
+    const alPintar = new MutationObserver(() => {
+      alPintar.disconnect();
+      boton.click();
+    });
+    alPintar.observe(document.body, { subtree: true, childList: true });
+    poner({ atencion: PENDIENTE, historial: [EVENTOS[1]] });
+    await vi.waitFor(() => expect(alCambiar).toHaveBeenCalledTimes(1));
+    poner({ atencion: ATENDIDO, historial: [EVENTOS[1], EVENTOS[2]] });
+    await vi.waitFor(() => expect(boton.textContent).toBe(B.deshacer));
+    await asentar(40);
+    expect(document.activeElement).toBe(boton);
+  });
+});
