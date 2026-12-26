@@ -98,3 +98,13 @@ Pruebas de T8: 14 de T6 y 4 propias (`components/compras/piezas-grilla.tactil.sp
 | Ordenar, 1.000 filas, las 23 columnas | 58 a 97 |
 | Ordenar por glosa, 5.000 filas | 206 |
 | Totales sin filtro / resumen | 280 / 256 |
+
+## T9 · Integrar la grilla y la página
+
+- `vitest` de `apps/frontend`: 2522 de 2522 (las 15 rojas de T9 y 5 propias en `compras/page.grilla-058-t9.spec.tsx`). `typecheck` y `lint`, en verde.
+- **Barra masiva al reordenar:** integrada no se bloqueaba (la página descartaba de la selección lo aún no cargado y habría aplicado a una parte). Corregido en `page.tsx`; la prueba propia falla sin el arreglo.
+- **Motivo en blanco** (exclusiones antiguas con `""`): grilla e historial lo tratan como sin motivo.
+- Sin la propiedad `columnasOcultas`, la grilla usa las ocultas al inicio de la spec (TC, Glosa y Origen).
+- Cambiar las columnas visibles guarda antes la fila en edición, igual que ordenar.
+- **Chromium con los dobles, 1366 y 390 px:** pie y cabecera alineados con las filas (también desplazando y con columnas ocultas), la página no se desplaza en horizontal y la fila activa no queda bajo el pie.
+- **Para el usuario (015 P-8):** a 1366 px las fijas suman 946 de 1060 px y quedan 114 para las demás. Glosa (240), Estado (200), Origen (148) y Alertas (300) nunca se ven enteras; el motivo completo queda en el `title` y en Historial.

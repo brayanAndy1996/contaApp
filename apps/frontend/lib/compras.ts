@@ -33,6 +33,7 @@ import {
   type DecisionMonedaMontos,
   type DiferenciaComprasDto,
   type EditarCompra,
+  type EstadoCompra,
   type EstadoMontosCompra,
   type EstadoPeriodoCompras,
   type EstadoPeriodoRespuesta,
@@ -45,6 +46,7 @@ import {
   type InformeMasiva,
   type ListadoCompras,
   type OrdenCompras,
+  type OrigenCompra,
   type SentidoOrden,
   type TotalesCompras,
   type MasivaAceptar,
@@ -227,12 +229,31 @@ export const MENSAJES_COMPRAS = {
     fecha: "Fecha",
     moneda: "Moneda",
     tipoCambio: "Tipo de cambio",
+    vencimiento: "Vencimiento",
+    glosa: "Glosa",
+    origen: "Origen",
+    estado: "Estado",
     destino: "Destino",
     acciones: "Acciones",
     seleccionar: "Seleccionar",
     lupa: "Ver comprobante",
   },
   lupaDeshabilitada: "Disponible con el detalle del comprobante (016)",
+  // Spec 058a (R-1 y R-3): celdas de las columnas nuevas, orden y edición sin columnas de montos.
+  sinDato: "—",
+  glosaMas: (n: number) => `y ${n} más`,
+  estadosCompra: {
+    ok: "OK",
+    con_observacion: "Con observación",
+    excluida: "Excluida",
+  } satisfies Record<EstadoCompra, string>,
+  origenesCompra: {
+    a_mano: "A mano",
+    sunat: "SUNAT",
+    sunat_corregida: "SUNAT · corregida",
+  } satisfies Record<OrigenCompra, string>,
+  ordenarPorColumna: (columna: string) => `Ordenar por ${columna}`,
+  editarSinMontos: "Muestra una columna de montos para editar",
   seleccionarFila: (comprobante: string) => `Seleccionar ${comprobante}`,
   seleccionarTodasVisibles: "Seleccionar las compras visibles",
   grupoConIgv: "Con IGV",
@@ -538,6 +559,14 @@ export function errorDeMotivo(motivo: string): string | null {
   return /^[\s\p{Z}\p{Cf}]*$/u.test(motivo)
     ? MENSAJES_COMPRAS.motivoObligatorio
     : MENSAJES_COMPRAS.motivoMaximo;
+}
+
+/**
+ * Spec 058a (CA-5): el motivo de una exclusión tal como se muestra, o `null` si no lo tiene. Hasta la 058 la API
+ * admitía `""`, así que un motivo en blanco cuenta como sin motivo.
+ */
+export function motivoRegistrado(motivo: string | null): string | null {
+  return motivo?.trim() ? motivo : null;
 }
 
 /** Texto legible de un rechazo de una masiva; un código desconocido da el genérico. */

@@ -12,7 +12,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` y 
 | T6 | Pruebas del frontend (rojo) ∥ T4 | tester | sonnet | T2 | ✓ | — | [x] |
 | T7 | Cliente HTTP, motivo e historial ∥ T5, T8 | frontend | sonnet | T6 | ✓ | — | [x] |
 | T8 | Piezas de la grilla ∥ T5, T7 | frontend | sonnet | T6 | — | — | [x] |
-| T9 | Integrar la grilla y la página ∥ T5, T10 | frontend | sonnet | T7, T8 | ✓ | — | [ ] |
+| T9 | Integrar la grilla y la página ∥ T5, T10 | frontend | sonnet | T7, T8 | ✓ | — | [x] |
 | T10 | Ronda adversarial ∥ T9 | adversario | opus | T5 | — | ✓ | [x] |
 | T11 | Corregir hallazgos | backend | opus | T10 | — | — | [ ] |
 | T12 | E2E, volumen y criterios | tester | sonnet | T9, T11 | — | — | [ ] |

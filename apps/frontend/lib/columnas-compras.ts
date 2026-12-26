@@ -43,13 +43,13 @@ export const NOMBRES_COLUMNAS: Readonly<Record<IdColumnaCompras, string>> = {
   comprobante: M.columnas.comprobante,
   proveedor: M.columnas.proveedor,
   fecha: M.columnas.fecha,
-  vencimiento: "Vencimiento",
+  vencimiento: M.columnas.vencimiento,
   moneda: M.columnas.moneda,
   tipoCambio: M.columnas.tipoCambio,
-  glosa: "Glosa",
-  origen: "Origen",
+  glosa: M.columnas.glosa,
+  origen: M.columnas.origen,
   destino: M.columnas.destino,
-  estado: "Estado",
+  estado: M.columnas.estado,
   alertas: M.conAlerta,
   lupa: M.columnas.lupa,
   acciones: M.columnas.acciones,
@@ -60,7 +60,8 @@ const FIJAS: ReadonlySet<string> = new Set([...COLUMNAS_FIJAS.inicio, ...COLUMNA
 export const COLUMNAS_OCULTABLES: readonly IdColumnaCompras[] = COLUMNAS_GRILLA.filter((id) => !FIJAS.has(id));
 
 const CLAVE = "contapp.compras.columnas";
-const OCULTAS_INICIALES: readonly IdColumnaCompras[] = ["tipoCambio", "glosa", "origen"];
+/** Las que no se ven hasta que el usuario las marque (P-6). */
+export const OCULTAS_INICIALES: readonly IdColumnaCompras[] = ["tipoCambio", "glosa", "origen"];
 
 /** Solo tiene valor si el navegador no dejó guardar: la preferencia vale entonces mientras dure la página. */
 let enMemoria: string[] | null = null;
