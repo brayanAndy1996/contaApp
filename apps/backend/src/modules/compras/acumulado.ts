@@ -40,6 +40,13 @@ export function aCompraResumen(c: CompraParaResumen): CompraResumen {
   };
 }
 
+/**
+ * Una compra que muestra la grilla, para los totales al pie (058, R-2): solo cuenta su versión vigente. El filtro ya separó las excluidas (en
+ * su vista suman), y va como agregada porque `resumirCompras` no suma la versión 1 de esas: el pie no la usa y, si no cabía en
+ * NUMERIC(14,2), daba 422 (H-058-4). El origen se cambia después de `aCompraResumen`: la moneda de los montos depende del verdadero.
+ */
+export const aCompraDelPie = (c: CompraParaResumen): CompraResumen => ({ ...aCompraResumen(c), origen: "agregada", excluida: false });
+
 /** Id → tipo de cambio de las compras que lo tienen, como lo pide `resumirCompras`. */
 export function tiposCambioDe(lote: readonly CompraParaResumen[]): Map<string, string> {
   const m = new Map<string, string>();

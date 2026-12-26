@@ -61,24 +61,35 @@ export type CodigoReglaCompra = (typeof CODIGOS_REGLA)[number];
 export const reglaCompraSchema = z.enum(CODIGOS_REGLA);
 
 /**
- * H-014-3: texto de una línea sin caracteres de control (categoría Unicode Cc: C0, DEL y C1). PostgreSQL rechaza el NUL en `text`
- * y daba 500. A diferencia de los comentarios de 013 (un `textarea`), aquí tampoco valen \t, \n ni \r: la razón social, el motivo
- * de exclusión y la búsqueda son campos de una línea y un salto de línea rompería la fila del Excel y del TXT.
+ * H-014-3: texto sin caracteres de control (categoría Unicode Cc: C0, DEL y C1); PostgreSQL rechaza el NUL en `text` y daba 500. Basta para
+ * lo que solo se busca. Lo que se guarda usa `textoDeUnaLinea`.
  */
 export const sinControles = (s: string): boolean => !/\p{Cc}/u.test(s);
 
-export const MOTIVO_EXCLUSION_MAX = 200;
-/** Algo que se vea: un motivo hecho solo de separadores (\p{Z}) o de invisibles de formato (\p{Cf}) no dice nada. */
-const CON_ALGO_VISIBLE = /[^\p{Z}\p{Cf}]/u;
 /**
- * Spec 058a (R-4): motivo de exclusión, el mismo para una fila y para un lote. Los controles se rechazan ANTES de recortar (un
- * salto de línea al borde no se perdona) y el largo se mide ya recortado.
+ * Texto de una línea que se va a guardar (motivo de exclusión, razón social). A diferencia de los comentarios de 013 (un `textarea`), no
+ * valen \t, \n ni \r (H-014-3), ni los saltos de línea de Unicode U+2028 y U+2029 (H-058-3): romperían la fila del Excel y del TXT.
+ * Tampoco un sustituto UTF-16 suelto, el medio emoji que deja un corte (H-058-1): `jsonb` lo rechaza y daba 500. Un emoji completo sí vale.
+ * Solo se comprueba al entrar: leer lo guardado antes no pasa por aquí.
+ */
+export const textoDeUnaLinea = (s: string): boolean => !/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(s);
+
+/**
+ * Algo que se vea: ni separadores (\p{Z}), ni invisibles de formato (\p{Cf}), ni lo que Unicode manda no dibujar (\p{DI}: relleno
+ * Hangul, selectores de variación, U+034F), ni el braille vacío U+2800 (H-058-2). `packages/db` usa la misma lista en `TEXTO_GLOSA`.
+ */
+export const conAlgoVisible = (s: string): boolean => /[^\p{Cc}\p{Z}\p{Cf}\p{DI}\u2800]/u.test(s);
+
+export const MOTIVO_EXCLUSION_MAX = 200;
+/**
+ * Spec 058a (R-4): motivo de exclusión, el mismo para una fila y para un lote. Los controles y los saltos se rechazan ANTES de recortar
+ * (un salto de línea al borde no se perdona) y el largo se mide ya recortado.
  */
 export const motivoExclusionSchema = z
   .string()
-  .refine(sinControles)
+  .refine(textoDeUnaLinea)
   .transform((s) => s.trim())
-  .pipe(z.string().min(1).max(MOTIVO_EXCLUSION_MAX).regex(CON_ALGO_VISIBLE));
+  .pipe(z.string().min(1).max(MOTIVO_EXCLUSION_MAX).refine(conAlgoVisible));
 
 export const clasificarCompraSchema = z.object({ versionBase: versionBaseSchema, destino: destinoCompraSchema });
 export type ClasificarCompra = z.infer<typeof clasificarCompraSchema>;
@@ -143,7 +154,7 @@ export const identidadCompraSchema = z.object({
 export const proveedorCompraSchema = z.object({
   tipo: z.string().regex(/^[0-9A-Z]$/),
   numero: z.string().regex(/^[0-9A-Za-z]{1,15}$/),
-  razonSocial: z.string().min(1).max(100).refine(sinControles),
+  razonSocial: z.string().min(1).max(100).refine(textoDeUnaLinea),
 });
 
 /**

@@ -23,10 +23,11 @@ export interface DatosDesdeXml {
 
 /**
  * La razón social es texto no confiable de hasta 500 caracteres: se pasa a una línea (sin caracteres de control) y se recorta al
- * máximo de una compra. Sin razón social en el XML queda «RUC <ruc>», como al crear un cliente.
+ * máximo de una compra, sin dejar medio emoji (`agregarCompraSchema` lo rechaza). Sin razón social en el XML queda «RUC <ruc>», como al
+ * crear un cliente.
  */
 function razonSocialDe(texto: string, ruc: string): string {
-  const linea = texto.replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim().slice(0, RAZON_SOCIAL_MAX).trim();
+  const linea = texto.replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim().slice(0, RAZON_SOCIAL_MAX).replace(/[\ud800-\udbff]$/, "").trim();
   return linea === "" ? `RUC ${ruc}` : linea;
 }
 

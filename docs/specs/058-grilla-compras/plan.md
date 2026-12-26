@@ -18,7 +18,7 @@ Orden del centro: fecha, vencimiento, moneda, tipoCambio, glosa, origen, destino
 
 ## Contratos · `packages/shared/src/compras`
 ```ts
-motivoExclusionSchema // sin controles → trim → 1 a 200, con algo visible (no solo \p{Z} o \p{Cf})
+motivoExclusionSchema // textoDeUnaLinea (sin controles, U+2028/9 ni medio emoji) → trim → 1 a 200, conAlgoVisible
 // obligatorio en excluirCompraSchema y masivaExcluirSchema, sin mirar el origen
 glosa: { texto: string /* ≤ 200 */, mas: number } | null // .default(null), en FilaCompraVista
 corregida: boolean                                      // .default(false)
@@ -65,5 +65,6 @@ Las cambia el tester (T1, T4, T6, T12), con el motivo en `resultados.md`; un `*.
 ## Riesgos
 - **Fila que cambia entre dos bloques** al ordenar por monto: `fusionar` quita la repetida; la saltada vuelve al recargar. El pie no depende de lo cargado.
 - **1366 px:** las columnas fijas de 015 P-8 suman 946 px; con el menú quedan unos 116 para el resto. No se cambia sin el usuario.
+- **Resumen con versión 1 fuera de rango (H-058-4):** el pie solo suma lo vigente (`aCompraDelPie`). El resumen compara con la versión 1, así que sigue dando 422 `resumen_fuera_de_rango` si esa suma no cabe en `NUMERIC(14,2)`, aunque el pie sí salga.
 - **Montos por confirmar:** se ordenan por el valor guardado (dólares).
 - **Compilación entre T2 y T9:** el CI se mira desde T11.

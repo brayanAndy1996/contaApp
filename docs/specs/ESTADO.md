@@ -185,8 +185,3 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [053] En noviembre de 2027, revisar la tasa especial de IGV: SUNAT solo publica hasta 2027. → `053-*/spec.md` P-4
 - [072] Una compra en otra moneda, o en USD sin tipo de cambio, hace fallar toda la descarga del SIRE (se mantiene). → `072-*/cierre.md`
 - [072] El texto «Se deshizo la operación (1 compras).» es preexistente: el plural no concuerda con 1 (`apps/frontend/lib/compras.ts`). → `072-*/cierre.md`
-- [058] H-058-1 (media-baja, preexistente de 014): un motivo con un sustituto UTF-16 suelto (medio emoji) da 500 al excluir fila o lote, en vez de 400; no escribe nada. `esquemas.ts` `motivoExclusionSchema` → `repositorio.ts` (jsonb). Prueba: `grilla-058.adv.int.spec.ts`.
-- [058] H-058-2 (baja, de la 058): `motivoExclusionSchema` acepta motivos que no se ven: U+3164, U+115F, U+1160, U+FFA0, U+2800, U+FE0F, U+034F. Prueba: `shared/src/compras/grilla-058.adv.spec.ts`.
-- [058] H-058-3 (baja, preexistente de H-014-3): `sinControles` deja pasar los saltos de línea U+2028 y U+2029 en textos de una línea (motivo, razón social, búsqueda). Prueba: `shared/src/compras/grilla-058.adv.spec.ts`.
-- [058] H-058-4 (baja, de la 058): los totales al pie dan 422 si la suma de las versiones 1 no cabe en NUMERIC(14,2), aunque lo vigente filtrado sume 2.00. `totales.service.ts`. Prueba: `grilla-058.adv.int.spec.ts`.
-- [058] H-058-5 (baja, de la 058): una primera descripción del XML hecha solo de U+200B da una glosa que parece vacía, no `null` («—»). `fragmentos.ts` `TEXTO_GLOSA`. Prueba: `grilla-058.adv.int.spec.ts`.

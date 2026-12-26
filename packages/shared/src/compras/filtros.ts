@@ -56,7 +56,10 @@ export const listarComprasSchema = z.object({
   regla: reglaCompraSchema.optional(),
   /** Spec 072: solo las filas con los montos por confirmar o por revisar. */
   montos: z.enum(FILTROS_MONTOS_COMPRA).optional(),
-  /** Prefijo de RUC, fragmento de razón social o serie-número. Los comodines los escapa el repositorio. */
+  /**
+   * Prefijo de RUC, fragmento de razón social o serie-número. Los comodines los escapa el repositorio. No se guarda: admite U+2028 y U+2029
+   * para encontrar una razón social antigua que los tenga (H-058-3).
+   */
   q: z.string().max(BUSQUEDA_MAX).refine(sinControles).optional(),
   /** Spec 058a (R-3): sin ellos, el orden de siempre (fecha, serie, número). */
   orden: z.enum(ORDENES_COMPRAS).default("fecha"),

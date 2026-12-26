@@ -6,7 +6,7 @@ import { AccesoError } from "../acceso/errores.js";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
 import { contextoDe } from "../clientes/contexto.js";
-import { aCompraResumen, cadenas, cero, sumar, TAMANO_LOTE, tiposCambioDe } from "./acumulado.js";
+import { aCompraDelPie, cadenas, cero, sumar, TAMANO_LOTE, tiposCambioDe } from "./acumulado.js";
 import { exigirCliente, periodoDe } from "./apoyo.js";
 import { ComprasError } from "./errores.js";
 import { seleccionDe } from "./filtros.js";
@@ -40,8 +40,7 @@ export class TotalesComprasService {
       try {
         for (let i = 0; i < ids.length; i += TAMANO_LOTE) {
           const lote = await leerLoteParaResumen(tx, clienteId, periodo, null, TAMANO_LOTE, ids.slice(i, i + TAMANO_LOTE));
-          // El filtro ya separó las excluidas: en su vista suman, así que para `resumirCompras` van como cualquier otra.
-          const r = resumirCompras(lote.map((c) => aCompraResumen({ ...c, excluida: false })), tiposCambioDe(lote));
+          const r = resumirCompras(lote.map(aCompraDelPie), tiposCambioDe(lote));
           casilleros = sumar(casilleros, r.casilleros.vigente);
           const fuera = new Set(r.filasSinConvertir);
           sinConvertir += fuera.size;

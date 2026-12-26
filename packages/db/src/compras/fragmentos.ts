@@ -68,8 +68,18 @@ export const ITEMS_XML_VIGENTE = `(select x.items from (select btrim(c.doc_numer
         and y.tipo = c.tipo_doc and y.serie = i.serie and y.numero = i.numero
       order by y.n desc limit 1) x)`;
 
-/** Texto del primer ítem de `ITEMS_XML_VIGENTE` (alias `g`), o NULL si no hay ítems o no trae descripción. */
-export const TEXTO_GLOSA = `nullif(btrim(g.items -> 0 ->> 'descripcion'), '')`;
+/**
+ * Un carácter que se ve, como expresión regular de PostgreSQL: ninguno de los que descarta `conAlgoVisible` de `packages/shared` (controles,
+ * separadores, invisibles de formato y rellenos en blanco). PostgreSQL no tiene esas clases de Unicode, así que van sus rangos;
+ * `fragmentos.spec.ts` comprueba, carácter por carácter, que las dos listas son la misma.
+ */
+export const CARACTER_VISIBLE =
+  "[^\\u0001-\\u0020\\u007F-\\u00A0\\u00AD\\u034F\\u0600-\\u0605\\u061C\\u06DD\\u070F\\u0890-\\u0891\\u08E2\\u115F-\\u1160\\u1680\\u17B4-\\u17B5\\u180B-\\u180F\\u2000-\\u200F\\u2028-\\u202F" +
+  "\\u205F-\\u206F\\u2800\\u3000\\u3164\\uFE00-\\uFE0F\\uFEFF\\uFFA0\\uFFF0-\\uFFFB\\U000110BD\\U000110CD" +
+  "\\U00013430-\\U0001343F\\U0001BCA0-\\U0001BCA3\\U0001D173-\\U0001D17A\\U000E0000-\\U000E0FFF]";
+
+/** Texto del primer ítem de `ITEMS_XML_VIGENTE` (alias `g`), o NULL si no hay ítems o su descripción no tiene nada que se vea (H-058-5). */
+export const TEXTO_GLOSA = `(case when g.items -> 0 ->> 'descripcion' ~ '${CARACTER_VISIBLE}' then btrim(g.items -> 0 ->> 'descripcion') end)`;
 
 /** Orden en el que se muestran las reglas de 011. */
 export const POSICION_REGLA = (regla: string): string =>

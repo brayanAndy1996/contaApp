@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { estadoPeriodoRespuestaSchema, MOTIVO_EXCLUSION_MAX, montoDecimalSchema, sinControles } from "../compras/esquemas.js";
+import { estadoPeriodoRespuestaSchema, MOTIVO_EXCLUSION_MAX, montoDecimalSchema, textoDeUnaLinea } from "../compras/esquemas.js";
 
 // Spec 012b (D12, P-8). Excluir y restaurar ventas del SIRE con error de fila; `exclusion` en `VentaDto`; resumen con estado.
 
-/** `POST …/ventas/:id/excluir`. Estricto; el motivo se recorta y queda de 1 a 200 caracteres sin controles. */
+/** `POST …/ventas/:id/excluir`. Estricto; el motivo se recorta y queda de 1 a 200 caracteres en una sola línea. */
 export const excluirVentaSchema = z.strictObject({
-  motivo: z.string().trim().min(1).max(MOTIVO_EXCLUSION_MAX).refine(sinControles),
+  motivo: z.string().trim().min(1).max(MOTIVO_EXCLUSION_MAX).refine(textoDeUnaLinea),
 });
 export type ExcluirVentaInput = z.infer<typeof excluirVentaSchema>;
 
