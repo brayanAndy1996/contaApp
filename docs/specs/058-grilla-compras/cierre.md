@@ -14,7 +14,7 @@
 ## Hallazgos
 - H-058-1 a 5: corregidos en T11 (`HALLAZGOS.md`). Ninguno abierto.
 - D-1: corregido en T14b (`eedc744`).
-- D-2: corregido en dos de tres líneas de `packages/shared` (T14b). El resto, en «Pendiente».
+- D-2: corregido en T14b. Los RUC nuevos no tienen dígito verificador válido o son del catálogo sintético `fixtures/rucs-prueba.json`.
 
 ## Decisiones del usuario
 - Aprobación de la 058a (2026-12-26) y partir la 058 en 058a y 058b (P-1).
@@ -36,7 +36,6 @@
 - 058b, en espera de P-2 (usuario) y de P-8 y P-9 (contador). Lista en `tasks.md`.
 - Nota para la 058b: con una fila del SIRE sin TC y marca `PEN` (hoy imposible), el pie la suma y `resumirCompras` no, porque descarta la fila si la versión 1 no convierte.
 - Capturas viejas de la guía (`docs/guia/web/img/compras.png` y `compras-movil.png`): rehacerlas con la 058b.
-- D-2, parte abierta: quedan 6 RUC de prueba con dígito verificador válido, en `apps/backend/src/modules/compras/desde-xml-058.spec.ts` (líneas 7 y 10), `grilla-058.adv.int.spec.ts` (299 y 472) y `tests/e2e/flujos/grilla-058.e2e.ts` (200 y 202). T12 decía que ninguno. Revisar antes del PR.
 - Observaciones que no bloquean:
   - En acciones masivas, un rechazo distinto de `version_obsoleta` actualiza el pie, pero no esa fila.
   - El motivo de exclusión de ventas admite solo caracteres invisibles (`packages/shared/src/ventas/exclusion.ts`). Lo lee la 059.

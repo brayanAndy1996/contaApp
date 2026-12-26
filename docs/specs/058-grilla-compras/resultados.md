@@ -214,6 +214,6 @@ Rama `claude/blissful-brown-8xbn0x`, tras `eedc744` (T14b). Entorno: Node 24.24.
 
 Ningún fallo ajeno apareció en estas suites. No se corrieron `aislamiento`, `backend`, `worker` ni `db` en T15.
 
-**RUC de prueba (D-2):** en las líneas añadidas de pruebas (sin los `contenido.js` generados de las guías), 6 de 40 literales tipo RUC tienen dígito verificador válido según `packages/shared/src/clientes/ruc.ts`. Están en `desde-xml-058.spec.ts` (2), `grilla-058.adv.int.spec.ts` (2) y `tests/e2e/flujos/grilla-058.e2e.ts` (2). T12 decía que ninguno lo tenía. Sin valores en este documento.
+**RUC de prueba (D-2):** en las líneas añadidas de pruebas (sin los `contenido.js` generados de las guías), 6 de 40 literales tipo RUC tienen dígito verificador válido según `packages/shared/src/clientes/ruc.ts`. Están en `desde-xml-058.spec.ts` (2), `grilla-058.adv.int.spec.ts` (2) y `tests/e2e/flujos/grilla-058.e2e.ts` (2). Los 6 son del catálogo sintético del repositorio (`fixtures/rucs-prueba.json`): D-2 queda cerrado.
 
 **Sin verificar:** PostgreSQL 17 y el CI (pendiente del PR), táctil y lector de pantalla reales, glosas de XML reales.
