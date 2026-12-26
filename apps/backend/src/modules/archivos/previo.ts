@@ -25,7 +25,6 @@ import {
   compraLeidaAFila,
   DICCIONARIO_GLOSAS_BASE,
   DineroError,
-  erroresDeFilaVenta,
   permiteProvisional,
   ventaAFila,
   type ArchivoPreparado,
@@ -39,6 +38,7 @@ import {
 } from "@contapp/domain";
 import {
   MAX_ITEMS_PREVIO,
+  motivoLegible,
   type AvisoPrevioDto,
   type ErrorPrevioDto,
   type EstadoPeriodoRespuesta,
@@ -136,7 +136,7 @@ interface Filas {
   avisosAdaptador: AvisoArchivo[];
   /** Por id de fila: el `SERIE-NUMERO` para nombrar el error o el aviso. */
   comprobanteDe: ComprobanteDe;
-  /** Por id de fila: si el error de esa fila se puede excluir (solo ventas; D12). */
+  /** Por id de fila: si la fila de ese error se puede excluir (solo ventas; D12, 059a R-1). */
   excluible: (filaId: string | null) => boolean;
   excluidas: ExcluidaPrevioDto[];
   excluidasOmitidas: number;
@@ -271,19 +271,8 @@ async function prepararVentas(tx: Tx, e: EntradaPrevio, cabecera: CabeceraTxt, p
     fueraDeRango,
   );
   const filas = new Map(vigente.map((f) => [f.id, f] as const));
-  // D12: es excluible la venta del SIRE (no manual, no excluida) que tiene algún error de su propia fila, la misma regla con la
-  // que `excluir` decide; así la pantalla no ofrece «Excluir» donde la API respondería 409 `no_excluible`.
-  const memo = new Map<string, boolean>();
-  const excluible = (filaId: string | null): boolean => {
-    if (filaId === null) return false;
-    let r = memo.get(filaId);
-    if (r === undefined) {
-      const f = filas.get(filaId);
-      r = f !== undefined && f.estado === "original" && erroresDeFilaVenta(cabecera, f).length > 0;
-      memo.set(filaId, r);
-    }
-    return r;
-  };
+  // 059a R-1: es excluible la venta del SIRE no excluida (la agregada a mano se quita), la misma regla con la que `excluir` decide.
+  const excluible = (filaId: string | null): boolean => filaId !== null && filas.get(filaId)?.estado === "original";
   const excluidas = await leerExcluidasVentas(tx, e.clienteId, e.periodo);
   return {
     preparado,
@@ -292,7 +281,7 @@ async function prepararVentas(tx: Tx, e: EntradaPrevio, cabecera: CabeceraTxt, p
     excluible,
     excluidas: excluidas
       .slice(0, MAX_ITEMS_PREVIO)
-      .map((x) => ({ filaId: x.ventaId, comprobante: comprobante(x.serie, x.numero), motivo: x.motivo })),
+      .map((x) => ({ filaId: x.ventaId, comprobante: comprobante(x.serie, x.numero), motivo: motivoLegible(x.motivo) })),
     excluidasOmitidas: Math.max(0, excluidas.length - MAX_ITEMS_PREVIO),
   };
 }

@@ -242,6 +242,8 @@ export interface SerieCorrelatividadDto {
   estado: "completa" | "con_faltantes" | "no_evaluable";
   faltantes: FaltanteVentasDto[];
   noEvaluables: number;
+  /** 059a (R-3): ventas excluidas de la serie (cuentan como presentes). Solo si hay; `numeros`, hasta 10 en orden numérico. */
+  excluidas?: { total: number; numeros: string[] };
 }
 
 export interface CorrelatividadVentasDto {

@@ -1,7 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
   excluirVenta,
-  leerClienteDto,
   leerFilaVenta,
   restaurarVenta,
   VentasRepoError,
@@ -10,7 +9,6 @@ import {
   type Tx,
   type VentaFila,
 } from "@contapp/db";
-import { erroresDeFilaVenta, ventaAFila } from "@contapp/domain";
 import { excluirVentaSchema, restaurarVentaSchema, type VentaDto } from "@contapp/shared";
 import { AccesoError } from "../acceso/errores.js";
 import type { SesionResuelta } from "../auth/auth.service.js";
@@ -23,11 +21,10 @@ import { VentasError } from "./errores.js";
 const UNICA_VIOLADA = "23505";
 
 /**
- * Excluir y restaurar ventas del SIRE con error de fila (spec 012b, D12, P-8; modelo: excluir y restaurar de 014 D-6). Orden:
- * 400 (cuerpo y periodo) -> guards (permiso, cliente) -> 409 `cliente_archivado` -> advisory del libro y estado del periodo
- * (409 `periodo_generado`, 403 `periodo_revisado`) -> 404 de la venta -> regla de D12 (409). La regla «tiene error» se calcula aquí
- * con la misma función de dominio que usa `prevalidar`, bajo el advisory del libro; como la fila del SIRE es inmutable, el
- * resultado no cambia durante la transacción. El motivo es texto no confiable: se guarda tal cual y NUNCA se registra en logs.
+ * Excluir y restaurar ventas del SIRE, con error o sin él (spec 012b D12, ampliada por 059a R-1; modelo: excluir y restaurar de
+ * 014 D-6). Orden: 400 (cuerpo y periodo) -> guards (permiso, cliente) -> 409 `cliente_archivado` -> advisory del libro y estado
+ * del periodo (409 `periodo_generado`, 403 `periodo_revisado`) -> 404 de la venta -> 409 (`no_excluible` si es agregada a mano:
+ * se quita; `ya_excluida`). El motivo es texto no confiable: se guarda tal cual (recortado) y NUNCA se registra en logs.
  */
 @Injectable()
 export class ExclusionVentasService {
@@ -52,7 +49,6 @@ export class ExclusionVentasService {
       const venta = await ventaDelPeriodo(tx, clienteId, periodo, ventaCruda);
       if (venta.origen !== "sire") throw new VentasError("no_excluible");
       if (venta.exclusion !== null) throw new VentasError("ya_excluida");
-      if (!(await tieneError(tx, clienteId, periodo, venta))) throw new VentasError("no_excluible");
       try {
         const e = await excluirVenta(tx, { clienteId, periodo, ventaId: venta.id, motivo, usuarioId: ctx.userId });
         if (e === null) throw new VentasError("ya_excluida");
@@ -93,16 +89,4 @@ async function ventaDelPeriodo(tx: Tx, clienteId: string, periodo: string, venta
   const venta = await leerFilaVenta(tx, clienteId, periodo, ventaId);
   if (venta === null) throw new AccesoError("no_encontrado");
   return venta;
-}
-
-/** D12: ¿la fila, por sí sola, tiene al menos un error de prevalidación? (misma función de dominio que `prevalidar`). */
-async function tieneError(tx: Tx, clienteId: string, periodo: string, venta: VentaFila): Promise<boolean> {
-  const cliente = await leerClienteDto(tx, clienteId);
-  if (cliente === null) throw new AccesoError("no_encontrado");
-  const errores = erroresDeFilaVenta(
-    // Spec 043: la razón social del declarante también va en esta cabecera (es la misma con que prevalida el previo).
-    { rucDeclarante: cliente.ruc, periodo, libro: "ventas", ...(cliente.razonSocial === "" ? {} : { razonSocialDeclarante: cliente.razonSocial }) },
-    ventaAFila({ ...venta, excluida: false }),
-  );
-  return errores.length > 0;
 }

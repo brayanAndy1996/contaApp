@@ -115,10 +115,11 @@ export class CruceVentasService {
     });
     if (cruce === null) return { estado: "sin_cruce" };
     const emitidos = cruce.filas.map(aCotejable);
-    // Toda venta del periodo (sire, manual y excluida) cuenta como presente: el dominio compara por clave normalizada.
-    const { faltantes } = cruzarEmitidos(
+    // Toda venta del periodo (sire, manual y excluida) cuenta como presente: el dominio compara por clave normalizada y separa
+    // los vigentes que están como excluidos (059a R-4).
+    const { faltantes, excluidas } = cruzarEmitidos(
       emitidos.filter((e) => e.estado !== "anulado"),
-      ventas,
+      ventas.map((v) => ({ tipo: v.tipo, serie: v.serie, numero: v.numero, excluida: v.exclusion !== null })),
     );
     // Los anulados son informativos (P-3): salen todos, estén o no en la propuesta (`cruzarEmitidos` omite los presentes de ambas
     // listas, por eso se le llama otra vez con `[]`), ordenados como los faltantes y sin «Agregar».
@@ -132,6 +133,7 @@ export class CruceVentasService {
       conteos: { emitidos: cruce.emitidos, vigentes: cruce.vigentes, anulados: cruce.anulados, faltantes: faltantes.length },
       faltantes: faltantes.map((f) => aEmitidoDto(f.original)),
       anulados: anulados.map((a) => aEmitidoDto(a.original)),
+      excluidas: excluidas.map((x) => aEmitidoDto(x.original)),
     };
   }
 }

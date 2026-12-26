@@ -46,7 +46,7 @@ export const emitidoDtoSchema = z.object({
 });
 export type EmitidoDto = z.infer<typeof emitidoDtoSchema>;
 
-/** `GET .../ventas/cruce-sol`: sin cruce todavía, o el último cruce con lo que falta en la propuesta y lo anulado. */
+/** `GET .../ventas/cruce-sol`: sin cruce todavía, o el último cruce con lo que falta en la propuesta, lo anulado y lo excluido. */
 export const cruceVentasSchema = z.discriminatedUnion("estado", [
   z.object({ estado: z.literal("sin_cruce") }),
   z.object({
@@ -55,6 +55,8 @@ export const cruceVentasSchema = z.discriminatedUnion("estado", [
     conteos: z.object({ emitidos: entero, vigentes: entero, anulados: entero, faltantes: entero }),
     faltantes: z.array(emitidoDtoSchema),
     anulados: z.array(emitidoDtoSchema),
+    /** 059a (R-4): vigentes en SOL que están en la propuesta como venta excluida; `conteos` no las cuenta aparte. */
+    excluidas: z.array(emitidoDtoSchema).default([]),
   }),
 ]);
 export type CruceVentasDto = z.infer<typeof cruceVentasSchema>;

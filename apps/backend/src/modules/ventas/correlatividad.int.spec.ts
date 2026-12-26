@@ -670,6 +670,11 @@ describe("059 · R-3: la excluida cuenta como presente y la serie la declara", (
     expect(serie(r, "01", "F001").excluidas).toEqual({ total: 2, numeros: ["9", "10"] });
   });
 
+  it("los ceros a la izquierda no se muestran (la misma normalización de la correlatividad)", async () => {
+    const c = await conExcluidas([...serieDe("01", "F001", [10]), fila("F001", "00011", { tipo: "01" })], (f) => f.numero === "00011");
+    expect(serie(await corr(contador, c.id), "01", "F001")).toMatchObject({ estado: "completa", excluidas: { total: 1, numeros: ["11"] } });
+  });
+
   it("12 excluidas: total 12 y solo las 10 primeras en orden numérico", async () => {
     const numeros = Array.from({ length: 13 }, (_, i) => i + 1);
     const c = await conExcluidas(serieDe("01", "F001", [...numeros].reverse()), (f) => f.numero !== "1");

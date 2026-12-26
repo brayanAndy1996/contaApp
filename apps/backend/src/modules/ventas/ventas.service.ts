@@ -51,6 +51,29 @@ import { VentasError } from "./errores.js";
 /** SQLSTATE `unique_violation`: la clave (tipo, serie, número) ya está en el periodo (D9). */
 const UNICA_VIOLADA = "23505";
 const TAMANO_POR_OMISION = 25;
+/** Cuántos números excluidos se nombran por serie; el resto solo cuenta en `total` (059a R-3). */
+const MAXIMO_EXCLUIDAS_NOMBRADAS = 10;
+
+/** Orden numérico de dos números ya sin ceros a la izquierda: el más corto es menor. */
+const porNumero = (a: string, b: string): number => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * 059a (R-3): las excluidas de una serie (tipo y serie como las agrupa la correlatividad), nombradas sin ceros a la izquierda con
+ * la misma normalización de la clave; `undefined` si no hay ninguna.
+ */
+function excluidasDeSerie(
+  excluidas: readonly { tipo: string; serie: string; numero: string }[],
+  tipo: string,
+  serie: string,
+): { total: number; numeros: string[] } | undefined {
+  const prefijo = claveNormalizada(tipo, serie, "");
+  const numeros = excluidas
+    .map((f) => claveNormalizada(f.tipo, f.serie, f.numero))
+    .filter((clave) => clave.startsWith(prefijo))
+    .map((clave) => clave.slice(prefijo.length));
+  if (numeros.length === 0) return undefined;
+  return { total: numeros.length, numeros: numeros.sort(porNumero).slice(0, MAXIMO_EXCLUIDAS_NOMBRADAS) };
+}
 
 /**
  * Ventas del periodo (spec 013, D2, D5 a D11). Toda consulta va dentro de `withTenant`. El backend nunca llama a SUNAT:
@@ -197,12 +220,15 @@ export class VentasService {
         comentario: j.comentario,
       })),
     );
+    // 059a R-3: la excluida cuenta como presente (arriba) y además la serie la declara.
+    const excluidas = filas.filter((f) => f.exclusion !== null);
     return {
       series: r.series.map((s) => {
         // Misma elección que el dominio: de las justificaciones de la serie (por `desde`, estable) la primera que cubre sola.
         const delaSerie = justificados
           .filter((j) => j.tipo === s.tipo && j.serie === s.serie)
           .sort((a, b) => a.desde - b.desde);
+        const fuera = excluidasDeSerie(excluidas, s.tipo, s.serie);
         return {
           tipo: s.tipo,
           serie: s.serie,
@@ -213,6 +239,7 @@ export class VentasService {
             return sola === undefined ? { ...f } : { ...f, justificacionId: sola.id };
           }),
           noEvaluables: s.noEvaluables,
+          ...(fuera === undefined ? {} : { excluidas: fuera }),
         };
       }),
     };
