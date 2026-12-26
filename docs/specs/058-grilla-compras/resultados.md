@@ -67,3 +67,12 @@ El 400 por motivo ausente o inválido ya está en verde por los contratos de T2.
 - DOM: pie con `data-pie` y `role="row"` dentro de la grilla, celdas `data-col`; encabezado que ordena, con botón y `aria-sort`.
 - Textos: «Motivo», «Escribe el motivo de la exclusión.», «Columnas» (grupo «Columnas visibles»), «Ordenar por», «Sentido», «Ascendente», «Descendente», «Totales», «N por confirmar», «N sin tipo de cambio», «No se pudieron calcular los totales».
 - Sin totales, `GrillaCompras` no pinta pie (su prueba de `aria-rowcount` no cambia).
+
+## T8 · Piezas de la grilla
+
+Pruebas de T8: 14 de T6 y 4 propias (`components/compras/piezas-grilla.tactil.spec.tsx`), en verde. `tsc` del frontend y `eslint` de las piezas, en verde.
+
+**Para T9**
+- Qué es fijo se define solo en `COLUMNAS_FIJAS` (`lib/columnas-compras.ts`). `components/compras/columnas-compras.ts` (ruta de T9) aún repite `IDS_INICIO` e `IDS_FIN`: deben salir de ahí. `COLUMNAS_GRILLA` y `NOMBRES_COLUMNAS` dan el orden y los nombres.
+- `PieCompras` recibe todas las columnas visibles (sin virtualizar), con el estilo de las fijas, y va dentro del desplazamiento, tras las filas. `indiceFila` (opcional) es su `aria-rowindex`; sumarlo a `aria-rowcount`. Sin totales, la grilla no lo monta.
+- La preferencia se lee en un efecto, no en el primer render (hidratación).
