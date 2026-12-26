@@ -16,7 +16,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` y 
 | T10 | Ronda adversarial ∥ T9 | adversario | opus | T5 | — | ✓ | [x] |
 | T11 | Corregir hallazgos | backend | opus | T10 | — | — | [x] |
 | T12 | E2E, volumen y criterios | tester | sonnet | T9, T11 | — | — | [ ] |
-| T13 | Guía, curso y requerimientos ∥ T12 | devops | haiku | T9, T11 | — | — | [ ] |
+| T13 | Guía, curso y requerimientos ∥ T12 | devops | haiku | T9, T11 | — | — | [x] |
 | T14 | Revisión final contra la spec | arquitecto | opus | T12, T13 | — | — | [ ] |
 | T15 | Cierre de la 058a | devops | haiku | T14 | — | — | [ ] |
 
