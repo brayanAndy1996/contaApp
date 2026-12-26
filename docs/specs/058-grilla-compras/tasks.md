@@ -17,8 +17,9 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` y 
 | T11 | Corregir hallazgos | backend | opus | T10 | — | — | [x] |
 | T12 | E2E, volumen y criterios | tester | sonnet | T9, T11 | — | — | [x] |
 | T13 | Guía, curso y requerimientos ∥ T12 | devops | haiku | T9, T11 | — | — | [x] |
-| T14 | Revisión final contra la spec | arquitecto | opus | T12, T13 | — | — | [ ] |
-| T15 | Cierre de la 058a | devops | haiku | T14 | — | — | [ ] |
+| T14 | Revisión final contra la spec | arquitecto | opus | T12, T13 | — | — | [x] |
+| T14b | Pie al día tras recargar una fila (D-1) | frontend | sonnet | T14 | ✓ | — | [ ] |
+| T15 | Cierre de la 058a | devops | haiku | T14b | — | — | [ ] |
 
 Escalamientos: —
 
@@ -99,6 +100,11 @@ Escalamientos: —
 - **Contexto**: `spec.md`, `plan.md`, `resultados.md` y el diff
 - **Hecho cuando**: cada criterio de la 058a, verificado o en la lista de faltantes.
 
+## T14b · Pie al día tras recargar una fila (D-1; antes de fusionar)
+- **Contexto**: «T14» de `resultados.md`; `apps/frontend/app/(app)/clientes/[clienteId]/compras/page.tsx` (`guardarFila`, `ubicar`), `apps/frontend/components/compras/{accion-compras.ts,lupa-compra.tsx}`, `page.grilla-058-t9.spec.tsx`
+- **Hacer**: donde hoy solo se llama a `recargarFila` por una fila vieja (409 o 404), llamar también a `recargarResumen`. Si se cambia la lupa, sin peticiones de más al cerrarla sin cambios.
+- **Hecho cuando**: prueba en rojo y luego en verde: tras un 409 `version_obsoleta`, al editar en la grilla y desde una acción de la fila, el pie vuelve a pedirse y coincide con la fila recargada.
+
 ## T15 · Cierre de la 058a
 - **Hacer**: PR, `ESTADO.md`, `cierre.md`. La spec sigue `en curso` por la 058b.
 - **Hecho cuando**: CI en verde.
@@ -106,5 +112,5 @@ Escalamientos: —
 ## 058b · pendiente de P-2, P-8 y P-9 (sin detallar)
 - [ ] Migración: fecha y TC en `compra_version`.
 - [ ] Dominio y API: validar, recalcular por componente y vista previa (R-5 a R-9).
-- [ ] Resumen, Excel, archivo y re-descarga con lo vigente (R-10 y R-11).
+- [ ] Resumen, Excel, archivo y re-descarga con lo vigente (R-10 y R-11). Ojo: con una fila del SIRE sin TC y marca `PEN` (hoy imposible), el pie la suma y `resumirCompras` no, porque descarta la fila si la versión 1 no convierte.
 - [ ] Pantalla, origen «corregida» por fecha o TC, adversarial, E2E y documentos.

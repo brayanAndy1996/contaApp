@@ -165,3 +165,34 @@ Los intermitentes conocidos no fallaron.
 **Para saber**
 - El teclado desplaza la grilla, no la página (de 015): con la grilla a medias en la ventana, la celda activa puede quedar fuera. Se verificó con la grilla entera a la vista.
 - Sin verificar: PostgreSQL 17 y el CI, dispositivo táctil y lector de pantalla reales, XML reales (glosa).
+
+## T14 · Revisión final contra la spec
+
+**Aprobada con un cambio (D-1), a corregir antes de fusionar (T14b).** Los criterios de la 058a se cumplen; se contrastó el código, no solo los informes.
+
+**Pruebas corridas aquí, en verde:** backend int de `totales`, `grilla-058`, `acciones`, `aceptar-gp`, `masivas` y `hu40` (1.214); `shared` compras (771), `db` compras (50), aislamiento `compras-grilla-058` (79), frontend compras (506); `typecheck` de los cuatro paquetes.
+
+| Tema | Comprobado en el código |
+|---|---|
+| Dinero | El pie suma con `resumirCompras` y `Money`; `aCompraDelPie` solo quita la versión 1 y la marca de excluida. El navegador no suma |
+| Misma regla | `interior` + `FILTRO` son el `WHERE` del listado, de cada orden y de `idsDelFiltro`; `seleccionDe` da los mismos filtros |
+| Cursor | Clave + fecha, serie, número e id; otro orden, sentido o tipo de clave, 400 |
+| Aislamiento | Todo en `withTenant()` tras `exigirCliente`; `GET /totales` y los dos `excluir` en `hu40` |
+| Motivo | Un esquema para fila y lote; R-GP en `transformarSugerencia`, único otro camino que excluye. La lectura admite versiones sin motivo |
+| H-058-1 a 5 | Resueltos de raíz. Sin segunda ronda: ninguno es de severidad media o alta (metodología) |
+| Fijas de 1024 a 1440 px | `COLUMNAS_FIJAS.media`, con pruebas en 1023, 1024, 1366, 1440 y 1441 |
+
+**Defectos**
+- **D-1 (media-baja, frontend):** tras un 409 `version_obsoleta` se recarga la fila pero no el pie (`page.tsx:362`, `accion-compras.ts:41`). Reproducido: otra persona deja la compra de 119.50 en 354.00; la fila muestra 354.00 y el pie sigue en 320.19, sin aviso, hasta la siguiente acción. El resumen ya se quedaba igual antes de la 058.
+- **D-2 (baja, tester; no bloquea):** T12 dice que ningún RUC nuevo tiene dígito verificador válido, y no es exacto: `shared/src/compras/grilla-058.spec.ts:98` y `texto-linea-058.spec.ts:7` repiten uno válido, y `desde-xml-058.spec.ts:10`, otro de una secuencia inventada. Los dos ya estaban en `main`. Conviene usar uno inventado en los archivos nuevos.
+
+**Puntos vistos**
+1. «(solo USD)» es del tipo de cambio: consta. Vencimiento vale para toda moneda.
+2. Aviso «sin TC» distinto en resumen y pie: consta. Cada uno cuenta lo que le falta, y la guía lo explica.
+3. Alerta dentro de «+N» sin explicación: consta. Exige dos marcas de más peso, y la explicación está en la columna «Alertas» y en la lupa.
+4. Fila editada que queda sin IGV: consta. El pie es lo correcto; es de la 015 y está en la guía.
+5. Cobertura del frontend: consta. El 90 % se exige al módulo crítico (backend, db y shared), y lo cambiado lo supera.
+6. CA-12 sin E2E: suficiente. Permisos y estados los decide el servidor, y están en integración y en `hu40`.
+7. Capturas de la guía: no bloquean; rehacerlas con la 058b, que vuelve a cambiar la grilla.
+
+**Sin verificar:** no se repitieron los E2E, los tiempos ni la suite completa (vale T12); faltan PostgreSQL 17 y el CI, táctil y lector de pantalla reales, y glosas de XML reales.
