@@ -4,7 +4,7 @@
 // 8 montos vigentes difieren de los originales. Una manual es «agregada»; una excluida, «excluida». Sin versiones nuevas en la
 // huella: entran los montos vigentes, como hoy.
 import { describe, expect, it } from "vitest";
-import { canonHuella, generarTxt, prepararArchivo, resumirCambios, ventaAFila } from "../index";
+import { canonHuella, generarTxt, notasDeVentas, prepararArchivo, resumirCambios, ventaAFila } from "../index";
 import type { ArchivoPreparado, FilaReemplazoVenta, ResumenCambiosVentas, VentaLeidaPlana } from "../index";
 import { REGISTRO_PROVISIONAL } from "../formatos/registro";
 import { lineasCrlf } from "../../tests/ayudas/filas-reemplazo";
@@ -136,6 +136,34 @@ describe("059b · huella", () => {
     const cero = huella(BASE, sustituir(BASE, enCero(F12)));
     expect(new Set([sin, corregida, cero]).size).toBe(3);
     expect(huella(BASE, sustituir(sustituir(BASE, F12_CORREGIDA), F12))).toBe(sin);
+  });
+});
+
+// P-8 (plan 059b, cerrada por el usuario): una nota con todos sus montos vigentes en 0.00 ya no suma y no avisa, ni en el
+// diálogo (`notasDeVentas`) ni en el previo. Contrato: `notasDeVentas` acepta `montos` (los de FilaReemplazoVenta) en cada venta.
+describe("059b · P-8: una nota puesta en 0.00 ya no avisa", () => {
+  const nota: FilaReemplazoVenta = {
+    ...ventaNum("07", "FC01", "1", { montos: { baseGravada: "-200.00", igv: "-36.00" } }),
+    datosOficiales: { modificado: { fecha: "2026-10-03", tipo: "01", serie: "F001", numero: "11" } },
+  };
+  const notaEnCero: FilaReemplazoVenta = { ...nota, montos: enCero(nota).montos };
+  const filas = [...BASE, nota];
+  const avisos = (vigente: FilaReemplazoVenta[]) => preparar(filas, vigente).avisos.filter((a) => (a.codigo as string) === "NOTA_DE_EXCLUIDA");
+
+  it("no empareja; con montos, sí (aunque el total sea 0.00)", () => {
+    expect(notasDeVentas(filas)).toEqual([{ notaId: nota.id, ventaId: F11.id }]);
+    const compensada: FilaReemplazoVenta = { ...nota, montos: con(nota, { baseGravada: "-200.00", exonerada: "200.00" }).montos };
+    expect(notasDeVentas(sustituir(filas, compensada))).toHaveLength(1);
+    expect(notasDeVentas(sustituir(filas, notaEnCero))).toEqual([]);
+  });
+
+  it("el previo no avisa de la nota en 0.00 de una venta excluida", () => {
+    expect(avisos(sustituir(filas, comoExcluida(F11)))).toHaveLength(1);
+    expect(avisos(sustituir(filas, comoExcluida(F11), notaEnCero))).toEqual([]);
+  });
+
+  it("la venta puesta en 0.00 sigue emparejando con sus notas vigentes (el diálogo las nombra)", () => {
+    expect(notasDeVentas(sustituir(filas, enCero(F11)))).toEqual([{ notaId: nota.id, ventaId: F11.id }]);
   });
 });
 
