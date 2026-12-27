@@ -170,7 +170,7 @@ Todo este módulo es el «Pruébalo»: los pasos 1 a 28 usan el contribuyente `2
 1. Sigue habiendo una: si el TXT sale idéntico a la última versión, ContApp no crea otra y el periodo vuelve a «Generado» (módulo 10).
 2. Porque las sugerencias mueven montos entre columnas (de base gravada a no gravado o a ISC) sin cambiar la suma. Es una reclasificación, como un asiento que debe y haber compensan.
 3. El `.env` del servidor: con `STORAGE=mock` el backend no encuentra los ZIP que guardó el worker (`archivo_alterado`). Hay que pasar a `STORAGE=local` con una ruta completa y volver a generar.
-4. No: las ventas llegan del SIRE tal como las emitió el cliente y se corrigen en su sistema de facturación. En ContApp la excluyes con un motivo para poder generar el periodo, y la restauras cuando llegue corregida. Ojo: excluir una venta válida baja el IGV del archivo.
+4. No: las ventas llegan del SIRE tal como las emitió el cliente y se corrigen en su sistema de facturación; ContApp no corrige sus montos. Lo que sí haces en ContApp es excluirla con un motivo para poder generar el periodo. Otra descarga no cambia la venta que ya tienes (solo te avisa de lo que difiere), así que si la restauras después de corregirla en tu sistema, se declaran los montos que bajaste la primera vez. Ojo: excluir una venta válida baja el IGV del archivo.
 5. Sí, si tu estudio tiene el envío encendido (`SIRE_ESCRITURA` en el servidor y la bandera del estudio) y tienes `sire.enviar` (Dueño o Administrador): pulsas «Enviar a SUNAT» en «Generar archivo» y confirmas escribiendo el periodo. Viene apagado de fábrica, y en desarrollo solo funciona con un simulador. Si no está encendido, descargas el ZIP y lo presentas tú ([módulo 20](20-enviar-a-sunat.md)).
 
 </details>

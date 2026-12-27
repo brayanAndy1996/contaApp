@@ -1,7 +1,7 @@
-// Exclusión de ventas del SIRE con error (spec 012b, P-8, D12, CA-15, CA-16). `venta` es inmutable (013 D4): la exclusión vive en
+// Exclusión de ventas del SIRE (spec 012b, P-8, D12, CA-15, CA-16; desde 059a, con o sin error). `venta` es inmutable (013 D4): la exclusión vive en
 // `venta_exclusion`, de solo inserción, y restaurar cierra la vigente escribiendo `restaurada_*` (el registro se conserva). Una sola
 // vigente por venta (único parcial). El trigger de 0039 rechaza (23514) una venta inexistente, manual o de otro cliente o periodo;
-// la regla «tiene error» la aplica el servicio con el dominio. Quien llama toma antes el advisory del libro y `venta_periodo FOR
+// la regla de manual o ya excluida la aplica el servicio. Quien llama toma antes el advisory del libro y `venta_periodo FOR
 // SHARE` (orden de bloqueo del plan). Nada de esto registra el motivo.
 import { consultar, type Fila, type TxConsulta } from "./errores";
 import type { DatosExcluirVenta, ExclusionVenta } from "./tipos";

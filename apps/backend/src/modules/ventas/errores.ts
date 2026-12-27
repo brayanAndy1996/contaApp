@@ -53,7 +53,7 @@ const ESTADO: Record<CodigoVentas, number> = {
   periodo_generado: HttpStatus.CONFLICT,
   // 012b P-1: el estado esperado del periodo no es el vigente (revisar desde algo que no es `abierto`, reabrir un `abierto`).
   estado_invalido: HttpStatus.CONFLICT,
-  // 012b D12: solo se excluye una venta del SIRE con al menos un error de su propia fila.
+  // 012b D12, ampliada por 059a R-1: se excluye cualquier venta del SIRE; una agregada a mano no (se quita).
   no_excluible: HttpStatus.CONFLICT,
   ya_excluida: HttpStatus.CONFLICT,
   no_excluida: HttpStatus.CONFLICT,

@@ -118,7 +118,7 @@ La primera fila del formato provisional lleva estos nombres de columna (no impor
 ### Leer la grilla y buscar
 
 1. Baja a «Ventas del periodo». Las ventas salen ordenadas por tipo, serie y número.
-2. Para buscar, usa «Buscar» (serie-número o documento del cliente), «Tipo» (por ejemplo `03`), «Serie», «Monto mínimo» y «Monto máximo» (comparan el total, en la moneda del comprobante). Haz clic en «Filtrar».
+2. Para buscar, usa «Buscar» (serie-número o documento del cliente), «Tipo» (por ejemplo `03`), «Serie», «Monto mínimo» y «Monto máximo» (comparan el total tal como llegó, sin convertir). Haz clic en «Filtrar».
 3. Abajo eliges «Filas por página» (10, 25, 50 o «todas») y te mueves con «Anterior» y «Siguiente». Verás «Página 1 · N comprobantes».
 
 **Resultado esperado:** solo las filas que cumplen el filtro. Con más de 5.000 filas, «todas» muestra las primeras 5.000 y un aviso para usar la paginación.
@@ -136,7 +136,7 @@ La primera fila del formato provisional lleva estos nombres de columna (no impor
 Las columnas salen en este orden: Fecha, Tipo, Serie, Número, Tipo doc. cliente, N.º doc. cliente, Nombre del cliente, Moneda del comprobante, Tipo de cambio, Base gravada, IGV, Exonerada, Inafecta, ISC, ICBPER, Otros, Total, Moneda de los montos, Origen y Motivo de exclusión.
 
 - En el consumidor final (documento `-`), las dos columnas del documento quedan vacías.
-- Los montos van tal como llegaron, en la moneda del comprobante. No se convierten.
+- Los montos van tal como llegaron y no se convierten. En una venta en dólares, la app no sabe si los montos son soles o dólares: por eso no hay que convertirlos.
 - «Moneda de los montos» dice «Soles» (PEN) o «Sin comprobar» (USD). Todavía no se sabe si el SIRE trae en soles las ventas en dólares.
 - «Origen» dice «SIRE» o «Manual».
 - Un texto que empieza con `=` se ve como texto, no como fórmula.
@@ -238,7 +238,11 @@ Para deshacerlo, haz clic en «Restaurar» en la fila o en la lista «Ventas exc
 
 Si una nota de crédito o débito del mismo periodo modifica la venta que vas a excluir, ContApp te avisa. El aviso sale en dos lugares:
 
-- **En el diálogo «Excluir venta»**, antes del motivo: «FC01-1 modifica a F001-11, que vas a excluir. Revisa si también va excluida.». Si son varias, las nombra: «FC01-1 y FD01-1 modifican a F001-11, que vas a excluir. Revisa si también van excluidas.». Si una de las notas es a mano, dice «(a mano: se quita)» después de su número.
+- **En el diálogo «Excluir venta»**, antes del motivo: «FC01-1 modifica a F001-11, que vas a excluir. Revisa si también va excluida.». Si son varias, las nombra: «FC01-1 y FD01-1 modifican a F001-11, que vas a excluir. Revisa si también van excluidas.». Si una de las notas es a mano, dice «(a mano: se quita)» después de su número, y la última frase cambia:
+
+  - Con una sola a mano: «FC01-1 (a mano: se quita) modifica a F001-11, que vas a excluir. Revisa si también la quitas.».
+  - Con varias, todas a mano: «… Revisa si también las quitas.».
+  - Con notas de los dos tipos: «… Revisa si también van excluidas o las quitas.».
 - **En el previo de «Generar archivo»**, en «Avisos»: «FC01-1 · Nota de una venta excluida · Modifica a F001-11, que excluiste. Revisa si también va excluida.». Si la nota es a mano, termina con «Revisa si también la quitas.».
 
 El aviso **no bloquea**: no cambia ningún monto y no impide generar. Es una pregunta: si excluiste la factura, ¿la nota también debe salir? Esa decisión es tuya.
@@ -340,7 +344,7 @@ El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-fa
 | Fecha | Fecha de emisión. |
 | Documento | Tipo y número del documento del cliente (`6 20700000011`) o `-` para consumidor final. |
 | Moneda / T. cambio | `PEN` o `USD`, y el tipo de cambio si lo trae. |
-| Base gravada, IGV, Exonerada, Inafecta, ISC, ICBPER, Otros, Total | Montos **en la moneda del comprobante**, tal como llegaron. |
+| Base gravada, IGV, Exonerada, Inafecta, ISC, ICBPER, Otros, Total | Montos **tal como llegaron**, sin convertir. En una venta en dólares, la app no sabe si son soles o dólares. |
 
 **Marcas de una fila**
 
