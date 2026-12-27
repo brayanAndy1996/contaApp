@@ -74,6 +74,9 @@ export type MarcaMoneda = "PEN" | null;
 
 export interface DatosVersion {
   monedaMontos?: MarcaMoneda;
+  /** Spec 058b (0114): fecha y TC corregidos de la versión; `null` = los del original. */
+  fechaCorregida?: string | null;
+  tipoCambioCorregido?: string | null;
   montos: Montos;
   excluida: boolean;
   motivo: string | null;
@@ -102,6 +105,9 @@ export interface CompraLeida extends IdentidadCompra {
   propuestaId: string | null;
   /** Spec 072. */
   monedaMontos?: MarcaMoneda;
+  /** Spec 058b: `fecha` y `tipoCambio` son los vigentes; estos, los de `compra`. */
+  fechaOriginal?: string;
+  tipoCambioOriginal?: string | null;
   /** n de la version que traen `montos`, `excluida`, `motivo` y `clasificada`. */
   version: number;
   excluida: boolean;
@@ -165,6 +171,8 @@ export type ParametrosFalsos =
   | { tipo: "restaurar" }
   | { tipo: "ya_en_soles" }
   | { tipo: "convertir"; bi: string; igv: string }
+  // Spec 058b: corregir fecha y/o TC (con TC la marca queda `PEN`); `bi` e `igv`, los soles recalculados.
+  | { tipo: "corregir"; fecha?: string; tipoCambio?: string; bi?: string; igv?: string }
   | { tipo: "rechazar"; codigo: string }
   | { tipo: "lanzar" };
 
@@ -184,6 +192,13 @@ export const transformarFalso: Transformar = (actual, p) => {
     ...(actual.monedaMontos === undefined
       ? {}
       : { monedaMontos: actual.monedaMontos }),
+    // Spec 058b: y las correcciones de fecha y TC (antes de 0114 la compra leída no trae los originales: no se nombran).
+    ...(actual.fechaOriginal === undefined
+      ? {}
+      : {
+          fechaCorregida: actual.fecha === actual.fechaOriginal ? null : actual.fecha,
+          tipoCambioCorregido: actual.tipoCambio === actual.tipoCambioOriginal ? null : actual.tipoCambio,
+        }),
     ...resto,
   });
   switch (par.tipo) {
@@ -202,6 +217,14 @@ export const transformarFalso: Transformar = (actual, p) => {
       return datos({}, { monedaMontos: "PEN" });
     case "convertir":
       return datos({ biDg: par.bi, igvDg: par.igv }, { monedaMontos: "PEN" });
+    case "corregir":
+      return datos(
+        { biDg: par.bi ?? m.biDg, igvDg: par.igv ?? m.igvDg },
+        {
+          ...(par.fecha === undefined ? {} : { fechaCorregida: par.fecha }),
+          ...(par.tipoCambio === undefined ? {} : { tipoCambioCorregido: par.tipoCambio, monedaMontos: "PEN" }),
+        },
+      );
     case "rechazar":
       return { rechazo: par.codigo };
     case "lanzar":
@@ -233,6 +256,9 @@ export interface OpcionesCompra {
 
 export interface OpcionesVersion {
   monedaMontos?: MarcaMoneda;
+  /** Spec 058b: las columnas de 0114 solo se nombran si la prueba pide alguna. */
+  fechaCorregida?: string | null;
+  tipoCambioCorregido?: string | null;
   montos?: Partial<Montos>;
   excluida?: boolean;
   motivo?: string | null;
@@ -264,10 +290,18 @@ const SQL_COMPRA = `insert into compra (tenant_id, cliente_id, periodo, propuest
   values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 1) returning id`;
 
 // La columna `moneda_montos` (0113) solo se nombra cuando la prueba la pide: así las suites anteriores no dependen de ella.
-const sqlVersion = (conMarca: boolean): string =>
-  `insert into compra_version (tenant_id, compra_id, n, bi_dg, igv_dg, bi_dgng, igv_dgng, bi_dng, igv_dng,
-    no_gravado, isc, icbper, otros_tributos, total, excluida, motivo, clasificada, accion, operacion_id, usuario_id${conMarca ? ", moneda_montos" : ""})
-  values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20${conMarca ? ", $21" : ""}) returning id`;
+const sqlVersion = (conMarca: boolean, conCorreccion = false): string => {
+  const extra = [
+    ...(conMarca ? ["moneda_montos"] : []),
+    ...(conCorreccion ? ["fecha_corregida", "tipo_cambio_corregido"] : []),
+  ];
+  return `insert into compra_version (tenant_id, compra_id, n, bi_dg, igv_dg, bi_dgng, igv_dgng, bi_dng, igv_dng,
+    no_gravado, isc, icbper, otros_tributos, total, excluida, motivo, clasificada, accion, operacion_id, usuario_id${extra.map((c) => `, ${c}`).join("")})
+  values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20${extra.map((_, i) => `, $${21 + i}`).join("")}) returning id`;
+};
+
+const conCorreccion = (o: { fechaCorregida?: string | null; tipoCambioCorregido?: string | null }): boolean =>
+  o.fechaCorregida !== undefined || o.tipoCambioCorregido !== undefined;
 
 export class EscenarioCompras extends EscenarioVentas {
   private readonly tenantsCompras = new Set<string>();
@@ -374,7 +408,7 @@ export class EscenarioCompras extends EscenarioVentas {
       ? montos({ ...previos, ...o.montos, total: o.montos.total })
       : previos;
     const r = await this.admin.query(
-      sqlVersion(o.monedaMontos !== undefined),
+      sqlVersion(o.monedaMontos !== undefined, conCorreccion(o)),
       versionValores(
         tenantId,
         compraId,
@@ -502,6 +536,7 @@ function versionValores(
     o.operacionId ?? null,
     o.usuarioId ?? null,
     ...(o.monedaMontos === undefined ? [] : [o.monedaMontos]),
+    ...(conCorreccion(o) ? [o.fechaCorregida ?? null, o.tipoCambioCorregido ?? null] : []),
   ];
 }
 

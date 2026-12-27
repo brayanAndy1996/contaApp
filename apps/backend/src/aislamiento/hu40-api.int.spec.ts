@@ -859,6 +859,9 @@ function casosCompras(): Caso[] {
     caso("POST", "/:compraId/calcular", () => `/${compra()}/calcular`, () => ({ cambios: { biDg: "1.00" } }), false),
     caso("POST", "/:compraId/sugerencias/aceptar", () => `/${compra()}/sugerencias/aceptar`, () => ({ versionBase: 1, regla: "R-ISC", confirmar: true })),
     caso("POST", "/:compraId/excluir", () => `/${compra()}/excluir`, () => ({ versionBase: 1, motivo: "Intruso HU40" })),
+    // 058b: corregir fecha y TC, y su vista (que no escribe en ningún caso).
+    caso("POST", "/:compraId/corregir", () => `/${compra()}/corregir`, () => ({ versionBase: 1, fecha: "2026-10-06", tipoCambio: "3.750" })),
+    caso("POST", "/:compraId/corregir/vista", () => `/${compra()}/corregir/vista`, () => ({ fecha: "2026-10-06", tipoCambio: "3.750" })),
     caso("POST", "/:compraId/restaurar", () => `/${compra()}/restaurar`, () => ({ versionBase: 2 })),
     caso("POST", "/:compraId/descartar", () => `/${compra()}/descartar`, () => ({ versionBase: 1 })),
     caso("POST", "/masivas/clasificar", () => "/masivas/clasificar", () => ({ items: items(), destino: "DNG" })),
