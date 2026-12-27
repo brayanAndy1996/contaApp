@@ -43,7 +43,7 @@
 3. Una pestaña abierta antes del despliegue recibe 400 si excluye con un motivo solo invisible. Si su previo trae el aviso de notas, muestra «Ocurrió un error. Inténtalo de nuevo.»: hay que recargar la página, reintentar no basta. Volver atrás no daña nada.
 
 ## Pendiente
-- 059b: aprobada (P-2 y P-5), por planificar, después de la 058b. Migración 0115 (la 058b usa la 0114).
+- 059b: ver la sección «059b» de este documento.
 - Fuera de la 059 (spec): avisar al excluir solo la nota, o al quitar una factura a mano.
 - Notas de más de 10 por venta: el diálogo nombra 10 y cuenta el resto («y N más»).
 - Capturas de la guía de ventas: pendientes.
@@ -76,7 +76,7 @@ Estado: hecha, a falta de fusionar el PR. El CI en verde está pendiente, así q
 ### Hallazgos
 - H-059b-1 a H-059b-5: corregidos en C10 (`HALLAZGOS.md`).
 - R-1, R-4, R-5 y R-7 de la revisión final: corregidos. R-3: corregido en el plan y aquí.
-- Abiertos, ajenos a la 059b: R-2 (prueba intermitente de la 034) y R-6 (`docContraparte`, de la 043). Están en `HALLAZGOS.md`.
+- Abiertos, ajenos a la 059b: R-2 (prueba intermitente de la 034) y R-6 (`docContraparte`, de la 043). Están en `ESTADO.md`.
 
 ### Verificación
 - Lint, typecheck y build en verde. Suite completa una vez, en C11 (Node 24, PostgreSQL 16).
@@ -92,4 +92,3 @@ Estado: hecha, a falta de fusionar el PR. El CI en verde está pendiente, así q
 - Primer envío real: comprobar que SUNAT acepta los montos corregidos.
 - R-2 y R-6: ver «Hallazgos».
 - Revisar aparte: algunos RUC con dígito válido, ya en `main`, parecen de entidades reales (revisión C13, punto 8). Son anteriores a la 059b.
-- La vuelta atrás del curso (`docs/curso/11-ventas-y-correlatividad.md`, línea 386) sigue con la condición vieja. Corregirla y regenerar su `contenido.js`.

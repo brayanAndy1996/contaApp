@@ -48,7 +48,7 @@ Verificado contra `69a3bfa8`. Cubre CA-6 a CA-13. Migración **0115**.
 **Bloqueo y lectura.** `exigirEscrituraVentas` (advisory del libro, `venta_periodo FOR SHARE`) → leer la vigente → comparar `versionBase` → insertar. Nada leído antes del bloqueo decide. La única es la última barrera: `23505` → `version_obsoleta`. La vista no bloquea.
 
 ## Worker y Excel
-El worker no cambia de código; se despliega por `db` y dominio. Excel: «Versión» (entero, como compras) entre «Origen» y «Motivo de exclusión».
+El worker se despliega por `db` y dominio; su código solo cambió por H-059b-1 y H-059b-5 (C10). Excel: «Versión» (entero, como compras) entre «Origen» y «Motivo de exclusión».
 
 ## Pantalla
 - Menú «Más» por fila (`ui/dropdown-menu`): «Corregir montos» (PEN), «Poner en 0.00», «Volver al original» (si está corregida) e «Historial» (también en solo lectura). Los botones actuales no se mueven; la fila sigue en 36 px. En una excluida, solo «Historial».

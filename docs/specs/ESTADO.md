@@ -182,6 +182,8 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [043/5.37] Excluidos del RCE (5.37): encabezado de 80 columnas y filas de 41 celdas; una spec que los use debe aceptar filas cortas y fijar plazo máximo. → `043-*/cierre.md`
 - [043/export] Una columna opcional renombrada queda vacía en silencio (aceptado 2026-12-07): candidata a aviso de «columna opcional ausente». → `043-*/cierre.md`
 - [043/oficial] Sin confirmar en el PVSIRE: puntos [B] 6 (boleta USD sin cliente) y 9 (valores reales del export, con la prueba de contrato de 041). → `043-*/cierre.md`
+- [034] Prueba intermitente `apps/frontend/components/compras/estado-xml.pendiente.spec.tsx:73`: tumbó el CI de 08c6206a; parece que mira `aborted` sin `waitFor`. → `059-*/resultados.md` R-2
+- [043] El bloqueo por falta de documento muestra «El campo docContraparte es obligatorio», con el nombre interno (compras y ventas; `oficial.ts:116` y `:119`). → `059-*/resultados.md` R-6
 - [053] En noviembre de 2027, revisar la tasa especial de IGV: SUNAT solo publica hasta 2027. → `053-*/spec.md` P-4
 - [072] Una compra en otra moneda, o en USD sin tipo de cambio, hace fallar toda la descarga del SIRE (se mantiene). → `072-*/cierre.md`
 - [072] El texto «Se deshizo la operación (1 compras).» es preexistente: el plural no concuerda con 1 (`apps/frontend/lib/compras.ts`). → `072-*/cierre.md`

@@ -383,7 +383,7 @@ Orden de los rechazos: cuerpo (400) → cliente (404, 409 archivado) → periodo
 
 `leerExistentes` (descargar e importar de nuevo) compara con los montos de `venta`: una descarga no ve tu corrección como diferencia ni la pisa (013 D16). La correlatividad, el cruce con SOL y las notas no usan montos, con una excepción: una nota con todos sus montos vigentes en 0.00 ya no avisa (`notasDeVentas`).
 
-**Ojo al desplegar:** volver a una versión anterior de la app solo es seguro mientras ninguna venta esté corregida. Después, generaría con los montos originales sin avisar.
+**Ojo al desplegar:** volver a una versión anterior de la app solo es seguro si `venta_version` está vacía (cuéntala como superusuario: con RLS forzada, otro rol ve 0). Con correcciones, generaría con los montos originales sin avisar; y aunque todas hayan vuelto al original, la Auditoría y quitar ventas manuales fallarían.
 
 ## Práctica
 
