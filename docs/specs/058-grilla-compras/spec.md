@@ -1,6 +1,6 @@
 # Spec 058 · Grilla de compras: columnas, totales y correcciones
 
-Estado: 058a hecha (2026-12-26); 058b planificada (2026-12-27; P-2, P-8 y P-9 decididas), con P-11 abierta
+Estado: 058a hecha (2026-12-26); 058b aprobada (usuario, 2026-12-27)
 Nivel de riesgo: **A** — (1) sí: fecha y tipo de cambio (TC) van a SUNAT y al IGV; (3) sí: un TC mal aplicado no se nota; (4) sí: origen, monedas y re-descarga.
 Cubre: RF-176, RF-177 (cambia RF-066), RNF-052 · HU-14, HU-16, HU-17
 
@@ -75,4 +75,4 @@ Ver más datos, corregir fecha y TC sin perder el original y que toda exclusión
 - **P-2 · Fecha o TC distintos de la propuesta (usuario):** (a) enviarlos con aviso; (b) enviar el original; (c) esperar. [(a), a confirmar en el primer envío real. RS 040-2022: el reemplazo es «para modificarla» (8-A.2.1 c); si el TC no corresponde, el generador «deberá modificar la propuesta» (Anexo 8, nota 4); las inconsistencias son «meramente ilustrativo» (8-A.2.1).] **Aprobada (a)** (usuario, 2026-12-27).
 - **P-8 · TC de una fila cuyos soles calculó SUNAT (contador):** (a) recalcula los soles; (b) cambia solo el TC; (c) elige en cada fila. [(a): el campo 27 es el TC «utilizado para la conversión a soles»; con (b) se contradicen.] **Aprobada (a)** (usuario, 2026-12-27).
 - **P-9 · Cambiar la fecha en USD (contador):** SUNAT usa el TC de la emisión (en notas, el del documento modificado). (a) Avisar; (b) exigir confirmar el TC; (c) nada. [(a): la app no tiene fuente de TC.] **Aprobada (a)** (usuario, 2026-12-27).
-- **P-11 · Corregir el TC cuando los soles ya se corrigieron a mano (usuario y contador):** recalcular los convertiría dos veces (CA-14). (a) Obligar a elegir, solo en esas filas; (b) recalcular siempre y avisar; (c) no recalcular nunca esas filas. [(a): sin elegir no se guarda nada; el resto sigue recalculando solo, como se decidió en P-8.] **Abierta** (2026-12-27).
+- **P-11 · Corregir el TC cuando los soles ya se corrigieron a mano (usuario y contador):** recalcular los convertiría dos veces (CA-14). (a) Obligar a elegir, solo en esas filas; (b) recalcular siempre y avisar; (c) no recalcular nunca esas filas. [(a): sin elegir no se guarda nada; el resto sigue recalculando solo, como se decidió en P-8.] **Aprobada (a)** (usuario, 2026-12-27).
