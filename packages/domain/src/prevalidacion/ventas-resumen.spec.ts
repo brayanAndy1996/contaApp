@@ -1,7 +1,9 @@
 // Spec 012b (T1, rojo): `resumirCambios` con ventas (D12, RF-102; CA-5, CA-15). Contrato que fija la prueba (T7):
 //  - `resumirCambios(original, vigente, cabecera)` con `cabecera.libro = "ventas"` y `FilaReemplazoVenta[]` devuelve
 //    `ResumenCambiosVentas { modificadas: 0, excluidas, agregadas, impactoIgv: { total }, filasSinConvertir }` (solo `total`).
-//  - Cuenta por el `estado` de la fila vigente (`excluida`, `agregada`); `modificadas` es siempre 0 (ventas no se edita).
+//  - Cuenta por el `estado` de la fila vigente (`excluida`, `agregada`).
+//  - 059b (C1): `modificadas` deja de ser 0 fijo (ventas ya se corrige); se prueba en `archivos/ventas-corregidas.spec.ts`. Aquí las
+//    filas no cambian de montos, así que sigue en 0.
 //  - impactoIgv.total = Σ IGV de las vigentes no excluidas − Σ IGV de las originales, en PEN. Una excluida resta su IGV
 //    (el de la descuadrada cuenta; la USD sin tipo de cambio va a `filasSinConvertir`). Las USD se convierten por
 //    columna con `redondearSunat(columna × tc)` (010 D7), como `resumirVentas` (013).
