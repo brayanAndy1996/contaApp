@@ -30,7 +30,7 @@ const preparar = (cabecera: CabeceraTxt, original: FilaReemplazo[], vigente: Fil
     cabecera,
     original,
     vigente,
-    ...(conReglas ? { reglas: ctxBase({ proveedoresConocidos: [{ tipo: "6", numero: "20100070970" }] }) } : {}),
+    ...(conReglas ? { reglas: ctxBase({ proveedoresConocidos: [{ tipo: "6", numero: "20700000096" }] }) } : {}),
     permitirProvisional: true,
   });
 
