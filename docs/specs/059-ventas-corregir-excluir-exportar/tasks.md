@@ -12,7 +12,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` y 
 | T6 | Corregir hallazgos ∥ T4 | backend | sonnet | T5 | — | — | [x] |
 | T6b | Pruebas del aviso de notas (rojo) | tester | sonnet | T4, T6 | ✓ | — | [x] |
 | T6c | Aviso de notas: servidor | backend | sonnet | T6b | ✓ | — | [x] |
-| T6d | Aviso de notas: pantalla | frontend | sonnet | T6c | ✓ | — | [ ] |
+| T6d | Aviso de notas: pantalla | frontend | sonnet | T6c | ✓ | — | [x] |
 | T7 | E2E y criterios | tester | sonnet | T6d | — | — | [ ] |
 | T8 | Guía, curso y requerimientos ∥ T7 | devops | haiku | T6d | — | — | [ ] |
 | T9 | Revisión final contra la spec | arquitecto | opus | T7, T8 | — | — | [ ] |

@@ -1,6 +1,6 @@
 "use client";
 
-import { excluirVentaSchema } from "@contapp/shared";
+import { excluirVentaSchema, type NotasDeVentaDto } from "@contapp/shared";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MENSAJES } from "../../lib/acceso";
 import { useRestaurarFoco } from "../../lib/restaurar-foco";
@@ -17,6 +17,7 @@ export function ExcluirVenta({
   periodo,
   ventaId,
   clave,
+  notas,
   alTerminar,
   alCancelar,
   alFallar,
@@ -24,8 +25,10 @@ export function ExcluirVenta({
   clienteId: string;
   periodo: string;
   ventaId: string;
-  /** `serie-número` si la pantalla lo conoce (la grilla); el error del previo solo trae el id. */
+  /** `serie-número`, de la grilla o del error del previo. */
   clave: string | null;
+  /** 059a (R-13): notas de la venta según la correlatividad ya cargada; avisan y no bloquean. */
+  notas?: NotasDeVentaDto;
   /** Excluida bien: la pantalla recarga previo, grilla y resumen y cierra el diálogo. */
   alTerminar: () => void;
   alCancelar: () => void;
@@ -37,6 +40,7 @@ export function ExcluirVenta({
   const [ocupado, setOcupado] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
   const titulo = clave === null ? M.excluirVenta : M.excluirComprobante(clave);
+  const avisoNotas = clave !== null && notas ? M.notasDeExcluida(clave, notas) : null;
 
   useRestaurarFoco();
   useEffect(() => {
@@ -73,7 +77,7 @@ export function ExcluirVenta({
       role="alertdialog"
       aria-modal="true"
       aria-label={titulo}
-      aria-describedby="excluir-venta-aviso excluir-venta-anulada"
+      aria-describedby={`excluir-venta-aviso excluir-venta-anulada${avisoNotas ? " excluir-venta-notas" : ""}`}
       onSubmit={(e) => void enviar(e)}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !ocupado) alCancelar();
@@ -91,6 +95,14 @@ export function ExcluirVenta({
       <p id="excluir-venta-anulada" className="m-0 text-sm text-tinta-media">
         {M.avisoExcluirAnulada}
       </p>
+      {avisoNotas && (
+        <p
+          id="excluir-venta-notas"
+          className="m-0 break-words rounded-control border border-aviso-borde bg-aviso-fondo px-3.5 py-3 text-sm text-aviso"
+        >
+          {avisoNotas}
+        </p>
+      )}
       <Label>
         {M.motivoExclusion}
         <Input

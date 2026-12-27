@@ -96,8 +96,11 @@ export function PanelGenerar({
   alUbicarFila?: (filaId: string) => void;
   /** El trabajo terminó bien: la página recarga el resumen y el estado. */
   alGenerado?: () => void;
-  /** Ventas (T15, D12): «Excluir» en un error `excluible`; sin esta función no hay botón (sin `sire.clasificar`). */
-  alExcluir?: (filaId: string) => void;
+  /**
+   * Ventas (T15, D12): «Excluir» en un error `excluible`; sin esta función no hay botón (sin `sire.clasificar`).
+   * `comprobante` sale del error del previo: la venta puede no estar en la página cargada de la grilla.
+   */
+  alExcluir?: (filaId: string, comprobante: string | null) => void;
   /** Ventas (T15, D12): «Restaurar» en una venta excluida; sin esta función no hay botón. */
   alRestaurar?: (excluida: ExcluidaPrevioDto) => void;
   /** Spec 032: `sire.enviar` (y cliente no archivado). Sin él se ve el estado del envío, pero ninguna acción. */
@@ -357,7 +360,10 @@ export function PanelGenerar({
                 previo={previo}
                 libro={libro}
                 alUbicarFila={alUbicarFila ? ubicar : undefined}
-                alExcluir={alExcluir}
+                alExcluir={
+                  alExcluir &&
+                  ((id) => alExcluir(id, previo.errores.find((e) => e.filaId === id)?.comprobante ?? null))
+                }
                 alRestaurar={alRestaurar}
                 bloqueo={bloqueo}
               />

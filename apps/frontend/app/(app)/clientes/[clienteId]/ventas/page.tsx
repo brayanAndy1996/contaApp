@@ -511,7 +511,10 @@ function Ventas() {
     setEdicionDatos(null);
     setAviso(MENSAJES_DATOS_SUNAT.guardados);
     setDatosPagina((p) => (p === null ? p : { ...p, filas: p.filas.map((f) => (f.id === v.id ? v : f)) }));
-    void cargarResumen().catch(() => setErrorGeneral(MENSAJES.errorGeneral));
+    // La correlatividad también: puede cambiar lo que modifica una nota (059a, R-13).
+    void Promise.all([cargarResumen(), cargarCorrelatividad()]).catch(() =>
+      setErrorGeneral(MENSAJES.errorGeneral),
+    );
   }
 
   /** Para el diálogo de excluir del panel: la clave sale de la grilla si la venta está en la página cargada. */
@@ -731,7 +734,8 @@ function Ventas() {
           }
           alExcluir={
             puedeClasificar
-              ? (id) => pedirExclusion({ tipo: "excluir", ventaId: id, clave: claveDe(id) })
+              ? (id, comprobante) =>
+                  pedirExclusion({ tipo: "excluir", ventaId: id, clave: claveDe(id) ?? comprobante })
               : undefined
           }
           alRestaurar={
@@ -1021,6 +1025,7 @@ function Ventas() {
               periodo={periodo}
               ventaId={exclusion.ventaId}
               clave={exclusion.clave}
+              notas={correlatividad?.notas?.find((n) => n.ventaId === exclusion.ventaId)}
               alTerminar={() => {
                 setExclusion(null);
                 setAviso(M.ventaExcluida);

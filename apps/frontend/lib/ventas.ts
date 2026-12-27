@@ -18,6 +18,7 @@ import {
   type VistaPreviaVentas,
   type MotivoFilaVenta,
   type MotivoAdvertenciaVenta,
+  type NotasDeVentaDto,
 } from "@contapp/shared";
 import { MENSAJES } from "./acceso";
 import { api, type RespuestaApi } from "./api";
@@ -210,6 +211,18 @@ export const MENSAJES_VENTAS = {
   avisoExcluir:
     "La venta no irá en el archivo y SUNAT puede ver un salto en la numeración. Puedes restaurarla después.",
   avisoExcluirAnulada: "Si está anulada o de baja, no la excluyas: debe ir en 0.00.",
+  /** 059a (R-13): las notas vigentes que modifican a la venta; `total` las cuenta todas y `notas` trae hasta 10. */
+  notasDeExcluida: (venta: string, { total, notas }: Pick<NotasDeVentaDto, "total" | "notas">) => {
+    const claves = notas.map((n) => (n.manual ? `${n.comprobante} (a mano: se quita)` : n.comprobante));
+    const lista =
+      total > claves.length
+        ? `${claves.join(", ")} y ${total - claves.length} más`
+        : claves.length > 1
+          ? `${claves.slice(0, -1).join(", ")} y ${claves.at(-1)}`
+          : claves.join("");
+    const [modifican, van] = total === 1 ? ["modifica", "va excluida"] : ["modifican", "van excluidas"];
+    return `${lista} ${modifican} a ${venta}, que vas a excluir. Revisa si también ${van}.`;
+  },
   motivoExclusion: "Motivo (obligatorio, hasta 200 caracteres)",
   motivoExclusionInvalido: "Escribe un motivo de 1 a 200 caracteres en una sola línea.",
   ventaExcluida: "Venta excluida del archivo.",

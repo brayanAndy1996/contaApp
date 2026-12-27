@@ -114,7 +114,8 @@ function FilaVenta({
             title={M.motivoDeExclusion(exclusion.motivo)}
           >
             {M.marcaExcluida}
-            <span className="font-normal">{M.motivoDeExclusion(exclusion.motivo)}</span>
+            {/* Una línea con ancho acotado: un motivo de 200 caracteres no ensancha la columna; completo en `title`. */}
+            <span className="max-w-48 truncate font-normal">{M.motivoDeExclusion(exclusion.motivo)}</span>
           </Badge>
         )}
         {v.origen === "manual" && alQuitar && (
