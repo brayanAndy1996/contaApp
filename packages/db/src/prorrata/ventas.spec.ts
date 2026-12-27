@@ -29,6 +29,7 @@ import {
   sembrarVentas,
   sembrarVolumen,
   ventana,
+  versionarVenta,
   type Arnes,
   type ClienteSembrado,
   type FilaSembrada,
@@ -440,3 +441,32 @@ pruebasTraduccion([
     (tx) => leerTotalesVentasProrrata(tx, CLIENTE, ["202610"]),
   ],
 ]);
+
+describe("059b · la prorrata suma los montos vigentes (R-10, CA-6)", () => {
+  it("F001-12 corregida a 550.00 + 99.00; otra en 0.00; una USD en 0.00 sale en ceros con su tipo de cambio", async () => {
+    const c = await h.A.nuevoCliente();
+    const [, , f12, b20, enDolares] = await sembrarVentas(h.admin, h.A, c, "202610", [
+      pen("1000.00", "180.00"),
+      pen("200.00", "36.00"),
+      pen("500.00", "90.00"),
+      pen("0.00", "0.00", "300.00"),
+      usd("100.00", "18.00", "3.750"),
+    ]);
+    await versionarVenta(h.admin, h.A, c, "202610", f12!.id, {
+      baseGravada: "550.00",
+      igv: "99.00",
+      exonerada: "0.00",
+      inafecta: "0.00",
+    });
+    await versionarVenta(h.admin, h.A, c, "202610", enDolares!.id, "cero");
+
+    const [t] = await totales(c, ["202610"]);
+    expect(t!.pen).toEqual({ baseGravada: "1750.00", igv: "315.00", exonerada: "300.00", inafecta: "0.00" });
+    expect(t!.usd).toEqual([
+      { baseGravada: "0.00", igv: "0.00", exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.750" },
+    ]);
+
+    await versionarVenta(h.admin, h.A, c, "202610", b20!.id, "cero");
+    expect((await totales(c, ["202610"]))[0]!.pen).toMatchObject({ baseGravada: "1750.00", exonerada: "0.00" });
+  });
+});

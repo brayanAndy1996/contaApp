@@ -481,6 +481,29 @@ describe("CA-1 · libros (013/014/016/012b)", () => {
     });
   });
 
+  // Spec 059b (0115): no va con `ok()`: el conteo de abajo es el catálogo de D-3.
+  it("venta.corregida {periodo, accion} al corregir, poner en 0.00 y volver; nunca montos", async () => {
+    const c = await ec.cliente(X);
+    const ventaId = await ec.venta(X, c, { tipo: "01", serie: "F001", numero: "12", montos: { baseGravada: "500.00", igv: "90.00", total: "590.00" } });
+    const base = { clienteId: c.id, periodo: PERIODO, ventaId, usuarioId: ux };
+    const montos = { baseGravada: "550.00", igv: "99.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", total: "649.00" };
+    const pasos: [string, (tx: Tx) => Promise<unknown>][] = [
+      ["corregir", (tx) => f<(tx: Tx, d: unknown) => Promise<void>>("corregirVenta")(tx, { ...base, versionBase: 1, montos })],
+      ["cero", (tx) => f<(tx: Tx, d: unknown) => Promise<void>>("ponerVentaEnCero")(tx, { ...base, versionBase: 2 })],
+      ["original", (tx) => f<(tx: Tx, d: unknown) => Promise<void>>("volverVentaAlOriginal")(tx, { ...base, versionBase: 3 })],
+    ];
+    for (const [accion, hacer] of pasos) {
+      const { filas } = await ec.capturar(X, "venta.corregida", () => ec.comoBackend(X, ux, hacer));
+      unaFila(filas, "venta.corregida", {
+        ...usuario(),
+        clienteId: c.id,
+        entidad: "venta",
+        entidadId: ventaId,
+        datos: { periodo: PERIODO, accion },
+      });
+    }
+  });
+
   it("venta.salto_justificado {periodo} (boleta 291)", async () => {
     const c = await ec.cliente(X);
     const { filas, resultado } = await ec.capturar(X, "venta.salto_justificado", () =>
