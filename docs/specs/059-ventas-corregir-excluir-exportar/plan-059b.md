@@ -68,7 +68,7 @@ El worker no cambia de código; se despliega por `db` y dominio. Excel: «Versi�
 | Nota del previo | «Corrige los montos en la grilla (menú «Más»; solo ventas en soles) o excluye la venta con un motivo.» |
 
 ## Despliegue
-Migración, worker, backend con frontend. Migrar con la versión anterior en marcha es seguro. Un worker anterior no genera con correcciones: otra huella, `resumen_cambiado`. **Vuelta atrás:** solo mientras ninguna venta esté corregida; después, la versión anterior generaría con los montos originales **sin avisar**.
+Migración, worker, backend con frontend. Migrar con la versión anterior en marcha es seguro. Un worker anterior no genera con correcciones: otra huella, `resumen_cambiado`. **Vuelta atrás:** solo es segura si `venta_version` está **vacía** (contarla como superusuario: con RLS forzada, otro rol ve 0). «Ninguna venta corregida» no basta: con versiones ya devueltas al original, la versión anterior no puede quitar esa venta manual (FK) y su Auditoría no abre la página con `venta.corregida`. Con correcciones, la versión anterior generaría con los montos originales **sin avisar**.
 
 ## Riesgos
 - **Lentitud:** medir con estadísticas viejas y tras borrar (como `compras-indice-058r`). Listado de 5.000 sin versiones, hasta 1,3 × lo de antes; con 5.000 corregidas, < 2 s; vista < 100 ms; prorrata de 12 meses, dentro de su tope.
