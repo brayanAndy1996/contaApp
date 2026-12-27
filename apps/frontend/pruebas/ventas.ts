@@ -1,3 +1,10 @@
+import {
+  versionesVentaSchema,
+  vistaCorregirVentaRespuestaSchema,
+  type AccionVersionVenta,
+  type VersionesVenta,
+  type VistaCorregirVentaRespuesta,
+} from "@contapp/shared";
 import { vi } from "vitest";
 import { rutaSesion, yoDe } from "./acceso";
 import { clienteDe } from "./clientes";
@@ -208,6 +215,48 @@ export const TEXTOS_059 = {
   revisaMixtas: "Revisa si también van excluidas o las quitas.",
   codigoNotaExcluida: "Nota de una venta excluida",
   explicacionNotaExcluida: (venta: string) => `Modifica a ${venta}, que excluiste. Revisa si también va excluida.`,
+} as const;
+
+/**
+ * Spec 059b (C7 → C8): textos, nombres accesibles y roles de la pantalla. Literales del plan: ítems del menú, insignias, el
+ * texto de «Poner en 0.00», los tres rechazos, la nota del previo y el aviso de notas (P-8). El resto (nombre del botón «Más»,
+ * aviso de nota en positivo, mensajes de éxito y nombres del historial) lo fija esta prueba: el plan no lo dice.
+ */
+export const TEXTOS_059B = {
+  /** Botón de la fila: se lee «Más» y su nombre accesible lleva el comprobante. */
+  masCorto: "Más",
+  mas: (clave: string) => `Más acciones de ${clave}`,
+  corregir: "Corregir montos",
+  cero: "Poner en 0.00",
+  volver: "Volver al original",
+  historial: "Historial",
+  insigniaCorregida: "Corregida",
+  insigniaIgv: "IGV no cuadra",
+  avisoCero:
+    "La venta sigue en el archivo, con todos sus montos en 0.00. Úsalo si está anulada o de baja. Puedes volver al original.",
+  ventaExcluida: "Restaura la venta antes de cambiar sus montos.",
+  ventaEnDolares: "Las ventas en dólares todavía no se corrigen.",
+  versionObsoleta: "Otra persona cambió esta venta. Revisa los montos y vuelve a intentarlo.",
+  notaPrevio:
+    "Corrige los montos en la grilla (menú «Más»; solo ventas en soles) o excluye la venta con un motivo.",
+  notasCero: (notas: string) =>
+    `Esta venta tiene notas vigentes: ${notas}. Seguirán sumando aunque la venta quede en 0.00. Revisa si también están de baja.`,
+  notaEnPositivo: "Una nota de crédito va con montos negativos: en positivo suma en vez de restar.",
+  corregida: "Venta corregida.",
+  puestaEnCero: "Venta puesta en 0.00.",
+  devuelta: "Venta devuelta al original.",
+  /** Tabla de los diálogos de 0.00 y de volver: columnas «Antes» y «Después». */
+  tablaAntesDespues: "Antes y después",
+  /** Historial: la versión 1 y la acción de las demás. El autor `null` se lee «SIRE». */
+  version: (n: number) => `Versión ${n}`,
+  accionesVersion: {
+    primera: "Original",
+    corregir: "Corrección",
+    cero: "Puesta en 0.00",
+    original: "Vuelta al original",
+  },
+  autorSire: "SIRE",
+  cerrar: "Cerrar",
 } as const;
 
 /** Permisos de prueba. */
@@ -796,4 +845,58 @@ export function instalarFetchVentas(opciones: OpcionesVentas = {}): FetchVentas 
 export function consultaDe(url: string): URLSearchParams {
   const i = url.indexOf("?");
   return new URLSearchParams(i === -1 ? "" : url.slice(i + 1));
+}
+
+// --- Spec 059b: corregir, «Poner en 0.00», volver al original e historial ---------------------
+
+export const COLUMNAS_MONTO_VENTA = [
+  "baseGravada",
+  "igv",
+  "exonerada",
+  "inafecta",
+  "isc",
+  "icbper",
+  "otros",
+  "total",
+] as const;
+
+export type MontosVista = Record<(typeof COLUMNAS_MONTO_VENTA)[number], string>;
+
+/** Los 8 montos de una venta (o de cualquier objeto que los tenga), con los cambios que se pidan. */
+export function montosVentaDe(base: Partial<MontosVista> = {}, cambios: Partial<MontosVista> = {}): MontosVista {
+  const todos = { ...COLUMNAS_CERO, ...base, ...cambios };
+  return Object.fromEntries(COLUMNAS_MONTO_VENTA.map((c) => [c, todos[c]])) as MontosVista;
+}
+
+/** Los 7 componentes que viajan en `corregir` y su vista: todos menos el total. */
+export function componentesDe(montos: MontosVista): Omit<MontosVista, "total"> {
+  const componentes: Partial<MontosVista> = montosVentaDe(montos);
+  delete componentes.total;
+  return componentes as Omit<MontosVista, "total">;
+}
+
+export const EN_VERSION = "2026-11-05T15:30:00.000Z";
+export const AUTORA = { id: "00000000-0000-4000-8000-0000000000a1", nombre: "Rosa Quispe", activo: true };
+
+export function versionVentaDe(
+  n: number,
+  accion: AccionVersionVenta,
+  montos: MontosVista,
+  autor: { id: string; nombre: string | null; activo: boolean } | null = AUTORA,
+) {
+  return { n, accion, montos, autor, en: EN_VERSION };
+}
+
+/** `GET …/:ventaId/versiones`, validado con el contrato de `shared`; `version` es la última. */
+export function versionesVentaDe(versiones: ReturnType<typeof versionVentaDe>[]): VersionesVenta {
+  return versionesVentaSchema.parse({ version: versiones.at(-1)!.n, versiones });
+}
+
+/** `POST …/:ventaId/corregir/vista`, validado con el contrato de `shared`. */
+export function vistaVentaDe(
+  antes: MontosVista,
+  despues: MontosVista,
+  extra: Partial<Pick<VistaCorregirVentaRespuesta, "bloqueos" | "avisos">> = {},
+): VistaCorregirVentaRespuesta {
+  return vistaCorregirVentaRespuestaSchema.parse({ antes, despues, bloqueos: [], avisos: [], ...extra });
 }
