@@ -177,12 +177,16 @@ describe("0113 · columnas, CHECK, RLS y sin UPDATE", () => {
     }
     const def = (
       await admin.query(
-        `select convalidated, pg_get_constraintdef(oid) as def from pg_constraint
-          where conrelid = to_regclass('public.compra_version') and contype = 'c' and pg_get_constraintdef(oid) like '%moneda_montos%'`,
+        `select conname, convalidated from pg_constraint
+          where conrelid = to_regclass('public.compra_version') and contype = 'c' and pg_get_constraintdef(oid) like '%moneda_montos%'
+          order by conname`,
       )
     ).rows;
-    expect(def).toHaveLength(1);
-    expect(def[0].convalidated).toBe(false);
+    // El de la marca (0113) y el de la 0114, que exige la marca PEN para un tipo de cambio corregido.
+    expect(def).toEqual([
+      { conname: "compra_version_moneda_montos_valida", convalidated: false },
+      { conname: "compra_version_tipo_cambio_corregido_valido", convalidated: false },
+    ]);
   });
 
   it("RLS ENABLE + FORCE intacto en las dos tablas", async () => {
@@ -300,7 +304,7 @@ describe("0113 · migrar con datos previos no cambia versiones ni archivos (CA-6
       await c.query("SET session_replication_role = origin");
 
       const foto = async () => ({
-        versiones: (await c!.query("select to_jsonb(v) - 'moneda_montos' as f from compra_version v order by id")).rows,
+        versiones: (await c!.query("select to_jsonb(v) - 'moneda_montos' - 'fecha_corregida' - 'tipo_cambio_corregido' as f from compra_version v order by id")).rows,
         archivos: (await c!.query("select to_jsonb(a) - 'montos_en_soles' as f from archivo_generado a order by id")).rows,
         // Sin reescritura de la tabla: mismo archivo en disco.
         nodos: (await c!.query("select pg_relation_filenode('compra_version') as v, pg_relation_filenode('archivo_generado') as a")).rows[0],
@@ -314,9 +318,10 @@ describe("0113 · migrar con datos previos no cambia versiones ni archivos (CA-6
       expect(await foto()).toEqual(antes);
       const nuevas = await c.query(
         `select (select count(*)::int from compra_version where moneda_montos is not null) as v,
-                (select count(*)::int from archivo_generado where montos_en_soles is not null) as a`,
+                (select count(*)::int from archivo_generado where montos_en_soles is not null) as a,
+                (select count(*)::int from compra_version where fecha_corregida is not null or tipo_cambio_corregido is not null) as c`,
       );
-      expect(nuevas.rows[0]).toEqual({ v: 0, a: 0 });
+      expect(nuevas.rows[0]).toEqual({ v: 0, a: 0, c: 0 });
     } finally {
       await c?.end().catch(() => undefined);
       await raiz.query(`drop database if exists ${nombre} with (force)`).catch(() => undefined);

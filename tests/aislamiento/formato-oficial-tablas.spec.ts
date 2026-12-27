@@ -159,7 +159,8 @@ describe("0100 · columnas nuevas (CA-7)", () => {
     const numericas = async (tabla: string) =>
       (await columnasDe(tabla)).filter((c) => c.data_type === "numeric").map((c) => c.column_name).sort();
     expect(await numericas("compra_version")).toEqual(
-      ["bi_dg", "igv_dg", "bi_dgng", "igv_dgng", "bi_dng", "igv_dng", "no_gravado", "isc", "icbper", "otros_tributos", "total"].sort(),
+      // `tipo_cambio_corregido` (0114) no es un monto: es la única columna numeric que se sumó después.
+      ["bi_dg", "igv_dg", "bi_dgng", "igv_dgng", "bi_dng", "igv_dng", "no_gravado", "isc", "icbper", "otros_tributos", "total", "tipo_cambio_corregido"].sort(),
     );
     expect(await numericas("venta")).toEqual(
       ["base_gravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros", "total", "tipo_cambio"].sort(),
