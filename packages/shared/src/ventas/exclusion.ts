@@ -22,7 +22,8 @@ export const exclusionVentaSchema = exclusionVigenteSchema.nullable();
 export const AVISOS_RESUMEN_VENTAS = ["usd_sin_tipo_cambio", "usd_sin_comprobar"] as const;
 export type AvisoResumenVentas = (typeof AVISOS_RESUMEN_VENTAS)[number];
 
-const montosResumenSchema = z.object({
+/** Las siete columnas y el total, todos cadenas decimales. */
+export const montosVentaSchema = z.object({
   baseGravada: montoDecimalSchema,
   igv: montoDecimalSchema,
   exonerada: montoDecimalSchema,
@@ -39,8 +40,8 @@ const cantidad = z.number().int().min(0);
  * revisar y reabrir (`estadoPeriodoRespuestaSchema`, spec 017 P-1): `estado`, `por`, `autor` y `en`.
  */
 export const resumenVentasSchema = z.object({
-  porTipo: z.array(montosResumenSchema.extend({ tipo: z.string(), cantidad })),
-  total: montosResumenSchema.extend({ cantidad }),
+  porTipo: z.array(montosVentaSchema.extend({ tipo: z.string(), cantidad })),
+  total: montosVentaSchema.extend({ cantidad }),
   sinConvertir: z.array(z.object({ clave: z.string(), moneda: z.string() })),
   avisos: z.array(z.enum(AVISOS_RESUMEN_VENTAS)),
   ...estadoPeriodoRespuestaSchema.shape,
