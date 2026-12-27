@@ -37,6 +37,8 @@ export const MENSAJES_ARCHIVO = {
     "El formato del archivo aún no es el oficial de SUNAT. Sirve para revisar, no para presentar.",
   generable: "El archivo está listo para generarse.",
   noGenerable: "El archivo no se puede generar todavía.",
+  /** Spec 059 (C13, R-4): con el periodo `enviado` no hay nada pendiente; reemplaza a `noGenerable` y su motivo. */
+  periodoEnviado: "El periodo ya se envió a SUNAT. Reábrelo solo si necesitas generar otra versión.",
   motivos: {
     prevalidacion_fallida: "Hay errores por corregir antes de generar.",
     formato_no_oficial: "El formato del archivo aún no es el oficial de SUNAT.",

@@ -170,6 +170,7 @@ Hay dos casos en que reabrir cambia:
 | «El archivo está listo para generarse.» | Sin errores. «Generar» está habilitado (si tienes el permiso). |
 | «El archivo no se puede generar todavía. Hay errores por corregir antes de generar.» | Hay al menos un error en «Errores». |
 | «El archivo no se puede generar todavía. El periodo ya está generado: reábrelo para generar de nuevo.» | Ya hay una versión vigente. Reabre para generar otra. |
+| «El periodo ya se envió a SUNAT. Reábrelo solo si necesitas generar otra versión.» | El periodo está «Enviado a SUNAT»: no queda nada pendiente. Lee el aviso de «Reabrir» antes de confirmar. |
 | «El archivo no se puede generar todavía. El cliente está archivado y es de solo lectura.» | Un cliente archivado no genera, pero sus versiones se siguen descargando. |
 | «El archivo no se puede generar todavía. El formato del archivo aún no es el oficial de SUNAT.» | Ya no debería salir: el formato oficial está activo. Si lo ves, el sistema está mal configurado: avisa al administrador. |
 

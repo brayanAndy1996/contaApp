@@ -84,6 +84,8 @@ Lo que tú trabajaste (ventas agregadas a mano, montos corregidos, justificacion
 
 Si **corregiste** una venta, la descarga la compara con lo que llegó la primera vez, no con tu corrección. Si SUNAT trae lo mismo de antes, no la cuenta como distinta. Tu corrección no se pisa.
 
+Si SUNAT cambia la venta y tú ya habías puesto esos mismos montos, la diferencia igual vuelve a salir en cada descarga, porque se compara con lo que llegó la primera vez. Es solo un aviso: tus montos no cambian.
+
 1. Haz clic otra vez en «Descargar».
 2. Revisa el conteo («N nuevos, M difieren»).
 3. Baja hasta «Diferencias de la última descarga». Cada fila muestra el «Comprobante», el «Origen guardado» («SIRE» o «Manual») y el «Valor del SIRE» de cada campo que difiere (por ejemplo «Total: 120.00»).
@@ -314,7 +316,7 @@ Lo ve cualquiera que pueda ver las ventas, también con el rol Lectura, en venta
 | Volver a descargar o importar | Compara con lo que llegó la primera vez. No pisa tu corrección. |
 | «Aceptar propuesta en SUNAT» | No aparece mientras haya una venta corregida o en 0.00. |
 | Un archivo ya generado o enviado | No cambia. Para incluir la corrección, reabre el periodo y genera otra versión. |
-| «Auditoría» | Queda «Cambió los montos de una venta», sin cifras. |
+| «Auditoría» | Queda «Cambió los montos de una venta» con «Corrección», «Puesta en 0.00» o «Vuelta al original», sin cifras. |
 
 > **Ojo: falta comprobarlo con SUNAT.** Todavía no se ha probado con un envío real que SUNAT acepte montos corregidos. En el primer envío con correcciones, revisa en el SIRE cómo quedaron esas ventas.
 

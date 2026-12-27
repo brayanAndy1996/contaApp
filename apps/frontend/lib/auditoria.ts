@@ -5,6 +5,7 @@ import {
   opcionesAuditoriaSchema,
   paginaAuditoriaSchema,
   type AccionAuditoria,
+  type AccionVersionVenta,
   type FilaAuditoria,
   type OpcionesAuditoria,
 } from "@contapp/shared";
@@ -13,6 +14,7 @@ import { ETIQUETA_ROL } from "./acceso";
 import { MENSAJES_APRENDIZAJE } from "./aprendizaje";
 import { etiquetaAutor } from "./autor";
 import { MENSAJES_COMPRAS } from "./compras";
+import { MENSAJES_CORREGIR_VENTA } from "./corregir-venta";
 import { fechaCorta } from "./fechas";
 
 // Consulta de auditoría (spec 017, P-2; CA-12, CA-14): lista paginada por fecha, sin filtros. Todo lo que llega se
@@ -238,6 +240,13 @@ const OPERACIONES_COMPRAS: Record<string, string> = {
   confirmar_soles: MENSAJES_COMPRAS.montosSoles.yaEnSoles,
 };
 
+/** `datos.accion` de `venta.corregida` (spec 059b), con los mismos nombres que el «Historial» de la venta. */
+const OPERACIONES_VENTA: Record<AccionVersionVenta, string> = {
+  corregir: MENSAJES_CORREGIR_VENTA.accionesVersion.corregir,
+  cero: MENSAJES_CORREGIR_VENTA.accionesVersion.cero,
+  original: MENSAJES_CORREGIR_VENTA.accionesVersion.original,
+};
+
 /** Motivos de una credencial inválida y tipos de trabajo (a veces el motivo guarda el trabajo que la verificó). */
 const MOTIVOS: Record<string, string> = {
   credencial_invalida: "SUNAT rechazó la credencial",
@@ -412,6 +421,9 @@ export function lineasDetalle(fila: FilaDetalle): string[] {
     } else if (accion.startsWith("asignacion.")) {
       parte("Tipo", traducir(TIPOS_ASIGNACION, datos.tipo, "Otro tipo"));
     }
+  }
+  if (accion === "venta.corregida" && simple(datos.accion)) {
+    parte("Operación", traducir(OPERACIONES_VENTA, datos.accion, "Otra operación"));
   }
   // Spec 025: solo valores simples; nunca el id de la importación ni de la candidata.
   if (accion === "regla.creada" && datos.origen === "importacion") {
