@@ -127,6 +127,8 @@ export const ACCIONES_VERSION = [
   // Spec 072: «Convertir a soles» y «Ya están en soles».
   "convertir_soles",
   "confirmar_soles",
+  // Spec 058b: fecha o tipo de cambio.
+  "corregir",
 ] as const;
 export type AccionVersion = (typeof ACCIONES_VERSION)[number];
 
@@ -142,6 +144,9 @@ export const versionCompraVistaSchema = z.object({
   motivo: z.string().nullable(),
   clasificada: z.boolean(),
   montos: montosCompraSchema,
+  /** Spec 058b (R-11): fecha y TC de esa versión. Un servidor anterior no los envía. */
+  fecha: z.iso.date().optional(),
+  tipoCambio: z.string().nullable().optional(),
 });
 export type VersionCompraVista = z.infer<typeof versionCompraVistaSchema>;
 
@@ -230,6 +235,22 @@ export type CalcularRespuesta = z.infer<typeof calcularRespuestaSchema>;
 /** Spec 072: `POST …/compras/vista-soles`, los montos ya en soles. */
 export const vistaSolesRespuestaSchema = z.object({ montos: montosCompraSchema });
 export type VistaSolesRespuesta = z.infer<typeof vistaSolesRespuestaSchema>;
+
+const estadoCorreccionSchema = z.object({ fecha: z.iso.date(), tipoCambio: z.string().nullable(), montos: montosCompraSchema });
+
+/**
+ * Spec 058b: `POST …/corregir/vista`. Si falta elegir qué hacer con los soles, `eleccion` dice por qué y `despues`, `dolares` y `cuadre`
+ * son `null`. `dolares` también es `null` si los soles no se recalculan.
+ */
+export const vistaCorregirRespuestaSchema = z.object({
+  antes: estadoCorreccionSchema,
+  despues: estadoCorreccionSchema.nullable(),
+  dolares: montosCompraSchema.nullable(),
+  eleccion: z.enum(["sin_tc", "soles_editados"]).nullable(),
+  cuadre: cuadreCompraSchema.nullable(),
+  avisos: z.array(z.enum(["igv_no_cuadra", "revisa_tipo_cambio"])),
+});
+export type VistaCorregirRespuesta = z.infer<typeof vistaCorregirRespuestaSchema>;
 
 const casillerosSchema = montosCompraSchema;
 

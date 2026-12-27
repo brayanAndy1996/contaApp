@@ -36,7 +36,7 @@ export function contextoValor(cabecera: CabeceraTxt, formato: FormatoTxt): Conte
 }
 
 /** TC aceptado por TipoCambio.desde, completado con ceros a 3 decimales como texto (`3` → `3.000`). */
-function tcConTresDecimales(tc: string): string {
+export function tcConTresDecimales(tc: string): string {
   const [entero, decimales = ""] = tc.split(".");
   return `${entero}.${decimales.padEnd(3, "0")}`;
 }
@@ -50,7 +50,7 @@ function fechaTxt(fecha: string): string {
  * Fecha opcional de los datos oficiales: «» sin dato; DD/MM/AAAA si es válida; si no, tal como llegó. Una fecha que
  * no es AAAA-MM-DD de calendario ya es FECHA_INVALIDA en la prevalidación (H-043-4), así que nunca se escribe.
  */
-function fechaOpcional(fecha: string): string {
+export function fechaOpcional(fecha: string): string {
   if (fecha === "") return "";
   return esFechaValida(fecha) ? fechaTxt(fecha) : fecha;
 }

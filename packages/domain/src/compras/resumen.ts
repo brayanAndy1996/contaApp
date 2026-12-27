@@ -1,6 +1,7 @@
 // Resumen de compras por casillero: original frente a vigente (spec 014, D-8, RF-068, RF-069). Todo en
 // Money (PEN). Las filas USD se convierten con convertirAPen de 010; las que no se pueden convertir salen
-// en `filasSinConvertir` y no suman en ningún lado, igual que en resumirCambios de 012.
+// en `filasSinConvertir` y no suman en ningún lado, igual que en resumirCambios de 012; salvo la que se corrigió
+// (058b), que suma solo en lo vigente.
 import { COLUMNAS_COMPRA, convertirAPen } from "../comprobante/index";
 import type { ColumnaCompra, MontosComprobante } from "../comprobante/index";
 import { Money } from "../dinero/index";
@@ -79,7 +80,8 @@ function tieneIgv(m: MontosComprobante): boolean {
 /**
  * Original = versión 1 de las filas del SIRE (también las excluidas); las agregadas no están en el original.
  * Vigente = versión vigente sin excluidas ni descartadas (las agregadas vivas sí). Las descartadas no
- * suman en ningún lado. `tiposCambio` es id de la compra → tipo de cambio (cadena) y solo se consulta
+ * suman en ningún lado. Si el original no convierte pero la vigente sí (se le puso el TC que faltaba, 058b), la fila suma solo en
+ * vigente. `tiposCambio` es id de la compra → tipo de cambio (cadena) y solo se consulta
  * para filas USD.
  */
 export function resumirCompras(filas: readonly CompraResumen[], tiposCambio: ReadonlyMap<string, string>): ResumenCompras {
@@ -91,11 +93,11 @@ export function resumirCompras(filas: readonly CompraResumen[], tiposCambio: Rea
     const tc = tiposCambio.get(f.id);
     const aOriginal = f.origen === "sire" ? enPen(f.original, tc) : undefined;
     const aVigente = f.excluida ? undefined : enPen(f.vigente, tc);
-    if (aOriginal === null || aVigente === null) {
+    if (aVigente === null || (aOriginal === null && aVigente === undefined)) {
       sinConvertir.add(f.id);
       continue;
     }
-    if (aOriginal !== undefined) original.push(aOriginal);
+    if (aOriginal) original.push(aOriginal);
     if (aVigente !== undefined) vigente.push(aVigente);
   }
   const conIgv = vigente.filter(tieneIgv);

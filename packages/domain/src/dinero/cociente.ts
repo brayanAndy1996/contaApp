@@ -4,7 +4,8 @@
 import { D, centimosDeCociente, multiplicarExacto, sinCeroNegativo } from "./decimal";
 import { FactorInvalidoError } from "./errores";
 import { asegurarMismaMoneda } from "./moneda";
-import { type Money, decimalDeMoney } from "./money";
+import { type Money, decimalDeMoney, moneyDesdeDecimal } from "./money";
+import { type TipoCambio, decimalDeMultiplicador } from "./tipo-cambio";
 
 /**
  * `num / den × 100` redondeado a 2 decimales mitad hacia arriba (alejándose de cero), sin pasar
@@ -18,4 +19,14 @@ export function porcentajeDeCociente(num: Money, den: Money): string {
   asegurarMismaMoneda(num.moneda, den.moneda);
   if (!d.gt(0)) throw new FactorInvalidoError();
   return sinCeroNegativo(centimosDeCociente(multiplicarExacto(n, new D(100)), d)).toFixed(2);
+}
+
+/**
+ * Spec 058b (P-8): soles ÷ TC = dólares a 2 decimales, con la misma regla de redondeo. Lanza MonedaDistintaError si `soles` no está en
+ * PEN y MontoFueraDeRangoError si el resultado no cabe en NUMERIC(14,2) (solo posible con un TC menor que 1).
+ */
+export function dolaresDeSoles(soles: Money, tc: TipoCambio): Money {
+  const n = decimalDeMoney(soles);
+  asegurarMismaMoneda(soles.moneda, "PEN");
+  return moneyDesdeDecimal(centimosDeCociente(n, decimalDeMultiplicador(tc)), "USD");
 }

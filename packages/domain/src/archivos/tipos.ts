@@ -21,7 +21,9 @@ export type CodigoAvisoArchivo =
   | "SALTO_CORRELATIVIDAD"
   | "RAZON_SOCIAL_RECORTADA"
   | "SIN_FILAS"
-  | "NOTA_DE_EXCLUIDA";
+  | "NOTA_DE_EXCLUIDA"
+  | "FECHA_CORREGIDA"
+  | "TC_CORREGIDO";
 
 /**
  * Aviso del previo: nunca bloquea y no entra en la huella. `filaId` es `null` en un salto de correlatividad y, en

@@ -5,7 +5,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (R
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 |---|---|---|---|---|---|---|---|
 | B1 | Pruebas de dominio y contratos (rojo) | tester | sonnet | — | ✓ | — | [x] |
-| B2 | Dominio y `shared` ∥ B3 | backend | opus | B1 | ✓ | — | [ ] |
+| B2 | Dominio y `shared` ∥ B3 | backend | opus | B1 | ✓ | — | [x] |
 | B3 | Pruebas de BD, backend y worker (rojo) ∥ B2 | tester | sonnet | B1 | ✓ | — | [ ] |
 | B4 | Migración 0114 y `packages/db` | backend | opus | B2, B3 | ✓ | — | [ ] |
 | B5 | Backend y worker ∥ B6 | backend | opus | B4 | ✓ | — | [ ] |

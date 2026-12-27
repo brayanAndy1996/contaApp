@@ -8,7 +8,8 @@ import {
   TOLERANCIA_CUADRE,
   verificarCuadre,
 } from "../dinero/index";
-import type { TipoCambio } from "../dinero/index";
+import type { Moneda, TipoCambio } from "../dinero/index";
+import { dolaresDeSoles } from "../dinero/cociente";
 import { COLUMNAS_COMPRA } from "./columnas";
 import type { ColumnaCompra } from "./columnas";
 import { copiarColumnas, montosDesdeColumnas } from "./montos-comprobante";
@@ -30,6 +31,20 @@ function cuadraExacto(m: MontosComprobante): boolean {
   }
 }
 
+/** Montos con total = suma de las columnas. */
+function sumados(moneda: Moneda, columnas: Record<ColumnaCompra, Money>): MontosComprobante {
+  const total = Money.suma(
+    COLUMNAS_COMPRA.map((c) => columnas[c]),
+    moneda,
+  );
+  return montosDesdeColumnas(moneda, columnas, total);
+}
+
+/** Las mismas columnas con total = suma. Uso interno de packages/domain (058b): una fila cuyo total no cuadra, antes de convertirla. */
+export function conTotalSumado(m: MontosComprobante): MontosComprobante {
+  return sumados(m.moneda, copiarColumnas(m));
+}
+
 /**
  * Exige un MontosComprobante real (marca privada; R2a-4) en USD que cuadre con
  * TOLERANCIA_CUADRE (D2; decisión del usuario, opción A de R1b-5): si no cuadra lanza
@@ -46,9 +61,15 @@ export function convertirAPen(m: MontosComprobante, tc: TipoCambio): MontosCompr
     // redondearSunat conserva la moneda (USD): se reexpresa en PEN por su string canónico.
     columnas[c] = Money.desde(redondearSunat(origen[c].por(tc)).toString(), "PEN");
   }
-  const total = Money.suma(
-    COLUMNAS_COMPRA.map((c) => columnas[c]),
-    "PEN",
-  );
-  return montosDesdeColumnas("PEN", columnas, total);
+  return sumados("PEN", columnas);
+}
+
+/**
+ * Inversa de `convertirAPen`: cada columna = soles ÷ tc a 2 decimales y total = suma (058b, P-8). No exige que `m` cuadre. Con un TC de
+ * 1.000 o más recupera exactamente los dólares de los que salieron los soles. Uso interno de packages/domain.
+ */
+export function convertirADolares(m: MontosComprobante, tc: TipoCambio): MontosComprobante {
+  const columnas = copiarColumnas(m);
+  for (const c of COLUMNAS_COMPRA) columnas[c] = dolaresDeSoles(columnas[c], tc);
+  return sumados("USD", columnas);
 }

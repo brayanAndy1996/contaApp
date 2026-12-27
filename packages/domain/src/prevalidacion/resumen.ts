@@ -4,6 +4,7 @@
 import { COLUMNAS_COMPRA, convertirAPen } from "../comprobante/index";
 import type { Destino, MontosComprobante } from "../comprobante/index";
 import { MontoFueraDeRangoError, Money, redondearSunat } from "../dinero/index";
+import { tcConTresDecimales } from "../formatos/valores";
 import { PARES_DESTINO } from "../reglas/entrada";
 import type { Entero } from "../texto/entero";
 import { tipoCambioDe } from "./aritmetica";
@@ -14,19 +15,12 @@ import type { FilaReemplazo, FilaReemplazoVenta, ResumenCambios, ResumenCambiosV
 
 // ---------------------------------------------------------------- «difiere»
 /**
- * TC válido completado con ceros a 3 decimales, como texto (`3.3` → `3.300`, `3` → `3.000`). La
- * gramática de TipoCambio no admite ceros a la izquierda en la parte entera, así que dos TC con el
- * mismo valor dan el mismo texto.
+ * TC por valor; si alguno es inválido (o `null`), por texto. La gramática de TipoCambio no admite ceros a la izquierda en la parte
+ * entera, así que dos TC con el mismo valor dan el mismo texto con 3 decimales.
  */
-function tcCanonico(tc: string): string {
-  const [entero, decimales = ""] = tc.split(".");
-  return `${entero}.${decimales.padEnd(3, "0")}`;
-}
-
-/** TC por valor; si alguno es inválido (o `null`), por texto. */
-function mismoTc(a: string | null, b: string | null): boolean {
+export function mismoTc(a: string | null, b: string | null): boolean {
   if (a === null || b === null || tipoCambioDe(a) === null || tipoCambioDe(b) === null) return a === b;
-  return tcCanonico(a) === tcCanonico(b);
+  return tcConTresDecimales(a) === tcConTresDecimales(b);
 }
 
 /** Misma moneda, mismas columnas y mismo total (Money.igual). */
@@ -158,12 +152,15 @@ export function resumirCopias(originales: readonly FilaCopia[], vigentes: readon
 
   const igv: Record<Destino, Money[]> = { DG: [], DGNG: [], DNG: [] };
   const sinConvertir = new Set<string>();
+  const enVigente = new Set<string>();
   const acumular = (f: FilaCopia, resta: boolean): void => {
     const m = montosEnPen(f);
     if (m === null) {
-      sinConvertir.add(f.id);
+      // 058b (R-10): el original sin TC de una fila corregida no suma; la vigente, sí.
+      if (!enVigente.has(f.id)) sinConvertir.add(f.id);
       return;
     }
+    if (!resta) enVigente.add(f.id);
     for (const par of PARES_DESTINO) {
       const x = m.obtener(par.igv);
       igv[par.destino].push(resta ? x.negar() : x);

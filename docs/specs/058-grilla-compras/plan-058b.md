@@ -33,6 +33,12 @@ function corregirCompra(c: CompraCorregible, cambios: { fecha?; tipoCambio?; sol
 - **Solo fecha:** montos y total idénticos, aunque no cuadren; `aplicarEdicion` solo da el cuadre.
 - Un valor igual al vigente no cuenta; sin cambios, `solicitud_invalida`. También un TC en PEN o una fecha fuera de 2000-01-01 a fin del periodo.
 - **Avisos:** `igv_no_cuadra`; `revisa_tipo_cambio` (USD, fecha sin TC, salvo 07, 08, 87 y 88).
+- **Decisiones de B2** (orquestador, 2026-12-27; pruebas en `corregir-decisiones.spec.ts`):
+  1. «Convertir» una fila sin TC cuyo total no cuadra: el total es la suma, como en una fila con TC.
+  2. `soles` que la fila no pide: `solicitud_invalida` (también con solo la fecha, o en soles que nunca tuvieron TC). Excepción: `convertir` donde ya se recalcula solo da lo mismo que no enviarlo.
+  3. `igv_no_cuadra`: solo si el IGV de algún destino cuadraba y deja de cuadrar, sea por la fecha o por el TC.
+  4. Un monto que no cabe en NUMERIC(14,2): `solicitud_invalida`, sin escribir, como en las demás acciones.
+  - Con TC anterior y `totalReferencia` `null`, pide elegir (`soles_editados`). El TC corregido sale con 3 decimales.
 - `resumirCompras` y `resumirCopias`: una fila del SIRE cuyo original no convierte y cuya vigente sí suma solo en lo vigente y no sale en `filasSinConvertir`.
 - `prepararCompras`: avisos `FECHA_CORREGIDA` y `TC_CORREGIDO` por fila del SIRE no excluida que difiera del original, antes que los demás. No bloquean ni entran en la huella.
 
