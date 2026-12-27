@@ -135,6 +135,8 @@ describe("T13b · ronda adversarial 2b", () => {
       "TASA_IGV_10_5", "TASA_IGV_15", "igvCuadraConAlguna", "tasasIgvDe",
       // 059a (T6c, plan): notas-venta/ (notas de crédito y débito que modifican a cada venta).
       "notasDeVentas",
+      // 058b (B1, plan «packages/domain»): compras/corregir es público; `convertirADolares` queda interno.
+      "corregirCompra",
     ].sort();
     expect(Object.keys(Publico).sort()).toEqual(esperados);
 
