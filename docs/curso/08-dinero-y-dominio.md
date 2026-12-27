@@ -224,6 +224,7 @@ pnpm cobertura:dominio                   # lo mismo con cobertura ≥ 90 % por a
 - Un error de céntimo no puede entrar "por costumbre": el tipo, el `toPrimitive` y el lint lo cierran.
 - Las reglas sugieren, el contador decide: el sistema nunca cambia un monto sin confirmación cuando hay duda (rango de R-MIX, R-ISC sin XML).
 - Como el dominio es puro, las rondas adversariales pudieron atacar miles de combinaciones (0.005, notas de crédito, montos en el límite de NUMERIC(14,2)) en segundos.
+- Corregir el tipo de cambio (058b) recalcula los soles como **soles ÷ TC anterior = dólares a 2 decimales; dólares × TC nuevo**, por componente. Con TC de 1.000 a 9.999 (R-6), una cadena de recálculos conserva los dólares: el redondeo no se acumula.
 
 ## Errores comunes
 

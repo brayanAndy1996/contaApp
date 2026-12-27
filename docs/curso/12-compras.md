@@ -8,7 +8,7 @@
 
 - Cómo se guarda una compra **sin perder nunca lo que dijo el SIRE**: identidad, versiones solo-inserción y un puntero a la versión vigente.
 - Cómo encaja el **persistidor de compras** en la descarga común que nació con ventas (013).
-- Qué pasa al **clasificar, editar, aceptar una sugerencia, excluir, agregar y deshacer**, y por qué todo es una versión nueva.
+- Qué pasa al **clasificar, editar, aceptar una sugerencia, excluir, agregar, corregir la fecha o el tipo de cambio y deshacer**, y por qué todo es una versión nueva.
 - Los **estados del periodo** (`abierto`, `revisado`, `generado`) y los códigos 403/409 que devuelven.
 - Dos hallazgos de concurrencia de la ronda adversarial: el **interbloqueo** (H-014-1) y la **foto consistente** del resumen y el Excel (H-014-2).
 - Cómo la pantalla (015) muestra 5.000 filas sin trabarse, edita con teclado y suma montos sin usar `number`.
@@ -125,6 +125,8 @@ Las rutas viven bajo `/clientes/:clienteId/periodos/:periodo/compras`, repartida
 | `POST …/compras` | Agregar una compra a mano (201) | `sire.clasificar` |
 | `POST …/masivas/{clasificar,aceptar,excluir,restaurar}` | Lo mismo en masa, hasta 5.000 filas | `sire.clasificar` |
 | `POST …/deshacer` · `…/rehacer` | Pila de deshacer del usuario en el periodo | `sire.clasificar` |
+| `POST …/:compraId/corregir/vista` `{fecha?, tipoCambio?, soles?}` | Cómo quedaría una corrección de fecha o tipo de cambio (antes, después, dólares, elección y avisos), **sin escribir** (058b) | `sire.clasificar` |
+| `POST …/:compraId/corregir` `{versionBase, fecha?, tipoCambio?, soles?}` | Guarda la corrección como versión nueva; `409 montos_sin_confirmar` o `422 requiere_eleccion_soles` si falta algo (058b) | `sire.clasificar` |
 | `GET …/resumen` · `GET …/exportar.xlsx` | Resumen por casillero y Excel del periodo | `clientes.ver` |
 | `GET …` (listado) | Compras por bloques, con `cursor`, `orden` y `sentido` (058a) | `clientes.ver` |
 | `GET …/totales?<filtros>` | Pie de la grilla: suma todo lo filtrado de la vista marcada, en soles (058a). Controlador propio, registrado antes que `:compraId` | `clientes.ver` |
@@ -198,6 +200,23 @@ El documento y los montos se separan: `moneda` y el tipo de cambio describen el 
 - **Agregadas en dólares de antes del cambio**: `moneda_montos` vacía significa «por confirmar» (R-3). No se convierten solas ni se pisan (RNF-052). La prevalidación las marca `MONTOS_POR_CONFIRMAR`, y el archivo no se genera hasta resolverlas.
 - **Resolverlas**: `POST …/compras/masivas/moneda-montos`, con «Convertir a soles» (`convertir_soles`: multiplica con el TC) o «Ya están en soles» (`confirmar_soles`: no cambia los montos, solo los marca como soles). Son versiones nuevas: `deshacer` las revierte.
 - **Filas del SIRE «por revisar»**: aceptaron una sugerencia con XML real en dólares o cambiaron de total. Salen de la lista al editar sus montos, con «Ya están en soles» o al deshacer el cambio que alteró el total. Ninguna otra acción las saca.
+- **Corregir el tipo de cambio** (058b): escribe `PEN`, porque los soles quedan calculados con el tipo de cambio corregido. Ver «Corregir fecha y tipo de cambio» más abajo.
+
+### Corregir fecha y tipo de cambio (058b)
+
+La fecha de emisión y el tipo de cambio viven en la fila, no en la `compra`, que nunca cambia: la migración de 058b le deja el original. Cada corrección es una versión con `fecha` y `tipoCambio`; un campo vacío significa «el del original». `deshacer` la revierte en un solo paso.
+
+El navegador no calcula nada. `POST …/corregir/vista` devuelve cómo quedaría la corrección (`antes`, `despues`, `dolares`, `eleccion`, `cuadre` y `avisos`) sin escribir, y `POST …/corregir` guarda con `versionBase`. El diálogo pide la vista 400 ms después de la última tecla (`ESPERA_VISTA_CORREGIR_MS` en `apps/frontend/lib/corregir-compra.ts`) y solo habilita «Guardar» cuando la vista corresponde a la versión y a los datos con que se pidió.
+
+Reglas de la 058b:
+
+- **Validación (R-6):** fecha de 2000-01-01 al fin del periodo; tipo de cambio de 1.000 a 9.999, con hasta 3 decimales (Anexo 11), solo en USD. Por debajo de 1.000, el redondeo haría perder céntimos al volver a corregir.
+- **Recalcular (R-7, P-8):** `soles ÷ TC anterior = dólares a 2 decimales; dólares × TC nuevo`, por componente, y el total es la suma. Con TC de 1.000 a 9.999, una cadena de correcciones conserva los dólares: el redondeo no se acumula.
+- **Elegir (P-11):** si los soles se editaron a mano o se confirmaron desde la última conversión (lo deshecho no cuenta), la vista responde `eleccion` = `soles_editados` y el guardado exige `soles`: «Recalcular los soles» (`convertir`) o «Dejar los soles como están» (`mantener`). Con una compra sin TC original (`sin_tc`), las opciones son «Convertir a soles» y «Ya están en soles». Sin elegir, `422 requiere_eleccion_soles` y no se escribe nada.
+- **Marca (R-8):** corregir el TC escribe `PEN`. Cambiar el TC de una fila «por confirmar» o «por revisar» responde `409 montos_sin_confirmar`: primero se confirma la moneda (072). Corregir la fecha no quita la marca. Sin marca, la moneda se decide con el TC original, porque la BD no admite un TC corregido sin marca.
+- **Fecha (R-9):** reevalúa reglas y tasas de IGV (053) con la nueva fecha; no toca el TC ni los montos. Avisa sin bloquear con `igv_no_cuadra` y, en USD salvo notas, con `revisa_tipo_cambio`.
+- **Efectos (R-10):** cuadre, resumen, IGV estimado, Excel y archivo leen lo vigente; «Original» es la versión 1. Sin TC original, la fila suma solo en «Vigente». Los avisos del previo `FECHA_CORREGIDA` y `TC_CORREGIDO` (uno por fila del SIRE no excluida que difiera del original) no bloquean y no entran en la huella. La huella (`h2`) sí lleva fecha, TC y montos: un previo abierto o una generación en cola responde `resumen_cambiado`.
+- **Rastro (R-11):** el «Historial» muestra antes → después; la auditoría guarda la acción sin los valores (017 D-4). La re-descarga compara con el original y no pisa la corrección (014 D-18).
 
 ## 5. Estados del periodo
 
@@ -412,7 +431,7 @@ Al responder, solo se recargan y resaltan las filas afectadas. Con `409 fila_cam
 
 ### Panel Historial
 
-`historial-compra.tsx` es un panel lateral de solo lectura que pide `GET …/:compraId` y muestra el original del SIRE frente al vigente, cada versión (autor, fecha, acción) y los hallazgos (P-6). Es el libro de asientos de esa compra. El autor se ve como un id corto, porque el contrato solo trae el uuid (nota [017] de `ESTADO.md`).
+`historial-compra.tsx` es un panel lateral de solo lectura que pide `GET …/:compraId` y muestra el original del SIRE frente al vigente, cada versión (autor, fecha, acción) y los hallazgos (P-6). Es el libro de asientos de esa compra. El autor se ve como un id corto, porque el contrato solo trae el uuid (nota [017] de `ESTADO.md`). Desde la 058b, una corrección de fecha o de tipo de cambio aparece con su antes → después (R-11).
 
 ## Práctica
 

@@ -25,15 +25,15 @@ Los permisos salen de `packages/shared/src/acceso/roles.ts`. Dueño y Administra
 | Rol | Qué puede hacer en Compras |
 |---|---|
 | Dueño, Administrador | Todo, en todos los clientes (descargar e importar incluidos). |
-| Contador | Todo en sus clientes: descargar, importar, editar, clasificar, aceptar sugerencias, excluir, agregar, deshacer, marcar revisado, **reabrir** y seguir editando un periodo **revisado**. También «Recordar» la clasificación de un proveedor ([módulo 13](13-reglas-aprendidas.md)). |
-| Asistente | Descargar, importar, editar, clasificar, aceptar, excluir, restaurar, agregar, descartar, deshacer y marcar revisado, solo con el periodo **abierto**. No ve el aviso «Recordar». |
+| Contador | Todo en sus clientes: descargar, importar, editar, corregir fecha y tipo de cambio, clasificar, aceptar sugerencias, excluir, agregar, deshacer, marcar revisado, **reabrir** y seguir editando un periodo **revisado**. También «Recordar» la clasificación de un proveedor ([módulo 13](13-reglas-aprendidas.md)). |
+| Asistente | Descargar, importar, editar, corregir fecha y tipo de cambio, clasificar, aceptar, excluir, restaurar, agregar, descartar, deshacer y marcar revisado, solo con el periodo **abierto**. No ve el aviso «Recordar». |
 | Lectura | Ver la grilla, filtrar, abrir el «Historial», ver el resumen y «Exportar a Excel». No ve «Acciones» ni puede editar; arriba aparece «No tienes permiso para modificar las compras.». |
 
 | Permiso | Para qué |
 |---|---|
 | `clientes.ver` | Abrir la pantalla, ver, filtrar, ver los totales al pie, «Historial» y «Exportar a Excel». Sin él: «No tienes permiso para ver las compras de este cliente.». |
 | `sire.descargar` | Botón «Descargar» y enlace «Importar propuesta». |
-| `sire.clasificar` | Editar celdas, «Acciones» (clasificar, aceptar sugerencias, «Editar datos para SUNAT», excluir, restaurar, descartar), acciones sobre la selección, «Agregar compra», «Deshacer», «Rehacer» y «Marcar como revisado». |
+| `sire.clasificar` | Editar celdas, «Acciones» (clasificar, aceptar sugerencias, «Corregir fecha y tipo de cambio», «Editar datos para SUNAT», excluir, restaurar, descartar), acciones sobre la selección, «Agregar compra», «Deshacer», «Rehacer» y «Marcar como revisado». |
 | `sire.aprobar_generar` | «Reabrir», modificar un periodo revisado y generar el archivo. |
 | `reglas.gestionar` | El aviso «¿Recordar para este proveedor en este cliente?» al clasificar ([módulo 13](13-reglas-aprendidas.md)). |
 
@@ -51,7 +51,7 @@ Los permisos salen de `packages/shared/src/acceso/roles.ts`. Dueño y Administra
 2. Haz clic en «Descargar». Verás «En cola · posición N» y luego «Descargando la propuesta…». El enlace «Ver en el panel de trabajos» lleva a `/trabajos`.
 3. Espera. La grilla se carga sola al terminar.
 
-**Resultado esperado:** «5 nuevas, 0 distintas», «Última descarga: <fecha>» y la grilla con las compras. Si falla: «La descarga falló: <motivo>» y «Reintentar». Volver a descargar **complementa**, como en ventas: agrega solo las compras nuevas, no toca las que ya trabajaste y lista las que llegaron con otros valores en «Diferencias de la última descarga» (comprobante, «Origen guardado» y «Valor del SIRE»). Ver el [módulo 07](07-ventas.md#volver-a-descargar-descarga-complementaria).
+**Resultado esperado:** «5 nuevas, 0 distintas», «Última descarga: <fecha>» y la grilla con las compras. Si falla: «La descarga falló: <motivo>» y «Reintentar». Volver a descargar **complementa**, como en ventas: agrega solo las compras nuevas, no toca las que ya trabajaste y lista las que llegaron con otros valores en «Diferencias de la última descarga» (comprobante, «Origen guardado» y «Valor del SIRE»). Si ya corregiste la fecha o el tipo de cambio de una compra, la descarga tampoco la pisa: sigue con tu corrección y no la cuenta como distinta. Ver el [módulo 07](07-ventas.md#volver-a-descargar-descarga-complementaria).
 
 ### Importar la propuesta desde un archivo
 
@@ -203,6 +203,49 @@ Al «Agregar compra» a mano ves la misma sección «Datos para SUNAT» con los 
 
 <!-- VERIFICAR: el nombre exacto del evento que deja «Editar datos para SUNAT» en el «Historial» de la fila. -->
 
+### Corregir la fecha y el tipo de cambio
+
+Puedes corregir la **fecha de emisión** de una compra y, si es en dólares, su **tipo de cambio**. La propuesta del SIRE no se pierde: queda como estaba y cada corrección se ve en el «Historial». Esto es solo para compras: las ventas en dólares todavía no se corrigen ([módulo 07](07-ventas.md)).
+
+<!-- VERIFICAR: en pantalla, confirmar el texto de «Primero confirma si los montos están en dólares o en soles.» y el aviso del previo para el tipo de cambio (el de la fecha sí está en el plan 058b). -->
+
+1. En la fila, haz clic en «Acciones» → **«Corregir fecha y tipo de cambio»**. En una compra en soles, la opción dice **«Corregir fecha»**.
+2. Se abre el diálogo con el comprobante en el título. Cambia la **«Fecha de emisión»** y, en una compra en dólares, el **«Tipo de cambio»**. Debajo de cada campo ves cómo está hoy, por ejemplo «Ahora: 27/12/2026. Hasta el fin del periodo.» o «Ahora: 3.700. De 1.000 a 9.999.».
+3. Antes de guardar, el diálogo muestra la tabla **«Antes y después»**, casillero por casillero. Mientras la calcula dice «Calculando cómo quedará…». «Guardar» se activa solo cuando la tabla está al día. Si los soles se recalculan, aparece también la columna **«Dólares»**.
+4. Pulsa **«Guardar»**: verás «Compra corregida.». «Cancelar» (o Esc) cierra sin guardar.
+
+**Qué acepta.**
+
+- **Fecha:** desde el 1 de enero de 2000 hasta el último día del periodo. Una fecha posterior al periodo se rechaza y no se guarda nada.
+- **Tipo de cambio:** de 1.000 a 9.999, con hasta 3 decimales. `3.750` sí; `0.375`, `10.000` o `3.7501` no. Con un tipo de cambio menor de 1.000, el redondeo haría perder céntimos al volver a corregirlo.
+- En una compra en soles solo se corrige la fecha.
+
+**Qué recalcula y qué no.**
+
+- **La fecha** no cambia el tipo de cambio ni los montos. Sí vuelve a revisar el IGV con las tasas de la nueva fecha: si ya no cuadra, aparece «El IGV ya no cuadra con las tasas de esa fecha.». Es solo un aviso: no impide guardar.
+- En una compra en dólares, si cambias solo la fecha, aparece «Cambiaste la fecha: revisa el tipo de cambio.». No aparece en las notas de crédito y débito. SUNAT usa el tipo de cambio de la emisión del comprobante (en las notas, el del documento que modifican), así que revisa también el tipo de cambio.
+- **El tipo de cambio** recalcula los soles, casillero por casillero: los soles divididos entre el tipo de cambio anterior dan los dólares, con 2 decimales, y esos dólares multiplicados por el tipo de cambio nuevo dan los soles. Ejemplo: la propuesta trae 370.00 de base y 66.60 de IGV con tipo de cambio 3.700 (son 100.00 y 18.00 dólares). Al corregirlo a 3.750, quedan 375.00 y 67.50, y el resumen del periodo sube 5.90 (de 436.60 a 442.50).
+- Una compra **«Por confirmar»** o **«Por revisar»** no admite corregir el tipo de cambio: primero se confirma si sus montos están en dólares o en soles. Su fecha sí se corrige, y sigue en su lista.
+- El cuadre, el resumen, el IGV estimado, el Excel y el archivo usan la fecha y el tipo de cambio corregidos.
+
+**Cuándo te pide elegir.** Si cambias el tipo de cambio de una compra en dólares cuyos soles cambiaste a mano o confirmaste (con «Ya están en soles» o «Dejar los soles como están») desde la última vez que se calcularon, ContApp no decide por ti: pregunta «Los soles de esta compra ya se corrigieron o confirmaron a mano. ¿Qué hacemos con ellos?». Si después deshaces esos cambios, ya no cuentan. Hasta que elijas, no se guarda nada.
+
+- **«Recalcular los soles»**: los soles que ves se pasan a dólares con el tipo de cambio anterior y de vuelta a soles con el nuevo.
+- **«Dejar los soles como están»**: los soles no cambian; solo queda el tipo de cambio nuevo.
+- Ejemplo: la propuesta trae 370.00 + 66.60 con tipo de cambio 3.700, y tú cambiaste los soles a mano a 375.00 + 67.50. Al corregir el tipo de cambio a 3.750, «Recalcular los soles» da 380.06 + 68.40 (375.00 ÷ 3.700 = 101.35 dólares; 101.35 × 3.750 = 380.06), y «Dejar los soles como están» deja 375.00 + 67.50. Usa «Dejar» si tus soles a mano son los correctos.
+- Después de «Dejar los soles como están» o «Ya están en soles», el siguiente cambio de tipo de cambio vuelve a preguntar. Después de «Recalcular los soles», no.
+
+**Compra sin tipo de cambio.** Si la compra en dólares no tenía tipo de cambio, el diálogo pregunta «Esta compra no tenía tipo de cambio. ¿Qué son los montos que tiene hoy?». «Antes» muestra los montos en dólares. Elige **«Convertir a soles»** (los montos son dólares y se pasan a soles con el tipo de cambio que escribiste) o **«Ya están en soles»** (no cambian). Ejemplo: 100.00 + 18.00 en dólares con tipo de cambio 3.750: «Convertir a soles» da 375.00 + 67.50; «Ya están en soles» deja 100.00 + 18.00.
+
+**Historial y deshacer.**
+
+- En el **«Historial»** de la fila, cada corrección muestra la fecha y el tipo de cambio como **antes → después**. La auditoría registra que corregiste, pero sin los valores ([módulo 11](11-auditoria-y-notificaciones.md)).
+- **«Deshacer»** (o Ctrl+Z con el foco en la grilla) vuelve a la fecha y al tipo de cambio anteriores en un solo paso. Si la compra no tenía tipo de cambio, vuelve a no tenerlo y se ve en dólares.
+- Si vuelves al tipo de cambio original, los soles vuelven a los de la propuesta del SIRE, salvo que hayas cambiado algún monto a mano entre medio.
+- Volver a descargar la propuesta no pisa la corrección (ver «Descargar la propuesta», arriba).
+
+**Qué se envía a SUNAT.** Se envía lo corregido, tal como lo ves en el previo del archivo. El previo ([módulo 10](10-generar-archivo.md)) avisa, sin bloquear, de cada compra del SIRE con fecha o tipo de cambio distintos de la propuesta. Eso todavía no está confirmado con un envío real: el primer envío que lleve correcciones hay que revisarlo en el SIRE.
+
 ### Descartar una compra agregada
 
 1. En una fila «Agregada», «Acciones» → «Descartar».
@@ -227,7 +270,7 @@ Detalles que conviene saber:
 ### Ver el historial de una fila
 
 1. En la fila, haz clic en «Historial».
-2. El panel «Historial de la compra» muestra el «Valor original del SIRE» frente al «Valor vigente» por casillero (con «(cambió)»), las «Versiones» («Versión N · usuario · fecha» y la acción: «Original del SIRE», «Editada», «Clasificada», «Sugerencia aceptada», «Excluida», «Restaurada», «Deshecha», «Según historial»…) y los «Hallazgos». La versión que crea una regla aprendida no tiene usuario: dice «Según historial» en lugar del nombre. Una versión «Excluida» muestra su motivo; si no lo tiene (exclusiones hechas antes de que fuera obligatorio), dice «Sin motivo registrado».
+2. El panel «Historial de la compra» muestra el «Valor original del SIRE» frente al «Valor vigente» por casillero (con «(cambió)»), las «Versiones» («Versión N · usuario · fecha» y la acción: «Original del SIRE», «Editada», «Clasificada», «Sugerencia aceptada», «Excluida», «Restaurada», «Deshecha», «Según historial»…) y los «Hallazgos». La versión que crea una regla aprendida no tiene usuario: dice «Según historial» en lugar del nombre. Una versión «Excluida» muestra su motivo; si no lo tiene (exclusiones hechas antes de que fuera obligatorio), dice «Sin motivo registrado». Una corrección de fecha o de tipo de cambio aparece con su antes → después (ver «Corregir la fecha y el tipo de cambio»).
 3. Ciérralo con «Cerrar».
 
 ### Revisar el resumen y las diferencias con la propuesta
@@ -237,7 +280,7 @@ El panel «Resumen del periodo» es del **periodo entero** («no cambia con los 
 1. Por casillero: «Original del SIRE», «Vigente» y «Diferencia», con signo y texto: «+770.00 (aumenta)», «-177.00 (disminuye)», «0.00 (sin cambio)».
 2. «Con IGV y sin IGV»: los mismos casilleros repartidos entre «N compras con IGV» y «N compras sin IGV».
 
-Todo va en soles. Los montos que trae el SIRE ya están en soles y se suman tal cual, también los de una compra en dólares: no se vuelven a convertir. Solo las compras agregadas en dólares que siguen «Por confirmar» se convierten con su tipo de cambio, como antes, hasta que las confirmes (ver abajo). Una compra en dólares sin tipo de cambio no suma y verás «1 compra en USD no se incluye en el resumen: falta su tipo de cambio.». Las excluidas y las descartadas no suman en «Vigente». Ese aviso puede dar otro número que el pie de la grilla, porque el resumen también cuenta las excluidas.
+Todo va en soles. Los montos que trae el SIRE ya están en soles y se suman tal cual, también los de una compra en dólares: no se vuelven a convertir. Solo las compras agregadas en dólares que siguen «Por confirmar» se convierten con su tipo de cambio, como antes, hasta que las confirmes (ver abajo). Una compra en dólares sin tipo de cambio no suma y verás «1 compra en USD no se incluye en el resumen: falta su tipo de cambio.». Las excluidas y las descartadas no suman en «Vigente». Ese aviso puede dar otro número que el pie de la grilla, porque el resumen también cuenta las excluidas. Si una compra no tenía tipo de cambio en la propuesta, no suma en «Original del SIRE», solo en «Vigente», cuando le pongas el tipo de cambio. Corregir la fecha o el tipo de cambio no cambia el «Original del SIRE».
 
 ### Totales al pie de la grilla
 
@@ -306,12 +349,12 @@ Qué columnas quedan fijas al desplazarte depende del ancho de la pantalla. Entr
 | Tipo | Código del comprobante (`01` factura…). |
 | Comprobante | Serie-número y sus marcas, en este orden: «Excluida», «Por confirmar» o «Por revisar» (en dólares), «⚠ Con alerta: R-…», el chip de gasto, «Actualizada» y «Agregada». Con más de dos marcas se ven dos y el resto va en «+N»; pasa el cursor sobre «+N» para leerlas. |
 | Proveedor | Razón social (o «(sin razón social)»), tipo y número de documento y las marcas «Proveedor nuevo» o «Según historial» (la clasificó una regla aprendida, [módulo 13](13-reglas-aprendidas.md)). |
-| Fecha | Fecha de emisión. |
+| Fecha | Fecha de emisión. Se corrige desde «Acciones», no en la celda. |
 | Vencimiento | Fecha de vencimiento o de pago, la que trae SUNAT o la que escribiste en «Editar datos para SUNAT»; «—» si no hay. |
 | Moneda | Moneda; en USD, «TC 3.300» con «en soles» (o «en dólares», si la compra está por confirmar). |
-| Tipo de cambio | El tipo de cambio de una compra en USD; «—» en soles o si falta. Oculta al empezar. |
+| Tipo de cambio | El tipo de cambio de una compra en USD; «—» en soles o si falta. Se corrige desde «Acciones». Oculta al empezar. |
 | Glosa | Texto del primer ítem del XML (solo lectura), con «y N más» si el comprobante tiene varios ítems. «—» sin XML real. Oculta al empezar. |
-| Origen | «A mano» (compra agregada), «SUNAT» (propuesta del SIRE) o «SUNAT · corregida» (sus montos cambiaron respecto de la versión 1). Oculta al empezar. Corregir la fecha o el tipo de cambio todavía no está disponible. |
+| Origen | «A mano» (compra agregada), «SUNAT» (propuesta del SIRE) o «SUNAT · corregida» (sus montos, su fecha o su tipo de cambio cambiaron respecto de la propuesta del SIRE). Oculta al empezar. |
 | Destino | «DG», «DGNG», «DNG», «Mixta» (base en más de un casillero) o «Sin base», y «Clasificada» / «Por clasificar». Es informativo: lo calcula la pantalla según qué bases tienen monto. |
 | Estado | «OK», «Con observación» (hallazgos, o montos por confirmar o revisar) o «Excluida». En las excluidas, debajo, el motivo o «Sin motivo registrado». |
 | Con alerta | Cada regla con su explicación. |
@@ -358,7 +401,7 @@ Los encabezados de la grilla separan las filas en «Con IGV (N)», «Sin IGV (N)
 | «El motivo tiene un carácter que no se puede guardar (un emoji incompleto, un salto de línea o una tabulación). Bórralo y vuelve a escribirlo.» | Pegaste un texto con un salto de línea, una tabulación o un emoji partido. | Bórralo y escribe el motivo otra vez. |
 | «No se pudieron calcular los totales» | No llegó el cálculo del pie. | «Reintentar», en el pie. |
 
-Otros límites: una importación admite hasta 20.000 filas; el total, la fecha, el proveedor y la moneda no se editan en la grilla (los «Datos para SUNAT» sí, con «Editar datos para SUNAT»). Las acciones se aplican con la versión de la fila que tienes en pantalla; si cambió, el sistema te avisa en vez de pisar el cambio ajeno.
+Otros límites: una importación admite hasta 20.000 filas; el total, el proveedor y la moneda no se editan en la grilla; la fecha y el tipo de cambio se corrigen con «Corregir fecha y tipo de cambio», y los «Datos para SUNAT», con «Editar datos para SUNAT». Las acciones se aplican con la versión de la fila que tienes en pantalla; si cambió, el sistema te avisa en vez de pisar el cambio ajeno.
 
 ## Pruébalo con los datos de prueba
 
@@ -412,7 +455,8 @@ Usa el cliente `20700000002`, su credencial SIRE guardada y el periodo `202610`.
 | No veo «Tipo de cambio», «Glosa» ni «Origen». | Vienen ocultas al empezar. | «Columnas» → marca la que quieras. |
 | Una compra que acabo de editar sigue en «Con IGV» y el pie ya no la suma. | Dejó de tener IGV. La fila no cambia de sitio hasta que recargas la pantalla. | Recarga la pantalla (F5): pasa a «Sin IGV». |
 | La glosa dice «—». | Sin XML, o con el XML simulado de prueba, no hay glosa. | Consulta el XML en la lupa ([módulo 09](09-lupa-y-xml.md)). |
-| El pie dice «N sin tipo de cambio». | Hay compras en dólares sin tipo de cambio: no suman en el pie ni en las cifras del resumen. | Hoy no se corrige desde la grilla: la corrección de fecha y tipo de cambio todavía no está disponible. |
+| El pie dice «N sin tipo de cambio». | Hay compras en dólares sin tipo de cambio: no suman en el pie ni en las cifras del resumen. | «Acciones» → «Corregir fecha y tipo de cambio»: escribe el tipo de cambio y elige «Convertir a soles» o «Ya están en soles». |
+| «Primero confirma si los montos están en dólares o en soles.» al corregir el tipo de cambio | La compra está «Por confirmar» o «Por revisar»: primero se confirma su moneda. | Confirma primero su moneda con «Convertir a soles» o «Ya están en soles», y después corrige el tipo de cambio. La fecha sí puedes corregirla antes. |
 | El aviso del resumen da otro número que el pie. | El resumen cuenta también las excluidas; el pie, solo la vista marcada. | Es lo esperado: cambia de vista para ver cada parte. |
 | El pie dice «No se pudieron calcular los totales». | Falló el cálculo del pie. | «Reintentar»; si sigue, recarga la pantalla. |
 
@@ -425,6 +469,7 @@ Usa el cliente `20700000002`, su credencial SIRE guardada y el periodo `202610`.
 5. ¿Qué diferencia hay entre excluir y descartar?
 6. El previo del archivo dice «Falta el documento que modifica la nota» en una NC de compras. ¿Dónde lo completas y qué datos pide?
 7. ¿Puedes cambiar el CAR de una compra?
+8. Una compra en dólares tiene tipo de cambio 3.700 y ya corregiste sus soles a mano. Ahora cambias el tipo de cambio a 3.750. ¿Qué te pregunta ContApp y qué eliges para que tus soles se respeten?
 
 <details>
 <summary>Soluciones</summary>
@@ -436,6 +481,7 @@ Usa el cliente `20700000002`, su credencial SIRE guardada y el periodo `202610`.
 5. Excluir saca una compra (del SIRE o no) del archivo y de los totales, con motivo obligatorio, y se puede restaurar. Descartar solo vale para compras agregadas a mano: la quita del todo y no cuenta como excluida.
 6. «Acciones» → «Editar datos para SUNAT» en esa fila. En «Documento que modifica» completa fecha, tipo, serie y número del documento modificado (y el código de aduana si es una DAM o DSI) y «Guardar».
 7. No: el CAR lo asigna SUNAT al descargar la propuesta y la pantalla solo lo muestra («Sin CAR» si no lo tiene).
+8. Te pregunta qué hacer con los soles que corregiste a mano. Elige «Dejar los soles como están»: el tipo de cambio cambia y los soles no. «Recalcular los soles» los pasaría otra vez por el tipo de cambio.
 
 </details>
 
@@ -443,5 +489,5 @@ Usa el cliente `20700000002`, su credencial SIRE guardada y el periodo `202610`.
 
 - Curso técnico: [12 · Compras](../curso/12-compras.md) · [08 · Dinero y dominio](../curso/08-dinero-y-dominio.md) (motor de reglas)
 - Specs: [`docs/specs/014-compras-backend/spec.md`](../specs/014-compras-backend/spec.md) · [`docs/specs/015-compras-frontend/spec.md`](../specs/015-compras-frontend/spec.md) · [`docs/specs/011-motor-reglas/spec.md`](../specs/011-motor-reglas/spec.md) · [`docs/specs/044-importar-archivo-sire/spec.md`](../specs/044-importar-archivo-sire/spec.md) (importar el archivo real del SIRE) · [`docs/specs/038-diseno-visual/spec.md`](../specs/038-diseno-visual/spec.md) (diseño en escritorio y celular)
-- Requisitos: RF-060 a RF-071 (la parte «o importarla» de RF-060, spec 044), RF-080 a RF-083, RF-085 · HU-14 a HU-19, HU-23, HU-24.
+- Requisitos: RF-060 a RF-071 (la parte «o importarla» de RF-060, spec 044), RF-080 a RF-083, RF-085, RF-176 y RF-177 (spec 058) · HU-14 a HU-19, HU-23, HU-24.
 - Siguiente paso: [09 · La lupa y el XML](09-lupa-y-xml.md) y luego [10 · Generar el archivo SIRE](10-generar-archivo.md).

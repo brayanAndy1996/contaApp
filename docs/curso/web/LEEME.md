@@ -17,6 +17,8 @@ Página estática generada desde los `.md` de `docs/curso/`. Se abre con doble c
 pnpm curso:web
 ```
 
+La guía de uso (`docs/guia/`) se reconstruye con `pnpm guia:web`, que escribe `docs/guia/web/`.
+
 ## Agregar un simulador
 
 1. Escribe una función `window.SIMULADORES.nombre = function (lugar) { … }` en `simuladores.js`.
