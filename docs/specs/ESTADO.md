@@ -65,8 +65,8 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 053-tasas-igv | A | hecha | — | Mergeada en `main` (b38589b, PR #34). Sin migraciones. Al desplegar: backend y worker juntos y «Volver a evaluar». Pendiente del contador: inicio del 10 % (D-8). Detalle: `053-*/cierre.md` |
 | 054-xml-cpe | A | borrador | T0 | XML real por la API `consultacpe`, no documentada. Bloqueada por T0: prueba del usuario en Postman. Detalle: `054-*/spec.md` |
 | 072-montos-usd-soles | A | en curso | — | Corte 1 en `main` (58fcb93, PR #35): compras en soles. Corte 2 (ventas) espera P-1. Migración 0113 (siguiente libre: 0115). Detalle: `072-*/cierre.md` |
-| 058-grilla-compras | A | verificada | B13 | 058a en `main` (3bdb267, PR #36). 058b verificada, PR pendiente: corregir fecha y TC, migración 0114; el CI, con el PR. Detalle: `058-*/cierre.md` |
-| 059-ventas-corregir-excluir-exportar | A | en curso | — | 059a en `main` (69104d75, PR #39). 059b lista para planificar, con migración 0115. Detalle: `059-*/cierre.md` |
+| 058-grilla-compras | A | hecha | — | En `main`: 058a (3bdb267, PR #36) y 058b (725b4129, PR #40): corregir fecha y TC, migración 0114. Revisar el primer envío real con una compra corregida. Detalle: `058-*/cierre.md` |
+| 059-ventas-corregir-excluir-exportar | A | en curso | C2 | 059a en `main` (69104d75, PR #39). 059b en construcción, con migración 0115. Detalle: `059-*/{plan,tasks}-059b.md` |
 | 055 a 057 y 060 a 071 | — | pendiente | — | Requerimientos del contador, con orden y ficha por spec: [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md) |
 
 ## Hallazgos adversariales abiertos

@@ -16,7 +16,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (R
 | B10 | E2E, criterios y capturas | tester | sonnet | B9 | — | — | [x] |
 | B11 | Guía, curso y requerimientos ∥ B10 | devops | haiku | B9 | — | — | [x] |
 | B12 | Revisión final contra la spec | arquitecto | opus | B10, B11 | — | — | [x] |
-| B13 | Cierre | devops | haiku | B12 | — | — | [ ] |
+| B13 | Cierre | devops | haiku | B12 | — | — | [x] |
 
 El CI se mira con B5 y B7 hechas: antes no compila todo. Escalamientos: —
 
