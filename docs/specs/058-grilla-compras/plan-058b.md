@@ -74,6 +74,6 @@ Migrar con la versión anterior en marcha es seguro: lo que escriba queda vacío
 ## Riesgos
 - **P-11 abierta:** se construye (a), que nunca recalcula sin elección; (b) y (c) solo quitan esa condición.
 - **TC anterior menor que 1.000** (alta mal tecleada): los dólares pueden variar céntimos; se ven en la tabla.
-- **Volver a mano al TC original** puede diferir en un céntimo del SIRE; «Deshacer» devuelve lo exacto.
+- **Volver a mano al TC original** devuelve los soles del SIRE (en una agregada, los de su alta o conversión) si desde entonces los montos solo cambiaron por `corregir`; excluir, restaurar y deshacer no lo impiden. Si se editaron, reclasificaron (también «Según historial») o se aceptó una sugerencia que los movió, se calculan y pueden diferir en céntimos, sin que se tomen por editados a mano; «Deshacer» devuelve lo exacto. Encadenar correcciones no acumula diferencia: con TC de 1.000 o más se recuperan siempre los mismos dólares.
 - **SIRE sin TC:** hoy no entra (P-10). Grilla y Excel la rotulan «en soles»: queda para P-10.
 - **SUNAT:** confirmar en el primer envío real que acepta lo corregido (P-2).

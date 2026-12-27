@@ -31,6 +31,11 @@ export interface CompraCorregible extends MontosGuardados {
   readonly estadoMontos: "en_soles" | "por_confirmar" | "por_revisar";
   /** Total de la primera versión en soles con el mismo TC: si el vigente es otro, los soles se corrigieron a mano. `null` si no la hay. */
   readonly totalReferencia: string | null;
+  /**
+   * Los soles de partida y su TC (los del SIRE; en una agregada, los de su alta o conversión), solo si desde entonces los montos cambiaron
+   * únicamente al corregir. Al volver a ese TC salen tal cual: calculados, podrían diferir en céntimos si no salían de dólares exactos.
+   */
+  readonly partida?: { readonly tipoCambio: string; readonly montos: Readonly<Record<ColumnaCompra | "total", string>> } | null | undefined;
 }
 
 export interface CambiosCorreccion {
@@ -96,7 +101,12 @@ function recalcular(
   }
   const dolares =
     actuales.moneda === "USD" ? conTotalSumado(actuales) : convertirADolares(actuales, TipoCambio.desde(c.tipoCambio as string));
-  return { ok: true, montos: convertirAPen(dolares, TipoCambio.desde(nuevo)), dolares };
+  const { partida } = c;
+  const montos =
+    motivo === null && partida && mismoTc(nuevo, partida.tipoCambio)
+      ? MontosComprobante.desde("PEN", partida.montos)
+      : convertirAPen(dolares, TipoCambio.desde(nuevo));
+  return { ok: true, montos, dolares };
 }
 
 function corregir(c: CompraCorregible, cambios: CambiosCorreccion): ResultadoCorreccion {
@@ -140,7 +150,7 @@ function corregir(c: CompraCorregible, cambios: CambiosCorreccion): ResultadoCor
 
 /**
  * Corrige la fecha, el TC o los dos. Con un TC nuevo, soles ÷ TC anterior = dólares a 2 decimales y × TC nuevo, por columna, con el
- * total = suma (P-8), y la marca queda en `PEN`; con solo la fecha, montos y total salen idénticos aunque no cuadren. No escribe ni
+ * total = suma (P-8), salvo al volver al TC de `partida`, que devuelve sus montos; la marca queda en `PEN`. Con solo la fecha, montos y total salen idénticos aunque no cuadren. No escribe ni
  * lanza por los datos: si un monto recalculado no cabe en NUMERIC(14,2), `solicitud_invalida`, como en las demás acciones de compras.
  */
 export function corregirCompra(c: CompraCorregible, cambios: CambiosCorreccion): ResultadoCorreccion {

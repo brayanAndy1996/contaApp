@@ -38,7 +38,7 @@ import {
 } from "@contapp/domain";
 import { MOTIVO_EXCLUSION_MAX, type DatoSugerencia, type DatosOficialesCompraEdicion, type DestinoCompra } from "@contapp/shared";
 import { aEvaluable, fechasDe } from "./evaluable.js";
-import { totalDeReferencia } from "./referencia.js";
+import { partidaDeSoles, totalDeReferencia } from "./referencia.js";
 
 /** La fila en el dominio, con `Money` en la moneda en que ESTÁN sus montos (072, R-1), que no es siempre la del comprobante. */
 export const montosDeDominio = (c: MontosGuardados & Pick<CompraLeida, "montos">): MontosComprobante =>
@@ -146,7 +146,7 @@ export const calcularCorreccion = (
   d: Pick<DetalleCompraLeido, "compra" | "estadoMontos" | "versiones">,
   cambios: CambiosCorreccion,
 ): ResultadoCorreccion =>
-  corregirCompra({ ...d.compra, estadoMontos: d.estadoMontos, totalReferencia: totalDeReferencia(d) }, cambios);
+  corregirCompra({ ...d.compra, estadoMontos: d.estadoMontos, totalReferencia: totalDeReferencia(d), partida: partidaDeSoles(d) }, cambios);
 
 /**
  * Corregir la fecha o el tipo de cambio (058b). `leerFila` se llama desde la transformación, con la fila ya bloqueada: el estado de los montos

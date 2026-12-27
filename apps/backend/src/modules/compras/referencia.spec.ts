@@ -2,7 +2,7 @@
 import type { DetalleCompraLeido, VersionHistorialCompra } from "@contapp/db";
 import { corregirCompra, type EleccionSoles, type ResultadoCorreccion } from "@contapp/domain";
 import { describe, expect, it } from "vitest";
-import { totalDeReferencia } from "./referencia.js";
+import { partidaDeSoles, totalDeReferencia } from "./referencia.js";
 import { montosACadenas } from "./transformar.js";
 
 type Marca = "PEN" | null;
@@ -87,6 +87,39 @@ describe("totalDeReferencia", () => {
     ],
   ])("%s", (_n, origen, vs, esperado) => {
     expect(totalDeReferencia(fila(origen, vs))).toBe(esperado);
+  });
+});
+
+describe("partidaDeSoles: solo si desde ella los montos cambiaron únicamente por `corregir`", () => {
+  const V1 = v("original", "100.00", "3.700", null);
+  const A3750 = v("corregir", "101.36", "3.750", "PEN");
+  const con = (accion: string, x: V): V => ({ ...x, accion, marca: "PEN" });
+  it.each<[string, "sire" | "agregada", V[], [string, string] | null]>([
+    ["SIRE recién llegada", "sire", [V1], ["3.700", "100.00"]],
+    ["dos correcciones", "sire", [V1, A3750, v("corregir", "102.71", "3.800", "PEN")], ["3.700", "100.00"]],
+    ["excluir y restaurar no cambian montos", "sire", [V1, A3750, con("excluir", A3750), con("restaurar", A3750)], ["3.700", "100.00"]],
+    ["editar solo datos para SUNAT", "sire", [V1, con("editar", V1), A3750], ["3.700", "100.00"]],
+    ["editar montos", "sire", [V1, A3750, v("editar", "120.00", "3.750", "PEN")], null],
+    ["editar y dejarlos como estaban", "sire", [V1, v("editar", "120.00", "3.700", "PEN"), con("editar", V1)], null],
+    ["editar y después corregir", "sire", [V1, v("editar", "120.00", "3.700", "PEN"), v("corregir", "121.65", "3.750", "PEN")], null],
+    ["deshacer una edición devuelve la fila sin editar", "sire", [V1, A3750, v("editar", "120.00", "3.750", "PEN"), con("deshacer", A3750)], ["3.700", "100.00"]],
+    ["rehacerla, la editada", "sire", [V1, v("editar", "120.00", "3.700", "PEN"), { ...V1, accion: "deshacer" }, v("rehacer", "120.00", "3.700", "PEN")], null],
+    ["deshacer una corrección", "sire", [V1, A3750, { ...V1, accion: "deshacer" }], ["3.700", "100.00"]],
+    ["agregada en soles", "agregada", [v("agregada", "100.00", "3.700", "PEN"), A3750], ["3.700", "100.00"]],
+    ["agregada antigua: su conversión", "agregada", [v("agregada", "27.03", "3.700", null), v("convertir_soles", "100.01", "3.700", "PEN"), A3750], ["3.700", "100.01"]],
+    ["agregada en dólares", "agregada", [v("agregada", "27.03", "3.700", null)], null],
+    ["SIRE sin TC", "sire", [v("original", "100.00", null, null)], null],
+    ["SIRE sin TC cuyos soles se dieron por buenos", "sire", [v("original", "100.00", null, null), v("corregir", "100.00", "3.750", "PEN"), v("corregir", "101.35", "3.800", "PEN")], ["3.750", "100.00"]],
+  ])("%s", (_n, origen, vs, esperado) => {
+    const p = partidaDeSoles(fila(origen, vs));
+    expect(p === null ? null : [p.tipoCambio, p.montos.total]).toEqual(esperado);
+  });
+
+  it("mover un monto de casillero sin cambiar el total también cuenta", () => {
+    const f = fila("sire", [V1, A3750, con("clasificar", A3750)]);
+    const movida = { ...CERO, biDng: "101.36", total: "101.36" };
+    f.versiones[2]!.montos = movida;
+    expect(partidaDeSoles({ ...f, compra: { ...f.compra, montos: movida } })).toBeNull();
   });
 });
 

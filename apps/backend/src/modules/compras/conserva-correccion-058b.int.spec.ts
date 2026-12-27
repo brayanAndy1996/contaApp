@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- cuerpos JSON y filas de BD dinámicos en pruebas */
 // Spec 058b · B5. Toda acción que crea una versión sobre una fila corregida conserva la fecha y el tipo de cambio corregidos: si una los
 // olvida, la corrección se pierde sin aviso. La tabla va por acción del contrato (`ACCIONES_VERSION`): una nueva no compila hasta decidir aquí
-// cómo se prueba. Además, el céntimo al volver al TC del SIRE y que ninguna ruta ponga un TC a una compra en soles. Datos sintéticos.
+// cómo se prueba. Además, volver al TC original y que ninguna ruta ponga un TC a una compra en soles. Datos sintéticos.
 import type { AccionVersion } from "@contapp/shared";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { hallazgoIscSinXml, hallazgoIscXml, type OpcionesCompra } from "../../../test/soporte-compras.js";
@@ -189,21 +189,53 @@ describe("toda acción que crea una versión conserva la corrección", () => {
   });
 });
 
-describe("borde del céntimo: 100.00 + 18.00 a 3.700 no salen de dólares exactos", () => {
-  it("de 3.700 a 3.750 y de vuelta da 117.99, y el cambio siguiente no pide elegir; tras editar, sí", async () => {
-    const c = await nuevoCliente();
-    const id = await v.sembrarCompra(E.tenantId, c.id, {
-      serie: "F058", numero: String(++serial), usuarioId: E.titular.id, moneda: "USD", tipoCambio: "3.700",
-      montos: { biDg: "100.00", igvDg: "18.00" },
+describe("volver al TC original devuelve los soles del SIRE: 100.00 + 18.00 a 3.700 no salen de dólares exactos", () => {
+  const SIRE = montos({ biDg: "100.00", igvDg: "18.00" });
+  const sembrar = (c: Cliente, o: Partial<OpcionesCompra> = {}): Promise<string> =>
+    v.sembrarCompra(E.tenantId, c.id, {
+      serie: "F058", numero: String(++serial), usuarioId: E.titular.id, moneda: "USD", tipoCambio: "3.700", montos: SIRE, ...o,
     });
-    await post(c, `/${id}/corregir`, { versionBase: 1, tipoCambio: "3.750" });
-    // US$ 27.03 + 4.86 a 3.700 = 100.01 + 17.98.
-    expect((await post(c, `/${id}/corregir`, { versionBase: 2, tipoCambio: "3.700" })).fila.montos).toMatchObject({ total: "117.99" });
-    expect(await vigente(id)).toMatchObject({ tc: null, total: "117.99" });
-    expect(await post(c, `/${id}/corregir/vista`, { tipoCambio: "3.800" })).toMatchObject({ eleccion: null });
-    await post(c, `/${id}/corregir`, { versionBase: 3, tipoCambio: "3.800" });
+  const corregirTc = async (c: Cliente, id: string, tipoCambio: string): Promise<any> => {
+    const versionBase = (await vigente(id)).n;
+    const vista = await post(c, `/${id}/corregir/vista`, { tipoCambio });
+    const { fila } = await post(c, `/${id}/corregir`, { versionBase, tipoCambio });
+    expect(vista.despues, "la vista muestra lo que se guarda").toMatchObject({ tipoCambio: fila.tipoCambio, montos: fila.montos });
+    return fila;
+  };
+
+  it.each([
+    ["del SIRE", {}],
+    ["agregada en soles", { origen: "agregada", monedaMontos: "PEN" }],
+    ["nota con ISC, ICBPER y no gravado", { tipoDoc: "07", montos: { biDg: "-100.00", igvDg: "-18.00", isc: "-0.07", icbper: "-0.50", noGravado: "-33.33" } }],
+    ["con un total que no cuadra", { montos: { ...SIRE, total: "118.01" } }],
+  ] as [string, Partial<OpcionesCompra>][])("%s: vuelve exacta, y encadenar da lo mismo que directo", async (_n, o) => {
+    const c = await nuevoCliente();
+    const [id, directa] = [await sembrar(c, o), await sembrar(c, o)];
+    await corregirTc(c, id, "3.750");
+    const encadenada = await corregirTc(c, id, "3.800");
+    expect(encadenada.montos).toEqual((await corregirTc(c, directa, "3.800")).montos);
+    const f = await corregirTc(c, id, "3.700");
+    expect(f).toMatchObject({ montos: montos(o.montos ?? SIRE), corregida: false });
+    expect(await vigente(id)).toMatchObject({ tc: null });
+  });
+
+  it("excluir, restaurar y deshacer una edición no lo impiden; clasificar sí: se calcula, sin pedir elegir", async () => {
+    const c = await nuevoCliente();
+    const id = await sembrar(c);
+    await corregirTc(c, id, "3.750");
+    await post(c, `/${id}/excluir`, { versionBase: 2, motivo: "gasto personal" });
+    await post(c, `/${id}/restaurar`, { versionBase: 3 });
     await post(c, `/${id}/editar`, { versionBase: 4, cambios: { biDg: "200.00" } });
     expect(await post(c, `/${id}/corregir/vista`, { tipoCambio: "3.700" })).toMatchObject({ eleccion: "soles_editados" });
+    await post(c, "/deshacer", {});
+    expect((await corregirTc(c, id, "3.700")).montos).toEqual(SIRE);
+
+    const movida = await sembrar(c);
+    await corregirTc(c, movida, "3.750");
+    await post(c, `/${movida}/clasificar`, { versionBase: 2, destino: "DNG" });
+    // US$ 27.03 + 4.86 a 3.700. La diferencia no se toma por una edición a mano.
+    expect((await corregirTc(c, movida, "3.700")).montos).toEqual(montos({ biDng: "100.01", igvDng: "17.98" }));
+    expect((await corregirTc(c, movida, "3.800")).montos.total).toBe("121.18");
   });
 });
 
