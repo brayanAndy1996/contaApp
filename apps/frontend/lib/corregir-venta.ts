@@ -120,6 +120,9 @@ export function useVistaCorregirVenta(
   return respuesta.r.ok ? { estado: "lista", vista: respuesta.r.datos } : { estado: "error", error: respuesta.r };
 }
 
+export const leerVersionesVenta = (clienteId: string, periodo: string, ventaId: string) =>
+  pedirVentas(`${rutaDeVenta(clienteId, periodo, ventaId)}/versiones`, versionesVentaSchema);
+
 /** `GET …/:ventaId/versiones` al abrir; `releer` las vuelve a pedir. `alFallar` avisa del rechazo del servidor. */
 export function useVersionesVenta(
   clienteId: string,
@@ -137,7 +140,7 @@ export function useVersionesVenta(
 
   useEffect(() => {
     let vigente = true;
-    void pedirVentas(`${rutaDeVenta(clienteId, periodo, ventaId)}/versiones`, versionesVentaSchema).then((r) => {
+    void leerVersionesVenta(clienteId, periodo, ventaId).then((r) => {
       if (!vigente) return;
       if (r.ok) {
         setDatos(r.datos);
