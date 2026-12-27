@@ -59,6 +59,7 @@ const u = (): string => E.titular.id;
 const MOTIVO = "Llegó descuadrada del SIRE: se corrige en facturación";
 const COLUMNAS_DTO = [
   "baseGravada",
+  "corregida", // 059b
   "cuadra",
   "docContraparte",
   "exclusion",
@@ -78,6 +79,7 @@ const COLUMNAS_DTO = [
   "tipoCambio",
   "tipoDocContraparte",
   "total",
+  "version", // 059b
 ];
 
 async function conVentas(filas: FilaV[], o: Parameters<BancoCompras["cliente"]>[1] = {}): Promise<{ c: Cliente; ids: string[] }> {

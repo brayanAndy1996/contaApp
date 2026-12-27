@@ -56,6 +56,7 @@ import {
   sembrarManual,
   sembrarSalto,
   sembrarVentas,
+  sembrarVersionVenta,
   ventasDe,
   volcarTablasVentas,
   type FilaVenta,
@@ -1034,5 +1035,30 @@ describe("secretos y contenido crudo (RNF-004)", () => {
       process.stderr.write = stderrOrig;
       for (const s of espias) s.mockRestore();
     }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+describe("059b · CA-9: descargar de nuevo tras corregir compara con el original y no pisa la corrección", () => {
+  const versiones = async (clienteId: string) =>
+    (await admin.pool.query("select n::int as n, accion, total::text as total from venta_version where cliente_id = $1 order by venta_id, n", [clienteId]))
+      .rows;
+
+  it("con una corregida y otra en 0.00: 0 nuevas y 0 distintas; `venta` y las versiones no cambian", async () => {
+    const api = new SireApiControlado().responder(boletas290y292());
+    await conWorker(api, async () => {
+      const m = await mundoVentas(e, backend);
+      expect((await descargar(m)).resultado).toMatchObject({ nuevas: 2 });
+      const [b290, b292] = await ventasDe(admin, m.c.id);
+      await sembrarVersionVenta(admin, m, b290!.id, { montos: { baseGravada: "110.00", igv: "19.80", total: "129.80" } });
+      await sembrarVersionVenta(admin, m, b292!.id, { accion: "cero" });
+      const antes = { ventas: await ventasDe(admin, m.c.id), versiones: await versiones(m.c.id) };
+
+      const segunda = await descargar(m);
+      expect(segunda.estado).toBe("completado");
+      expect(segunda.resultado).toMatchObject({ recibidas: 2, nuevas: 0, iguales: 2, distintas: 0 });
+      expect(await contarDiferencias(admin, m.c.id)).toBe(0);
+      expect({ ventas: await ventasDe(admin, m.c.id), versiones: await versiones(m.c.id) }).toEqual(antes);
+    });
   });
 });

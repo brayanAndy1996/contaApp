@@ -1078,6 +1078,39 @@ function casosArchivos(): Caso[] {
 
 
 /**
+ * 059b (C5): las 5 rutas de corregir ventas (corregir, su vista, 0.00, volver al original e historial). Un cliente de B desde A da 404
+ * antes de leer o escribir; el id de venta es al azar. Ninguna deja versión ni auditoría `venta.corregida` en B.
+ */
+function casosCorregirVentas(): Caso[] {
+  const montos = { baseGravada: "1.00", igv: "0.18", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00" };
+  const sinEfectosEnB = async (c: Contexto): Promise<void> => {
+    const f = await h.sql(
+      `select (select count(*)::int from venta_version where cliente_id = any($1::uuid[])) as versiones,
+              (select count(*)::int from auditoria where tenant_id = $2 and accion = 'venta.corregida') as auditoria`,
+      [c.ajeno.clientes, c.ajeno.tenantId],
+    );
+    expect(f[0]).toEqual({ versiones: 0, auditoria: 0 });
+  };
+  const caso = (metodo: "GET" | "POST", sufijo: string, cuerpo?: unknown): Caso => ({
+    ruta: `${metodo} /clientes/:clienteId/periodos/:periodo/ventas/:ventaId${sufijo}`,
+    esperado: E404,
+    construir: (c) =>
+      idsDeCliente(c.ajeno).map((id) => ({
+        ...(metodo === "POST" ? { metodo: "POST" as const, cuerpo } : {}),
+        ruta: `/clientes/${id}/periodos/202610/ventas/${randomUUID()}${sufijo}`,
+      })),
+    extra: sinEfectosEnB,
+  });
+  return [
+    caso("POST", "/corregir", { versionBase: 1, montos }),
+    caso("POST", "/corregir/vista", { montos }),
+    caso("POST", "/cero", { versionBase: 1 }),
+    caso("POST", "/original", { versionBase: 1 }),
+    caso("GET", "/versiones"),
+  ];
+}
+
+/**
  * 032 (T11): las 12 rutas de envío a SUNAT (preparar, confirmar, historial, detalle, verificar y reporte, por libro), la lectura de la
  * bandera del estudio activo (`GET /acceso/escritura-sire`) y su escritura por el super-admin. El estudio sale de la sesión y
  * `:clienteId` pasa por `ClienteScopeGuard`: un cliente de B desde A da 404 antes de leer, preparar, confirmar, encolar o descargar. Los
@@ -3417,6 +3450,7 @@ const CASOS: Caso[] = [
   ...casosCompras(),
   ...casosMonedaMontos(),
   ...casosArchivos(),
+  ...casosCorregirVentas(),
   ...casosEnvios(),
   ...casosNotificaciones(),
   {

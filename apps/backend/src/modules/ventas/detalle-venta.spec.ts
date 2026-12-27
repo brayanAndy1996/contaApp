@@ -33,6 +33,8 @@ const venta = (o: Partial<VentaFila> = {}): VentaFila => ({
   creadaPor: null,
   creadaEn: new Date("2026-10-06T00:00:00Z"),
   exclusion: null,
+  version: 1, // 059b
+  corregida: false,
   ...o,
 });
 
@@ -97,6 +99,16 @@ describe("cabecera y XML de una venta sin XML (CA-1, CA-8)", () => {
     expect(marcada.cabecera).toMatchObject({ noCuadra: true, excluida: true });
     expect(esConsumidorFinal("6", "20700000011")).toBe(false);
     expect(esConsumidorFinal("6", "-")).toBe(true);
+  });
+});
+
+describe("059b · la marca «corregida» en la cabecera", () => {
+  it("la de la venta leída, con sus montos vigentes en la columna del SIRE", () => {
+    expect(aDetalleVenta(venta(), RUC, null).cabecera.corregida).toBe(false);
+    const dto = aDetalleVenta(venta({ version: 2, corregida: true, baseGravada: "110.00", igv: "19.80", total: "129.80" }), RUC, null);
+    expect(dto.cabecera.corregida).toBe(true);
+    expect(detalleVentaSchema.safeParse(dto).success).toBe(true);
+    expect(dto.comparacion.map((c) => c.sire)).toContain("129.80");
   });
 });
 

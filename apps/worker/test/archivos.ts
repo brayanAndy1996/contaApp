@@ -331,6 +331,22 @@ const SQL_VENTAS: Record<"original" | "vigente", string> = {
       order by v.clave, v.id`,
 };
 
+/**
+ * 059b: los montos de la última versión de cada venta corregida (vigente = mayor `n`), con los nombres de columna de `venta`. Sin la
+ * tabla (antes de la 0115) no hay ninguna, así que las pruebas de antes no cambian.
+ */
+async function versionesVigentes(admin: ContappDb, clienteId: string, periodo: string): Promise<Map<string, Record<string, string>>> {
+  const hay = await admin.pool.query("select to_regclass('public.venta_version') is not null as hay");
+  if (hay.rows[0].hay !== true) return new Map();
+  const r = await admin.pool.query(
+    `select distinct on (venta_id) venta_id, base_gravada::text as base_gravada, igv::text as igv, exonerada::text as exonerada,
+            inafecta::text as inafecta, isc::text as isc, icbper::text as icbper, otros::text as otros, total::text as total
+       from venta_version where cliente_id = $1 and periodo = $2 order by venta_id, n desc`,
+    [clienteId, periodo],
+  );
+  return new Map((r.rows as Array<Record<string, string>>).map((x) => [x.venta_id!, x]));
+}
+
 export async function ventasPlanas(
   admin: ContappDb,
   clienteId: string,
@@ -338,7 +354,8 @@ export async function ventasPlanas(
   vigente: boolean,
 ): Promise<VentaLeidaPlana[]> {
   const r = await admin.pool.query(SQL_VENTAS[vigente ? "vigente" : "original"], [clienteId, periodo]);
-  return (r.rows as Array<Record<string, string | boolean | null>>).map((f) => ({
+  const versiones = vigente ? await versionesVigentes(admin, clienteId, periodo) : new Map<string, Record<string, string>>();
+  return (r.rows as Array<Record<string, string | boolean | null>>).map((o) => ({ ...o, ...versiones.get(o.id as string) })).map((f) => ({
     id: f.id as string,
     origen: f.origen as "sire" | "manual",
     tipo: f.tipo as string,
