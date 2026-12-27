@@ -9,7 +9,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (R
 | C3 | Pruebas de BD (rojo) ∥ C2 | tester | sonnet | C1 | ✓ | — | [x] |
 | C4 | Migración 0115 y `packages/db` ∥ C5, C7 | backend | opus | C2, C3 | ✓ | — | [x] |
 | C5 | Pruebas de backend y worker (rojo) ∥ C4, C7 | tester | sonnet | C2, C3 | ✓ | — | [x] |
-| C6 | Backend ∥ C7, C8 | backend | sonnet | C4, C5 | ✓ | — | [ ] |
+| C6 | Backend ∥ C7, C8 | backend | sonnet | C4, C5 | ✓ | — | [x] |
 | C7 | Pruebas del frontend (rojo) ∥ C4 a C6 | tester | sonnet | C2 | ✓ | — | [x] |
 | C8 | Frontend ∥ C6, C9 | frontend | sonnet | C7 | ✓ | — | [x] |
 | C9 | Ronda adversarial ∥ C8 | adversario | opus | C6 | — | ✓ | [ ] |

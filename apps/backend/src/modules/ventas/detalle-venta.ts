@@ -102,6 +102,7 @@ export function aDetalleVenta(venta: VentaFila, rucCliente: string, xml: XmlVige
       origenSerie: origenSerie(venta.serie),
       noCuadra: !cuadraVenta(venta, venta.moneda),
       excluida: venta.exclusion !== null,
+      corregida: venta.corregida,
     },
     items: aItems(detalle),
     comparacion: compararVenta(venta, detalle),
