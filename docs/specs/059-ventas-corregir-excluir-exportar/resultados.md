@@ -64,3 +64,22 @@ Defecto abierto (baja, no mueve montos): en «Ventas excluidas» del previo, un 
 
 Sin verificar: CA-13 y CA-6 a CA-12 (059b).
 
+
+## T9 · Revisión final (sobre f2e078bd, con `main` y el PR 38 ya mezclados)
+**Aprobada.** CA-1 a CA-5, CA-14 y la boleta 291, contrastados con el código. Sin archivos nuevos en `packages/db/migrations`.
+- **Mismo conjunto:** resumen, previo, archivo, prorrata, IGV estimado y Excel filtran por la exclusión vigente; ninguna suma nueva. El Excel escribe lo guardado con `Money`, de una sola lectura dentro de `withTenant()`, con `clientes.ver` y caso en `hu40`.
+- **R-13:** una sola función empareja para el previo, el worker y el diálogo; no toca sumas, `generable` ni la huella; el diálogo usa la numeración ya cargada.
+- **H-059-1 y H-059-2:** corregidos en la función del dominio y en la regla del motivo (y su espejo SQL). De acuerdo en no hacer otra ronda ADV: R-13 llegó después de T5, pero solo avisa y sus bordes tienen prueba.
+- **Repetido tras la mezcla:** int de ventas y archivos, 926; aislamiento del backend y Excel de compras, 890; worker de generar, 81; frontend de ventas, archivos y `lib`, 405. Todas pasan. Regenerar guía y curso no da diferencias.
+
+Defectos (ninguno mueve un monto ni impide fusionar):
+| # | Dónde | Severidad | Qué | Corrige |
+|---|---|---|---|---|
+| R-1 | `docs/guia/12-un-mes-de-punta-a-punta.md:173` | media (texto anterior a la 059) | Dice que se restaura la excluida «cuando llegue corregida». Otra descarga no cambia la fila (013 D16): al restaurarla vuelven los montos viejos | devops |
+| R-2 | `docs/guia/07-ventas.md:139` | baja | «En la moneda del comprobante» afirma que una USD va en dólares; la línea siguiente dice que no se sabe | devops |
+| R-3 | `docs/guia/07-ventas.md:241` | baja | No recoge las frases nuevas para notas a mano («la quitas», «las quitas», «van excluidas o las quitas») | devops |
+| R-4 | `apps/backend/src/modules/ventas/errores.ts:56`, `packages/db/src/ventas/exclusion.ts:1` y `:4`, `packages/db/src/index.ts:289` | baja | Comentarios con la regla vieja («con error») | backend |
+
+Para el cierre: desplegar el worker y luego backend y frontend juntos. Una pestaña vieja ve «No se pudo cargar el previo del archivo.» si el previo trae `NOTA_DE_EXCLUIDA`; se arregla al recargar.
+
+Sin verificar: PostgreSQL 17 y el CI; los E2E después de la mezcla; SOL y SIRE reales; táctil y lector de pantalla reales.
