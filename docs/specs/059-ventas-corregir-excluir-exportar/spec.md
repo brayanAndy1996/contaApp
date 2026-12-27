@@ -1,6 +1,6 @@
 # Spec 059 · Ventas: excluir, exportar y corregir montos
 
-Estado: 059a aprobada (usuario, 2026-12-26); P-5 decidida (usuario, 2026-12-27); 059b pendiente de P-2
+Estado: 059a aprobada (usuario, 2026-12-26); 059b aprobada con P-2 y P-5 (usuario, 2026-12-27), por planificar
 Nivel de riesgo: **A** — (1) sí: cambia lo declarado; (3) sí: un error no se nota; (4) sí: numeración, prorrata, USD y reenvíos.
 Cubre: RF-178, RF-105, RNF-052 · HU-12, HU-25
 
@@ -71,7 +71,7 @@ Las citadas. Va antes de la 060; no espera a la 072.
 ## Preguntas abiertas [recomendación]
 **Usuario**
 - **P-1 · Excluir sin error:** 012b P-8 y D12 solo lo permiten con error. (a) Cualquiera del SIRE; (b) igual que hoy. **Aprobada (a)** (usuario, 2026-12-26), avisado de que también deja fuera ventas válidas: se pide motivo, se avisa y se audita.
-- **P-2 · Corregir montos:** 012b P-6 lo manda al sistema de facturación, con otra descarga. (a) Cualquiera, marcada «corregida»; (b) solo con error; (c) no. [(a): RS 112-2021, art. 8.2.1 c, reemplazar la propuesta «para modificarla».]
+- **P-2 · Corregir montos:** 012b P-6 lo manda al sistema de facturación, con otra descarga. (a) Cualquiera, marcada «corregida»; (b) solo con error; (c) no. [(a): RS 112-2021, art. 8.2.1 c, reemplazar la propuesta «para modificarla».] **Aprobada (a)**: cualquier venta en soles (usuario, 2026-12-27).
 - **P-3 · Cortes:** (a) 059a y después 059b; (b) todo junto. **Aprobada (a)** (usuario, 2026-12-26).
 - **P-4 · Tarjeta de SOL:** 035 P-1 solo lista lo que falta. (a) Añadir «Emitidas y excluidas por ti: 1»; (b) no. **Aprobada (a)** (usuario, 2026-12-26).
 - **P-6 · Nota de una venta excluida:** avisar en el diálogo y en el previo, sin bloquear. **Aprobada** (usuario, 2026-12-26).
