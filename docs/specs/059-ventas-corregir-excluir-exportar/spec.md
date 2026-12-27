@@ -1,6 +1,6 @@
 # Spec 059 · Ventas: excluir, exportar y corregir montos
 
-Estado: 059a aprobada (usuario, 2026-12-26); 059b pendiente de P-2 y P-5
+Estado: 059a aprobada (usuario, 2026-12-26); P-5 decidida (usuario, 2026-12-27); 059b pendiente de P-2
 Nivel de riesgo: **A** — (1) sí: cambia lo declarado; (3) sí: un error no se nota; (4) sí: numeración, prorrata, USD y reenvíos.
 Cubre: RF-178, RF-105, RNF-052 · HU-12, HU-25
 
@@ -77,4 +77,4 @@ Las citadas. Va antes de la 060; no espera a la 072.
 - **P-6 · Nota de una venta excluida:** avisar en el diálogo y en el previo, sin bloquear. **Aprobada** (usuario, 2026-12-26).
 
 **Contador**
-- **P-5 · Anuladas o de baja:** (a) avisar y ofrecer «Poner en 0.00»; (b) impedir excluirlas; (c) excluirlas. [(a): deben «ser anotados con importe cero (0.00)» (RS 112-2021, Anexo 3, nota 3), pero la app no siempre sabe si lo están. La 059a lleva solo el aviso; el botón, la 059b.]
+- **P-5 · Anuladas o de baja:** (a) avisar y ofrecer «Poner en 0.00»; (b) impedir excluirlas; (c) excluirlas. [(a): deben «ser anotados con importe cero (0.00)» (RS 112-2021, Anexo 3, nota 3), pero la app no siempre sabe si lo están. La 059a lleva solo el aviso; el botón, la 059b.] **Aprobada (a)** (usuario, 2026-12-27).
