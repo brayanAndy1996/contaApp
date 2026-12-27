@@ -1,6 +1,6 @@
 "use client";
 
-import type { DetalleCompra, MontosCompra } from "@contapp/shared";
+import type { DetalleCompra, MontosCompra, VersionCompraVista } from "@contapp/shared";
 import { useEffect, useState } from "react";
 import {
   MENSAJES_COMPRAS as M,
@@ -9,7 +9,7 @@ import {
   type ContextoCompras,
 } from "../../lib/compras";
 import { etiquetaAutor } from "../../lib/autor";
-import { fechaHoraLima } from "../../lib/fechas";
+import { fechaCorta, fechaHoraLima } from "../../lib/fechas";
 import { conMiles, iguales } from "../../lib/montos-compras";
 import {
   Badge,
@@ -41,6 +41,22 @@ const COLUMNAS_MOSTRADAS = [
   "otrosTributos",
   "total",
 ] as const satisfies readonly (keyof MontosCompra)[];
+
+/**
+ * Spec 058b (R-11): lo que una versión cambió de la fecha y del tipo de cambio respecto de la anterior. Un servidor que no
+ * los envía por versión no da líneas.
+ */
+function cambiosDe(antes: VersionCompraVista | undefined, ver: VersionCompraVista): string[] {
+  if (!antes) return [];
+  const lineas: string[] = [];
+  if (antes.fecha !== undefined && ver.fecha !== undefined && antes.fecha !== ver.fecha) {
+    lineas.push(`${M.columnas.fecha}: ${fechaCorta(antes.fecha)} → ${fechaCorta(ver.fecha)}`);
+  }
+  if (antes.tipoCambio !== undefined && ver.tipoCambio !== undefined && antes.tipoCambio !== ver.tipoCambio) {
+    lineas.push(`${M.campos.tipoCambio}: ${antes.tipoCambio ?? M.sinDato} → ${ver.tipoCambio ?? M.sinDato}`);
+  }
+  return lineas;
+}
 
 export function HistorialCompra({
   contexto,
@@ -151,7 +167,7 @@ export function HistorialCompra({
           <section aria-label={M.versiones} className="flex flex-col gap-1">
             <h4 className="m-0 text-sm font-semibold">{M.versiones}</h4>
             <ol className="flex flex-col gap-1 text-sm">
-              {detalle.versiones.map((ver) => (
+              {detalle.versiones.map((ver, i) => (
                 <li key={ver.n} className="rounded-control border border-linea p-2">
                   <p>
                     {M.versionPor(
@@ -169,6 +185,9 @@ export function HistorialCompra({
                     {conMiles(ver.montos.total)}
                     {ver.excluida ? ` · ${M.excluida}` : ""}
                   </p>
+                  {cambiosDe(detalle.versiones[i - 1], ver).map((linea) => (
+                    <p key={linea}>{linea}</p>
+                  ))}
                   {motivoRegistrado(ver.motivo) ? <p>{ver.motivo}</p> : ver.excluida && <p>{M.sinMotivo}</p>}
                 </li>
               ))}

@@ -10,7 +10,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (R
 | B4 | Migración 0114 y `packages/db` | backend | opus | B2, B3 | ✓ | — | [ ] |
 | B5 | Backend y worker ∥ B6 | backend | opus | B4 | ✓ | — | [ ] |
 | B6 | Pruebas del frontend (rojo) ∥ B4, B5 | tester | sonnet | B2, B3 | ✓ | — | [x] |
-| B7 | Frontend ∥ B5, B8 | frontend | sonnet | B6 | ✓ | — | [ ] |
+| B7 | Frontend ∥ B5, B8 | frontend | sonnet | B6 | ✓ | — | [x] |
 | B8 | Ronda adversarial ∥ B7 | adversario | opus | B5 | — | ✓ | [ ] |
 | B9 | Corregir hallazgos | backend | opus | B7, B8 | — | — | [ ] |
 | B10 | E2E, criterios y capturas | tester | sonnet | B9 | — | — | [ ] |

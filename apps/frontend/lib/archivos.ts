@@ -146,6 +146,9 @@ export const MENSAJES_ARCHIVO = {
     FALTA_NOMBRE_CLIENTE: "Falta el nombre del cliente",
     // Spec 059a (R-13): aviso; no impide generar.
     NOTA_DE_EXCLUIDA: "Nota de una venta excluida",
+    // Spec 058b (R-10): avisos; no impiden generar.
+    FECHA_CORREGIDA: "Fecha corregida",
+    TC_CORREGIDO: "Tipo de cambio corregido",
   } as Readonly<Record<string, string>>,
   /** Spec 043 (R-3): texto de respaldo del aviso `SIN_FILAS` si el servidor no manda explicación. */
   sinOperaciones: "Sin operaciones: se enviará un archivo vacío",

@@ -438,6 +438,7 @@ export const MENSAJES_COMPRAS = {
     historial: "Según historial",
     convertir_soles: "Convertida a soles",
     confirmar_soles: "Confirmada en soles",
+    corregir: "Corregida",
   },
 
   // Spec 072: compras en dólares con los montos en soles.
@@ -517,6 +518,9 @@ export const MENSAJES_COMPRAS = {
     version_obsoleta:
       "Otra persona cambió esta compra. Se recargó la fila: revisa y repite.",
     fila_excluida: "La compra está excluida: restáurala antes de modificarla.",
+    // Spec 058b: corregir el tipo de cambio.
+    montos_sin_confirmar: "Primero confirma si los montos están en dólares o en soles.",
+    requiere_eleccion_soles: "Elige qué hacer con los soles antes de guardar.",
     no_excluida: "La compra no está excluida.",
     no_descartable: "Solo se pueden descartar las compras agregadas a mano.",
     duplicado: "Ya existe en la propuesta.",
