@@ -35,3 +35,32 @@ La evidencia la anota el orquestador con lo que devuelve cada agente.
 - 49 pruebas nuevas. Verde: int de ventas, archivos y `hu40`, 1759; worker 44; backend unitarias 1858; `shared` 5403; dominio.
 - `ronda2b.adv` R2b-1 fija la lista de exportaciones del dominio: se añadió `notasDeVentas`, prevista en el plan.
 - Coste con 5.000 ventas y 500 notas: 1.5 ms en el previo y 2.1 ms en la numeración.
+
+## T7 · E2E y criterios
+
+E2E nuevo `tests/e2e/flujos/ventas-excluir.e2e.ts` (4 pruebas, con backend y worker reales). Ningún E2E viejo necesitó cambios de texto.
+
+| Criterio | Estado | Evidencia |
+|---|---|---|
+| CA-1 | Cumplido | E2E «CA-1: excluir F001-11 sin error…» (1700.00/306.00/2306.00 → 1500.00/270.00/2070.00, impacto −36.00, TXT de 3 líneas, prorrata 85,00 % → 83,33 %, restaurar lo revierte); `excluir-ca1.int`; worker «059 CA-1» |
+| CA-2 | Cumplido | E2E CA-1 (serie «1 excluida: F001-11», SOL «Emitidas y excluidas por ti: 1») y «boleta 291 excluida»; `cruce-sol.int` «059 CA-2»; ADV-059-3 y 059-8 |
+| CA-3 | Cumplido | `exclusion.int` «excluir %s: 400 y no se escribe nada» (vacío, invisible, 201) y «CA-3: una agregada a mano… 409»; ADV-059-5 |
+| CA-4 | Cumplido | E2E «CA-4» (filtro puesto, 20 columnas, `=1+1` como texto sin fórmulas, USD 118.00 «Sin comprobar»); `exportar.int` «059 CA-4»; el `.xlsx` descargado, leído además con openpyxl |
+| CA-5 | Cumplido | `exclusion.int` «CA-5: …» (403, 404, `generado` y `enviado` 409, dos a la vez); ADV-059-7; E2E CA-1 (con el periodo generado, botones deshabilitados y 409) |
+| CA-14 | Cumplido | E2E «CA-14» (aviso en el diálogo y en el previo, 1300.00/234.00/1834.00, excluir y restaurar la nota); `previo.int` «059 CA-14»; `correlatividad.int`; worker «059 CA-14» |
+| Boleta 291 | Cumplido | E2E «boleta 291 excluida»; `exclusion.int` «boleta 291 sin error»; `cruce-sol.int` «CA-1» |
+
+Suites (una vez):
+- Lint, tipos y build: limpios.
+- Unitarias: `shared` 5403, dominio 4945 (3 todo) y rendimiento 3, backend 1858, worker 1005, frontend 2635, `sunat` 1521, `sunat-sol` 570, `queue` 1105, `crypto` 291, `storage` 427, `sire-archivo` 467, `correo` 118, límites 347. `sunat-sol` se repitió fuera de turbo, que no le pasa `PLAYWRIGHT_BROWSERS_PATH`.
+- Integración: worker 1058, cierre 3, `queue` 123; aislamiento 5393 con 3 fallos en la base compartida (abajo).
+- E2E: 144 pasan y 2 fallan (`correo.e2e.ts:226` y `cuenta-segura.e2e.ts:138`, conocidos); volumen 3.
+- Cobertura: backend 14483 pruebas, 98.97 % de sentencias y 97.18 % de ramas; en los archivos tocados, mínimo 97.29 % de sentencias y 94.44 % de ramas. Dominio `archivos/preparar.ts` y `tipos.ts`, 100 %. `db` 93.9 % y `compras/fragmentos.ts`, 100 %. `notas-venta` y `cruce-ventas` no están en los módulos medidos.
+- Fallos: `credencial-r1a.adv.spec.ts:150` (conocido). `compras-existentes-022.spec.ts:322` y `planes.spec.ts:1022` fallaron en la base usada por las demás suites y pasan en una base recién migrada.
+
+Navegador (390 y 1366 px; capturas fuera del repositorio): sin desplazamiento horizontal de la página y filas de 36 px.
+
+Defecto abierto (baja, no mueve montos): en «Ventas excluidas» del previo, un motivo de 200 caracteres sin espacios no corta de línea; se sale de la tarjeta y el panel gana desplazamiento horizontal (`apps/frontend/components/archivos/previo-archivo.tsx`, `<span>{M.excluidaMotivo(x.motivo)}</span>`).
+
+Sin verificar: CA-13 y CA-6 a CA-12 (059b).
+

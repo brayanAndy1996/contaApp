@@ -45,3 +45,36 @@ export const confirmar = (dialogo: Locator): Locator =>
 /** Un `<img src="x">` en la página: el motivo canario `<img src=x onerror=…>` no debe llegar a ser uno. */
 export const imagenInyectada = (page: Page): Locator =>
   page.locator('img[src="x"]');
+
+// Spec 059a.
+
+/** El grupo de una serie en la tarjeta de correlatividad. */
+export const serieDe = (page: Page, tipo: string, serie: string): Locator =>
+  regionCorrelatividad(page).getByRole("group", {
+    name: `Tipo ${tipo} · serie ${serie}`,
+  });
+
+export const tarjetaSol = (page: Page): Locator =>
+  page.getByRole("region", { name: "Cruce con SOL" });
+
+/** Las celdas de la fila «Total» del resumen, en orden: cantidad y los 8 montos. */
+export const totalDelResumen = (page: Page): Locator =>
+  regionResumen(page)
+    .getByRole("row")
+    .filter({
+      has: page.getByRole("rowheader", { name: "Total", exact: true }),
+    })
+    .getByRole("cell");
+
+export const botonExportar = (page: Page): Locator =>
+  page.getByRole("button", { name: "Exportar a Excel", exact: true });
+
+export const botonExcluir = (page: Page, comprobante: string): Locator =>
+  filaDeVenta(page, comprobante).getByRole("button", {
+    name: `Excluir venta ${comprobante}`,
+  });
+
+export const botonRestaurar = (page: Page, comprobante: string): Locator =>
+  filaDeVenta(page, comprobante).getByRole("button", {
+    name: `Restaurar ${comprobante}`,
+  });

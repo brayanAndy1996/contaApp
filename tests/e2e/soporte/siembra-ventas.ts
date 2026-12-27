@@ -14,6 +14,18 @@ export interface FilaVentaSql {
   readonly baseGravada: string;
   readonly igv: string;
   readonly total: string;
+  // 059a: lo que piden el formato oficial (facturas), las notas y las ventas en dólares. Sin ellos, como antes.
+  readonly exonerada?: string;
+  readonly docCliente?: { readonly tipo: string; readonly numero: string };
+  readonly nombreCliente?: string;
+  readonly moneda?: "PEN" | "USD";
+  readonly tipoCambio?: string;
+  readonly modifica?: {
+    readonly fecha: string;
+    readonly tipo: string;
+    readonly serie: string;
+    readonly numero: string;
+  };
 }
 
 /** Boleta que cuadra: 100.00 + 18.00 = 118.00. */
@@ -32,6 +44,47 @@ export const descuadrada = (serie: string, numero: number): FilaVentaSql => ({
   ...boleta(serie, numero),
   total: "119.00",
 });
+
+/** Factura a un cliente con RUC: 18 % de IGV ya calculado por quien llama. Las cifras de CA-1 de la spec 059. */
+export const factura = (
+  numero: number,
+  baseGravada: string,
+  igv: string,
+  total: string,
+): FilaVentaSql => ({
+  tipo: "01",
+  serie: "F001",
+  numero,
+  fecha: "2026-10-05",
+  baseGravada,
+  igv,
+  total,
+  docCliente: { tipo: "6", numero: "20700000011" },
+  nombreCliente: "PRUEBA CLIENTE S.A.C.",
+});
+
+/** Las cuatro ventas de CA-1 (059a): F001-10, F001-11, F001-12 y la boleta exonerada B001-20. */
+export const ventasCA1: readonly FilaVentaSql[] = [
+  factura(10, "1000.00", "180.00", "1180.00"),
+  factura(11, "200.00", "36.00", "236.00"),
+  factura(12, "500.00", "90.00", "590.00"),
+  {
+    ...boleta("B001", 20),
+    baseGravada: "0.00",
+    igv: "0.00",
+    exonerada: "300.00",
+    total: "300.00",
+  },
+];
+
+/** La nota de crédito FC01-1 (−200.00 − 36.00) que modifica a F001-11 (CA-14). */
+export const notaFC01: FilaVentaSql = {
+  ...factura(1, "-200.00", "-36.00", "-236.00"),
+  tipo: "07",
+  serie: "FC01",
+  fecha: "2026-10-06",
+  modifica: { fecha: "2026-10-05", tipo: "01", serie: "F001", numero: "11" },
+};
 
 /** Inserta una propuesta de ventas del Dueño del cliente y las `filas` como ventas de origen `sire`. */
 export async function sembrarVentas(
@@ -73,9 +126,11 @@ export async function sembrarVentas(
       for (const f of filas) {
         await c.query(
           `insert into venta (tenant_id, cliente_id, periodo, propuesta_id, origen, clave, tipo, serie, numero,
-                              numero_n, fecha, tipo_doc_contraparte, doc_contraparte, moneda, base_gravada, igv,
-                              exonerada, inafecta, isc, icbper, otros, total)
-           values ($1, $2, $3, $4, 'sire', $5, $6, $7, $8, $9, $10, '0', '-', 'PEN', $11, $12, 0, 0, 0, 0, 0, $13)`,
+                              numero_n, fecha, tipo_doc_contraparte, doc_contraparte, nombre_contraparte, moneda,
+                              tipo_cambio, base_gravada, igv, exonerada, inafecta, isc, icbper, otros, total,
+                              mod_fecha, mod_tipo, mod_serie, mod_numero)
+           values ($1, $2, $3, $4, 'sire', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
+                   0, 0, 0, 0, $19, $20, $21, $22, $23)`,
           [
             cliente.tenantId,
             cliente.id,
@@ -87,9 +142,19 @@ export async function sembrarVentas(
             String(f.numero),
             f.numero,
             f.fecha,
+            f.docCliente?.tipo ?? "0",
+            f.docCliente?.numero ?? "-",
+            f.nombreCliente ?? null,
+            f.moneda ?? "PEN",
+            f.tipoCambio ?? null,
             f.baseGravada,
             f.igv,
+            f.exonerada ?? "0.00",
             f.total,
+            f.modifica?.fecha ?? null,
+            f.modifica?.tipo ?? null,
+            f.modifica?.serie ?? null,
+            f.modifica?.numero ?? null,
           ],
         );
       }
