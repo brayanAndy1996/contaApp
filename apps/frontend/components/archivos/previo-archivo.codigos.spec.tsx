@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { FILA_ID, MENSAJES_ARCHIVO as M, previoConErrorDe } from "../../pruebas/archivos";
+import { TEXTOS_058B } from "../../pruebas/compras";
 import { TEXTOS_059 as T } from "../../pruebas/ventas";
 import { PrevioArchivo } from "./previo-archivo";
 
@@ -46,6 +47,19 @@ describe("<PrevioArchivo /> · códigos de ventas con texto (spec 020 T7)", () =
     expect(avisos.textContent).toContain("FC01-1");
     expect(avisos.textContent).toContain(aviso.explicacion);
     expect(avisos.textContent).not.toContain("NOTA_DE_EXCLUIDA");
+  });
+
+  it.each([
+    ["FECHA_CORREGIDA", TEXTOS_058B.avisoFecha, "El SIRE propone 05/01/2027 y se enviará 28/12/2026."],
+    ["TC_CORREGIDO", TEXTOS_058B.avisoTc, "El SIRE propone 3.700 y se enviará 3.750."],
+  ])("058b R-10: el aviso %s sale con su nombre y la explicación del servidor", (codigo, nombre, explicacion) => {
+    const aviso = { filaId: FILA_ID, comprobante: "F001-58", codigo, explicacion };
+    render(<PrevioArchivo previo={previoConErrorDe({ errores: [], avisos: [aviso as never] })} libro="compras" />);
+
+    const avisos = screen.getByRole("region", { name: M.tituloAvisos });
+    expect(within(avisos).getByText(nombre)).toBeTruthy();
+    expect(avisos.textContent).toContain(explicacion);
+    expect(avisos.textContent).not.toContain(codigo);
   });
 
   it("error: un código sin texto propio se muestra tal cual, sin inventar uno", () => {

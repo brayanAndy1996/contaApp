@@ -8,6 +8,7 @@ import type {
   ResumenComprasVista,
   TotalesCompras,
   VersionCompraVista,
+  VistaCorregirRespuesta,
 } from "@contapp/shared";
 import { MENSAJES_COMPRAS } from "../lib/compras";
 import { vi } from "vitest";
@@ -38,6 +39,27 @@ export const TEXTOS_058 = {
   errorTotales: "No se pudieron calcular los totales",
   editarSinMontos: "Muestra una columna de montos para editar",
   vacio: "—",
+} as const;
+
+/** Spec 058b: textos visibles de «Corregir fecha y tipo de cambio» (plan 058b, «Pantalla») y los que fijan las pruebas. */
+export const TEXTOS_058B = {
+  menu: "Corregir fecha y tipo de cambio",
+  menuEnSoles: "Corregir fecha",
+  recalcular: "Recalcular los soles",
+  dejar: "Dejar los soles como están",
+  convertir: "Convertir a soles",
+  yaEnSoles: "Ya están en soles",
+  revisaTc: "Cambiaste la fecha: revisa el tipo de cambio.",
+  igvPorFecha: "El IGV ya no cuadra con las tasas de esa fecha.",
+  igvPorTc: "Con este tipo de cambio, el IGV deja de cuadrar.",
+  confirmaMontos: "Primero confirma si los montos están en dólares o en soles.",
+  corregida: "Compra corregida.",
+  accionVersion: "Corregida",
+  columnas: ["Casillero", "Dólares", "Antes", "Después"],
+  historialFecha: "Fecha",
+  historialTc: "Tipo de cambio",
+  avisoFecha: "Fecha corregida",
+  avisoTc: "Tipo de cambio corregido",
 } as const;
 
 /** Spec 058a (P-6): clave de la preferencia de columnas en `localStorage`. */
@@ -327,6 +349,23 @@ export const accionDe = (fila: FilaCompraVista, cuadre: CuadreCompra = CUADRE_OK
   fila,
   cuadre,
 });
+
+/** Spec 058b: respuesta de `corregir/vista`. Por omisión, «antes» y «después» son la fila tal como está. */
+export function vistaCorregirDe(
+  fila: FilaCompraVista,
+  parcial: Partial<VistaCorregirRespuesta> = {},
+): VistaCorregirRespuesta {
+  const estado = { fecha: fila.fecha, tipoCambio: fila.tipoCambio, montos: fila.montos };
+  return {
+    antes: estado,
+    despues: estado,
+    dolares: null,
+    eleccion: null,
+    cuadre: CUADRE_OK,
+    avisos: [],
+    ...parcial,
+  };
+}
 
 /** Resumen del periodo con las filas vivas (no excluidas) sumadas tal cual; sin diferencia. */
 export function resumenDe(
