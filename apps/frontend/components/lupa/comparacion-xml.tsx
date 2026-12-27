@@ -18,6 +18,7 @@ export function ComparacionXml({
   hayXml,
   columnas = L.comparacion.columnas,
   comparable = true,
+  tituloSire,
 }: {
   filas: readonly FilaComparacion[];
   hayXml: boolean;
@@ -25,6 +26,8 @@ export function ComparacionXml({
   columnas?: Readonly<Record<string, string>>;
   /** Spec 072: `false` si la compra está en soles y el XML en dólares; entonces nada «difiere». */
   comparable?: boolean;
+  /** Spec 059b: título de la columna de los montos vigentes cuando ya no son los del SIRE (ventas corregidas). */
+  tituloSire?: string;
 }) {
   const T = L.comparacion;
   return (
@@ -40,7 +43,7 @@ export function ComparacionXml({
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead scope="col">{T.columna}</TableHead>
-            <TableHead scope="col" className="text-right">{comparable ? T.sire : T.sireSoles}</TableHead>
+            <TableHead scope="col" className="text-right">{comparable ? (tituloSire ?? T.sire) : T.sireSoles}</TableHead>
             <TableHead scope="col" className="text-right">{comparable ? T.xml : T.xmlDolares}</TableHead>
             <TableHead scope="col" className="pl-4">{T.estado}</TableHead>
           </TableRow>

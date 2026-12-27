@@ -257,6 +257,11 @@ export const MENSAJES_VENTAS = {
     no_excluible: "Esta venta la agregaste a mano: usa «Quitar».",
     ya_excluida: "La venta ya está excluida.",
     no_excluida: "La venta no está excluida.",
+    // Spec 059b: rechazos al cambiar los montos.
+    venta_excluida: "Restaura la venta antes de cambiar sus montos.",
+    venta_en_dolares: "Las ventas en dólares todavía no se corrigen.",
+    version_obsoleta: "Otra persona cambió esta venta. Revisa los montos y vuelve a intentarlo.",
+    sin_cambios: "La venta ya tiene esos montos: no hay nada que cambiar.",
     solicitud_invalida: "Revisa los datos: la solicitud no es válida.",
   } as Readonly<Record<string, string>>,
   motivosTrabajo: {
@@ -481,6 +486,10 @@ export const confirmarImportacion = (
 // Spec 012b (T15): estado del periodo de ventas y excluir/restaurar (P-1, P-8, P-9, D12)
 // ---------------------------------------------------------------------------------------------
 
+/** `/clientes/:clienteId/periodos/:periodo/ventas/:ventaId`. */
+export const rutaDeVenta = (clienteId: string, periodo: string, ventaId: string): string =>
+  `${base(clienteId, periodo)}/${encodeURIComponent(ventaId)}`;
+
 export interface ErrorEscrituraVentas {
   ok: false;
   status: number;
@@ -506,7 +515,7 @@ interface EsquemaVentas<T> {
   safeParse(valor: unknown): { success: boolean; data?: T };
 }
 
-async function pedirVentas<T>(
+export async function pedirVentas<T>(
   ruta: string,
   esquema: EsquemaVentas<T>,
   opciones: { method?: string; body?: unknown } = {},

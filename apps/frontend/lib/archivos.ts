@@ -51,7 +51,7 @@ export const MENSAJES_ARCHIVO = {
   erroresOmitidos: (n: number) =>
     n === 1 ? "Y 1 error más que no se muestra." : `Y ${n} errores más que no se muestran.`,
   erroresVentasAyuda:
-    "Las ventas llegaron así del SIRE: el error se corrige en el sistema de facturación. Para generar este periodo, puedes excluir la venta con un motivo; no irá en el archivo.",
+    "Corrige los montos en la grilla (menú «Más»; solo ventas en soles) o excluye la venta con un motivo.",
   excluir: "Excluir",
   excluirComprobante: (comprobante: string) => `Excluir la venta ${comprobante}`,
   excluirVenta: (comprobante: string) => `Excluir la venta ${comprobante}`,

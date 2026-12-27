@@ -109,6 +109,7 @@ const ACCIONES: Record<AccionAuditoria, string> = {
   "venta.agregada": "Agregó una venta",
   "venta.excluida": "Excluyó una venta",
   "venta.restaurada": "Restauró una venta",
+  "venta.corregida": "Cambió los montos de una venta",
   "venta.salto_justificado": "Justificó un salto de correlatividad",
   "xml.subido": "Subió un XML",
   "periodo.estado_cambiado": "Cambió el estado de un periodo",
