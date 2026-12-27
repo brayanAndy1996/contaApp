@@ -4,18 +4,18 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (R
 
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 |---|---|---|---|---|---|---|---|
-| B1 | Pruebas de dominio y contratos (rojo) | tester | sonnet | — | ✓ | — | [ ] |
-| B2 | Dominio y `shared` ∥ B3 | backend | opus | B1 | ✓ | — | [ ] |
-| B3 | Pruebas de BD, backend y worker (rojo) ∥ B2 | tester | sonnet | B1 | ✓ | — | [ ] |
-| B4 | Migración 0114 y `packages/db` | backend | opus | B2, B3 | ✓ | — | [ ] |
-| B5 | Backend y worker ∥ B6 | backend | opus | B4 | ✓ | — | [ ] |
-| B6 | Pruebas del frontend (rojo) ∥ B4, B5 | tester | sonnet | B2, B3 | ✓ | — | [ ] |
-| B7 | Frontend ∥ B5, B8 | frontend | sonnet | B6 | ✓ | — | [ ] |
-| B8 | Ronda adversarial ∥ B7 | adversario | opus | B5 | — | ✓ | [ ] |
-| B9 | Corregir hallazgos | backend | opus | B7, B8 | — | — | [ ] |
-| B10 | E2E, criterios y capturas | tester | sonnet | B9 | — | — | [ ] |
-| B11 | Guía, curso y requerimientos ∥ B10 | devops | haiku | B9 | — | — | [ ] |
-| B12 | Revisión final contra la spec | arquitecto | opus | B10, B11 | — | — | [ ] |
+| B1 | Pruebas de dominio y contratos (rojo) | tester | sonnet | — | ✓ | — | [x] |
+| B2 | Dominio y `shared` ∥ B3 | backend | opus | B1 | ✓ | — | [x] |
+| B3 | Pruebas de BD, backend y worker (rojo) ∥ B2 | tester | sonnet | B1 | ✓ | — | [x] |
+| B4 | Migración 0114 y `packages/db` | backend | opus | B2, B3 | ✓ | — | [x] |
+| B5 | Backend y worker ∥ B6 | backend | opus | B4 | ✓ | — | [x] |
+| B6 | Pruebas del frontend (rojo) ∥ B4, B5 | tester | sonnet | B2, B3 | ✓ | — | [x] |
+| B7 | Frontend ∥ B5, B8 | frontend | sonnet | B6 | ✓ | — | [x] |
+| B8 | Ronda adversarial ∥ B7 | adversario | opus | B5 | — | ✓ | [x] |
+| B9 | Corregir hallazgos | backend | opus | B7, B8 | — | — | [x] |
+| B10 | E2E, criterios y capturas | tester | sonnet | B9 | — | — | [x] |
+| B11 | Guía, curso y requerimientos ∥ B10 | devops | haiku | B9 | — | — | [x] |
+| B12 | Revisión final contra la spec | arquitecto | opus | B10, B11 | — | — | [x] |
 | B13 | Cierre | devops | haiku | B12 | — | — | [ ] |
 
 El CI se mira con B5 y B7 hechas: antes no compila todo. Escalamientos: —

@@ -4,6 +4,16 @@ export { altaEnSoles, monedaDeMontos, montosPorConfirmar } from "./moneda-montos
 export type { MontosGuardados } from "./moneda-montos";
 export { aplicarEdicion } from "./edicion";
 export type { CambiosMontos, CeldaCuadre, CuadreEdicion, ResultadoEdicion } from "./edicion";
+export { corregirCompra } from "./corregir";
+export type {
+  AvisoCorreccion,
+  CambiosCorreccion,
+  CompraCorregible,
+  CompraCorregida,
+  EleccionSoles,
+  RechazoCorreccion,
+  ResultadoCorreccion,
+} from "./corregir";
 export { resumirCompras } from "./resumen";
 export type { Casilleros, CompraResumen, GrupoIgv, ResumenCompras } from "./resumen";
 export { aFilaReemplazo } from "./fila-reemplazo";

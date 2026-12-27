@@ -112,7 +112,8 @@ const SQL_POR_OBTENER = `select c.id as compra_id,
 
 /**
  * Las compras vivas del cliente y periodo a las que se les puede pedir XML (tipo 01/03/07/08 y proveedor con RUC), con lo que
- * necesita `planificarObtencionXml`: hallazgos vigentes, si ya hay XML y el estado de obtención efectivo. Orden de la grilla.
+ * necesita `planificarObtencionXml`: hallazgos vigentes, si ya hay XML y el estado de obtención efectivo. Orden de la grilla,
+ * por la fecha original (058b): solo decide en qué orden se piden y no vale buscar la versión de cada compra por eso.
  */
 export async function listarPorObtener(
   tx: TxConsulta,

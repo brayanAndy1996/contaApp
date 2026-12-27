@@ -53,7 +53,7 @@ const montos = (igvDg: string, igvDgng = "0.00", igvDng = "0.00") => ({
   total: Money.suma([igvDg, igvDgng, igvDng].map((v) => Money.desde(v, "PEN")), "PEN").toString(),
 });
 const compra = (id: string, igv: ReturnType<typeof montos>, extra: Partial<CompraParaResumen> = {}): CompraParaResumen =>
-  ({ id, origen: "sire", moneda: "PEN", tipoCambio: null, monedaMontos: null, excluida: false, original: igv, vigente: igv, ...extra }) as CompraParaResumen;
+  ({ id, origen: "sire", moneda: "PEN", tipoCambio: null, monedaMontos: null, excluida: false, original: igv, vigente: igv, tipoCambioOriginal: extra.tipoCambio ?? null, ...extra }) as CompraParaResumen;
 
 describe("ResumenComprasService.igvVigente (026, CA-12)", () => {
   const tx = {} as never;

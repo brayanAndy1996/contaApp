@@ -15,6 +15,7 @@ export const MOTIVOS_NO_GENERABLE = ["prevalidacion_fallida", "formato_no_oficia
 // Spec 043 (R-3, D-7): `SIN_FILAS` es un AVISO (sin fila) cuando el formato oficial permite el archivo vacío: «Sin operaciones: se enviará un
 // archivo vacío». Con el provisional sigue siendo el error SIN_FILAS de la prevalidación.
 // Spec 059a (R-13): `NOTA_DE_EXCLUIDA` señala la nota vigente cuya venta del periodo está excluida.
+// Spec 058b (P-2): `FECHA_CORREGIDA` y `TC_CORREGIDO` señalan la compra del SIRE que se enviará con otra fecha u otro TC que la propuesta.
 export const CODIGOS_AVISO_ARCHIVO = [
   "R-ISC",
   "R-NEW",
@@ -23,6 +24,8 @@ export const CODIGOS_AVISO_ARCHIVO = [
   "RAZON_SOCIAL_RECORTADA",
   "SIN_FILAS",
   "NOTA_DE_EXCLUIDA",
+  "FECHA_CORREGIDA",
+  "TC_CORREGIDO",
 ] as const;
 export type CodigoAvisoArchivo = (typeof CODIGOS_AVISO_ARCHIVO)[number];
 

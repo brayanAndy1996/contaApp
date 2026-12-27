@@ -9,6 +9,7 @@ import {
   C_2056_MIXTA,
   MENSAJES_COMPRAS as M,
   TEXTOS_058,
+  TEXTOS_058B as T58,
   TEXTO_HOSTIL,
   detalleDe,
   filaDe,
@@ -187,5 +188,68 @@ describe("HistorialCompra", () => {
     await screen.findByRole("table");
     await userEvent.setup().click(screen.getByRole("button", { name: M.cerrar }));
     expect(alCerrar).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Spec 058b · B6 (R-11): cada versión muestra antes → después de la fecha y del TC que cambió.
+describe("HistorialCompra · corregir fecha y tipo de cambio (058b)", () => {
+  const usd = filaDe({ id: uuidDe(58, 2), numero: "59", fecha: "2026-10-05", moneda: "USD", tipoCambio: "3.700" });
+  const uno = { ...versionOriginalDe(usd), fecha: "2026-10-05", tipoCambio: "3.700" };
+  const version = (n: number, fecha: string, tipoCambio: string | null, accion: "corregir" | "clasificar" = "corregir") => ({
+    ...uno,
+    n,
+    accion,
+    operacionId: uuidDe(9, n),
+    fecha,
+    tipoCambio,
+  });
+
+  async function items(versiones: unknown[], original: unknown = uno) {
+    instalarFetchCompras({
+      extra: {
+        [`GET ${BASE}/${usd.id}`]: {
+          status: 200,
+          cuerpo: { original, vigente: { ...usd, version: versiones.length }, versiones, hallazgos: [] },
+        },
+      },
+    });
+    render(<HistorialCompra contexto={contextoDe()} compraId={usd.id} alCerrar={vi.fn()} />);
+    await screen.findByRole("table");
+    return within(screen.getByRole("region", { name: M.versiones }))
+      .getAllByRole("listitem")
+      .map((i) => i.textContent!);
+  }
+  const dia = (d: number) => `0?${d}/10/2026`;
+  const fecha = (de: number, a: number) => new RegExp(`${T58.historialFecha}: ${dia(de)} → ${dia(a)}`);
+  const tc = (de: string, a: string) => `${T58.historialTc}: ${de} → ${a}`;
+
+  it("rotula «Corregida» y muestra solo lo que cambió respecto de la versión anterior", async () => {
+    const [v1, v2, v3, v4] = await items([
+      uno,
+      version(2, "2026-10-06", "3.750"),
+      version(3, "2026-10-06", "3.750", "clasificar"),
+      version(4, "2026-10-06", "3.800"),
+    ]);
+    expect(v1).not.toContain("→");
+    expect(v2).toContain(T58.accionVersion);
+    expect(v2).toMatch(fecha(5, 6));
+    expect(v2).toContain(tc("3.700", "3.750"));
+    expect(v3).not.toContain("→");
+    expect(v4).toContain(tc("3.750", "3.800"));
+    expect(v4).not.toMatch(new RegExp(`${T58.historialFecha}: `));
+  });
+
+  it("sin tipo de cambio original se ve «— → 3.750»", async () => {
+    const original = { ...uno, tipoCambio: null };
+    const [, v2] = await items([original, version(2, "2026-10-05", "3.750")], original);
+    expect(v2).toContain(tc("—", "3.750"));
+  });
+
+  it("con un servidor que no envía fecha ni TC por versión, no inventa cambios", async () => {
+    const original = versionOriginalDe(usd);
+    const [, v2] = await items([original, { ...original, n: 2, accion: "corregir", operacionId: uuidDe(9, 2) }], original);
+    expect(v2).toContain(T58.accionVersion);
+    expect(v2).not.toContain("→");
+    expect(v2).not.toContain("undefined");
   });
 });

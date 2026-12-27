@@ -18,6 +18,9 @@ const CODIGOS_FILA_VIEJA = new Set([
   "fila_excluida",
   "no_excluida",
   "no_descartable",
+  // El periodo ya se generó (quedó de solo lectura) o la moneda de los montos está sin confirmar: lo que se veía es viejo.
+  "periodo_generado",
+  "montos_sin_confirmar",
 ]);
 
 /** Tras una escritura que salió bien: la fila viene del servidor y el resumen cambió (D-4, sin actualización optimista). */

@@ -107,6 +107,8 @@ const compra = (o: Record<string, unknown> = {}) => ({
   tipoCambio: null,
   origen: "sire",
   monedaMontos: null,
+  fechaOriginal: "2026-10-05",
+  tipoCambioOriginal: o.tipoCambio ?? null,
   ...o,
 });
 const detalle = (c = compra(), montos: Record<string, string> = MONTOS) => ({

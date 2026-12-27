@@ -40,17 +40,19 @@ import { useErrorAnunciado } from "./aviso-unico";
 import { AceptarSugerencias } from "./aceptar-sugerencia";
 import { MENSAJES_DATOS_SUNAT } from "../../lib/datos-sunat";
 import { ConfirmarMontos } from "./confirmar-montos";
+import { MENSAJES_CORREGIR } from "../../lib/corregir-compra";
+import { CorregirCompra } from "./corregir-compra";
 import { EditarDatosSunat } from "./editar-datos-sunat";
 import { ExcluirCompra } from "./excluir-compra";
 import { admiteMontos } from "./montos-soles";
 
 // Menú de acciones de una fila de compras (spec 015, D-7, D-10, D-11; HU-15, HU-17). Se enchufa en la grilla por
-// `renderAcciones(fila)` (T10). Clasificar DG/DGNG/DNG, aceptar sugerencias, excluir, restaurar y descartar (solo en
-// filas agregadas a mano). Sin `sire.clasificar` no se muestra nada; con `soloLectura` el botón queda deshabilitado
+// `renderAcciones(fila)` (T10). Clasificar DG/DGNG/DNG, aceptar sugerencias, corregir fecha y tipo de cambio (058b),
+// excluir, restaurar y descartar (solo en filas agregadas a mano). Sin `sire.clasificar` no se muestra nada; con `soloLectura` el botón queda deshabilitado
 // con el motivo. Cada acción espera la respuesta del servidor y recarga la fila y el resumen: el navegador no calcula
 // ni mueve montos.
 
-type Panel = "aceptar" | "excluir" | "descartar" | "datos" | DecisionMonedaMontos | null;
+type Panel = "aceptar" | "excluir" | "descartar" | "datos" | "corregir" | DecisionMonedaMontos | null;
 
 // La celda de la grilla recorta su contenido (`overflow-hidden`) y su fila usa `transform`, que además es el bloque
 // contenedor de todo lo `fixed`: el menú y las ventanas salen por un portal a `document.body` (T10), si no se verían
@@ -65,7 +67,7 @@ function Ventana({ children }: { children: ReactNode }) {
 }
 
 /** Alto aproximado del menú: si no cabe debajo del botón, se abre hacia arriba. */
-const ALTO_MENU = 280;
+const ALTO_MENU = 315;
 /** Lo que suman las dos acciones de montos en dólares (072). */
 const ALTO_MENU_MONTOS = 90;
 const ANCHO_MENU = 224;
@@ -86,6 +88,8 @@ interface PosicionMenu {
   top?: number;
   bottom?: number;
   left: number;
+  /** En una pantalla baja no cabe entero en ningún sentido: se desplaza por dentro. */
+  maxHeight?: number;
 }
 
 export function AccionesFilaCompras({
@@ -292,8 +296,8 @@ export function AccionesFilaCompras({
             const left = Math.max(8, Math.min(caja.right - ANCHO_MENU, window.innerWidth - ANCHO_MENU - 8));
             setPosicion(
               caja.bottom + alto > window.innerHeight && caja.top > alto
-                ? { bottom: window.innerHeight - caja.top + 4, left }
-                : { top: caja.bottom + 4, left },
+                ? { bottom: window.innerHeight - caja.top + 4, left, maxHeight: caja.top - 8 }
+                : { top: caja.bottom + 4, left, maxHeight: window.innerHeight - caja.bottom - 8 },
             );
           }
           setAbierto((a) => !a);
@@ -310,7 +314,7 @@ export function AccionesFilaCompras({
           aria-label={`${M.columnas.acciones} ${comprobante}`}
           onKeyDown={alTeclear}
           style={{ position: "fixed", ...posicion }}
-          className="z-50 flex w-56 flex-col rounded-control border border-linea bg-hoja p-1 text-tinta shadow-flotante"
+          className="z-50 flex w-56 flex-col overflow-y-auto rounded-control border border-linea bg-hoja p-1 text-tinta shadow-flotante"
         >
           {admiteMontos(fila, "convertir") && item(M.montosSoles.convertir, () => abrirPanel("convertir"))}
           {admiteMontos(fila, "ya_en_soles") && item(M.montosSoles.yaEnSoles, () => abrirPanel("ya_en_soles"))}
@@ -324,6 +328,10 @@ export function AccionesFilaCompras({
               {fila.hallazgos.length > 0 &&
                 item(M.aceptarSugerencias, () => abrirPanel("aceptar"))}
               {item(MENSAJES_DATOS_SUNAT.editarDatos, () => abrirPanel("datos"))}
+              {item(
+                fila.moneda === "USD" ? MENSAJES_CORREGIR.menu : MENSAJES_CORREGIR.menuEnSoles,
+                () => abrirPanel("corregir"),
+              )}
               {item(M.excluir, () => abrirPanel("excluir"))}
             </>
           )}
@@ -387,6 +395,17 @@ export function AccionesFilaCompras({
       {panel === "datos" && (
         <Ventana>
           <EditarDatosSunat
+            contexto={contexto}
+            fila={fila}
+            alAvisar={alAvisar}
+            alTerminar={cerrarPanel}
+            alCancelar={cerrarPanel}
+          />
+        </Ventana>
+      )}
+      {panel === "corregir" && (
+        <Ventana>
+          <CorregirCompra
             contexto={contexto}
             fila={fila}
             alAvisar={alAvisar}

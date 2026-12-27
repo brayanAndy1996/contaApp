@@ -92,6 +92,8 @@ export function aVersionVista(v: VersionHistorialCompra, autores: Autores): Vers
     motivo: v.motivo,
     clasificada: v.clasificada,
     montos: { ...v.montos },
+    fecha: v.fecha,
+    tipoCambio: v.tipoCambio,
   };
 }
 

@@ -26,6 +26,7 @@ export const ULTIMA_EVALUACION = `(select max(e.n) from compra_evaluacion e wher
  *                  sugerencia evaluada con un XML no simulado: alguien pudo escribir o mover dólares. Solo cuenta la sugerencia cuya
  *                  versión tampoco tiene marca: con `PEN` se aceptó desde la 072, con los montos en soles, y deshacerla no deja nada
  *                  que revisar (H-072-1). Una fila ya por revisar que acepta otra sigue sin marca y en la lista (R-3).
+ * `c.tipo_cambio` es el original a propósito (058 R-8): sin marca no puede haber uno corregido.
  * Las ramas van de lo barato a lo caro: en soles (casi todas las filas) no se busca ninguna otra versión.
  */
 export const ESTADO_MONTOS = `(case
@@ -41,18 +42,24 @@ export const ESTADO_MONTOS = `(case
       then 'por_revisar'
     else 'en_soles' end)`;
 
+/** Spec 058b (R-10): fecha y tipo de cambio de la versión `v` de `c`: los corregidos o, si no los tiene, los de `compra`. */
+export const FECHA_VIGENTE = `coalesce(v.fecha_corregida, c.fecha)`;
+export const TIPO_CAMBIO_VIGENTE = `coalesce(v.tipo_cambio_corregido, c.tipo_cambio)`;
+
 /** Número con ceros a la izquierda para ordenar «999» antes de «1000» (el número tiene hasta 15 caracteres). */
 export const NUMERO_ORDEN = `lpad(c.numero, 20, '0') collate "C"`;
 export const SERIE_ORDEN = `c.serie collate "C"`;
 
 /**
- * Spec 058 (R-1): fila del SIRE cuyos montos vigentes (los 10 o el total) no valen lo mismo que en la versión 1. Se compara por valor, no
- * por número de versión: excluir, reclasificar sin mover montos o deshacer no la dejan «corregida». Con `v.n = 1` no se busca nada.
+ * Spec 058 (R-1): fila del SIRE cuyos montos vigentes (los 10 o el total) no valen lo mismo que en la versión 1 o, desde la 058b, con la
+ * fecha o el tipo de cambio corregidos (nunca se guardan si son los del original). Se compara por valor, no por número de versión: excluir,
+ * reclasificar sin mover montos o deshacer no la dejan «corregida». Con `v.n = 1` o la fecha o el TC corregidos no se busca nada.
  */
-export const CORREGIDA = `(c.origen = 'sire' and v.n > 1 and exists (select 1 from compra_version o
+export const CORREGIDA = `(c.origen = 'sire' and v.n > 1 and (v.fecha_corregida is not null or v.tipo_cambio_corregido is not null
+  or exists (select 1 from compra_version o
     where o.tenant_id = c.tenant_id and o.compra_id = c.id and o.n = 1
       and (o.bi_dg, o.igv_dg, o.bi_dgng, o.igv_dgng, o.bi_dng, o.igv_dng, o.no_gravado, o.isc, o.icbper, o.otros_tributos, o.total)
-        <> (v.bi_dg, v.igv_dg, v.bi_dgng, v.igv_dgng, v.bi_dng, v.igv_dng, v.no_gravado, v.isc, v.icbper, v.otros_tributos, v.total)))`;
+        <> (v.bi_dg, v.igv_dg, v.bi_dgng, v.igv_dgng, v.bi_dng, v.igv_dng, v.no_gravado, v.isc, v.icbper, v.otros_tributos, v.total))))`;
 
 /**
  * Spec 058 (R-1, P-5): los ítems del XML vigente (mayor `n`) del comprobante de `c`, o NULL si no tiene XML o es simulado (de ese no se

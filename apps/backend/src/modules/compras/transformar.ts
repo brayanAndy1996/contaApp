@@ -6,10 +6,11 @@ import type {
   CompraConXml,
   CompraLeida,
   DatosOficialesDb,
+  DatosVersionCompra,
+  DetalleCompraLeido,
   EstadoMontos,
   EvaluarCompra,
   HallazgoGuardadoCompra,
-  MarcaMonedaMontos,
   MarcasProveedores,
   MontosCompra,
   ProveedorConocido,
@@ -23,17 +24,21 @@ import {
   aplicarEdicion,
   cambiarDestino,
   COLUMNAS_COMPRA,
+  corregirCompra,
   DineroError,
   monedaDeMontos,
   MontosComprobante,
   montosPorConfirmar,
+  type CambiosCorreccion,
   type CambiosMontos,
   type CodigoReglaMotor,
   type ContextoGastos,
   type MontosGuardados,
+  type ResultadoCorreccion,
 } from "@contapp/domain";
 import { MOTIVO_EXCLUSION_MAX, type DatoSugerencia, type DatosOficialesCompraEdicion, type DestinoCompra } from "@contapp/shared";
 import { aEvaluable, fechasDe } from "./evaluable.js";
+import { procedenciaDeSoles } from "./referencia.js";
 
 /** La fila en el dominio, con `Money` en la moneda en que ESTÁN sus montos (072, R-1), que no es siempre la del comprobante. */
 export const montosDeDominio = (c: MontosGuardados & Pick<CompraLeida, "montos">): MontosComprobante =>
@@ -43,14 +48,27 @@ export const montosDeDominio = (c: MontosGuardados & Pick<CompraLeida, "montos">
 export const montosACadenas = (m: MontosComprobante): MontosCompra => ({ ...m.toJSON().columnas, total: m.total.toString() });
 
 /**
+ * Spec 058b (R-5): la fecha y el tipo de cambio corregidos de la versión vigente, como los guarda una versión: `null` si son los del
+ * original. Toda versión nueva los lleva; la única acción que los cambia es `transformarCorregir` (y deshacer, en `packages/db`).
+ */
+const correccionDe = (
+  c: Pick<CompraLeida, "fecha" | "fechaOriginal" | "tipoCambio" | "tipoCambioOriginal">,
+): Pick<DatosVersionCompra, "fechaCorregida" | "tipoCambioCorregido"> => ({
+  fechaCorregida: c.fecha === c.fechaOriginal ? null : c.fecha,
+  tipoCambioCorregido: c.tipoCambio === c.tipoCambioOriginal ? null : c.tipoCambio,
+});
+
+/**
  * Spec 043: una versión es una foto completa, así que toda acción arrastra los datos para SUNAT (CAR, vencimiento, DAM y documento
  * modificado) de la versión vigente: una versión nueva nunca los pierde. Sin datos, la propiedad no existe (CA-12). Spec 072 (R-3):
- * también arrastra la marca de la moneda de los montos, tal como está (vacía o `PEN`); completarla es cosa de `conMarca`.
+ * también arrastra la marca de la moneda de los montos, tal como está (vacía o `PEN`); completarla es cosa de `conMarca`. Spec 058b: y la
+ * fecha y el tipo de cambio corregidos.
  */
 const arrastrar = (
-  actual: Pick<CompraLeida, "datosOficiales" | "monedaMontos">,
-): { monedaMontos: MarcaMonedaMontos; datosOficiales?: DatosOficialesDb } => ({
+  actual: CompraLeida,
+): Pick<DatosVersionCompra, "monedaMontos" | "fechaCorregida" | "tipoCambioCorregido" | "datosOficiales"> => ({
   monedaMontos: actual.monedaMontos,
+  ...correccionDe(actual),
   ...(actual.datosOficiales === undefined ? {} : { datosOficiales: actual.datosOficiales }),
 });
 
@@ -101,13 +119,15 @@ export const transformarEditar: TransformarCompra = (actual, parametros) =>
     const { montos } = aplicarEdicion(antes, cambios, fechasDe({ ...actual, datosOficiales: datos }), actual);
     const editaMontos = COLUMNAS_COMPRA.some((k) => !montos.obtener(k).igual(antes.obtener(k)));
     return {
-      montos: montosACadenas(montos),
+      // El total se rehace al editar columnas (014, D-5); con solo datos para SUNAT, los montos quedan tal cual (H-058b-2).
+      montos: Object.keys(cambios).length === 0 ? actual.montos : montosACadenas(montos),
       excluida: actual.excluida,
       motivo: actual.motivo,
       clasificada: actual.clasificada,
       // 072 (R-3): cambiar un monto de una fila en soles la confirma en soles, aunque estuviera por revisar; una agregada por confirmar
       // sigue en dólares y sin marca. Editar solo datos para SUNAT no dice nada de los montos.
       monedaMontos: editaMontos && monedaDeMontos(actual) === "PEN" ? "PEN" : actual.monedaMontos,
+      ...correccionDe(actual),
       ...(datos === undefined ? {} : { datosOficiales: datos }),
     };
   });
@@ -121,6 +141,34 @@ export const transformarRestaurar: TransformarCompra = (actual) =>
   actual.excluida
     ? { montos: actual.montos, excluida: false, motivo: null, clasificada: actual.clasificada, ...arrastrar(actual) }
     : { rechazo: "no_excluida" };
+
+/** Lo que daría corregir la fecha o el TC de la fila (058b, R-7 a R-9): el mismo cálculo para guardar y para la vista. No escribe. */
+export const calcularCorreccion = (
+  d: Pick<DetalleCompraLeido, "compra" | "estadoMontos" | "versiones">,
+  cambios: CambiosCorreccion,
+): ResultadoCorreccion =>
+  corregirCompra({ ...d.compra, estadoMontos: d.estadoMontos, ...procedenciaDeSoles(d) }, cambios);
+
+/**
+ * Corregir la fecha o el tipo de cambio (058b). `leerFila` se llama desde la transformación, con la fila ya bloqueada: el estado de los montos
+ * y la procedencia de los soles no pueden cambiar entre la lectura y la escritura. Es la única acción que cambia los datos corregidos; el dominio
+ * rechaza un TC en una compra en soles (la BD no lo impide).
+ */
+export const transformarCorregir =
+  (leerFila: () => Promise<DetalleCompraLeido>): TransformarCompra =>
+  async (actual, parametros) => {
+    const r = calcularCorreccion(await leerFila(), parametros as CambiosCorreccion);
+    if (!r.ok) return { rechazo: r.rechazo };
+    return {
+      montos: montosACadenas(r.montos),
+      excluida: actual.excluida,
+      motivo: actual.motivo,
+      clasificada: actual.clasificada,
+      ...arrastrar(actual),
+      monedaMontos: r.monedaMontos,
+      ...correccionDe({ ...actual, fecha: r.fecha, tipoCambio: r.tipoCambio }),
+    };
+  };
 
 /** 072: los montos ya constan en soles; ni «Convertir a soles» ni «Ya están en soles» tienen nada que hacer. */
 const YA_CONFIRMADOS: ResultadoTransformarCompra = { rechazo: "montos_ya_confirmados" };

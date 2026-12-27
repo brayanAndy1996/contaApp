@@ -12,6 +12,7 @@ import { api, type RespuestaApi } from "./api";
 import { ETIQUETA_ROL } from "./acceso";
 import { MENSAJES_APRENDIZAJE } from "./aprendizaje";
 import { etiquetaAutor } from "./autor";
+import { MENSAJES_COMPRAS } from "./compras";
 import { fechaCorta } from "./fechas";
 
 // Consulta de auditoría (spec 017, P-2; CA-12, CA-14): lista paginada por fecha, sin filtros. Todo lo que llega se
@@ -231,6 +232,9 @@ const OPERACIONES_COMPRAS: Record<string, string> = {
   descartar: "Descarte",
   deshacer: "Deshacer",
   rehacer: "Rehacer",
+  corregir: "Corregir fecha o tipo de cambio",
+  convertir_soles: MENSAJES_COMPRAS.montosSoles.convertir,
+  confirmar_soles: MENSAJES_COMPRAS.montosSoles.yaEnSoles,
 };
 
 /** Motivos de una credencial inválida y tipos de trabajo (a veces el motivo guarda el trabajo que la verificó). */

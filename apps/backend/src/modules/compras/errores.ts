@@ -16,6 +16,8 @@ export type CodigoCompras =
   | "revisar_de_nuevo"
   | "requiere_dato"
   | "requiere_confirmacion"
+  | "montos_sin_confirmar"
+  | "requiere_eleccion_soles"
   | "estado_invalido"
   // Spec 044: «Importar propuesta» de compras con el archivo real del SIRE (mismos códigos y estados que ventas).
   | "archivo_ajeno"
@@ -51,6 +53,10 @@ const ESTADO: Record<CodigoCompras, number> = {
   // D-4: la sugerencia pide un dato (`gravado` o `destino`) o la confirmación del contador.
   requiere_dato: HttpStatus.UNPROCESSABLE_ENTITY,
   requiere_confirmacion: HttpStatus.UNPROCESSABLE_ENTITY,
+  // 058b (R-7): el TC de una fila «por confirmar» o «por revisar» no se corrige hasta confirmar la moneda de sus montos.
+  montos_sin_confirmar: HttpStatus.CONFLICT,
+  // 058b (R-7): falta decir qué hacer con los soles; el motivo lo da la vista (`eleccion`).
+  requiere_eleccion_soles: HttpStatus.UNPROCESSABLE_ENTITY,
   // D-9: el estado esperado del periodo no es el vigente (revisar desde algo que no es `abierto`, reabrir un `abierto`).
   estado_invalido: HttpStatus.CONFLICT,
   // 044 (A4): una fila con otro RUC u otro periodo; el archivo entero se rechaza.

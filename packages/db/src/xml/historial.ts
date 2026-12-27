@@ -2,6 +2,7 @@
 // proveedor en los 6 periodos anteriores al pedido, a lo sumo 50, con las tres bases de su versión vigente. El destino lo deriva
 // la pantalla. Montos como cadenas NUMERIC exactas (`::text`).
 import { consultar, type TxConsulta } from "../compras/errores";
+import { FECHA_VIGENTE } from "../compras/fragmentos";
 import { porIndice } from "../compras/por-indice";
 
 /** Tope de filas del historial. */
@@ -23,7 +24,7 @@ const SQL_HISTORIAL = `select c.periodo, c.serie, c.numero, v.bi_dg::text as bi_
     and x.n = c.version_vigente offset 0) v
   where c.cliente_id = $1 and c.doc_tipo = $3 and c.doc_numero = $4 and c.descartada_en is null
     and c.periodo < $2::char(6) and c.periodo >= to_char(to_date($2::text, 'YYYYMM') - interval '6 months', 'YYYYMM')
-  order by c.periodo desc, c.fecha desc, c.serie collate "C", lpad(c.numero, 20, '0') collate "C", c.id
+  order by c.periodo desc, ${FECHA_VIGENTE} desc, c.serie collate "C", lpad(c.numero, 20, '0') collate "C", c.id
   limit $5`;
 
 /** Las compras del proveedor (`docTipo`, `docNumero`) del cliente en los 6 periodos anteriores a `periodo`, a lo sumo 50. */

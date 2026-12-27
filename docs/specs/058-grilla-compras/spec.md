@@ -1,6 +1,6 @@
 # Spec 058 · Grilla de compras: columnas, totales y correcciones
 
-Estado: 058a hecha (2026-12-26); 058b planificada (2026-12-27; P-2, P-8 y P-9 decididas), con P-11 abierta
+Estado: 058a hecha (2026-12-26); 058b aprobada (usuario, 2026-12-27)
 Nivel de riesgo: **A** — (1) sí: fecha y tipo de cambio (TC) van a SUNAT y al IGV; (3) sí: un TC mal aplicado no se nota; (4) sí: origen, monedas y re-descarga.
 Cubre: RF-176, RF-177 (cambia RF-066), RNF-052 · HU-14, HU-16, HU-17
 
@@ -26,7 +26,7 @@ Ver más datos, corregir fecha y TC sin perder el original y que toda exclusión
 | Fila USD | Efecto |
 |---|---|
 | Del SIRE con TC, o agregada en soles | Recalcula (P-8): soles ÷ TC anterior = dólares a 2 decimales; × TC nuevo, por componente; total = suma |
-| La misma, con los soles ya corregidos a mano (el total cambió con ese TC) | Obliga a elegir «Recalcular los soles» o «Dejar los soles como están» (P-11) |
+| La misma, con los soles corregidos a mano (cambió la suma de sus columnas) o confirmados («Ya están en soles», «Dejar los soles como están») desde la última conversión; lo deshecho no cuenta | Obliga a elegir «Recalcular los soles» o «Dejar los soles como están» (P-11) |
 | Del SIRE sin TC (en dólares; hoy no entra, P-10) | Obliga a elegir «Convertir a soles» o «Ya están en soles» |
 | «Por confirmar» o «por revisar» | Se rechaza: primero se confirma la moneda (072) |
 
@@ -50,15 +50,15 @@ Ver más datos, corregir fecha y TC sin perder el original y que toda exclusión
 - [x] Casos reales: zapatilla (motivo de R-GP) y San Juan (ISC en el pie).
 
 **058b**
-- [ ] CA-6 (P-8): SIRE 370.00 + 66.60, TC de 3.700 a 3.750 → 375.00 + 67.50; resumen 436.60, 442.50 y +5.90; aviso en el previo; archivo con `3.750`. Agregada 375.11 + 67.54, de 3.750 a 3.700 → 370.11 + 66.64; de vuelta, 442.65.
-- [ ] CA-7: SIRE sin TC, 100.00 + 18.00, TC 3.750 → sin elegir, nada escrito; «Convertir», 375.00 + 67.50; «Ya están en soles», igual. Deshacer la deja sin TC y en dólares.
-- [ ] CA-8: en una «por confirmar» o «por revisar», el TC se rechaza y la fecha se guarda; sigue en su lista.
-- [ ] CA-9: base 100.00 e IGV 10.50 en 202701; fecha de 2027-01-05 a 2026-12-28 → se van R-MIX y el error `IGV`; archivo con `28/12/2026`. En USD, sale el aviso; TC y montos no cambian.
-- [ ] CA-10: en 202701 se rechazan, sin versión nueva, la fecha 2027-02-01, un TC en PEN y los TC 0, 0.375, 10.000 y 3.7501.
-- [ ] CA-11: tras corregir, `compra` y la versión 1 no cambian; re-descargar da 0 nuevas y 0 distintas.
-- [ ] CA-12, al corregir fecha y TC.
-- [ ] CA-14 (P-11): SIRE 370.00 + 66.60 con TC 3.700, soles editados a 375.00 + 67.50; TC a 3.750 → sin elegir, nada escrito; «Dejar», 375.00 + 67.50; «Recalcular», 380.06 + 68.40.
-- [ ] Casos reales: mixta 21.48/1.61 y redondeo USD.
+- [x] CA-6 (P-8): SIRE 370.00 + 66.60, TC de 3.700 a 3.750 → 375.00 + 67.50; resumen 436.60, 442.50 y +5.90; aviso en el previo; archivo con `3.750`. Agregada 375.11 + 67.54, de 3.750 a 3.700 → 370.11 + 66.64; de vuelta, 442.65.
+- [x] CA-7: SIRE sin TC, 100.00 + 18.00, TC 3.750 → sin elegir, nada escrito; «Convertir», 375.00 + 67.50; «Ya están en soles», igual. Deshacer la deja sin TC y en dólares.
+- [x] CA-8: en una «por confirmar» o «por revisar», el TC se rechaza y la fecha se guarda; sigue en su lista.
+- [x] CA-9: base 100.00 e IGV 10.50 en 202701; fecha de 2027-01-05 a 2026-12-28 → se van R-MIX y el error `IGV`; archivo con `28/12/2026`. En USD, sale el aviso; TC y montos no cambian.
+- [x] CA-10: en 202701 se rechazan, sin versión nueva, la fecha 2027-02-01, un TC en PEN y los TC 0, 0.375, 10.000 y 3.7501.
+- [x] CA-11: tras corregir, `compra` y la versión 1 no cambian; re-descargar da 0 nuevas y 0 distintas.
+- [x] CA-12, al corregir fecha y TC.
+- [x] CA-14 (P-11): SIRE 370.00 + 66.60 con TC 3.700, soles editados a 375.00 + 67.50; TC a 3.750 → sin elegir, nada escrito; «Dejar», 375.00 + 67.50; «Recalcular», 380.06 + 68.40. Tras «Dejar» o «Ya están en soles», el siguiente cambio de TC vuelve a pedir elegir; tras «Recalcular», no.
+- [x] Casos reales: mixta 21.48/1.61 y redondeo USD.
 
 ## Dependencias
 072 corte 1 en `main`; XML reales (glosa); primer envío real (P-2).
@@ -75,4 +75,4 @@ Ver más datos, corregir fecha y TC sin perder el original y que toda exclusión
 - **P-2 · Fecha o TC distintos de la propuesta (usuario):** (a) enviarlos con aviso; (b) enviar el original; (c) esperar. [(a), a confirmar en el primer envío real. RS 040-2022: el reemplazo es «para modificarla» (8-A.2.1 c); si el TC no corresponde, el generador «deberá modificar la propuesta» (Anexo 8, nota 4); las inconsistencias son «meramente ilustrativo» (8-A.2.1).] **Aprobada (a)** (usuario, 2026-12-27).
 - **P-8 · TC de una fila cuyos soles calculó SUNAT (contador):** (a) recalcula los soles; (b) cambia solo el TC; (c) elige en cada fila. [(a): el campo 27 es el TC «utilizado para la conversión a soles»; con (b) se contradicen.] **Aprobada (a)** (usuario, 2026-12-27).
 - **P-9 · Cambiar la fecha en USD (contador):** SUNAT usa el TC de la emisión (en notas, el del documento modificado). (a) Avisar; (b) exigir confirmar el TC; (c) nada. [(a): la app no tiene fuente de TC.] **Aprobada (a)** (usuario, 2026-12-27).
-- **P-11 · Corregir el TC cuando los soles ya se corrigieron a mano (usuario y contador):** recalcular los convertiría dos veces (CA-14). (a) Obligar a elegir, solo en esas filas; (b) recalcular siempre y avisar; (c) no recalcular nunca esas filas. [(a): sin elegir no se guarda nada; el resto sigue recalculando solo, como se decidió en P-8.] **Abierta** (2026-12-27).
+- **P-11 · Corregir el TC cuando los soles ya se corrigieron a mano (usuario y contador):** recalcular los convertiría dos veces (CA-14). (a) Obligar a elegir, solo en esas filas; (b) recalcular siempre y avisar; (c) no recalcular nunca esas filas. [(a): sin elegir no se guarda nada; el resto sigue recalculando solo, como se decidió en P-8.] **Aprobada (a)** (usuario, 2026-12-27). Extendida a los soles confirmados a mano (orquestador, 2026-12-27, B9).

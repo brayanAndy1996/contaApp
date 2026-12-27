@@ -144,6 +144,10 @@ export const compraVersion = pgTable(
     // Spec 072 (0113_moneda_montos): moneda en que están los montos. NULL en una fila del SIRE = soles; en una agregada USD = por
     // confirmar. Sin valor por defecto a propósito: quien no la escriba queda «por confirmar», nunca mal marcado.
     monedaMontos: text("moneda_montos"),
+    // Spec 058b (0114_compra_correccion): fecha y tipo de cambio corregidos por el usuario. NULL = los de `compra`, que conserva el
+    // original; lo vigente es `coalesce(corregida, original)`.
+    fechaCorregida: date("fecha_corregida", { mode: "string" }),
+    tipoCambioCorregido: numeric("tipo_cambio_corregido", { precision: 7, scale: 3 }),
   },
   (t) => [
     unique("compra_version_compra_n_unique").on(t.tenantId, t.compraId, t.n),
@@ -173,6 +177,12 @@ export const compraVersion = pgTable(
     check("compra_version_dam_anio_valido", sql`${t.damAnio} IS NULL OR ${t.damAnio} > 1981`),
     // En la BD es NOT VALID (0113): rige para toda fila nueva sin recorrer las existentes, que quedan en NULL.
     check("compra_version_moneda_montos_valida", sql`${t.monedaMontos} IS NULL OR ${t.monedaMontos} = 'PEN'`),
+    // También NOT VALID en la BD (0114). Exige la marca (058 R-8): sin ella la moneda de los montos se decide con el TC original. Con
+    // `= 'PEN'`, una marca vacía daría NULL y el CHECK la dejaría pasar.
+    check(
+      "compra_version_tipo_cambio_corregido_valido",
+      sql`${t.tipoCambioCorregido} IS NULL OR (${t.tipoCambioCorregido} BETWEEN 1 AND 9.999 AND ${t.monedaMontos} IS NOT DISTINCT FROM 'PEN')`,
+    ),
   ],
 );
 

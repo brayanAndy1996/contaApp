@@ -6,12 +6,13 @@ import type { Faltante, Justificado } from "../correlatividad/index";
 import { seleccionarFormato } from "../formatos/registro";
 import type { RegistroFormatos } from "../formatos/registro";
 import type { CabeceraTxt } from "../formatos/tipos";
+import { fechaOpcional, tcConTresDecimales } from "../formatos/valores";
 import { notasDeVentas } from "../notas-venta/index";
 import { invalida, leerArreglo, leerCabecera, leerFilas, leerFilasVenta, leerObjeto } from "../prevalidacion/entrada";
-import type { FilaVentaCopia } from "../prevalidacion/entrada";
+import type { FilaCopia, FilaVentaCopia } from "../prevalidacion/entrada";
 import type { ResultadoPrevalidacion } from "../prevalidacion/index";
 import { prevalidarCopia } from "../prevalidacion/prevalidar";
-import { resumirCopias, resumirCopiasVentas } from "../prevalidacion/resumen";
+import { mismoTc, resumirCopias, resumirCopiasVentas } from "../prevalidacion/resumen";
 import type { ContextoReglas } from "../reglas/index";
 import { canonDeCopias } from "./huella";
 import type { ArchivoPreparado, AvisoArchivo, EntradaPrepararCompras, EntradaPrepararVentas, MotivoNoGenerable } from "./tipos";
@@ -68,6 +69,29 @@ function avisosDeNotas(vigente: readonly FilaVentaCopia[]): AvisoArchivo[] {
   return avisos;
 }
 
+// ---------------------------------------------------------------- fecha y TC distintos de la propuesta (058b, P-2)
+/** FECHA_CORREGIDA y TC_CORREGIDO por fila del SIRE no excluida, en el orden de las filas. Nunca bloquean. */
+function avisosDeCorreccion(original: readonly FilaCopia[], vigente: readonly FilaCopia[]): AvisoArchivo[] {
+  const porId = new Map(original.map((f) => [f.id, f]));
+  const avisos: AvisoArchivo[] = [];
+  for (const v of vigente) {
+    const o = porId.get(v.id);
+    if (o === undefined || v.estado === "excluida") continue;
+    const avisar = (codigo: "FECHA_CORREGIDA" | "TC_CORREGIDO", explicacion: string): void => {
+      avisos.push(Object.freeze({ codigo, filaId: v.id, explicacion }));
+    };
+    if (o.fechaEmision !== v.fechaEmision) {
+      avisar("FECHA_CORREGIDA", `El SIRE propone ${fechaOpcional(o.fechaEmision)} y se enviará ${fechaOpcional(v.fechaEmision)}.`);
+    }
+    // Una vigente sin TC no se envía: ya es el error USD_SIN_TC.
+    if (v.tipoCambio !== null && !mismoTc(o.tipoCambio, v.tipoCambio)) {
+      const propone = o.tipoCambio === null ? "no trae tipo de cambio" : `propone el tipo de cambio ${tcConTresDecimales(o.tipoCambio)}`;
+      avisar("TC_CORREGIDO", `El SIRE ${propone} y se enviará ${tcConTresDecimales(v.tipoCambio)}.`);
+    }
+  }
+  return avisos;
+}
+
 // ---------------------------------------------------------------- composición
 function generabilidad(
   resultado: ResultadoPrevalidacion,
@@ -106,7 +130,9 @@ function prepararCompras(
   const formato = seleccionarFormato(cabecera.libro, cabecera.periodo, registroDe(v));
   const { resultado } = prevalidarCopia(vigente, cabecera, formato, reglas === undefined ? null : (reglas as ContextoReglas));
   const resumen = resumirCopias(original, vigente);
+  // Las correcciones van antes que las reglas: el DTO del previo corta en 1.000 avisos.
   const avisos = [
+    ...avisosDeCorreccion(original, vigente),
     ...resultado.avisos.map((a): AvisoArchivo => Object.freeze({ codigo: a.codigo, filaId: a.filaId, explicacion: a.explicacion })),
     ...avisoSinFilas(formato.permiteVacio, vigente),
   ];
@@ -130,7 +156,7 @@ function prepararVentas(
 
 /**
  * Previo del periodo: `resultado` = prevalidar de la vigente, `resumen` = resumirCambios del libro,
- * `avisos` (R-ISC/R-NEW/R-GP en compras con `reglas`; NOTA_DE_EXCLUIDA y SALTO_CORRELATIVIDAD en ventas), `generable`
+ * `avisos` (FECHA_CORREGIDA y TC_CORREGIDO en compras, y R-ISC/R-NEW/R-GP con `reglas`; NOTA_DE_EXCLUIDA y SALTO_CORRELATIVIDAD en ventas), `generable`
  * (apto y formato oficial o `permitirProvisional`), su `motivo` y el `canon` de la huella. `libro` debe
  * ser el de la cabecera y las filas, de ese libro; ventas no lleva `reglas` ni compras `saltos`. Forma
  * imposible → EntradaPrevalidacionInvalidaError. Pura; no muta la entrada.

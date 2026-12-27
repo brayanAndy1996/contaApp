@@ -230,6 +230,10 @@ Puedes excluir **cualquier venta que vino del SIRE**, tenga error o no. Una vent
 
 **Resultado esperado:** «Venta excluida del archivo.»; la fila muestra «Excluida» y «Motivo: …», y el resumen dice «1 venta excluida del archivo.». La numeración sigue completa: la venta cuenta como presente.
 
+![Pantalla de ventas con la F001-11 excluida: el aviso en el resumen, la numeración completa y la marca «Excluida» en la grilla](web/img/ventas-excluida.png)
+
+*La F001-11 excluida: el «Resumen» no la suma y dice «1 venta excluida del archivo.», la correlatividad la cuenta como presente y la grilla la muestra atenuada, con su motivo y «Restaurar».*
+
 Para deshacerlo, haz clic en «Restaurar» en la fila o en la lista «Ventas excluidas» del panel, y confirma («¿Restaurar la venta F002-2? Volverá a validarse y a incluirse en el archivo.»). Resultado: «Venta restaurada.».
 
 **Anuladas y de baja.** Una venta anulada o de baja debe ir en el archivo con importe 0.00, no excluida. ContApp todavía no la pone en 0.00: ese botón llega con la spec 059b, pendiente. El diálogo solo te lo advierte.

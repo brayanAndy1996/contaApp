@@ -93,7 +93,10 @@ function aBytes(xml: unknown): Uint8Array | null {
   return Buffer.from(xml, "utf8");
 }
 
-/** La fila del SIRE (versión 1) con la que el mock fabrica un XML coherente; `undefined` si no se puede armar. */
+/**
+ * La fila del SIRE (versión 1) con la que el mock fabrica un XML coherente; `undefined` si no se puede armar. Con los montos de la versión 1
+ * van su fecha y su tipo de cambio, no los corregidos (058b).
+ */
 function referenciaDe(
   c: CompraLeida,
   version1: VersionHistorialCompra,
@@ -101,19 +104,20 @@ function referenciaDe(
 ): ReferenciaXml | undefined {
   try {
     const original = version1.montos;
+    const tipoCambio = c.tipoCambioOriginal;
     // 072 (R-1): en qué moneda están los montos de la versión 1 (su marca, no la de la vigente).
     const m = monedaDeMontos({
       origen: c.origen,
       moneda: c.moneda,
-      tipoCambio: c.tipoCambio,
+      tipoCambio,
       monedaMontos: version1.monedaMontos,
     });
     const d = (v: string): Money => Money.desde(v, m);
     return {
-      fechaEmision: c.fecha,
+      fechaEmision: c.fechaOriginal,
       moneda: c.moneda,
       montosEn: m,
-      ...(c.tipoCambio === null ? {} : { tipoCambio: c.tipoCambio }),
+      ...(tipoCambio === null ? {} : { tipoCambio }),
       baseGravada: Money.suma([d(original.biDg), d(original.biDgng), d(original.biDng)], m).toString(),
       igv: Money.suma([d(original.igvDg), d(original.igvDgng), d(original.igvDng)], m).toString(),
       noGravado: d(original.noGravado).toString(),

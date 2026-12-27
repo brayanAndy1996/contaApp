@@ -64,7 +64,7 @@ En compras, en una pantalla ancha (desde 1400 px) el panel se abre como una colu
 
 1. En «Errores», pulsa «Ubicar en la grilla» del error.
 2. La grilla lleva esa fila a la vista y la resalta. En pantallas angostas el panel se cierra para no taparla; ábrelo de nuevo con «Generar archivo».
-3. Corrige la fila: acepta la sugerencia, edita o excluye ([módulo 08](08-compras.md)), o ábrela en la lupa ([módulo 09](09-lupa-y-xml.md)).
+3. Corrige la fila: acepta la sugerencia, edita o excluye ([módulo 08](08-compras.md)). Si el error es de la fecha o del tipo de cambio de una compra, corrígelos con «Acciones» → «Corregir fecha y tipo de cambio» (mismo módulo). También puedes abrirla en la lupa ([módulo 09](09-lupa-y-xml.md)).
 4. Con el panel abierto, el previo se vuelve a pedir solo cuando cambia la grilla.
 
 **Resultado esperado:** el error desaparece de la lista. Cuando no queda ninguno, verás «Sin errores.» y «El archivo está listo para generarse.».
@@ -177,10 +177,10 @@ Hay dos casos en que reabrir cambia:
 |---|---|---|---|
 | `IGV` | Compras y ventas | El IGV no corresponde a ninguna tasa vigente de la base. Ejemplo: «1.61 no es 18 % ni 10.5 % de 21.48». La tolerancia es ±0.01 en soles; en un comprobante en dólares, `0.015 × TC + 0.01` redondeado hacia arriba (±0.07 con TC 3.750), porque SUNAT convierte y redondea la base y el IGV por separado. | Sí |
 | «Los montos no cuadran con el total» (`CUADRE`) | Compras y ventas | La suma de las columnas no es igual al total. | Sí |
-| «Falta el tipo de cambio de un comprobante en USD» (`USD_SIN_TC`) | Compras y ventas | Un comprobante en USD no tiene tipo de cambio. | Sí |
+| «Falta el tipo de cambio de un comprobante en USD» (`USD_SIN_TC`) | Compras y ventas | Un comprobante en USD no tiene tipo de cambio. En compras, se escribe con «Corregir fecha y tipo de cambio» ([módulo 08](08-compras.md)). | Sí |
 | «Falta confirmar si los montos están en soles» (`MONTOS_POR_CONFIRMAR`) | Solo compras | Una compra agregada en dólares sigue «Por confirmar»: sus montos no están convertidos. Su ayuda: «Hay compras agregadas en dólares sin confirmar. En Compras, filtra «Montos por confirmar» y revisa cada una: si sus montos están en dólares, elige «Convertir a soles»; si ya están en soles, elige «Ya están en soles». Después vuelve a generar el archivo.» Mientras quede una, no se genera, también en lote. | Sí |
 | «Los montos están en dólares y deben ir en soles» (`MONTOS_EN_DOLARES`) | Solo compras | Una compra que no es agregada tiene sus montos en dólares y el archivo los declararía como soles. Con datos normales no sale. Si sale, revisa su «Historial» antes de generar. | Sí |
-| `DUPLICADO`, `FECHA_INVALIDA`, `FECHA_POSTERIOR_AL_PERIODO`, `TC_INVALIDO` | Compras y ventas | Comprobante repetido, fecha mal escrita o posterior al periodo, tipo de cambio inválido. | Sí |
+| `DUPLICADO`, `FECHA_INVALIDA`, `FECHA_POSTERIOR_AL_PERIODO`, `TC_INVALIDO` | Compras y ventas | Comprobante repetido, fecha mal escrita o posterior al periodo, tipo de cambio inválido. En compras, la fecha y el tipo de cambio se corrigen con «Corregir fecha y tipo de cambio» ([módulo 08](08-compras.md)). | Sí |
 | «Sin operaciones» (`SIN_FILAS`) | Compras y ventas | «Sin operaciones: se enviará un archivo vacío». El periodo no tiene filas para el archivo. | No: se genera un TXT vacío |
 | «Falta la fecha de vencimiento o de pago» (`FALTA_VENCIMIENTO`) | Compras y ventas | Ver «Errores del formato oficial». | Sí |
 | «Falta el documento que modifica la nota» (`FALTA_DOC_MODIFICADO`) | Compras y ventas | Una nota de crédito o débito sin su documento modificado completo. | Sí |
@@ -190,6 +190,8 @@ Hay dos casos en que reabrir cambia:
 | «Salto en la correlatividad de los comprobantes» (`SALTO_CORRELATIVIDAD`) | Solo ventas | «Falta B001-291» o «Faltan B003-402 a B003-404». Se justifica en el [módulo 07](07-ventas.md). | No |
 | «Nota de una venta excluida» (`NOTA_DE_EXCLUIDA`) | Solo ventas | «F001-1 · Nota de una venta excluida · Modifica a F001-10, que excluiste. Revisa si también va excluida.». Una nota de crédito o débito del periodo modifica una venta que excluiste. Si la nota es a mano, dice «Revisa si también la quitas.». Ver [módulo 07](07-ventas.md). | No |
 | `RAZON_SOCIAL_RECORTADA` | Compras y ventas | La razón social tenía más de 100 caracteres y se recortó a 100. | No |
+| «Fecha corregida» (`FECHA_CORREGIDA`) | Solo compras | Corregiste la fecha de una compra del SIRE que va en el archivo: «El SIRE propone 05/01/2027 y se enviará 28/12/2026.». El archivo lleva la corregida. | No |
+| «Tipo de cambio corregido» (`TC_CORREGIDO`) | Solo compras | Corregiste el tipo de cambio de una compra del SIRE que va en el archivo: «El SIRE propone el tipo de cambio 3.700 y se enviará 3.750.». Si la propuesta no lo traía: «El SIRE no trae tipo de cambio y se enviará 3.750.». Una compra con los dos datos corregidos tiene los dos avisos. | No |
 
 Si hay muchos errores, al final verás «Y N errores más que no se muestran.». Corrige los visibles y el previo mostrará los siguientes. Con los avisos pasa lo mismo: el previo muestra los primeros 1.000 y el resto lo resume en «Y N avisos más que no se muestran.». Esos avisos tampoco impiden generar.
 
@@ -213,7 +215,7 @@ Nacen de lo que pide el formato oficial de SUNAT. Cada uno bloquea la generació
 
 | Dato | Qué cuenta |
 |---|---|
-| «Modificadas» | Filas de la propuesta que cambiaste (montos, destino). |
+| «Modificadas» | Filas de la propuesta en las que cambió algún dato que va en el archivo: montos, destino y, en compras, también la **fecha** o el **tipo de cambio** corregidos, aunque los montos sean los mismos. Cada fila cuenta una vez, tenga uno o varios cambios; las excluidas y las agregadas se cuentan aparte. |
 | «Excluidas» | Filas que no irán en el archivo. |
 | «Agregadas» | Filas que agregaste a mano o desde XML. |
 | «Impacto en el IGV» | Cuánto cambia el IGV respecto de la propuesta, por DG, DGNG y DNG (los que aplican) y «Total», en soles. |
@@ -272,6 +274,7 @@ Con la versión generada, ContApp puede enviarla por ti. Es un paso aparte, con 
 - Debajo de «Versiones generadas» aparece la sección «Envío a SUNAT» con el botón «Enviar a SUNAT». Solo lo ves si tienes `sire.enviar` (Dueño y Administrador por defecto) y el envío está encendido para tu estudio.
 - Al pulsarlo se abre «Confirmar envío a SUNAT» con el resumen, y tienes que escribir el periodo (AAAAMM) para confirmar. Es una **doble confirmación**: no se puede deshacer.
 - Después ves el estado del envío y su ticket, que avanzan solos, hasta «Procesado por SUNAT» o «Procesado con errores». Si no hay errores, el periodo pasa a «Enviado a SUNAT».
+- **Se envía lo corregido.** Si corregiste la fecha o el tipo de cambio de una compra, el archivo lleva los valores corregidos, los mismos que ves en el previo. Ese punto todavía no está confirmado con un envío real: el primer envío que tenga correcciones hay que revisarlo en el SIRE (fecha y tipo de cambio de esas compras).
 - Una versión «Provisional» no se envía. Con un envío en curso no puedes reabrir ni generar.
 - El envío viene **apagado de fábrica**. En desarrollo solo funciona con un simulador. Para enviar de verdad, hace falta encenderlo en el servidor y en el estudio, y se recomienda un piloto supervisado antes del primer cliente real.
 

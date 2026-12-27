@@ -194,6 +194,25 @@ export const vistaSolesSchema = z.object({
 });
 export type VistaSoles = z.infer<typeof vistaSolesSchema>;
 
+/** Spec 058b (R-7): recalcular los soles con el TC nuevo, o dejar los montos como están porque ya son los soles correctos. */
+export const ELECCIONES_SOLES = ["convertir", "mantener"] as const;
+export type EleccionSolesCompra = (typeof ELECCIONES_SOLES)[number];
+
+/**
+ * Spec 058b: `POST …/corregir/vista`, sin escribir. Aquí solo la forma: el rango del TC y de la fecha, que haya algún cambio y si la
+ * fila admite `soles` los decide el dominio (`solicitud_invalida`).
+ */
+export const vistaCorregirCompraSchema = z.object({
+  fecha: z.iso.date().optional(),
+  tipoCambio: tipoCambioSchema.optional(),
+  soles: z.enum(ELECCIONES_SOLES).optional(),
+});
+export type VistaCorregirCompra = z.infer<typeof vistaCorregirCompraSchema>;
+
+/** Spec 058b: `POST …/corregir`. */
+export const corregirCompraSchema = vistaCorregirCompraSchema.extend({ versionBase: versionBaseSchema });
+export type CorregirCompra = z.infer<typeof corregirCompraSchema>;
+
 /**
  * Spec 072: en qué estado están los montos de una compra. `por_confirmar`: agregada con montos en dólares; `por_revisar`: fila
  * del SIRE en dólares corregida antes de la 072.

@@ -241,7 +241,7 @@ Se aprueban con la spec que los cubre. Origen: [requerimientos/2026-12-contador.
 | RF-174 | Validar en lote si los comprobantes están vigentes o anulados antes de enviar. | S | 056 |
 | RF-175 | Importar los XML que llegan a un correo de compras. | C | 057 |
 | RF-176 | Grilla de compras: vencimiento, tipo de cambio, total en soles, glosa, estado y totales al pie. *Hecho en 058a.* | S | 058 |
-| RF-177 | Corregir fecha y tipo de cambio de una compra con su valor anterior (*pendiente, 058b*); motivo obligatorio al excluir (*hecho en 058a*). Cambia RF-066. | S | 058 |
+| RF-177 | Corregir fecha y tipo de cambio de una compra con su valor anterior (*hecho en 058b*); motivo obligatorio al excluir (*hecho en 058a*). Cambia RF-066. | S | 058 |
 | RF-178 | Ventas: corregir montos (*pendiente, 059b*); excluir cualquier fila con motivo y exportar a Excel (*hecho en 059a*). | S | 059 |
 | RF-179 | Aceptar ventas con exportación, IVAP y descuentos en la descarga, la grilla y el archivo oficial. | M | 060 |
 | RF-180 | Estados del periodo hasta «Presentado», eliminar el preliminar y generar el registro final. | S | 061 |

@@ -97,6 +97,9 @@ const datosOriginales = (
 ): DatosVersion => ({
   montos: m,
   monedaMontos: marcaAlEntrar(i),
+  // Spec 058b: la versión 1 es el original; no lleva correcciones.
+  fechaCorregida: null,
+  tipoCambioCorregido: null,
   excluida: false,
   motivo: null,
   clasificada: false,
@@ -118,6 +121,8 @@ const comoLeida = (
   periodo,
   origen,
   propuestaId,
+  fechaOriginal: i.fecha,
+  tipoCambioOriginal: i.tipoCambio,
   version: 1,
   excluida: datos.excluida,
   motivo: datos.motivo,
@@ -316,6 +321,8 @@ export async function insertarCompras(
           clasificada: true,
           // 072: `aplicar_reglas_historial` no la escribe; en una fila del SIRE con tipo de cambio, sin marca son soles.
           monedaMontos: null,
+          fechaCorregida: null,
+          tipoCambioCorregido: null,
           ...(p.compra.datosOficiales === undefined ? {} : { datosOficiales: p.compra.datosOficiales }),
         },
         accion: "historial",

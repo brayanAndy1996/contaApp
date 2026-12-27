@@ -27,12 +27,18 @@ function corregirCompra(c: CompraCorregible, cambios: { fecha?; tipoCambio?; sol
 // ok: fecha, tipoCambio, montos, monedaMontos, dolares | null, cuadre, avisos
 // rechazo: solicitud_invalida | montos_sin_confirmar | requiere_eleccion_soles (motivo: sin_tc | soles_editados)
 ```
-- `CompraCorregible`: fila vigente, periodo, `estadoMontos` y `totalReferencia`: total de la primera versión en soles con el mismo TC.
+- `CompraCorregible`: fila vigente, periodo, `estadoMontos`, `totalReferencia` (el total con que los soles salieron del TC vigente; `null` si se editaron o confirmaron a mano) y `partida` (los soles que devuelve volver a su TC).
 - **TC con soles:** `convertirAPen(convertirADolares(montos, anterior), nuevo)`. Con un TC anterior ≥ 1.000 se recuperan los dólares exactos, aun tras varias correcciones. Soles sin TC anterior: solo cambia el TC.
-- **Elección obligatoria:** SIRE sin TC (`convertir` = × TC nuevo), o total distinto de `totalReferencia` (P-11). `mantener` no toca montos. Siempre marca `PEN`.
+- **Elección obligatoria:** SIRE sin TC (`convertir` = × TC nuevo), o soles editados o confirmados a mano (`totalReferencia`, P-11). `mantener` no toca montos. Siempre marca `PEN`.
 - **Solo fecha:** montos y total idénticos, aunque no cuadren; `aplicarEdicion` solo da el cuadre.
 - Un valor igual al vigente no cuenta; sin cambios, `solicitud_invalida`. También un TC en PEN o una fecha fuera de 2000-01-01 a fin del periodo.
 - **Avisos:** `igv_no_cuadra`; `revisa_tipo_cambio` (USD, fecha sin TC, salvo 07, 08, 87 y 88).
+- **Decisiones de B2** (orquestador, 2026-12-27; pruebas en `corregir-decisiones.spec.ts`):
+  1. «Convertir» una fila sin TC cuyo total no cuadra: el total es la suma, como en una fila con TC.
+  2. `soles` que la fila no pide: `solicitud_invalida` (también con solo la fecha, o en soles que nunca tuvieron TC). Excepción: `convertir` donde ya se recalcula solo da lo mismo que no enviarlo.
+  3. `igv_no_cuadra`: solo si el IGV de algún destino cuadraba y deja de cuadrar, sea por la fecha o por el TC.
+  4. Un monto que no cabe en NUMERIC(14,2): `solicitud_invalida`, sin escribir, como en las demás acciones.
+  - Con TC anterior y `totalReferencia` `null`, pide elegir (`soles_editados`). El TC corregido sale con 3 decimales.
 - `resumirCompras` y `resumirCopias`: una fila del SIRE cuyo original no convierte y cuya vigente sí suma solo en lo vigente y no sale en `filasSinConvertir`.
 - `prepararCompras`: avisos `FECHA_CORREGIDA` y `TC_CORREGIDO` por fila del SIRE no excluida que difiera del original, antes que los demás. No bloquean ni entran en la huella.
 
@@ -45,7 +51,7 @@ function corregirCompra(c: CompraCorregible, cambios: { fecha?; tipoCambio?; sol
 Acción de versión `corregir`. Errores: 409 `montos_sin_confirmar`, 422 `requiere_eleccion_soles`. `versiones[]` gana `fecha` y `tipoCambio`, opcionales.
 
 ## Backend y worker
-- `acciones.service.ts`: `corregir` por `deFila` (alcance, estado, bloqueo, `versionBase`, `conMarca`, reglas) y `vistaCorregir` como `calcular`. `totalReferencia` se lee tras el bloqueo. `arrastrar` y `transformarEditar` copian las correcciones.
+- `acciones.service.ts`: `corregir` por `deFila` (alcance, estado, bloqueo, `versionBase`, `conMarca`, reglas) y `vistaCorregir` como `calcular`. `totalReferencia` y `partida` salen de `procedenciaDeSoles` (`referencia.ts`), que recorre las versiones leídas tras el bloqueo; deshacer y rehacer toman la procedencia de la versión que copian (`operacionTratadaId`). «Recalcular» con el mismo resultado (montos muy pequeños) no se distingue de «Dejar»: se vuelve a preguntar. `arrastrar` y `transformarEditar` copian las correcciones.
 - `acumulado.ts`: la versión 1 y `tiposCambioDe` usan `tipoCambioOriginal`.
 - `obtener-xml.ts` (mock): con los montos de la versión 1 van su fecha y TC originales.
 
@@ -68,6 +74,6 @@ Migrar con la versión anterior en marcha es seguro: lo que escriba queda vacío
 ## Riesgos
 - **P-11 abierta:** se construye (a), que nunca recalcula sin elección; (b) y (c) solo quitan esa condición.
 - **TC anterior menor que 1.000** (alta mal tecleada): los dólares pueden variar céntimos; se ven en la tabla.
-- **Volver a mano al TC original** puede diferir en un céntimo del SIRE; «Deshacer» devuelve lo exacto.
+- **Volver a mano al TC original** devuelve los soles del SIRE (en una agregada, los de su alta o conversión) si desde entonces los montos solo cambiaron por `corregir`; excluir, restaurar y deshacer no lo impiden. Si se editaron, reclasificaron (también «Según historial») o se aceptó una sugerencia que los movió, se confirmaron los soles, se calculan y pueden diferir en céntimos; «Deshacer» devuelve lo exacto. Encadenar correcciones no acumula diferencia: con TC de 1.000 o más se recuperan siempre los mismos dólares.
 - **SIRE sin TC:** hoy no entra (P-10). Grilla y Excel la rotulan «en soles»: queda para P-10.
 - **SUNAT:** confirmar en el primer envío real que acepta lo corregido (P-2).

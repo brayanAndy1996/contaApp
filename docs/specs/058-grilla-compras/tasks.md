@@ -109,7 +109,7 @@ Escalamientos: —
 - **Hacer**: PR, `ESTADO.md`, `cierre.md`. La spec sigue `en curso` por la 058b.
 - **Hecho cuando**: CI en verde.
 
-## 058b · pendiente de P-2, P-8 y P-9 (sin detallar)
+## 058b · hecha: ver `tasks-058b.md`
 - [ ] Migración: fecha y TC en `compra_version`.
 - [ ] Dominio y API: validar, recalcular por componente y vista previa (R-5 a R-9).
 - [ ] Resumen, Excel, archivo y re-descarga con lo vigente (R-10 y R-11). Ojo: con una fila del SIRE sin TC y marca `PEN` (hoy imposible), el pie la suma y `resumirCompras` no, porque descarta la fila si la versión 1 no convierte.

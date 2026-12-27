@@ -175,7 +175,7 @@ export function resumenXml(c: CompraEvaluable, opciones: Pick<OpcionesEvaluar, "
 }
 
 /** Fechas con que se eligen las tasas de IGV de la compra (053, R-2 y R-3). */
-export function fechasDeCompra(c: CompraEvaluable): FechasTasa {
+export function fechasDeCompra(c: Pick<CompraEvaluable, "tipoDoc" | "fecha" | "datosOficiales">): FechasTasa {
   return { tipo: c.tipoDoc, emision: c.fecha, modificado: c.datosOficiales?.modificado?.fecha };
 }
 

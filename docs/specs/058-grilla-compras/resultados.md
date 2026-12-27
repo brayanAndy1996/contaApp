@@ -217,3 +217,78 @@ Ningún fallo ajeno apareció en estas suites. No se corrieron `aislamiento`, `b
 **RUC de prueba (D-2):** en las líneas añadidas de pruebas (sin los `contenido.js` generados de las guías), 6 de 40 literales tipo RUC tienen dígito verificador válido según `packages/shared/src/clientes/ruc.ts`. Están en `desde-xml-058.spec.ts` (2), `grilla-058.adv.int.spec.ts` (2) y `tests/e2e/flujos/grilla-058.e2e.ts` (2). Los 6 son del catálogo sintético del repositorio (`fixtures/rucs-prueba.json`): D-2 queda cerrado.
 
 **Sin verificar:** PostgreSQL 17 y el CI (pendiente del PR), táctil y lector de pantalla reales, glosas de XML reales.
+
+# Resultados 058b · Corregir la fecha y el tipo de cambio
+
+- **B1** (pruebas de dominio y contratos): 127 nuevas; las cifras de CA-6, CA-7 y CA-14, calculadas a mano, cuadran.
+- **B2** (ff462c53): `shared` 5442, dominio 5043; `corregir.ts` con 100 % de cobertura. Bordes decididos, en `plan-058b.md`.
+- **B3** (0debca1d): BD 23, índice +15, backend 40, worker 6, `hu40` +2 rutas.
+- **B4** (4be79609): migración 0114, 3 a 4 ms con 133.333 versiones, sin reescribir. `packages/db` 2.773. Listado de 5.000: 1,05×. Página de 1.000: 1,27× (+20 ms), sobre el límite de 1,2×: aceptado por el orquestador, porque ordenar por la fecha vigente obliga a leer las versiones.
+- **B5** (59b2cd14): int del backend 3239 y del worker 293. Toda acción que crea una versión conserva la corrección (`conserva-correccion-058b.int.spec.ts`).
+- **Borde del céntimo** (e1a56af8): 3.700 → 3.750 → 3.700 daba 117.99 por 118.00. Ahora volver al TC original devuelve los soles del SIRE, salvo que una edición, clasificación o sugerencia haya movido montos.
+- **B6 y B7** (11b95da0, 482f077d): frontend 2680; diálogo visto a 390, 1366 y 1440 px con respuestas simuladas. Auditoría con nombre para cada operación (2b3f294e).
+
+## B10 · E2E, criterios y capturas (2026-12-27)
+
+E2E con backend, worker y base reales (PostgreSQL 16, adaptadores en `mock`). Nueva: `tests/e2e/flujos/corregir-058b.e2e.ts` (9 pruebas, E-20); `siembra-grilla.ts` admite la fecha de la fila. No se tocó código de producción. «int» = `corregir-058b.int.spec.ts` (backend) salvo que diga worker.
+
+| Criterio | Estado | Evidencia |
+|---|---|---|
+| CA-6 | cumple | E2E «CA-6 · TC 3.700 → 3.750»: 375.00 / 67.50 / 442.50 en grilla, pie, resumen (436.60, 442.50, +5.90), Excel, archivo e historial; previo con el aviso e impacto 0.90; deshacer. Agregada 375.11: int «de 3.750 a 3.700 → 370.11 + 66.64» |
+| CA-7 | cumple | E2E «CA-7»: sin elegir no escribe; «Convertir» y «Ya están en soles»; deshacer la deja sin TC y en dólares. int «CA-7» |
+| CA-8 | cumple | E2E «CA-8»: TC rechazado (diálogo y 409), fecha guardada, siguen en «por confirmar» y «por revisar». int «CA-8» |
+| CA-9 | cumple, con nota | E2E «202701 con IGV 10.50» (teclado; se va R-MIX; Excel e historial) y «previo y archivo» (2025-12-28 → 2026-01-05: se va el error, avisa, la línea lleva la fecha). La línea con `28/12/2026`: int del worker. Aviso en USD: E2E «lupa» |
+| CA-10 | cumple | E2E «202701»: 2027-02-01 y TC en PEN, 400 en las dos rutas y sin versión. TC 0, 0.375, 10.000 y 3.7501: int «CA-10» y `corregir.spec.ts` |
+| CA-11 | cumple | E2E «lupa»: tras re-descargar, 0 nuevas y 0 distintas, original y versión 1 iguales. int del worker «re-descargar no pisa» |
+| CA-12 | cumple | E2E «CA-12»: 409 de otra persona en el diálogo, excluida, generado, lectura 403, ajeno 404. int «CA-12», `hu40` |
+| CA-14 | cumple | E2E «CA-14»: «Dejar» 375.00 + 67.50, «Recalcular» 380.06 + 68.40; tras «Dejar» y «Ya están en soles» (E2E «CA-7») vuelve a pedir; tras «Recalcular», no |
+| Casos reales | cumple | E2E «lupa»: F001-4062 → 0.56 + 0.11 = 0.67; mixta 21.48 / 1.61 intacta al cambiar la fecha y 80.55 + 6.04 en USD a 3.750 |
+| 390 px y teclado | cumple | E2E «390 px»: el diálogo cabe, la página no se desplaza, Tab no sale, Enter guarda y devuelve el foco |
+
+**Nota de CA-9:** el previo y el archivo rechazan un periodo posterior al mes en curso (012b), así que 202701 no se genera en el navegador antes de enero de 2027.
+
+**Capturas** (datos del catálogo sintético, revisadas una por una): `compras.png` y `compras-movil.png` rehechas; nuevas `compras-corregir.png` y `ventas-excluida.png`.
+
+**Suite completa** (base limpia)
+
+| Suite | Resultado |
+|---|---|
+| domain · shared · sunat · sire-archivo | 5055 (3 todo) · 5442 · 1521 · 467 |
+| db · crypto · storage · correo · queue · sunat-sol · limites | 2773 · 291 · 427 · 118 · 1105 · 570 · 347 |
+| aislamiento | 5451 verdes, 1 roja conocida (`credencial-r1a.adv:150`, PG 16), 2 expected fail |
+| backend (unitarias · integración) | 1888 · 6113 (1 expected fail) |
+| worker (unitarias · integración) · queue int | 1005 · 1071 · 123 |
+| frontend | 2692 |
+| E2E · volumen (un worker) | 153 verdes, 2 rojas conocidas (`correo:226`, `cuenta-segura:138`) · 3 |
+| lint, typecheck, build | en verde |
+
+**Cobertura:** umbrales por archivo cumplidos en `domain` (`corregir.ts` 100 %), `db` (la corrida solo falla por `credencial-r1a`), `backend` (tocados: mínimo 92 % de ramas) y `worker`. `shared`, líneas tocadas 100 %. Frontend (sin configuración), líneas tocadas: 93,7 % de sentencias y 91,6 % de ramas.
+
+**Diff contra `origin/main`:** sin credenciales, rutas de máquina, correos ni nombres. un RUC de ejemplo con dígito verificador válido, fuera del catálogo, ya estaba en 184 archivos de `main`; en las pruebas nuevas de la 058b se cambió por RUC del catálogo sintético.
+
+**Para saber** (anterior a la 058b): el diálogo e historial escriben «5/1/2027» y el previo «05/01/2027»; el previo de un periodo futuro dice «Revisa los datos: la solicitud no es válida.».
+
+**Sin verificar:** PostgreSQL 17 y el CI, táctil y lector de pantalla reales, XML reales, y que SUNAT acepte lo corregido (P-2).
+
+## B12 · Revisión final contra la spec (2026-12-27)
+
+**Aprobada, sin correcciones de código.** CA-6 a CA-12, CA-14 y los casos reales de la 058b se cumplen; se contrastó el código, no solo la evidencia. Ningún hallazgo nuevo de severidad alta, media o baja en lo construido.
+
+**Corrido aquí, en verde:** dominio (compras, archivos, prevalidación, dinero y comprobante: 1.680), `shared` (compras y archivos), frontend (compras, archivos, auditoría y fechas: 428), backend int `corregir-058b*` y `conserva-correccion` (82), `hu40` (841), worker int 058b (13), aislamiento de la 058b, índice, deshacer y 072 (110), `typecheck` y E2E `corregir-058b` (9 de 9). Además, una prueba propia que no se guardó: 4.000 filas al azar con cadenas de hasta 5 TC de 1.000 a 9.999 contra una cuenta aparte en enteros. Cada paso da lo mismo, los dólares no cambian desde la primera corrección y volver al TC original devuelve los soles del SIRE.
+
+| Tema | Comprobado en el código |
+|---|---|
+| Cálculo | Una sola función (`corregirCompra`) para la vista y para guardar; el navegador no calcula. Redondeo alejándose de cero, también en notas |
+| P-11 (a) | Tras «Ya están en soles» o «Dejar», vuelve a pedir elegir, también si en medio se excluye, se restaura o se corrige la fecha; tras «Recalcular», no; lo deshecho no cuenta |
+| Consistencia | Procedencia leída tras bloquear la fila, en la misma `withTenant()`; toda versión nueva arrastra la corrección; las funciones SQL que insertan versiones solo parten de la 1, que nunca la lleva |
+| Original | `compra`, la versión 1, la comparación al re-descargar y `ESTADO_MONTOS` usan los valores originales; el resto, los vigentes |
+| Permisos y rastro | `sire.clasificar` y estado del periodo en las dos rutas; auditoría sin valores |
+| Repositorio público | Sin secretos, correos ni rutas de máquina en el diff; capturas con datos sintéticos |
+
+**Guía:** textos literales comprobados contra `lib/corregir-compra.ts`, `lib/compras.ts`, `lib/archivos.ts` y `preparar.ts`; quitadas las dos marcas. Volver al TC original: exacto, salvo que se haya clasificado en otro destino, editado o aceptado una sugerencia que movió montos (reproducido: 117.99 por 118.00). «Modificadas» cuenta también las filas con solo la fecha o el TC corregidos (`difiere`, `prevalidacion/resumen.ts`). Enlazadas las dos capturas nuevas y corregido el pie de `compras.png`, que describía la anterior.
+
+**Anteriores a la 058b**, anotados en las notas de `ESTADO.md` (`HALLAZGOS.md` es solo de cerrados): fecha sin ceros y mensaje del previo de un periodo futuro.
+
+**Para saber:** en `compras-corregir.png` el campo de fecha sale en mes/día (idioma del Chromium de pruebas); el pie de la imagen lo explica.
+
+**Sin verificar:** no se repitieron la suite completa ni los tiempos (valen B4 y B10); PostgreSQL 17 y el CI, táctil y lector de pantalla reales, y que SUNAT acepte lo corregido (P-2, primer envío real).

@@ -43,7 +43,7 @@
 3. Una pestaña abierta antes del despliegue recibe 400 si excluye con un motivo solo invisible. Si su previo trae el aviso de notas, muestra «Ocurrió un error. Inténtalo de nuevo.»: hay que recargar la página, reintentar no basta. Volver atrás no daña nada.
 
 ## Pendiente
-- 059b: aprobada (P-2 y P-5), por planificar, después de la 058b. Migración 0114, o 0115 si la 058b llega antes.
+- 059b: aprobada (P-2 y P-5), por planificar, después de la 058b. Migración 0115 (la 058b usa la 0114).
 - Fuera de la 059 (spec): avisar al excluir solo la nota, o al quitar una factura a mano.
 - Notas de más de 10 por venta: el diálogo nombra 10 y cuenta el resto («y N más»).
 - Capturas de la guía de ventas: pendientes.

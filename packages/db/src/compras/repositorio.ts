@@ -11,6 +11,7 @@ import {
   type Fila,
   type TxConsulta,
 } from "./errores";
+import { FECHA_VIGENTE, TIPO_CAMBIO_VIGENTE } from "./fragmentos";
 import { porIndice } from "./por-indice";
 import { leerXmlVigentesDeCompras } from "../xml/documentos";
 import {
@@ -20,6 +21,7 @@ import {
   datosDeFilaCompra,
   mismosDatosOficialesCompra,
 } from "../datos-oficiales";
+import { tipoCambioConEscala } from "../ventas/preparacion";
 import {
   COLUMNAS_MONTO,
   type CompraConXml,
@@ -44,10 +46,14 @@ const MONTOS_ENTRADA = `bi_dg text, igv_dg text, bi_dgng text, igv_dgng text, bi
 const MONTOS_CAST = `x.bi_dg::numeric, x.igv_dg::numeric, x.bi_dgng::numeric, x.igv_dgng::numeric, x.bi_dng::numeric,
   x.igv_dng::numeric, x.no_gravado::numeric, x.isc::numeric, x.icbper::numeric, x.otros_tributos::numeric, x.total::numeric`;
 
-/** Columnas de `compra c` unida a la versión `v` que se quiere leer, en la forma de `CompraLeida`. */
+/**
+ * Columnas de `compra c` unida a la versión `v` que se quiere leer, en la forma de `CompraLeida`. La fecha y el tipo de cambio son los de
+ * esa versión (058b): con la 1 salen los originales, así que sirve igual para el lado original y el vigente del archivo.
+ */
 export const COLUMNAS_LEIDA = `c.id, c.cliente_id, c.periodo, c.propuesta_id, c.origen, c.clave, c.tipo_doc, c.serie, c.numero,
-  c.doc_tipo, c.doc_numero, c.razon_social, to_char(c.fecha, 'YYYY-MM-DD') as fecha, c.moneda,
-  c.tipo_cambio::text as tipo_cambio, v.n as version, v.excluida, v.motivo, v.clasificada,
+  c.doc_tipo, c.doc_numero, c.razon_social, to_char(${FECHA_VIGENTE}, 'YYYY-MM-DD') as fecha,
+  to_char(c.fecha, 'YYYY-MM-DD') as fecha_original, c.moneda, (${TIPO_CAMBIO_VIGENTE})::text as tipo_cambio,
+  c.tipo_cambio::text as tipo_cambio_original, v.n as version, v.excluida, v.motivo, v.clasificada,
   v.bi_dg::text as bi_dg, v.igv_dg::text as igv_dg, v.bi_dgng::text as bi_dgng, v.igv_dgng::text as igv_dgng,
   v.bi_dng::text as bi_dng, v.igv_dng::text as igv_dng, v.no_gravado::text as no_gravado, v.isc::text as isc,
   v.icbper::text as icbper, v.otros_tributos::text as otros_tributos, v.total::text as total, v.moneda_montos,
@@ -90,6 +96,8 @@ export const aCompraLeida = (f: Fila): CompraLeida => ({
   fecha: f.fecha,
   moneda: f.moneda,
   tipoCambio: f.tipo_cambio,
+  fechaOriginal: f.fecha_original,
+  tipoCambioOriginal: f.tipo_cambio_original,
   version: f.version,
   excluida: f.excluida,
   motivo: f.motivo,
@@ -99,12 +107,21 @@ export const aCompraLeida = (f: Fila): CompraLeida => ({
   ...datosDeFilaCompra(f),
 });
 
+/** Los dos datos corregidos de una versión, tal como están guardados. */
+export const correccionDeFila = (
+  f: Fila,
+): Pick<DatosVersion, "fechaCorregida" | "tipoCambioCorregido"> => ({
+  fechaCorregida: f.fecha_corregida,
+  tipoCambioCorregido: f.tipo_cambio_corregido,
+});
+
 const aVersion = (f: Fila): VersionFila => ({
   id: f.id,
   compraId: f.compra_id,
   n: f.n,
   montos: montosDe(f),
   monedaMontos: f.moneda_montos,
+  ...correccionDeFila(f),
   excluida: f.excluida,
   motivo: f.motivo,
   clasificada: f.clasificada,
@@ -122,10 +139,12 @@ export const datosDe = (c: CompraLeida): DatosVersion => ({
   motivo: c.motivo,
   clasificada: c.clasificada,
   monedaMontos: c.monedaMontos,
+  fechaCorregida: c.fecha === c.fechaOriginal ? null : c.fecha,
+  tipoCambioCorregido: c.tipoCambio === c.tipoCambioOriginal ? null : c.tipoCambio,
   ...(c.datosOficiales === undefined ? {} : { datosOficiales: c.datosOficiales }),
 });
 
-/** Igualdad exacta de dos versiones por valor (cadenas, booleanos, motivo, moneda de los montos y datos para SUNAT). */
+/** Igualdad exacta de dos versiones por valor (cadenas, booleanos, motivo, moneda de los montos, correcciones y datos para SUNAT). */
 const COLUMNAS_COMPARADAS = [...COLUMNAS_MONTO, "total"] as const;
 
 export function mismosDatos(a: DatosVersion, b: DatosVersion): boolean {
@@ -133,7 +152,9 @@ export function mismosDatos(a: DatosVersion, b: DatosVersion): boolean {
     a.excluida !== b.excluida ||
     a.clasificada !== b.clasificada ||
     a.motivo !== b.motivo ||
-    a.monedaMontos !== b.monedaMontos
+    a.monedaMontos !== b.monedaMontos ||
+    a.fechaCorregida !== b.fechaCorregida ||
+    a.tipoCambioCorregido !== b.tipoCambioCorregido
   )
     return false;
   if (!mismosDatosOficialesCompra(a.datosOficiales, b.datosOficiales)) return false;
@@ -239,17 +260,19 @@ export async function moverPunteros(
 // CHECK de 0100 (un CAR o un año que no cumplen tumban la escritura entera con 23514: quien llama valida antes).
 const SQL_INSERTAR_VERSIONES_SIN_RETORNO = `insert into compra_version (compra_id, n, ${MONTOS_SQL}, excluida, motivo, clasificada, accion,
     operacion_id, usuario_id, car, fecha_vencimiento, dam_anio, mod_fecha, mod_tipo, mod_serie, mod_numero, mod_dam,
-    moneda_montos)
+    moneda_montos, fecha_corregida, tipo_cambio_corregido)
   select x.compra_id, x.n, ${MONTOS_CAST}, x.excluida, x.motivo, x.clasificada, x.accion, x.operacion_id, x.usuario_id,
          x.car, x.fecha_vencimiento::date, x.dam_anio::smallint, x.mod_fecha::date, x.mod_tipo, x.mod_serie, x.mod_numero, x.mod_dam,
-         x.moneda_montos
+         x.moneda_montos, x.fecha_corregida::date, x.tipo_cambio_corregido::numeric
     from jsonb_to_recordset($1::jsonb) as x(compra_id uuid, n int, ${MONTOS_ENTRADA}, excluida boolean, motivo text,
       clasificada boolean, accion text, operacion_id uuid, usuario_id uuid, car text, fecha_vencimiento text, dam_anio text,
-      mod_fecha text, mod_tipo text, mod_serie text, mod_numero text, mod_dam text, moneda_montos text)`;
+      mod_fecha text, mod_tipo text, mod_serie text, mod_numero text, mod_dam text, moneda_montos text,
+      fecha_corregida text, tipo_cambio_corregido text)`;
 
 const SQL_INSERTAR_VERSIONES = `${SQL_INSERTAR_VERSIONES_SIN_RETORNO}
   returning id, compra_id, n, ${MONTOS_TEXTO}, excluida, motivo, clasificada, accion, operacion_id, usuario_id, creada_en,
-    moneda_montos, ${COLUMNAS_DATOS_COMPRA_SIN_ALIAS}`;
+    moneda_montos, to_char(fecha_corregida, 'YYYY-MM-DD') as fecha_corregida,
+    tipo_cambio_corregido::text as tipo_cambio_corregido, ${COLUMNAS_DATOS_COMPRA_SIN_ALIAS}`;
 
 /**
  * Una fila de `compra_version` por entrada, devueltas en el orden de `lote`. Con `devolver = false` no se leen de vuelta (salen
@@ -289,6 +312,8 @@ export async function insertarVersiones(
             operacion_id: p.operacionId,
             usuario_id: p.usuarioId,
             moneda_montos: p.datos.monedaMontos,
+            fecha_corregida: p.datos.fechaCorregida,
+            tipo_cambio_corregido: p.datos.tipoCambioCorregido,
             ...columnasDeCompra(p.datos.datosOficiales),
           })),
         ),
@@ -313,6 +338,25 @@ const SQL_INSERTAR_EVALUACIONES = `insert into compra_evaluacion (compra_id, ver
   select x.compra_id, x.version_n, x.n, x.documento_xml_id
     from jsonb_to_recordset($1::jsonb) as x(compra_id uuid, version_n int, n int, documento_xml_id uuid)`;
 
+/**
+ * Spec 058b (R-5): los datos de la versión como se guardan. El tipo de cambio, con la escala de la columna; una fecha o un tipo de cambio que
+ * valen lo mismo que el original («3.7» es «3.700»), `null`: así «corregida», deshacer y el historial solo ven correcciones de verdad.
+ */
+const comoSeGuardan = (
+  compra: CompraLeida,
+  datos: DatosVersion,
+): DatosVersion => {
+  const fecha = datos.fechaCorregida ?? compra.fechaOriginal;
+  const tc = datos.tipoCambioCorregido
+    ? tipoCambioConEscala(datos.tipoCambioCorregido)
+    : compra.tipoCambioOriginal;
+  return {
+    ...datos,
+    fechaCorregida: fecha === compra.fechaOriginal ? null : fecha,
+    tipoCambioCorregido: tc === compra.tipoCambioOriginal ? null : tc,
+  };
+};
+
 /** La compra tal como queda con la versión nueva: es lo que `evaluar` recibe (con su XML). */
 export const conVersion = (
   compra: CompraLeida,
@@ -327,6 +371,8 @@ export const conVersion = (
   clasificada: datos.clasificada,
   montos: datos.montos,
   monedaMontos: datos.monedaMontos,
+  fecha: datos.fechaCorregida ?? compra.fechaOriginal,
+  tipoCambio: datos.tipoCambioCorregido ?? compra.tipoCambioOriginal,
   ...(datos.datosOficiales === undefined ? {} : { datosOficiales: datos.datosOficiales }),
 });
 
@@ -494,11 +540,12 @@ export async function evaluarYGuardar(
  */
 export async function escribirVersiones(
   tx: TxConsulta,
-  lote: VersionPorEscribir[],
+  pedidas: VersionPorEscribir[],
   evaluar: Evaluar,
   devolver = true,
 ): Promise<VersionFila[]> {
-  if (lote.length === 0) return [];
+  if (pedidas.length === 0) return [];
+  const lote = pedidas.map((p) => ({ ...p, datos: comoSeGuardan(p.compra, p.datos) }));
   // El XML vigente se lee con las filas ya bloqueadas por quien llama y antes de escribir; las escrituras no lo cambian.
   const xmls = await xmlDeCompras(
     tx,

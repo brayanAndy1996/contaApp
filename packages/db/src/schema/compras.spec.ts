@@ -186,9 +186,17 @@ describe("esquema 014: compra_version", () => {
         "mod_dam",
         // Spec 072 (0113): los montos de la versión están en soles (`PEN`) o sin marca.
         "moneda_montos",
+        // Spec 058b (0114): fecha y TC corregidos; vacías = los de `compra`. Cambia la lista por R-5 (spec 058).
+        "fecha_corregida",
+        "tipo_cambio_corregido",
       ].sort(),
     );
     expect(c.columns.filter((x) => /_at$/.test(x.name))).toEqual([]);
+  });
+
+  it("058b: fecha_corregida es date y tipo_cambio_corregido numeric(7, 3), como los de `compra`", () => {
+    expect(col("fecha_corregida")?.getSQLType()).toBe("date");
+    expect(col("tipo_cambio_corregido")?.getSQLType()).toBe("numeric(7, 3)");
   });
 
   it("los 10 montos y el total son numeric(14, 2) NOT NULL: nunca doble precision ni entero", () => {
@@ -201,10 +209,13 @@ describe("esquema 014: compra_version", () => {
   it("solo motivo, operacion_id y usuario_id son opcionales; motivo es varchar(200); n integer", () => {
     // Spec 043: los 8 datos del formato oficial también son opcionales (NULL = la versión no los trae).
     // Spec 072: `moneda_montos` vacía = guardada antes de la marca (o USD sin tipo de cambio).
+    // Spec 058b (R-5): las dos columnas de la corrección también son opcionales.
     expect(opcionales(c)).toEqual(
       [
         "car",
         "dam_anio",
+        "fecha_corregida",
+        "tipo_cambio_corregido",
         "fecha_vencimiento",
         "mod_dam",
         "mod_fecha",

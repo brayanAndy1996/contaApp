@@ -260,3 +260,75 @@ describe("D-3 · buscar la versión de cada compra no depende de las estadístic
     expect(await enTx(ajuste)).toBe("on");
   });
 });
+
+// Spec 058b · B3 (rojo). Las lecturas que miran la fecha y el TC vigentes (orden, cursor, «corregida», detalle y corregir) siguen
+// buscando la versión de cada compra por su índice. Va al final: deja todas las filas corregidas.
+describe("058b · con las filas corregidas, las lecturas siguen por el índice", () => {
+  const MONTOS = "bi_dg, igv_dg, bi_dgng, igv_dgng, bi_dng, igv_dng, no_gravado, isc, icbper, otros_tributos, total";
+
+  beforeAll(async () => {
+    await admin.query(
+      `insert into compra_version (tenant_id, compra_id, n, ${MONTOS}, accion, moneda_montos, fecha_corregida, tipo_cambio_corregido)
+       select v.tenant_id, v.compra_id, v.n + 1, ${MONTOS.split(", ").map((m) => `v.${m}`).join(", ")}, 'corregir', 'PEN',
+              date '2026-03-01' + (c.numero::int % 20), case when c.moneda = 'USD' then 3.8 end
+         from compra c join compra_version v on v.compra_id = c.id and v.n = c.version_vigente
+        where c.tenant_id = $1 and c.numero ~ '^[0-9]+$'`,
+      [X],
+    );
+    await admin.query("update compra set version_vigente = version_vigente + 1 where tenant_id = $1 and numero ~ '^[0-9]+$'", [X]);
+  }, 60_000);
+
+  it("orden y cursor por fecha, TC y origen: la segunda página sigue a la primera y ningún plan recorre la tabla", async () => {
+    await enTx(async (tx) => {
+      const e = espiar(tx);
+      for (const orden of ["fecha", "tipoCambio", "origen"]) {
+        for (const sentido of ["asc", "desc"]) {
+          const una = await listar(e.tx, c.id, P, { limite: 50, orden, sentido });
+          const dos = await listar(e.tx, c.id, P, { limite: 50, orden, sentido, cursor: una.siguiente });
+          const ids2 = new Set([...una.filas, ...dos.filas].map((f: { compra: { id: string } }) => f.compra.id));
+          expect(ids2.size, `${orden} ${sentido}`).toBe(100);
+        }
+      }
+      const porFecha = await listar(e.tx, c.id, P, { limite: 1, orden: "fecha", sentido: "desc" });
+      expect(porFecha.filas[0].compra).toMatchObject({ fecha: "2026-03-20", fechaOriginal: "2026-03-05" });
+      expect(repetidos(e.vistas)).toEqual([]);
+    });
+  }, 60_000);
+
+  it.each(LECTURAS)("P-2 · %s", async (_nombre, leer) => {
+    await enTx(async (tx) => {
+      const e = espiar(tx);
+      await leer(e.tx);
+      expect(e.vistas.length).toBeGreaterThan(0);
+      expect(repetidos(e.vistas)).toEqual([]);
+      expect(await ajuste(tx)).toBe("on");
+    });
+  });
+
+  it("el detalle (historial con su fecha y TC) y corregir en lote con deshacer no recorren la tabla por fila", async () => {
+    const pila = { clienteId: c.id, periodo: P, usuarioId: usuario };
+    const { evaluar } = sinHallazgos();
+    await enTx(async (tx) => {
+      const e = espiar(tx);
+      const d = await de("leerDetalleCompra")(e.tx, c.id, P, ids[0]);
+      expect(d.versiones.at(-1)).toHaveProperty("fecha");
+      const corregidas = (
+        await admin.query("select id, version_vigente from compra where tenant_id = $1 and numero ~ '^[0-9]+$' order by id limit 500", [X])
+      ).rows as { id: string; version_vigente: number }[];
+      const m = await de("aplicarMasiva")(
+        e.tx,
+        {
+          ...pila,
+          accion: "corregir",
+          parametros: { tipo: "corregir", fecha: "2026-03-25" },
+          items: corregidas.map((x) => ({ compraId: x.id, versionBase: x.version_vigente })),
+        },
+        { transformar: transformarFalso, evaluar },
+      );
+      expect(m.aplicadas).toBe(corregidas.length);
+      expect((await de("deshacer")(e.tx, pila, { evaluar })).filas).toBe(corregidas.length);
+      expect(repetidos(e.vistas)).toEqual([]);
+      expect(await ajuste(tx)).toBe("on");
+    });
+  }, 60_000);
+});
