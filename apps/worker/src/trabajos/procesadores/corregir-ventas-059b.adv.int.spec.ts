@@ -325,10 +325,16 @@ describe("ADV-059b-8 · eliminar el cliente", () => {
 
     await sembrarEliminacion(admin, m.T, m.c.id, m.u);
     await dbWorker.withTenant({ tenantId: m.T } as any, (tx) => tx.query("select public.cliente_eliminacion_purgar($1::uuid)", [m.c.id]));
-    const n = async (tabla: "venta" | "venta_version" | "cliente", id: string) =>
-      (await admin.pool.query(`select count(*)::int as n from ${tabla} where ${tabla === "cliente" ? "id" : "cliente_id"} = $1`, [id])).rows[0].n;
-    expect([await n("venta_version", m.c.id), await n("venta", m.c.id), await n("cliente", m.c.id)]).toEqual([0, 0, 0]);
-    expect([await n("venta_version", otro.m.c.id), await n("venta", otro.m.c.id)]).toEqual([1, 1]);
+    const quedan = async (id: string) =>
+      (
+        await admin.pool.query(
+          `select (select count(*)::int from venta_version where cliente_id = $1) as versiones, (select count(*)::int from venta where cliente_id = $1) as ventas,
+                  (select count(*)::int from cliente where id = $1) as clientes`,
+          [id],
+        )
+      ).rows[0];
+    expect(await quedan(m.c.id)).toEqual({ versiones: 0, ventas: 0, clientes: 0 });
+    expect(await quedan(otro.m.c.id)).toEqual({ versiones: 1, ventas: 1, clientes: 1 });
     const aud = (await admin.pool.query("select datos from auditoria where cliente_id = $1 and accion = 'venta.corregida'", [m.c.id])).rows;
     expect(aud).toHaveLength(4);
     for (const x of aud) expect(x.datos).toEqual({ anonimizado: true });
