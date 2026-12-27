@@ -485,6 +485,7 @@ test("CA-4: el Excel con un filtro trae todo el periodo; «=1+1» es texto y la 
     "Total",
     "Moneda de los montos",
     "Origen",
+    "Versión", // 059b: el Excel dice cuántas veces cambiaron los montos (1, nunca).
     "Motivo de exclusión",
   ]);
   const ventas = porTitulo(libro.filas[0] ?? []);

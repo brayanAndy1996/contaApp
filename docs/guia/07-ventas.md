@@ -230,6 +230,10 @@ Al agregar una venta a mano (formulario «Agregar venta»), también ves la secc
 
 **Resultado esperado:** «Venta corregida.». La fila muestra los montos nuevos y la insignia «Corregida».
 
+![Diálogo «Corregir montos F001-11» con base 320.00, IGV 57.70, el total actual y el nuevo, y el aviso de que el IGV no cuadra](web/img/ventas-corregir.png)
+
+*El total y el cuadre se calculan mientras escribes. Aquí el IGV no corresponde a ninguna tasa: «Guardar» sigue activo, pero con esos montos no podrías generar el archivo.*
+
 **Antes de guardar, lee los avisos.** Ninguno te impide guardar.
 
 | Lo que ves | Qué significa |
@@ -257,6 +261,10 @@ Una venta anulada o de baja debe ir en el archivo con importe 0.00, **no excluid
 4. Mira la tabla «Antes» y «Después» y pulsa «Confirmar».
 
 **Resultado esperado:** «Venta puesta en 0.00.». La venta sigue en la grilla, con todos sus montos en 0.00 y la insignia «Corregida». La numeración no cambia.
+
+![Diálogo «Poner en 0.00 F001-10» con el aviso de que sigue en el archivo, el aviso de su nota F001-1 y la tabla «Antes» y «Después»](web/img/ventas-cero.png)
+
+*Antes de confirmar ves cada monto como está y como quedará. La F001-10 tiene una nota de crédito vigente, la F001-1, y el diálogo la nombra.*
 
 - Sirve en soles y en dólares.
 - La nota no se toca sola. Si también está de baja, ponla en 0.00. Una nota en 0.00 ya no suma y deja de salir en estos avisos.
@@ -290,6 +298,10 @@ Una venta anulada o de baja debe ir en el archivo con importe 0.00, **no excluid
 3. Pulsa «Cerrar».
 
 Lo ve cualquiera que pueda ver las ventas, también con el rol Lectura, en ventas excluidas y con el periodo cerrado.
+
+![Diálogo «Historial de F001-11» con la versión 1 original del SIRE, una corrección y la vuelta al original, cada una con su autor, fecha y montos](web/img/ventas-historial.png)
+
+*Nada se borra: la corrección y la vuelta al original quedan como versiones 2 y 3, con quién las hizo y cuándo.*
 
 ### Qué cambia cuando corriges
 
@@ -443,7 +455,7 @@ El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-fa
 
 ![Pantalla de ventas con el periodo, el estado, el resumen en soles y la correlatividad](web/img/ventas.png)
 
-*La pantalla «Ventas» de un cliente: arriba, el periodo, «Importar propuesta», «Exportar a Excel» y «Agregar venta manual»; debajo, el estado del periodo, la descarga, el resumen en soles, la correlatividad y la grilla.*
+*La pantalla «Ventas» de un cliente: arriba, el periodo, «Importar propuesta», «Exportar a Excel» y «Agregar venta manual»; debajo, el estado del periodo, «Generar archivo», la descarga, el resumen en soles, el cruce con SOL, la correlatividad y la grilla, con «Más» en cada fila.*
 
 **Grilla «Ventas del periodo»**
 
