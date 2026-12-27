@@ -242,6 +242,8 @@ export const TEXTOS_059B = {
   notasCero: (notas: string) =>
     `Esta venta tiene notas vigentes: ${notas}. Seguirán sumando aunque la venta quede en 0.00. Revisa si también están de baja.`,
   notaEnPositivo: "Una nota de crédito va con montos negativos: en positivo suma en vez de restar.",
+  /** Literal del plan (P-10). */
+  ventaEnNegativo: "Un comprobante que no es nota de crédito lleva montos positivos: en negativo resta ventas e IGV.",
   corregida: "Venta corregida.",
   puestaEnCero: "Venta puesta en 0.00.",
   devuelta: "Venta devuelta al original.",

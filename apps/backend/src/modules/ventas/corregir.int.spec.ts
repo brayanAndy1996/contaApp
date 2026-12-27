@@ -221,6 +221,14 @@ describe("059 · la vista previa", () => {
     const r = await ok(corregir(contador, c, id, componentes({ baseGravada: "200.00", igv: "36.00" })));
     expect(r.body).toMatchObject({ total: "236.00", version: 2 });
   });
+
+  it("P-10 · factura en negativo: guarda igual y la vista avisa `venta_en_negativo`", async () => {
+    const { c, id } = await conF12();
+    const r = await ok(corregir(contador, c, id, componentes({ baseGravada: "-500.00", igv: "-90.00" })));
+    expect(r.body).toMatchObject({ total: "-590.00", version: 2 });
+    const negativa = await ok(vista(contador, c, id, componentes({ baseGravada: "-100.00", igv: "-18.00" })));
+    expect(negativa.body.avisos).toEqual(["venta_en_negativo"]);
+  });
 });
 
 describe("059 · cuerpos inválidos y sin cambios", () => {

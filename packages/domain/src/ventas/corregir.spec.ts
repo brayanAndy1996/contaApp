@@ -10,6 +10,7 @@
 //   | { ok: false; rechazo: "venta_en_dolares" | "sin_cambios" | "fuera_de_rango" }
 //   «venta_en_dolares» va antes que «sin_cambios». «sin_cambios» compara los 8 montos resultantes con los vigentes.
 //   «nota_en_positivo»: nota de crédito (07) que queda con montos positivos.
+//   «venta_en_negativo» (P-10, C10b): comprobante que no es nota de crédito (07 u 87) y queda con algún monto menor que 0.
 //   igvVentaCuadra(v: { tipo: string; fecha: string; baseGravada: string; igv: string; datosOficiales? }): boolean
 //     (la regla de `prevalidar`: tasasIgvDe, ±0.01, con la fecha del documento modificado en una nota)
 // Se lee por nombre del índice del paquete para que el typecheck no dependa de que ya exista.
@@ -210,6 +211,57 @@ describe("notas de crédito (R-8)", () => {
 
   it.each(["01", "03", "08"])("el tipo %s en positivo no avisa", (tipo) => {
     expect(bien(venta({ tipo, baseGravada: "200.00", igv: "36.00" }), comp({ baseGravada: "100.00", igv: "18.00" })).avisos).toEqual([]);
+  });
+});
+
+describe("P-10: un comprobante que no es nota de crédito en negativo avisa, sin bloquear", () => {
+  const de = (tipo: string, serie = "F001") => venta({ tipo, serie, baseGravada: "500.00", igv: "90.00" });
+  const negativos = comp({ baseGravada: "-500.00", igv: "-90.00" });
+
+  it.each([
+    ["factura", "01", "F001"],
+    ["boleta", "03", "B001"],
+    ["nota de débito", "08", "FD01"],
+  ])("%s (%s) con total negativo: se guarda y avisa", (_n, tipo, serie) => {
+    const r = bien(de(tipo, serie), negativos);
+    expect(r.montos).toEqual({ ...negativos, total: "-590.00" });
+    expect(r.avisos).toEqual(["venta_en_negativo"]);
+  });
+
+  it.each(["baseGravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros"] as const)(
+    "un solo componente negativo (%s) con total positivo: avisa",
+    (columna) => {
+      const todos = { baseGravada: "100.00", igv: "100.00", exonerada: "100.00", inafecta: "100.00", isc: "100.00", icbper: "100.00", otros: "100.00" };
+      const r = bien(de("01"), comp({ ...todos, [columna]: "-0.01" }));
+      expect(r.montos.total).toBe("599.99");
+      expect(r.avisos).toEqual(["venta_en_negativo"]);
+    },
+  );
+
+  it.each([
+    ["boleta B001-291", "03", comp({ baseGravada: "-40.00", igv: "-7.20" }), "-47.20"],
+    ["venta con ISC (San Juan)", "01", comp({ baseGravada: "100.00", igv: "18.00", isc: "-5.00" }), "113.00"],
+    ["mixta 21.48 / 1.61", "01", comp({ baseGravada: "21.48", igv: "1.61", inafecta: "-12.51" }), "10.58"],
+  ])("caso real %s: avisa", (_n, tipo, m, total) => {
+    const r = bien(de(tipo), m);
+    expect(r.montos.total).toBe(total);
+    expect(r.avisos).toEqual(["venta_en_negativo"]);
+  });
+
+  it.each(["07", "87"])("la nota de crédito %s en negativo no avisa", (tipo) => {
+    expect(bien(de(tipo, "FC01"), negativos).avisos).toEqual([]);
+  });
+
+  it("una nota de crédito con signos mezclados solo avisa `nota_en_positivo`", () => {
+    expect(bien(de("07", "FC01"), comp({ baseGravada: "-100.00", otros: "1.00" })).avisos).toEqual(["nota_en_positivo"]);
+  });
+
+  it.each(["01", "03", "08"])("el tipo %s con todo en 0.00 o -0.00 no avisa", (tipo) => {
+    expect(bien(de(tipo), comp()).avisos).toEqual([]);
+    const menosCero = comp({ baseGravada: "-0.00", igv: "-0.00", exonerada: "-0.00", inafecta: "-0.00", isc: "-0.00", icbper: "-0.00", otros: "-0.00" });
+    const r = bien(de(tipo), menosCero);
+    expect(r.montos).toEqual({ ...comp(), total: "0.00" });
+    expect(r.avisos).toEqual([]);
   });
 });
 

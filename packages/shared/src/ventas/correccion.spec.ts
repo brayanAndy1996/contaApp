@@ -9,7 +9,7 @@ import * as shared from "../index.js";
 //  - vistaCorregirVentaSchema: ESTRICTO, {montos}.
 //  - ponerVentaEnCeroSchema y volverVentaAlOriginalSchema: ESTRICTOS, {versionBase}.
 //  - vistaCorregirVentaRespuestaSchema: {antes: 8 montos, despues: 8 montos, bloqueos: {codigo, campo: string | null,
-//    explicacion}[], avisos: "nota_en_positivo"[]}.
+//    explicacion}[], avisos: ("nota_en_positivo" | "venta_en_negativo" (P-10, C10b))[]}.
 //  - ACCIONES_VERSION_VENTA = corregir, cero, original.
 //  - versionesVentaSchema: {version, versiones: {n, accion, montos (8), autor: Autor | null, en: ISO}[]}. La versión 1 (la
 //    fila guardada) va en la lista con accion «original»; su autor es null si vino del SIRE.
@@ -109,6 +109,11 @@ describe("vistaCorregirVentaRespuestaSchema", () => {
     expect(datos("vistaCorregirVentaRespuestaSchema", vista)).toEqual(vista);
     const limpia = { ...vista, bloqueos: [], avisos: [] };
     expect(datos("vistaCorregirVentaRespuestaSchema", limpia)).toEqual(limpia);
+  });
+
+  it("admite el aviso `venta_en_negativo` (P-10)", () => {
+    const negativa = { ...vista, bloqueos: [], avisos: ["venta_en_negativo"] };
+    expect(datos("vistaCorregirVentaRespuestaSchema", negativa)).toEqual(negativa);
   });
 
   it.each([

@@ -491,6 +491,27 @@ describe("059b · «Corregir montos»", () => {
     await vi.waitFor(() => expect(f.de(rutaGuardar(V_NC))).toHaveLength(1));
   });
 
+  it("P-10: una factura en negativo avisa y se puede guardar", async () => {
+    // `as never`: el tipo de shared todavía no lista el código.
+    const avisos = ["venta_en_negativo" as never];
+    const f = await montar({
+      extra: () => ({
+        [rutaVista(F12)]: vistaDe(F12, "-590.00", { avisos }),
+        [rutaGuardar(F12)]: guardada(F12),
+      }),
+    });
+    const user = userEvent.setup();
+    const m = await abrirCorregir(user, F12);
+    expect(m.d.queryByText(T.ventaEnNegativo)).toBeNull();
+    m.poner(M.campos.baseGravada, "-500.00");
+    m.poner(M.campos.igv, "-90.00");
+    expect(await m.d.findByText(T.ventaEnNegativo)).toBeTruthy();
+    expect(m.d.queryByText(T.notaEnPositivo)).toBeNull();
+    await m.habilitado();
+    await user.click(m.guardar());
+    await vi.waitFor(() => expect(f.de(rutaGuardar(F12))).toHaveLength(1));
+  });
+
   it("si el total del SIRE no cuadraba, reenviar los mismos 7 montos sí es un cambio", async () => {
     const descuadrada = ventaDe({ numero: "294", total: "118.01", cuadra: false });
     const f = await montar({
