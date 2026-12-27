@@ -264,7 +264,7 @@ E2E con backend, worker y base reales (PostgreSQL 16, adaptadores en `mock`). Nu
 
 **Cobertura:** umbrales por archivo cumplidos en `domain` (`corregir.ts` 100 %), `db` (la corrida solo falla por `credencial-r1a`), `backend` (tocados: mínimo 92 % de ramas) y `worker`. `shared`, líneas tocadas 100 %. Frontend (sin configuración), líneas tocadas: 93,7 % de sentencias y 91,6 % de ramas.
 
-**Diff contra `origin/main`:** sin credenciales, rutas de máquina, correos ni nombres. `20100070970` (dígito verificador válido, fuera del catálogo) ya estaba en 184 archivos de `main`; en las pruebas nuevas de la 058b se cambió por RUC del catálogo sintético.
+**Diff contra `origin/main`:** sin credenciales, rutas de máquina, correos ni nombres. un RUC de ejemplo con dígito verificador válido, fuera del catálogo, ya estaba en 184 archivos de `main`; en las pruebas nuevas de la 058b se cambió por RUC del catálogo sintético.
 
 **Para saber** (anterior a la 058b): el diálogo e historial escriben «5/1/2027» y el previo «05/01/2027»; el previo de un periodo futuro dice «Revisa los datos: la solicitud no es válida.».
 
