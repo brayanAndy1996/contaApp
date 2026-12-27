@@ -14,7 +14,7 @@ export interface VentaCorregible extends MontosVenta {
 /** Los siete componentes nuevos; el total no se edita: es su suma. */
 export type MontosCorregirVenta = Readonly<Record<ComponenteVenta, string>>;
 
-export type AvisoCorreccionVenta = "nota_en_positivo";
+export type AvisoCorreccionVenta = "nota_en_positivo" | "venta_en_negativo";
 export type RechazoCorreccionVenta = "venta_en_dolares" | "sin_cambios" | "fuera_de_rango";
 
 export type ResultadoCorreccionVenta =
@@ -24,6 +24,13 @@ export type ResultadoCorreccionVenta =
 const rechazar = (rechazo: RechazoCorreccionVenta): ResultadoCorreccionVenta => Object.freeze({ ok: false, rechazo });
 
 const esPositivo = (m: Money): boolean => !m.esCero() && !m.esNegativo();
+const esMenorQueCero = (m: Money): boolean => !m.esCero() && m.esNegativo();
+
+/** Una nota de crédito resta: va en negativo. Los demás comprobantes, en positivo (P-10). */
+function avisosDe(tipo: string, nuevos: Record<ColumnaVenta, Money>): AvisoCorreccionVenta[] {
+  if (esNotaCredito(tipo)) return COLUMNAS_VENTA.some((c) => esPositivo(nuevos[c])) ? ["nota_en_positivo"] : [];
+  return COLUMNAS_VENTA.some((c) => esMenorQueCero(nuevos[c])) ? ["venta_en_negativo"] : [];
+}
 
 /** Los siete componentes y su suma, o `null` si alguno no cabe en NUMERIC(14,2). */
 function conTotal(montos: MontosCorregirVenta): Record<ColumnaVenta, Money> | null {
@@ -40,7 +47,8 @@ function conTotal(montos: MontosCorregirVenta): Record<ColumnaVenta, Money> | nu
 
 /**
  * Montos corregidos, con el total = suma de los siete. «Sin cambios» compara también el total: reenviar los mismos componentes de una
- * venta que no cuadraba la corrige. El aviso no bloquea: una nota de crédito que queda con algún monto positivo suma en vez de restar.
+ * venta que no cuadraba la corrige. Los avisos no bloquean: una nota de crédito que queda con algún monto positivo suma en vez de
+ * restar; otro comprobante con algún monto negativo resta ventas e IGV.
  * Una cadena que no es un monto lanza el error de dinero: el esquema HTTP ya la rechazó.
  */
 export function corregirVenta(venta: VentaCorregible, montos: MontosCorregirVenta): ResultadoCorreccionVenta {
@@ -51,7 +59,6 @@ export function corregirVenta(venta: VentaCorregible, montos: MontosCorregirVent
 
   const textos = {} as Record<ColumnaVenta, string>;
   for (const c of COLUMNAS_VENTA) textos[c] = nuevos[c].toString();
-  const enPositivo = esNotaCredito(venta.tipo) && COLUMNAS_VENTA.some((c) => esPositivo(nuevos[c]));
-  const avisos: AvisoCorreccionVenta[] = enPositivo ? ["nota_en_positivo"] : [];
+  const avisos = avisosDe(venta.tipo, nuevos);
   return Object.freeze({ ok: true, montos: Object.freeze(textos), avisos: Object.freeze(avisos) });
 }

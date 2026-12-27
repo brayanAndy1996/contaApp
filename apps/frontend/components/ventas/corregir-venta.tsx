@@ -61,6 +61,9 @@ export function CorregirVentaDialogo({
   /** Lo que se tiene es lo que el servidor ya rechazó: guardar volvería a dar 409. */
   const desfasada = venta.version <= versionRechazada;
 
+  // El teclado decimal de muchos celulares no trae el signo «-».
+  const llevaSigno = venta.tipo === "07" || venta.tipo === "87" || COLUMNAS_MONTO.some((c) => venta[c].startsWith("-"));
+
   const valor = (c: Componente): string => escritos[c] ?? venta[c];
   const montos = Object.fromEntries(COLUMNAS_COMPONENTE.map((c) => [c, valor(c).trim()])) as Record<Componente, string>;
   const armado = vistaCorregirVentaSchema.safeParse({ montos });
@@ -159,8 +162,7 @@ export function CorregirVentaDialogo({
               {M.campos[c]}
               <Input
                 type="text"
-                // Una nota de crédito va en negativo y el teclado decimal del celular no trae el signo.
-                inputMode={venta.tipo === "07" ? "text" : "decimal"}
+                inputMode={llevaSigno ? "text" : "decimal"}
                 autoComplete="off"
                 value={valor(c)}
                 onChange={(e) => {
@@ -210,6 +212,11 @@ export function CorregirVentaDialogo({
         {lista?.avisos.includes("nota_en_positivo") && (
           <Alert tono="aviso" role="status">
             {T.notaEnPositivo}
+          </Alert>
+        )}
+        {lista?.avisos.includes("venta_en_negativo") && (
+          <Alert tono="aviso" role="status">
+            {T.ventaEnNegativo}
           </Alert>
         )}
         {mensaje && <Alert tono="error">{mensaje}</Alert>}

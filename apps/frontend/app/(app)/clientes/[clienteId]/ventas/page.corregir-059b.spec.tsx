@@ -492,8 +492,7 @@ describe("059b · «Corregir montos»", () => {
   });
 
   it("P-10: una factura en negativo avisa y se puede guardar", async () => {
-    // `as never`: el tipo de shared todavía no lista el código.
-    const avisos = ["venta_en_negativo" as never];
+    const avisos = ["venta_en_negativo" as const];
     const f = await montar({
       extra: () => ({
         [rutaVista(F12)]: vistaDe(F12, "-590.00", { avisos }),
