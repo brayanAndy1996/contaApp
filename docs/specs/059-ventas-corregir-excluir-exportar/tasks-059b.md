@@ -13,7 +13,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (R
 | C7 | Pruebas del frontend (rojo) ∥ C4 a C6 | tester | sonnet | C2 | ✓ | — | [x] |
 | C8 | Frontend ∥ C6, C9 | frontend | sonnet | C7 | ✓ | — | [x] |
 | C9 | Ronda adversarial ∥ C8 | adversario | opus | C6 | — | ✓ | [x] |
-| C10 | Corregir hallazgos | backend | opus | C8, C9 | — | — | [ ] |
+| C10 | Corregir hallazgos | backend | opus | C8, C9 | — | — | [x] |
 | C10b | Aviso de venta en negativo (P-10): pruebas y después código | tester, frontend | sonnet | C10 | ✓ | — | [x] |
 | C11 | E2E, criterios y capturas | tester | sonnet | C10 | — | — | [ ] |
 | C12 | Guía, curso y requerimientos ∥ C11 | devops | sonnet | C10 | — | — | [ ] |
