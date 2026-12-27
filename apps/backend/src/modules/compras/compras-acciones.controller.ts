@@ -7,6 +7,7 @@ import {
   type DeshacerRespuesta,
   type EstadoPeriodoRespuesta,
   type InformeMasiva,
+  type VistaCorregirRespuesta,
   type VistaSolesRespuesta,
 } from "@contapp/shared";
 import type { SesionResuelta } from "../auth/auth.service.js";
@@ -234,6 +235,36 @@ export class ComprasAccionesController {
     @Body() cuerpo: unknown,
   ): Promise<CalcularRespuesta> {
     return this.acciones.calcular(sesion, ...accesoDe(req), clienteId, periodo, compraId, cuerpo);
+  }
+
+  /** 058b: fecha y tipo de cambio. */
+  @Permiso("sire.clasificar")
+  @Post(":compraId/corregir")
+  @HttpCode(200)
+  corregir(
+    @Sesion() sesion: SesionResuelta,
+    @Req() req: PeticionAcceso,
+    @Param("clienteId") clienteId: string,
+    @Param("periodo") periodo: string,
+    @Param("compraId") compraId: string,
+    @Body() cuerpo: unknown,
+  ): Promise<AccionCompraRespuesta> {
+    return this.acciones.corregir(sesion, ...accesoDe(req), clienteId, periodo, compraId, cuerpo);
+  }
+
+  /** 058b (R-7): antes y después de corregir, sin escribir nada. */
+  @Permiso("sire.clasificar")
+  @Post(":compraId/corregir/vista")
+  @HttpCode(200)
+  vistaCorregir(
+    @Sesion() sesion: SesionResuelta,
+    @Req() req: PeticionAcceso,
+    @Param("clienteId") clienteId: string,
+    @Param("periodo") periodo: string,
+    @Param("compraId") compraId: string,
+    @Body() cuerpo: unknown,
+  ): Promise<VistaCorregirRespuesta> {
+    return this.acciones.vistaCorregir(sesion, ...accesoDe(req), clienteId, periodo, compraId, cuerpo);
   }
 
   @Permiso("sire.clasificar")

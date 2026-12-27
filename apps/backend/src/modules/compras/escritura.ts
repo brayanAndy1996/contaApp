@@ -160,6 +160,8 @@ const CODIGOS_PROPIOS: ReadonlySet<string> = new Set<CodigoCompras>([
   "revisar_de_nuevo",
   "requiere_dato",
   "requiere_confirmacion",
+  "montos_sin_confirmar",
+  "requiere_eleccion_soles",
   "estado_invalido",
 ]);
 

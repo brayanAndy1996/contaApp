@@ -27,7 +27,8 @@ export const cadenas = (a: Acumulado): ResumenComprasVista["casilleros"]["origin
 
 /**
  * 072 (R-1): cada versión va en la moneda en que ESTÁN sus montos. La marca leída es la de la vigente; la versión 1 solo suma en las filas
- * del SIRE, donde la moneda no depende de la marca (soles con tipo de cambio), así que se arma sin ella.
+ * del SIRE, donde la moneda no depende de la marca (soles con tipo de cambio), así que se arma sin ella y con el tipo de cambio original
+ * (058b): el corregido la daría por convertida a soles cuando sigue en dólares.
  */
 export function aCompraResumen(c: CompraParaResumen): CompraResumen {
   return {
@@ -35,7 +36,7 @@ export function aCompraResumen(c: CompraParaResumen): CompraResumen {
     origen: c.origen,
     excluida: c.excluida,
     descartada: false,
-    original: MontosComprobante.desde(monedaDeMontos({ ...c, monedaMontos: null }), c.original),
+    original: MontosComprobante.desde(monedaDeMontos({ ...c, tipoCambio: c.tipoCambioOriginal, monedaMontos: null }), c.original),
     vigente: MontosComprobante.desde(monedaDeMontos(c), c.vigente),
   };
 }
@@ -47,9 +48,12 @@ export function aCompraResumen(c: CompraParaResumen): CompraResumen {
  */
 export const aCompraDelPie = (c: CompraParaResumen): CompraResumen => ({ ...aCompraResumen(c), origen: "agregada", excluida: false });
 
-/** Id → tipo de cambio de las compras que lo tienen, como lo pide `resumirCompras`. */
+/**
+ * Id → tipo de cambio de las compras que lo tienen, como lo pide `resumirCompras`. El original (058b): solo se usa con montos en dólares, y
+ * una fila con el TC corregido tiene los vigentes en soles.
+ */
 export function tiposCambioDe(lote: readonly CompraParaResumen[]): Map<string, string> {
   const m = new Map<string, string>();
-  for (const c of lote) if (c.tipoCambio !== null) m.set(c.id, c.tipoCambio);
+  for (const c of lote) if (c.tipoCambioOriginal !== null) m.set(c.id, c.tipoCambioOriginal);
   return m;
 }

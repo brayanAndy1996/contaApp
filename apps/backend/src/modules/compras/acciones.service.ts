@@ -24,6 +24,7 @@ import {
   Money,
   MontosComprobante,
   type CambiosMontos,
+  type CuadreEdicion,
   type DocumentoMoneda,
 } from "@contapp/domain";
 import {
@@ -31,10 +32,12 @@ import {
   agregarCompraSchema,
   calcularCompraSchema,
   clasificarCompraSchema,
+  corregirCompraSchema,
   descartarCompraSchema,
   editarCompraSchema,
   excluirCompraSchema,
   restaurarCompraSchema,
+  vistaCorregirCompraSchema,
   vistaSolesSchema,
   type AccionCompraRespuesta,
   type CalcularRespuesta,
@@ -42,6 +45,7 @@ import {
   type CuadreCompra,
   type DatosOficialesCompraEdicion,
   type EditarCompra,
+  type VistaCorregirRespuesta,
   type VistaSolesRespuesta,
 } from "@contapp/shared";
 import { AccesoError } from "../acceso/errores.js";
@@ -49,14 +53,17 @@ import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
 import { contextoDe } from "../clientes/contexto.js";
 import { exigirCliente, idDe, periodoDe } from "./apoyo.js";
+import { ComprasError } from "./errores.js";
 import { fechasDe } from "./evaluable.js";
 import { aErrorHttp, aSolicitudInvalida, entornoDeReglas, exigir, exigirEscritura, type EntornoReglas } from "./escritura.js";
 import {
+  calcularCorreccion,
   conMarca,
   estadosUnaVez,
   montosACadenas,
   montosDeDominio,
   transformarClasificar,
+  transformarCorregir,
   transformarEditar,
   transformarExcluir,
   transformarRestaurar,
@@ -64,19 +71,20 @@ import {
 } from "./transformar.js";
 import { aFilaDetalle } from "./vistas.js";
 
-type AccionDeFila = "clasificar" | "editar" | "sugerencia" | "excluir" | "restaurar";
+type AccionDeFila = "clasificar" | "editar" | "corregir" | "sugerencia" | "excluir" | "restaurar";
+
+const aCuadre = (c: CuadreEdicion): CuadreCompra => ({ cuadra: c.cuadra, celdas: c.celdas.map((x) => ({ ...x })) });
 
 /** El cuadre por celda de una fila, con la misma función pura que editar y calcular (D-5, D-16). */
 function cuadreDe(
   c: DetalleCompraLeido["compra"],
   cambios: CambiosMontos = {},
 ): CuadreCompra {
-  const { cuadre } = aplicarEdicion(montosDeDominio(c), cambios, fechasDe(c), c);
-  return { cuadra: cuadre.cuadra, celdas: cuadre.celdas.map((x) => ({ ...x })) };
+  return aCuadre(aplicarEdicion(montosDeDominio(c), cambios, fechasDe(c), c).cuadre);
 }
 
 /**
- * Acciones sobre UNA compra (spec 014, D-2, D-4 a D-7, D-9, D-11, D-16): clasificar, editar, calcular, aceptar sugerencia,
+ * Acciones sobre UNA compra (spec 014, D-2, D-4 a D-7, D-9, D-11, D-16): clasificar, editar, corregir (058b), calcular, aceptar sugerencia,
  * excluir, restaurar, agregar y descartar. Toda escritura va dentro de `withTenant` y comprueba, en este orden, el cliente
  * (alcance y archivado), el estado del periodo con el permiso de la sesión y, ya en `packages/db`, la versión base: una
  * versión nueva y su operación se escriben o no se escribe nada. `packages/db` no depende de `domain`: el cálculo de la
@@ -122,6 +130,27 @@ export class AccionesComprasService {
       // Spec 043: las columnas de monto y, aparte, los datos para SUNAT (mezcla por dato).
       parametros: editarParametros(v.data.cambios),
       armar: () => transformarEditar,
+    });
+  }
+
+  /** 058b (R-5 a R-9): fecha y tipo de cambio. 409 `montos_sin_confirmar`, 422 `requiere_eleccion_soles`. */
+  corregir(
+    sesion: SesionResuelta,
+    alcance: Alcance,
+    permisos: ReadonlySet<string>,
+    clienteId: string,
+    periodo: string,
+    compraId: string,
+    cuerpo: unknown,
+  ): Promise<AccionCompraRespuesta> {
+    const v = corregirCompraSchema.safeParse(cuerpo);
+    if (!v.success) throw new AccesoError("solicitud_invalida");
+    const { versionBase, ...cambios } = v.data;
+    return this.deFila(sesion, alcance, permisos, clienteId, periodo, compraId, {
+      accion: "corregir",
+      versionBase,
+      parametros: cambios,
+      armar: (_entorno, tx) => transformarCorregir(async () => exigir(await leerDetalleCompra(tx, clienteId, periodo, compraId))),
     });
   }
 
@@ -223,13 +252,50 @@ export class AccionesComprasService {
       const previo = exigir(await leerDetalleCompra(tx, clienteId, periodo, compraId));
       try {
         const r = aplicarEdicion(montosDeDominio(previo.compra), v.data.cambios as CambiosMontos, fechasDe(previo.compra), previo.compra);
-        return {
-          total: r.total.toString(),
-          cuadre: { cuadra: r.cuadre.cuadra, celdas: r.cuadre.celdas.map((x) => ({ ...x })) },
-        };
+        return { total: r.total.toString(), cuadre: aCuadre(r.cuadre) };
       } catch (e) {
         throw aSolicitudInvalida(e);
       }
+    });
+  }
+
+  /**
+   * 058b (R-7): lo que haría `corregir`, con el mismo cálculo. Permiso y estado, como `calcular`; no escribe ni pide versión base. Si falta
+   * elegir qué hacer con los soles, no es un error: `eleccion` dice por qué y no hay `despues`.
+   */
+  async vistaCorregir(
+    sesion: SesionResuelta,
+    alcance: Alcance,
+    permisos: ReadonlySet<string>,
+    clienteId: string,
+    periodoCrudo: string,
+    compraCruda: string,
+    cuerpo: unknown,
+  ): Promise<VistaCorregirRespuesta> {
+    const periodo = periodoDe(periodoCrudo);
+    const v = vistaCorregirCompraSchema.safeParse(cuerpo);
+    if (!v.success) throw new AccesoError("solicitud_invalida");
+    const compraId = idDe(compraCruda);
+    return this.db.withTenant(contextoDe(sesion), async (tx) => {
+      await exigirEscritura(tx, alcance, permisos, clienteId, periodo, { crear: false, archivado: false });
+      const previo = exigir(await leerDetalleCompra(tx, clienteId, periodo, compraId));
+      const { fecha, tipoCambio, montos } = previo.compra;
+      const antes = { fecha, tipoCambio, montos: { ...montos } };
+      const r = calcularCorreccion(previo, v.data);
+      if (r.ok) {
+        return {
+          antes,
+          despues: { fecha: r.fecha, tipoCambio: r.tipoCambio, montos: montosACadenas(r.montos) },
+          dolares: r.dolares === null ? null : montosACadenas(r.dolares),
+          eleccion: null,
+          cuadre: aCuadre(r.cuadre),
+          avisos: [...r.avisos],
+        };
+      }
+      if (r.rechazo === "requiere_eleccion_soles")
+        return { antes, despues: null, dolares: null, eleccion: r.motivo, cuadre: null, avisos: [] };
+      if (r.rechazo === "montos_sin_confirmar") throw new ComprasError(r.rechazo);
+      throw new AccesoError(r.rechazo);
     });
   }
 
