@@ -269,3 +269,26 @@ E2E con backend, worker y base reales (PostgreSQL 16, adaptadores en `mock`). Nu
 **Para saber** (anterior a la 058b): el diálogo e historial escriben «5/1/2027» y el previo «05/01/2027»; el previo de un periodo futuro dice «Revisa los datos: la solicitud no es válida.».
 
 **Sin verificar:** PostgreSQL 17 y el CI, táctil y lector de pantalla reales, XML reales, y que SUNAT acepte lo corregido (P-2).
+
+## B12 · Revisión final contra la spec (2026-12-27)
+
+**Aprobada, sin correcciones de código.** CA-6 a CA-12, CA-14 y los casos reales de la 058b se cumplen; se contrastó el código, no solo la evidencia. Ningún hallazgo nuevo de severidad alta, media o baja en lo construido.
+
+**Corrido aquí, en verde:** dominio (compras, archivos, prevalidación, dinero y comprobante: 1.680), `shared` (compras y archivos), frontend (compras, archivos, auditoría y fechas: 428), backend int `corregir-058b*` y `conserva-correccion` (82), `hu40` (841), worker int 058b (13), aislamiento de la 058b, índice, deshacer y 072 (110), `typecheck` y E2E `corregir-058b` (9 de 9). Además, una prueba propia que no se guardó: 4.000 filas al azar con cadenas de hasta 5 TC de 1.000 a 9.999 contra una cuenta aparte en enteros. Cada paso da lo mismo, los dólares no cambian desde la primera corrección y volver al TC original devuelve los soles del SIRE.
+
+| Tema | Comprobado en el código |
+|---|---|
+| Cálculo | Una sola función (`corregirCompra`) para la vista y para guardar; el navegador no calcula. Redondeo alejándose de cero, también en notas |
+| P-11 (a) | Tras «Ya están en soles» o «Dejar», vuelve a pedir elegir, también si en medio se excluye, se restaura o se corrige la fecha; tras «Recalcular», no; lo deshecho no cuenta |
+| Consistencia | Procedencia leída tras bloquear la fila, en la misma `withTenant()`; toda versión nueva arrastra la corrección; las funciones SQL que insertan versiones solo parten de la 1, que nunca la lleva |
+| Original | `compra`, la versión 1, la comparación al re-descargar y `ESTADO_MONTOS` usan los valores originales; el resto, los vigentes |
+| Permisos y rastro | `sire.clasificar` y estado del periodo en las dos rutas; auditoría sin valores |
+| Repositorio público | Sin secretos, correos ni rutas de máquina en el diff; capturas con datos sintéticos |
+
+**Guía:** textos literales comprobados contra `lib/corregir-compra.ts`, `lib/compras.ts`, `lib/archivos.ts` y `preparar.ts`; quitadas las dos marcas. Volver al TC original: exacto, salvo que se haya clasificado en otro destino, editado o aceptado una sugerencia que movió montos (reproducido: 117.99 por 118.00). «Modificadas» cuenta también las filas con solo la fecha o el TC corregidos (`difiere`, `prevalidacion/resumen.ts`). Enlazadas las dos capturas nuevas y corregido el pie de `compras.png`, que describía la anterior.
+
+**Anteriores a la 058b**, anotados en las notas de `ESTADO.md` (`HALLAZGOS.md` es solo de cerrados): fecha sin ceros y mensaje del previo de un periodo futuro.
+
+**Para saber:** en `compras-corregir.png` el campo de fecha sale en mes/día (idioma del Chromium de pruebas); el pie de la imagen lo explica.
+
+**Sin verificar:** no se repitieron la suite completa ni los tiempos (valen B4 y B10); PostgreSQL 17 y el CI, táctil y lector de pantalla reales, y que SUNAT acepte lo corregido (P-2, primer envío real).

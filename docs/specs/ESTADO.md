@@ -185,3 +185,5 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [053] En noviembre de 2027, revisar la tasa especial de IGV: SUNAT solo publica hasta 2027. → `053-*/spec.md` P-4
 - [072] Una compra en otra moneda, o en USD sin tipo de cambio, hace fallar toda la descarga del SIRE (se mantiene). → `072-*/cierre.md`
 - [072] El texto «Se deshizo la operación (1 compras).» es preexistente: el plural no concuerda con 1 (`apps/frontend/lib/compras.ts`). → `072-*/cierre.md`
+- [frontend] `fechaCorta` (`apps/frontend/lib/fechas.ts:31`) escribe «5/1/2027» y el previo, «05/01/2027» (la prueba `fechas.spec.ts:27` lo fija). Anterior a la 058b: unificar con ceros. → `058-*/resultados.md` B12
+- [012b] El previo de un periodo posterior al mes en curso dice «Revisa los datos: la solicitud no es válida.» sin el motivo (`apps/backend/src/modules/archivos/periodo.ts:17`). Anterior a la 058b: darle un código y un texto propios. → `058-*/resultados.md` B12

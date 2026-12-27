@@ -50,15 +50,15 @@ Ver más datos, corregir fecha y TC sin perder el original y que toda exclusión
 - [x] Casos reales: zapatilla (motivo de R-GP) y San Juan (ISC en el pie).
 
 **058b**
-- [ ] CA-6 (P-8): SIRE 370.00 + 66.60, TC de 3.700 a 3.750 → 375.00 + 67.50; resumen 436.60, 442.50 y +5.90; aviso en el previo; archivo con `3.750`. Agregada 375.11 + 67.54, de 3.750 a 3.700 → 370.11 + 66.64; de vuelta, 442.65.
-- [ ] CA-7: SIRE sin TC, 100.00 + 18.00, TC 3.750 → sin elegir, nada escrito; «Convertir», 375.00 + 67.50; «Ya están en soles», igual. Deshacer la deja sin TC y en dólares.
-- [ ] CA-8: en una «por confirmar» o «por revisar», el TC se rechaza y la fecha se guarda; sigue en su lista.
-- [ ] CA-9: base 100.00 e IGV 10.50 en 202701; fecha de 2027-01-05 a 2026-12-28 → se van R-MIX y el error `IGV`; archivo con `28/12/2026`. En USD, sale el aviso; TC y montos no cambian.
-- [ ] CA-10: en 202701 se rechazan, sin versión nueva, la fecha 2027-02-01, un TC en PEN y los TC 0, 0.375, 10.000 y 3.7501.
-- [ ] CA-11: tras corregir, `compra` y la versión 1 no cambian; re-descargar da 0 nuevas y 0 distintas.
-- [ ] CA-12, al corregir fecha y TC.
-- [ ] CA-14 (P-11): SIRE 370.00 + 66.60 con TC 3.700, soles editados a 375.00 + 67.50; TC a 3.750 → sin elegir, nada escrito; «Dejar», 375.00 + 67.50; «Recalcular», 380.06 + 68.40. Tras «Dejar» o «Ya están en soles», el siguiente cambio de TC vuelve a pedir elegir; tras «Recalcular», no.
-- [ ] Casos reales: mixta 21.48/1.61 y redondeo USD.
+- [x] CA-6 (P-8): SIRE 370.00 + 66.60, TC de 3.700 a 3.750 → 375.00 + 67.50; resumen 436.60, 442.50 y +5.90; aviso en el previo; archivo con `3.750`. Agregada 375.11 + 67.54, de 3.750 a 3.700 → 370.11 + 66.64; de vuelta, 442.65.
+- [x] CA-7: SIRE sin TC, 100.00 + 18.00, TC 3.750 → sin elegir, nada escrito; «Convertir», 375.00 + 67.50; «Ya están en soles», igual. Deshacer la deja sin TC y en dólares.
+- [x] CA-8: en una «por confirmar» o «por revisar», el TC se rechaza y la fecha se guarda; sigue en su lista.
+- [x] CA-9: base 100.00 e IGV 10.50 en 202701; fecha de 2027-01-05 a 2026-12-28 → se van R-MIX y el error `IGV`; archivo con `28/12/2026`. En USD, sale el aviso; TC y montos no cambian.
+- [x] CA-10: en 202701 se rechazan, sin versión nueva, la fecha 2027-02-01, un TC en PEN y los TC 0, 0.375, 10.000 y 3.7501.
+- [x] CA-11: tras corregir, `compra` y la versión 1 no cambian; re-descargar da 0 nuevas y 0 distintas.
+- [x] CA-12, al corregir fecha y TC.
+- [x] CA-14 (P-11): SIRE 370.00 + 66.60 con TC 3.700, soles editados a 375.00 + 67.50; TC a 3.750 → sin elegir, nada escrito; «Dejar», 375.00 + 67.50; «Recalcular», 380.06 + 68.40. Tras «Dejar» o «Ya están en soles», el siguiente cambio de TC vuelve a pedir elegir; tras «Recalcular», no.
+- [x] Casos reales: mixta 21.48/1.61 y redondeo USD.
 
 ## Dependencias
 072 corte 1 en `main`; XML reales (glosa); primer envío real (P-2).

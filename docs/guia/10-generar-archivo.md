@@ -190,11 +190,10 @@ Hay dos casos en que reabrir cambia:
 | «Salto en la correlatividad de los comprobantes» (`SALTO_CORRELATIVIDAD`) | Solo ventas | «Falta B001-291» o «Faltan B003-402 a B003-404». Se justifica en el [módulo 07](07-ventas.md). | No |
 | «Nota de una venta excluida» (`NOTA_DE_EXCLUIDA`) | Solo ventas | «F001-1 · Nota de una venta excluida · Modifica a F001-10, que excluiste. Revisa si también va excluida.». Una nota de crédito o débito del periodo modifica una venta que excluiste. Si la nota es a mano, dice «Revisa si también la quitas.». Ver [módulo 07](07-ventas.md). | No |
 | `RAZON_SOCIAL_RECORTADA` | Compras y ventas | La razón social tenía más de 100 caracteres y se recortó a 100. | No |
-| `FECHA_CORREGIDA` y `TC_CORREGIDO` | Solo compras | Una compra del SIRE no excluida con fecha o tipo de cambio distintos de la propuesta, porque los corregiste. Muestra lo que propone el SIRE y lo que se enviará, por ejemplo «El SIRE propone 05/01/2027 y se enviará 28/12/2026.». Hay un aviso por cada compra. El archivo lleva lo corregido. | No |
+| «Fecha corregida» (`FECHA_CORREGIDA`) | Solo compras | Corregiste la fecha de una compra del SIRE que va en el archivo: «El SIRE propone 05/01/2027 y se enviará 28/12/2026.». El archivo lleva la corregida. | No |
+| «Tipo de cambio corregido» (`TC_CORREGIDO`) | Solo compras | Corregiste el tipo de cambio de una compra del SIRE que va en el archivo: «El SIRE propone el tipo de cambio 3.700 y se enviará 3.750.». Si la propuesta no lo traía: «El SIRE no trae tipo de cambio y se enviará 3.750.». Una compra con los dos datos corregidos tiene los dos avisos. | No |
 
 Si hay muchos errores, al final verás «Y N errores más que no se muestran.». Corrige los visibles y el previo mostrará los siguientes. Con los avisos pasa lo mismo: el previo muestra los primeros 1.000 y el resto lo resume en «Y N avisos más que no se muestran.». Esos avisos tampoco impiden generar.
-
-<!-- VERIFICAR: en pantalla, confirmar el texto del aviso de tipo de cambio (`TC_CORREGIDO`); el de fecha sale del plan 058b. -->
 
 ### Errores del formato oficial
 
@@ -216,7 +215,7 @@ Nacen de lo que pide el formato oficial de SUNAT. Cada uno bloquea la generació
 
 | Dato | Qué cuenta |
 |---|---|
-| «Modificadas» | Filas de la propuesta que cambiaste (montos, destino). |
+| «Modificadas» | Filas de la propuesta en las que cambió algún dato que va en el archivo: montos, destino y, en compras, también la **fecha** o el **tipo de cambio** corregidos, aunque los montos sean los mismos. Cada fila cuenta una vez, tenga uno o varios cambios; las excluidas y las agregadas se cuentan aparte. |
 | «Excluidas» | Filas que no irán en el archivo. |
 | «Agregadas» | Filas que agregaste a mano o desde XML. |
 | «Impacto en el IGV» | Cuánto cambia el IGV respecto de la propuesta, por DG, DGNG y DNG (los que aplican) y «Total», en soles. |

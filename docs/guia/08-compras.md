@@ -207,16 +207,18 @@ Al «Agregar compra» a mano ves la misma sección «Datos para SUNAT» con los 
 
 Puedes corregir la **fecha de emisión** de una compra y, si es en dólares, su **tipo de cambio**. La propuesta del SIRE no se pierde: queda como estaba y cada corrección se ve en el «Historial». Esto es solo para compras: las ventas en dólares todavía no se corrigen ([módulo 07](07-ventas.md)).
 
-<!-- VERIFICAR: en pantalla, confirmar el texto de «Primero confirma si los montos están en dólares o en soles.» y el aviso del previo para el tipo de cambio (el de la fecha sí está en el plan 058b). -->
-
 1. En la fila, haz clic en «Acciones» → **«Corregir fecha y tipo de cambio»**. En una compra en soles, la opción dice **«Corregir fecha»**.
 2. Se abre el diálogo con el comprobante en el título. Cambia la **«Fecha de emisión»** y, en una compra en dólares, el **«Tipo de cambio»**. Debajo de cada campo ves cómo está hoy, por ejemplo «Ahora: 27/12/2026. Hasta el fin del periodo.» o «Ahora: 3.700. De 1.000 a 9.999.».
 3. Antes de guardar, el diálogo muestra la tabla **«Antes y después»**, casillero por casillero. Mientras la calcula dice «Calculando cómo quedará…». «Guardar» se activa solo cuando la tabla está al día. Si los soles se recalculan, aparece también la columna **«Dólares»**.
 4. Pulsa **«Guardar»**: verás «Compra corregida.». «Cancelar» (o Esc) cierra sin guardar.
 
+![Diálogo «Corregir fecha y tipo de cambio» con la tabla en dólares, antes y después](web/img/compras-corregir.png)
+
+*Tipo de cambio de 3.700 a 3.750: la tabla muestra los dólares y los soles de antes y después. El campo de la fecha usa el formato de tu navegador (aquí, mes/día/año); «Ahora:» siempre va en día/mes/año.*
+
 **Qué acepta.**
 
-- **Fecha:** desde el 1 de enero de 2000 hasta el último día del periodo. Una fecha posterior al periodo se rechaza y no se guarda nada.
+- **Fecha:** desde el 1 de enero de 2000 hasta el último día del periodo. Una fecha posterior al periodo se rechaza («Revisa los datos: la solicitud no es válida.») y no se guarda nada.
 - **Tipo de cambio:** de 1.000 a 9.999, con hasta 3 decimales. `3.750` sí; `0.375`, `10.000` o `3.7501` no. Con un tipo de cambio menor de 1.000, el redondeo haría perder céntimos al volver a corregirlo.
 - En una compra en soles solo se corrige la fecha.
 
@@ -225,7 +227,8 @@ Puedes corregir la **fecha de emisión** de una compra y, si es en dólares, su 
 - **La fecha** no cambia el tipo de cambio ni los montos. Sí vuelve a revisar el IGV con las tasas de la nueva fecha: si ya no cuadra, aparece «El IGV ya no cuadra con las tasas de esa fecha.». Es solo un aviso: no impide guardar.
 - En una compra en dólares, si cambias solo la fecha, aparece «Cambiaste la fecha: revisa el tipo de cambio.». No aparece en las notas de crédito y débito. SUNAT usa el tipo de cambio de la emisión del comprobante (en las notas, el del documento que modifican), así que revisa también el tipo de cambio.
 - **El tipo de cambio** recalcula los soles, casillero por casillero: los soles divididos entre el tipo de cambio anterior dan los dólares, con 2 decimales, y esos dólares multiplicados por el tipo de cambio nuevo dan los soles. Ejemplo: la propuesta trae 370.00 de base y 66.60 de IGV con tipo de cambio 3.700 (son 100.00 y 18.00 dólares). Al corregirlo a 3.750, quedan 375.00 y 67.50, y el resumen del periodo sube 5.90 (de 436.60 a 442.50).
-- Una compra **«Por confirmar»** o **«Por revisar»** no admite corregir el tipo de cambio: primero se confirma si sus montos están en dólares o en soles. Su fecha sí se corrige, y sigue en su lista.
+- Si con el tipo de cambio nuevo el IGV deja de cuadrar, aparece «Con este tipo de cambio, el IGV deja de cuadrar.». Tampoco impide guardar.
+- Una compra **«Por confirmar»** o **«Por revisar»** no admite corregir el tipo de cambio: «Primero confirma si los montos están en dólares o en soles.». Su fecha sí se corrige, y sigue en su lista.
 - El cuadre, el resumen, el IGV estimado, el Excel y el archivo usan la fecha y el tipo de cambio corregidos.
 
 **Cuándo te pide elegir.** Si cambias el tipo de cambio de una compra en dólares cuyos soles cambiaste a mano o confirmaste (con «Ya están en soles» o «Dejar los soles como están») desde la última vez que se calcularon, ContApp no decide por ti: pregunta «Los soles de esta compra ya se corrigieron o confirmaron a mano. ¿Qué hacemos con ellos?». Si después deshaces esos cambios, ya no cuentan. Hasta que elijas, no se guarda nada.
@@ -241,7 +244,7 @@ Puedes corregir la **fecha de emisión** de una compra y, si es en dólares, su 
 
 - En el **«Historial»** de la fila, cada corrección muestra la fecha y el tipo de cambio como **antes → después**. La auditoría registra que corregiste, pero sin los valores ([módulo 11](11-auditoria-y-notificaciones.md)).
 - **«Deshacer»** (o Ctrl+Z con el foco en la grilla) vuelve a la fecha y al tipo de cambio anteriores en un solo paso. Si la compra no tenía tipo de cambio, vuelve a no tenerlo y se ve en dólares.
-- Si vuelves al tipo de cambio original, los soles vuelven a los de la propuesta del SIRE, salvo que hayas cambiado algún monto a mano entre medio.
+- Si vuelves a escribir el tipo de cambio original, los soles quedan exactamente como en la propuesta del SIRE (en una compra agregada, como cuando se guardó en soles). La excepción es que, entre medio, hayas clasificado la compra en otro destino, editado un monto o aceptado una sugerencia que movió montos: entonces los soles se calculan y pueden diferir en céntimos (por ejemplo, 117.99 en lugar de 118.00). Si los habías cambiado o confirmado a mano, además te pide elegir. Para volver a la cifra exacta, usa «Deshacer» en lugar de escribir el tipo de cambio otra vez.
 - Volver a descargar la propuesta no pisa la corrección (ver «Descargar la propuesta», arriba).
 
 **Qué se envía a SUNAT.** Se envía lo corregido, tal como lo ves en el previo del archivo. El previo ([módulo 10](10-generar-archivo.md)) avisa, sin bloquear, de cada compra del SIRE con fecha o tipo de cambio distintos de la propuesta. Eso todavía no está confirmado con un envío real: el primer envío que lleve correcciones hay que revisarlo en el SIRE.
@@ -331,9 +334,9 @@ Igual que en ventas: en «Estado del periodo», «Marcar como revisado» → «C
 
 ## Qué ves en pantalla
 
-![Pantalla de compras con el resumen del periodo, los filtros y la grilla de compras](web/img/compras.png)
+![Pantalla de compras en escritorio, con los filtros, la grilla y los totales al pie](web/img/compras.png)
 
-*La pantalla «Compras» en escritorio: el periodo y «Exportar a Excel», el estado del periodo, «Generar archivo», la descarga, el «Resumen del periodo» y la grilla con sus filtros.*
+*La pantalla «Compras» en escritorio, a la altura de «Compras del periodo»: los filtros, «Ordenar por» y «Columnas», la grilla y los totales al pie. Más arriba, al subir, están el periodo y «Exportar a Excel», el estado del periodo, «Generar archivo», la descarga y el «Resumen del periodo».*
 
 ![Pantalla de compras en un celular, con la grilla y el botón «Generar archivo» fijo abajo](web/img/compras-movil.png)
 
