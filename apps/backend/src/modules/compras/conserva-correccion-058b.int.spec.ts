@@ -239,6 +239,43 @@ describe("volver al TC original devuelve los soles del SIRE: 100.00 + 18.00 a 3.
   });
 });
 
+describe("soles confirmados a mano (P-11, B9)", () => {
+  it.each([
+    ["agregada antigua, «Ya están en soles»", { origen: "agregada", montos: { biDg: "100.00", igvDg: "18.00" } }],
+    ["del SIRE por revisar, «Ya están en soles»", { montos: { biDg: "90.00", igvDg: "18.00" }, versiones: [{ accion: "editar", montos: { biDg: "100.00" } }] }],
+  ] as [string, Partial<OpcionesCompra>][])("%s: 118.00 no pasan solos a otra cifra; «Recalcular», sí, y después ya recalcula solo", async (_n, o) => {
+    const c = await nuevoCliente();
+    const id = await v.sembrarCompra(E.tenantId, c.id, {
+      serie: "F058", numero: String(++serial), usuarioId: E.titular.id, moneda: "USD", tipoCambio: "3.700", ...o,
+    });
+    await masiva(c, "moneda-montos", id, (await vigente(id)).n, { decision: "ya_en_soles" });
+    const { n } = await vigente(id);
+    expect(await post(c, `/${id}/corregir/vista`, { tipoCambio: "3.750" })).toMatchObject({ eleccion: "soles_editados", despues: null });
+    const r = await v.llamar(E.titular, "POST", `${base(c.id)}/${id}/corregir`, { versionBase: n, tipoCambio: "3.750" });
+    expect([r.status, r.body]).toEqual([422, { codigo: "requiere_eleccion_soles" }]);
+    const f = (await post(c, `/${id}/corregir`, { versionBase: n, tipoCambio: "3.750", soles: "convertir" })).fila;
+    // US$ 27.03 + 4.86 a 3.750.
+    expect(f.montos).toMatchObject({ total: "119.59" });
+    expect(await post(c, `/${id}/corregir/vista`, { tipoCambio: "3.800" })).toMatchObject({ eleccion: null });
+    // Deshacer «Recalcular» devuelve los confirmados, que siguen siéndolo.
+    await post(c, "/deshacer", {});
+    expect(await post(c, `/${id}/corregir/vista`, { tipoCambio: "3.800" })).toMatchObject({ antes: { montos: { total: "118.00" } }, eleccion: "soles_editados" });
+  });
+
+  it("H-058b-2: editar solo el vencimiento no mueve un total que no cuadra", async () => {
+    const c = await nuevoCliente();
+    const id = await v.sembrarCompra(E.tenantId, c.id, {
+      serie: "F058", numero: String(++serial), usuarioId: E.titular.id, moneda: "USD", tipoCambio: "3.700",
+      montos: { biDg: "370.00", igvDg: "66.60", total: "436.61" },
+    });
+    const { fila } = await post(c, `/${id}/editar`, { versionBase: 1, cambios: { datosOficiales: { fechaVencimiento: "2026-11-05" } } });
+    expect(fila).toMatchObject({ montos: { total: "436.61" }, corregida: false });
+    // Mandar la misma BI sí rehace el total (014, D-5), pero no cuenta como edición de los soles.
+    expect((await post(c, `/${id}/editar`, { versionBase: 2, cambios: { biDg: "370.00" } })).fila.montos.total).toBe("436.60");
+    expect(await post(c, `/${id}/corregir/vista`, { tipoCambio: "3.750" })).toMatchObject({ eleccion: null, despues: { montos: { total: "442.50" } } });
+  });
+});
+
 describe("una compra en soles nunca queda con TC corregido", () => {
   it("ni sola, ni con la fecha, ni con una elección: 400 en las dos rutas y nada escrito", async () => {
     const c = await nuevoCliente();

@@ -1,164 +1,287 @@
-// Spec 058b · B5: con qué total se compara el vigente para saber si los soles se corrigieron a mano (R-7, P-11).
-import type { DetalleCompraLeido, VersionHistorialCompra } from "@contapp/db";
+// Spec 058b · B5 y B9: de dónde salen los soles vigentes. Deciden si corregir el TC pide elegir (R-7, P-11) y qué soles devuelve volver al TC de
+// partida. Las versiones se arman como las escribe la app: deshacer y rehacer copian y dicen qué operación trataron.
+import type { DetalleCompraLeido, MontosCompra, VersionHistorialCompra } from "@contapp/db";
 import { corregirCompra, type EleccionSoles, type ResultadoCorreccion } from "@contapp/domain";
 import { describe, expect, it } from "vitest";
-import { partidaDeSoles, totalDeReferencia } from "./referencia.js";
+import { procedenciaDeSoles } from "./referencia.js";
 import { montosACadenas } from "./transformar.js";
 
 type Marca = "PEN" | null;
-interface V {
-  accion: string;
-  total: string;
-  tc: string | null;
-  marca: Marca;
-}
 type Fila = Pick<DetalleCompraLeido, "compra" | "versiones">;
-
 const CERO = {
   biDg: "0.00", igvDg: "0.00", biDgng: "0.00", igvDgng: "0.00", biDng: "0.00", igvDng: "0.00",
   noGravado: "0.00", isc: "0.00", icbper: "0.00", otrosTributos: "0.00",
 };
-const v = (accion: string, total: string, tc: string | null, marca: Marca): V => ({ accion, total, tc, marca });
-/** La última versión es la vigente. */
-function fila(origen: "sire" | "agregada", vs: V[]): Fila {
-  const versiones = vs.map((x, i) => ({
-    n: i + 1, accion: x.accion, montos: { ...CERO, biDg: x.total, total: x.total }, tipoCambio: x.tc, monedaMontos: x.marca, fecha: "2026-10-05",
-  })) as VersionHistorialCompra[];
-  const ultima = versiones.at(-1)!;
-  const compra = {
-    origen, moneda: "USD", periodo: "202610", tipoDoc: "01", fecha: "2026-10-05",
-    montos: ultima.montos, tipoCambio: ultima.tipoCambio, monedaMontos: ultima.monedaMontos,
-  } as DetalleCompraLeido["compra"];
-  return { compra, versiones };
+const en = (columna: keyof typeof CERO, monto: string, total = monto): MontosCompra => ({ ...CERO, [columna]: monto, total });
+
+/** Una fila en dólares y las acciones de una persona sobre ella; cada una es una versión con su operación, como en el servidor. */
+class Historia {
+  readonly versiones: VersionHistorialCompra[] = [];
+  private pila: number[] = [];
+  private deshechas: number[] = [];
+
+  constructor(
+    readonly origen: "sire" | "agregada",
+    montos: MontosCompra,
+    tipoCambio: string | null,
+    marca: Marca = null,
+  ) {
+    this.escribir(origen === "sire" ? "original" : "agregada", montos, tipoCambio, marca, null, null);
+  }
+  private escribir(accion: string, montos: MontosCompra, tipoCambio: string | null, monedaMontos: Marca, operacionId: string | null, trata: string | null) {
+    const n = this.versiones.length + 1;
+    this.versiones.push({ n, accion, montos, tipoCambio, monedaMontos, fecha: "2026-10-05", operacionId, operacionTratadaId: trata } as VersionHistorialCompra);
+  }
+  get vigente(): VersionHistorialCompra {
+    return this.versiones.at(-1)!;
+  }
+  hacer(accion: string, montos: MontosCompra = this.vigente.montos, tipoCambio = this.vigente.tipoCambio, marca: Marca = "PEN"): this {
+    this.pila.push(this.versiones.length);
+    this.deshechas = [];
+    this.escribir(accion, montos, tipoCambio, marca, `op-${this.versiones.length}`, null);
+    return this;
+  }
+  deshacer(): boolean {
+    const i = this.pila.pop();
+    if (i === undefined) return false;
+    this.deshechas.push(i);
+    this.copiar("deshacer", i, i - 1);
+    return true;
+  }
+  rehacer(): boolean {
+    const i = this.deshechas.pop();
+    if (i === undefined) return false;
+    this.pila.push(i);
+    this.copiar("rehacer", i, i);
+    return true;
+  }
+  private copiar(accion: string, tratada: number, origen: number) {
+    const o = this.versiones[origen]!;
+    this.escribir(accion, o.montos, o.tipoCambio, o.monedaMontos, `op-${this.versiones.length}`, this.versiones[tratada]!.operacionId);
+  }
+  fila(): Fila {
+    const { montos, tipoCambio, monedaMontos } = this.vigente;
+    const compra = {
+      origen: this.origen, moneda: "USD", periodo: "202610", tipoDoc: "01", fecha: "2026-10-05", montos, tipoCambio, monedaMontos,
+    } as DetalleCompraLeido["compra"];
+    return { compra, versiones: this.versiones };
+  }
+  corregir(tipoCambio: string, soles?: EleccionSoles): ResultadoCorreccion {
+    const f = this.fila();
+    return corregirCompra({ ...f.compra, estadoMontos: "en_soles", ...procedenciaDeSoles(f) }, { tipoCambio, soles });
+  }
 }
-const T = (n: number) => `${n}.00`;
+const sire = (): Historia => new Historia("sire", en("biDg", "100.00"), "3.700");
+const a3750 = (h: Historia): Historia => h.hacer("corregir", en("biDg", "101.36"), "3.750");
+const deshaz = (h: Historia, veces = 1): Historia => {
+  for (let i = 0; i < veces; i++) expect(h.deshacer()).toBe(true);
+  return h;
+};
+const rehaz = (h: Historia): Historia => {
+  expect(h.rehacer()).toBe(true);
+  return h;
+};
 
-describe("totalDeReferencia", () => {
-  it.each<[string, "sire" | "agregada", V[], string | null]>([
-    ["SIRE con TC y sin marca: la versión 1 está en soles", "sire", [v("original", T(370), "3.700", null)], T(370)],
-    ["SIRE con los soles editados", "sire", [v("original", T(370), "3.700", null), v("editar", T(375), "3.700", "PEN")], T(370)],
+describe("procedenciaDeSoles", () => {
+  // `intactos`: corregir el TC recalcula sin preguntar. `partida`: el TC y el total que devuelve volver a él.
+  it.each<[string, () => Historia, intactos: boolean, partida: [string, string] | null]>([
+    ["SIRE recién llegada", sire, true, ["3.700", "100.00"]],
+    ["dos correcciones", () => a3750(sire()).hacer("corregir", en("biDg", "102.71"), "3.800"), true, ["3.700", "100.00"]],
+    ["excluir y restaurar", () => a3750(sire()).hacer("excluir").hacer("restaurar"), true, ["3.700", "100.00"]],
+    ["corregir solo la fecha", () => a3750(sire()).hacer("corregir"), true, ["3.700", "100.00"]],
+    ["editar los soles", () => sire().hacer("editar", en("biDg", "120.00")), false, null],
+    ["editarlos y dejarlos como estaban", () => sire().hacer("editar", en("biDg", "120.00")).hacer("editar", en("biDg", "100.00")), true, null],
+    ["editados y luego solo la fecha", () => sire().hacer("editar", en("biDg", "120.00")).hacer("corregir"), false, null],
+    ["editados y «Recalcular»", () => sire().hacer("editar", en("biDg", "120.00")).hacer("corregir", en("biDg", "121.61"), "3.750"), true, null],
+    ["mover de casillero", () => a3750(sire()).hacer("clasificar", en("biDng", "101.36")), true, null],
+    ["agregada en soles", () => a3750(new Historia("agregada", en("biDg", "100.00"), "3.700", "PEN")), true, ["3.700", "100.00"]],
     [
-      "agregada antigua: cuenta la conversión, no la versión en dólares",
-      "agregada",
-      [v("agregada", T(100), "3.700", null), v("convertir_soles", T(370), "3.700", "PEN")],
-      T(370),
+      "agregada antigua: su conversión, no los dólares",
+      () => a3750(new Historia("agregada", en("biDg", "27.03"), "3.700").hacer("convertir_soles", en("biDg", "100.01"))),
+      true,
+      ["3.700", "100.01"],
     ],
     [
-      "agregada antigua reconvertida tras deshacer y editar los dólares",
-      "agregada",
-      [
-        v("agregada", T(100), "3.700", null), v("convertir_soles", T(370), "3.700", "PEN"), v("deshacer", T(100), "3.700", null),
-        v("editar", T(200), "3.700", null), v("convertir_soles", T(740), "3.700", "PEN"),
-      ],
-      T(740),
+      "SIRE sin TC, «Convertir a soles»",
+      () => new Historia("sire", en("biDg", "100.00"), null).hacer("corregir", en("biDg", "375.00"), "3.750"),
+      true,
+      ["3.750", "375.00"],
     ],
-    ["agregada por confirmar: ninguna está en soles", "agregada", [v("agregada", T(100), "3.700", null)], null],
-    ["SIRE sin TC", "sire", [v("original", T(100), null, null)], null],
-    ["SIRE sin TC, ya convertida", "sire", [v("original", T(100), null, null), v("corregir", T(375), "3.750", "PEN")], T(375)],
+    // Confirmados a mano (P-11, extendida en B9).
+    ["«Dejar los soles»", () => sire().hacer("editar", en("biDg", "120.00")).hacer("corregir", en("biDg", "120.00"), "3.750"), false, null],
+    ["SIRE sin TC, «Ya están en soles»", () => new Historia("sire", en("biDg", "100.00"), null).hacer("corregir", en("biDg", "100.00"), "3.750"), false, null],
+    ["agregada antigua, «Ya están en soles»", () => new Historia("agregada", en("biDg", "118.00"), "3.700").hacer("confirmar_soles"), false, null],
     [
-      "corregir solo la fecha no fija los soles editados",
-      "sire",
-      [v("original", T(370), "3.700", null), v("editar", T(375), "3.700", "PEN"), v("corregir", T(375), "3.700", "PEN")],
-      T(370),
+      "del SIRE por revisar, «Ya están en soles»",
+      () => sire().hacer("editar", en("biDg", "120.00"), "3.700", null).hacer("confirmar_soles"),
+      false,
+      null,
     ],
     [
-      "deshacer una corrección devuelve los soles editados, que siguen siéndolo",
-      "sire",
-      [
-        v("original", T(370), "3.700", null), v("editar", T(375), "3.700", "PEN"), v("corregir", T(380), "3.750", "PEN"),
-        v("deshacer", T(375), "3.700", "PEN"),
-      ],
-      T(370),
+      "confirmados y después excluida, restaurada, con otra fecha y otro casillero",
+      () => new Historia("agregada", en("biDg", "118.00"), "3.700").hacer("confirmar_soles").hacer("excluir").hacer("restaurar").hacer("corregir").hacer("clasificar", en("biDng", "118.00")),
+      false,
+      null,
     ],
     [
-      "de vuelta al TC del SIRE con un céntimo de diferencia: lo escribió la corrección",
-      "sire",
-      [v("original", "100.00", "3.700", null), v("corregir", "101.36", "3.750", "PEN"), v("corregir", "100.01", "3.700", "PEN")],
-      "100.01",
+      "confirmados y «Recalcular»: ya salen del TC",
+      () => new Historia("agregada", en("biDg", "118.00"), "3.700").hacer("confirmar_soles").hacer("corregir", en("biDg", "119.59"), "3.750"),
+      true,
+      null,
+    ],
+    // Deshacer y rehacer: vale lo que valía la versión que copian.
+    ["deshacer una edición", () => deshaz(a3750(sire()).hacer("editar", en("biDg", "120.00"))), true, ["3.700", "100.00"]],
+    ["rehacerla", () => rehaz(deshaz(sire().hacer("editar", en("biDg", "120.00")))), false, null],
+    ["deshacer una corrección", () => deshaz(a3750(sire())), true, ["3.700", "100.00"]],
+    ["deshacer una confirmación y convertir", () => deshaz(new Historia("agregada", en("biDg", "27.03"), "3.700").hacer("confirmar_soles")).hacer("convertir_soles", en("biDg", "100.01")), true, ["3.700", "100.01"]],
+    ["rehacer la confirmación", () => rehaz(deshaz(new Historia("agregada", en("biDg", "27.03"), "3.700").hacer("confirmar_soles"))), false, null],
+    [
+      "H-058b-1: unos soles dejados y deshechos no sirven de referencia",
+      () => deshaz(sire().hacer("corregir", en("biDg", "102.71"), "3.800").hacer("editar", en("biDg", "120.00")).hacer("corregir", en("biDg", "120.00"), "3.700"), 3)
+        .hacer("editar", en("biDg", "120.00")),
+      false,
+      null,
     ],
     [
-      "y si después se edita a mano, ya no coincide",
-      "sire",
-      [
-        v("original", "100.00", "3.700", null), v("corregir", "101.36", "3.750", "PEN"), v("corregir", "100.01", "3.700", "PEN"),
-        v("editar", "120.00", "3.700", "PEN"),
-      ],
-      "100.00",
+      "la misma cifra confirmada y deshecha no ensucia la original",
+      () => deshaz(sire().hacer("corregir", en("biDg", "102.71"), "3.800").hacer("editar", en("biDg", "100.00")).hacer("corregir", en("biDg", "100.00"), "3.700"), 3),
+      true,
+      ["3.700", "100.00"],
     ],
-  ])("%s", (_n, origen, vs, esperado) => {
-    expect(totalDeReferencia(fila(origen, vs))).toBe(esperado);
+    // H-058b-2: el total rehecho no es una edición de los soles.
+    [
+      "editar el vencimiento con un total que no cuadraba",
+      () => new Historia("sire", en("biDg", "100.00", "100.01"), "3.700").hacer("editar", en("biDg", "100.00")),
+      true,
+      ["3.700", "100.01"],
+    ],
+  ])("%s", (_n, armar, intactos, partida) => {
+    const h = armar();
+    const p = procedenciaDeSoles(h.fila());
+    expect(p.totalReferencia).toBe(intactos ? h.vigente.montos.total : null);
+    expect(p.partida === null ? null : [p.partida.tipoCambio, p.partida.montos.total]).toEqual(partida);
+  });
+
+  it.each([
+    ["en dólares, por confirmar", new Historia("agregada", en("biDg", "27.03"), "3.700")],
+    ["del SIRE sin TC", new Historia("sire", en("biDg", "27.03"), null)],
+  ])("una fila que no está en soles no tiene procedencia: %s", (_n, h) => {
+    expect(procedenciaDeSoles(h.fila())).toEqual({ totalReferencia: null, partida: null });
+  });
+
+  it("deshacer sin la operación que trató (dato que no debería faltar): pregunta en vez de suponer", () => {
+    const f = deshaz(a3750(sire())).fila();
+    f.versiones.at(-1)!.operacionTratadaId = null;
+    expect(procedenciaDeSoles(f)).toEqual({ totalReferencia: null, partida: null });
   });
 });
 
-describe("partidaDeSoles: solo si desde ella los montos cambiaron únicamente por `corregir`", () => {
-  const V1 = v("original", "100.00", "3.700", null);
-  const A3750 = v("corregir", "101.36", "3.750", "PEN");
-  const con = (accion: string, x: V): V => ({ ...x, accion, marca: "PEN" });
-  it.each<[string, "sire" | "agregada", V[], [string, string] | null]>([
-    ["SIRE recién llegada", "sire", [V1], ["3.700", "100.00"]],
-    ["dos correcciones", "sire", [V1, A3750, v("corregir", "102.71", "3.800", "PEN")], ["3.700", "100.00"]],
-    ["excluir y restaurar no cambian montos", "sire", [V1, A3750, con("excluir", A3750), con("restaurar", A3750)], ["3.700", "100.00"]],
-    ["editar solo datos para SUNAT", "sire", [V1, con("editar", V1), A3750], ["3.700", "100.00"]],
-    ["editar montos", "sire", [V1, A3750, v("editar", "120.00", "3.750", "PEN")], null],
-    ["editar y dejarlos como estaban", "sire", [V1, v("editar", "120.00", "3.700", "PEN"), con("editar", V1)], null],
-    ["editar y después corregir", "sire", [V1, v("editar", "120.00", "3.700", "PEN"), v("corregir", "121.65", "3.750", "PEN")], null],
-    ["deshacer una edición devuelve la fila sin editar", "sire", [V1, A3750, v("editar", "120.00", "3.750", "PEN"), con("deshacer", A3750)], ["3.700", "100.00"]],
-    ["rehacerla, la editada", "sire", [V1, v("editar", "120.00", "3.700", "PEN"), { ...V1, accion: "deshacer" }, v("rehacer", "120.00", "3.700", "PEN")], null],
-    ["deshacer una corrección", "sire", [V1, A3750, { ...V1, accion: "deshacer" }], ["3.700", "100.00"]],
-    ["agregada en soles", "agregada", [v("agregada", "100.00", "3.700", "PEN"), A3750], ["3.700", "100.00"]],
-    ["agregada antigua: su conversión", "agregada", [v("agregada", "27.03", "3.700", null), v("convertir_soles", "100.01", "3.700", "PEN"), A3750], ["3.700", "100.01"]],
-    ["agregada en dólares", "agregada", [v("agregada", "27.03", "3.700", null)], null],
-    ["SIRE sin TC", "sire", [v("original", "100.00", null, null)], null],
-    ["SIRE sin TC cuyos soles se dieron por buenos", "sire", [v("original", "100.00", null, null), v("corregir", "100.00", "3.750", "PEN"), v("corregir", "101.35", "3.800", "PEN")], ["3.750", "100.00"]],
-  ])("%s", (_n, origen, vs, esperado) => {
-    const p = partidaDeSoles(fila(origen, vs));
-    expect(p === null ? null : [p.tipoCambio, p.montos.total]).toEqual(esperado);
-  });
-
-  it("mover un monto de casillero sin cambiar el total también cuenta", () => {
-    const f = fila("sire", [V1, A3750, con("clasificar", A3750)]);
-    const movida = { ...CERO, biDng: "101.36", total: "101.36" };
-    f.versiones[2]!.montos = movida;
-    expect(partidaDeSoles({ ...f, compra: { ...f.compra, montos: movida } })).toBeNull();
-  });
-});
-
-describe("borde del céntimo: cambiar el TC las veces que sea no simula una edición a mano", () => {
-  // Generador fijo: montos en soles de 1 céntimo a 10 millones que no salen de multiplicar dólares, y TC de 1.000 a 9.999.
+describe("cadenas al azar: pide elegir si y solo si los soles vigentes se editaron o confirmaron a mano después de la última conversión", () => {
   let semilla = 58;
   const azar = (n: number): number => (semilla = (semilla * 48271) % 2147483647) % n;
-  const monto = (): string => (Number(azar([500, 100_000, 1_000_000_000][azar(3)]!)) / 100 + 0.01).toFixed(2);
-  const tc = (): string => ((1000 + azar(azar(2) === 0 ? 3200 : 9000)) / 1000).toFixed(3);
+  const uno = <T>(xs: readonly T[]): T => xs[azar(xs.length)]!;
+  const texto = (c: number): string => (c / 100).toFixed(2);
+  const centimos = (m: string): number => Math.round(Number(m) * 100);
+  const COLUMNAS = Object.keys(CERO) as (keyof typeof CERO)[];
+  /** `ajuste`: céntimos en que el total no cuadra. */
+  const con = (columnas: Partial<Record<keyof typeof CERO, string>>, ajuste = 0): MontosCompra => {
+    const m = { ...CERO, ...columnas };
+    return { ...m, total: texto(COLUMNAS.reduce((s, k) => s + centimos(m[k]), ajuste)) };
+  };
+  /** De 1.001 a 9.999: a 1.000 los dólares y los soles son la misma cifra. */
+  const tc = (): string => ((1001 + azar(8999)) / 1000).toFixed(3);
 
-  const corregir = (f: Fila, tipoCambio: string, soles?: EleccionSoles): ResultadoCorreccion =>
-    corregirCompra({ ...f.compra, estadoMontos: "en_soles", totalReferencia: totalDeReferencia(f) }, { tipoCambio, soles });
-  function con(f: Fila, accion: string, montos: DetalleCompraLeido["compra"]["montos"], tipoCambio: string | null): Fila {
-    const compra = { ...f.compra, montos, tipoCambio, monedaMontos: "PEN" as const };
-    return { compra, versiones: [...f.versiones, { accion, montos, tipoCambio, monedaMontos: "PEN" } as VersionHistorialCompra] };
+  interface Modelo {
+    aMano: boolean;
+    partida: { tipoCambio: string; montos: MontosCompra } | null;
   }
 
-  it("300 filas, 6 cambios de TC con vuelta al original; una edición a mano al final siempre obliga a elegir", () => {
-    let distintas = 0;
-    let probadas = 0;
-    for (let i = 0; i < 300; i++) {
-      const t0 = tc();
-      const inicial = fila("sire", [v("original", monto(), t0, null)]);
-      let f = inicial;
-      for (const t of [tc(), t0, tc(), tc(), t0, tc()]) {
-        if (t === f.compra.tipoCambio) continue;
-        const r = corregir(f, t);
-        expect(r, `${inicial.compra.montos.total} a ${t0}: ${f.compra.tipoCambio} → ${t}`).toMatchObject({ ok: true });
-        if (!r.ok) return;
-        f = con(f, "corregir", montosACadenas(r.montos), r.tipoCambio);
-        if (t === t0 && f.compra.montos.total !== inicial.compra.montos.total) distintas++;
-        probadas++;
+  it("1500 filas de los cuatro orígenes, 20 acciones cada una, con deshacer y rehacer", () => {
+    const vistos = { pregunta: 0, sola: 0, vuelta: 0, copias: 0 };
+    for (let i = 0; i < 1500; i++) {
+      const signo = i % 3 === 0 ? -1 : 1;
+      const cifra = (): string => texto(signo * (10_000 + azar(50_000_000)));
+      const clase = uno(["sire", "sin_tc", "agregada", "antigua"] as const);
+      const inicial = con({ biDg: cifra(), igvDg: cifra(), noGravado: cifra(), isc: cifra(), icbper: cifra() }, clase === "sire" ? azar(3) - 1 : 0);
+      const t0 = clase === "sin_tc" ? null : tc();
+      const h = new Historia(clase === "sire" || clase === "sin_tc" ? "sire" : "agregada", inicial, t0, clase === "agregada" ? "PEN" : null);
+      const enSoles = (): boolean => h.vigente.monedaMontos === "PEN" || (h.origen === "sire" && h.vigente.tipoCambio !== null);
+      let m: Modelo = { aMano: false, partida: enSoles() ? { tipoCambio: t0!, montos: inicial } : null };
+      // El modelo de cada versión de la pila: deshacer vuelve al de antes; rehacer, al de después.
+      const pila: [Modelo, Modelo][] = [];
+      let deshechas: [Modelo, Modelo][] = [];
+      const rastro: string[] = [`${clase} a ${t0}`];
+      const anotar = (que: string, nuevo: Modelo): void => {
+        rastro.push(que);
+        pila.push([m, nuevo]);
+        deshechas = [];
+        m = nuevo;
+      };
+      for (let paso = 0; paso < 20; paso++) {
+        const { montos, tipoCambio, monedaMontos } = h.vigente;
+        const nota = (): string => `fila ${i}: ${rastro.join(" · ")}`;
+        const que = uno(["tc", "tc", "vuelta", "editar", "sunat", "clasificar", "fecha", "excluir", "moneda", "deshacer", "deshacer", "rehacer"] as const);
+        if (que === "tc" || que === "vuelta") {
+          const nuevo = que === "vuelta" ? m.partida?.tipoCambio : tc();
+          if (nuevo === undefined || nuevo === tipoCambio || (!enSoles() && tipoCambio !== null)) continue;
+          const motivo = !enSoles() ? "sin_tc" : m.aMano ? "soles_editados" : null;
+          const r = h.corregir(nuevo);
+          expect(r.ok ? null : "motivo" in r ? r.motivo : r.rechazo, `${nota()} → ${nuevo}`).toBe(motivo);
+          vistos[motivo === null ? "sola" : "pregunta"]++;
+          const soles = motivo === null ? undefined : uno(["convertir", "mantener"] as const);
+          const hecho = h.corregir(nuevo, soles);
+          if (!hecho.ok) throw new Error(nota());
+          const quedan = montosACadenas(hecho.montos);
+          if (que === "vuelta" && motivo === null) {
+            expect(quedan, nota()).toEqual(m.partida!.montos);
+            vistos.vuelta++;
+          }
+          const partida = motivo === null ? m.partida : soles === "convertir" && motivo === "sin_tc" ? { tipoCambio: nuevo, montos: quedan } : null;
+          h.hacer("corregir", quedan, nuevo);
+          anotar(`TC ${nuevo} ${soles ?? ""}`, { aMano: soles === "mantener", partida });
+        } else if (que === "editar") {
+          h.hacer("editar", con({ ...montos, isc: texto(centimos(montos.isc) + signo * (1 + azar(9999))) }), tipoCambio, monedaMontos);
+          anotar("editar", { aMano: enSoles(), partida: null });
+        } else if (que === "sunat") {
+          // Aunque una versión de antes de B9 rehiciera el total.
+          h.hacer("editar", azar(2) === 0 ? montos : con(montos), tipoCambio, monedaMontos);
+          anotar("vencimiento", m);
+        } else if (que === "clasificar") {
+          const de = montos.biDg !== "0.00" ? (["biDg", "igvDg", "biDng", "igvDng"] as const) : (["biDng", "igvDng", "biDg", "igvDg"] as const);
+          const movidos = { ...montos, [de[0]]: "0.00", [de[1]]: "0.00", [de[2]]: montos[de[0]], [de[3]]: montos[de[1]] };
+          h.hacer("clasificar", movidos, tipoCambio, monedaMontos);
+          anotar("clasificar", { ...m, partida: null });
+        } else if (que === "fecha") {
+          h.hacer("corregir", montos, tipoCambio, monedaMontos);
+          anotar("fecha", m);
+        } else if (que === "excluir") {
+          h.hacer("excluir", montos, tipoCambio, monedaMontos).hacer("restaurar", montos, tipoCambio, monedaMontos);
+          anotar("excluir", m);
+          anotar("restaurar", m);
+        } else if (que === "moneda") {
+          if (enSoles() || tipoCambio === null) continue;
+          const convertir = azar(2) === 0;
+          const soles = con(Object.fromEntries(COLUMNAS.map((k) => [k, texto(Math.round(centimos(montos[k]) * Number(tipoCambio)))])));
+          h.hacer(convertir ? "convertir_soles" : "confirmar_soles", convertir ? soles : montos);
+          anotar(convertir ? "convertir" : "ya en soles", { aMano: !convertir, partida: convertir ? { tipoCambio, montos: soles } : null });
+        } else {
+          const [de, a] = que === "deshacer" ? [pila, deshechas] : [deshechas, pila];
+          const op = de.pop();
+          expect(que === "deshacer" ? h.deshacer() : h.rehacer()).toBe(op !== undefined);
+          if (op === undefined) continue;
+          a.push(op);
+          m = op[que === "deshacer" ? 0 : 1];
+          rastro.push(que);
+          vistos.copias++;
+        }
+        if (enSoles()) {
+          const p = procedenciaDeSoles(h.fila());
+          expect([p.totalReferencia !== null, p.partida], nota()).toEqual([!m.aMano, m.partida]);
+        }
       }
-      const total = (Number(f.compra.montos.total) + 1000).toFixed(2);
-      const editada = con(f, "editar", { ...CERO, biDg: total, total }, f.compra.tipoCambio);
-      expect(corregir(editada, f.compra.tipoCambio === "5.000" ? "5.001" : "5.000")).toMatchObject({ motivo: "soles_editados" });
+
     }
-    expect(probadas).toBeGreaterThan(1500);
-    // Sin esto, la prueba no ejercitaría el borde.
-    expect(distintas).toBeGreaterThan(100);
+    // Sin esto, el paseo no ejercitaría lo que dice.
+    for (const [que, n] of Object.entries(vistos)) expect(n, que).toBeGreaterThan(200);
   });
 });

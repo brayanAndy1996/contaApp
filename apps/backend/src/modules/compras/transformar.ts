@@ -38,7 +38,7 @@ import {
 } from "@contapp/domain";
 import { MOTIVO_EXCLUSION_MAX, type DatoSugerencia, type DatosOficialesCompraEdicion, type DestinoCompra } from "@contapp/shared";
 import { aEvaluable, fechasDe } from "./evaluable.js";
-import { partidaDeSoles, totalDeReferencia } from "./referencia.js";
+import { procedenciaDeSoles } from "./referencia.js";
 
 /** La fila en el dominio, con `Money` en la moneda en que ESTÁN sus montos (072, R-1), que no es siempre la del comprobante. */
 export const montosDeDominio = (c: MontosGuardados & Pick<CompraLeida, "montos">): MontosComprobante =>
@@ -119,7 +119,8 @@ export const transformarEditar: TransformarCompra = (actual, parametros) =>
     const { montos } = aplicarEdicion(antes, cambios, fechasDe({ ...actual, datosOficiales: datos }), actual);
     const editaMontos = COLUMNAS_COMPRA.some((k) => !montos.obtener(k).igual(antes.obtener(k)));
     return {
-      montos: montosACadenas(montos),
+      // El total se rehace al editar columnas (014, D-5); con solo datos para SUNAT, los montos quedan tal cual (H-058b-2).
+      montos: Object.keys(cambios).length === 0 ? actual.montos : montosACadenas(montos),
       excluida: actual.excluida,
       motivo: actual.motivo,
       clasificada: actual.clasificada,
@@ -146,11 +147,11 @@ export const calcularCorreccion = (
   d: Pick<DetalleCompraLeido, "compra" | "estadoMontos" | "versiones">,
   cambios: CambiosCorreccion,
 ): ResultadoCorreccion =>
-  corregirCompra({ ...d.compra, estadoMontos: d.estadoMontos, totalReferencia: totalDeReferencia(d), partida: partidaDeSoles(d) }, cambios);
+  corregirCompra({ ...d.compra, estadoMontos: d.estadoMontos, ...procedenciaDeSoles(d) }, cambios);
 
 /**
  * Corregir la fecha o el tipo de cambio (058b). `leerFila` se llama desde la transformación, con la fila ya bloqueada: el estado de los montos
- * y el total de referencia no pueden cambiar entre la lectura y la escritura. Es la única acción que cambia los datos corregidos; el dominio
+ * y la procedencia de los soles no pueden cambiar entre la lectura y la escritura. Es la única acción que cambia los datos corregidos; el dominio
  * rechaza un TC en una compra en soles (la BD no lo impide).
  */
 export const transformarCorregir =

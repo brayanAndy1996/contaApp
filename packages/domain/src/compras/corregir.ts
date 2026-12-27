@@ -29,7 +29,7 @@ export interface CompraCorregible extends MontosGuardados {
   /** Las 10 columnas y el total como cadenas, en la moneda de `monedaDeMontos`. */
   readonly montos: Readonly<Record<ColumnaCompra | "total", string>>;
   readonly estadoMontos: "en_soles" | "por_confirmar" | "por_revisar";
-  /** Total de la primera versión en soles con el mismo TC: si el vigente es otro, los soles se corrigieron a mano. `null` si no la hay. */
+  /** Total con que los soles salieron del TC vigente. Si el vigente es otro, se corrigieron a mano; `null` si no consta o si alguien los confirmó. */
   readonly totalReferencia: string | null;
   /**
    * Los soles de partida y su TC (los del SIRE; en una agregada, los de su alta o conversión), solo si desde entonces los montos cambiaron
@@ -76,7 +76,7 @@ const fechaAdmitida = (fecha: string, periodo: string): boolean =>
 
 type Recalculo = { readonly ok: true; readonly montos: MontosComprobante; readonly dolares: MontosComprobante | null };
 
-/** Por qué hay que elegir (R-7, P-11), o `null` si la fila se recalcula sola. Sin referencia no consta que los soles salgan del TC. */
+/** Por qué hay que elegir (R-7, P-11), o `null` si la fila se recalcula sola. Sin referencia, los soles se confirmaron a mano o no consta que salgan del TC. */
 function motivoEleccion(c: CompraCorregible, actuales: MontosComprobante): "sin_tc" | "soles_editados" | null {
   if (actuales.moneda === "USD") return "sin_tc";
   const intactos = c.totalReferencia !== null && Money.desde(c.totalReferencia, "PEN").igual(actuales.total);

@@ -488,6 +488,8 @@ export interface VersionHistorial {
   montos: MontosCompra;
   /** Spec 072 (R-1): la marca de esa versión; el worker la necesita de la versión 1. */
   monedaMontos: MarcaMonedaMontos;
+  /** Spec 058b (H-058b-1): en una versión de deshacer o rehacer, la operación que trató; `null` en las demás. */
+  operacionTratadaId: string | null;
   /** Spec 058b (R-11): la fecha y el tipo de cambio que tenía en esa versión; en la 1, los del original. */
   fecha: string;
   tipoCambio: string | null;
@@ -519,6 +521,8 @@ export interface OpcionesDetalle {
 }
 const SQL_VERSIONES = `select v.n, v.accion, v.operacion_id, v.usuario_id, v.creada_en, v.excluida, v.motivo, v.clasificada, v.moneda_montos,
     to_char(v.fecha_corregida, 'YYYY-MM-DD') as fecha_corregida, v.tipo_cambio_corregido::text as tipo_cambio_corregido,
+    case when v.accion in ('deshacer', 'rehacer') then
+      (select o.referencia_id from compra_operacion o where o.tenant_id = v.tenant_id and o.id = v.operacion_id) end as operacion_tratada_id,
     v.bi_dg::text as bi_dg, v.igv_dg::text as igv_dg, v.bi_dgng::text as bi_dgng, v.igv_dgng::text as igv_dgng,
     v.bi_dng::text as bi_dng, v.igv_dng::text as igv_dng, v.no_gravado::text as no_gravado, v.isc::text as isc,
     v.icbper::text as icbper, v.otros_tributos::text as otros_tributos, v.total::text as total
@@ -552,6 +556,7 @@ export async function leerDetalleCompra(
       n: f.n,
       accion: f.accion,
       operacionId: f.operacion_id,
+      operacionTratadaId: f.operacion_tratada_id,
       usuarioId: f.usuario_id,
       creadaEn: f.creada_en,
       excluida: f.excluida,

@@ -347,7 +347,7 @@ describe("CA-14 (P-11): los soles ya se corrigieron a mano", () => {
     );
   });
 
-  it("«Dejar los soles»: 375.00 + 67.50 con TC 3.750; el siguiente cambio de TC ya recalcula solo", async () => {
+  it("«Dejar los soles»: 375.00 + 67.50 con TC 3.750; quedan confirmados, así que el siguiente cambio de TC vuelve a pedir elegir", async () => {
     const c = await nuevoCliente();
     const id = await sireUsd(c);
     await editar(c, id, 1, EDITADOS);
@@ -359,7 +359,8 @@ describe("CA-14 (P-11): los soles ya se corrigieron a mano", () => {
     const f = await corregido(c, id, { versionBase: 2, tipoCambio: "3.750", soles: "mantener" });
     expect(f).toMatchObject({ tipoCambio: "3.750", montos: montos(EDITADOS) });
     expect((await versiones(id))[2]).toMatchObject({ tc: "3.750", marca: "PEN" });
-    expect((await corregido(c, id, { versionBase: 3, tipoCambio: "3.700" })).montos).toEqual(
+    await rechaza(c, () => corregir(c, id, { versionBase: 3, tipoCambio: "3.700" }), 422, "requiere_eleccion_soles");
+    expect((await corregido(c, id, { versionBase: 3, tipoCambio: "3.700", soles: "convertir" })).montos).toEqual(
       montos({ biDg: "370.00", igvDg: "66.60" }),
     );
   });

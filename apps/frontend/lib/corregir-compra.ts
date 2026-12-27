@@ -36,7 +36,7 @@ export const MENSAJES_CORREGIR = {
   tcNoValido: "Escribe el tipo de cambio con punto y hasta 3 decimales, por ejemplo 3.750.",
   pregunta: {
     sin_tc: "Esta compra no tenía tipo de cambio. ¿Qué son los montos que tiene hoy?",
-    soles_editados: "Los soles de esta compra ya se corrigieron a mano. ¿Qué hacemos con ellos?",
+    soles_editados: "Los soles de esta compra ya se corrigieron o confirmaron a mano. ¿Qué hacemos con ellos?",
   } satisfies Record<Eleccion, string>,
   opciones: {
     sin_tc: { convertir: "Convertir a soles", mantener: "Ya están en soles" },
