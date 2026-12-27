@@ -43,7 +43,38 @@ export type VentaFila = VentaNueva & {
   creadaEn: Date;
   /** Spec 012b (D12): la exclusión vigente de la venta; `null` si nunca se excluyó o se restauró. */
   exclusion: ExclusionLeida | null;
+  /** Spec 059b: la versión de los montos de esta fila: la mayor `n` de `venta_version`, o 1 (los de `venta`) si no tiene ninguna. */
+  version: number;
+  /** Spec 059b (R-10): algún monto vigente difiere del original. No es «tiene versiones»: al volver al original es `false`. */
+  corregida: boolean;
 };
+
+/** Los 8 montos de una venta, como cadenas. */
+export type MontosVentaDb = Pick<
+  VentaNueva,
+  "baseGravada" | "igv" | "exonerada" | "inafecta" | "isc" | "icbper" | "otros" | "total"
+>;
+
+// Spec 059b (R-7 a R-9): versiones de los montos. La 1 es la fila de `venta`.
+export type AccionVersionVenta = "corregir" | "cero" | "original";
+
+export interface DatosVersionVenta {
+  clienteId: string;
+  periodo: string;
+  ventaId: string;
+  /** La versión que vio quien corrige: se inserta la siguiente y, si ya no es la vigente, se rechaza (23505). */
+  versionBase: number;
+  usuarioId: string;
+}
+
+export interface VersionVenta {
+  n: number;
+  accion: AccionVersionVenta;
+  montos: MontosVentaDb;
+  /** En la 1, quien agregó la venta a mano; `null` si bajó del SIRE. */
+  usuarioId: string | null;
+  creadaEn: Date;
+}
 
 /** La exclusión vigente de una venta, como la lleva `VentaFila` (sin el motivo en logs ni errores). */
 export interface ExclusionLeida {
