@@ -66,7 +66,7 @@ Una sola lectura (`leerFilasVentas`) repartida en «Ventas» y «Excluidas», co
 | Previo, excluidas | «Estas ventas no irán en el archivo: SUNAT puede ver un salto en la numeración. Restaurarlas las vuelve a validar.» |
 | Serie | «Numeración completa · 1 excluida: F001-11»; varias, «2 excluidas: …»; más de 10, «y N más». Con faltantes, en línea aparte |
 | SOL | «Emitidas y excluidas por ti: 1» y su lista, sin acciones; con cero, nada |
-| Diálogo, notas | «FC01-1 modifica a F001-11, que vas a excluir. Revisa si también va excluida.»; varias, «FC01-1 y FD01-1 modifican a …», «y N más»; una manual, «FC01-1 (a mano: se quita)» |
+| Diálogo, notas | «FC01-1 modifica a F001-11, que vas a excluir. Revisa si también va excluida.»; varias, «FC01-1 y FD01-1 modifican a …», «y N más»; una manual, «FC01-1 (a mano: se quita)»; si todas son manuales, «Revisa si también la quitas.» (o «las quitas»); de los dos tipos, «Revisa si también van excluidas o las quitas.» |
 | Previo, `NOTA_DE_EXCLUIDA` | «Nota de una venta excluida»: «Modifica a F001-11, que excluiste. Revisa si también va excluida.»; manual, «… Revisa si también la quitas.» |
 | `no_excluible` | «Esta venta la agregaste a mano: usa «Quitar».» |
 

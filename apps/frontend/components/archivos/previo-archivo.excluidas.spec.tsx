@@ -19,4 +19,14 @@ describe("<PrevioArchivo /> · excluidas de ventas (059a)", () => {
     expect(within(seccion).getByText("F001-11")).toBeTruthy();
     expect(within(seccion).getByText(M.excluidaMotivo("Sin motivo registrado"))).toBeTruthy();
   });
+
+  it("error: un motivo de 200 caracteres sin espacios parte línea y se lee entero", () => {
+    const motivo = "x".repeat(200);
+    const previo = previoDe({ excluidas: [{ filaId: FILA_ID, comprobante: "F001-11", motivo }] });
+    render(<PrevioArchivo previo={previo} libro="ventas" />);
+    const texto = screen.getByText(M.excluidaMotivo(motivo));
+    // jsdom no mide el ancho: se fija la regla que deja cortar la palabra y que no lo recorta.
+    expect(texto.classList.contains("wrap-anywhere")).toBe(true);
+    expect(texto.className).not.toMatch(/truncate|line-clamp/);
+  });
 });

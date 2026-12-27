@@ -220,8 +220,16 @@ export const MENSAJES_VENTAS = {
         : claves.length > 1
           ? `${claves.slice(0, -1).join(", ")} y ${claves.at(-1)}`
           : claves.join("");
-    const [modifican, van] = total === 1 ? ["modifica", "va excluida"] : ["modifican", "van excluidas"];
-    return `${lista} ${modifican} a ${venta}, que vas a excluir. Revisa si también ${van}.`;
+    // Las manuales no se excluyen, se quitan. Con más de 10 solo se conocen las listadas: no se puede decir «todas».
+    const manuales = notas.filter((n) => n.manual).length;
+    const una = total === 1;
+    const revisa =
+      manuales === 0
+        ? una ? "va excluida" : "van excluidas"
+        : manuales === total
+          ? una ? "la quitas" : "las quitas"
+          : "van excluidas o las quitas";
+    return `${lista} ${una ? "modifica" : "modifican"} a ${venta}, que vas a excluir. Revisa si también ${revisa}.`;
   },
   motivoExclusion: "Motivo (obligatorio, hasta 200 caracteres)",
   motivoExclusionInvalido: "Escribe un motivo de 1 a 200 caracteres en una sola línea.",

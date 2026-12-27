@@ -202,6 +202,9 @@ export const TEXTOS_059 = {
   /** Varias: se fija hasta «que vas a excluir.»; el plan no da la frase final en plural. */
   notasModifican: (notas: string, venta: string) => `${notas} modifican a ${venta}, que vas a excluir.`,
   notaManual: (nota: string) => `${nota} (a mano: se quita)`,
+  revisaManual: "Revisa si también la quitas.",
+  revisaManuales: "Revisa si también las quitas.",
+  revisaMixtas: "Revisa si también van excluidas o las quitas.",
   codigoNotaExcluida: "Nota de una venta excluida",
   explicacionNotaExcluida: (venta: string) => `Modifica a ${venta}, que excluiste. Revisa si también va excluida.`,
 } as const;

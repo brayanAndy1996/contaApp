@@ -558,6 +558,28 @@ describe("Ventas · notas de la venta que se va a excluir (059a R-13)", () => {
     expect(dialogo.textContent).not.toContain("FD01-1");
   });
 
+  it.each([
+    [
+      "una manual",
+      [nota("FC01-2", true)],
+      `${T.notaManual("FC01-2")} modifica a F001-11, que vas a excluir. ${T.revisaManual}`,
+    ],
+    [
+      "todas manuales",
+      [nota("FC01-2", true), nota("FD01-2", true)],
+      `${T.notaManual("FC01-2")} y ${T.notaManual("FD01-2")} modifican a F001-11, que vas a excluir. ${T.revisaManuales}`,
+    ],
+    [
+      "de los dos tipos",
+      [nota("FC01-1"), nota("FD01-2", true)],
+      `FC01-1 y ${T.notaManual("FD01-2")} modifican a F001-11, que vas a excluir. ${T.revisaMixtas}`,
+    ],
+  ])("error: con %s no dice que las manuales van excluidas", async (_caso, notas, texto) => {
+    await montar({ estado: { pagina: paginaDe([F11]), correlatividad: correlatividad(notasDe(F11.id, notas)) } });
+    const dialogo = await abrirDialogo(userEvent.setup(), "F001-11");
+    expect(await within(dialogo).findByText(texto)).toBeTruthy();
+  });
+
   it("con 12 notas lista las 10 que manda el servidor y «y 2 más»", async () => {
     const diez = Array.from({ length: 10 }, (_, i) => nota(`FC01-${i + 1}`));
     await montar({ estado: { pagina: paginaDe([F11]), correlatividad: correlatividad(notasDe(F11.id, diez, 12)) } });
