@@ -11,6 +11,7 @@
 - Cómo se importa la propuesta desde TXT o Excel en **dos fases**, y por qué el layout provisional **falla cerrado** fuera de desarrollo.
 - Cómo se arma la grilla, el **resumen en soles** y la marca «No cuadra».
 - Cómo se detectan los **saltos de numeración** (la boleta 291), cómo se justifican y cómo se agrega la venta faltante.
+- Cómo se excluye una venta del SIRE con motivo, por qué sigue contando en la numeración, cómo se avisa de una nota que la modifica y cómo sale el Excel del periodo (059a).
 
 ---
 
@@ -297,6 +298,7 @@ Las reglas, contadas por un contador:
 - **Serie normalizada** (H-013-7): `B001` y `b001` son la misma serie y salen como `B001`, igual que en la clave (sección 3). Antes de la corrección, la correlatividad las separaba y mostraba un faltante que el contador no podía cerrar: al agregarlo, la clave decía «duplicado».
 - **Ceros a la izquierda** (H-013-8, D21): `0000000291` es la 291. Sin ceros, el número debe tener de 1 a 8 dígitos ASCII; si no (`ABC`, `+291`, `２９１`), cuenta en `noEvaluables` y nunca produce un error 500 ni un hueco inventado.
 - **Solo alerta** (P-6): el resultado no tiene ninguna bandera de bloqueo. 012b lo muestra como aviso al generar (módulo 10).
+- **La excluida cuenta como presente** (059a, R-3): `analizarCorrelatividad` no cambia, porque la venta excluida ya es una fila del periodo. `GET …/ventas/correlatividad` añade a cada serie `excluidas`, con el `total` y hasta 10 números en orden numérico. La pantalla lo pinta como «Numeración completa · 1 excluida: F001-11».
 
 ### Justificar, revertir, agregar
 
@@ -327,7 +329,18 @@ Justificar es `POST …/ventas/saltos-justificados` con comentario de 1 a 500 ca
 
 ### Lo que agregó 012b después
 
-013 no permitía editar, excluir ni cerrar ventas. 012b añadió el **estado del periodo de ventas** (`venta_periodo`: abierto, revisado, generado) y la **exclusión con motivo** de ventas del SIRE con error (`venta_exclusion`). Por eso `persistidorVentas.leerExistentes` ahora rechaza la descarga si el periodo está `generado`. Lo viste en el módulo 10, sección 6.
+013 no permitía editar, excluir ni cerrar ventas. 012b añadió el **estado del periodo de ventas** (`venta_periodo`: abierto, revisado, generado) y la **exclusión con motivo** de ventas del SIRE con error (`venta_exclusion`; desde 059a, de cualquier venta del SIRE). Por eso `persistidorVentas.leerExistentes` ahora rechaza la descarga si el periodo está `generado`. Lo viste en el módulo 10, sección 6.
+
+### Lo que agregó 059a
+
+La spec 059 (sin migración) cambió cuatro cosas de ventas:
+
+- **Excluir cualquier venta del SIRE** (R-1). Se borró `tieneError` del servicio de exclusión y el criterio de error de `excluible` en el previo. Ahora `excluible` significa «venta del SIRE no excluida». La agregada a mano no se excluye: `409 no_excluible`, y se quita.
+- **Aviso de notas** (R-13). `notasDeVentas` (`packages/domain/src/notas-venta/index.ts`) empareja cada nota de crédito o débito vigente (`07`, `08`, `87` y `88`) con la venta del periodo que modifica. Se compara tipo, serie y número normalizados, como en la numeración. Sin esos datos, con varios comprobantes en la nota o con la venta de otro periodo, no hay par. Lo usan el previo (código `NOTA_DE_EXCLUIDA`) y el diálogo de excluir (`notas` en la correlatividad: solo ventas del SIRE no excluidas, hasta 10 por venta). El aviso no bloquea y no entra en la huella.
+- **Excel del periodo** (R-6, R-12): `GET /api/clientes/:clienteId/periodos/:periodo/ventas/exportar.xlsx`, con permiso `clientes.ver` y alcance por cliente. Sirve también con el cliente archivado y en cualquier estado del periodo. Responde con `Cache-Control: no-store` y el nombre es `ventas-AAAAMM.xlsx`. Tiene dos hojas, «Ventas» y «Excluidas», que salen de una sola lectura (`leerFilasVentas`) con `generarLibro` de `compras/escritor-xlsx.ts`, que neutraliza los textos. Los montos pasan por `Money` como cadena. La ruta se registra en `ventas.module.ts` antes que `VentasController`, igual que la lupa y el cruce.
+- **Cruce con SOL** (R-4): una venta excluida que SOL lista como vigente no sale como faltante (módulo 24).
+
+Lo que no cambia: los montos de una venta del SIRE siguen sin editarse. La corrección de montos, con versiones, es la 059b (una migración), pendiente.
 
 ## Práctica
 

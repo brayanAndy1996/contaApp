@@ -14,7 +14,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` y 
 | T6c | Aviso de notas: servidor | backend | sonnet | T6b | ✓ | — | [x] |
 | T6d | Aviso de notas: pantalla | frontend | sonnet | T6c | ✓ | — | [x] |
 | T7 | E2E y criterios | tester | sonnet | T6d | — | — | [ ] |
-| T8 | Guía, curso y requerimientos ∥ T7 | devops | haiku | T6d | — | — | [ ] |
+| T8 | Guía, curso y requerimientos ∥ T7 | devops | haiku | T6d | — | — | [x] |
 | T9 | Revisión final contra la spec | arquitecto | opus | T7, T8 | — | — | [ ] |
 | T10 | Cierre de la 059a | devops | haiku | T9 | — | — | [ ] |
 

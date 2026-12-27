@@ -87,7 +87,7 @@ El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
 21. Desde «Compras», el enlace «Ventas» del encabezado, que conserva el periodo. También llegas desde la ficha del cliente (enlace «Ventas»: ahí escribe `202610`) o con la dirección terminada en `/ventas?periodo=202610`. Pulsa «Descargar»: «11 nuevos, 0 difieren».
 22. En el resumen, el total del periodo es 1784.30 (10 comprobantes que suman; la F002-2 en dólares no suma porque no trae tipo de cambio). En la correlatividad: «Falta B001-291» y «Faltan B003-402 a B003-404». Justifícalos o agrega las ventas que falten ([módulo 07](07-ventas.md)).
 23. **Cruce con SOL.** En la tarjeta «Cruce con SOL» (aún dice «Aún no se cruzó este periodo con SOL.») pulsa «Cruzar con SOL». Espera unos segundos («Cruzando con SOL…»). En «Emitidos en SOL que faltan en la propuesta» aparecen B001-291 (2026-10-04, 118.00, también como B001-00000291), la factura F002-3 y la nota de crédito F001-5, cada una con «Agregar»; en «Anulados en SOL», F001-20, sin botón. Pulsa «Agregar»: el formulario «Agregar venta» sale prellenado. Confírmalo con «Agregar»: «Venta agregada.» y la serie B001 pasa a «Numeración completa». Los emitidos de SOL son simulados ([módulo 07](07-ventas.md)).
-24. «Generar archivo»: en «Errores», «F002-2 · Falta el tipo de cambio de un comprobante en USD». Las ventas no se editan en ContApp (se corrigen en el sistema de facturación): pulsa «Excluir» en ese error con un motivo y genera la versión 1 del RVIE.
+24. «Generar archivo»: en «Errores», «F002-2 · Falta el tipo de cambio de un comprobante en USD». Las ventas no se editan en ContApp (se corrigen en el sistema de facturación): pulsa «Excluir» en ese error con un motivo y genera la versión 1 del RVIE. Excluir una venta válida baja el IGV del archivo: hazlo solo cuando no hay otra salida.
 
 ### Momento 5: controlar
 
@@ -119,6 +119,7 @@ El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
 | **Consulta RUC real** | Los datos del contribuyente al crear un cliente salen de un simulador. | Spec futura |
 | **XML reales** | La lupa y las reglas que usan el XML (R-MIX, R-ISC, R-GP, R-ICB) leen XML simulados. Con propuestas reales no coinciden. | Spec futura: la fuente XML real la entrega el equipo |
 | **Emitidos y PDT 621 reales de SOL** | «Cruzar con SOL» y «Obtener declaraciones» (prorrata) usan datos de prueba. La clave SOL tampoco se verifica contra SUNAT. | Spec futura del portal SOL real |
+| **Corregir montos de una venta del SIRE** | Hoy solo puedes excluirla con un motivo o restaurarla. Si un monto está mal, se corrige en el sistema de facturación, no en ContApp. | Spec 059b, pendiente |
 | **Producción** | No hay despliegue ni llaves de producción: la llave de cifrado `mock` está en el repositorio. Con claves reales, solo con `KEY_PROVIDER=local` y tu propia llave. En producción el worker no arranca con adaptadores `mock`, salvo `PERMITIR_ADAPTADORES_MOCK=1`. | Spec de despliegue |
 | Saldo a favor, percepciones y retenciones en el IGV estimado; generar o presentar el PDT 621 | El «IGV estimado del mes» es solo una guía. | Sin fecha |
 | Vencimiento de la prueba | La prueba de 14 días no vence sola; los planes los cambia el super-admin. | R3 |
@@ -169,7 +170,7 @@ Todo este módulo es el «Pruébalo»: los pasos 1 a 28 usan el contribuyente `2
 1. Sigue habiendo una: si el TXT sale idéntico a la última versión, ContApp no crea otra y el periodo vuelve a «Generado» (módulo 10).
 2. Porque las sugerencias mueven montos entre columnas (de base gravada a no gravado o a ISC) sin cambiar la suma. Es una reclasificación, como un asiento que debe y haber compensan.
 3. El `.env` del servidor: con `STORAGE=mock` el backend no encuentra los ZIP que guardó el worker (`archivo_alterado`). Hay que pasar a `STORAGE=local` con una ruta completa y volver a generar.
-4. No: las ventas llegan del SIRE tal como las emitió el cliente y se corrigen en su sistema de facturación. En ContApp la excluyes con un motivo para poder generar el periodo, y la restauras cuando llegue corregida.
+4. No: las ventas llegan del SIRE tal como las emitió el cliente y se corrigen en su sistema de facturación. En ContApp la excluyes con un motivo para poder generar el periodo, y la restauras cuando llegue corregida. Ojo: excluir una venta válida baja el IGV del archivo.
 5. Sí, si tu estudio tiene el envío encendido (`SIRE_ESCRITURA` en el servidor y la bandera del estudio) y tienes `sire.enviar` (Dueño o Administrador): pulsas «Enviar a SUNAT» en «Generar archivo» y confirmas escribiendo el periodo. Viene apagado de fábrica, y en desarrollo solo funciona con un simulador. Si no está encendido, descargas el ZIP y lo presentas tú ([módulo 20](20-enviar-a-sunat.md)).
 
 </details>

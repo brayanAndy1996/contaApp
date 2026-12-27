@@ -386,28 +386,35 @@ Repetir el cruce crea un encabezado **nuevo**; el vigente es el más reciente.
 
 ### El cruce es una función pura
 
-La comparación **no** se hace al guardar sino **al leer**. `packages/domain/src/cruce-ventas/cruce.ts:75-90`:
+La comparación **no** se hace al guardar sino **al leer**. `packages/domain/src/cruce-ventas/cruce.ts:117-137`:
 
 ```ts
 export function cruzarEmitidos<E extends EmitidoCruce>(emitidos: readonly E[], ventas: readonly VentaPresente[]): ResultadoCruce<E> {
   const presentes = new Set<string>();
-  for (const v of ventas) presentes.add(claveNormalizada(v.tipo, v.serie, v.numero));
+  const fuera = new Set<string>();
+  for (const v of ventas) {
+    const clave = claveNormalizada(v.tipo, v.serie, v.numero);
+    presentes.add(clave);
+    if (v.excluida === true) fuera.add(clave);
+  }
 
   const faltantes: E[] = [];
   const anulados: E[] = [];
+  const excluidas: E[] = [];
   for (const e of emitidos) {
-    if (presentes.has(claveNormalizada(e.tipo, e.serie, e.numero))) continue;
-    (e.estado === "anulado" ? anulados : faltantes).push(e);
+    const clave = claveNormalizada(e.tipo, e.serie, e.numero);
+    if (!presentes.has(clave)) (e.estado === "anulado" ? anulados : faltantes).push(e);
+    else if (e.estado !== "anulado" && fuera.has(clave)) excluidas.push(e);
   }
   faltantes.sort(compararEmitidos);
   anulados.sort(compararEmitidos);
-  return { faltantes, anulados };
+  return { faltantes, anulados, excluidas: unoPorClave(excluidas) };
 }
 ```
 
 Es lógica de negocio sin IO (módulo 08), y no calcula dinero: los montos pasan como cadenas. La identidad es `claveNormalizada` (módulo 11, sección 3): `03|b001|00291` y `03|B001|291` son **la misma venta**.
 
-Cuentan como presentes **todas** las ventas del periodo: las del SIRE, las `manual` y las **excluidas** (013 D7). Una venta excluida del archivo sigue estando en la propuesta; por eso no se pide «agregarla» otra vez.
+Cuentan como presentes **todas** las ventas del periodo: las del SIRE, las `manual` y las **excluidas** (013 D7). Una venta excluida del archivo sigue estando en la propuesta; por eso no se pide «agregarla» otra vez. Desde 059a (R-4), una venta excluida que SOL lista como vigente no sale como faltante: `cruzarEmitidos` la devuelve en `excluidas`, una vez por venta aunque SOL la traiga dos veces, y la tarjeta la muestra como «Emitidas y excluidas por ti: N», sin botón. Un anulado en SOL sigue solo en `anulados`.
 
 Al calcular **al leer**, la tarjeta siempre usa las ventas **actuales**. Si agregas B001-291, desaparece de los faltantes sin volver a consultar SOL (CA-1). `CruceVentasService.leer` (`apps/backend/src/modules/ventas/cruce.service.ts:108-135`) hace esta cuenta.
 
@@ -424,6 +431,7 @@ En `/clientes/<id>/ventas`, la tarjeta **«Cruce con SOL»** muestra:
 - «Aún no se cruzó este periodo con SOL.» o «Último cruce: …».
 - El botón **«Cruzar con SOL»**, que encola el trabajo y lo sigue con el lector de trabajos (módulo 06). Pide el permiso `sire.descargar` (P-5).
 - La lista **«Emitidos en SOL que faltan en la propuesta»**, cada fila con serie y número, fecha, receptor, total y el botón **«Agregar»** (que pide `sire.clasificar`). Si no falta nada, dice **«Todo lo emitido en SOL está en la propuesta»**.
+- La lista **«Emitidas y excluidas por ti: N»** (059a, P-4): los vigentes en SOL que el contador excluyó del archivo. Sin «Agregar». Solo aparece si hay alguno.
 - La lista **«Anulados en SOL»**, informativa y **sin «Agregar»** (P-3). Si no hay: «No hay comprobantes anulados en SOL.»
 
 Sin credencial SOL, el `POST` responde 409 y la pantalla muestra el aviso de credenciales (el mismo que usan los buzones). Con el periodo `generado`, el cruce **corre** (solo lee), pero «Agregar» da 409 `periodo_generado`.

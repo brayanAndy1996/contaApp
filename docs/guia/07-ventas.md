@@ -2,7 +2,7 @@
 
 > Anterior: [06 · Credenciales y trabajos](06-credenciales-y-trabajos.md) · Siguiente: [08 · Compras (RCE)](08-compras.md) · Índice: [00-indice.md](00-indice.md)
 
-Al terminar este módulo vas a poder traer las ventas de un periodo (descargándolas o importándolas desde un archivo), revisar su resumen en soles, encontrar las boletas o facturas que faltan en la numeración y decidir qué hacer con cada salto. También vas a saber marcar el periodo como revisado, apartar del archivo una venta del SIRE que trae un error, abrir la lupa de una venta para ver su XML y cruzar el periodo con lo que tu cliente emitió en SOL para encontrar los comprobantes que el SIRE no trajo.
+Al terminar este módulo vas a poder traer las ventas de un periodo (descargándolas o importándolas desde un archivo), revisar su resumen en soles, encontrar las boletas o facturas que faltan en la numeración y decidir qué hacer con cada salto. También vas a saber marcar el periodo como revisado, apartar del archivo una venta del SIRE con un motivo (y volver a incluirla después), sacar el periodo a Excel, abrir la lupa de una venta para ver su XML y cruzar el periodo con lo que tu cliente emitió en SOL para encontrar los comprobantes que el SIRE no trajo.
 
 ## Para qué sirve
 
@@ -16,6 +16,8 @@ La pantalla **Ventas** hace esa revisión por ti, una vez por periodo, normalmen
 - **Controla el estado del periodo** (abierto, revisado, generado), igual que en compras.
 - **Abre la lupa** de cada venta: la cabecera del comprobante, su XML (si lo subes) y la comparación con lo que dice el SIRE ([módulo 09](09-lupa-y-xml.md)).
 - **Cruza con SOL** (tarjeta «Cruce con SOL»): lista los comprobantes que tu cliente emitió y que el SIRE no trajo, para que los agregues con un botón. Anota aparte los que están anulados.
+- **Excluye** una venta del SIRE del archivo, con un motivo, si necesitas generar. Ojo: excluir una venta válida declara menos IGV.
+- **Exporta a Excel** el periodo entero, con las ventas que van en el archivo y las excluidas en otra hoja.
 
 Piensa en ella como la hoja de control de correlativos que muchos estudios llevan aparte, pero alimentada sola desde el SIRE.
 
@@ -27,14 +29,14 @@ Los permisos salen de `packages/shared/src/acceso/roles.ts`. Dueño y Administra
 
 | Rol | Permisos que usa esta pantalla | Qué puede hacer en Ventas |
 |---|---|---|
-| Dueño, Administrador | todos | Todo, en todos los clientes: descargar, importar, cruzar con SOL, abrir la lupa, subir XML, justificar, agregar, quitar, excluir, restaurar, marcar revisado, reabrir, modificar un periodo revisado y generar. |
+| Dueño, Administrador | todos | Todo, en todos los clientes: descargar, importar, exportar a Excel, cruzar con SOL, abrir la lupa, subir XML, justificar, agregar, quitar, excluir, restaurar, marcar revisado, reabrir, modificar un periodo revisado y generar. |
 | Contador | `clientes.ver`, `sire.descargar`, `sire.clasificar`, `sire.aprobar_generar` | Lo mismo que el Dueño, pero solo en sus clientes asignados. |
-| Asistente | `clientes.ver`, `sire.descargar`, `sire.clasificar` | Descargar, importar, cruzar con SOL, subir XML, justificar, revertir, agregar, quitar, excluir, restaurar y marcar revisado. Las que cambian ventas, mientras el periodo esté **abierto**. No puede reabrir ni tocar un periodo revisado. |
-| Lectura | `clientes.ver` | Solo mirar: grilla, lupa de cada venta, resumen, correlatividad, el último cruce con SOL, diferencias y el panel «Generar archivo» (sin generar). No ve botones de escritura: ni «Cruzar con SOL», ni «Agregar», ni «Subir XML». |
+| Asistente | `clientes.ver`, `sire.descargar`, `sire.clasificar` | Descargar, importar, exportar a Excel, cruzar con SOL, subir XML, justificar, revertir, agregar, quitar, excluir, restaurar y marcar revisado. Las que cambian ventas, mientras el periodo esté **abierto**. No puede reabrir ni tocar un periodo revisado. |
+| Lectura | `clientes.ver` | Solo mirar: grilla, lupa de cada venta, resumen, correlatividad, el último cruce con SOL, diferencias, el Excel y el panel «Generar archivo» (sin generar). No ve botones de escritura: ni «Cruzar con SOL», ni «Agregar», ni «Subir XML». |
 
 | Permiso | Para qué |
 |---|---|
-| `clientes.ver` | Abrir la pantalla, abrir la lupa de una venta, descargar su XML y ver el último cruce con SOL. |
+| `clientes.ver` | Abrir la pantalla, abrir la lupa de una venta, descargar su XML, ver el último cruce con SOL y bajar el Excel. |
 | `sire.descargar` | Botón «Descargar», enlace «Importar propuesta» y botón «Cruzar con SOL». |
 | `sire.clasificar` | «Justificar», «Revertir», «Agregar venta», «Agregar venta manual», «Agregar» (desde el cruce con SOL), «Subir XML» (en la lupa), «Quitar», «Excluir», «Restaurar», «Datos SUNAT» (editar los datos para SUNAT) y «Marcar como revisado». |
 | `sire.aprobar_generar` | «Reabrir», escribir en un periodo revisado y «Generar» (módulo 10). |
@@ -121,6 +123,26 @@ La primera fila del formato provisional lleva estos nombres de columna (no impor
 
 **Resultado esperado:** solo las filas que cumplen el filtro. Con más de 5.000 filas, «todas» muestra las primeras 5.000 y un aviso para usar la paginación.
 
+### Exportar el periodo a Excel
+
+1. Junto al periodo, haz clic en «Exportar a Excel». El botón queda gris si el periodo no es válido. Mientras prepara el archivo dice «Exportando…».
+2. Se baja el archivo `ventas-202610.xlsx`, con el periodo que elegiste.
+
+**Resultado esperado:** un Excel con **todo el periodo**, sin importar los filtros, la página ni la búsqueda que tengas puestos. Tiene dos hojas:
+
+- **Ventas**: las ventas que van en el archivo.
+- **Excluidas**: las que excluiste, con su motivo en la última columna.
+
+Las columnas salen en este orden: Fecha, Tipo, Serie, Número, Tipo doc. cliente, N.º doc. cliente, Nombre del cliente, Moneda del comprobante, Tipo de cambio, Base gravada, IGV, Exonerada, Inafecta, ISC, ICBPER, Otros, Total, Moneda de los montos, Origen y Motivo de exclusión.
+
+- En el consumidor final (documento `-`), las dos columnas del documento quedan vacías.
+- Los montos van tal como llegaron, en la moneda del comprobante. No se convierten.
+- «Moneda de los montos» dice «Soles» (PEN) o «Sin comprobar» (USD). Todavía no se sabe si el SIRE trae en soles las ventas en dólares.
+- «Origen» dice «SIRE» o «Manual».
+- Un texto que empieza con `=` se ve como texto, no como fórmula.
+
+Si el Excel no se puede bajar, aparece «No se pudo exportar el Excel.». Bajarlo no cambia nada del periodo. Lo puede bajar también quien solo tiene permiso de lectura, y en cualquier estado del periodo.
+
 ### Revisar la correlatividad y justificar un salto
 
 1. Mira la sección «Correlatividad». Arriba dice «Saltos por revisar: N».
@@ -129,6 +151,8 @@ La primera fila del formato provisional lleva estos nombres de columna (no impor
 4. Escribe el «Comentario» (de 1 a 500 caracteres), por ejemplo «Boleta anulada en el sistema de facturación», y haz clic en «Guardar».
 
 **Resultado esperado:** el faltante muestra «Justificado» con tu comentario, deja de contar en «Saltos por revisar» y aparece el botón «Revertir».
+
+Una venta que excluiste cuenta como presente: no es un salto. Su serie dice «Numeración completa · 1 excluida: F001-11».
 
 ### Revertir una justificación
 
@@ -187,16 +211,48 @@ Al agregar una venta a mano (formulario «Agregar venta»), también ves la secc
 
 <!-- VERIFICAR: que «Cada cambio queda en la auditoría del periodo» se vea como un evento en el módulo 11 (nombre exacto del evento). -->
 
-### Excluir y restaurar una venta del SIRE con error
+### Excluir y restaurar una venta del SIRE
 
-Una venta del SIRE que trae un error (por ejemplo, no cuadra o está en USD sin tipo de cambio) **bloquea la generación del archivo**. No puedes editar sus montos (los «Datos para SUNAT» sí, ver arriba): el error se corrige en el sistema de facturación del cliente y con una descarga nueva. Si necesitas generar ya, puedes **excluirla** con un motivo.
+Puedes excluir **cualquier venta que vino del SIRE**, tenga error o no. Una venta excluida no va en el archivo. Sigue en la grilla y en el Excel, marcada como «Excluida», y el resumen la cuenta aparte. Las ventas que agregaste a mano no se excluyen: se quitan con «Quitar».
 
-1. Haz clic en «Generar archivo» para abrir el panel lateral (módulo 10). En «Errores» verás la venta con su explicación.
-2. Haz clic en «Excluir», en el error del panel o en la fila de la grilla. El botón de la grilla aparece en las ventas marcadas «No cuadra» y en las que el panel ya mostró con error.
-3. Lee el aviso («La venta no irá en el archivo: el RVIE no la declarará aunque SUNAT la tenga registrada. Puedes restaurarla después.»), escribe el «Motivo (obligatorio, hasta 200 caracteres)» en una sola línea y haz clic en «Confirmar».
-4. Para deshacerlo, haz clic en «Restaurar» en la fila o en la lista «Ventas excluidas» del panel, y confirma («¿Restaurar la venta F002-2? Volverá a validarse y a incluirse en el archivo.»).
+> **Ojo: excluir una venta válida declara menos IGV.** Si excluyes una factura que sí está bien, el IGV del archivo baja por lo que tiene esa factura. Por eso el diálogo te pide un motivo y te avisa antes de confirmar.
 
-**Resultado esperado:** «Venta excluida del archivo.»; la fila muestra «Excluida» y «Motivo: …», y el resumen dice «1 venta excluida del archivo.». Al restaurar: «Venta restaurada.».
+> **Los montos todavía no se corrigen en ContApp.** Si una venta del SIRE trae mal un monto, aquí no lo puedes cambiar. Se corrige en el sistema de facturación y, al volver a descargar, la diferencia sale en «Diferencias de la última descarga». Corregir montos en la app llega con la spec 059b, que sigue pendiente.
+
+1. En la grilla, en la fila de la venta, haz clic en «Excluir». Si la venta aparece como error en el panel «Generar archivo», sirve también el «Excluir» de ese error.
+2. Se abre el diálogo «Excluir venta F001-11». Lee los dos avisos:
+   - «La venta no irá en el archivo y SUNAT puede ver un salto en la numeración. Puedes restaurarla después.»
+   - «Si está anulada o de baja, no la excluyas: debe ir en 0.00.»
+
+   Si una nota de crédito o débito modifica la venta, sale un tercer aviso (ver «Aviso: una nota modifica la venta que excluyes»).
+3. Escribe el «Motivo (obligatorio, hasta 200 caracteres)» en una sola línea. No vale un motivo vacío, ni solo con espacios, ni con caracteres invisibles.
+4. Haz clic en «Confirmar».
+
+**Resultado esperado:** «Venta excluida del archivo.»; la fila muestra «Excluida» y «Motivo: …», y el resumen dice «1 venta excluida del archivo.». La numeración sigue completa: la venta cuenta como presente.
+
+Para deshacerlo, haz clic en «Restaurar» en la fila o en la lista «Ventas excluidas» del panel, y confirma («¿Restaurar la venta F002-2? Volverá a validarse y a incluirse en el archivo.»). Resultado: «Venta restaurada.».
+
+**Anuladas y de baja.** Una venta anulada o de baja debe ir en el archivo con importe 0.00, no excluida. ContApp todavía no la pone en 0.00: ese botón llega con la spec 059b, pendiente. El diálogo solo te lo advierte.
+
+### Aviso: una nota modifica la venta que excluyes
+
+Si una nota de crédito o débito del mismo periodo modifica la venta que vas a excluir, ContApp te avisa. El aviso sale en dos lugares:
+
+- **En el diálogo «Excluir venta»**, antes del motivo: «FC01-1 modifica a F001-11, que vas a excluir. Revisa si también va excluida.». Si son varias, las nombra: «FC01-1 y FD01-1 modifican a F001-11, que vas a excluir. Revisa si también van excluidas.». Si una de las notas es a mano, dice «(a mano: se quita)» después de su número.
+- **En el previo de «Generar archivo»**, en «Avisos»: «FC01-1 · Nota de una venta excluida · Modifica a F001-11, que excluiste. Revisa si también va excluida.». Si la nota es a mano, termina con «Revisa si también la quitas.».
+
+El aviso **no bloquea**: no cambia ningún monto y no impide generar. Es una pregunta: si excluiste la factura, ¿la nota también debe salir? Esa decisión es tuya.
+
+**Cuándo no avisa:**
+
+- La nota no trae el tipo, la serie o el número del comprobante que modifica, o los trae con «-».
+- La nota dice que modifica varios comprobantes a la vez, por ejemplo «F001-10,11».
+- El comprobante que modifica es de otro periodo, así que no está en la lista que estás revisando.
+- La nota ya está excluida. Si excluyes la nota, el aviso desaparece.
+
+La venta se reconoce por tipo, serie y número, igual que en la numeración: `f001` y `F001`, o `0011` y `11`, son el mismo comprobante.
+
+**Ejemplo con las cifras inventadas de la spec.** La factura F001-11 tiene 200.00 de base y 36.00 de IGV. La nota de crédito FC01-1 la anula con −200.00 y −36.00. Con las demás ventas de ese ejemplo, el resumen queda en 1500.00 de base y 270.00 de IGV. Si excluyes F001-11, baja a 1300.00 y 234.00, y el previo avisa de la nota y muestra −36.00 de impacto en el IGV. Si después excluyes también la nota, el aviso desaparece. Si la restauras, el aviso vuelve.
 
 ### Abrir la lupa de una venta
 
@@ -240,9 +296,10 @@ El SIRE a veces no trae un comprobante que tu cliente sí emitió. Si lo emitió
 2. Haz clic en «Cruzar con SOL». Es un trabajo en cola: verás «Cruzando con SOL…» y el botón queda deshabilitado.
 3. No hace falta recargar: al terminar, la tarjeta se actualiza sola.
 
-**Resultado esperado:** la tarjeta muestra «Último cruce: [fecha y hora]» y dos listas:
+**Resultado esperado:** la tarjeta muestra «Último cruce: [fecha y hora]» y estas listas:
 
 - «Emitidos en SOL que faltan en la propuesta»: cada fila trae serie y número, fecha de emisión, el nombre del cliente del comprobante (o «—» si SOL no lo da), el total y un botón «Agregar». Entran también las notas de crédito.
+- «Emitidas y excluidas por ti: N»: comprobantes que SOL tiene vigentes y que tú excluiste del archivo. Son solo informativos y **no tienen «Agregar»**, porque ya cuentan como presentes. Aparece solo si hay alguno.
 - «Anulados en SOL»: comprobantes que SOL marca como anulados y que no están en la propuesta. Son solo informativos y **no tienen «Agregar»**. Si no hay ninguno, dice «No hay comprobantes anulados en SOL.».
 
 Si todo lo emitido ya está en la propuesta, en lugar de la primera lista verás «Todo lo emitido en SOL está en la propuesta».
@@ -272,14 +329,14 @@ El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-fa
 
 ![Pantalla de ventas con el periodo, el estado, el resumen en soles y la correlatividad](web/img/ventas.png)
 
-*La pantalla «Ventas» de un cliente: arriba, el periodo, «Importar propuesta» y «Agregar venta manual»; debajo, el estado del periodo, la descarga, el resumen en soles, la correlatividad y la grilla.*
+*La pantalla «Ventas» de un cliente: arriba, el periodo, «Importar propuesta», «Exportar a Excel» y «Agregar venta manual»; debajo, el estado del periodo, la descarga, el resumen en soles, la correlatividad y la grilla.*
 
 **Grilla «Ventas del periodo»**
 
 | Columna | Qué muestra |
 |---|---|
 | Tipo | Código del comprobante: `01` factura, `03` boleta, `07` nota de crédito, `08` nota de débito (el nombre aparece al pasar el ratón). |
-| Comprobante | Serie-número, el botón de la lupa («Ver comprobante B001-290») y sus marcas: «Manual», «No cuadra», «Excluida» con su motivo, y los botones «Quitar», «Excluir» o «Restaurar». |
+| Comprobante | Serie-número, el botón de la lupa («Ver comprobante B001-290») y sus marcas: «Manual», «No cuadra», «Excluida» con su motivo. Botones: «Quitar» en las manuales, «Excluir» en cada venta del SIRE que no está excluida, y «Restaurar» en las excluidas. |
 | Fecha | Fecha de emisión. |
 | Documento | Tipo y número del documento del cliente (`6 20700000011`) o `-` para consumidor final. |
 | Moneda / T. cambio | `PEN` o `USD`, y el tipo de cambio si lo trae. |
@@ -291,7 +348,7 @@ El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-fa
 |---|---|
 | «Manual» | La agregaste tú. Se puede quitar. |
 | «No cuadra» | Llegó del SIRE con un total distinto de la suma de sus componentes. Se muestra tal cual: ContApp no corrige ni oculta lo que trae SUNAT. |
-| «Excluida» + «Motivo: …» | No irá en el archivo. Se puede restaurar. |
+| «Excluida» + «Motivo: …» | No irá en el archivo. Se puede restaurar. Si una exclusión vieja no tiene texto visible en el motivo, dice «Motivo: Sin motivo registrado». |
 
 **Lupa de la venta**
 
@@ -311,6 +368,7 @@ El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-fa
 | «Último cruce: [fecha y hora]» | Cuándo se hizo el cruce que estás viendo (hora de Lima). |
 | «Emitidos en SOL que faltan en la propuesta» | Lo que SOL tiene vigente y tu propuesta no. Cada fila lleva «Agregar» si tienes `sire.clasificar`. |
 | «Todo lo emitido en SOL está en la propuesta» | No falta nada. |
+| «Emitidas y excluidas por ti: 1» | SOL tiene vigente esa venta y tú la excluiste del archivo. Solo informativo, sin «Agregar». No es un faltante. |
 | «Anulados en SOL» | Lo que SOL marca como anulado y no está en la propuesta. Sin «Agregar». |
 
 **Resumen** («Importes en soles»): una fila por tipo con «Cantidad», «Base gravada», «IGV», «Exonerada», «Inafecta», «ISC», «ICBPER», «Otros» y «Total», y la fila «Total». Las notas de crédito restan. Las ventas en USD se convierten columna por columna con su tipo de cambio. Una venta en USD **sin** tipo de cambio no se suma y aparece el aviso «Hay ventas en USD sin tipo de cambio: no se incluyen en el resumen.».
@@ -322,6 +380,7 @@ Si el periodo tiene ventas en dólares, el resumen muestra además este aviso: �
 | Texto | Significado |
 |---|---|
 | «Numeración completa» | No faltan números entre el menor y el mayor del periodo. |
+| «Numeración completa · 1 excluida: F001-11» | Igual, y además hay ventas excluidas en esa serie. Una excluida cuenta como presente. Con más de 10, dice «y N más». |
 | «Falta B001-291» / «Faltan B003-402 a B003-404» | Hueco en la numeración. Solo alerta: nunca bloquea nada. |
 | «Justificado» | Todo el rango tiene una justificación vigente. |
 | «Justificado en parte» | Una justificación cubre solo una parte del rango; el resto sigue alertando. |
@@ -351,7 +410,9 @@ Con el periodo bloqueado, los botones siguen visibles pero deshabilitados; al pa
 | «Revisa los datos de la venta.» | Falta un dato, un monto tiene más de 2 decimales o el total no cuadra. | Revisa fecha, montos y que el total sea la suma exacta. |
 | «Ya existe una venta con ese tipo, serie y número en el periodo.» | Ese comprobante ya está (del SIRE o agregado a mano). | Búscalo en la grilla. |
 | «Escribe un motivo de 1 a 200 caracteres en una sola línea.» | Intentaste excluir sin motivo. | Escribe el motivo. |
-| «Esta venta no se puede excluir: solo las ventas del SIRE con un error que bloquea la generación.» | La venta no tiene error, o es manual (esas se quitan). | Nada que hacer: esa venta va en el archivo. |
+| «Esta venta la agregaste a mano: usa «Quitar».» | Intentaste excluir una venta que agregaste a mano. | Usa «Quitar». |
+| «La venta ya está excluida.» | Otra persona la excluyó antes. | Recarga la pantalla. |
+| «No se pudo exportar el Excel.» | La descarga del Excel falló o el servidor no respondió. | Vuelve a intentar. |
 | «El periodo ya está generado: reábrelo para modificarlo.» | Intentaste escribir en un periodo generado. | Pide a quien aprueba que lo reabra. |
 | «El periodo está revisado: solo quien puede aprobar y generar lo modifica.» | Tu rol no puede escribir en un periodo revisado. | Pide a un Contador o al Dueño. |
 | «El estado del periodo cambió. Se recargó la pantalla.» | Otra persona cambió el estado mientras mirabas. | Revisa el estado nuevo y repite. |
@@ -373,7 +434,7 @@ Con el periodo bloqueado, los botones siguen visibles pero deshabilitados; al pa
 | «El archivo tiene filas que no se pueden leer. No se importó nada.» | Un monto, una fecha o una moneda ilegibles. | Descarga el archivo de nuevo. |
 | «El archivo supera el tamaño permitido.» / «La propuesta supera las 20.000 filas permitidas.» | Límites de una importación: 8 MB, 16 MiB ya descomprimido y 20.000 filas. | Divide la propuesta o descárgala por «Descargar». |
 
-Otros límites: una descarga o importación admite hasta 20.000 filas; «todas» muestra como máximo 5.000. Los montos de las ventas no se editan: si algo está mal en una venta del SIRE, se corrige en origen. Lo único que editas en una venta del SIRE son sus «Datos para SUNAT».
+Otros límites: una descarga o importación admite hasta 20.000 filas; «todas» muestra como máximo 5.000. Los montos de las ventas del SIRE no se editan en ContApp (corregirlos llega con la spec 059b, pendiente): si algo está mal, se corrige en el sistema de facturación. Lo que sí editas en una venta del SIRE son sus «Datos para SUNAT», y puedes excluirla con un motivo.
 
 Sobre la lupa y el cruce:
 
@@ -515,6 +576,9 @@ Usa el cliente `20700000002` con su credencial SIRE guardada (clave inventada) y
     - **Otro orden de columnas.** `fixtures/sire/http/ventas-propuesta-202610-permutado.txt` trae las mismas columnas en otro orden y da lo mismo.
     - **Rechazos.** `ventas-propuesta-202610-ruc-ajeno.txt` y `ventas-propuesta-202610-periodo-ajeno.txt` muestran «El archivo no corresponde a este cliente o a este periodo…» y no dejan guardar nada; `ventas-propuesta-202610-columna-faltante.txt` muestra «Al archivo le faltan columnas del archivo del SIRE…».
 
+16. **Excluir una venta válida y ver el aviso de la nota.** En la grilla, busca la F001-10, que no tiene error, y haz clic en «Excluir». El diálogo avisa: «F001-1 modifica a F001-10, que vas a excluir. Revisa si también va excluida.». Escribe el motivo «Prueba del aviso de notas» y haz clic en «Confirmar». Verás «Venta excluida del archivo.», la fila F001-10 con «Excluida», y el total del resumen baja 200.00 de base, 36.00 de IGV y 236.00 de total. En «Generar archivo», «Avisos» muestra «F001-1 · Nota de una venta excluida · Modifica a F001-10, que excluiste. Revisa si también va excluida.». Ese aviso no impide generar.
+17. **Excel.** Antes de restaurar, haz clic en «Exportar a Excel» y abre `ventas-202610.xlsx`. En la hoja «Excluidas» está la F001-10 con el motivo «Prueba del aviso de notas»; en «Ventas», no. Después restáurala: «Restaurar» → «Confirmar»: «Venta restaurada.». El resumen vuelve a como estaba antes del paso 16.
+
 **Para ver los errores de descarga** (los «centinelas» del simulador, módulo 06):
 
 - Sin credencial SIRE guardada, «Descargar» responde «Primero guarda la credencial.».
@@ -531,7 +595,8 @@ En los tres casos no se guarda ninguna venta.
 | «Descargar» está gris. | El periodo es inválido, hay una descarga en curso o el periodo está revisado/generado. | Revisa el periodo; pasa el ratón para ver el motivo. |
 | La descarga se queda «En cola». | El worker no está corriendo. | Revisa que el worker esté levantado (módulo 01). |
 | Agregué una venta y el total «no cuadra». | El total debe ser la suma exacta de los siete componentes. | Suma base, IGV, exonerada, inafecta, ISC, ICBPER y otros. |
-| No veo «Excluir» en una venta con error. | Solo aparece en las ventas «No cuadra» o después de abrir el panel «Generar archivo». | Abre el panel y excluye desde el error. |
+| No veo «Excluir» en una venta. | Solo aparece en las ventas del SIRE que no están excluidas. Las agregadas a mano no se excluyen: se quitan con «Quitar». | Revisa que la venta sea del SIRE y que tu rol tenga `sire.clasificar`. |
+| El Excel no tiene los filtros que puse en la grilla. | Es lo esperado: el Excel es el periodo entero, sin filtros. | Filtra dentro de Excel si lo necesitas. |
 | Una venta USD no aparece en el resumen. | No tiene tipo de cambio. | Corrígela en origen y descarga de nuevo, o exclúyela para generar. |
 | Volví a descargar y una venta sigue con el valor viejo. | La descarga complementaria nunca pisa lo existente. | Revisa «Diferencias de la última descarga» y decide. |
 | El botón «Datos SUNAT» está gris. | El periodo está generado, o revisado y no tienes `sire.aprobar_generar`. | Pasa el ratón para ver el motivo; reabre el periodo si corresponde. |
@@ -561,6 +626,7 @@ En los tres casos no se guarda ninguna venta.
 7. El cruce con SOL lista la F001-5 (nota de crédito) y la F001-20 como anulada. ¿Qué puedes hacer con cada una?
 8. Cruzaste, agregaste la B001-291 y no volviste a cruzar. ¿Sigue en la lista de faltantes? ¿Con qué origen quedó la venta?
 9. El previo del archivo dice «Falta el nombre del cliente» en una factura. ¿Cómo lo corriges, y qué otro camino hay si el periodo es de antes del formato oficial?
+10. Vas a excluir la F001-10, que es una venta válida, y el diálogo te avisa de una nota de crédito que la modifica. ¿El aviso bloquea algo? ¿Qué pasa con el IGV del archivo?
 
 <details>
 <summary>Soluciones</summary>
@@ -574,6 +640,7 @@ En los tres casos no se guarda ninguna venta.
 7. La F001-5 tiene «Agregar»: abre el formulario prellenado, con los montos en negativo, y se guarda como venta «Manual». La F001-20 es solo informativa: SOL la marca como anulada y no se puede agregar.
 8. No, ya salió de la lista: el cruce se compara con las ventas actuales sin volver a cruzar. Quedó con origen «Manual», aunque el dato viniera de SOL.
 9. En la fila de la factura, «Datos SUNAT», escribe el «Nombre o razón social del cliente» y «Guardar». El otro camino es volver a descargar o importar la propuesta: ContApp completa los datos que estaban vacíos con lo que trae SUNAT.
+10. Sí baja el IGV del archivo: al excluir F001-10 salen 200.00 de base y 36.00 de IGV. El aviso no bloquea: solo te pide revisar si la nota F001-1 también debe salir. Por eso el motivo y el aviso importan.
 
 </details>
 
@@ -581,6 +648,7 @@ En los tres casos no se guarda ninguna venta.
 
 - Curso técnico: [11 · Ventas y correlatividad](../curso/11-ventas-y-correlatividad.md) · [10 · Prevalidación y archivo SIRE](../curso/10-prevalidacion-y-archivo-sire.md)
 - Specs: [`docs/specs/013-ventas/spec.md`](../specs/013-ventas/spec.md) · [`docs/specs/012b-generar-archivo/spec.md`](../specs/012b-generar-archivo/spec.md) (estado del periodo y excluir ventas, D5 y D12) · [`docs/specs/034-lupa-ventas/spec.md`](../specs/034-lupa-ventas/spec.md) (lupa de ventas) · [`docs/specs/035-cruce-emitidos-sol/spec.md`](../specs/035-cruce-emitidos-sol/spec.md) (cruce con SOL) · [`docs/specs/044-importar-archivo-sire/spec.md`](../specs/044-importar-archivo-sire/spec.md) (importar el archivo real del SIRE)
-- Requisitos: RF-050, RF-051, RF-052, RF-053, RF-055, RF-056, RF-071 (ventas) · RF-054 (cruce con SOL) · RF-051 (formato real de SUNAT) · RF-090 a RF-093, RF-096, RF-098, RF-099 (lupa de ventas) · HU-11, HU-12, HU-13, HU-20, HU-22.
+- Spec 059 (excluir cualquier venta, Excel y aviso de notas; la corrección de montos, pendiente): [`docs/specs/059-ventas-corregir-excluir-exportar/spec.md`](../specs/059-ventas-corregir-excluir-exportar/spec.md).
+- Requisitos: RF-050, RF-051, RF-052, RF-053, RF-055, RF-056, RF-071 (ventas) · RF-054 (cruce con SOL) · RF-178 (excluir cualquier venta y Excel; corregir montos, pendiente) · RF-051 (formato real de SUNAT) · RF-090 a RF-093, RF-096, RF-098, RF-099 (lupa de ventas) · HU-11, HU-12, HU-13, HU-20, HU-22.
 - La lupa y el XML, con más detalle: [09 · La lupa y el XML](09-lupa-y-xml.md).
 - Siguiente paso: [08 · Compras (RCE)](08-compras.md). Para generar el archivo de ventas: [10 · Generar el archivo SIRE](10-generar-archivo.md).
