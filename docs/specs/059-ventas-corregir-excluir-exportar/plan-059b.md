@@ -42,6 +42,7 @@ Verificado contra `69a3bfa8`. Cubre CA-6 a CA-13. Migración **0115**.
 - `bloqueos`: los de `erroresDeFilaVenta`, como el previo (IGV; cliente desde 700.00). `avisos`: `nota_en_positivo`.
 - `VentaDto` gana `version`, `corregida` e `igvNoCuadra?: true` (solo en corregidas).
 - Orden: 400 → cliente (404, 409) → periodo (403, 409) → venta (404) → 409 `venta_excluida`, `venta_en_dolares`, `version_obsoleta` → 400 sin cambios.
+- `sin_cambios` (400) también cuando `/cero` parte de todo en 0.00 o `/original` de una venta que no está corregida. La vista aplica los mismos rechazos que `/corregir`, periodo incluido, salvo `version_obsoleta`. Desborde: 400 `solicitud_invalida`. 404: `no_encontrado`.
 - USD: solo `/corregir` y su vista dan 409 (R-11; ver P-7).
 
 **Bloqueo y lectura.** `exigirEscrituraVentas` (advisory del libro, `venta_periodo FOR SHARE`) → leer la vigente → comparar `versionBase` → insertar. Nada leído antes del bloqueo decide. La única es la última barrera: `23505` → `version_obsoleta`. La vista no bloquea.
