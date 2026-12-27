@@ -66,7 +66,8 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 054-xml-cpe | A | borrador | T0 | XML real por la API `consultacpe`, no documentada. Bloqueada por T0: prueba del usuario en Postman. Detalle: `054-*/spec.md` |
 | 072-montos-usd-soles | A | en curso | — | Corte 1 en `main` (58fcb93, PR #35): compras en soles. Corte 2 (ventas) espera P-1. Migración 0113 (siguiente libre: 0114). Detalle: `072-*/cierre.md` |
 | 058-grilla-compras | A | en curso | — | 058a en `main` (3bdb267, PR #36); 058b espera P-2, P-8 y P-9. Detalle: `058-*/cierre.md` |
-| 055 a 057 y 059 a 071 | — | pendiente | — | Requerimientos del contador, con orden y ficha por spec: [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md) |
+| 059-ventas-corregir-excluir-exportar | A | en curso | T1 | 059a aprobada (2026-12-26): excluir cualquier venta del SIRE, numeración, SOL y Excel. Sin migración. 059b (corregir montos) espera P-2 (usuario) y P-5 (contador). Detalle: `059-*/spec.md` |
+| 055 a 057 y 060 a 071 | — | pendiente | — | Requerimientos del contador, con orden y ficha por spec: [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md) |
 
 ## Hallazgos adversariales abiertos
 

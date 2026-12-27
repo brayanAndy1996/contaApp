@@ -1,5 +1,6 @@
 // Entrega a 012b (spec 014, D-10, CA-14): las dos listas que la prevalidación necesita para generar el archivo de reemplazo.
 import { consultar, type TxConsulta } from "./errores";
+import { porIndice } from "./por-indice";
 import { aCompraLeida, COLUMNAS_LEIDA } from "./repositorio";
 import type { CompraLeida } from "./tipos";
 
@@ -47,8 +48,10 @@ export async function leerFilasReemplazo<T>(
   periodo: string,
   aFila: (compra: CompraLeida) => T,
 ): Promise<{ original: T[]; vigente: T[] }> {
-  const original = await consultar(tx, SQL_ORIGINAL, [clienteId, periodo]);
-  const vigente = await consultar(tx, SQL_VIGENTE, [clienteId, periodo]);
+  const { original, vigente } = await porIndice(tx, async () => ({
+    original: await consultar(tx, SQL_ORIGINAL, [clienteId, periodo]),
+    vigente: await consultar(tx, SQL_VIGENTE, [clienteId, periodo]),
+  }));
   return {
     original: original.rows.map((f) => aFila(aCompraLeida(f))),
     vigente: vigente.rows.map((f) => aFila(aCompraLeida(f))),
