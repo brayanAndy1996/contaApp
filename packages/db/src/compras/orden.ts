@@ -5,10 +5,12 @@ import { ComprasReglaError } from "./errores";
 import {
   CORREGIDA,
   ESTADO_MONTOS,
+  FECHA_VIGENTE,
   ITEMS_XML_VIGENTE,
   NUMERO_ORDEN,
   POSICION_REGLA,
   TEXTO_GLOSA,
+  TIPO_CAMBIO_VIGENTE,
   ULTIMA_EVALUACION,
 } from "./fragmentos";
 
@@ -102,9 +104,9 @@ export const ORDENES_SQL: Readonly<Record<OrdenListado, OrdenSql>> = {
     clave: `left(nullif(btrim(c.razon_social), ''), ${LARGO_TEXTO}) collate ${ALFABETICA}`,
     vacia: true,
   },
-  fecha: { ...DIA, clave: `c.fecha`, vacia: false },
+  fecha: { ...DIA, clave: FECHA_VIGENTE, vacia: false },
   vencimiento: { ...DIA, clave: `v.fecha_vencimiento`, vacia: true },
-  tipoCambio: { ...NUMERICA, clave: `c.tipo_cambio`, vacia: true },
+  tipoCambio: { ...NUMERICA, clave: TIPO_CAMBIO_VIGENTE, vacia: true },
   glosa: {
     ...texto(LARGO_TEXTO, ALFABETICA),
     clave: `(select left(${TEXTO_GLOSA}, ${LARGO_TEXTO}) from ${ITEMS_XML_VIGENTE} g) collate ${ALFABETICA}`,

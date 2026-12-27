@@ -39,6 +39,12 @@ export interface DatosVersion {
   /** Spec 072: obligatoria a propósito; quien arma una versión nueva decide si conserva la marca o la cambia. */
   monedaMontos: MarcaMonedaMontos;
   /**
+   * Spec 058b (R-5): fecha (AAAA-MM-DD) y tipo de cambio corregidos; `null` = los del original. Obligatorios a propósito, como la marca:
+   * una acción que no los arrastre borraría la corrección. Un valor igual al original se guarda `null`. Un TC corregido exige `PEN`.
+   */
+  fechaCorregida: string | null;
+  tipoCambioCorregido: string | null;
+  /**
    * Spec 043: datos para SUNAT de esta versión (CAR, vencimiento, DAM, documento modificado). Una versión es una foto completa: lo que
    * trae es lo que queda (ausente = ninguno). Nunca `{}`.
    */
@@ -64,13 +70,18 @@ export interface IdentidadCompra {
 /** Una compra de un periodo para insertar (descarga o alta manual). */
 export type CompraNueva = IdentidadCompra & { montos: MontosCompra; datosOficiales?: DatosOficialesDb };
 
-/** Compra con su identidad y los datos de una versión (la vigente, salvo que se lea la 1). */
+/**
+ * Compra con su identidad y los datos de una versión (la vigente, salvo que se lea la 1). Spec 058b: `fecha` y `tipoCambio` son los de esa
+ * versión (los corregidos, si los tiene); los de `compra` van en `fechaOriginal` y `tipoCambioOriginal`.
+ */
 export interface CompraLeida extends IdentidadCompra {
   id: string;
   clienteId: string;
   periodo: string;
   origen: "sire" | "agregada";
   propuestaId: string | null;
+  fechaOriginal: string;
+  tipoCambioOriginal: string | null;
   /** `n` de la versión que traen `montos`, `excluida`, `motivo` y `clasificada`. */
   version: number;
   excluida: boolean;

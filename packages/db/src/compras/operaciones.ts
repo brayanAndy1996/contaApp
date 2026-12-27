@@ -24,6 +24,7 @@ import {
   mismosDatos,
   montosDe,
   conXml,
+  correccionDeFila,
   type VersionPorEscribir,
   xmlDeCompras,
 } from "./repositorio";
@@ -250,6 +251,7 @@ const COLUMNAS_VERSION = `v.compra_id, v.n, v.excluida, v.motivo, v.clasificada,
   v.igv_dg::text as igv_dg, v.bi_dgng::text as bi_dgng, v.igv_dgng::text as igv_dgng, v.bi_dng::text as bi_dng,
   v.igv_dng::text as igv_dng, v.no_gravado::text as no_gravado, v.isc::text as isc, v.icbper::text as icbper,
   v.otros_tributos::text as otros_tributos, v.total::text as total, v.moneda_montos,
+  to_char(v.fecha_corregida, 'YYYY-MM-DD') as fecha_corregida, v.tipo_cambio_corregido::text as tipo_cambio_corregido,
   ${COLUMNAS_DATOS_COMPRA}`;
 
 // Lo que escribió la operación y la versión inmediatamente anterior de cada fila (la que existía antes de ella).
@@ -271,6 +273,8 @@ const aDatos = (f: Fila): DatosVersion => ({
   clasificada: f.clasificada,
   // Spec 072: la marca es parte de la versión; sin ella «Ya están en soles» no se podría deshacer.
   monedaMontos: f.moneda_montos,
+  // Spec 058b (R-5): y la fecha y el tipo de cambio corregidos.
+  ...correccionDeFila(f),
   // Spec 043: deshacer y rehacer devuelven también los datos para SUNAT de esa versión (y los comparan por valor).
   ...datosDeFilaCompra(f),
 });
@@ -282,8 +286,8 @@ type Sentido = "deshacer" | "rehacer";
  * nueva que copia los valores de la versión anterior a la operación (deshacer) o los que la operación dejó (rehacer), con el
  * `operacion_id` de una operación nueva (tipo `deshacer`/`rehacer`, `referencia_id` = la operación tratada).
  *
- * «La fila sigue como la dejó la operación» se decide por VALOR (los montos y su moneda, la exclusión, el motivo y la clasificación de la
- * versión vigente son los que dejó la operación) y no por número de versión: así las versiones que escribe deshacer/rehacer sobre
+ * «La fila sigue como la dejó la operación» se decide por VALOR (los montos y su moneda, la fecha y el TC corregidos, la exclusión, el motivo
+ * y la clasificación de la versión vigente son los que dejó la operación) y no por número de versión: así las versiones que escribe deshacer/rehacer sobre
  * una fila no cuentan como un cambio ajeno y la pila de dos niveles sobre la misma fila funciona (ambigüedad 1 de T6, D-14). Si
  * alguna fila difiere, `fila_cambiada` con los ids y no se escribe nada.
  */

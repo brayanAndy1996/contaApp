@@ -5,6 +5,7 @@ import { ComprasReglaError, consultar, type Fila, type TxConsulta } from "./erro
 import {
   CORREGIDA,
   ESTADO_MONTOS,
+  FECHA_VIGENTE,
   ITEMS_XML_VIGENTE,
   NUMERO_ORDEN,
   POSICION_REGLA,
@@ -116,8 +117,8 @@ const CON_IGV = `(v.igv_dg + v.igv_dgng + v.igv_dng) <> 0`;
  * `(tenant_id, compra_id, version_n)`; sigue marcada aunque la regla se haya eliminado (P-9).
  *
  * H-021-2-2: si la vigente la escribió `deshacer` o `rehacer` (014) y deja la fila como la dejó la regla (los mismos montos,
- * marca de moneda, exclusión, motivo y clasificación que la versión `historial`, el mismo criterio por VALOR con el que `revertir` decide que una
- * fila «sigue como la dejó» una operación), vuelve a ser «Según historial» de esa regla. Solo se busca cuando la vigente es de
+ * marca de moneda, fecha y tipo de cambio corregidos, exclusión, motivo y clasificación que la versión `historial`, el
+ * mismo criterio por VALOR con el que `revertir` decide que una fila «sigue como la dejó» una operación), vuelve a ser «Según historial» de esa regla. Solo se busca cuando la vigente es de
  * deshacer/rehacer, por el mismo único de `regla_aplicacion` (a lo sumo una fila por compra).
  */
 const REGLA_HISTORIAL = `coalesce(
@@ -132,6 +133,8 @@ const REGLA_HISTORIAL = `coalesce(
        and h.icbper = v.icbper and h.otros_tributos = v.otros_tributos and h.total = v.total
        and h.excluida = v.excluida and h.motivo is not distinct from v.motivo and h.clasificada = v.clasificada
        and h.moneda_montos is not distinct from v.moneda_montos
+       and h.fecha_corregida is not distinct from v.fecha_corregida
+       and h.tipo_cambio_corregido is not distinct from v.tipo_cambio_corregido
      order by a.version_n desc limit 1)
   end)`;
 
@@ -149,7 +152,7 @@ const CONOCIDOS = `with conocidos as materialized (
 const interior = (clave = ""): string => `  select ${COLUMNAS_LEIDA},
     (not v.clasificada and not exists (select 1 from conocidos k where k.doc_tipo = c.doc_tipo and k.doc_numero = c.doc_numero)
       and r.activa) as proveedor_nuevo, ${SERIE_ORDEN} as orden_serie, ${NUMERO_ORDEN} as orden_numero,
-    c.fecha as orden_fecha, ${REGLA_HISTORIAL} as regla_historial,
+    ${FECHA_VIGENTE} as orden_fecha, ${REGLA_HISTORIAL} as regla_historial,
     exists (select 1 from compra_hallazgo z where z.tenant_id = c.tenant_id and z.compra_id = c.id
       and z.version_n = c.version_vigente and z.evaluacion_n = ${ULTIMA_EVALUACION}) as con_hallazgos,
     ($14::text is null or exists (select 1 from compra_hallazgo z where z.tenant_id = c.tenant_id and z.compra_id = c.id
@@ -357,8 +360,8 @@ export async function idsDelFiltro(
 }
 
 /**
- * Una página del listado: compras vivas del cliente y periodo en la versión vigente, por fecha, serie y número (el número como
- * entero de hasta 15 caracteres, no como texto) y id. La lista principal no trae excluidas; `vista` las separa o divide por IGV.
+ * Una página del listado: compras vivas del cliente y periodo en la versión vigente, por fecha (la vigente, 058b), serie y número (el
+ * número como entero de hasta 15 caracteres, no como texto) y id. La lista principal no trae excluidas; `vista` las separa o divide por IGV.
  * `q` busca por prefijo de RUC, fragmento de razón social o de serie-número, sin distinguir mayúsculas.
  *
  * Spec 058: `orden` y `sentido` cambian la columna. Un orden que no está en la lista (`orden_invalido`), o un cursor de otro orden o con una
@@ -485,6 +488,9 @@ export interface VersionHistorial {
   montos: MontosCompra;
   /** Spec 072 (R-1): la marca de esa versión; el worker la necesita de la versión 1. */
   monedaMontos: MarcaMonedaMontos;
+  /** Spec 058b (R-11): la fecha y el tipo de cambio que tenía en esa versión; en la 1, los del original. */
+  fecha: string;
+  tipoCambio: string | null;
 }
 
 export interface DetalleLeido {
@@ -512,6 +518,7 @@ export interface OpcionesDetalle {
   conHistorial?: boolean;
 }
 const SQL_VERSIONES = `select v.n, v.accion, v.operacion_id, v.usuario_id, v.creada_en, v.excluida, v.motivo, v.clasificada, v.moneda_montos,
+    to_char(v.fecha_corregida, 'YYYY-MM-DD') as fecha_corregida, v.tipo_cambio_corregido::text as tipo_cambio_corregido,
     v.bi_dg::text as bi_dg, v.igv_dg::text as igv_dg, v.bi_dgng::text as bi_dgng, v.igv_dgng::text as igv_dgng,
     v.bi_dng::text as bi_dng, v.igv_dng::text as igv_dng, v.no_gravado::text as no_gravado, v.isc::text as isc,
     v.icbper::text as icbper, v.otros_tributos::text as otros_tributos, v.total::text as total
@@ -535,8 +542,9 @@ export async function leerDetalleCompra(
   if (fila === undefined) return null;
   const v = await consultar(tx, SQL_VERSIONES, [compraId]);
   const hallazgos = await leerHallazgosVigentes(tx, [compraId]);
+  const compra = aCompraLeida(fila);
   return {
-    compra: aCompraLeida(fila),
+    compra,
     proveedorNuevo: fila.proveedor_nuevo as boolean,
     segunHistorial: aSegunHistorial(fila.regla_historial),
     estadoMontos: fila.estado_montos as EstadoMontos,
@@ -551,6 +559,8 @@ export async function leerDetalleCompra(
       clasificada: f.clasificada,
       montos: montosDe(f),
       monedaMontos: f.moneda_montos,
+      fecha: f.fecha_corregida ?? compra.fechaOriginal,
+      tipoCambio: f.tipo_cambio_corregido ?? compra.tipoCambioOriginal,
     })),
     hallazgos: hallazgos.get(compraId) ?? [],
   };
@@ -561,7 +571,10 @@ export interface CompraParaResumen {
   id: string;
   origen: "sire" | "agregada";
   moneda: "PEN" | "USD";
+  /** Spec 058b: el vigente; con él se convierte `vigente`. */
   tipoCambio: string | null;
+  /** El de `compra`: con él se convierte `original` y se decide su moneda. */
+  tipoCambioOriginal: string | null;
   /** Spec 072: la marca de la versión vigente. */
   monedaMontos: MarcaMonedaMontos;
   excluida: boolean;
@@ -574,7 +587,8 @@ const COLUMNAS_PREFIJO = (p: string, alias: string): string =>
     .map((k) => `${alias}.${k}::text as ${p}${k}`)
     .join(", ");
 
-const sqlLote = (soloIds: string): string => `select c.id, c.origen, c.moneda, c.tipo_cambio::text as tipo_cambio, vv.excluida, vv.moneda_montos,
+const sqlLote = (soloIds: string): string => `select c.id, c.origen, c.moneda, coalesce(vv.tipo_cambio_corregido, c.tipo_cambio)::text as tipo_cambio,
+    c.tipo_cambio::text as tipo_cambio_original, vv.excluida, vv.moneda_montos,
     ${COLUMNAS_PREFIJO("o_", "v1")}, ${COLUMNAS_PREFIJO("v_", "vv")}
   from compra c
     cross join lateral ${VERSION_UNO_LATERAL} v1
@@ -621,6 +635,7 @@ export async function leerLoteParaResumen(
     origen: f.origen,
     moneda: f.moneda,
     tipoCambio: f.tipo_cambio,
+    tipoCambioOriginal: f.tipo_cambio_original,
     monedaMontos: f.moneda_montos,
     excluida: f.excluida,
     original: conPrefijo(f, "o_"),

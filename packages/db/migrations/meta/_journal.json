@@ -799,6 +799,13 @@
       "when": 1798070137347,
       "tag": "0113_moneda_montos",
       "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1798374996745,
+      "tag": "0114_compra_correccion",
+      "breakpoints": true
     }
   ]
 }
