@@ -83,3 +83,22 @@ Defectos (ninguno mueve un monto ni impide fusionar):
 Para el cierre: desplegar el worker y luego backend y frontend juntos. Una pestaña vieja ve «Ocurrió un error. Inténtalo de nuevo.» si el previo trae `NOTA_DE_EXCLUIDA`: reintentar no basta, hay que recargar la página.
 
 Sin verificar: PostgreSQL 17 y el CI; los E2E después de la mezcla; SOL y SIRE reales; táctil y lector de pantalla reales.
+
+## T10 · Cierre de la 059a (devops, sobre `ee29b091`)
+- **Textos (R-1 a R-4), commit `ee29b091`:**
+  - R-1 (guía 12, respuesta 4): ya no dice que la excluida se restaura «cuando llegue corregida». Dice que otra descarga no cambia la fila (013 D16), que hoy ContApp no corrige montos y que al restaurar se declaran los de la primera descarga. No menciona la 059b.
+  - R-2 (guía 07:139): corregida. La misma frase «en la moneda del comprobante» aparecía en el filtro por monto (07:121) y en la tabla de la grilla (07:343): también corregidas.
+  - R-3 (guía 07:241): frases de notas a mano, según `apps/frontend/lib/ventas.ts`: una a mano «la quitas»; varias, todas a mano, «las quitas»; de los dos tipos, «van excluidas o las quitas».
+  - R-4: comentarios en `apps/backend/src/modules/ventas/errores.ts:56`, `packages/db/src/ventas/exclusion.ts:1` y `:4`, `packages/db/src/index.ts:289`. Con la misma regla vieja, también `apps/backend/src/modules/ventas/ventas.controller.ts:247` y `packages/db/src/ventas/tipos.ts:125`. Solo comentarios.
+  - Curso (`git grep`): no repite R-1 ni R-2. `docs/guia/web/contenido.js` regenerado (cambia); `docs/curso/web/contenido.js` regenerado sin cambios.
+- **Mezcla con main:** `origin/main` (37d49174, PR 38) ya es ancestro de la rama. No había nada que mezclar.
+- **Verificación** (Node 24.24; PostgreSQL 16 y Redis ya activos, no hubo que arrancarlos):
+  - `pnpm lint` 14/14 tareas en verde; `pnpm typecheck` 24/24; `pnpm build` 13/13. Sin fallos.
+  - Unitarias `shared`: 98 ficheros, 5403 pruebas en verde.
+  - Unitarias dominio: 214 ficheros, 4936 en verde y 3 `todo`. T7 registró 4945; desde `a04c2494` (main) las pruebas de tiempo están en `*.rendimiento.spec.ts`. `test:rendimiento`: 6 ficheros, 18 en verde.
+  - Integración de H-059-1 y H-059-2 (`cruce-excluidas-059.adv.int.spec.ts`, `excluir-exportar-059.adv.int.spec.ts`): 13 en verde.
+  - E2E con `E2E_CORREO=consola` y `--trace off`, en `ventas-excluir`, `ventas`, `cruce-sol`, `archivo`, `prorrata`, `grilla-058` y `grilla-compras`: 43 pasan, 0 fallan, 53 s. Por ficheros: 4, 5, 1, 5, 2, 12 y 14. No quedó ningún `trace.zip`.
+- **Hallazgos:** H-059-1 y H-059-2 comprobados en código y en prueba. H-059-1: `unoPorClave` en `packages/domain/src/cruce-ventas/cruce.ts`. H-059-2: `conAlgoVisible` en `packages/shared/src/compras/esquemas.ts` y `CARACTER_VISIBLE` en `packages/db/src/compras/fragmentos.ts`, con U+FFFE y U+FFFF. Los números de línea de `HALLAZGOS.md` son los de T5. `HALLAZGOS.md` no cambia: ya dice «corregido».
+- **Defecto abierto de T7** (motivo largo en «Ventas excluidas» del previo): cerrado antes de T9 por `f2e078bd`, con `wrap-anywhere` en `apps/frontend/components/archivos/previo-archivo.tsx`. La sección T7 sigue diciendo «abierto» porque es el registro de entonces.
+- **Cierre:** `cierre.md` nuevo (≈600 palabras). `ESTADO.md`: fila 059 nueva y nota [059] quitada. `tasks.md`: T10 `[x]`.
+- **No hecho aquí:** el CI (lo abre el orquestador con el PR); capturas de la guía; PostgreSQL 17; SOL y SIRE reales; táctil y lector de pantalla reales; la suite completa de E2E y de integración tras la mezcla (solo los siete flujos y las dos pruebas de H-059); CA-6 a CA-13 (059b).

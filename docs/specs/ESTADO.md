@@ -66,7 +66,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 054-xml-cpe | A | borrador | T0 | XML real por la API `consultacpe`, no documentada. Bloqueada por T0: prueba del usuario en Postman. Detalle: `054-*/spec.md` |
 | 072-montos-usd-soles | A | en curso | — | Corte 1 en `main` (58fcb93, PR #35): compras en soles. Corte 2 (ventas) espera P-1. Migración 0113 (siguiente libre: 0114). Detalle: `072-*/cierre.md` |
 | 058-grilla-compras | A | en curso | — | 058a en `main` (3bdb267, PR #36); 058b lista para planificar (P-2, P-8 y P-9: opción a, usuario, 2026-12-27). Detalle: `058-*/cierre.md` |
-| 059-ventas-corregir-excluir-exportar | A | en curso | T1 | 059a aprobada (2026-12-26): excluir cualquier venta del SIRE, numeración, SOL y Excel. Sin migración. 059b (corregir montos de ventas en soles) lista para planificar, después de la 058b. Detalle: `059-*/spec.md` |
+| 059-ventas-corregir-excluir-exportar | A | en curso | — | 059a verificada, PR pendiente; 059b lista para planificar, después de la 058b. Detalle: `059-*/cierre.md` |
 | 055 a 057 y 060 a 071 | — | pendiente | — | Requerimientos del contador, con orden y ficha por spec: [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md) |
 
 ## Hallazgos adversariales abiertos
@@ -185,4 +185,3 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [053] En noviembre de 2027, revisar la tasa especial de IGV: SUNAT solo publica hasta 2027. → `053-*/spec.md` P-4
 - [072] Una compra en otra moneda, o en USD sin tipo de cambio, hace fallar toda la descarga del SIRE (se mantiene). → `072-*/cierre.md`
 - [072] El texto «Se deshizo la operación (1 compras).» es preexistente: el plural no concuerda con 1 (`apps/frontend/lib/compras.ts`). → `072-*/cierre.md`
-- [059] El motivo de exclusión de ventas (`packages/shared/src/ventas/exclusion.ts`) solo exige `textoDeUnaLinea`: acepta un texto hecho únicamente de caracteres invisibles. Compras usa `conAlgoVisible` (H-058-2). → `058-*/cierre.md`
