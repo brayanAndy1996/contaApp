@@ -200,3 +200,6 @@ La prorrata pasa su tope de 150 ms sin analizar (ya lo pasaba antes) y con todas
 9. **Despliegue: el orden es seguro.** Con la 0115 y la app anterior no cambia nada. Un worker anterior no genera con correcciones (`resumen_cambiado`). Un backend anterior muestra los originales, pero su huella no pasa en el worker nuevo. Una pestaña abierta desde antes no puede leer la Auditoría con `venta.corregida` hasta recargar. Vuelta atrás: R-3.
 
 **Sin verificar:** CI en verde sobre este commit; PG 17 aquí; E2E y tiempos (los de C4, C6 y C11); convivencia de versiones ejecutada (se dedujo del código); SIRE real.
+
+**R-1 corregido** (PG 16, `/ 3` en `inflar`): coste estimado de recorrer `venta_version` 58.7–60.7 frente a 100.4 por el índice (con `/ 5`: 96.7–99.7 frente a 100.5–104.5, y 2 de 6 rojas). `ventas-indice-059b` 20 de 20 en verde (9 pruebas); con `porIndice` anulado en el `dist` (restaurado) fallan las 8 de P-2.
+Suite de aislamiento sobre base nueva: 5546 verdes, 2 `expected fail` y 1 roja conocida (`credencial-r1a.adv.spec.ts:150`). Sobre la base local ya usada salen 3 rojas más (`buzon-atencion-tablas`, `planes`, `roles-r1b.adv`) por filas que dejaron corridas anteriores. PG 17, sin probar aquí.

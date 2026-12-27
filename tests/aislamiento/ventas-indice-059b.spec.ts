@@ -97,11 +97,12 @@ async function inflar(): Promise<void> {
       [T, INFLAR, P],
     );
     inflado = T;
-    // Quedan 20 filas, una cada 5 páginas: lo que sobrevive de una limpieza no está junto.
+    // Quedan 20 filas, una cada 3 páginas: lo que sobrevive de una limpieza no está junto. Son unas 60 páginas de tabla, y
+    // recorrerlas cuesta al planificador ~60 frente a ~100 por el índice. Con una cada 5 salían ~100 contra ~100 (P-1 al azar).
     await cx.query(
       `delete from venta_version where tenant_id = $1 and venta_id not in (
          select distinct on (pagina) venta_id from
-           (select venta_id, (ctid::text::point)[0]::int / 5 as pagina from venta_version where tenant_id = $1) x
+           (select venta_id, (ctid::text::point)[0]::int / 3 as pagina from venta_version where tenant_id = $1) x
           order by pagina limit 20)`,
       [T],
     );
