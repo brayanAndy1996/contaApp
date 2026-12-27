@@ -1,5 +1,6 @@
 // Tipos de los repositorios de ventas (spec 013). Los montos y el tipo de cambio son CADENAS decimales ("118.00", "3.456"),
 // nunca `number` (CLAUDE.md: Money/decimal.js y NUMERIC(14,2)); la fecha, "AAAA-MM-DD"; las marcas de tiempo, Date.
+import type { EstadoPeriodoCompras } from "../compras/tipos";
 import type { DatosOficialesDb } from "../datos-oficiales";
 
 export type MonedaVenta = "PEN" | "USD";
@@ -144,8 +145,9 @@ export interface Justificado {
   revertidoEn: Date | null;
 }
 
-// Spec 012b (P-1, P-9): estado del periodo de ventas, igual al de compras (014). Sin fila equivale a `abierto`.
-export type EstadoPeriodoVentas = "abierto" | "revisado" | "generado";
+// Spec 012b (P-1, P-9; 032, P-10): estado del periodo de ventas, con los mismos valores que el de compras (014) y también `enviado`. Es un
+// alias para que las dos listas no se separen (H-059b-1). Sin fila equivale a `abierto`.
+export type EstadoPeriodoVentas = EstadoPeriodoCompras;
 
 export interface EstadoPeriodoVenta {
   estado: EstadoPeriodoVentas;

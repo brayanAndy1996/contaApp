@@ -14,6 +14,7 @@ import {
   leerReglasMotor,
   listarJustificados,
   normalizarIdentidadXml,
+  periodoCerrado,
   ultimaVersion,
   type Alcance,
   type LibroArchivo,
@@ -289,7 +290,7 @@ async function prepararVentas(tx: Tx, e: EntradaPrevio, cabecera: CabeceraTxt, p
 /**
  * Calcula el previo de (cliente, periodo, libro) dentro de la transacción dada. 404 si el cliente no es del alcance. `antes` se
  * llama con el cliente y el estado ANTES de leer las filas: si lanza, el cálculo pesado no se hace (rechazos baratos del `POST`).
- * Orden de `motivo` (el del `POST`): cliente archivado, periodo generado, formato no oficial, prevalidación fallida.
+ * Orden de `motivo` (el del `POST`): cliente archivado, periodo generado (o `enviado`, 032), formato no oficial, prevalidación fallida.
  */
 export async function calcularPrevio(
   tx: Tx,
@@ -327,7 +328,7 @@ export async function calcularPrevio(
 
   let motivo: PrevioArchivoDto["motivo"] = null;
   if (cliente.archivado) motivo = "cliente_archivado";
-  else if (estado.estado === "generado") motivo = "periodo_generado";
+  else if (periodoCerrado(estado.estado)) motivo = "periodo_generado";
   else if (formatoNoOficial) motivo = "formato_no_oficial";
   else if (!resultado.apto) motivo = "prevalidacion_fallida";
 
@@ -350,7 +351,7 @@ export async function calcularPrevio(
     huella: sha256Hex(preparado.canon),
     ultimaVersion: ultima === null ? null : { version: ultima.version, generadoEn: ultima.generadoEn.toISOString() },
     // Spec 032: `enviado` sigue a `generado` sin reabrir; solo `abierto`/`revisado` con una versión cuentan como reapertura.
-    reabiertoTrasUltima: ultima !== null && estado.estado !== "generado" && estado.estado !== "enviado",
+    reabiertoTrasUltima: ultima !== null && !periodoCerrado(estado.estado),
   };
   return { dto, archivado: cliente.archivado, formatoNoOficial };
 }
