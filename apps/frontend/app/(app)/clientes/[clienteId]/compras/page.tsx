@@ -592,7 +592,7 @@ function Compras() {
               className="font-mono min-h-11 lg:min-h-10"
             />
           </Label>
-          {puedeDescargar && estado !== "generado" && (
+          {puedeDescargar && estado !== "generado" && estado !== "enviado" && (
             <Button asChild variant="secundario" className="max-lg:h-11">
               <Link href={hrefImportar}>{MENSAJES_IMPORTAR_COMPRAS.enlaceImportar}</Link>
             </Button>

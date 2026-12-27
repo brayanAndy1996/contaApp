@@ -11,7 +11,7 @@ import {
   leerVersionesVenta,
   useVistaCorregirVenta,
 } from "../../lib/corregir-venta";
-import { conMiles, iguales } from "../../lib/montos-compras";
+import { conMiles, iguales, sumar } from "../../lib/montos-compras";
 import { MENSAJES_VENTAS as M } from "../../lib/ventas";
 import { Alert, Button, Input, Label } from "../ui";
 import { DialogTitle } from "../ui/dialog";
@@ -99,8 +99,8 @@ export function CorregirVentaDialogo({
       setErrorDeLectura(MENSAJES.errorGeneral);
       return;
     }
-    // El total de una corrección o de un 0.00 lo puso el servidor y cuadra; el del original, como venga del SIRE.
-    const cuadra = ultima.accion !== "original" || fila.cuadra;
+    // `/versiones` no trae `cuadra`: es el de lo releído (D26, Σ de las siete = total, exacto), no el de la fila vieja.
+    const cuadra = iguales(sumar(COLUMNAS_COMPONENTE.map((c) => ultima.montos[c])), ultima.montos.total);
     setReleida({ ...ultima.montos, version: ultima.n, cuadra });
   }
 
