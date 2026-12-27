@@ -1,5 +1,6 @@
 // Avisos de moneda de los archivos generados antes de la 072 (spec 072, R-7, CA-6). Solo lectura: el archivo y su fila no cambian; el
 // aviso se deduce de lo que valía cada compra en dólares cuando se generó. Dentro de withTenant: otro estudio no ve nada (RLS).
+import { porIndice } from "../compras/por-indice";
 import { consultar, type TxConsulta } from "./errores";
 
 export interface AvisosMonedaArchivo {
@@ -48,7 +49,7 @@ export async function avisosMonedaDeArchivos(
 ): Promise<Map<string, AvisosMonedaArchivo>> {
   const mapa = new Map<string, AvisosMonedaArchivo>();
   if (ids.length === 0) return mapa;
-  const r = await consultar(tx, SQL_AVISOS, [ids]);
+  const r = await porIndice(tx, () => consultar(tx, SQL_AVISOS, [ids]));
   for (const f of r.rows)
     if (f.agregadas || f.impacto)
       mapa.set(f.id as string, { agregadasEnDolares: f.agregadas, impactoInexacto: f.impacto });

@@ -55,7 +55,7 @@ describe("orden del listado de compras", () => {
   it("la clave viaja como parámetro, nunca en el texto", async () => {
     const { codigo, query } = await listar({ orden: "glosa", cursor: con("glosa", "'; drop table compra; --") });
     expect(codigo).toBe("ok");
-    const [texto, valores] = query.mock.calls[0] as [string, unknown[]];
+    const [texto, valores] = query.mock.calls.find(([t]) => t.includes("from compra ")) as [string, unknown[]];
     expect(texto).not.toContain("drop table");
     expect(valores.at(-1)).toBe("'; drop table compra; --");
   });

@@ -11,6 +11,7 @@ import {
   type Fila,
   type TxConsulta,
 } from "./errores";
+import { porIndice } from "./por-indice";
 import { leerXmlVigentesDeCompras } from "../xml/documentos";
 import {
   columnasDeCompra,
@@ -198,7 +199,7 @@ export async function leerCompras(
   periodo: string,
 ): Promise<CompraLeida[]> {
   if (ids.length === 0) return [];
-  const r = await consultar(tx, SQL_LEER_VARIAS, [ids, clienteId, periodo]);
+  const r = await porIndice(tx, () => consultar(tx, SQL_LEER_VARIAS, [ids, clienteId, periodo]));
   return r.rows.map(aCompraLeida);
 }
 

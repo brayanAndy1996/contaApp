@@ -53,7 +53,8 @@ export interface ContappDb {
 }
 
 /**
- * Conexión que arranca con `jit=off` (058, D-3): compilar con JIT costaba segundos en el listado de compras. Como
+ * Conexión que arranca con `jit=off` (058, D-3): con estadísticas viejas, compilar con JIT sumaba segundos al
+ * listado de compras (la otra parte de D-3 está en `compras/por-indice.ts`). Como
  * opción de arranque, `RESET ALL` vuelve a `off`. Se antepone a las `options` efectivas de `pg` (las de la URL o, si
  * no hay, PGOPTIONS), que se conservan; si el operador fija `jit` ahí, gana lo suyo. No sirve pasar `options` al
  * `Pool`: `pg` deja que la URL las pise y, al darlas, ignora PGOPTIONS.

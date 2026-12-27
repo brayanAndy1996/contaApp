@@ -4,7 +4,8 @@
 /**
  * La versión vigente de `c` por búsqueda de índice `(tenant_id, compra_id, n)`. `offset 0` impide que el planificador aplane la
  * subconsulta y, con estadísticas todavía viejas (la descarga acaba de insertar miles de filas), elija recorrer el índice
- * entero por cada compra: con 5.000 filas eran 12 millones de comparaciones.
+ * entero por cada compra: con 5.000 filas eran 12 millones de comparaciones. No impide que recorra la TABLA por cada compra: toda lectura
+ * que use estos lateral va dentro de `porIndice` (`por-indice.ts`).
  */
 export const VERSION_VIGENTE_LATERAL = `(select * from compra_version x where x.tenant_id = c.tenant_id and x.compra_id = c.id
     and x.n = c.version_vigente offset 0)`;

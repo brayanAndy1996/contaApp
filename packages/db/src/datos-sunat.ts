@@ -8,6 +8,7 @@
 //    fecha decide las tasas de IGV de una nota, así que quien completa las vuelve a evaluar.
 //  - `editarDatosVenta`: la edición R-8 de una venta (backend); escribe las 6 columnas tal como vienen (la mezcla la arma el servicio).
 // Nunca registran ni devuelven en un error los valores.
+import { porIndice } from "./compras/por-indice";
 import { columnasDeCompra, columnasDeVenta, type ColumnasDatosVenta, type DatosOficialesDb } from "./datos-oficiales";
 import { consultar, type TxConsulta } from "./ventas/errores";
 
@@ -85,7 +86,7 @@ export async function comprasQueGananModificado(
 ): Promise<string[]> {
   const claves = filas.filter((f) => columnasDeCompra(f.datosOficiales).mod_fecha !== null).map((f) => f.clave);
   if (claves.length === 0) return [];
-  const r = await consultar(tx, SQL_GANAN_MODIFICADO, [ctx.clienteId, ctx.periodo, claves]);
+  const r = await porIndice(tx, () => consultar(tx, SQL_GANAN_MODIFICADO, [ctx.clienteId, ctx.periodo, claves]));
   return r.rows.map((x) => x.id as string);
 }
 

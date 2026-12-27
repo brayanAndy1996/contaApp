@@ -16,7 +16,7 @@ los adaptadores en `mock`: BD `contapp_e2e`, backend en `:4210`, y worker y fron
 
 ```bash
 pnpm e2e                  # compila, levanta la pila y corre todo menos @volumen
-pnpm e2e:volumen          # solo @volumen (E-06); usa los builds de la última `pnpm e2e`
+pnpm e2e:volumen          # solo @volumen (E-06), de una en una porque mide tiempos; usa los builds de la última `pnpm e2e`
 pnpm e2e --trace off      # igual, sin trazas
 ```
 
