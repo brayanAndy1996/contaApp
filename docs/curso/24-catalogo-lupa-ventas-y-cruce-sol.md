@@ -302,6 +302,8 @@ El SIRE de ventas separa «exonerada» e «inafecta», pero el XML las junta en 
 
 Cada columna lleva `difiere`, calculado con `Money.igual`, no con `number`. La diferencia se resalta **con texto**, sin regla ni explicación: 011 es solo de compras.
 
+Desde la 059, `venta` aquí son los montos **vigentes**: en una venta corregida, la columna «SIRE» se titula «Corregida».
+
 ### Identidad: ¿este XML es de esta venta?
 
 Al subir un XML hay que asegurar que sea el de **esa** venta. `compararIdentidadVenta` (`packages/domain/src/ubl/identidad.ts:55-76`) compara cinco campos: RUC del emisor (que es el RUC del **cliente**), tipo, serie, número y receptor.

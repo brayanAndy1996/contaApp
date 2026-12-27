@@ -193,6 +193,19 @@ Qué hace PostgreSQL:
 
 Siempre hay **un único ganador**, sin locks manuales. Este patrón se llama *compare-and-set* (comparar y asignar).
 
+### La misma idea sin UPDATE: versiones de una venta
+
+Corregir los montos de una venta (spec 059) no toca la fila `venta`: agrega una versión en `venta_version`, numerada 2, 3, 4… La venta misma es la versión 1. Es el asiento de ajuste: el original no se borra.
+
+```sql
+-- packages/db/migrations/0115_venta_version.sql (fragmento)
+CONSTRAINT "venta_version_venta_n_unique" UNIQUE("tenant_id","venta_id","n"),
+CONSTRAINT "venta_version_n_desde_dos" CHECK ("venta_version"."n" >= 2),
+CONSTRAINT "venta_version_total_es_suma" CHECK ("venta_version"."accion" = 'original' OR (…)),
+```
+
+La aplicación primero toma un bloqueo por periodo, relee la versión vigente y la compara con la que vio el contador. La clave única es la última barrera: si dos correcciones quisieran ser la versión 2, la segunda choca (`23505`) y responde `409 version_obsoleta`. El `CHECK` `venta_version_total_es_suma` impide guardar una corrección cuyo total no sea la suma de sus montos, aunque el código tuviera un error.
+
 ## 6. Roles y GRANTs: quién puede hacer qué
 
 PostgreSQL tiene **roles** (usuarios o grupos) y **privilegios** (`GRANT SELECT`, `INSERT`, `UPDATE`… incluso por columna). La app se conecta con un único rol de login, `contapp_app`, que no tiene permisos propios: solo puede **cambiarse** (`SET ROLE`) a otros roles.
@@ -315,6 +328,10 @@ Una migración aplicada es como un **asiento contable ya cerrado**: no se borra 
 - Resultado: dos bases con esquemas distintos y errores imposibles de reproducir.
 
 Por eso el repo corrige con migraciones nuevas. Mira el encabezado de `0021_trabajos_ronda2.sql`: arregla un trigger de 0018 "Mismo cuerpo, firma, atributos, dueño y grants que 0018 (**no se edita 0018**…)". Y las migraciones custom se escriben **repetibles** (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP … IF EXISTS`): por eso `pnpm ci:db` corre `pnpm db:migrate` dos veces seguidas, para comprobar que repetirlas no rompe nada.
+
+### `NOT VALID`: ampliar una regla sin recorrer la tabla
+
+La 0115 también agrega `venta.corregida` a las acciones que admite la auditoría, y para eso recrea el `CHECK` como `NOT VALID`: PostgreSQL lo exige a toda fila nueva, pero no revisa las viejas. Sin eso, recorrería todo el registro de auditoría con la tabla bloqueada para comprobar algo que ya se sabe (la lista solo crece).
 
 ## 10. Colación ICU (`und-x-icu`)
 

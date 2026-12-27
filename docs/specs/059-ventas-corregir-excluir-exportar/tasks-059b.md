@@ -16,7 +16,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (R
 | C10 | Corregir hallazgos | backend | opus | C8, C9 | — | — | [x] |
 | C10b | Aviso de venta en negativo (P-10): pruebas y después código | tester, frontend | sonnet | C10 | ✓ | — | [x] |
 | C11 | E2E, criterios y capturas | tester | sonnet | C10 | — | — | [ ] |
-| C12 | Guía, curso y requerimientos ∥ C11 | devops | sonnet | C10 | — | — | [ ] |
+| C12 | Guía, curso y requerimientos ∥ C11 | devops | sonnet | C10 | — | — | [x] |
 | C13 | Revisión final contra la spec | arquitecto | opus | C11, C12 | — | — | [ ] |
 | C14 | Cierre | devops | haiku | C13 | — | — | [ ] |
 

@@ -203,6 +203,7 @@ El nombre del autor aparece también fuera de la auditoría:
 |---|---|
 | Estado del periodo (compras y ventas) | «Marcado el [fecha] por [nombre]» |
 | «Historial» de una compra ([módulo 08](08-compras.md)) | «Versión 3 · [nombre] · [fecha]», y «SIRE» para la versión original |
+| «Historial» de una venta ([módulo 07](07-ventas.md)) | «Versión 2 · Corrección», con el nombre y la fecha; la versión 1 de una venta del SIRE dice «SIRE» |
 | Lupa, estado del XML ([módulo 09](09-lupa-y-xml.md)) | «XML subido por [nombre] el [fecha y hora]» |
 | «Versiones generadas» ([módulo 10](10-generar-archivo.md)) | «Versión 1 · Generado el [fecha y hora] por [nombre]» |
 
@@ -226,7 +227,7 @@ Si la persona ya no está activa en el estudio verás «[nombre] (inactivo)». S
 
 ### Acciones que se registran
 
-Este es el catálogo vigente: lo de R1 más las reglas aprendidas (specs 021 y 025), los buzones SOL (023 y 024), la prorrata (026), los gastos no deducibles (027), el correo (028), los roles propios (030), el cruce con SOL (035), la eliminación de clientes (037) y el envío a SUNAT (032). Lo que no está en esta lista no se audita.
+Este es el catálogo vigente: lo de R1 más las reglas aprendidas (specs 021 y 025), los buzones SOL (023 y 024), la prorrata (026), los gastos no deducibles (027), el correo (028), los roles propios (030), el cruce con SOL (035), la eliminación de clientes (037), el envío a SUNAT (032) y la corrección de montos de ventas (059). Lo que no está en esta lista no se audita.
 
 | Grupo | Acción que ves | Cuándo |
 |---|---|---|
@@ -240,6 +241,7 @@ Este es el catálogo vigente: lo de R1 más las reglas aprendidas (specs 021 y 0
 | Libros | «Cargó la propuesta del SIRE» | Descarga o importación de la propuesta de compras o ventas. |
 | Libros | «Modificó compras» | Una fila por operación de la grilla (clasificar, editar, excluir, restaurar, agregar, descartar, aceptar sugerencia, deshacer, rehacer), con la cantidad de filas. Una acción masiva de 300 compras deja **un** registro con «Filas: 300». |
 | Libros | «Agregó una venta», «Excluyó una venta», «Restauró una venta», «Justificó un salto de correlatividad» | [Módulo 07](07-ventas.md) y [módulo 10](10-generar-archivo.md). Agregar una venta desde el cruce con SOL deja también «Agregó una venta». |
+| Libros | «Cambió los montos de una venta» | «Corregir montos», «Poner en 0.00» o «Volver al original» de una venta ([módulo 07](07-ventas.md)). El detalle dice el periodo, sin cifras. El antes → después está en el «Historial» de la venta. |
 | Libros | «Pidió cruzar las ventas con los emitidos en SOL», «Cruzó las ventas con los emitidos en SOL» | Cruce con SOL ([módulo 07](07-ventas.md)). El primero lo registra quien pulsó «Cruzar con SOL»; el segundo, el proceso automático, solo con conteos (nunca montos ni documentos). |
 | Libros | «Subió un XML» | [Módulo 09](09-lupa-y-xml.md). Vale para el XML de una compra y para el de una venta. |
 | Libros | «Cambió el estado de un periodo» | Marcar revisado, generar o reabrir. El detalle dice el libro, el periodo y «Abierto → Generado», etc. |

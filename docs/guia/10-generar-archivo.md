@@ -64,7 +64,7 @@ En compras, en una pantalla ancha (desde 1400 px) el panel se abre como una colu
 
 1. En «Errores», pulsa «Ubicar en la grilla» del error.
 2. La grilla lleva esa fila a la vista y la resalta. En pantallas angostas el panel se cierra para no taparla; ábrelo de nuevo con «Generar archivo».
-3. Corrige la fila: acepta la sugerencia, edita o excluye ([módulo 08](08-compras.md)). Si el error es de la fecha o del tipo de cambio de una compra, corrígelos con «Acciones» → «Corregir fecha y tipo de cambio» (mismo módulo). También puedes abrirla en la lupa ([módulo 09](09-lupa-y-xml.md)).
+3. Corrige la fila. En compras: acepta la sugerencia, edita o excluye ([módulo 08](08-compras.md)). En ventas: usa «Más» → «Corregir montos» o excluye la venta ([módulo 07](07-ventas.md)). Si el error es de la fecha o del tipo de cambio de una compra, corrígelos con «Acciones» → «Corregir fecha y tipo de cambio» (mismo módulo). También puedes abrirla en la lupa ([módulo 09](09-lupa-y-xml.md)).
 4. Con el panel abierto, el previo se vuelve a pedir solo cuando cambia la grilla.
 
 **Resultado esperado:** el error desaparece de la lista. Cuando no queda ninguno, verás «Sin errores.» y «El archivo está listo para generarse.».
@@ -84,12 +84,16 @@ El formato oficial pide datos que antes no hacían falta: fecha de vencimiento o
 
 Si el periodo no tiene filas para el archivo (la propuesta está vacía o todas las filas están excluidas), ContApp **sí** deja generar y crea un TXT vacío. El panel lo avisa con «Sin operaciones: se enviará un archivo vacío». Es lo que corresponde cuando el cliente no tuvo movimiento. El nombre del archivo lleva `0` en el indicador de operaciones (ver «Nombre del archivo»).
 
-### Excluir una venta del SIRE para poder generar
+### Corregir o excluir una venta para poder generar
 
-Las ventas llegan del SIRE tal como las emitió tu cliente. ContApp no las edita: si una venta tiene un error, la corrección de fondo se hace en el sistema de facturación. Para no frenar el periodo puedes **excluirla** del archivo. El panel te lo recuerda: «Las ventas llegaron así del SIRE: el error se corrige en el sistema de facturación. Para generar este periodo, puedes excluir la venta con un motivo; no irá en el archivo.»
+Cuando una venta tiene un error, el panel te lo recuerda: «Corrige los montos en la grilla (menú «Más»; solo ventas en soles) o excluye la venta con un motivo.»
+
+**Corregir.** Si el error es de los montos (IGV o «Los montos no cuadran con el total») y la venta es en soles, abre su fila en la grilla: «Más» → «Corregir montos» ([módulo 07](07-ventas.md)). La venta sigue en el archivo y cuenta en «Modificadas». Lo que no son montos se arregla de otra forma: el nombre del cliente, con «Datos SUNAT». Las ventas en dólares todavía no se corrigen. Si la venta está anulada o de baja, no la excluyas: usa «Poner en 0.00».
+
+**Excluir.** Es el último recurso: la venta no irá en el archivo.
 
 1. En el panel de ventas, en el error de la venta, pulsa «Excluir». También puedes hacerlo desde la grilla ([módulo 07](07-ventas.md)).
-2. Lee los avisos del diálogo: «La venta no irá en el archivo y SUNAT puede ver un salto en la numeración. Puedes restaurarla después.» y «Si está anulada o de baja, no la excluyas: debe ir en 0.00.».
+2. Lee los avisos del diálogo: «La venta no irá en el archivo y SUNAT puede ver un salto en la numeración. Puedes restaurarla después.» y «Si está anulada o de baja, no la excluyas: debe ir en 0.00.», con el botón «Poner en 0.00».
 3. Escribe el motivo (obligatorio, de 1 a 200 caracteres, en una línea) y pulsa «Confirmar».
 
 **Resultado esperado:** «Venta excluida del archivo.» La venta sale en la grilla con la marca «Excluida» y en el panel aparece en «Ventas excluidas» con «Motivo: …». El resumen la cuenta en «Excluidas».
@@ -99,8 +103,6 @@ Para deshacerlo, en «Ventas excluidas» pulsa «Restaurar» y confirma («¿Res
 Puedes excluir cualquier venta del SIRE, tenga error o no. Una venta agregada a mano no se excluye: se quita con «Quitar» ([módulo 07](07-ventas.md)).
 
 > **Ojo: excluir una venta válida declara menos IGV.** Si una factura está bien y la excluyes, el archivo no la declara y el IGV baja por lo que tiene. El motivo que escribes queda registrado. Si una nota de crédito o débito modifica esa venta, el diálogo y el previo te avisan. El aviso no bloquea.
->
-> **Las ventas del SIRE todavía no se corrigen en ContApp.** Ese cambio llega con la spec 059b, pendiente.
 
 ### Generar el archivo
 
@@ -144,7 +146,7 @@ Antes de entregarte el ZIP, ContApp recalcula su huella. Si no coincide con la g
 
 **Resultado esperado:**
 
-- Si cambiaste algo, nace la **versión 2**. La versión 1 se sigue descargando con su huella original.
+- Si cambiaste algo (por ejemplo, corregiste los montos de una venta), nace la **versión 2**. La versión 1 se sigue descargando con su huella original.
 - Si **no** cambiaste nada, el TXT saldría idéntico: ContApp **no crea una versión nueva**. El trabajo termina, el periodo vuelve a `generado` y la lista sigue con las mismas versiones.
 
 Reabrir nunca borra versiones.
@@ -204,6 +206,7 @@ Nacen de lo que pide el formato oficial de SUNAT. Cada uno bloquea la generació
 | «Falta la fecha de vencimiento o de pago». Explicación: «El campo fechaVencimiento es obligatorio en este tipo de comprobante (fecha de vencimiento o de pago)». | Comprobantes tipo 14 (compras y ventas) y, en compras, también los tipos 46 y 50 a 54. | Escribe «Fecha de vencimiento o pago» en «Datos para SUNAT» de la fila. |
 | «Falta el documento que modifica la nota». Explicación: «El campo modFecha es obligatorio: una nota de crédito o débito debe indicar el documento que modifica». El nombre del campo cambia: `modFecha`, `modTipo`, `modSerie`, `modNumero` y, en compras, `modDam` si lo modificado es una DAM o DSI. | Notas 07, 08, 87 y 88 sin la fecha, el tipo, la serie o el número del documento modificado. | Completa los datos en «Documento que modifica». Sale un error por cada dato que falta. |
 | «Año de la DAM o DSI no válido». Explicación: «El campo damAnio debe ser el año de la DAM o DSI: mayor que 1981 y no posterior al año del periodo». | Compras tipo 50 a 54 con el año vacío o fuera de rango. | Escribe «Año de emisión de la DAM o DSI» con 4 cifras, por ejemplo `2026`. |
+| «El campo descuentoBase debe ser negativo…» o «descuentoIgv» (`PATRON`) | Ventas: una nota de crédito que modifica un comprobante de un mes anterior y quedó con base o IGV en positivo (por ejemplo, al corregirla). | Déjala en negativo: «Más» → «Corregir montos» o «Volver al original». |
 | «Falta el nombre del cliente». Explicación: «El campo nombreContraparte es obligatorio en este comprobante (facturas y boletas de 700.00 o más)». | Ventas: facturas, y boletas 03 y 12 desde S/ 700.00 (en dólares, se compara en soles con el tipo de cambio). En esas ventas también se exigen el tipo y el número de documento del cliente: `-` no vale. | Escribe «Nombre o razón social del cliente» (y el documento, si falta). |
 | «El campo tipoComprobante no tiene el formato esperado» (`PATRON`) | Compras con tipo 97 o 98: el reemplazo del RCE no los admite. | Ese comprobante no puede ir en este archivo: corrige su tipo si estaba mal o exclúyelo. |
 | «El campo … tiene un carácter no permitido (U+007C) en la posición N» (`CARACTER_NO_PERMITIDO`) | Un texto (razón social, serie, nombre del cliente) con `\|`, `/` o `\`. Los códigos que verás son U+007C, U+002F y U+005C. | Quita ese carácter del texto. |
@@ -215,10 +218,10 @@ Nacen de lo que pide el formato oficial de SUNAT. Cada uno bloquea la generació
 
 | Dato | Qué cuenta |
 |---|---|
-| «Modificadas» | Filas de la propuesta en las que cambió algún dato que va en el archivo: montos, destino y, en compras, también la **fecha** o el **tipo de cambio** corregidos, aunque los montos sean los mismos. Cada fila cuenta una vez, tenga uno o varios cambios; las excluidas y las agregadas se cuentan aparte. |
+| «Modificadas» | Filas de la propuesta en las que cambió algún dato que va en el archivo: montos, destino y, en compras, también la **fecha** o el **tipo de cambio** corregidos, aunque los montos sean los mismos. Cada fila cuenta una vez, tenga uno o varios cambios; las excluidas y las agregadas se cuentan aparte. En ventas son las que corregiste o pusiste en 0.00; la que devolviste al original no cuenta. Una agregada a mano cuenta en «Agregadas», aunque la corrijas. |
 | «Excluidas» | Filas que no irán en el archivo. |
 | «Agregadas» | Filas que agregaste a mano o desde XML. |
-| «Impacto en el IGV» | Cuánto cambia el IGV respecto de la propuesta, por DG, DGNG y DNG (los que aplican) y «Total», en soles. |
+| «Impacto en el IGV» | Cuánto cambia el IGV respecto de la propuesta, por DG, DGNG y DNG (los que aplican) y «Total», en soles. En ventas, contra lo que trajo el SIRE: una corrección también mueve esta cifra. |
 | «N filas en USD no se incluyen en el impacto: falta su tipo de cambio.» | Filas en USD sin tipo de cambio: no se pueden convertir a soles. |
 
 ### Cada versión
@@ -261,7 +264,7 @@ Una versión generada antes de guardar los montos en soles puede llevar compras 
 Además:
 
 - Compras y ventas se generan **por separado**, cada uno desde su pantalla. Un archivo es de un cliente, un periodo y un libro.
-- Las versiones son inmutables: nadie las edita ni las borra.
+- Las versiones son inmutables: nadie las edita ni las borra. Corregir una venta después no cambia un archivo ya generado: hay que reabrir y generar de nuevo.
 - La generación no usa las credenciales del cliente ni se conecta con SUNAT. El envío sí, y es otro paso ([módulo 20](20-enviar-a-sunat.md)).
 - Las versiones antiguas, generadas con el formato provisional, se siguen descargando y conservan su marca. Al volver a generar, el archivo nuevo sale en el formato oficial.
 - Un previo que tenías abierto antes de esta mejora puede decir una vez «El periodo cambió desde que viste el previo.»: ábrelo de nuevo y genera.
@@ -274,7 +277,8 @@ Con la versión generada, ContApp puede enviarla por ti. Es un paso aparte, con 
 - Debajo de «Versiones generadas» aparece la sección «Envío a SUNAT» con el botón «Enviar a SUNAT». Solo lo ves si tienes `sire.enviar` (Dueño y Administrador por defecto) y el envío está encendido para tu estudio.
 - Al pulsarlo se abre «Confirmar envío a SUNAT» con el resumen, y tienes que escribir el periodo (AAAAMM) para confirmar. Es una **doble confirmación**: no se puede deshacer.
 - Después ves el estado del envío y su ticket, que avanzan solos, hasta «Procesado por SUNAT» o «Procesado con errores». Si no hay errores, el periodo pasa a «Enviado a SUNAT».
-- **Se envía lo corregido.** Si corregiste la fecha o el tipo de cambio de una compra, el archivo lleva los valores corregidos, los mismos que ves en el previo. Ese punto todavía no está confirmado con un envío real: el primer envío que tenga correcciones hay que revisarlo en el SIRE (fecha y tipo de cambio de esas compras).
+- **Se envía lo corregido.** Si corregiste la fecha o el tipo de cambio de una compra, o los montos de una venta, el archivo lleva los valores corregidos, los mismos que ves en el previo. Ese punto todavía no está confirmado con un envío real: el primer envío que tenga correcciones hay que revisarlo en el SIRE (fecha y tipo de cambio de esas compras, montos de esas ventas).
+- Con ventas corregidas o en 0.00 no aparece «Aceptar propuesta en SUNAT»: esas ventas cuentan en «Modificadas» ([módulo 20](20-enviar-a-sunat.md)).
 - Una versión «Provisional» no se envía. Con un envío en curso no puedes reabrir ni generar.
 - El envío viene **apagado de fábrica**. En desarrollo solo funciona con un simulador. Para enviar de verdad, hace falta encenderlo en el servidor y en el estudio, y se recomienda un piloto supervisado antes del primer cliente real.
 
@@ -316,7 +320,7 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 **Ventas: excluir para poder generar**
 
 14. Ve a las ventas del mismo periodo y abre «Generar archivo».
-15. En «Errores» debe estar F002-2 con «Falta el tipo de cambio de un comprobante en USD» y la nota de que las ventas se corrigen en el sistema de facturación. En «Avisos», «Falta B001-291» y «Faltan B003-402 a B003-404».
+15. En «Errores» debe estar F002-2 con «Falta el tipo de cambio de un comprobante en USD» y, arriba de la lista, «Corrige los montos en la grilla (menú «Más»; solo ventas en soles) o excluye la venta con un motivo.» (esta es en dólares: no se corrige). En «Avisos», «Falta B001-291» y «Faltan B003-402 a B003-404».
 16. Pulsa «Excluir» en F002-2, escribe un motivo (por ejemplo «Sin tipo de cambio: se corrige en facturación») y «Confirmar».
 17. El previo queda listo para generarse, con F002-2 en «Ventas excluidas» y 1 en «Excluidas». Pulsa «Generar»: nace la «Versión 1» del RVIE, con `LE2070000000220261000140400021112.zip`.
 
@@ -340,7 +344,7 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 | Quiero enviar el archivo a SUNAT desde ContApp y no veo «Enviar a SUNAT». | Falta el permiso `sire.enviar`, o el envío está apagado en el servidor o en tu estudio, o la versión es provisional. | Mira [módulo 20](20-enviar-a-sunat.md), «Cómo se enciende el envío». Mientras tanto, descarga el ZIP y preséntalo tú. |
 | No puedo reabrir ni generar, y dice que hay un envío en curso. | Hay un envío a SUNAT que aún no terminó. | Espera a que termine, o verifícalo si quedó incierto ([módulo 20](20-enviar-a-sunat.md)). |
 | En producción dice que el formato no es el oficial. | Solo ocurre con una configuración errónea del servidor. | Avisa al administrador del sistema. |
-| No encuentro cómo corregir una venta con error. | Las ventas del SIRE no se editan en ContApp. | Corrígela en el sistema de facturación o exclúyela con motivo para generar. |
+| No encuentro cómo corregir una venta con error. | La corrección está en la grilla, no en este panel, y solo en ventas en soles. | En la fila: «Más» → «Corregir montos» ([módulo 07](07-ventas.md)). Si es en dólares, exclúyela con motivo. |
 
 ## Comprueba lo aprendido
 
@@ -359,7 +363,7 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 1. Sí. Los avisos (`R-ISC`, `R-NEW`, `R-GP`, saltos de correlatividad, notas de una venta excluida, razón social recortada) no bloquean. Solo los errores bloquean.
 2. Una sola versión: no se crea una nueva si el TXT sería idéntico. El periodo vuelve a `generado`.
 3. Alguien cambió una fila (o excluyó o restauró una venta) después de que abriste el previo. ContApp no genera algo distinto de lo que viste: revisa el previo recargado y vuelve a pulsar «Generar».
-4. Corregirla en el sistema de facturación. Para generar ahora, exclúyela con un motivo («Excluir» en su error o en la grilla). Ojo: así el IGV del archivo baja. Se puede restaurar después.
+4. Corregirla en el sistema de facturación (ContApp no corrige ventas en dólares, y ponerla en 0.00 no quita ese error). Para generar ahora, exclúyela con un motivo («Excluir» en su error o en la grilla). Ojo: así el IGV del archivo baja. Se puede restaurar después.
 5. Abres «Generar archivo» del periodo, en «Versiones generadas» pulsas «Descargar» en la «Versión 1» (se guarda con `_v1` si ya hay otras) y le das también el «SHA-256 del ZIP» que muestra la lista. El auditor calcula el SHA-256 del ZIP y debe coincidir.
 6. En ventas, abre «Datos SUNAT» en la fila de la factura y escribe el «Nombre o razón social del cliente». Si el periodo se descargó antes del formato oficial, también puedes volver a descargar la propuesta: ContApp completa los datos vacíos con lo que trae SUNAT.
 7. Sí. Con 0 filas, ContApp genera un TXT vacío y avisa «Sin operaciones: se enviará un archivo vacío». El nombre es `LE{RUC}{AAAAMM}00140400021012.zip`: lleva `0` en el indicador de operaciones.
