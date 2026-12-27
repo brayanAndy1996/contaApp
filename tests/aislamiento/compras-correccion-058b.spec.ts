@@ -265,8 +265,8 @@ describe("0114 · migrar con datos previos no cambia ninguna versión", () => {
       const r = await c.query(
         `insert into compra (tenant_id, cliente_id, periodo, propuesta_id, clave, tipo_doc, serie, numero, doc_tipo, doc_numero,
                              fecha, moneda, tipo_cambio, origen, version_vigente)
-         values ($1, $2, $3, $4, $5, '01', 'F001', '1', '6', '20100070970', '2026-10-05', 'USD', '3.700', 'sire', 1) returning id`,
-        [T, CL, PERIODO, randomUUID(), claveCompra("01", "F001", "1", "6", "20100070970")],
+         values ($1, $2, $3, $4, $5, '01', 'F001', '1', '6', '20700000096', '2026-10-05', 'USD', '3.700', 'sire', 1) returning id`,
+        [T, CL, PERIODO, randomUUID(), claveCompra("01", "F001", "1", "6", "20700000096")],
       );
       const id = r.rows[0].id as string;
       await c.query(sql, [T, id, 1]);

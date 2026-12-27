@@ -65,6 +65,8 @@ export interface CompraSembrada {
   readonly origen?: "sire" | "agregada";
   readonly moneda?: "PEN" | "USD";
   readonly tipoCambio?: string | null;
+  /** AAAA-MM-DD; por defecto, el día 12 del periodo. */
+  readonly fecha?: string;
   /** Base DG, IGV DG y total. */
   readonly montos: readonly [base: string, igv: string, total: string];
   /** Si viene, la compra queda excluida en la versión 2 con ese motivo (`null` o en blanco: exclusión antigua). */
@@ -79,8 +81,8 @@ export async function sembrarCompras(cliente: Cliente, periodo: string, compras:
       const r = await c.query<{ id: string }>(
         `insert into compra (tenant_id, cliente_id, periodo, propuesta_id, clave, tipo_doc, serie, numero,
                              doc_tipo, doc_numero, razon_social, fecha, moneda, tipo_cambio, origen, version_vigente)
-         values ($1, $2, $3::text, $4, $5, $6, $7, $8, '6', $9, $10, to_date($3::text || '12', 'YYYYMMDD'),
-                 $11, $12, $13, $14) returning id`,
+         values ($1, $2, $3::text, $4, $5, $6, $7, $8, '6', $9, $10,
+                 coalesce($15::date, to_date($3::text || '12', 'YYYYMMDD')), $11, $12, $13, $14) returning id`,
         [
           cliente.tenantId,
           cliente.id,
@@ -96,6 +98,7 @@ export async function sembrarCompras(cliente: Cliente, periodo: string, compras:
           compra.tipoCambio ?? null,
           origen,
           compra.excluidaCon === undefined ? 1 : 2,
+          compra.fecha ?? null,
         ],
       );
       const versiones = compra.excluidaCon === undefined ? 1 : 2;

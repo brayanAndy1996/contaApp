@@ -227,3 +227,45 @@ Ningún fallo ajeno apareció en estas suites. No se corrieron `aislamiento`, `b
 - **B5** (59b2cd14): int del backend 3239 y del worker 293. Toda acción que crea una versión conserva la corrección (`conserva-correccion-058b.int.spec.ts`).
 - **Borde del céntimo** (e1a56af8): 3.700 → 3.750 → 3.700 daba 117.99 por 118.00. Ahora volver al TC original devuelve los soles del SIRE, salvo que una edición, clasificación o sugerencia haya movido montos.
 - **B6 y B7** (11b95da0, 482f077d): frontend 2680; diálogo visto a 390, 1366 y 1440 px con respuestas simuladas. Auditoría con nombre para cada operación (2b3f294e).
+
+## B10 · E2E, criterios y capturas (2026-12-27)
+
+E2E con backend, worker y base reales (PostgreSQL 16, adaptadores en `mock`). Nueva: `tests/e2e/flujos/corregir-058b.e2e.ts` (9 pruebas, E-20); `siembra-grilla.ts` admite la fecha de la fila. No se tocó código de producción. «int» = `corregir-058b.int.spec.ts` (backend) salvo que diga worker.
+
+| Criterio | Estado | Evidencia |
+|---|---|---|
+| CA-6 | cumple | E2E «CA-6 · TC 3.700 → 3.750»: 375.00 / 67.50 / 442.50 en grilla, pie, resumen (436.60, 442.50, +5.90), Excel, archivo e historial; previo con el aviso e impacto 0.90; deshacer. Agregada 375.11: int «de 3.750 a 3.700 → 370.11 + 66.64» |
+| CA-7 | cumple | E2E «CA-7»: sin elegir no escribe; «Convertir» y «Ya están en soles»; deshacer la deja sin TC y en dólares. int «CA-7» |
+| CA-8 | cumple | E2E «CA-8»: TC rechazado (diálogo y 409), fecha guardada, siguen en «por confirmar» y «por revisar». int «CA-8» |
+| CA-9 | cumple, con nota | E2E «202701 con IGV 10.50» (teclado; se va R-MIX; Excel e historial) y «previo y archivo» (2025-12-28 → 2026-01-05: se va el error, avisa, la línea lleva la fecha). La línea con `28/12/2026`: int del worker. Aviso en USD: E2E «lupa» |
+| CA-10 | cumple | E2E «202701»: 2027-02-01 y TC en PEN, 400 en las dos rutas y sin versión. TC 0, 0.375, 10.000 y 3.7501: int «CA-10» y `corregir.spec.ts` |
+| CA-11 | cumple | E2E «lupa»: tras re-descargar, 0 nuevas y 0 distintas, original y versión 1 iguales. int del worker «re-descargar no pisa» |
+| CA-12 | cumple | E2E «CA-12»: 409 de otra persona en el diálogo, excluida, generado, lectura 403, ajeno 404. int «CA-12», `hu40` |
+| CA-14 | cumple | E2E «CA-14»: «Dejar» 375.00 + 67.50, «Recalcular» 380.06 + 68.40; tras «Dejar» y «Ya están en soles» (E2E «CA-7») vuelve a pedir; tras «Recalcular», no |
+| Casos reales | cumple | E2E «lupa»: F001-4062 → 0.56 + 0.11 = 0.67; mixta 21.48 / 1.61 intacta al cambiar la fecha y 80.55 + 6.04 en USD a 3.750 |
+| 390 px y teclado | cumple | E2E «390 px»: el diálogo cabe, la página no se desplaza, Tab no sale, Enter guarda y devuelve el foco |
+
+**Nota de CA-9:** el previo y el archivo rechazan un periodo posterior al mes en curso (012b), así que 202701 no se genera en el navegador antes de enero de 2027.
+
+**Capturas** (datos del catálogo sintético, revisadas una por una): `compras.png` y `compras-movil.png` rehechas; nuevas `compras-corregir.png` y `ventas-excluida.png`.
+
+**Suite completa** (base limpia)
+
+| Suite | Resultado |
+|---|---|
+| domain · shared · sunat · sire-archivo | 5055 (3 todo) · 5442 · 1521 · 467 |
+| db · crypto · storage · correo · queue · sunat-sol · limites | 2773 · 291 · 427 · 118 · 1105 · 570 · 347 |
+| aislamiento | 5451 verdes, 1 roja conocida (`credencial-r1a.adv:150`, PG 16), 2 expected fail |
+| backend (unitarias · integración) | 1888 · 6113 (1 expected fail) |
+| worker (unitarias · integración) · queue int | 1005 · 1071 · 123 |
+| frontend | 2692 |
+| E2E · volumen (un worker) | 153 verdes, 2 rojas conocidas (`correo:226`, `cuenta-segura:138`) · 3 |
+| lint, typecheck, build | en verde |
+
+**Cobertura:** umbrales por archivo cumplidos en `domain` (`corregir.ts` 100 %), `db` (la corrida solo falla por `credencial-r1a`), `backend` (tocados: mínimo 92 % de ramas) y `worker`. `shared`, líneas tocadas 100 %. Frontend (sin configuración), líneas tocadas: 93,7 % de sentencias y 91,6 % de ramas.
+
+**Diff contra `origin/main`:** sin credenciales, rutas de máquina, correos ni nombres. `20100070970` (dígito verificador válido, fuera del catálogo) ya estaba en 184 archivos de `main`; se cambió en la prueba nueva de aislamiento y sigue en dos líneas de pruebas que dependen de la convención anterior.
+
+**Para saber** (anterior a la 058b): el diálogo e historial escriben «5/1/2027» y el previo «05/01/2027»; el previo de un periodo futuro dice «Revisa los datos: la solicitud no es válida.».
+
+**Sin verificar:** PostgreSQL 17 y el CI, táctil y lector de pantalla reales, XML reales, y que SUNAT acepte lo corregido (P-2).
