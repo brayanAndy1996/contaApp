@@ -80,6 +80,6 @@ Defectos (ninguno mueve un monto ni impide fusionar):
 | R-3 | `docs/guia/07-ventas.md:241` | baja | No recoge las frases nuevas para notas a mano («la quitas», «las quitas», «van excluidas o las quitas») | devops |
 | R-4 | `apps/backend/src/modules/ventas/errores.ts:56`, `packages/db/src/ventas/exclusion.ts:1` y `:4`, `packages/db/src/index.ts:289` | baja | Comentarios con la regla vieja («con error») | backend |
 
-Para el cierre: desplegar el worker y luego backend y frontend juntos. Una pestaña vieja ve «No se pudo cargar el previo del archivo.» si el previo trae `NOTA_DE_EXCLUIDA`; se arregla al recargar.
+Para el cierre: desplegar el worker y luego backend y frontend juntos. Una pestaña vieja ve «Ocurrió un error. Inténtalo de nuevo.» si el previo trae `NOTA_DE_EXCLUIDA`: reintentar no basta, hay que recargar la página.
 
 Sin verificar: PostgreSQL 17 y el CI; los E2E después de la mezcla; SOL y SIRE reales; táctil y lector de pantalla reales.
