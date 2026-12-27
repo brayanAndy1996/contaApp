@@ -83,3 +83,4 @@ Migración, worker, backend con frontend. Migrar con la versión anterior en mar
   - Los datos ya llegan con la correlatividad (`notasPorVenta`, `ventas.service.ts`), hoy solo para ventas del SIRE: se amplía a las agregadas a mano, porque también se ponen en 0.00. El diálogo de excluir no cambia.
   - Una nota cuyos montos vigentes son todos 0.00 no avisa, ni aquí ni al excluir: ya no suma. El previo sigue la misma regla.
   - Texto en 0.00: «Esta venta tiene notas vigentes: <notas>. Seguirán sumando aunque la venta quede en 0.00. Revisa si también están de baja.»
+- **P-10 · Factura o boleta en negativo:** cerrada (usuario, 2026-12-27): avisar sin bloquear, como la nota en positivo. `corregirVenta` devuelve el aviso `venta_en_negativo` si el comprobante no es nota de crédito (07 u 87) y queda con algún monto menor que 0. Texto: «Un comprobante que no es nota de crédito lleva montos positivos: en negativo resta ventas e IGV.» No cambia el previo.
