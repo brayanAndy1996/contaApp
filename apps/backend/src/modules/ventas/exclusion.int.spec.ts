@@ -6,8 +6,8 @@
 //    es estricto. `POST …/ventas/:ventaId/restaurar` (cuerpo vacío estricto) -> 200 `VentaDto` con `exclusion: null`.
 //  - Orden: 400 -> guards (permiso 403, cliente 404) -> 409 `cliente_archivado` -> bloqueo y estado (409 `periodo_generado`,
 //    403 `periodo_revisado`) -> venta (404 `no_encontrado`: inexistente, mal formada, de otro estudio, cliente o periodo) -> regla
-//    de D12 (409): `ya_excluida`, `no_excluible` (solo se excluye una venta de origen SIRE con al menos un error de su propia
-//    fila), `no_excluida` al restaurar.
+//    de exclusión (409): `ya_excluida`, `no_excluible` (venta agregada a mano: se quita), `no_excluida` al restaurar.
+//    Spec 059a (R-1, P-1): ya no hace falta que la venta del SIRE tenga un error (antes, 012b D12).
 //  - Solo inserta en `venta_exclusion` (quién y cuándo) y cierra la vigente al restaurar (nada se borra; se puede volver a excluir).
 //    La fila de `venta` no cambia. Dos exclusiones simultáneas de la misma venta dejan una sola vigente.
 //  - La excluida: sale del previo (ya no trae sus errores), no entra al TXT, cuenta en `resumen.excluidas` y en el impacto en IGV
@@ -347,6 +347,11 @@ describe("CA-16 · 400 solicitud_invalida", () => {
     ["solo espacios", { motivo: "   " }],
     ["201 caracteres", { motivo: "x".repeat(201) }],
     ["201 caracteres tras recortar", { motivo: ` ${"x".repeat(201)} ` }],
+    // 059a (R-2, CA-3): la regla de compras (`motivoExclusionSchema`).
+    ["invisible: espacio de ancho cero", { motivo: "\u200b\u200b" }],
+    ["invisible: relleno Hangul", { motivo: "\u3164" }],
+    ["invisible: braille vacío", { motivo: "\u2800" }],
+    ["salto de línea al borde", { motivo: "anulada en caja\n" }],
     ["motivo con NUL", { motivo: "malo\u0000malo" }],
     ["motivo con control", { motivo: "malo\u0007malo" }],
     ["motivo no cadena (número)", { motivo: 5 }],
@@ -472,12 +477,13 @@ describe("CA-16 · 403 permiso y 404 alcance", () => {
 });
 
 describe("CA-16 · 409 de la regla de D12 y de cliente y estado", () => {
-  it("una venta sin error no es excluible: 409 no_excluible", async () => {
+  // Cambiada por 059a (R-1, P-1 aprobada): fijaba «solo con error» (012b D12, CA-16) y esperaba 409 `no_excluible`.
+  it("una venta del SIRE sin error también es excluible: 200 con su exclusión", async () => {
     const { c, ids } = await completo();
     const r = await excluir(contador, c, ids[0]!);
-    expect(r.status, r.text).toBe(409);
-    expect(r.body).toEqual({ codigo: "no_excluible" });
-    expect(await A.exclusiones(c.id)).toEqual([]);
+    expect(r.status, r.text).toBe(200);
+    expect(r.body).toMatchObject({ id: ids[0], origen: "sire", cuadra: true, exclusion: { motivo: MOTIVO, por: contador.id } });
+    expect(await A.exclusiones(c.id)).toEqual([expect.objectContaining({ venta_id: ids[0], restaurada: false })]);
   });
 
   it("una venta agregada a mano no es excluible, tenga error o no (se quita, 013 D23)", async () => {
@@ -538,7 +544,7 @@ describe("CA-16 · 409 de la regla de D12 y de cliente y estado", () => {
     const generado = await completo();
     await A.estadoVentas(E.tenantId, generado.c.id, PERIODO, "generado", contador.id);
     expect((await excluir(contador, generado.c, randomUUID())).body).toEqual({ codigo: "periodo_generado" });
-    expect((await excluir(contador, generado.c, generado.ids[0]!)).body).toEqual({ codigo: "periodo_generado" }); // sin error: no_excluible no gana
+    expect((await excluir(contador, generado.c, generado.ids[0]!)).body).toEqual({ codigo: "periodo_generado" }); // sin error: el estado decide
     expect((await restaurar(contador, generado.c, generado.ids[0]!)).body).toEqual({ codigo: "periodo_generado" });
 
     const revisado = await completo();
@@ -579,5 +585,92 @@ describe("CA-16 · concurrencia", () => {
     for (const r of rs) expect([200, 409]).toContain(r.status);
     const vigentes = (await A.exclusiones(c.id)).filter((f) => !f.restaurada);
     expect(vigentes.length).toBeLessThanOrEqual(1);
+  });
+});
+
+// --- Spec 059a · excluir cualquier venta del SIRE -----------------------------------------------------------------------------
+
+describe("059 R-1 · se excluye cualquier venta del SIRE, sin error", () => {
+  const tresLimpias = () => conVentas([fila("F001", 10, { tipo: "01" }), fila("B001", 291), fila("B001", 292)]);
+
+  it("boleta 291 sin error: 200; la fila de venta no cambia; previo sin ella, con su impacto en IGV; restaurar lo revierte", async () => {
+    const { c, ids } = await conVentas([...boletas290y292(), fila("B001", 291)]);
+    const antes = await v.ventas(c.id);
+    expect((await excluir(asistente, c, ids[2]!)).status).toBe(200);
+    expect(await v.ventas(c.id)).toEqual(antes);
+    const p = await previoOk(contador, c);
+    expect(p.body.excluidas).toEqual([{ filaId: ids[2], comprobante: "B001-291", motivo: MOTIVO }]);
+    expect(p.body.resumen).toMatchObject({ excluidas: 1, impactoIgv: { total: "-18.00" } });
+    expect((await restaurar(contador, c, ids[2]!)).body.exclusion).toBeNull();
+    expect((await previoOk(contador, c)).body).toMatchObject({ excluidas: [], resumen: { excluidas: 0, impactoIgv: { total: "0.00" } } });
+  });
+
+  it.each([
+    ["nota de crédito", fila("F001", 1, { tipo: "07", baseGravada: "-50.00", igv: "-9.00", total: "-59.00" })],
+    ["USD con tipo de cambio", fila("F001", 2, { tipo: "01", moneda: "USD", tipoCambio: "3.750" })],
+    ["importe 0.00 (anulada: la app solo avisa, P-5)", fila("B001", 3, { baseGravada: "0.00", igv: "0.00", total: "0.00" })],
+  ])("%s sin error: 200", async (_nombre, filaVenta) => {
+    const { c, ids } = await conVentas([filaVenta, fila("B001", 290)]);
+    const r = await excluir(contador, c, ids[0]!);
+    expect(r.status, r.text).toBe(200);
+    expect(r.body.exclusion).toMatchObject({ motivo: MOTIVO });
+  });
+
+  it("CA-3: una agregada a mano sin error sigue siendo 409 no_excluible y no se escribe nada", async () => {
+    const { c } = await tresLimpias();
+    const [manual] = await v.sembrarVentas(E.tenantId, c.id, [fila("M001", 1)], { usuarioId: u(), origen: "manual" });
+    const r = await excluir(E.titular, c, manual!);
+    expect(r.status, r.text).toBe(409);
+    expect(r.body).toEqual({ codigo: "no_excluible" });
+    expect(await A.exclusiones(c.id)).toEqual([]);
+  });
+
+  it("CA-5: sobre una venta sin error, lectura 403, otro estudio 404, y nada se escribe", async () => {
+    const { c, ids } = await tresLimpias();
+    const sinPermiso = await excluir(lectura, c, ids[0]!);
+    expect(sinPermiso.status, sinPermiso.text).toBe(403);
+    expect(sinPermiso.body).toEqual({ codigo: "permiso_denegado" });
+    const ajena = await excluir(F.titular, c, ids[0]!);
+    expect(ajena.status, ajena.text).toBe(404);
+    expect(ajena.body).toEqual({ codigo: "no_encontrado" });
+    expect(await A.exclusiones(c.id)).toEqual([]);
+  });
+
+  it.each(["generado", "enviado"] as const)("CA-5: con el periodo %s una venta sin error es 409 periodo_generado", async (estado) => {
+    const { c, ids } = await tresLimpias();
+    await A.estadoVentas(E.tenantId, c.id, PERIODO, estado, contador.id);
+    const r = await excluir(contador, c, ids[0]!);
+    expect(r.status, r.text).toBe(409);
+    expect(r.body).toEqual({ codigo: "periodo_generado" });
+    expect(await A.exclusiones(c.id)).toEqual([]);
+  });
+
+  it("CA-5: con el periodo revisado el asistente recibe 403 y el contador excluye", async () => {
+    const { c, ids } = await tresLimpias();
+    await A.estadoVentas(E.tenantId, c.id, PERIODO, "revisado", contador.id);
+    expect((await excluir(asistente, c, ids[0]!)).body).toEqual({ codigo: "periodo_revisado" });
+    const r = await excluir(contador, c, ids[0]!);
+    expect(r.status, r.text).toBe(200);
+  });
+
+  it("CA-5: dos exclusiones a la vez de una venta sin error dejan una vigente", async () => {
+    const { c, ids } = await tresLimpias();
+    const rs = await Promise.all([excluir(contador, c, ids[0]!, { motivo: "una" }), excluir(asistente, c, ids[0]!, { motivo: "otra" })]);
+    expect(rs.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(rs.find((r) => r.status === 409)!.body).toEqual({ codigo: "ya_excluida" });
+    expect((await A.exclusiones(c.id)).filter((f) => !f.restaurada)).toHaveLength(1);
+  });
+});
+
+describe("059 · exclusión antigua con un motivo sin nada visible", () => {
+  it("la grilla y el previo dicen «Sin motivo registrado», sin reescribir el registro, y se puede restaurar", async () => {
+    const { c, ids } = await conVentas([...boletas290y292(), descuadrada("D001", 1)]);
+    const viejo = "\u200b\u200b";
+    await A.sembrarExclusion(E.tenantId, c.id, ids[2]!, { usuarioId: u(), motivo: viejo });
+    const grilla = await v.llamar(contador, "GET", `${base(c.id)}?tamano=todas`);
+    expect((grilla.body.filas as any[]).find((f) => f.id === ids[2]).exclusion.motivo).toBe("Sin motivo registrado");
+    expect((await previoOk(contador, c)).body.excluidas).toEqual([{ filaId: ids[2], comprobante: "D001-1", motivo: "Sin motivo registrado" }]);
+    expect((await A.exclusiones(c.id))[0]!.motivo).toBe(viejo);
+    expect((await restaurar(contador, c, ids[2]!)).status).toBe(200);
   });
 });

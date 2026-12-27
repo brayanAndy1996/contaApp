@@ -133,6 +133,8 @@ describe("T13b · ronda adversarial 2b", () => {
       "armarCar", "emisorCar",
       // 053 (T2, plan Contratos): tasas de IGV con vigencia (dinero/tasas-igv).
       "TASA_IGV_10_5", "TASA_IGV_15", "igvCuadraConAlguna", "tasasIgvDe",
+      // 059a (T6c, plan): notas-venta/ (notas de crédito y débito que modifican a cada venta).
+      "notasDeVentas",
     ].sort();
     expect(Object.keys(Publico).sort()).toEqual(esperados);
 

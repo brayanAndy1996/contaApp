@@ -29,7 +29,7 @@ import {
   type OpcionesCruce,
 } from "../../pruebas/cruce-ventas";
 import { trabajoN } from "../../pruebas/trabajos";
-import { MENSAJES_VENTAS as M } from "../../pruebas/ventas";
+import { MENSAJES_VENTAS as M, TEXTOS_059 } from "../../pruebas/ventas";
 import { CruceSol } from "./cruce-sol";
 
 // Spec 035 · T6 (rojo; CA-1, CA-2, CA-5, CA-6, CA-8 UI; D-7, D-8). Tarjeta «Cruce con SOL» del periodo de ventas.
@@ -89,6 +89,7 @@ function montar(
       puedeCruzar={props.puedeCruzar ?? true}
       puedeAgregar={props.puedeAgregar ?? true}
       alAgregar={alAgregar}
+      recarga={0}
     />,
   );
   return { f, r, alAgregar, usuario: userEvent.setup() };
@@ -364,5 +365,72 @@ describe("<CruceSol /> · Agregar con el formulario de 013 prellenado (CA-1, CA-
     expect(f.de(RUTA_LEER_CRUCE)).toHaveLength(1);
     await item(C.listaFaltantes, "B001-291");
     expect(await tarjeta()).toBeTruthy();
+  });
+});
+
+// Spec 059a (R-4, P-4): lo emitido en SOL que el contador excluyó se lista aparte, sin acciones; no es un faltante.
+// `CruceSol` recibe `recarga: number`: al cambiar, relee el cruce sin cerrar «Agregar».
+describe("<CruceSol /> · emitidas y excluidas por ti (059a)", () => {
+  const E292 = { ...E291, clave: "03|B001|292", numero: "292", nombreReceptor: "Luis Ramos", total: "236.00" };
+  const conExcluidas = (excluidas: (typeof E291)[], faltantes: (typeof E291)[] = []) =>
+    cruceDe(faltantes, [], EJECUTADO_EN, excluidas);
+
+  it("CA-2: B001-291 excluida y vigente en SOL sale como «Emitidas y excluidas por ti: 1», no como faltante y sin acciones", async () => {
+    montar({ cruce: conExcluidas([E291]) });
+    const fila = await item(TEXTOS_059.emitidasExcluidas(1), "B001-291");
+    expect(screen.getByText(TEXTOS_059.emitidasExcluidas(1))).toBeTruthy();
+    expect(fila.textContent).toContain("2026-10-12");
+    expect(fila.textContent).toContain("Rosa Quispe");
+    expect(fila.textContent).toContain("118.00");
+    expect((await lista(TEXTOS_059.emitidasExcluidas(1))).queryAllByRole("button")).toHaveLength(0);
+    expect(screen.queryByRole("list", { name: C.listaFaltantes })).toBeNull();
+    expect(screen.getByText(C.todoEnPropuesta)).toBeTruthy();
+  });
+
+  it("con dos excluidas y un faltante: cada uno en su lista y solo el faltante tiene «Agregar»", async () => {
+    montar({ cruce: conExcluidas([E291, E292], [E_NC]) });
+    const excluidas = await lista(TEXTOS_059.emitidasExcluidas(2));
+    expect(excluidas.getAllByRole("listitem")).toHaveLength(2);
+    expect(excluidas.queryByText(/FC01-7/)).toBeNull();
+    const faltantes = await lista(C.listaFaltantes);
+    expect(faltantes.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: C.agregar })).toHaveLength(1);
+  });
+
+  it("con cero excluidas no se muestra nada de excluidas", async () => {
+    montar({ cruce: conExcluidas([], [E291]) });
+    await item(C.listaFaltantes, "B001-291");
+    expect(screen.queryByText(/Emitidas y excluidas por ti/)).toBeNull();
+  });
+
+  it("al cambiar `recarga` relee el cruce y el formulario «Agregar» sigue abierto con lo escrito", async () => {
+    const f = instalarFetchCruce({
+      cruce: (vez) => (vez === 1 ? conExcluidas([], [E291]) : conExcluidas([E292], [E291])),
+    });
+    const tarjetaCon = (recarga: number) => (
+      <CruceSol
+        clienteId={CLIENTE_ID}
+        periodo={PERIODO}
+        puedeCruzar
+        puedeAgregar
+        alAgregar={() => undefined}
+        recarga={recarga}
+      />
+    );
+    const { rerender } = render(tarjetaCon(0));
+    const usuario = userEvent.setup();
+    await usuario.click(within(await item(C.listaFaltantes, "B001-291")).getByRole("button", { name: C.agregar }));
+    const form = await screen.findByRole("form", { name: M.formularioAgregar });
+    const documento = within(form).getByLabelText(M.campos.documento) as HTMLInputElement;
+    await usuario.clear(documento);
+    await usuario.type(documento, "87654321");
+    expect(f.de(RUTA_LEER_CRUCE)).toHaveLength(1);
+
+    rerender(tarjetaCon(1));
+
+    await vi.waitFor(() => expect(f.de(RUTA_LEER_CRUCE)).toHaveLength(2));
+    await item(TEXTOS_059.emitidasExcluidas(1), "B001-292");
+    const despues = screen.getByRole("form", { name: M.formularioAgregar });
+    expect((within(despues).getByLabelText(M.campos.documento) as HTMLInputElement).value).toBe("87654321");
   });
 });

@@ -47,6 +47,8 @@ El comentario de cabecera del archivo (`prevalidar.ts:1-9`) resume el orden de l
 | Fila USD sin tipo de cambio o con la conversión descuadrada | Ventas: salto de correlatividad («Falta B001-291») |
 | El mismo comprobante dos veces | `RAZON_SOCIAL_RECORTADA` (012b, sección 6) |
 
+En ventas hay además un aviso que no bloquea: `NOTA_DE_EXCLUIDA` (059a, R-13). Lo emite `prepararVentas` (`packages/domain/src/archivos/preparar.ts`) por cada nota de crédito o débito vigente cuya venta está excluida. Las notas se emparejan con `notasDeVentas` (`packages/domain/src/notas-venta/index.ts`), por tipo, serie y número normalizados. El aviso no entra en el canon de la huella ni en las sumas: lo que se genera es el mismo.
+
 No existe un «generar de todos modos» (decisión D16 de 012): la fila se **corrige** o se **excluye**. Tampoco se arregla nada en silencio: un texto con un `|` no se limpia, se reporta (D13).
 
 Cada error lleva `filaId`, código, campo y una explicación con cifras, por ejemplo **«1.61 no es 18 % ni 10.5 % de 21.48»** (la compra mixta del fixture, CA-1). La pantalla usa el `filaId` para llevarte a esa fila.
@@ -226,7 +228,7 @@ Nada de lo que escribe el usuario entra en la ruta, así que no hay forma de ped
 012b también lleva a ventas lo que compras ya tenía (014):
 
 - **Estado del periodo** (`venta_periodo`, migración 0039): `abierto` → `revisado` → `generado`, con reabrir. Con `generado`, descargar, importar o agregar ventas da `409 periodo_generado`.
-- **Excluir ventas con error** (`venta_exclusion`): una venta que llegó del SIRE descuadrada no se puede editar (se corrige en el sistema de facturación), pero sí **excluir con motivo** para poder generar el periodo. Se restaura cuando quieras; el registro guarda quién excluyó y quién restauró.
+- **Excluir ventas del SIRE** (`venta_exclusion`, 059a): cualquiera del SIRE, tenga error o no. El motivo lo valida `motivoExclusionSchema`, el de compras: de 1 a 200 caracteres, en una línea y con algo visible. Una manual no se excluye (`409 no_excluible`), y excluir una ya excluida da `409 ya_excluida`. Se restaura cuando quieras; el registro guarda quién excluyó y quién restauró. La fila `venta` no cambia: la corrección de montos es la 059b, pendiente.
 
 ### Razón social larga
 

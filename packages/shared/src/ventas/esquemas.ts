@@ -242,10 +242,22 @@ export interface SerieCorrelatividadDto {
   estado: "completa" | "con_faltantes" | "no_evaluable";
   faltantes: FaltanteVentasDto[];
   noEvaluables: number;
+  /** 059a (R-3): ventas excluidas de la serie (cuentan como presentes). Solo si hay; `numeros`, hasta 10 en orden numérico. */
+  excluidas?: { total: number; numeros: string[] };
+}
+
+/** 059a (R-13): notas de crédito o débito vigentes del periodo que modifican a una venta del SIRE no excluida. */
+export interface NotasDeVentaDto {
+  ventaId: string;
+  total: number;
+  /** Hasta 10, en el orden de la grilla; `comprobante` es `SERIE-NUMERO` y `manual`, agregada a mano (se quita, no se excluye). */
+  notas: { comprobante: string; manual: boolean }[];
 }
 
 export interface CorrelatividadVentasDto {
   series: SerieCorrelatividadDto[];
+  /** Solo si hay alguna. */
+  notas?: NotasDeVentaDto[];
 }
 
 /** Respuesta 201 de `POST …/saltos-justificados`: el rango justificado y su comentario. */

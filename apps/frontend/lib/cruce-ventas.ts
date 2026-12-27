@@ -32,6 +32,8 @@ export const MENSAJES_CRUCE = {
   todoEnPropuesta: "Todo lo emitido en SOL está en la propuesta",
   listaFaltantes: "Emitidos en SOL que faltan en la propuesta",
   listaAnulados: "Anulados en SOL",
+  /** 059a (P-4): emitidos vigentes de una venta que el contador excluyó. */
+  listaExcluidas: (n: number) => `Emitidas y excluidas por ti: ${n}`,
   sinAnulados: "No hay comprobantes anulados en SOL.",
   /** Cuando SOL no da un componente, el formulario lo prellena en «0.00» y el contador lo completa. */
   componenteVacio: "0.00",

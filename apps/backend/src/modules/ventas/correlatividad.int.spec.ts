@@ -616,3 +616,194 @@ describe("D5 · permisos y alcance (sire.clasificar)", () => {
     expect((await corr(contador, c.id)).status).toBe(200);
   });
 });
+
+// Spec 059a (R-3, CA-2). `SerieCorrelatividadDto.excluidas?: { total: number; numeros: string[] }`: solo en las series con ventas
+// excluidas; `numeros`, hasta 10, en orden numérico. La excluida sigue contando como presente (012b D12): nunca es un faltante.
+describe("059 · R-3: la excluida cuenta como presente y la serie la declara", () => {
+  async function conExcluidas(filas: FilaV[], excluir: (f: FilaV) => boolean) {
+    const c = await v.cliente(E, { responsable: contador.id, colaboradores: [asistente.id, lectura.id] });
+    const ids = await v.sembrarVentas(E.tenantId, c.id, filas, { usuarioId: E.titular.id });
+    for (const [i, f] of filas.entries()) {
+      if (!excluir(f)) continue;
+      await v.b.sql(
+        `insert into venta_exclusion (tenant_id, cliente_id, periodo, venta_id, motivo, excluida_por)
+         values ($1, $2, '202610', $3, 'Emitida por error', $4)`,
+        [E.tenantId, c.id, ids[i], contador.id],
+      );
+    }
+    return c;
+  }
+
+  it("CA-2: F001-11 excluida: «completa», sin faltantes y con excluidas {1, [11]}; otra serie no lleva la clave", async () => {
+    const filas = [...serieDe("01", "F001", [10, 11, 12]), ...serieDe("03", "B001", [1, 2])];
+    const c = await conExcluidas(filas, (f) => f.serie === "F001" && f.numero === "11");
+    const r = await corr(contador, c.id);
+    expect(r.status, r.text).toBe(200);
+    expect(serie(r, "01", "F001")).toEqual({
+      tipo: "01",
+      serie: "F001",
+      estado: "completa",
+      faltantes: [],
+      noEvaluables: 0,
+      excluidas: { total: 1, numeros: ["11"] },
+    });
+    expect(serie(r, "03", "B001")).not.toHaveProperty("excluidas");
+  });
+
+  it("con faltantes: falta la boleta 291 y la 293, la mayor, está excluida (cuenta para el rango y no falta)", async () => {
+    const c = await conExcluidas(serieDe("03", "B001", [290, 292, 293]), (f) => f.numero === "293");
+    const r = await corr(contador, c.id);
+    expect(r.status, r.text).toBe(200);
+    expect(serie(r, "03", "B001")).toEqual({
+      tipo: "03",
+      serie: "B001",
+      estado: "con_faltantes",
+      faltantes: [{ desde: 291, hasta: 291, estado: "pendiente" }],
+      noEvaluables: 0,
+      excluidas: { total: 1, numeros: ["293"] },
+    });
+  });
+
+  it("2 excluidas van en orden numérico (9 antes que 10)", async () => {
+    const c = await conExcluidas(serieDe("01", "F001", [10, 9, 11]), (f) => f.numero !== "11");
+    const r = await corr(contador, c.id);
+    expect(serie(r, "01", "F001").excluidas).toEqual({ total: 2, numeros: ["9", "10"] });
+  });
+
+  it("los ceros a la izquierda no se muestran (la misma normalización de la correlatividad)", async () => {
+    const c = await conExcluidas([...serieDe("01", "F001", [10]), fila("F001", "00011", { tipo: "01" })], (f) => f.numero === "00011");
+    expect(serie(await corr(contador, c.id), "01", "F001")).toMatchObject({ estado: "completa", excluidas: { total: 1, numeros: ["11"] } });
+  });
+
+  it("12 excluidas: total 12 y solo las 10 primeras en orden numérico", async () => {
+    const numeros = Array.from({ length: 13 }, (_, i) => i + 1);
+    const c = await conExcluidas(serieDe("01", "F001", [...numeros].reverse()), (f) => f.numero !== "1");
+    const r = await corr(contador, c.id);
+    expect(serie(r, "01", "F001")).toMatchObject({ estado: "completa", faltantes: [] });
+    expect(serie(r, "01", "F001").excluidas).toEqual({ total: 12, numeros: ["2", "3", "4", "5", "6", "7", "8", "9", "10", "11"] });
+  });
+
+  it("restaurada, la serie vuelve a no llevar la clave", async () => {
+    const c = await conExcluidas(serieDe("01", "F001", [10, 11]), (f) => f.numero === "11");
+    expect(serie(await corr(contador, c.id), "01", "F001").excluidas).toEqual({ total: 1, numeros: ["11"] });
+    await v.b.sql("update venta_exclusion set restaurada_por = $2, restaurada_en = now() where cliente_id = $1", [c.id, contador.id]);
+    expect(serie(await corr(contador, c.id), "01", "F001")).not.toHaveProperty("excluidas");
+  });
+});
+
+// Spec 059a (R-13, T6b). `CorrelatividadVentasDto.notas?: { ventaId, total, notas: { comprobante, manual }[] }[]`: solo ventas del
+// SIRE no excluidas que alguna nota vigente del periodo modifica; hasta 10 notas por venta, con el total real. Sin ninguna, la
+// clave no va (la prueba «sin bandera de bloqueo» de arriba sigue exigiendo que la respuesta sea solo `series`).
+describe("059 · R-13: la correlatividad dice qué notas modifican cada venta", () => {
+  type Sembrada = FilaV & { mod?: { tipo?: string; serie?: string; numero?: string }; excluida?: boolean; manual?: boolean };
+  const factura = (numero: string | number, extra: Partial<Sembrada> = {}): Sembrada => ({ ...fila("F001", numero, { tipo: "01" }), ...extra });
+  /** Nota que modifica a F001-11 salvo lo que pise `mod`. */
+  const nota = (tipo: string, serie: string, numero: string | number, extra: Partial<Sembrada> = {}): Sembrada => ({
+    ...fila(serie, numero, { tipo, baseGravada: "-100.00", igv: "-18.00", total: "-118.00" }),
+    ...extra,
+    mod: { tipo: "01", serie: "F001", numero: "11", ...extra.mod },
+  });
+
+  async function periodo(filas: Sembrada[]) {
+    const c = await v.cliente(E, { responsable: contador.id, colaboradores: [asistente.id, lectura.id] });
+    const ids: string[] = [];
+    for (const f of filas) {
+      const [id] = await v.sembrarVentas(E.tenantId, c.id, [f], { usuarioId: E.titular.id, origen: f.manual === true ? "manual" : "sire" });
+      ids.push(id!);
+      if (f.mod !== undefined) {
+        await v.b.sql(
+          "update venta set mod_fecha = '2026-10-03', mod_tipo = nullif($2, ''), mod_serie = nullif($3, ''), mod_numero = nullif($4, '') where id = $1",
+          [id, f.mod.tipo, f.mod.serie, f.mod.numero],
+        );
+      }
+      if (f.excluida === true) {
+        await v.b.sql(
+          `insert into venta_exclusion (tenant_id, cliente_id, periodo, venta_id, motivo, excluida_por)
+           values ($1, $2, '202610', $3, 'Emitida por error', $4)`,
+          [E.tenantId, c.id, id, contador.id],
+        );
+      }
+    }
+    const r = await corr(contador, c.id);
+    expect(r.status, r.text).toBe(200);
+    return { c, ids, body: r.body };
+  }
+  const uno = (ventaId: string, ...comprobantes: string[]) => ({
+    ventaId,
+    total: comprobantes.length,
+    notas: comprobantes.map((comprobante) => ({ comprobante, manual: false })),
+  });
+
+  it("CA-14: FC01-1 modifica a F001-11", async () => {
+    const { ids, body } = await periodo([factura(10), factura(11), nota("07", "FC01", 1)]);
+    expect(body.notas).toEqual([uno(ids[1]!, "FC01-1")]);
+  });
+
+  it("crédito, débito y una manual, en el orden de la grilla; la manual va marcada", async () => {
+    const { ids, body } = await periodo([factura(11), nota("08", "FD01", 1), nota("07", "FC01", 2, { manual: true }), nota("07", "FC01", 1)]);
+    expect(body.notas).toEqual([
+      {
+        ventaId: ids[0],
+        total: 3,
+        notas: [
+          { comprobante: "FC01-1", manual: false },
+          { comprobante: "FC01-2", manual: true },
+          { comprobante: "FD01-1", manual: false },
+        ],
+      },
+    ]);
+  });
+
+  it("cada venta lleva solo sus notas", async () => {
+    const { ids, body } = await periodo([factura(10), factura(11), nota("07", "FC01", 1), nota("07", "FC01", 2, { mod: { numero: "10" } })]);
+    expect(body.notas).toHaveLength(2);
+    expect(body.notas).toEqual(expect.arrayContaining([uno(ids[0]!, "FC01-2"), uno(ids[1]!, "FC01-1")]));
+  });
+
+  it("la venta excluida no se lista, la agregada a mano tampoco y la nota excluida no cuenta", async () => {
+    const { ids, body } = await periodo([
+      factura(10),
+      factura(11, { excluida: true }),
+      factura(12, { manual: true }),
+      nota("07", "FC01", 1), // modifica a la excluida
+      nota("07", "FC01", 2, { mod: { numero: "12" } }), // modifica a la manual
+      nota("07", "FC01", 3, { mod: { numero: "10" } }),
+      nota("07", "FC01", 4, { mod: { numero: "10" }, excluida: true }),
+    ]);
+    expect(body.notas).toEqual([uno(ids[0]!, "FC01-3")]);
+  });
+
+  it("f001 / 0011 empareja; sin serie, sin número, de otro periodo o de varios comprobantes, no", async () => {
+    const { ids, body } = await periodo([
+      factura(10),
+      factura(11),
+      nota("07", "FC01", 1, { mod: { serie: "f001", numero: "0011" } }),
+      nota("07", "FC01", 2, { mod: { serie: "" } }),
+      nota("07", "FC01", 3, { mod: { numero: "" } }),
+      nota("07", "FC01", 4, { mod: { numero: "999" } }),
+      nota("07", "FC01", 5, { mod: { numero: "10,11" } }),
+      nota("07", "FC01", 6, { mod: { serie: "-", numero: "-" } }),
+    ]);
+    expect(body.notas).toEqual([uno(ids[1]!, "FC01-1")]);
+  });
+
+  it("la factura de otro periodo del mismo cliente no se mezcla", async () => {
+    const c = await v.cliente(E, { responsable: contador.id });
+    await v.sembrarVentas(E.tenantId, c.id, [factura(11)], { usuarioId: E.titular.id, periodo: "202609" });
+    const [f10, n1, n2] = await v.sembrarVentas(E.tenantId, c.id, [factura(10), nota("07", "FC01", 1), nota("07", "FC01", 2)], {
+      usuarioId: E.titular.id,
+    });
+    await v.b.sql("update venta set mod_tipo = '01', mod_serie = 'F001', mod_numero = '11' where id = $1", [n1]);
+    await v.b.sql("update venta set mod_tipo = '01', mod_serie = 'F001', mod_numero = '10' where id = $1", [n2]);
+    expect((await corr(contador, c.id)).body.notas).toEqual([uno(f10!, "FC01-2")]);
+  });
+
+  it("con 12 notas: total 12 y a lo sumo 10 en la lista", async () => {
+    const { ids, body } = await periodo([factura(11), ...Array.from({ length: 12 }, (_, i) => nota("07", "FC01", i + 1))]);
+    expect(body.notas).toHaveLength(1);
+    expect(body.notas[0]).toMatchObject({ ventaId: ids[0], total: 12 });
+    const listadas = (body.notas[0].notas as any[]).map((n) => n.comprobante as string);
+    expect(new Set(listadas).size).toBe(10);
+    for (const x of listadas) expect(x).toMatch(/^FC01-([1-9]|1[0-2])$/);
+  });
+});

@@ -54,8 +54,9 @@ describe("CA-1 · boleta 291: B001-290 y B001-292 en la propuesta, B001-291 en S
     expect(r.faltantes[0]).toEqual(emitidos[1]);
   });
 
-  it("el resultado solo tiene faltantes y anulados", () => {
-    expect(Object.keys(r).sort()).toEqual(["anulados", "faltantes"]);
+  // Cambiada por 059a (plan, «Dominio»): el resultado gana `excluidas` (R-4; vacía si no hay ventas excluidas).
+  it("el resultado solo tiene faltantes, anulados y excluidas", () => {
+    expect(Object.keys(r).sort()).toEqual(["anulados", "excluidas", "faltantes"]);
   });
 
   it("agregada la 291 a la propuesta, ya no sale (sin volver a cruzar)", () => {
@@ -161,9 +162,10 @@ describe("orden: tipo, serie y número numérico", () => {
 });
 
 describe("vacíos y no mutación", () => {
+  // Cambiada por 059a: `excluidas` es un campo nuevo de `ResultadoCruce`.
   it("sin emitidos: nada que listar, con o sin ventas", () => {
-    expect(cruzarEmitidos([], [])).toEqual({ faltantes: [], anulados: [] });
-    expect(cruzarEmitidos([], [venta("03", "B001", "1")])).toEqual({ faltantes: [], anulados: [] });
+    expect(cruzarEmitidos([], [])).toEqual({ faltantes: [], anulados: [], excluidas: [] });
+    expect(cruzarEmitidos([], [venta("03", "B001", "1")])).toEqual({ faltantes: [], anulados: [], excluidas: [] });
   });
 
   it("sin ventas: todo lo vigente es faltante", () => {
@@ -202,5 +204,57 @@ describe("CA-5 y CA-8 en el dominio: los montos pasan sin tocarse", () => {
     const nombre = "<script>alert(1)</script>";
     const [f] = cruzarEmitidos([emitido("01", "F001", "78", { nombreReceptor: nombre })], []).faltantes;
     expect(f!.nombreReceptor).toBe(nombre);
+  });
+});
+
+// Spec 059a · T1 (R-4, CA-2; 035 D-5). `VentaPresente.excluida?: boolean` y `ResultadoCruce.excluidas`: los emitidos VIGENTES cuya
+// clave es la de una venta excluida, en el orden de `faltantes`. La excluida sigue sin ser faltante; no se comparan montos.
+describe("059 · excluidas: emitidos vigentes que están en la propuesta como venta excluida", () => {
+  const excluidasDe = (r: unknown): Emitido[] => (r as { excluidas: Emitido[] }).excluidas;
+  const excluida = (tipo: string, serie: string, numero: string): Venta => venta(tipo, serie, numero, { excluida: true });
+
+  it("F001-11 excluida y vigente en SOL: va en excluidas, no en faltantes ni en anulados", () => {
+    const emitidos = [emitido("01", "F001", "10"), emitido("01", "F001", "11", { total: "999.00" })];
+    const r = cruzarEmitidos(emitidos, [venta("01", "F001", "10", { excluida: false }), excluida("01", "F001", "11")]);
+    expect(r.faltantes).toEqual([]);
+    expect(r.anulados).toEqual([]);
+    expect(excluidasDe(r)).toEqual([emitidos[1]]);
+    expect(excluidasDe(r)[0]).toBe(emitidos[1]); // el mismo objeto, sin tocar montos
+  });
+
+  it("boleta 291 excluida (b001 y 00291 en SOL): misma clave normalizada", () => {
+    const r = cruzarEmitidos([emitido("03", "b001", "00291")], [excluida("03", "B001", "291")]);
+    expect(r.faltantes).toEqual([]);
+    expect(ids(excluidasDe(r))).toEqual(["03|b001|00291"]);
+  });
+
+  it("una venta presente sin excluir (o agregada a mano) no sale en ninguna lista", () => {
+    const r = cruzarEmitidos(
+      [emitido("03", "B001", "1"), emitido("03", "B001", "2")],
+      [venta("03", "B001", "1"), venta("03", "B001", "2", { excluida: false })],
+    );
+    expect(r.faltantes).toEqual([]);
+    expect(excluidasDe(r)).toEqual([]);
+  });
+
+  it("un anulado en SOL que además está excluido no va en excluidas", () => {
+    const r = cruzarEmitidos([emitido("01", "F001", "9", { estado: "anulado" })], [excluida("01", "F001", "9")]);
+    expect(excluidasDe(r)).toEqual([]);
+    expect(r.faltantes).toEqual([]);
+  });
+
+  it("una excluida que SOL no lista no aparece", () => {
+    const r = cruzarEmitidos([emitido("01", "F001", "10")], [excluida("01", "F001", "11")]);
+    expect(excluidasDe(r)).toEqual([]);
+    expect(ids(r.faltantes)).toEqual(["01|F001|10"]);
+  });
+
+  it("salen en el orden de faltantes: tipo, serie y número numérico", () => {
+    const entrada = [emitido("03", "B001", "100"), emitido("03", "B001", "9"), emitido("01", "F001", "2"), emitido("03", "B001", "10")];
+    const r = cruzarEmitidos(
+      entrada,
+      entrada.map((e) => excluida(e.tipo, e.serie, e.numero)),
+    );
+    expect(ids(excluidasDe(r))).toEqual(["01|F001|2", "03|B001|9", "03|B001|10", "03|B001|100"]);
   });
 });

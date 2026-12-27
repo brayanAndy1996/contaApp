@@ -1,7 +1,8 @@
 // Cruce de los emitidos en SOL con las ventas de la propuesta (spec 035, D-5). Función pura, sin IO ni `Date`.
 // La identidad es `claveNormalizada` (tipo|SERIE|numero sin ceros a la izquierda); toda venta del periodo
-// (sire, manual, excluida) cuenta como presente. El anulado ausente va aparte y no es faltante. Los montos
-// pasan como cadenas, sin tocarse: aquí no se calcula dinero. No muta la entrada.
+// (sire, manual, excluida) cuenta como presente; el vigente cuya venta está excluida se lista en `excluidas`
+// (059a R-4), una vez por venta aunque SOL la traiga dos veces. El anulado ausente va aparte y no es faltante. Los
+// montos pasan como cadenas, sin tocarse: aquí no se calcula dinero. No muta la entrada.
 import { claveNormalizada } from "../clave-comprobante/index";
 import type { Entero } from "../texto/entero";
 
@@ -28,16 +29,19 @@ export interface EmitidoCruce {
   readonly fuente: string;
 }
 
-/** De una venta de la propuesta solo importa su identidad. */
+/** De una venta de la propuesta solo importan su identidad y si está excluida. */
 export interface VentaPresente {
   readonly tipo: string;
   readonly serie: string;
   readonly numero: string;
+  readonly excluida?: boolean;
 }
 
 export interface ResultadoCruce<E extends EmitidoCruce = EmitidoCruce> {
   readonly faltantes: E[];
   readonly anulados: E[];
+  /** Vigentes en SOL que están en la propuesta como venta excluida: uno por venta (`claveNormalizada`). */
+  readonly excluidas: E[];
 }
 
 const SOLO_DIGITOS = /^[0-9]+$/;
@@ -68,21 +72,66 @@ function compararEmitidos(a: EmitidoCruce, b: EmitidoCruce): Entero {
   );
 }
 
+/** Todo lo que se ve de un emitido, para elegir siempre el mismo cuando dos empatan en `compararEmitidos`. */
+function contenido(e: EmitidoCruce): string {
+  return JSON.stringify([
+    e.fuente,
+    e.fechaEmision,
+    e.tipoDocReceptor,
+    e.docReceptor,
+    e.nombreReceptor,
+    e.moneda,
+    e.tipoCambio,
+    e.baseGravada,
+    e.igv,
+    e.exonerada,
+    e.inafecta,
+    e.isc,
+    e.icbper,
+    e.otros,
+    e.total,
+  ]);
+}
+
 /**
- * Los emitidos en SOL que no están en la propuesta: `faltantes` (vigentes) y `anulados`, ambos ordenados por
- * tipo, serie y número numérico. Devuelve arreglos nuevos con los mismos objetos de entrada.
+ * De cada clave queda un emitido: el primero por tipo, serie y número como se escribieron y, si empatan, por su contenido
+ * (`portal` antes que `sistema_propio`). No depende del orden en que llegan.
+ */
+function unoPorClave<E extends EmitidoCruce>(emitidos: readonly E[]): E[] {
+  const vistas = new Set<string>();
+  return [...emitidos]
+    .sort((a, b) => compararEmitidos(a, b) || comparar(contenido(a), contenido(b)))
+    .filter((e) => {
+      const clave = claveNormalizada(e.tipo, e.serie, e.numero);
+      if (vistas.has(clave)) return false;
+      vistas.add(clave);
+      return true;
+    });
+}
+
+/**
+ * Los emitidos en SOL que no están en la propuesta (`faltantes`, vigentes, y `anulados`) y los vigentes que están
+ * como venta excluida (`excluidas`, uno por venta), todos ordenados por tipo, serie y número numérico. Devuelve
+ * arreglos nuevos con los mismos objetos de entrada.
  */
 export function cruzarEmitidos<E extends EmitidoCruce>(emitidos: readonly E[], ventas: readonly VentaPresente[]): ResultadoCruce<E> {
   const presentes = new Set<string>();
-  for (const v of ventas) presentes.add(claveNormalizada(v.tipo, v.serie, v.numero));
+  const fuera = new Set<string>();
+  for (const v of ventas) {
+    const clave = claveNormalizada(v.tipo, v.serie, v.numero);
+    presentes.add(clave);
+    if (v.excluida === true) fuera.add(clave);
+  }
 
   const faltantes: E[] = [];
   const anulados: E[] = [];
+  const excluidas: E[] = [];
   for (const e of emitidos) {
-    if (presentes.has(claveNormalizada(e.tipo, e.serie, e.numero))) continue;
-    (e.estado === "anulado" ? anulados : faltantes).push(e);
+    const clave = claveNormalizada(e.tipo, e.serie, e.numero);
+    if (!presentes.has(clave)) (e.estado === "anulado" ? anulados : faltantes).push(e);
+    else if (e.estado !== "anulado" && fuera.has(clave)) excluidas.push(e);
   }
   faltantes.sort(compararEmitidos);
   anulados.sort(compararEmitidos);
-  return { faltantes, anulados };
+  return { faltantes, anulados, excluidas: unoPorClave(excluidas) };
 }

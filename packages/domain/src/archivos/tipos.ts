@@ -14,9 +14,19 @@ import type {
 import type { ContextoReglas } from "../reglas/index";
 import type { Entero } from "../texto/entero";
 
-export type CodigoAvisoArchivo = "R-ISC" | "R-NEW" | "R-GP" | "SALTO_CORRELATIVIDAD" | "RAZON_SOCIAL_RECORTADA" | "SIN_FILAS";
+export type CodigoAvisoArchivo =
+  | "R-ISC"
+  | "R-NEW"
+  | "R-GP"
+  | "SALTO_CORRELATIVIDAD"
+  | "RAZON_SOCIAL_RECORTADA"
+  | "SIN_FILAS"
+  | "NOTA_DE_EXCLUIDA";
 
-/** Aviso del previo: nunca bloquea y no entra en la huella. `filaId` es `null` en un salto de correlatividad. */
+/**
+ * Aviso del previo: nunca bloquea y no entra en la huella. `filaId` es `null` en un salto de correlatividad y, en
+ * `NOTA_DE_EXCLUIDA`, la fila de la nota.
+ */
 export interface AvisoArchivo {
   readonly codigo: CodigoAvisoArchivo;
   readonly filaId: string | null;

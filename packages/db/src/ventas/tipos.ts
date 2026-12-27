@@ -122,7 +122,7 @@ export interface EstadoPeriodoVenta {
   marcadoEn: Date | null;
 }
 
-// Spec 012b (P-8, D12): exclusión de una venta del SIRE con error.
+// Spec 012b (P-8, D12; 059a R-1): exclusión de una venta del SIRE, con error o sin él.
 export interface DatosExcluirVenta {
   clienteId: string;
   periodo: string;

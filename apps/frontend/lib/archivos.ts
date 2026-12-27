@@ -56,7 +56,8 @@ export const MENSAJES_ARCHIVO = {
   excluirComprobante: (comprobante: string) => `Excluir la venta ${comprobante}`,
   excluirVenta: (comprobante: string) => `Excluir la venta ${comprobante}`,
   tituloExcluidas: "Ventas excluidas",
-  excluidasAyuda: "Estas ventas no irán en el archivo. Restaurarlas las vuelve a validar.",
+  excluidasAyuda:
+    "Estas ventas no irán en el archivo: SUNAT puede ver un salto en la numeración. Restaurarlas las vuelve a validar.",
   excluidaMotivo: (motivo: string) => `Motivo: ${motivo}`,
   restaurar: "Restaurar",
   restaurarVenta: (comprobante: string) => `Restaurar la venta ${comprobante}`,
@@ -143,6 +144,8 @@ export const MENSAJES_ARCHIVO = {
     FALTA_DOC_MODIFICADO: "Falta el documento que modifica la nota",
     DAM_ANIO: "Año de la DAM o DSI no válido",
     FALTA_NOMBRE_CLIENTE: "Falta el nombre del cliente",
+    // Spec 059a (R-13): aviso; no impide generar.
+    NOTA_DE_EXCLUIDA: "Nota de una venta excluida",
   } as Readonly<Record<string, string>>,
   /** Spec 043 (R-3): texto de respaldo del aviso `SIN_FILAS` si el servidor no manda explicación. */
   sinOperaciones: "Sin operaciones: se enviará un archivo vacío",

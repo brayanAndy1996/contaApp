@@ -40,6 +40,12 @@ function textoFaltante(serie: string, f: FaltanteVentasDto): string {
     : M.faltaRango(`${serie}-${f.desde}`, `${serie}-${f.hasta}`);
 }
 
+/** «1 excluida: F001-11» (059a, R-3): cuenta como presente; `null` si la serie no tiene excluidas. */
+const textoExcluidas = (s: SerieCorrelatividadDto): string | null =>
+  s.excluidas
+    ? M.excluidasDeSerie(s.excluidas.total, s.excluidas.numeros.map((n) => `${s.serie}-${n}`))
+    : null;
+
 function Faltante({
   s,
   f,
@@ -141,42 +147,50 @@ export function CorrelatividadVentas({
     <Card aria-label="Correlatividad">
       <CardTitle>Correlatividad</CardTitle>
       {correlatividad && <p className="m-0 text-sm text-tinta-media">{M.porRevisar(porRevisar)}</p>}
-      {series.map((s) => (
-        <fieldset
-          key={`${s.tipo}|${s.serie}`}
-          className="m-0 flex min-w-0 flex-col gap-3 rounded-control border border-linea p-4"
-        >
-          <legend className="px-1 text-sm font-semibold text-tinta">
-            {M.nombreSerie(s.tipo, s.serie)}
-          </legend>
-          {s.estado === "completa" && (
-            <p className="m-0 text-sm text-tinta-media">{M.numeracionCompleta}</p>
-          )}
-          {s.estado === "no_evaluable" && (
-            <p className="m-0 text-sm text-tinta-media">{M.noEvaluable}</p>
-          )}
-          {s.estado === "con_faltantes" && (
-            <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
-              {s.faltantes.map((f) => (
-                <Faltante
-                  key={`${f.desde}-${f.hasta}`}
-                  s={s}
-                  f={f}
-                  puedeClasificar={puedeClasificar}
-                  alJustificar={alJustificar}
-                  alAgregar={alAgregar}
-                  alRevertir={alRevertir}
-                />
-              ))}
-            </ul>
-          )}
-          {s.noEvaluables > 0 && (
-            <p className="m-0 text-xs text-tinta-suave">
-              Comprobantes con número no evaluable: {s.noEvaluables}
-            </p>
-          )}
-        </fieldset>
-      ))}
+      {series.map((s) => {
+        const excluidas = textoExcluidas(s);
+        return (
+          <fieldset
+            key={`${s.tipo}|${s.serie}`}
+            className="m-0 flex min-w-0 flex-col gap-3 rounded-control border border-linea p-4"
+          >
+            <legend className="px-1 text-sm font-semibold text-tinta">
+              {M.nombreSerie(s.tipo, s.serie)}
+            </legend>
+            {s.estado === "completa" && (
+              <p className="m-0 break-words text-sm text-tinta-media">
+                {excluidas === null ? M.numeracionCompleta : `${M.numeracionCompleta} · ${excluidas}`}
+              </p>
+            )}
+            {s.estado === "no_evaluable" && (
+              <p className="m-0 text-sm text-tinta-media">{M.noEvaluable}</p>
+            )}
+            {s.estado === "con_faltantes" && (
+              <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
+                {s.faltantes.map((f) => (
+                  <Faltante
+                    key={`${f.desde}-${f.hasta}`}
+                    s={s}
+                    f={f}
+                    puedeClasificar={puedeClasificar}
+                    alJustificar={alJustificar}
+                    alAgregar={alAgregar}
+                    alRevertir={alRevertir}
+                  />
+                ))}
+              </ul>
+            )}
+            {s.estado !== "completa" && excluidas !== null && (
+              <p className="m-0 break-words text-sm text-tinta-media">{excluidas}</p>
+            )}
+            {s.noEvaluables > 0 && (
+              <p className="m-0 text-xs text-tinta-suave">
+                Comprobantes con número no evaluable: {s.noEvaluables}
+              </p>
+            )}
+          </fieldset>
+        );
+      })}
     </Card>
   );
 }

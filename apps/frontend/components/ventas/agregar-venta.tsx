@@ -141,6 +141,7 @@ export function AgregarVenta({
   prellenado,
   alAgregar,
   alCancelar,
+  alFallar,
 }: {
   clienteId: string;
   periodo: string;
@@ -151,6 +152,8 @@ export function AgregarVenta({
   /** Se llama tras el 201, para que la pantalla recargue grilla, resumen y correlatividad. */
   alAgregar: () => void;
   alCancelar: () => void;
+  /** El servidor rechazó el alta: la pantalla vuelve a pedir lo que muestra; el formulario sigue abierto. */
+  alFallar?: (status: number) => void;
 }) {
   const [valores, setValores] = useState<Valores>(() =>
     inicial(salto, prellenado),
@@ -204,6 +207,7 @@ export function AgregarVenta({
         return;
       }
       setError(mensajeDeErrorVentas(r.status, r.datos, M.datosInvalidos));
+      alFallar?.(r.status);
     } catch {
       setError(MENSAJES.errorGeneral);
     }

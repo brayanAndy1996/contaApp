@@ -23,7 +23,8 @@ import { AgregarVenta } from "./agregar-venta";
 
 // Tarjeta «Cruce con SOL» del periodo de ventas (spec 035, D-7, D-8; RF-050). Lee el último cruce, ofrece «Cruzar con SOL»
 // (encola `sol.ventas.cruzar` y sigue el trabajo con el lector de 008) y lista lo emitido en SOL que falta en la propuesta con
-// «Agregar», que abre el formulario de 013 prellenado (origen `manual`). Los anulados van aparte, solo informativos. El cruce
+// «Agregar», que abre el formulario de 013 prellenado (origen `manual`). Lo que el contador excluyó (059a, P-4) y los
+// anulados van aparte, solo informativos. La pantalla sube `recarga` cuando cambian las ventas y la tarjeta relee. El cruce
 // corre en cualquier estado del periodo; el servidor decide si se puede agregar (409 `periodo_generado`, 403 `periodo_revisado`).
 // Los montos son cadenas del servidor: aquí solo se muestran.
 
@@ -52,6 +53,8 @@ export function CruceSol({
   puedeCruzar,
   puedeAgregar,
   alAgregar,
+  alRechazarAlta,
+  recarga,
 }: {
   clienteId: string;
   periodo: string;
@@ -61,6 +64,10 @@ export function CruceSol({
   puedeAgregar: boolean;
   /** Se llama tras agregar una venta (201), para que la pantalla recargue grilla, resumen y correlatividad. */
   alAgregar: () => void;
+  /** El servidor rechazó el alta: la pantalla decide qué vuelve a pedir (la tarjeta sola no relee). */
+  alRechazarAlta?: (status: number) => void;
+  /** Cambia cuando las ventas del periodo cambiaron: se relee el cruce sin cerrar «Agregar». */
+  recarga: number;
 }) {
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
   const [trabajoId, setTrabajoId] = useState<string | null>(null);
@@ -99,6 +106,13 @@ export function CruceSol({
       lectura.current += 1;
     };
   }, [cargar]);
+
+  const recargaVista = useRef(recarga);
+  useEffect(() => {
+    if (recargaVista.current === recarga) return;
+    recargaVista.current = recarga;
+    void cargar();
+  }, [recarga, cargar]);
 
   const recargar = useRef(cargar);
   useEffect(() => {
@@ -156,6 +170,7 @@ export function CruceSol({
 
   const idFaltantes = useId();
   const idAnulados = useId();
+  const idExcluidas = useId();
   const cruzando = trabajoId !== null;
   const cruce = estado.fase === "listo" ? estado.cruce : null;
 
@@ -229,6 +244,22 @@ export function CruceSol({
             </div>
           )}
 
+          {cruce.excluidas.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <h3 id={idExcluidas} className="m-0 text-sm font-bold text-tinta">
+                {C.listaExcluidas(cruce.excluidas.length)}
+              </h3>
+              <ul
+                aria-labelledby={idExcluidas}
+                className="m-0 flex list-none flex-col p-0 text-tinta-suave"
+              >
+                {cruce.excluidas.map((e) => (
+                  <FilaEmitido key={e.clave} e={e} />
+                ))}
+              </ul>
+            </div>
+          )}
+
           {cruce.anulados.length === 0 ? (
             <p className="m-0 text-sm text-tinta-suave">{C.sinAnulados}</p>
           ) : (
@@ -257,6 +288,7 @@ export function CruceSol({
           salto={null}
           prellenado={prellenadoDe(agregando)}
           alAgregar={alGuardar}
+          alFallar={alRechazarAlta}
           alCancelar={() => setAgregando(null)}
         />
       )}

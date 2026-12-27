@@ -1,13 +1,14 @@
 import { z } from "zod";
-import { estadoPeriodoRespuestaSchema, MOTIVO_EXCLUSION_MAX, montoDecimalSchema, textoDeUnaLinea } from "../compras/esquemas.js";
+import { conAlgoVisible, estadoPeriodoRespuestaSchema, montoDecimalSchema, motivoExclusionSchema } from "../compras/esquemas.js";
 
-// Spec 012b (D12, P-8). Excluir y restaurar ventas del SIRE con error de fila; `exclusion` en `VentaDto`; resumen con estado.
+// Spec 012b (D12) y 059a (R-1, R-2). Excluir y restaurar cualquier venta del SIRE; `exclusion` en `VentaDto`; resumen con estado.
 
-/** `POST …/ventas/:id/excluir`. Estricto; el motivo se recorta y queda de 1 a 200 caracteres en una sola línea. */
-export const excluirVentaSchema = z.strictObject({
-  motivo: z.string().trim().min(1).max(MOTIVO_EXCLUSION_MAX).refine(textoDeUnaLinea),
-});
+/** `POST …/ventas/:id/excluir`. Estricto; el motivo sigue la misma regla que el de compras (`motivoExclusionSchema`). */
+export const excluirVentaSchema = z.strictObject({ motivo: motivoExclusionSchema });
 export type ExcluirVentaInput = z.infer<typeof excluirVentaSchema>;
+
+/** Cómo se lee un motivo guardado: uno anterior a la 059a puede no tener nada visible. El registro no se reescribe. */
+export const motivoLegible = (motivo: string): string => (conAlgoVisible(motivo) ? motivo : "Sin motivo registrado");
 
 /** `POST …/ventas/:id/restaurar`: cuerpo vacío y estricto. */
 export const restaurarVentaSchema = z.strictObject({});

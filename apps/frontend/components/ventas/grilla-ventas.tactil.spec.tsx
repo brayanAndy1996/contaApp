@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VentaDto } from "@contapp/shared";
+import { MENSAJES_VENTAS as M } from "../../lib/ventas";
 import { GrillaVentas } from "./grilla-ventas";
 
 // Spec 038 T18 (5): «Quitar», «Excluir» y «Restaurar» miden 28 px en una fila de 36 px (P-2). Bajo 1024 px un
@@ -62,5 +63,26 @@ describe("GrillaVentas · área táctil de los botones de fila", () => {
     const b = screen.getByRole("button", { name: "Quitar" });
     expect(b.className).toContain("max-lg:before:min-h-11");
     expect(b.className).toContain("max-lg:before:-translate-y-px");
+  });
+});
+
+// Spec 059a (defecto visto en T4): un motivo de 200 caracteres ensanchaba «Comprobante» y sacaba de la vista las demás columnas.
+// jsdom no mide: se fija el recorte (una línea con «…», o `line-clamp` como en compras), un ancho acotado dentro de la celda
+// (en una tabla automática, sin él no se recorta nada) y el texto completo en `title`.
+describe("GrillaVentas · un motivo de exclusión largo se recorta (059a)", () => {
+  it("el motivo de 200 caracteres queda recortado, con ancho acotado y completo en `title`", () => {
+    const motivo = "Factura_emitida_por_error_".repeat(8).slice(0, 200);
+    expect(motivo).toHaveLength(200);
+    render(<GrillaVentas filas={[venta("v1", { exclusion: { motivo } })]} alRestaurar={vi.fn()} />);
+
+    const texto = screen.getByText(M.motivoDeExclusion(motivo));
+    expect(texto.className).toMatch(/(^|\s)(truncate|line-clamp-[12])(\s|$)/);
+
+    const hastaLaCelda: Element[] = [];
+    for (let e: Element | null = texto; e !== null && e.tagName !== "TD"; e = e.parentElement) hastaLaCelda.push(e);
+    // `max-w-64`, `max-w-[16rem]`, `w-48`…; no valen `max-w-full`, `max-w-none` ni los que solo rigen en un tamaño (`lg:max-w-…`).
+    expect(hastaLaCelda.some((e) => /(^|\s)(max-)?w-(\d|\[)/.test(e.getAttribute("class") ?? ""))).toBe(true);
+
+    expect(texto.closest("[title]")?.getAttribute("title")).toContain(motivo);
   });
 });

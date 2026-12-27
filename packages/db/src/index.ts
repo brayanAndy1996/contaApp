@@ -286,7 +286,7 @@ export type {
 } from "./ventas/tipos";
 export { propuesta, propuestaDiferencia } from "./schema/propuestas";
 export { venta, ventaExclusion, ventaPeriodo, ventaSaltoJustificado } from "./schema/ventas";
-// Spec 012b: estado del periodo de ventas, exclusión de ventas del SIRE con error y las listas del previo y del worker.
+// Spec 012b: estado del periodo de ventas, exclusión de ventas del SIRE (desde 059a, con o sin error) y las listas del previo y del worker.
 export { fijarEstadoPeriodoVentas, leerEstadoPeriodoVentas } from "./ventas/periodo";
 export { exclusionVigente, excluirVenta, restaurarVenta } from "./ventas/exclusion";
 export { leerExcluidasVentas, leerFilasReemplazoVentas } from "./ventas/filas-reemplazo";

@@ -1,0 +1,104 @@
+# Resultados 059a · Excluir y exportar ventas
+
+La evidencia la anota el orquestador con lo que devuelve cada agente.
+
+## T1 · Pruebas de `shared`, dominio y backend (3163d2d2)
+- Rojo/verde al escribirlas: `shared` 22/62, dominio 8/25, backend unitarias 9/6, int de ventas 36/154, `hu40` 5/828, worker 0/43 (el archivo de 3 líneas de CA-1 ya pasaba). Los rojos, solo por lo nuevo.
+- Pruebas viejas que pasan a la regla nueva (012b D12, «solo con error»): `exclusion.int`, `exclusion-oficial.int`, `exclusion-por-id`, `exclusion.service`. Por el campo `excluidas`: `cruce.spec` del dominio y `cruce-sol.int`.
+- Las cifras de CA-1 posteriores a la exclusión se comprobaron excluyendo por SQL en una copia temporal.
+
+## T2 · Pruebas del frontend (15e557d4)
+- 41 nuevas y 2 viejas en rojo, 319 verdes en ventas, archivos y exportar compras. Viejas cambiadas: el texto del 409 `no_excluible` en `page.archivo-t15` y `page.avisos-t1`.
+- CA-6 de `cruce-sol.spec` exige que la tarjeta sola no relea: tras un «Agregar» rechazado, relee la página.
+
+## T3 · `shared`, dominio y backend (2074c4fd)
+- T1 en verde: `shared` 84/84, dominio 28/28, backend unitarias 15/15. Int de ventas, archivos, prorrata, exportar de compras y `hu40`: 2064/2064. Unitarias completas: `shared` 5402, dominio 4916, backend 1858. Lint y tipos limpios.
+- Excel con 5.000 filas: 206 a 228 ms en tres corridas (límite, 2 s).
+- Sin migración y sin cambios en `packages/db`, el worker ni las sumas.
+
+## T5 · Ronda adversarial (16 pruebas, 2 en rojo)
+- H-059-1 (baja): una excluida que SOL liste dos veces se contaba dos veces. H-059-2 (baja): un motivo hecho de U+FFFE o U+FFFF pasaba y salía vacío en el Excel. Ninguno mueve un monto. Se corrigen en T6; sin segunda ronda (ninguno medio ni alto).
+- Aguantaron: las mismas cifras en resumen, previo, prorrata, IGV estimado, Excel y TXT, con notas, USD, 0.00, manuales y todas excluidas; la huella; la numeración; SOL; otra descarga; motivos; fórmulas; ids ajenos.
+- Observación: excluir una factura y dejar su nota de crédito no avisa. La nota sigue restando de una venta que ya no se declara. Pregunta al usuario.
+
+## T6 · Correcciones (b3a58d65)
+- H-059-1: una excluida cuenta una vez por clave, sin depender del orden. `faltantes` y `anulados`, igual que en la 035.
+- H-059-2: U+FFFE, U+FFFF y los sustitutos sueltos cuentan como invisibles, en la regla y en su espejo SQL.
+- Verde: las 3 adversariales; int de ventas y compras, 1809; `shared` 5402; dominio 4916; `fragmentos.spec`. Los sustitutos sueltos se probaron solo a mano.
+
+## T4 · Pantalla y Excel (cc967255)
+- T2 en verde sin cambios; suite del frontend, 2625/2625; lint y tipos. En navegador con servidor real a 390, 1366 y 1440 px: sin desplazamiento horizontal, filas de 36 px, foco y teclado.
+- Corregido de paso: el texto de error de un motivo con medio emoji (lo había cambiado T6) y el foco tras quitar, excluir y restaurar.
+- Visto: un motivo de 200 caracteres ensanchaba «Comprobante». Va en T6d.
+
+## T6b y T6c · Aviso de notas: pruebas y servidor (14e93a98, 0cd3a30f)
+- 49 pruebas nuevas. Verde: int de ventas, archivos y `hu40`, 1759; worker 44; backend unitarias 1858; `shared` 5403; dominio.
+- `ronda2b.adv` R2b-1 fija la lista de exportaciones del dominio: se añadió `notasDeVentas`, prevista en el plan.
+- Coste con 5.000 ventas y 500 notas: 1.5 ms en el previo y 2.1 ms en la numeración.
+
+## T7 · E2E y criterios
+
+E2E nuevo `tests/e2e/flujos/ventas-excluir.e2e.ts` (4 pruebas, con backend y worker reales). Ningún E2E viejo necesitó cambios de texto.
+
+| Criterio | Estado | Evidencia |
+|---|---|---|
+| CA-1 | Cumplido | E2E «CA-1: excluir F001-11 sin error…» (1700.00/306.00/2306.00 → 1500.00/270.00/2070.00, impacto −36.00, TXT de 3 líneas, prorrata 85,00 % → 83,33 %, restaurar lo revierte); `excluir-ca1.int`; worker «059 CA-1» |
+| CA-2 | Cumplido | E2E CA-1 (serie «1 excluida: F001-11», SOL «Emitidas y excluidas por ti: 1») y «boleta 291 excluida»; `cruce-sol.int` «059 CA-2»; ADV-059-3 y 059-8 |
+| CA-3 | Cumplido | `exclusion.int` «excluir %s: 400 y no se escribe nada» (vacío, invisible, 201) y «CA-3: una agregada a mano… 409»; ADV-059-5 |
+| CA-4 | Cumplido | E2E «CA-4» (filtro puesto, 20 columnas, `=1+1` como texto sin fórmulas, USD 118.00 «Sin comprobar»); `exportar.int` «059 CA-4»; el `.xlsx` descargado, leído además con openpyxl |
+| CA-5 | Cumplido | `exclusion.int` «CA-5: …» (403, 404, `generado` y `enviado` 409, dos a la vez); ADV-059-7; E2E CA-1 (con el periodo generado, botones deshabilitados y 409) |
+| CA-14 | Cumplido | E2E «CA-14» (aviso en el diálogo y en el previo, 1300.00/234.00/1834.00, excluir y restaurar la nota); `previo.int` «059 CA-14»; `correlatividad.int`; worker «059 CA-14» |
+| Boleta 291 | Cumplido | E2E «boleta 291 excluida»; `exclusion.int` «boleta 291 sin error»; `cruce-sol.int` «CA-1» |
+
+Suites (una vez):
+- Lint, tipos y build: limpios.
+- Unitarias: `shared` 5403, dominio 4945 (3 todo) y rendimiento 3, backend 1858, worker 1005, frontend 2635, `sunat` 1521, `sunat-sol` 570, `queue` 1105, `crypto` 291, `storage` 427, `sire-archivo` 467, `correo` 118, límites 347. `sunat-sol` se repitió fuera de turbo, que no le pasa `PLAYWRIGHT_BROWSERS_PATH`.
+- Integración: worker 1058, cierre 3, `queue` 123; aislamiento 5393 con 3 fallos en la base compartida (abajo).
+- E2E: 144 pasan y 2 fallan (`correo.e2e.ts:226` y `cuenta-segura.e2e.ts:138`, conocidos); volumen 3.
+- Cobertura: backend 14483 pruebas, 98.97 % de sentencias y 97.18 % de ramas; en los archivos tocados, mínimo 97.29 % de sentencias y 94.44 % de ramas. Dominio `archivos/preparar.ts` y `tipos.ts`, 100 %. `db` 93.9 % y `compras/fragmentos.ts`, 100 %. `notas-venta` y `cruce-ventas` no están en los módulos medidos.
+- Fallos: `credencial-r1a.adv.spec.ts:150` (conocido). `compras-existentes-022.spec.ts:322` y `planes.spec.ts:1022` fallaron en la base usada por las demás suites y pasan en una base recién migrada.
+
+Navegador (390 y 1366 px; capturas fuera del repositorio): sin desplazamiento horizontal de la página y filas de 36 px.
+
+Defecto abierto (baja, no mueve montos): en «Ventas excluidas» del previo, un motivo de 200 caracteres sin espacios no corta de línea; se sale de la tarjeta y el panel gana desplazamiento horizontal (`apps/frontend/components/archivos/previo-archivo.tsx`, `<span>{M.excluidaMotivo(x.motivo)}</span>`).
+
+Sin verificar: CA-13 y CA-6 a CA-12 (059b).
+
+
+## T9 · Revisión final (sobre f2e078bd, con `main` y el PR 38 ya mezclados)
+**Aprobada.** CA-1 a CA-5, CA-14 y la boleta 291, contrastados con el código. Sin archivos nuevos en `packages/db/migrations`.
+- **Mismo conjunto:** resumen, previo, archivo, prorrata, IGV estimado y Excel filtran por la exclusión vigente; ninguna suma nueva. El Excel escribe lo guardado con `Money`, de una sola lectura dentro de `withTenant()`, con `clientes.ver` y caso en `hu40`.
+- **R-13:** una sola función empareja para el previo, el worker y el diálogo; no toca sumas, `generable` ni la huella; el diálogo usa la numeración ya cargada.
+- **H-059-1 y H-059-2:** corregidos en la función del dominio y en la regla del motivo (y su espejo SQL). De acuerdo en no hacer otra ronda ADV: R-13 llegó después de T5, pero solo avisa y sus bordes tienen prueba.
+- **Repetido tras la mezcla:** int de ventas y archivos, 926; aislamiento del backend y Excel de compras, 890; worker de generar, 81; frontend de ventas, archivos y `lib`, 405. Todas pasan. Regenerar guía y curso no da diferencias.
+
+Defectos (ninguno mueve un monto ni impide fusionar):
+| # | Dónde | Severidad | Qué | Corrige |
+|---|---|---|---|---|
+| R-1 | `docs/guia/12-un-mes-de-punta-a-punta.md:173` | media (texto anterior a la 059) | Dice que se restaura la excluida «cuando llegue corregida». Otra descarga no cambia la fila (013 D16): al restaurarla vuelven los montos viejos | devops |
+| R-2 | `docs/guia/07-ventas.md:139` | baja | «En la moneda del comprobante» afirma que una USD va en dólares; la línea siguiente dice que no se sabe | devops |
+| R-3 | `docs/guia/07-ventas.md:241` | baja | No recoge las frases nuevas para notas a mano («la quitas», «las quitas», «van excluidas o las quitas») | devops |
+| R-4 | `apps/backend/src/modules/ventas/errores.ts:56`, `packages/db/src/ventas/exclusion.ts:1` y `:4`, `packages/db/src/index.ts:289` | baja | Comentarios con la regla vieja («con error») | backend |
+
+Para el cierre: desplegar el worker y luego backend y frontend juntos. Una pestaña vieja ve «Ocurrió un error. Inténtalo de nuevo.» si el previo trae `NOTA_DE_EXCLUIDA`: reintentar no basta, hay que recargar la página.
+
+Sin verificar: PostgreSQL 17 y el CI; los E2E después de la mezcla; SOL y SIRE reales; táctil y lector de pantalla reales.
+
+## T10 · Cierre de la 059a (devops, sobre `ee29b091`)
+- **Textos (R-1 a R-4), commit `ee29b091`:**
+  - R-1 (guía 12, respuesta 4): ya no dice que la excluida se restaura «cuando llegue corregida». Dice que otra descarga no cambia la fila (013 D16), que hoy ContApp no corrige montos y que al restaurar se declaran los de la primera descarga. No menciona la 059b.
+  - R-2 (guía 07:139): corregida. La misma frase «en la moneda del comprobante» aparecía en el filtro por monto (07:121) y en la tabla de la grilla (07:343): también corregidas.
+  - R-3 (guía 07:241): frases de notas a mano, según `apps/frontend/lib/ventas.ts`: una a mano «la quitas»; varias, todas a mano, «las quitas»; de los dos tipos, «van excluidas o las quitas».
+  - R-4: comentarios en `apps/backend/src/modules/ventas/errores.ts:56`, `packages/db/src/ventas/exclusion.ts:1` y `:4`, `packages/db/src/index.ts:289`. Con la misma regla vieja, también `apps/backend/src/modules/ventas/ventas.controller.ts:247` y `packages/db/src/ventas/tipos.ts:125`. Solo comentarios.
+  - Curso (`git grep`): no repite R-1 ni R-2. `docs/guia/web/contenido.js` regenerado (cambia); `docs/curso/web/contenido.js` regenerado sin cambios.
+- **Mezcla con main:** `origin/main` (37d49174, PR 38) ya es ancestro de la rama. No había nada que mezclar.
+- **Verificación** (Node 24.24; PostgreSQL 16 y Redis ya activos, no hubo que arrancarlos):
+  - `pnpm lint` 14/14 tareas en verde; `pnpm typecheck` 24/24; `pnpm build` 13/13. Sin fallos.
+  - Unitarias `shared`: 98 ficheros, 5403 pruebas en verde.
+  - Unitarias dominio: 214 ficheros, 4936 en verde y 3 `todo`. T7 registró 4945; desde `a04c2494` (main) las pruebas de tiempo están en `*.rendimiento.spec.ts`. `test:rendimiento`: 6 ficheros, 18 en verde.
+  - Integración de H-059-1 y H-059-2 (`cruce-excluidas-059.adv.int.spec.ts`, `excluir-exportar-059.adv.int.spec.ts`): 13 en verde.
+  - E2E con `E2E_CORREO=consola` y `--trace off`, en `ventas-excluir`, `ventas`, `cruce-sol`, `archivo`, `prorrata`, `grilla-058` y `grilla-compras`: 43 pasan, 0 fallan, 53 s. Por ficheros: 4, 5, 1, 5, 2, 12 y 14. No quedó ningún `trace.zip`.
+- **Hallazgos:** H-059-1 y H-059-2 comprobados en código y en prueba. H-059-1: `unoPorClave` en `packages/domain/src/cruce-ventas/cruce.ts`. H-059-2: `conAlgoVisible` en `packages/shared/src/compras/esquemas.ts` y `CARACTER_VISIBLE` en `packages/db/src/compras/fragmentos.ts`, con U+FFFE y U+FFFF. Los números de línea de `HALLAZGOS.md` son los de T5. `HALLAZGOS.md` no cambia: ya dice «corregido».
+- **Defecto abierto de T7** (motivo largo en «Ventas excluidas» del previo): cerrado antes de T9 por `f2e078bd`, con `wrap-anywhere` en `apps/frontend/components/archivos/previo-archivo.tsx`. La sección T7 sigue diciendo «abierto» porque es el registro de entonces.
+- **Cierre:** `cierre.md` nuevo (≈600 palabras). `ESTADO.md`: fila 059 nueva y nota [059] quitada. `tasks.md`: T10 `[x]`.
+- **No hecho aquí:** el CI (lo abre el orquestador con el PR); capturas de la guía; PostgreSQL 17; SOL y SIRE reales; táctil y lector de pantalla reales; la suite completa de E2E y de integración tras la mezcla (solo los siete flujos y las dos pruebas de H-059); CA-6 a CA-13 (059b).

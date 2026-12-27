@@ -1,22 +1,23 @@
 "use client";
 
-import { excluirVentaSchema } from "@contapp/shared";
+import { excluirVentaSchema, type NotasDeVentaDto } from "@contapp/shared";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MENSAJES } from "../../lib/acceso";
 import { useRestaurarFoco } from "../../lib/restaurar-foco";
 import { MENSAJES_VENTAS as M, excluirVenta } from "../../lib/ventas";
 import { Alert, Button, Input, Label, panelDialogo } from "../ui";
 
-// Excluir una venta del SIRE cuyo error bloquea la generación (spec 012b, T15; D12, P-8; CA-15). `alertdialog`
-// con motivo obligatorio de 1 a 200 caracteres en una línea, el aviso de que la venta no irá en el archivo y
-// «Confirmar»/«Cancelar». Espera la respuesta del servidor (sin actualización optimista); el motivo es texto del
-// usuario y nunca se interpreta como HTML. La regla «solo lo que bloquea» la valida el backend (409 `no_excluible`).
+// Excluir una venta del SIRE, con error o sin él (spec 012b, T15; 059a, R-1, R-2). `alertdialog` con motivo obligatorio
+// de 1 a 200 caracteres en una línea, los avisos (salto en la numeración; una anulada va en 0.00) y «Confirmar»/«Cancelar».
+// Espera la respuesta del servidor (sin actualización optimista); el motivo es texto del usuario y nunca se interpreta
+// como HTML. Que solo se excluya lo del SIRE lo valida el backend (409 `no_excluible`).
 
 export function ExcluirVenta({
   clienteId,
   periodo,
   ventaId,
   clave,
+  notas,
   alTerminar,
   alCancelar,
   alFallar,
@@ -24,8 +25,10 @@ export function ExcluirVenta({
   clienteId: string;
   periodo: string;
   ventaId: string;
-  /** `serie-número` si la pantalla lo conoce (la grilla); el error del previo solo trae el id. */
+  /** `serie-número`, de la grilla o del error del previo. */
   clave: string | null;
+  /** 059a (R-13): notas de la venta según la correlatividad ya cargada; avisan y no bloquean. */
+  notas?: NotasDeVentaDto;
   /** Excluida bien: la pantalla recarga previo, grilla y resumen y cierra el diálogo. */
   alTerminar: () => void;
   alCancelar: () => void;
@@ -37,6 +40,7 @@ export function ExcluirVenta({
   const [ocupado, setOcupado] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
   const titulo = clave === null ? M.excluirVenta : M.excluirComprobante(clave);
+  const avisoNotas = clave !== null && notas ? M.notasDeExcluida(clave, notas) : null;
 
   useRestaurarFoco();
   useEffect(() => {
@@ -73,7 +77,7 @@ export function ExcluirVenta({
       role="alertdialog"
       aria-modal="true"
       aria-label={titulo}
-      aria-describedby="excluir-venta-aviso"
+      aria-describedby={`excluir-venta-aviso excluir-venta-anulada${avisoNotas ? " excluir-venta-notas" : ""}`}
       onSubmit={(e) => void enviar(e)}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !ocupado) alCancelar();
@@ -88,6 +92,17 @@ export function ExcluirVenta({
       >
         {M.avisoExcluir}
       </p>
+      <p id="excluir-venta-anulada" className="m-0 text-sm text-tinta-media">
+        {M.avisoExcluirAnulada}
+      </p>
+      {avisoNotas && (
+        <p
+          id="excluir-venta-notas"
+          className="m-0 break-words rounded-control border border-aviso-borde bg-aviso-fondo px-3.5 py-3 text-sm text-aviso"
+        >
+          {avisoNotas}
+        </p>
+      )}
       <Label>
         {M.motivoExclusion}
         <Input

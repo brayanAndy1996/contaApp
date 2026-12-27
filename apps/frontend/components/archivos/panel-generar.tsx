@@ -78,7 +78,6 @@ export function PanelGenerar({
   alGenerado,
   alExcluir,
   alRestaurar,
-  alPrevio,
   puedeEnviar = false,
   alEnvioCambiado,
   bloqueo = null,
@@ -97,12 +96,13 @@ export function PanelGenerar({
   alUbicarFila?: (filaId: string) => void;
   /** El trabajo terminó bien: la página recarga el resumen y el estado. */
   alGenerado?: () => void;
-  /** Ventas (T15, D12): «Excluir» en un error `excluible`; sin esta función no hay botón (sin `sire.clasificar`). */
-  alExcluir?: (filaId: string) => void;
+  /**
+   * Ventas (T15, D12): «Excluir» en un error `excluible`; sin esta función no hay botón (sin `sire.clasificar`).
+   * `comprobante` sale del error del previo: la venta puede no estar en la página cargada de la grilla.
+   */
+  alExcluir?: (filaId: string, comprobante: string | null) => void;
   /** Ventas (T15, D12): «Restaurar» en una venta excluida; sin esta función no hay botón. */
   alRestaurar?: (excluida: ExcluidaPrevioDto) => void;
-  /** Cada vez que llega un previo: la página de ventas sabe así qué filas son excluibles. */
-  alPrevio?: (previo: PrevioArchivoDto) => void;
   /** Spec 032: `sire.enviar` (y cliente no archivado). Sin él se ve el estado del envío, pero ninguna acción. */
   puedeEnviar?: boolean;
   /** Spec 032: un envío nació o cambió de estado; la página recarga el resumen y el estado del periodo (puede quedar `enviado`). */
@@ -129,6 +129,14 @@ export function PanelGenerar({
   const botonAbrir = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const tituloRef = useRef<HTMLHeadingElement>(null);
+  const focoEnPanel = useRef(false);
+
+  // Excluir o restaurar desde el panel quita del previo el botón que tenía el foco: pasa al título y no se pierde.
+  useEffect(() => {
+    if (focoEnPanel.current && document.activeElement === document.body) {
+      tituloRef.current?.focus({ preventScroll: true });
+    }
+  }, [previo]);
 
   // Con `destino` y bajo 1400 px el panel se pinta debajo de la grilla, fuera de la vista: al abrirlo se
   // desplaza hasta él y el foco pasa a su título (038 T-final-d). Desde 1400 px va en su columna fija.
@@ -182,14 +190,6 @@ export function PanelGenerar({
   useEffect(() => {
     alTerminar.current = { cargar, alGenerado };
   });
-
-  const alRecibirPrevio = useRef(alPrevio);
-  useEffect(() => {
-    alRecibirPrevio.current = alPrevio;
-  });
-  useEffect(() => {
-    if (previo !== null) alRecibirPrevio.current?.(previo);
-  }, [previo]);
 
   /** En pantallas angostas el panel taparía la fila: se cierra y la persona lo reabre con «Generar archivo». */
   const ubicar = (filaId: string) => {
@@ -302,6 +302,13 @@ export function PanelGenerar({
           ref={panelRef}
           aria-label={M.titulo}
           className={destino === undefined ? CLASE_PANEL_FIJO : CLASE_PANEL_COLUMNA}
+          onFocus={() => {
+            focoEnPanel.current = true;
+          }}
+          onBlur={(e) => {
+            // Con `relatedTarget` nulo (el botón se deshabilitó o desapareció) el foco no se fue a otra parte.
+            if (e.relatedTarget !== null) focoEnPanel.current = e.currentTarget.contains(e.relatedTarget);
+          }}
         >
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-col gap-1">
@@ -353,7 +360,10 @@ export function PanelGenerar({
                 previo={previo}
                 libro={libro}
                 alUbicarFila={alUbicarFila ? ubicar : undefined}
-                alExcluir={alExcluir}
+                alExcluir={
+                  alExcluir &&
+                  ((id) => alExcluir(id, previo.errores.find((e) => e.filaId === id)?.comprobante ?? null))
+                }
                 alRestaurar={alRestaurar}
                 bloqueo={bloqueo}
               />

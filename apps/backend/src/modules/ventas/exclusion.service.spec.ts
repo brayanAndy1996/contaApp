@@ -11,18 +11,12 @@ vi.mock("@contapp/db", async (original) => ({
   leerClienteDto: vi.fn(),
   leerFilaVenta: vi.fn(),
 }));
-vi.mock("@contapp/domain", async (original) => ({
-  ...(await original<typeof import("@contapp/domain")>()),
-  erroresDeFilaVenta: vi.fn(),
-  ventaAFila: vi.fn(),
-}));
 vi.mock("./apoyo.js", async (original) => ({
   ...(await original<typeof import("./apoyo.js")>()),
   exigirEscrituraVentas: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { excluirVenta, leerClienteDto, leerFilaVenta, VentasRepoError, type Alcance } from "@contapp/db";
-import { erroresDeFilaVenta } from "@contapp/domain";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { ExclusionVentasService } from "./exclusion.service.js";
 
@@ -43,8 +37,8 @@ const excluir = () => armar().excluir(sesion, alcance, PERMISOS, CLIENTE, "20261
 beforeEach(() => {
   vi.mocked(excluirVenta).mockReset();
   vi.mocked(leerFilaVenta).mockResolvedValue({ id: VENTA, origen: "sire", exclusion: null } as never);
-  vi.mocked(leerClienteDto).mockResolvedValue({ ruc: "20100000001" } as never);
-  vi.mocked(erroresDeFilaVenta).mockReturnValue([{ codigo: "IGV" }] as never);
+  // Cambiada por 059a (R-1): excluir ya no evalúa los errores de la fila (012b D12), así que no lee al cliente.
+  vi.mocked(leerClienteDto).mockRejectedValue(new Error("excluir no lee al cliente (059a R-1)"));
 });
 
 describe("excluir · carreras y fallos de la inserción", () => {

@@ -18,6 +18,7 @@ import {
   PERIODO,
   PERMISOS,
   RESUMEN_BASE,
+  TEXTOS_059,
   TEXTO_HOSTIL,
   V290,
   V292,
@@ -302,7 +303,8 @@ describe("Ventas · excluir y restaurar (spec 012b T15, D12, P-8, CA-15)", () =>
     await user.clear(within(dialogo).getByLabelText(M.motivoExclusion));
     await user.type(within(dialogo).getByLabelText(M.motivoExclusion), MOTIVO);
     await user.click(within(dialogo).getByRole("button", { name: M.confirmar }));
-    expect(await within(dialogo).findByText(M.errores.no_excluible!)).toBeTruthy();
+    // 059a: `no_excluible` ya solo es la venta agregada a mano (antes, la venta sin error).
+    expect(await within(dialogo).findByText(TEXTOS_059.noExcluible)).toBeTruthy();
     expect(f.de(POST)).toHaveLength(1);
   });
 

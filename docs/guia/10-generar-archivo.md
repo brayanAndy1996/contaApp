@@ -20,7 +20,7 @@ Es el último paso del mes para cada libro: primero corriges compras y ventas, y
 
 ## Quién puede usarlo
 
-| Rol | Abrir el panel, ver el previo y las versiones, descargar | Generar y reabrir | Excluir y restaurar ventas con error |
+| Rol | Abrir el panel, ver el previo y las versiones, descargar | Generar y reabrir | Excluir y restaurar ventas del SIRE |
 |---|---|---|---|
 | Dueño | Sí, de todos los clientes | Sí | Sí |
 | Administrador | Sí, de todos los clientes | Sí | Sí |
@@ -84,19 +84,23 @@ El formato oficial pide datos que antes no hacían falta: fecha de vencimiento o
 
 Si el periodo no tiene filas para el archivo (la propuesta está vacía o todas las filas están excluidas), ContApp **sí** deja generar y crea un TXT vacío. El panel lo avisa con «Sin operaciones: se enviará un archivo vacío». Es lo que corresponde cuando el cliente no tuvo movimiento. El nombre del archivo lleva `0` en el indicador de operaciones (ver «Nombre del archivo»).
 
-### Excluir una venta con error para poder generar
+### Excluir una venta del SIRE para poder generar
 
-Las ventas llegan del SIRE tal como las emitió tu cliente. ContApp no las edita: si una venta tiene un error, la corrección de fondo se hace en el sistema de facturación. Pero para no frenar el periodo puedes **excluirla** del archivo. El panel te lo recuerda: «Las ventas llegaron así del SIRE: el error se corrige en el sistema de facturación. Para generar este periodo, puedes excluir la venta con un motivo; no irá en el archivo.»
+Las ventas llegan del SIRE tal como las emitió tu cliente. ContApp no las edita: si una venta tiene un error, la corrección de fondo se hace en el sistema de facturación. Para no frenar el periodo puedes **excluirla** del archivo. El panel te lo recuerda: «Las ventas llegaron así del SIRE: el error se corrige en el sistema de facturación. Para generar este periodo, puedes excluir la venta con un motivo; no irá en el archivo.»
 
-1. En el panel de ventas, en el error de la venta, pulsa «Excluir».
-2. Lee el aviso: «La venta no irá en el archivo: el RVIE no la declarará aunque SUNAT la tenga registrada. Puedes restaurarla después.»
+1. En el panel de ventas, en el error de la venta, pulsa «Excluir». También puedes hacerlo desde la grilla ([módulo 07](07-ventas.md)).
+2. Lee los avisos del diálogo: «La venta no irá en el archivo y SUNAT puede ver un salto en la numeración. Puedes restaurarla después.» y «Si está anulada o de baja, no la excluyas: debe ir en 0.00.».
 3. Escribe el motivo (obligatorio, de 1 a 200 caracteres, en una línea) y pulsa «Confirmar».
 
 **Resultado esperado:** «Venta excluida del archivo.» La venta sale en la grilla con la marca «Excluida» y en el panel aparece en «Ventas excluidas» con «Motivo: …». El resumen la cuenta en «Excluidas».
 
 Para deshacerlo, en «Ventas excluidas» pulsa «Restaurar» y confirma («¿Restaurar la venta …? Volverá a validarse y a incluirse en el archivo.»). Su error vuelve y bloquea otra vez.
 
-Solo se excluye una venta del SIRE que **hoy tiene un error**. Una venta sin error o agregada a mano no se excluye (las agregadas se quitan, [módulo 07](07-ventas.md)).
+Puedes excluir cualquier venta del SIRE, tenga error o no. Una venta agregada a mano no se excluye: se quita con «Quitar» ([módulo 07](07-ventas.md)).
+
+> **Ojo: excluir una venta válida declara menos IGV.** Si una factura está bien y la excluyes, el archivo no la declara y el IGV baja por lo que tiene. El motivo que escribes queda registrado. Si una nota de crédito o débito modifica esa venta, el diálogo y el previo te avisan. El aviso no bloquea.
+>
+> **Las ventas del SIRE todavía no se corrigen en ContApp.** Ese cambio llega con la spec 059b, pendiente.
 
 ### Generar el archivo
 
@@ -184,6 +188,7 @@ Hay dos casos en que reabrir cambia:
 | «Falta el nombre del cliente» (`FALTA_NOMBRE_CLIENTE`) | Solo ventas | Ver «Errores del formato oficial». | Sí |
 | `R-ISC`, `R-NEW`, `R-GP` | Solo compras | Posible ISC en la base, proveedor nuevo, posible gasto no deducible. | No |
 | «Salto en la correlatividad de los comprobantes» (`SALTO_CORRELATIVIDAD`) | Solo ventas | «Falta B001-291» o «Faltan B003-402 a B003-404». Se justifica en el [módulo 07](07-ventas.md). | No |
+| «Nota de una venta excluida» (`NOTA_DE_EXCLUIDA`) | Solo ventas | «F001-1 · Nota de una venta excluida · Modifica a F001-10, que excluiste. Revisa si también va excluida.». Una nota de crédito o débito del periodo modifica una venta que excluiste. Si la nota es a mano, dice «Revisa si también la quitas.». Ver [módulo 07](07-ventas.md). | No |
 | `RAZON_SOCIAL_RECORTADA` | Compras y ventas | La razón social tenía más de 100 caracteres y se recortó a 100. | No |
 
 Si hay muchos errores, al final verás «Y N errores más que no se muestran.». Corrige los visibles y el previo mostrará los siguientes. Con los avisos pasa lo mismo: el previo muestra los primeros 1.000 y el resto lo resume en «Y N avisos más que no se muestran.». Esos avisos tampoco impiden generar.
@@ -248,7 +253,8 @@ Una versión generada antes de guardar los montos en soles puede llevar compras 
 | «El archivo guardado no coincide con su huella: no se puede descargar.» | El ZIP guardado se alteró. ContApp no entrega un archivo distinto del que generó. | Avisa al administrador del sistema. Puedes reabrir y generar una versión nueva. |
 | «No se pudo calcular el resumen del archivo: hay montos fuera de rango.» | Algún monto excede el rango permitido. | Revisa las filas con montos enormes. |
 | «Escribe un motivo de 1 a 200 caracteres en una sola línea.» | Excluir una venta exige motivo. | Escríbelo. |
-| «Esta venta no se puede excluir: solo las ventas del SIRE con un error que bloquea la generación.» | La venta no tiene error, o es agregada. | Las agregadas se quitan; las demás no necesitan excluirse. |
+| «Esta venta la agregaste a mano: usa «Quitar».» | Intentaste excluir una venta agregada a mano. | Usa «Quitar». |
+| «La venta ya está excluida.» | Otra persona la excluyó antes. | Recarga la pantalla. |
 
 Además:
 
@@ -347,10 +353,10 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 <details>
 <summary>Soluciones</summary>
 
-1. Sí. Los avisos (`R-ISC`, `R-NEW`, `R-GP`, saltos de correlatividad, razón social recortada) no bloquean. Solo los errores bloquean.
+1. Sí. Los avisos (`R-ISC`, `R-NEW`, `R-GP`, saltos de correlatividad, notas de una venta excluida, razón social recortada) no bloquean. Solo los errores bloquean.
 2. Una sola versión: no se crea una nueva si el TXT sería idéntico. El periodo vuelve a `generado`.
 3. Alguien cambió una fila (o excluyó o restauró una venta) después de que abriste el previo. ContApp no genera algo distinto de lo que viste: revisa el previo recargado y vuelve a pulsar «Generar».
-4. Corregirla en el sistema de facturación y volver a descargar la propuesta de ventas, o excluirla del archivo con un motivo («Excluir» en su error) para generar ahora. Se puede restaurar después.
+4. Corregirla en el sistema de facturación. Para generar ahora, exclúyela con un motivo («Excluir» en su error o en la grilla). Ojo: así el IGV del archivo baja. Se puede restaurar después.
 5. Abres «Generar archivo» del periodo, en «Versiones generadas» pulsas «Descargar» en la «Versión 1» (se guarda con `_v1` si ya hay otras) y le das también el «SHA-256 del ZIP» que muestra la lista. El auditor calcula el SHA-256 del ZIP y debe coincidir.
 6. En ventas, abre «Datos SUNAT» en la fila de la factura y escribe el «Nombre o razón social del cliente». Si el periodo se descargó antes del formato oficial, también puedes volver a descargar la propuesta: ContApp completa los datos vacíos con lo que trae SUNAT.
 7. Sí. Con 0 filas, ContApp genera un TXT vacío y avisa «Sin operaciones: se enviará un archivo vacío». El nombre es `LE{RUC}{AAAAMM}00140400021012.zip`: lleva `0` en el indicador de operaciones.

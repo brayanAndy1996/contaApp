@@ -189,7 +189,7 @@ export function PrevioArchivo({
             {previo.excluidas.map((x) => (
               <li key={x.filaId} className="flex flex-col gap-1 rounded-control border border-linea bg-hoja-alterna p-3">
                 <strong>{x.comprobante}</strong>
-                <span>{M.excluidaMotivo(x.motivo)}</span>
+                <span className="min-w-0 wrap-anywhere">{M.excluidaMotivo(x.motivo)}</span>
                 <span className="flex flex-wrap items-center gap-3">
                   {alUbicarFila && (
                     <button

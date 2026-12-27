@@ -12,7 +12,7 @@ import {
   type VentaFila,
 } from "@contapp/db";
 import { cuadraVenta, puedeEscribir } from "@contapp/domain";
-import type { PropuestaVentasDto, VentaDto } from "@contapp/shared";
+import { motivoLegible, type PropuestaVentasDto, type VentaDto } from "@contapp/shared";
 import { AccesoError } from "../acceso/errores.js";
 import type { PeticionAcceso } from "../acceso/guards/decoradores.js";
 import { alcanceDe, esUuid } from "../clientes/contexto.js";
@@ -147,7 +147,8 @@ export function aVentaDto(f: VentaFila): VentaDto {
     total: f.total,
     cuadra: cuadraVenta(f, f.moneda),
     // 012b D12: la exclusión vigente (motivo, quién y cuándo) o null.
-    exclusion: f.exclusion === null ? null : { motivo: f.exclusion.motivo, por: f.exclusion.por, en: f.exclusion.en.toISOString() },
+    exclusion:
+      f.exclusion === null ? null : { motivo: motivoLegible(f.exclusion.motivo), por: f.exclusion.por, en: f.exclusion.en.toISOString() },
     // Spec 043: datos para SUNAT; la propiedad no existe si la venta no tiene ninguno (el DTO es el de siempre, CA-12).
     ...(f.datosOficiales === undefined ? {} : { datosOficiales: f.datosOficiales }),
   };

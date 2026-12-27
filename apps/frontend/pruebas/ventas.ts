@@ -181,6 +181,34 @@ export const MENSAJES_VENTAS = {
   },
 } as const;
 
+/**
+ * Spec 059a: textos exactos del plan («Textos»). Van aparte de `MENSAJES_VENTAS` porque las pruebas viejas mezclan ese
+ * objeto con el de `lib/ventas` (que gana); estos son literales y no dependen de producción.
+ */
+export const TEXTOS_059 = {
+  avisoSalto:
+    "La venta no irá en el archivo y SUNAT puede ver un salto en la numeración. Puedes restaurarla después.",
+  avisoAnulada: "Si está anulada o de baja, no la excluyas: debe ir en 0.00.",
+  previoExcluidas:
+    "Estas ventas no irán en el archivo: SUNAT puede ver un salto en la numeración. Restaurarlas las vuelve a validar.",
+  noExcluible: "Esta venta la agregaste a mano: usa «Quitar».",
+  emitidasExcluidas: (n: number) => `Emitidas y excluidas por ti: ${n}`,
+  motivoInvalido: "Escribe un motivo de 1 a 200 caracteres en una sola línea.",
+  exportar: "Exportar a Excel",
+  errorExportar: "No se pudo exportar el Excel.",
+  // R-13 (T6b): aviso de notas en el diálogo y nombre del código en el previo.
+  notaModifica: (nota: string, venta: string) =>
+    `${nota} modifica a ${venta}, que vas a excluir. Revisa si también va excluida.`,
+  /** Varias: se fija hasta «que vas a excluir.»; el plan no da la frase final en plural. */
+  notasModifican: (notas: string, venta: string) => `${notas} modifican a ${venta}, que vas a excluir.`,
+  notaManual: (nota: string) => `${nota} (a mano: se quita)`,
+  revisaManual: "Revisa si también la quitas.",
+  revisaManuales: "Revisa si también las quitas.",
+  revisaMixtas: "Revisa si también van excluidas o las quitas.",
+  codigoNotaExcluida: "Nota de una venta excluida",
+  explicacionNotaExcluida: (venta: string) => `Modifica a ${venta}, que excluiste. Revisa si también va excluida.`,
+} as const;
+
 /** Permisos de prueba. */
 export const PERMISOS = {
   todos: ["clientes.ver", "sire.descargar", "sire.clasificar"],
@@ -408,6 +436,8 @@ export interface SerieVista {
   estado: "completa" | "con_faltantes" | "no_evaluable";
   faltantes: FaltanteVista[];
   noEvaluables: number;
+  /** 059a: solo si la serie tiene excluidas; `numeros` trae hasta 10, en orden numérico. */
+  excluidas?: { total: number; numeros: string[] };
 }
 
 export function serieDe(
@@ -617,6 +647,8 @@ export interface EstadoVentas {
   diferencias: Record<string, unknown[]>;
   /** Respuesta de `GET /api/trabajos` y estado de los eventos del stream. */
   trabajos: unknown[];
+  /** `GET …/ventas/cruce-sol` (035; 059a suma `excluidas`). Sin él: `{ estado: "sin_cruce" }`. */
+  cruce?: unknown;
 }
 
 export interface OpcionesVentas {
@@ -670,6 +702,10 @@ export function instalarFetchVentas(opciones: OpcionesVentas = {}): FetchVentas 
     [`GET ${BASE}/propuestas`]: () => ({
       status: 200,
       cuerpo: estado.propuestas,
+    }),
+    [`GET ${BASE}/cruce-sol`]: () => ({
+      status: 200,
+      cuerpo: estado.cruce ?? { estado: "sin_cruce" },
     }),
     "GET /api/trabajos": () => ({ status: 200, cuerpo: estado.trabajos }),
     "GET /api/trabajos/resumen": { status: 404, cuerpo: { codigo: "no_encontrado" } },

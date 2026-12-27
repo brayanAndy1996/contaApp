@@ -14,7 +14,6 @@ import {
   TAMANOS_PAGINA_VENTAS,
   filtrosVentasSchema,
   type EstadoPeriodoRespuesta,
-  type PrevioArchivoDto,
   type TamanoPaginaVentas,
 } from "@contapp/shared";
 import { PanelGenerar } from "../../../../../components/archivos/panel-generar";
@@ -43,6 +42,7 @@ import { DiferenciasVentas } from "../../../../../components/ventas/diferencias-
 import { EstadoPeriodoVentas } from "../../../../../components/ventas/estado-periodo-ventas";
 import { EditarDatosSunatVenta } from "../../../../../components/ventas/editar-datos-sunat-venta";
 import { ExcluirVenta } from "../../../../../components/ventas/excluir-venta";
+import { ExportarVentas } from "../../../../../components/ventas/exportar-ventas";
 import { GrillaVentas } from "../../../../../components/ventas/grilla-ventas";
 import { JustificarSalto } from "../../../../../components/ventas/justificar-salto";
 import { LupaVenta } from "../../../../../components/ventas/lupa-venta";
@@ -106,6 +106,9 @@ type AccionExclusion =
   | { tipo: "excluir"; ventaId: string; clave: string | null }
   | { tipo: "restaurar"; ventaId: string; clave: string };
 
+/** Rechazos de una escritura tras los que lo que se ve puede no ser lo que hay en el servidor (059a). */
+const RECARGA_TRAS_RECHAZO: ReadonlySet<number> = new Set([403, 404, 409]);
+
 /** Cuánto dura el resalte de la venta ubicada desde el panel. */
 const DURACION_RESALTE_MS = 6000;
 
@@ -155,8 +158,8 @@ function Ventas() {
   const [exclusion, setExclusion] = useState<AccionExclusion | null>(null);
   /** «Editar datos para SUNAT» (spec 043, T8b): la venta cuyos datos se editan. */
   const [edicionDatos, setEdicionDatos] = useState<VentaDto | null>(null);
-  /** Ventas con un error `excluible` según el último previo que vio el panel (D12). */
-  const [excluibles, setExcluibles] = useState<ReadonlySet<string>>(new Set());
+  /** Sube cuando las ventas cambian: la tarjeta «Cruce con SOL» relee. */
+  const [recargaSol, setRecargaSol] = useState(0);
   const [resaltada, setResaltada] = useState<string | null>(null);
   // Lupa del comprobante (spec 034): `orden` es el de la grilla al abrirla, para que ← → lo sigan.
   const [lupa, setLupa] = useState<{ id: string; orden: string[] } | null>(null);
@@ -237,14 +240,15 @@ function Ventas() {
     };
   }, [clienteId]);
 
-  const cargarGrilla = useCallback(async () => {
+  // `limpiarError`: en la recarga conjunta, el acierto de la grilla no debe borrar el fallo de otra lectura.
+  const cargarGrilla = useCallback(async (limpiarError = true) => {
     const id = sGrilla.nueva();
     try {
       const r = await listarVentas(clienteId, periodo, pagina, tamano, filtros);
       if (!sGrilla.vigente(id)) return;
       if (r.ok && r.datos) {
         setDatosPagina(r.datos);
-        setErrorGeneral(null);
+        if (limpiarError) setErrorGeneral(null);
       } else if (r.status !== 401) {
         setErrorGeneral(mensajeDeError(r.status, r.datos));
       }
@@ -347,7 +351,6 @@ function Ventas() {
     setEstado("abierto");
     setMarca(null);
     setExclusion(null);
-    setExcluibles(new Set());
     setResaltada(null);
     setPorUbicar(null);
     setCorrelatividad(null);
@@ -387,10 +390,7 @@ function Ventas() {
       if (r.ok) {
         setAviso(c.tipo === "revertir" ? M.justificacionRevertida : M.ventaQuitada);
         if (c.tipo === "quitar") {
-          void cargarGrilla();
-          void Promise.all([cargarResumen(), cargarCorrelatividad()]).catch(() =>
-            setErrorGeneral(MENSAJES.errorGeneral),
-          );
+          recargarTrasCambio();
         } else {
           void cargarCorrelatividad().catch(() => setErrorGeneral(MENSAJES.errorGeneral));
         }
@@ -399,6 +399,7 @@ function Ventas() {
         // Lo que ve la persona debe ser lo que dice el servidor (p. ej. otra persona ya la revirtió).
         if (c.tipo === "revertir")
           void cargarCorrelatividad().catch(() => setErrorGeneral(MENSAJES.errorGeneral));
+        else if (RECARGA_TRAS_RECHAZO.has(r.status)) recargarTrasCambio();
       }
     } catch {
       setConfirmacion(null);
@@ -414,14 +415,27 @@ function Ventas() {
     void cargarCorrelatividad().catch(() => setErrorGeneral(MENSAJES.errorGeneral));
   }
 
-  /** Agregada: cambian la grilla, el resumen y los saltos; la propuesta original no se toca. */
-  function alAgregarVenta() {
-    setFormulario(null);
-    setAviso(M.ventaAgregada);
-    void cargarGrilla();
-    void Promise.all([cargarResumen(), cargarCorrelatividad()]).catch(() =>
+  /**
+   * La única recarga tras excluir, restaurar, quitar o agregar (también si el servidor lo rechaza): grilla, resumen
+   * (estado y excluidas; el previo del panel lo sigue), saltos y tarjeta de SOL.
+   */
+  function recargarTrasCambio({ sol = true }: { sol?: boolean } = {}) {
+    setErrorGeneral(null);
+    void Promise.all([cargarGrilla(false), cargarResumen(), cargarCorrelatividad()]).catch(() =>
       setErrorGeneral(MENSAJES.errorGeneral),
     );
+    if (sol) setRecargaSol((n) => n + 1);
+  }
+
+  /** Agregada: la propuesta original no se toca. La tarjeta de SOL ya relee sola tras su propio «Agregar». */
+  function alAgregarVenta(desde: "pantalla" | "sol") {
+    setFormulario(null);
+    setAviso(M.ventaAgregada);
+    recargarTrasCambio({ sol: desde !== "sol" });
+  }
+
+  function alRechazarAlta(status: number) {
+    if (RECARGA_TRAS_RECHAZO.has(status)) recargarTrasCambio();
   }
 
   /** El estado del periodo lo cambió esta persona (revisar o reabrir): se guarda y se recarga el resumen. */
@@ -431,14 +445,6 @@ function Ventas() {
       r.en === null ? null : { estado: r.estado, en: r.en, autor: r.autor },
     );
     void cargarResumen().catch(() => setErrorGeneral(MENSAJES.errorGeneral));
-  }
-
-  /** Excluir o restaurar cambió la venta: grilla, resumen (estado y excluidas) y saltos; el panel recarga su previo. */
-  function recargarTrasExclusion() {
-    void cargarGrilla();
-    void Promise.all([cargarResumen(), cargarCorrelatividad()]).catch(() =>
-      setErrorGeneral(MENSAJES.errorGeneral),
-    );
   }
 
   function resaltar(id: string) {
@@ -505,7 +511,10 @@ function Ventas() {
     setEdicionDatos(null);
     setAviso(MENSAJES_DATOS_SUNAT.guardados);
     setDatosPagina((p) => (p === null ? p : { ...p, filas: p.filas.map((f) => (f.id === v.id ? v : f)) }));
-    void cargarResumen().catch(() => setErrorGeneral(MENSAJES.errorGeneral));
+    // La correlatividad también: puede cambiar lo que modifica una nota (059a, R-13).
+    void Promise.all([cargarResumen(), cargarCorrelatividad()]).catch(() =>
+      setErrorGeneral(MENSAJES.errorGeneral),
+    );
   }
 
   /** Para el diálogo de excluir del panel: la clave sale de la grilla si la venta está en la página cargada. */
@@ -523,11 +532,11 @@ function Ventas() {
       setExclusion(null);
       if (r.ok) {
         setAviso(M.ventaRestaurada);
-        recargarTrasExclusion();
+        recargarTrasCambio();
       } else if (r.status !== 401) {
         setErrorAccion(r.mensaje || M.errorRestaurar);
         // Otra persona cambió el estado o la venta: se vuelve a pedir lo que ve la pantalla.
-        recargarTrasExclusion();
+        recargarTrasCambio();
       }
     } catch {
       setExclusion(null);
@@ -579,9 +588,8 @@ function Ventas() {
   // siguen a la vista pero deshabilitados, con este texto.
   const bloqueo = bloqueoPorEstado(estado, permisos.aprobarGenerar);
   const escribible = bloqueo === null;
-  /** Una venta del SIRE que no cuadra, o con un error `excluible` en el último previo, se puede excluir (D12). */
-  const puedeExcluirFila = (v: VentaDto): boolean =>
-    v.origen === "sire" && (!v.cuadra || excluibles.has(v.id));
+  /** Toda venta del SIRE se puede excluir (059a, R-1); la agregada a mano se quita. */
+  const puedeExcluirFila = (v: VentaDto): boolean => v.origen === "sire";
   const total = datosPagina?.total ?? 0;
   const hayMas =
     datosPagina !== null &&
@@ -653,6 +661,12 @@ function Ventas() {
               {M.importar}
             </span>
           ))}
+        <ExportarVentas
+          key={`exportar|${clienteId}|${periodo}`}
+          clienteId={clienteId}
+          periodo={periodo}
+          periodoValido={periodoValido}
+        />
         {puedeClasificar && (
           <Button
             type="button"
@@ -720,7 +734,8 @@ function Ventas() {
           }
           alExcluir={
             puedeClasificar
-              ? (id) => pedirExclusion({ tipo: "excluir", ventaId: id, clave: claveDe(id) })
+              ? (id, comprobante) =>
+                  pedirExclusion({ tipo: "excluir", ventaId: id, clave: claveDe(id) ?? comprobante })
               : undefined
           }
           alRestaurar={
@@ -732,15 +747,6 @@ function Ventas() {
                     clave: x.comprobante,
                   })
               : undefined
-          }
-          alPrevio={(p: PrevioArchivoDto) =>
-            setExcluibles(
-              new Set(
-                p.errores
-                  .filter((e) => e.excluible && e.filaId !== null)
-                  .map((e) => e.filaId as string),
-              ),
-            )
           }
         />
       )}
@@ -767,7 +773,9 @@ function Ventas() {
             periodo={periodo}
             puedeCruzar={puedeDescargar}
             puedeAgregar={puedeClasificar}
-            alAgregar={alAgregarVenta}
+            alAgregar={() => alAgregarVenta("sol")}
+            alRechazarAlta={alRechazarAlta}
+            recarga={recargaSol}
           />
 
           <CorrelatividadVentas
@@ -820,7 +828,8 @@ function Ventas() {
               clienteId={clienteId}
               periodo={periodo}
               salto={formulario.salto}
-              alAgregar={alAgregarVenta}
+              alAgregar={() => alAgregarVenta("pantalla")}
+              alFallar={alRechazarAlta}
               alCancelar={() => setFormulario(null)}
             />
           )}
@@ -1016,16 +1025,15 @@ function Ventas() {
               periodo={periodo}
               ventaId={exclusion.ventaId}
               clave={exclusion.clave}
+              notas={correlatividad?.notas?.find((n) => n.ventaId === exclusion.ventaId)}
               alTerminar={() => {
                 setExclusion(null);
                 setAviso(M.ventaExcluida);
-                recargarTrasExclusion();
+                recargarTrasCambio();
               }}
               alCancelar={() => setExclusion(null)}
               alFallar={(status) => {
-                if (status === 403 || status === 404 || status === 409) {
-                  recargarTrasExclusion();
-                }
+                if (RECARGA_TRAS_RECHAZO.has(status)) recargarTrasCambio();
               }}
             />
           ) : (
@@ -1050,7 +1058,7 @@ function Ventas() {
             venta={edicionDatos}
             alTerminar={alEditarDatosGuardados}
             alCancelar={() => setEdicionDatos(null)}
-            alFallar={() => recargarTrasExclusion()}
+            alFallar={() => recargarTrasCambio()}
           />
         </div>
       )}

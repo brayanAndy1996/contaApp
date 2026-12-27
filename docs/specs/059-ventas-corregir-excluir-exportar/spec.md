@@ -1,6 +1,6 @@
 # Spec 059 · Ventas: excluir, exportar y corregir montos
 
-Estado: 059a aprobada (usuario, 2026-12-26); 059b pendiente de P-2 y P-5
+Estado: 059a aprobada (usuario, 2026-12-26); 059b aprobada con P-2 y P-5 (usuario, 2026-12-27), por planificar
 Nivel de riesgo: **A** — (1) sí: cambia lo declarado; (3) sí: un error no se nota; (4) sí: numeración, prorrata, USD y reenvíos.
 Cubre: RF-178, RF-105, RNF-052 · HU-12, HU-25
 
@@ -15,6 +15,7 @@ Corregir ventas sin perder lo que trajo SUNAT. Hoy no se corrigen, solo se exclu
 - **R-4 · Cruce con SOL:** no sale como faltante (035 D-5; P-4).
 - **R-5 · Anuladas:** el diálogo avisa que van en 0.00, no excluidas (P-5).
 - **R-6 · Excel** del periodo entero, sin filtros, como compras; hojas «Ventas» y «Excluidas». Columnas: fecha, tipo, serie, número, documento y nombre del cliente, moneda, tipo de cambio (TC), 8 montos, moneda de los montos, origen, versión (059b) y motivo. Los textos pasan por `neutralizarTexto`.
+- **R-13 · Notas de una excluida** (P-6): si una nota de crédito o débito vigente del mismo periodo modifica a la venta, lo avisan el diálogo y el previo: «FC01-1 modifica a F001-11, que excluiste. Revisa si también va excluida.» No bloquea ni cambia sumas. Se empareja por tipo, serie y número normalizados, como la numeración. Una nota sin esos datos, o que modifica un comprobante de otro periodo, no avisa.
 
 **059b · Corregir** (una migración)
 - **R-7 · Corregir** los 7 componentes de una venta en soles, del SIRE o a mano; el total es su suma. Una excluida, antes se restaura.
@@ -40,7 +41,7 @@ Corregir ventas sin perder lo que trajo SUNAT. Hoy no se corrigen, solo se exclu
 - 059b usa la 0114, o la 0115 si la 058b llega antes. Orden: migración, worker, backend con frontend. Con correcciones, un worker anterior no genera (otra huella) y ya no se vuelve atrás.
 
 ## Fuera de alcance
-Conversión y tolerancia USD (072, corte 2); fecha, TC y cliente; lote y totales al pie; exportación, IVAP y descuentos (060); qué errores bloquean (061); periodos presentados (066).
+Conversión y tolerancia USD (072, corte 2); fecha, TC y cliente; lote y totales al pie; exportación, IVAP y descuentos (060); qué errores bloquean (061); periodos presentados (066); avisar al excluir solo la nota, o al quitar una factura a mano.
 
 ## Criterios de aceptación
 202610: F001-10, 1000.00 + 180.00; F001-11, 200.00 + 36.00; F001-12, 500.00 + 90.00; B001-20, exonerada 300.00. Otros 11 meses, 0.00.
@@ -51,6 +52,7 @@ Conversión y tolerancia USD (072, corte 2); fecha, TC y cliente; lote y totales
 - [ ] CA-3: motivo vacío, invisible o de 201 → 400 y nada escrito; una manual, 409.
 - [ ] CA-4: Excel con filtro → todo el periodo; el cliente `=1+1`, como texto; una USD de 118.00, igual y «sin comprobar».
 - [ ] CA-5: ajena, 404; sin permiso, 403; generado o enviado, 409; dos a la vez, una vigente.
+- [ ] CA-14: con la nota FC01-1 (−200.00 − 36.00) de F001-11: resumen 1500.00, 270.00 y 2070.00. Excluir F001-11 → 1300.00, 234.00 y 1834.00; previo generable, con el aviso. Excluir FC01-1 → 1500.00, 270.00 y 2070.00, sin aviso. Restaurarla → vuelve.
 
 **059b**
 - [ ] CA-6: F001-12 a 550.00 + 99.00 → total 649.00; resumen 1750.00, 315.00 y 2365.00; 1 modificada; impacto +9.00; prorrata 85.37 %.
@@ -69,9 +71,10 @@ Las citadas. Va antes de la 060; no espera a la 072.
 ## Preguntas abiertas [recomendación]
 **Usuario**
 - **P-1 · Excluir sin error:** 012b P-8 y D12 solo lo permiten con error. (a) Cualquiera del SIRE; (b) igual que hoy. **Aprobada (a)** (usuario, 2026-12-26), avisado de que también deja fuera ventas válidas: se pide motivo, se avisa y se audita.
-- **P-2 · Corregir montos:** 012b P-6 lo manda al sistema de facturación, con otra descarga. (a) Cualquiera, marcada «corregida»; (b) solo con error; (c) no. [(a): RS 112-2021, art. 8.2.1 c, reemplazar la propuesta «para modificarla».]
+- **P-2 · Corregir montos:** 012b P-6 lo manda al sistema de facturación, con otra descarga. (a) Cualquiera, marcada «corregida»; (b) solo con error; (c) no. [(a): RS 112-2021, art. 8.2.1 c, reemplazar la propuesta «para modificarla».] **Aprobada (a)**: cualquier venta en soles (usuario, 2026-12-27).
 - **P-3 · Cortes:** (a) 059a y después 059b; (b) todo junto. **Aprobada (a)** (usuario, 2026-12-26).
 - **P-4 · Tarjeta de SOL:** 035 P-1 solo lista lo que falta. (a) Añadir «Emitidas y excluidas por ti: 1»; (b) no. **Aprobada (a)** (usuario, 2026-12-26).
+- **P-6 · Nota de una venta excluida:** avisar en el diálogo y en el previo, sin bloquear. **Aprobada** (usuario, 2026-12-26).
 
 **Contador**
-- **P-5 · Anuladas o de baja:** (a) avisar y ofrecer «Poner en 0.00»; (b) impedir excluirlas; (c) excluirlas. [(a): deben «ser anotados con importe cero (0.00)» (RS 112-2021, Anexo 3, nota 3), pero la app no siempre sabe si lo están. La 059a lleva solo el aviso; el botón, la 059b.]
+- **P-5 · Anuladas o de baja:** (a) avisar y ofrecer «Poner en 0.00»; (b) impedir excluirlas; (c) excluirlas. [(a): deben «ser anotados con importe cero (0.00)» (RS 112-2021, Anexo 3, nota 3), pero la app no siempre sabe si lo están. La 059a lleva solo el aviso; el botón, la 059b.] **Aprobada (a)** (usuario, 2026-12-27).

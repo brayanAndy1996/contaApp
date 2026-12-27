@@ -244,7 +244,7 @@ export class VentasController {
     return this.estado.reabrir(sesion, ...accesoDe(req), clienteId, periodo, v.data.estadoVisto, v.data.confirmarEnviado);
   }
 
-  /** 200 `VentaDto` con su `exclusion` (D12, P-8): solo una venta del SIRE con error de su fila; el motivo es de 1 a 200 caracteres. */
+  /** 200 `VentaDto` con su `exclusion` (D12, P-8; 059a R-1): cualquier venta del SIRE, con error o sin él; el motivo es de 1 a 200 caracteres. */
   @Permiso("sire.clasificar")
   @Post(":ventaId/excluir")
   @HttpCode(200)

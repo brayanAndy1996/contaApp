@@ -189,6 +189,19 @@ describe("previoArchivoSchema: errores y excluidas acotados", () => {
     }
     expect(ok(previo({ avisos: [{ filaId: null, codigo: "R-XX", explicacion: "x" }] }))).toBe(false);
   });
+
+  // Spec 059a (R-13, T6b).
+  it("059: acepta el aviso NOTA_DE_EXCLUIDA con la fila de la nota y su comprobante", () => {
+    const aviso = {
+      filaId: randomUUID(),
+      comprobante: "FC01-1",
+      codigo: "NOTA_DE_EXCLUIDA",
+      explicacion: "Modifica a F001-11, que excluiste. Revisa si también va excluida.",
+    };
+    const r = previoArchivoSchema.safeParse(previo({ avisos: [aviso] }));
+    expect(r.success).toBe(true);
+    expect(r.data?.avisos).toEqual([aviso]);
+  });
 });
 
 describe("previoArchivoSchema: huella, estado, formato y última versión", () => {

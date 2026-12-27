@@ -66,8 +66,8 @@ import {
 } from "@contapp/shared";
 import { MENSAJES } from "./acceso";
 import { api } from "./api";
+import { descargarExcel, type ArchivoExcel } from "./exportar-excel";
 import { MENSAJES_ARCHIVO_SIRE, mensajeDeArchivoSire } from "./importar-sire";
-import { obtenerSesion } from "./sesion";
 
 // Cliente HTTP y textos de la pantalla de compras (spec 015, D-2, D-4). Habla con las rutas de 014
 // (`/clientes/:clienteId/periodos/:periodo/compras`). Toda respuesta se valida con el esquema de
@@ -560,6 +560,8 @@ export function mensajeDeErrorCompras(status: number, datos: unknown): string {
 /** Spec 058a (R-4): qué decirle al usuario de un motivo que el esquema no admite; `null` si es válido. */
 export function errorDeMotivo(motivo: string): string | null {
   if (motivoExclusionSchema.safeParse(motivo).success) return null;
+  // Un medio emoji solo no cuenta como visible (059a), pero lo que falla es que ese carácter no se puede guardar.
+  if (/\p{Cs}/u.test(motivo)) return MENSAJES_COMPRAS.motivoCaracter;
   if (!conAlgoVisible(motivo)) return MENSAJES_COMPRAS.motivoObligatorio;
   if (!textoDeUnaLinea(motivo)) return MENSAJES_COMPRAS.motivoCaracter;
   return MENSAJES_COMPRAS.motivoMaximo;
@@ -932,47 +934,14 @@ export const descargarCompras = (
     method: "POST",
   });
 
-export type ResultadoExportacion =
-  | { ok: true; status: number; archivo: Blob; nombre: string }
-  | ErrorCompras;
+export type ResultadoExportacion = ArchivoExcel | ErrorCompras;
 
-/**
- * Excel del periodo. `api()` solo lee JSON, así que esta ruta usa `fetch` con las mismas cabeceras de sesión
- * (`X-Estudio`) y entrega el archivo como `Blob` para que la pantalla lo guarde; nunca interpreta su contenido.
- */
-export async function exportarCompras(
+/** Excel del periodo (`clientes.ver`). */
+export const exportarCompras = (
   clienteId: string,
   periodo: string,
-): Promise<ResultadoExportacion> {
-  try {
-    const sesion = await obtenerSesion();
-    if (!sesion) return falla(401, null);
-    const headers: Record<string, string> = {};
-    if (sesion.estudioActivo) headers["X-Estudio"] = sesion.estudioActivo.id;
-    const respuesta = await fetch(`/api${base(clienteId, periodo)}/exportar.xlsx`, {
-      method: "GET",
-      credentials: "same-origin",
-      headers,
-    });
-    if (!respuesta.ok) {
-      let cuerpo: unknown = null;
-      try {
-        cuerpo = JSON.parse(await respuesta.text()) as unknown;
-      } catch {
-        cuerpo = null;
-      }
-      return falla(respuesta.status, cuerpo);
-    }
-    const archivo = await respuesta.blob();
-    const disposicion = respuesta.headers.get("content-disposition") ?? "";
-    const nombre =
-      /filename="([A-Za-z0-9._-]{1,100})"/.exec(disposicion)?.[1] ??
-      `compras-${periodo}.xlsx`;
-    return { ok: true, status: respuesta.status, archivo, nombre };
-  } catch {
-    return respuestaInvalida(0);
-  }
-}
+): Promise<ResultadoExportacion> =>
+  descargarExcel(`${base(clienteId, periodo)}/exportar.xlsx`, `compras-${periodo}.xlsx`, falla, respuestaInvalida);
 
 // ---------------------------------------------------------------------------------------------
 // Escrituras por fila
