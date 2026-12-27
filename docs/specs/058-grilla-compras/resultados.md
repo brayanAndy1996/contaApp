@@ -217,3 +217,13 @@ Ningún fallo ajeno apareció en estas suites. No se corrieron `aislamiento`, `b
 **RUC de prueba (D-2):** en las líneas añadidas de pruebas (sin los `contenido.js` generados de las guías), 6 de 40 literales tipo RUC tienen dígito verificador válido según `packages/shared/src/clientes/ruc.ts`. Están en `desde-xml-058.spec.ts` (2), `grilla-058.adv.int.spec.ts` (2) y `tests/e2e/flujos/grilla-058.e2e.ts` (2). Los 6 son del catálogo sintético del repositorio (`fixtures/rucs-prueba.json`): D-2 queda cerrado.
 
 **Sin verificar:** PostgreSQL 17 y el CI (pendiente del PR), táctil y lector de pantalla reales, glosas de XML reales.
+
+# Resultados 058b · Corregir la fecha y el tipo de cambio
+
+- **B1** (pruebas de dominio y contratos): 127 nuevas; las cifras de CA-6, CA-7 y CA-14, calculadas a mano, cuadran.
+- **B2** (ff462c53): `shared` 5442, dominio 5043; `corregir.ts` con 100 % de cobertura. Bordes decididos, en `plan-058b.md`.
+- **B3** (0debca1d): BD 23, índice +15, backend 40, worker 6, `hu40` +2 rutas.
+- **B4** (4be79609): migración 0114, 3 a 4 ms con 133.333 versiones, sin reescribir. `packages/db` 2.773. Listado de 5.000: 1,05×. Página de 1.000: 1,27× (+20 ms), sobre el límite de 1,2×: aceptado por el orquestador, porque ordenar por la fecha vigente obliga a leer las versiones.
+- **B5** (59b2cd14): int del backend 3239 y del worker 293. Toda acción que crea una versión conserva la corrección (`conserva-correccion-058b.int.spec.ts`).
+- **Borde del céntimo** (e1a56af8): 3.700 → 3.750 → 3.700 daba 117.99 por 118.00. Ahora volver al TC original devuelve los soles del SIRE, salvo que una edición, clasificación o sugerencia haya movido montos.
+- **B6 y B7** (11b95da0, 482f077d): frontend 2680; diálogo visto a 390, 1366 y 1440 px con respuestas simuladas. Auditoría con nombre para cada operación (2b3f294e).
