@@ -83,7 +83,7 @@ interface Estado {
   tc: string | null;
   fecha: string;
   soles: boolean;
-  /** Alguien cambió los soles a mano desde que un TC los fijó: cambiar el TC tiene que preguntar. */
+  /** Alguien cambió los soles a mano, o los confirmó, desde la última conversión: cambiar el TC tiene que preguntar (R-7, P-11). */
   editado: boolean;
 }
 
@@ -170,7 +170,7 @@ describe("cadenas de acciones en cualquier orden", () => {
           const conVista = await ok(post(c, `/${id}/corregir/vista`, cuerpo) as Promise<any>);
           const r = await ok(accion(c, id, "corregir", cuerpo) as Promise<any>);
           expect(conVista.despues.montos, `${nota()}: la vista es lo que se guarda`).toEqual(r.fila.montos);
-          hecho(`TC ${tc} ${soles ?? ""}`, { ...e, m, tc, soles: true, editado: false });
+          hecho(`TC ${tc} ${soles ?? ""}`, { ...e, m, tc, soles: true, editado: soles === "mantener" });
         } else if (que === "editar") {
           const k = uno(COLS);
           const valor = e.m[k] + BigInt(1 + azar(50_000));
@@ -193,7 +193,7 @@ describe("cadenas de acciones en cualquier orden", () => {
           const decision = uno(["convertir", "ya_en_soles"] as const);
           const items = [{ compraId: id, versionBase: (await fila(c, id)).version }];
           expect(await ok(post(c, "/masivas/moneda-montos", { items, decision }) as Promise<any>)).toMatchObject({ aplicadas: 1 });
-          hecho(decision, { ...e, m: decision === "convertir" ? enSoles(e.m, e.tc) : e.m, soles: true });
+          hecho(decision, { ...e, m: decision === "convertir" ? enSoles(e.m, e.tc) : e.m, soles: true, editado: decision === "ya_en_soles" });
         } else if (que === "excluir") {
           if (f0.origen === "agregada") continue;
           await ok(accion(c, id, "excluir", { motivo: "prueba" }) as Promise<any>);
