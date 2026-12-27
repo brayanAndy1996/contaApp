@@ -201,9 +201,9 @@ export interface VentaDto extends MontosVentaDto {
   /** D12: la exclusión vigente (la venta no entra al TXT) o null. */
   exclusion: ExclusionVenta | null;
   /** 059b: `n` de la versión vigente; la 1 es la venta guardada. */
-  version?: number;
+  version: number;
   /** 059b: algún monto vigente difiere del original. */
-  corregida?: boolean;
+  corregida: boolean;
   /** 059b: el IGV de una venta corregida no cuadra con su base; solo existe en ese caso. */
   igvNoCuadra?: true;
   /** Spec 043: datos para SUNAT de la venta; la propiedad no existe si no tiene ninguno. */

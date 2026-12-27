@@ -19,7 +19,8 @@ import { eventoSse, idTrabajo } from "./trabajos";
 //  - Página:      { filas: VentaVista[], total, pagina, tamano: number | "todas", avisos: ("todas_limitada")[] }
 //  - Venta:       { id, origen: "sire"|"manual", tipo, serie, numero, fechaEmision, tipoDocContraparte|null,
 //                   docContraparte, moneda: "PEN"|"USD", tipoCambio|null, baseGravada, igv, exonerada,
-//                   inafecta, isc, icbper, otros, total, cuadra: boolean }  (T22b, D26: `cuadra` lo calcula el backend al leer)
+//                   inafecta, isc, icbper, otros, total, cuadra: boolean, version, corregida, igvNoCuadra? }
+//                   (T22b, D26: `cuadra` lo calcula el backend al leer; 059b: versión vigente)
 //  - Resumen:     { porTipo: ({ tipo, cantidad, ...columnas })[], total: { cantidad, ...columnas },
 //                   sinConvertir: { clave, moneda }[], avisos: ("usd_sin_tipo_cambio")[] }
 //  - Correlat.:   { series: { tipo, serie, estado, faltantes: { desde, hasta, estado, comentario? }[],
@@ -247,6 +248,12 @@ export interface VentaVista {
   total: string;
   /** T22b (D26): el backend lo calcula al leer; `false` si Σ de las siete columnas no es el total. */
   cuadra: boolean;
+  /** 059b: `n` de la versión vigente; la 1 es la venta guardada. */
+  version: number;
+  /** 059b: algún monto vigente difiere del original. */
+  corregida: boolean;
+  /** 059b: solo en una corregida cuyo IGV no cuadra con su base. */
+  igvNoCuadra?: true;
 }
 
 let contadorVentas = 0;
@@ -272,6 +279,8 @@ export function ventaDe(parcial: Partial<VentaVista> = {}): VentaVista {
     otros: "0.00",
     total: "118.00",
     cuadra: true,
+    version: 1,
+    corregida: false,
     ...parcial,
   };
 }

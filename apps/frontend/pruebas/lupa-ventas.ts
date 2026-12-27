@@ -47,6 +47,7 @@ export function detalleVentaSinXml(
       origenSerie: "E",
       noCuadra: !v.cuadra,
       excluida: false,
+      corregida: v.corregida,
     },
     items: [],
     comparacion: COLUMNAS.map((columna) => ({ columna, sire: sire[columna], xml: null, difiere: false })),
