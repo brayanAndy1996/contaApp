@@ -6,7 +6,18 @@ import type { ContappDb } from "@contapp/db";
 import type { FilaPropuestaSire } from "@contapp/sunat";
 import type { Redis } from "ioredis";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { estadoDe, fijarEstado, type Libro } from "../../../test/archivos.js";
+import {
+  AlmacenEspia,
+  ctxDe,
+  encolarGenerar,
+  estadoDe,
+  fijarEstado,
+  limpiarArchivos,
+  sembrarVersion,
+  versionesDe,
+  type Libro,
+  type ParametrosGenerar,
+} from "../../../test/archivos.js";
 import { contarCompras, filaCompra, limpiarCompras } from "../../../test/compras.js";
 import { arrancar007b, esperarTerminal } from "../../../test/procesadores-007b.js";
 import { AlmacenFalso } from "../../../test/sire-archivo.js";
@@ -24,6 +35,7 @@ import {
   SireApiControlado,
   type FilaVenta,
 } from "../../../test/ventas.js";
+import { generarArchivo } from "./generar-archivo.js";
 import { importarPropuesta } from "./importar-propuesta.js";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
@@ -49,6 +61,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await restaurarConfig(admin).catch(() => undefined);
+  await limpiarArchivos(admin, e?.estudios ?? []).catch(() => undefined);
   await limpiarCompras(admin, e?.estudios ?? []).catch(() => undefined);
   await limpiarVentas(admin, e?.estudios ?? []).catch(() => undefined);
   await e?.limpiar();
@@ -119,5 +132,39 @@ describe("importación del archivo de compras (044)", () => {
     const correr = importarPropuesta({ db: dbWorker, storage: almacen })({ trabajo, conToken: () => Promise.reject(new Error("sin token")) } as never);
     await expect(correr).rejects.toMatchObject({ clase: "datos" });
     expect([await contarCompras(admin, m.c.id), (await propuestasDe(admin, m.c.id)).length, almacen.objetos.has(objeto)]).toEqual([0, 0, false]);
+  });
+});
+
+describe.each(["compras", "ventas"] as const)("generar %s con el periodo ya `enviado` (H-059b-5)", (libro) => {
+  /** La versión 1 sembrada tiene la huella `c…c`; corre un trabajo nuevo con `huella` y devuelve lo que quedó. */
+  async function generarCon(huella: string) {
+    const m = await mundoVentas(e, backend, { ruc: RUC_FIXTURE });
+    const cancelar = (id: string) =>
+      admin.pool.query("update job_registro set estado = 'cancelado', motivo = 'cancelado_usuario', terminado_en = now(), actualizado_en = now() where id = $1", [id]);
+    const deApoyo = await encolarDescarga(backend, redis, prefijo, m, { libro });
+    await cancelar(deApoyo);
+    const archivoId = await sembrarVersion(admin, m, libro, deApoyo);
+    await fijarEstado(admin, libro, m, "enviado" as never);
+    const antes = { estado: await estadoDe(admin, libro, m.c.id), versiones: await versionesDe(admin, m.c.id) };
+    const p: ParametrosGenerar = { periodo: PERIODO, libro, estadoVisto: "abierto", huella };
+    const id = await encolarGenerar(admin, backend, redis, prefijo, m, p);
+    await cancelar(id);
+    const almacen = new AlmacenEspia();
+    const guardar = vi.spyOn(almacen, "guardar");
+    const r: unknown = await generarArchivo({ db: dbWorker, storage: almacen })(ctxDe(m, id, p)).catch((x: unknown) => x);
+    // El estado (con quién y cuándo lo marcó) y las versiones quedan como estaban, y no se guarda ningún ZIP.
+    expect({ estado: await estadoDe(admin, libro, m.c.id), versiones: await versionesDe(admin, m.c.id) }).toEqual(antes);
+    expect(guardar).not.toHaveBeenCalled();
+    return { r, archivoId };
+  }
+
+  it("la misma huella: devuelve la versión existente, sin cambiar nada", async () => {
+    const { r, archivoId } = await generarCon("c".repeat(64));
+    expect(r).toMatchObject({ archivoId, version: 1, nueva: false });
+  });
+
+  it("otra huella: estado_invalido, sin cambiar nada", async () => {
+    const { r } = await generarCon("d".repeat(64));
+    expect(r).toMatchObject({ clase: "datos", detalle: "estado_invalido" });
   });
 });
