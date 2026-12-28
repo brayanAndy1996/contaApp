@@ -17,8 +17,8 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (0
 | T11 | Frontend | frontend | sonnet · high | T10 | T9, T12 a T14 | ✓ | — | 1, 3, 5, 6 | [x] |
 | T12 | Ronda adversarial 1: dominio y archivo | adversario | opus · high | T3, T4 | T7 a T11 | — | ✓ | 2, 4, 5, 7 | [x] |
 | T13 | Corregir hallazgos de T12 | backend | opus · high | T9, T12 | T11 | — | — | 2, 4, 5, 7 | [x] |
-| T14 | Ronda adversarial 2: migración, API y RLS | adversario | opus · high | T13 | T11 | — | ✓ | 1, 3, 6 a 8 | [~] |
-| T15 | Corregir hallazgos de T14 | backend | opus · high | T11, T14 | — | — | — | según hallazgo | [ ] |
+| T14 | Ronda adversarial 2: migración, API y RLS | adversario | opus · high | T13 | T11 | — | ✓ | 1, 3, 6 a 8 | [x] |
+| T15 | Corregir hallazgos de T14 | backend | opus · high | T11, T14 | — | — | — | según hallazgo | [~] |
 | T16 | ZIP sintético y pasos para el usuario | devops | haiku · max | T5, T15 | T18, T19 | — | — | 9 | [ ] |
 | T17 | Validar el ZIP en el PVSIRE | usuario | — | T16 | T18, T19 | — | — | 9 | [ ] |
 | T18 | E2E, criterios y capturas | tester | sonnet · high | T23 | T16, T17, T19 | — | — | 1 a 8 | [ ] |

@@ -77,6 +77,10 @@ Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 - [060] H-060-1 · baja · corregido (046dd590) — `packages/domain/src/complemento/index.ts:123`: una nota guardada sin fecha y recibida dos veces con fechas contradictorias sale «igual» y oculta la diferencia. Prueba: `packages/domain/src/ventas/ronda1-060.adv.spec.ts`.
 - [060] A-1 · decisión del usuario — en una nota de un periodo anterior se validan base y descuento por separado, pero el archivo escribe la suma: la misma línea se acepta o se bloquea según el reparto.
 - [060] A-2 · decisión del usuario — un descuento de base sin descuento de IGV pasa sin aviso.
+- [060] H-060-2 · media · abierto — `apps/worker/…/generar-archivo.ts:399`: en notas de periodo anterior, dos repartos distintos dan el mismo TXT y se reutiliza la versión con su conteo viejo; el previo y la versión no coinciden y «Aceptar propuesta» se cancela o se permite de más. No cambia lo declarado. Lo corrige T15.
+- [060] H-060-3 · baja · abierto — `detalle-venta.ts:41,42,46`: la lupa da 500 si base + descuento (o exonerada + inafecta) pasa de 12 enteros. Lo corrige T15.
+- [060] H-060-4 · baja · abierto — `prorrata/vistas.ts:187`, `lectura.service.ts:63`: 500 en la prorrata si una suma intermedia pasa de 12 enteros. Lo corrige T15.
+- [060] H-060-5 · baja · aceptado — la 0116 puede abortar (40P01) si coincide con una generación de archivo; se puede repetir. Se despliega sin generaciones en curso (T19 lo pone en la guía).
 - [060] A-3 · a la espera de una propuesta real — un «-» en «Nro Final (Rango)» se rechaza como rango (antes también se rechazaba).
 - [060] A-4 · baja · aceptado — un IVAP de 0.01 sin base no avisa: cabe en el ±0.01 de P-5.
 - [037] H-5 · baja · aceptado — `packages/storage/src/local.ts`: la purga no es atómica entre comprobar el padre y el `rename`. Límite aceptado por el usuario: requisito de despliegue en `037-*/spec.md` («Límites aceptados»). Caracterización R2-S1: `packages/storage/src/purga-r2.adv.spec.ts`.
