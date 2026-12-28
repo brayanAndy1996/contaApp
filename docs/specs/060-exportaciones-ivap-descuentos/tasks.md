@@ -22,7 +22,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (0
 | T16 | ZIP sintético y pasos para el usuario | devops | haiku · max | T5, T15 | T18, T19 | — | — | 9 | [ ] |
 | T17 | Validar el ZIP en el PVSIRE | usuario | — | T16 | T18, T19 | — | — | 9 | [ ] |
 | T18 | E2E, criterios y capturas | tester | sonnet · high | T23 | T16, T17, T19 | — | — | 1 a 8 | [ ] |
-| T19 | Guía, curso y requerimientos | devops | sonnet · high | T23 | T16 a T18 | — | — | — | [~] |
+| T19 | Guía, curso y requerimientos | devops | sonnet · high | T23 | T16 a T18 | — | — | — | [x] |
 | T20 | Revisión final contra la spec | arquitecto | opus · high | T18, T19 | T17 | — | — | 1 a 9 | [ ] |
 | T21 | Cierre | devops | haiku · max | T17, T20 | — | — | — | — | [ ] |
 | T22 | Pruebas del error de importar compras (rojo) | tester | sonnet · high | T9, T11 | T12 a T14 | ✓ | — | — | [x] |
