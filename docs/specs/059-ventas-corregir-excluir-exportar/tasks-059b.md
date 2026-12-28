@@ -18,7 +18,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (R
 | C11 | E2E, criterios y capturas | tester | sonnet | C10 | — | — | [x] |
 | C12 | Guía, curso y requerimientos ∥ C11 | devops | sonnet | C10 | — | — | [x] |
 | C13 | Revisión final contra la spec | arquitecto | opus | C11, C12 | — | — | [x] |
-| C14 | Cierre | devops | haiku | C13 | — | — | [ ] |
+| C14 | Cierre | devops | haiku | C13 | — | — | [x] |
 
 El CI se mira con C6 y C8 hechas: antes no compila todo. C5 y C7 van seguidas si solo hay un tester. C12 va con sonnet: en la 059a, la guía dejó un hallazgo medio. P-8 cerrada: el diálogo de 0.00 avisa de las notas vigentes (C5 a C8). Escalamientos: —
 

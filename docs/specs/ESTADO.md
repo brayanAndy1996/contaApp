@@ -66,7 +66,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 054-xml-cpe | A | borrador | T0 | XML real por la API `consultacpe`, no documentada. Bloqueada por T0: prueba del usuario en Postman. Detalle: `054-*/spec.md` |
 | 072-montos-usd-soles | A | en curso | — | Corte 1 en `main` (58fcb93, PR #35): compras en soles. Corte 2 (ventas) espera P-1. Migración 0113 (siguiente libre: 0116). Detalle: `072-*/cierre.md` |
 | 058-grilla-compras | A | hecha | — | En `main`: 058a (3bdb267, PR #36) y 058b (725b4129, PR #40): corregir fecha y TC, migración 0114. Revisar el primer envío real con una compra corregida. Detalle: `058-*/cierre.md` |
-| 059-ventas-corregir-excluir-exportar | A | hecha | — | 059a en `main` (69104d75, PR #39). 059b hecha, a falta de fusionar el PR (CI pendiente); migración 0115 (`venta_version`). Detalle: `059-*/cierre.md` |
+| 059-ventas-corregir-excluir-exportar | A | hecha | — | 059a en `main` (69104d75, PR #39). 059b en `main` (f1bf4f4e, PR #41), con migración 0115 (`venta_version`). Detalle: `059-*/cierre.md` |
 | 055 a 057 y 060 a 071 | — | pendiente | — | Requerimientos del contador, con orden y ficha por spec: [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md) |
 
 ## Hallazgos adversariales abiertos
