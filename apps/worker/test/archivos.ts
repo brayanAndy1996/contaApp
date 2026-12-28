@@ -80,8 +80,9 @@ export function ventaBoleta(
 const SQL_VENTA = `insert into venta (
     tenant_id, cliente_id, periodo, propuesta_id, origen, clave, tipo, serie, numero, numero_n, fecha,
     tipo_doc_contraparte, doc_contraparte, moneda, tipo_cambio, base_gravada, igv, exonerada, inafecta, isc, icbper, otros,
-    total, creada_por)
-  values ($1, $2, $3, $4, 'sire', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, null)
+    total, creada_por, exportacion, descuento_base, descuento_igv, base_ivap, ivap)
+  values ($1, $2, $3, $4, 'sire', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, null,
+          $23, $24, $25, $26, $27)
   returning id`;
 
 /** Venta de origen SIRE colgada de una propuesta (créala con `sembrarPropuesta`). Devuelve su id. */
@@ -116,6 +117,11 @@ export async function sembrarVentaSire(
     f.icbper,
     f.otros,
     f.total,
+    f.exportacion ?? "0.00",
+    f.descuentoBase ?? "0.00",
+    f.descuentoIgv ?? "0.00",
+    f.baseIvap ?? "0.00",
+    f.ivap ?? "0.00",
   ]);
   return r.rows[0].id as string;
 }
@@ -318,6 +324,8 @@ const SELECT_VENTA = `select v.id, v.origen, v.tipo, v.serie, v.numero, v.fecha:
             v.doc_contraparte, v.moneda, v.tipo_cambio::text as tipo_cambio, v.base_gravada::text as base_gravada,
             v.igv::text as igv, v.exonerada::text as exonerada, v.inafecta::text as inafecta, v.isc::text as isc,
             v.icbper::text as icbper, v.otros::text as otros, v.total::text as total,
+            v.exportacion::text as exportacion, v.descuento_base::text as descuento_base,
+            v.descuento_igv::text as descuento_igv, v.base_ivap::text as base_ivap, v.ivap::text as ivap,
             v.fecha_vencimiento::text as fecha_vencimiento, v.mod_fecha::text as mod_fecha, rtrim(v.mod_tipo) as mod_tipo, v.mod_serie,
             v.mod_numero, v.nombre_contraparte`;
 const SQL_VENTAS: Record<"original" | "vigente", string> = {
@@ -340,7 +348,9 @@ async function versionesVigentes(admin: ContappDb, clienteId: string, periodo: s
   if (hay.rows[0].hay !== true) return new Map();
   const r = await admin.pool.query(
     `select distinct on (venta_id) venta_id, base_gravada::text as base_gravada, igv::text as igv, exonerada::text as exonerada,
-            inafecta::text as inafecta, isc::text as isc, icbper::text as icbper, otros::text as otros, total::text as total
+            inafecta::text as inafecta, isc::text as isc, icbper::text as icbper, otros::text as otros, total::text as total,
+            exportacion::text as exportacion, descuento_base::text as descuento_base, descuento_igv::text as descuento_igv,
+            base_ivap::text as base_ivap, ivap::text as ivap
        from venta_version where cliente_id = $1 and periodo = $2 order by venta_id, n desc`,
     [clienteId, periodo],
   );
@@ -373,6 +383,11 @@ export async function ventasPlanas(
     isc: f.isc as string,
     icbper: f.icbper as string,
     otros: f.otros as string,
+    exportacion: f.exportacion as string,
+    descuentoBase: f.descuento_base as string,
+    descuentoIgv: f.descuento_igv as string,
+    baseIvap: f.base_ivap as string,
+    ivap: f.ivap as string,
     total: f.total as string,
     excluida: f.excluida as boolean,
     ...datosDeFila(f, false),

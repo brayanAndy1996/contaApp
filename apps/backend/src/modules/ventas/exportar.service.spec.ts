@@ -50,7 +50,14 @@ const fila = (numero: string, exclusion: unknown) => ({
   isc: "0.00",
   icbper: "0.00",
   otros: "0.00",
+  exportacion: "0.00",
+  descuentoBase: "0.00",
+  descuentoIgv: "0.00",
+  baseIvap: "0.00",
+  ivap: "0.00",
   total: "118.00", version: 1,
+  valorFob: null,
+  opGratuitas: null,
   exclusion,
 });
 

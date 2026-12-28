@@ -109,7 +109,7 @@ async function sembrarXml(
 }
 
 describe("CA-1 · la lupa de B001-290 sin XML (RF-090, RF-091)", () => {
-  it("cabecera con «Consumidor final», origen y marcas, «sin_xml» y las 7 columnas sin XML; descargar da 404", async () => {
+  it("cabecera con «Consumidor final», origen y marcas, «sin_xml» y las 10 columnas sin XML; descargar da 404", async () => {
     const { c, ids } = await escenario(boletas290y292());
     const r = await detalle(lectura, c, ids[0]!);
     expect(r.status, r.text).toBe(200);
@@ -126,7 +126,7 @@ describe("CA-1 · la lupa de B001-290 sin XML (RF-090, RF-091)", () => {
     });
     expect(r.body.xml).toEqual({ estado: "sin_xml" });
     expect(r.body.items).toEqual([]);
-    expect(r.body.comparacion).toHaveLength(7);
+    expect(r.body.comparacion).toHaveLength(10); // 060a R-8
     expect(r.body.comparacion.every((f: any) => f.xml === null && f.difiere === false)).toBe(true);
     expect(r.headers["cache-control"]).toMatch(/no-store/);
     expect(r.headers["x-content-type-options"]).toBe("nosniff");
@@ -141,7 +141,7 @@ describe("CA-1 · la lupa de B001-290 sin XML (RF-090, RF-091)", () => {
   });
 });
 
-describe("CA-2 · con XML guardado la lupa trae ítems y 7 columnas, y se descarga como adjunto", () => {
+describe("CA-2 · con XML guardado la lupa trae ítems y 10 columnas, y se descarga como adjunto", () => {
   it("XML igual a la venta: 2 ítems, ninguna diferencia, autor y cuándo; descarga con nosniff y los mismos bytes", async () => {
     const { c, ids } = await escenario([FILA_2056()]);
     const cuerpo = bytes(xmlVenta2056(c));
@@ -153,16 +153,8 @@ describe("CA-2 · con XML guardado la lupa trae ítems y 7 columnas, y se descar
     expect(r.body.xml).toMatchObject({ estado: "disponible", origen: "subido", subidoPor: contador.id });
     expect(r.body.xml.subidoEn).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(r.body.items).toHaveLength(2);
-    expect(r.body.comparacion.map((f: any) => f.columna)).toEqual([
-      "bi",
-      "igv",
-      "noGravado",
-      "isc",
-      "icbper",
-      "otrosTributos",
-      "total",
-    ]);
-    expect(r.body.comparacion.every((f: any) => f.xml !== null && f.difiere === false)).toBe(true);
+    expect(r.body.comparacion.map((f: any) => f.columna)).toEqual(["bi", "igv", "exportacion", "noGravado", "isc", "baseIvap", "ivap", "icbper", "otrosTributos", "total"]);
+    expect(r.body.comparacion.every((f: any) => (f.xml !== null || f.sinComparar === true) && f.difiere === false)).toBe(true);
     // Ni la ruta de storage, ni el hash, ni el estudio salen.
     expect(JSON.stringify(r.body)).not.toMatch(/xml\/[0-9a-f-]{36}|sha256|tenant/i);
 

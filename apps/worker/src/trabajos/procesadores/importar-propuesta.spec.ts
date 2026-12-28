@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { ErrorDatosSire, leerArchivoCompras } from "@contapp/sire-archivo";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clasificarFallo } from "../clasificar-fallo.js";
 import { ErrorPropuesta } from "../persistidores/errores.js";
 import { borrarImportacionDescartada, importarPropuesta } from "./importar-propuesta.js";
 
@@ -128,5 +129,20 @@ describe("importarPropuesta · errores que no necesitan BD", () => {
     const e = await falla(proc(contexto({ creadoPor: null })));
     expect(e.detalle).toBe("usuario_requerido");
     expect(s.leer).not.toHaveBeenCalled();
+  });
+});
+
+// Spec 060a (R-9): al importar, el rango termina con el mismo motivo que al descargar. El lector de compras no lo lanza hoy (compras no
+// cambia en la 060a), así que se le pide al doble.
+describe("importarPropuesta · comprobantes por rango (060a)", () => {
+  it("el error del lector se clasifica como «rango» y el objeto se borra (es definitivo)", async () => {
+    vi.mocked(leerArchivoCompras).mockImplementationOnce(() => {
+      throw new ErrorDatosSire("rango_no_soportado");
+    });
+    const s = storage();
+    const proc = importarPropuesta({ db: {} as never, storage: s, persistidores: { compras: {} } as never });
+    const e = await falla(proc(contexto()));
+    expect(clasificarFallo(e)).toBe("rango");
+    expect(s.eliminar).toHaveBeenCalledExactlyOnceWith(OBJETO);
   });
 });

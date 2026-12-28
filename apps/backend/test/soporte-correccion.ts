@@ -11,11 +11,15 @@
 // Siembra de `venta_version` (0115; columnas de `tests/aislamiento/venta-version-tablas-059b.spec.ts`) por SQL.
 import { base, PERIODO, type BancoVentas, type FilaV } from "./soporte-ventas.js";
 
-export const COMPONENTES = ["baseGravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros"] as const;
+// Spec 060a (R-6): los componentes pasan de 7 a 12, todos obligatorios en el cuerpo de corregir (por eso cambia este soporte).
+export const COMPONENTES = [
+  "baseGravada", "descuentoBase", "igv", "descuentoIgv", "exportacion", "exonerada", "inafecta", "isc", "baseIvap", "ivap",
+  "icbper", "otros",
+] as const;
 export type Componentes = Record<(typeof COMPONENTES)[number], string>;
 export type Montos8 = Componentes & { total: string };
 
-/** Los 7 componentes del cuerpo: 0.00 salvo lo que se pida. */
+/** Los 12 componentes del cuerpo: 0.00 salvo lo que se pida. */
 export const componentes = (o: Partial<Componentes> = {}): Componentes => ({
   baseGravada: "0.00",
   igv: "0.00",
@@ -24,9 +28,14 @@ export const componentes = (o: Partial<Componentes> = {}): Componentes => ({
   isc: "0.00",
   icbper: "0.00",
   otros: "0.00",
+  exportacion: "0.00",
+  descuentoBase: "0.00",
+  descuentoIgv: "0.00",
+  baseIvap: "0.00",
+  ivap: "0.00",
   ...o,
 });
-/** Los 8 montos de una respuesta, con su total. */
+/** Los 13 montos de una respuesta, con su total. */
 export const montos8 = (total: string, o: Partial<Componentes> = {}): Montos8 => ({ ...componentes(o), total });
 export const CERO = montos8("0.00");
 
@@ -62,7 +71,9 @@ export const versionesVentaBd = (sql: Sql, clienteId: string): Promise<FilaVersi
   sql(
     `select venta_id, n::int as n, accion, usuario_id, base_gravada::text as "baseGravada", igv::text as igv,
             exonerada::text as exonerada, inafecta::text as inafecta, isc::text as isc, icbper::text as icbper,
-            otros::text as otros, total::text as total
+            otros::text as otros, total::text as total, exportacion::text as exportacion,
+            descuento_base::text as "descuentoBase", descuento_igv::text as "descuentoIgv", base_ivap::text as "baseIvap",
+            ivap::text as ivap
        from venta_version where cliente_id = $1 order by venta_id, n`,
     [clienteId],
   ) as Promise<FilaVersionBd[]>;

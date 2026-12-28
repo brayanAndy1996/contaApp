@@ -129,7 +129,7 @@ it("ventas `enviado`: compras sí se descarga; reabierto, la descarga agrega la 
     await backend.withTenant({ tenantId: m.T, userId: m.u }, async (tx) => {
       await bloquearPeriodoLibro(tx, m.c.id, PERIODO, "ventas");
       const { version } = (await leerFilaVenta(tx, m.c.id, PERIODO, b1!.id))!;
-      const montos = { baseGravada: "200.00", igv: "36.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", total: "236.00" };
+      const montos = { baseGravada: "200.00", igv: "36.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", total: "236.00", exportacion: "0.00", descuentoBase: "0.00", descuentoIgv: "0.00", baseIvap: "0.00", ivap: "0.00" };
       await corregirVenta(tx, { clienteId: m.c.id, periodo: PERIODO, ventaId: b1!.id, versionBase: version, usuarioId: m.u, montos });
     });
     expect(await generar(m, almacen, await huellaDe(m), "revisado")).toMatchObject({ version: 2, nueva: true, lineas: 2 });

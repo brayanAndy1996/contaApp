@@ -5,7 +5,7 @@
 //  - Formato real: `mapearVentas(leerTxt(bytes), { ruc, periodo })` con el RUC del CLIENTE y el periodo de la RUTA; después el mismo
 //    `validarFilaVenta` y la misma vista previa/confirmación de 013 (todo o nada, complemento de D16, `fuente = 'importacion'`).
 //  - Errores del lector -> `VentasError`: respuesta_ajena -> 422 `archivo_ajeno`; encabezado -> 400 `columnas_faltantes`; fila ->
-//    422 `filas_con_errores`; columna sin equivalente con monto -> 422 `columna_sin_equivalente`; ZIP malo o TXT que no es UTF-8 ->
+//    422 `filas_con_errores`; `Nro Final (Rango)` -> 422 `rango_no_soportado` (060a; antes `columna_sin_equivalente`); ZIP malo o TXT que no es UTF-8 ->
 //    400 `archivo_invalido`. (Los estados 422/422/400 de los códigos NUEVOS los fija esta prueba; el implementador usa los mismos.)
 //  - Gate de producción (A5): con `NODE_ENV=production` el real se acepta y el provisional da 422 `layout_no_oficial`.
 // Rojo: hoy el TXT real responde `columnas_faltantes` (solo se lee el layout provisional).
@@ -79,6 +79,15 @@ const vacio = async (clienteId: string) =>
 const esperadas = (bytes: Uint8Array, ruc = RUC_FIXTURE, periodo = PERIODO_FIXTURE) =>
   mapearVentas(leerTxt(bytes), { ruc, periodo });
 
+const montos060 = async (clienteId: string, ventaId: string): Promise<Record<string, string>> =>
+  (
+    await v.b.sql(
+      `select exportacion::text as exportacion, descuento_base::text as descuento_base, descuento_igv::text as descuento_igv,
+              base_ivap::text as base_ivap, ivap::text as ivap from venta where cliente_id = $1 and id = $2`,
+      [clienteId, ventaId],
+    )
+  )[0] as Record<string, string>;
+
 /** CA-1: lo guardado es, fila por fila y monto por monto, lo que produce el mapeo de 041 con ese archivo. */
 async function igualAlMapeo(clienteId: string, bytes: Uint8Array): Promise<void> {
   const esp = esperadas(bytes === ZIP ? TXT : bytes); // el ZIP lleva el mismo TXT: el lector de TXT no lee un ZIP
@@ -100,6 +109,7 @@ async function igualAlMapeo(clienteId: string, bytes: Uint8Array): Promise<void>
       isc: x!.isc,
       icbper: x!.icbper,
       otros: x!.otros,
+      ...(await montos060(clienteId, x!.id)), // 060a
       total: x!.total,
     }).toEqual({
       tipo_doc_contraparte: f.tipoDocContraparte ?? "0", // la columna es NOT NULL: sin tipo, 013 guarda "0" (TIPO_DOC_AUSENTE)
@@ -114,6 +124,11 @@ async function igualAlMapeo(clienteId: string, bytes: Uint8Array): Promise<void>
       isc: f.isc,
       icbper: f.icbper,
       otros: f.otros,
+      exportacion: f.exportacion,
+      descuento_base: f.descuentoBase,
+      descuento_igv: f.descuentoIgv,
+      base_ivap: f.baseIvap,
+      ivap: f.ivap,
       total: f.total,
     });
   }
@@ -307,26 +322,23 @@ describe("CA-3 · encabezado: columna faltante, encabezado de otro libro o archi
   });
 });
 
-describe("CA-6 · columna sin equivalente con monto: 422 columna_sin_equivalente (P-7 = rechazar el archivo)", () => {
-  it.each([
-    ["Valor Facturado Exportación", "100.00"],
-    ["Dscto BI", "5.00"],
-    ["IVAP", "10.00"],
-    ["Valor OP Gratuitas", "30.00"],
-  ])("%s con %s: se rechaza el archivo entero, también dentro de un ZIP", async (columna, monto) => {
-    const malo = conCelda(TXT, 2, columna, monto);
+// 060a (R-1, R-9) cambia la CA-6 de 044: exportación, IVAP, descuentos, FOB y gratuitas ya se aceptan (ver `exportacion-060.int.spec.ts`);
+// lo único que sigue rechazando el archivo entero es `Nro Final (Rango)`, con su propio código.
+describe("CA-6 · comprobantes por rango: 422 rango_no_soportado (060a R-9)", () => {
+  it.each(["5", "A", "0009"])("Nro Final (Rango) = %s: se rechaza el archivo entero, también dentro de un ZIP", async (valor) => {
+    const malo = conCelda(TXT, 2, "Nro Final (Rango)", valor);
     for (const bytes of [malo, enZip(malo)]) {
       for (const paso of [previa, confirmar]) {
         const r = await paso(contador, real.id, bytes);
-        expect(r.status, `${columna}: ${r.texto}`).toBe(422);
-        expect(r.json).toEqual({ codigo: "columna_sin_equivalente" });
+        expect(r.status, r.texto).toBe(422);
+        expect(r.json).toEqual({ codigo: "rango_no_soportado" });
       }
     }
     await vacio(real.id);
   });
 
-  it("con cero o vacío en esas columnas el archivo se acepta (es el caso del archivo base)", async () => {
-    const r = await previa(contador, real.id, conCelda(TXT, 2, "Dscto BI", "0.00"));
+  it("con cero en esa columna el archivo se acepta", async () => {
+    const r = await previa(contador, real.id, conCelda(TXT, 2, "Nro Final (Rango)", "0"));
     expect(r.status, r.texto).toBe(200);
   });
 });

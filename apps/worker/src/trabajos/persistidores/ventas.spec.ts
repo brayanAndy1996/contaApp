@@ -147,3 +147,42 @@ describe("registro de persistidores", () => {
     expect(PERSISTIDORES.ventas).toBe(persistidorVentas);
   });
 });
+
+// Spec 060a: los cinco montos nuevos, y FOB y gratuitas (que `validarFilaVenta` no devuelve), llegan a lo que se guarda.
+describe("persistidorVentas.preparar · exportación, IVAP, descuentos e informativos (060a)", () => {
+  const nuevos = { exportacion: "7", descuentoBase: "-50", descuentoIgv: "-9", baseIvap: "200", ivap: "8" };
+  const guardados = { exportacion: "7.00", descuentoBase: "-50.00", descuentoIgv: "-9.00", baseIvap: "200.00", ivap: "8.00" };
+
+  it("cada uno en su campo, en lo que se compara y en lo que se guarda", () => {
+    const [f] = persistidorVentas.preparar([cruda(nuevos)]);
+    expect(f!.campos).toMatchObject(guardados);
+    expect(f!.datos).toMatchObject(guardados);
+  });
+
+  it("en 0.00 no viajan en `campos` (lo anterior se compara igual) pero se guardan", () => {
+    const cero = { exportacion: "0.00", descuentoBase: "0.00", descuentoIgv: "0.00", baseIvap: "0.00", ivap: "0.00" };
+    const [f] = persistidorVentas.preparar([cruda(cero)]);
+    for (const c of Object.keys(cero)) expect(f!.campos).not.toHaveProperty(c);
+    expect(f!.datos).toMatchObject(cero);
+  });
+
+  it("FOB y gratuitas van a lo que se guarda y no se comparan", () => {
+    const [f] = persistidorVentas.preparar([cruda({ valorFob: "1950.00", opGratuitas: "25.50" })]);
+    expect(f!.datos).toMatchObject({ valorFob: "1950.00", opGratuitas: "25.50" });
+    expect(f!.campos).not.toHaveProperty("valorFob");
+    expect(f!.campos).not.toHaveProperty("opGratuitas");
+  });
+
+  it("sin FOB ni gratuitas: sin dato, nunca 0.00", () => {
+    const [f] = persistidorVentas.preparar([cruda()]);
+    const datos = f!.datos as { valorFob?: string | null; opGratuitas?: string | null };
+    expect([datos.valorFob ?? null, datos.opGratuitas ?? null]).toEqual([null, null]);
+  });
+
+  it("la fecha del documento modificado viaja como `modFecha`, fuera de `campos` (R-3)", () => {
+    const modificado = { fecha: "2026-09-15", tipo: "01", serie: "F002", numero: "5" };
+    const [f] = persistidorVentas.preparar([cruda({ tipo: "07", datosOficiales: { modificado } })]);
+    expect((f as { modFecha?: string }).modFecha).toBe("2026-09-15");
+    expect(f!.campos).not.toHaveProperty("modFecha");
+  });
+});

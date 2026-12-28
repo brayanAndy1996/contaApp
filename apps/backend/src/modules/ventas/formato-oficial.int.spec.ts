@@ -20,7 +20,7 @@ const TXT = fixtureSire(VENTAS_REAL);
 const NUEVAS = ["CAR SUNAT", "Fecha Vcto/Pago", "Fecha Emisión Doc Modificado", "Tipo CP Modificado", "Serie CP Modificado", "Nro CP Modificado", "Apellidos Nombres/ Razón Social"];
 // Las claves del `VentaDto` de hoy (agregar.int.spec.ts): sin datos nuevos no cambian.
 const COLUMNAS_DTO = [
-  "baseGravada", "corregida", "cuadra", "docContraparte", "exclusion", "exonerada", "fechaEmision", "icbper", "id", "igv", "inafecta", "isc", "moneda",
+  "baseGravada", "baseIvap", "corregida", "cuadra", "descuentoBase", "descuentoIgv", "docContraparte", "exclusion", "exonerada", "exportacion", "fechaEmision", "icbper", "id", "igv", "inafecta", "isc", "ivap", "moneda",
   "numero", "origen", "otros", "serie", "tipo", "tipoCambio", "tipoDocContraparte", "total", "version",
 ];
 const DATOS = {

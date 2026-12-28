@@ -50,6 +50,11 @@ const CEROS = {
   isc: "0.00",
   icbper: "0.00",
   otros: "0.00",
+  exportacion: "0.00",
+  descuentoBase: "0.00",
+  descuentoIgv: "0.00",
+  baseIvap: "0.00",
+  ivap: "0.00",
 };
 /** Boleta corregida (versión 2) de 500.00 + 90.00: sirve para las tres escrituras. */
 const FILA = {

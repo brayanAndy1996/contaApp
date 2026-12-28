@@ -56,6 +56,15 @@ export interface FilaVenta {
   isc: string;
   icbper: string;
   otros: string;
+  /** 060a: ausente = 0.00 (el puerto real siempre los trae). */
+  exportacion?: string;
+  descuentoBase?: string;
+  descuentoIgv?: string;
+  baseIvap?: string;
+  ivap?: string;
+  /** 060a: informativos; ausente = sin dato. */
+  valorFob?: string;
+  opGratuitas?: string;
   total: string;
 }
 
@@ -546,7 +555,7 @@ export async function sembrarManual(
   return r.rows[0].id as string;
 }
 
-/** Los 8 montos de una versión (spec 059b). */
+/** Los montos de una versión (spec 059b; los cinco de 060a, ausentes = 0.00). */
 export interface MontosVersion {
   baseGravada: string;
   igv: string;
@@ -555,6 +564,11 @@ export interface MontosVersion {
   isc: string;
   icbper: string;
   otros: string;
+  exportacion?: string;
+  descuentoBase?: string;
+  descuentoIgv?: string;
+  baseIvap?: string;
+  ivap?: string;
   total: string;
 }
 
@@ -565,12 +579,15 @@ export async function sembrarVersionVenta(
   ventaId: string,
   o: { n?: number; accion?: "corregir" | "cero" | "original"; montos?: Partial<MontosVersion>; periodo?: string } = {},
 ): Promise<void> {
-  const cero = { baseGravada: "0.00", igv: "0.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", total: "0.00" };
+  const cero = {
+    baseGravada: "0.00", igv: "0.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00",
+    exportacion: "0.00", descuentoBase: "0.00", descuentoIgv: "0.00", baseIvap: "0.00", ivap: "0.00", total: "0.00",
+  };
   const x = { ...cero, ...o.montos };
   await admin.pool.query(
     `insert into venta_version (tenant_id, cliente_id, periodo, venta_id, n, base_gravada, igv, exonerada, inafecta, isc, icbper,
-                                otros, total, accion, usuario_id)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+                                otros, total, accion, usuario_id, exportacion, descuento_base, descuento_igv, base_ivap, ivap)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
     [
       m.T,
       m.c.id,
@@ -587,6 +604,11 @@ export async function sembrarVersionVenta(
       x.total,
       o.accion ?? "corregir",
       m.u,
+      x.exportacion,
+      x.descuentoBase,
+      x.descuentoIgv,
+      x.baseIvap,
+      x.ivap,
     ],
   );
 }

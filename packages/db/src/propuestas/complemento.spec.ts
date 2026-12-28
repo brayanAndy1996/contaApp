@@ -10,6 +10,7 @@ import {
   type FilaComplementable,
   type PlanComplementable,
 } from "./complemento";
+import { prepararFilaVenta } from "../ventas/preparacion";
 
 function txFalsa() {
   const sentencias: Array<{ texto: string; valores: unknown[] }> = [];
@@ -109,5 +110,50 @@ describe("hashContenido", () => {
     expect(hashContenido("ventas", "202610", [{ ...a, campos: { total: "3.00" } }])).not.toBe(base);
     expect(hashContenido("ventas", "202611", [a])).not.toBe(base);
     expect(hashContenido("compras", "202610", [a])).not.toBe(base);
+  });
+});
+
+// Spec 060a (CA-7): los montos nuevos en 0.00 no viajan en `campos`, así que el hash de lo de antes no cambia; y como pueden
+// faltar, cada uno suma su nombre: el mismo valor en una columna o en otra da hashes distintos.
+describe("hashContenido · columnas de la 060a", () => {
+  const legible = {
+    tipo: "03",
+    serie: "B001",
+    numero: "00290",
+    docContraparte: "-",
+    fechaEmision: "2026-10-03",
+    moneda: "PEN" as const,
+    baseGravada: "100.00",
+    igv: "18.00",
+    exonerada: "0.00",
+    inafecta: "0.00",
+    isc: "0.00",
+    icbper: "0.00",
+    otros: "0.00",
+    descuentoBase: "0.00",
+    descuentoIgv: "0.00",
+    exportacion: "0.00",
+    baseIvap: "0.00",
+    ivap: "0.00",
+    total: "118.00",
+  };
+  const hash = (extra: Partial<typeof legible> = {}): string =>
+    hashContenido("ventas", "202610", [
+      { tipo: "03", serie: "B001", numero: "00290", ...prepararFilaVenta({ ...legible, ...extra }, "03|B001|290") },
+    ]);
+  // Calculado con el `hashContenido` anterior a la 0116 (84b1d5f0^) sobre los 8 montos de entonces.
+  const CONGELADO = "57ccf0573758ba1afb164249d921bd9481764dce084c303382efc66b861be249";
+
+  it("una fila sin columnas nuevas da el hash congelado de antes", () => {
+    expect(hash()).toBe(CONGELADO);
+  });
+
+  it.each(["descuentoBase", "descuentoIgv", "exportacion", "baseIvap", "ivap"] as const)("%s distinta de 0.00 cambia el hash", (c) => {
+    expect(hash({ [c]: "-5.00" })).not.toBe(CONGELADO);
+  });
+
+  it("el mismo valor en `descuentoBase` o en `descuentoIgv` (y en las demás) da hashes distintos", () => {
+    const todos = (["descuentoBase", "descuentoIgv", "exportacion", "baseIvap", "ivap"] as const).map((c) => hash({ [c]: "-5.00" }));
+    expect(new Set(todos).size).toBe(5);
   });
 });

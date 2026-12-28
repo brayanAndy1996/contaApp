@@ -40,6 +40,15 @@ export interface FilaV {
   isc: string;
   icbper: string;
   otros: string;
+  /** 060a: ausente = 0.00 (se siembra así y no viaja en el cuerpo de un alta). */
+  exportacion?: string;
+  descuentoBase?: string;
+  descuentoIgv?: string;
+  baseIvap?: string;
+  ivap?: string;
+  /** 060a: informativos del SIRE; ausente = sin dato (NULL). */
+  valorFob?: string;
+  opGratuitas?: string;
   total: string;
 }
 
@@ -335,8 +344,9 @@ export async function abrirBancoVentas(): Promise<BancoVentas> {
         `insert into venta (
               tenant_id, cliente_id, periodo, propuesta_id, origen, clave, tipo, serie, numero, numero_n, fecha,
               tipo_doc_contraparte, doc_contraparte, moneda, tipo_cambio, base_gravada, igv, exonerada, inafecta, isc, icbper,
-              otros, total, creada_por)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
+              otros, total, creada_por, exportacion, descuento_base, descuento_igv, base_ivap, ivap, valor_fob, op_gratuitas)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24,
+                 $25, $26, $27, $28, $29, $30, $31)
          returning id`,
         [
           tenantId,
@@ -363,6 +373,13 @@ export async function abrirBancoVentas(): Promise<BancoVentas> {
           f.otros,
           f.total,
           origen === "manual" ? o.usuarioId : null,
+          f.exportacion ?? "0.00",
+          f.descuentoBase ?? "0.00",
+          f.descuentoIgv ?? "0.00",
+          f.baseIvap ?? "0.00",
+          f.ivap ?? "0.00",
+          f.valorFob ?? null,
+          f.opGratuitas ?? null,
         ],
       );
       ids.push(r[0].id as string);

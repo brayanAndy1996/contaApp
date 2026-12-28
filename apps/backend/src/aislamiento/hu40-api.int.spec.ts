@@ -1082,7 +1082,8 @@ function casosArchivos(): Caso[] {
  * antes de leer o escribir; el id de venta es al azar. Ninguna deja versión ni auditoría `venta.corregida` en B.
  */
 function casosCorregirVentas(): Caso[] {
-  const montos = { baseGravada: "1.00", igv: "0.18", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00" };
+  const montos = { baseGravada: "1.00", igv: "0.18", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00",
+    exportacion: "0.00", descuentoBase: "0.00", descuentoIgv: "0.00", baseIvap: "0.00", ivap: "0.00" }; // 060a: los doce
   const sinEfectosEnB = async (c: Contexto): Promise<void> => {
     const f = await h.sql(
       `select (select count(*)::int from venta_version where cliente_id = any($1::uuid[])) as versiones,
