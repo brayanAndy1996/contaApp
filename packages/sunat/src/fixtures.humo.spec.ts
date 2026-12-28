@@ -433,7 +433,8 @@ describe("humo: RUC de prueba y finales de número (D5, D17)", () => {
 
   it("todo número de 11 dígitos en fixtures/ (contenido y nombres) está en rucs-prueba.json", () => {
     const hallados = new Set<string>();
-    for (const archivo of archivosDe(RAIZ)) {
+    // `rucs-inventados.json` no es un fixture: cataloga los RUC del resto del repositorio (ver `pnpm rucs:control`).
+    for (const archivo of archivosDe(RAIZ).filter((a) => a !== join(RAIZ, "rucs-inventados.json"))) {
       const texto = `${archivo.slice(RAIZ.length)}\n${readFileSync(archivo, "utf8")}`;
       for (const m of texto.matchAll(/(?<![\d])\d{11}(?![\d])/g)) hallados.add(m[0]);
     }

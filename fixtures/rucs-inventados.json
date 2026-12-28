@@ -1,0 +1,206 @@
+[
+  {
+    "ruc": "10100000011",
+    "uso": "persona natural (RUC 10) en el formulario de proveedor del catálogo (frontend)"
+  },
+  {
+    "ruc": "10123456781",
+    "uso": "persona natural (RUC 10) en el listado de clientes y en la validación de RUC"
+  },
+  {
+    "ruc": "10700000007",
+    "uso": "persona natural (RUC 10) en el nombre oficial de los archivos del SIRE (domain)"
+  },
+  {
+    "ruc": "10765432109",
+    "uso": "persona natural (RUC 10) en la validación de RUC (shared)"
+  },
+  {
+    "ruc": "10812345678",
+    "uso": "persona natural (RUC 10) en las reglas del repositorio (aislamiento)"
+  },
+  {
+    "ruc": "15000000016",
+    "uso": "prefijo 15 en la validación de RUC (shared)"
+  },
+  {
+    "ruc": "17000000019",
+    "uso": "prefijo 17 en la validación de RUC (shared)"
+  },
+  {
+    "ruc": "20000000001",
+    "uso": "cliente sembrado por pruebas de backend y worker y por soportes de db y sunat-sol"
+  },
+  {
+    "ruc": "20000000010",
+    "uso": "validación de RUC: dígito verificador 0 (resto 10)"
+  },
+  {
+    "ruc": "20000000711",
+    "uso": "validación de RUC: dígito verificador 1 (resto 11 o 1)"
+  },
+  {
+    "ruc": "20070000025",
+    "uso": "ficha creada en la verificación manual de la spec 007b (docs)"
+  },
+  {
+    "ruc": "20100000009",
+    "uso": "cliente o proveedor genérico en pruebas de frontend y del mock del registro SIRE"
+  },
+  {
+    "ruc": "20100000017",
+    "uso": "fila de la importación de clientes (frontend)"
+  },
+  {
+    "ruc": "20100000025",
+    "uso": "fila de la importación de clientes (frontend)"
+  },
+  {
+    "ruc": "20100000033",
+    "uso": "proveedor en el contexto de gastos (db)"
+  },
+  {
+    "ruc": "20100000777",
+    "uso": "proveedor en el contexto de gastos (db)"
+  },
+  {
+    "ruc": "20123456786",
+    "uso": "cliente genérico en eliminación, filtros y credenciales"
+  },
+  {
+    "ruc": "20222222223",
+    "uso": "documento de proveedor en las tablas de reglas (aislamiento)"
+  },
+  {
+    "ruc": "20300000003",
+    "uso": "proveedor del ejercicio de aprendizaje inicial (curso 20)"
+  },
+  {
+    "ruc": "20330330016",
+    "uso": "proveedor marcado ISC en el catálogo (spec 033, worker)"
+  },
+  {
+    "ruc": "20330330024",
+    "uso": "proveedor marcado ICBPER en el catálogo (spec 033, worker)"
+  },
+  {
+    "ruc": "20330330032",
+    "uso": "proveedor con ambas marcas en el catálogo (spec 033, worker)"
+  },
+  {
+    "ruc": "20330330041",
+    "uso": "proveedor sin marcas en el catálogo (spec 033, worker)"
+  },
+  {
+    "ruc": "20330330059",
+    "uso": "proveedor inactivo en el catálogo (spec 033, worker)"
+  },
+  {
+    "ruc": "20330330067",
+    "uso": "otro proveedor marcado en el catálogo (spec 033, worker)"
+  },
+  {
+    "ruc": "20401000004",
+    "uso": "proveedor de una regla eliminada (aislamiento)"
+  },
+  {
+    "ruc": "20501000001",
+    "uso": "proveedor de las reglas vigentes (aislamiento)"
+  },
+  {
+    "ruc": "20555555556",
+    "uso": "RUC compartido entre estudios en la ventana de la cola (queue)"
+  },
+  {
+    "ruc": "20600000005",
+    "uso": "cliente genérico en pruebas de frontend y de envíos del worker"
+  },
+  {
+    "ruc": "20600000013",
+    "uso": "alta de cliente en los esquemas y la validación de RUC (shared)"
+  },
+  {
+    "ruc": "20622222222",
+    "uso": "proveedor de la regla revisada (aislamiento)"
+  },
+  {
+    "ruc": "20700000029",
+    "uso": "RUC terminado en 9: error a propósito de los mocks (guía y pruebas de sunat)"
+  },
+  {
+    "ruc": "20700000037",
+    "uso": "RUC terminado en 7: error a propósito de los mocks (guía y pruebas de sunat)"
+  },
+  {
+    "ruc": "20700000088",
+    "uso": "RUC terminado en 8: error a propósito de los mocks (guía, simulador y pruebas)"
+  },
+  {
+    "ruc": "20700000118",
+    "uso": "RUC ajeno en el XML de la lupa de ventas (backend)"
+  },
+  {
+    "ruc": "20700000126",
+    "uso": "receptor ajeno en el XML de la lupa de ventas (backend)"
+  },
+  {
+    "ruc": "20700001301",
+    "uso": "proveedor agregado a mano en las correcciones de compras (backend)"
+  },
+  {
+    "ruc": "20700001700",
+    "uso": "proveedor agregado a mano en las correcciones de compras (backend)"
+  },
+  {
+    "ruc": "20700099998",
+    "uso": "proveedor ajeno en la exportación de compras (backend)"
+  },
+  {
+    "ruc": "20700220002",
+    "uso": "proveedor con montos que desbordan en las correcciones de compras (backend)"
+  },
+  {
+    "ruc": "20700220011",
+    "uso": "proveedor con montos que desbordan en las correcciones de compras (backend)"
+  },
+  {
+    "ruc": "20701000031",
+    "uso": "contribuyente ajeno en la importación del historial (worker)"
+  },
+  {
+    "ruc": "20701000138",
+    "uso": "seed: «Cliente A dos»; ejemplos del curso (RLS y Redis) y RUC con error de mock en el worker"
+  },
+  {
+    "ruc": "20701000260",
+    "uso": "seed: «Cliente compartido» de A y B; proveedor y cliente genérico de pruebas y ejemplos"
+  },
+  {
+    "ruc": "20701000278",
+    "uso": "proveedor del registro presentado en el mock del SIRE"
+  },
+  {
+    "ruc": "20701000383",
+    "uso": "proveedor de una compra de otro cliente (aislamiento de compras)"
+  },
+  {
+    "ruc": "20701000464",
+    "uso": "seed: «Cliente B dos»"
+  },
+  {
+    "ruc": "20701000481",
+    "uso": "lectura de XLSX: RUC en notación científica (backend)"
+  },
+  {
+    "ruc": "20701000545",
+    "uso": "seed: «Cliente A tres»; guía y curso"
+  },
+  {
+    "ruc": "20999999981",
+    "uso": "proveedor sonda de los oráculos (aislamiento)"
+  },
+  {
+    "ruc": "20999999990",
+    "uso": "proveedor de reglas, catálogo de plataforma y purga"
+  }
+]

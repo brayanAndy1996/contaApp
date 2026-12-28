@@ -41,6 +41,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
 
+      # El repositorio es público: ningún RUC con dígito válido fuera de los catálogos de fixtures/. Sin dependencias.
+      - name: Control de RUC (solo los catalogados)
+        run: node scripts/control-rucs.mjs
+
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
 
