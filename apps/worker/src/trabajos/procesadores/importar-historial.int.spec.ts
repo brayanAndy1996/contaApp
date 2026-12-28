@@ -397,6 +397,7 @@ describe("CA-6: lectura fuera de la transacción, una escritura sin SAVEPOINT", 
     });
     // Mientras corría no había importación a medias: se escribió una vez, al final.
     expect(api.llamadas).toHaveLength(6);
+    expect(api.llamadas.map((l) => l.en), "ninguna llamada dentro de una transacción").toEqual(Array(6).fill(0));
   });
 
   it("escribe con UNA sola llamada a reglas_importacion_completar, en una transacción sin SAVEPOINT ni escritura de compras", async () => {

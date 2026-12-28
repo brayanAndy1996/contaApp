@@ -368,6 +368,7 @@ describe("CA-2: errores del puerto", () => {
       const f = await esperarTerminal(e, id);
       expect(f.estado).toBe("completado");
     });
+    expect(api.llamadas.map((l) => l.en), "ninguna llamada dentro de una transacción").toEqual([0]);
     expect(await contarVentas(admin, m.c.id)).toBe(2);
   });
 });

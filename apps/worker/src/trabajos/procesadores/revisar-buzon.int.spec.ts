@@ -679,6 +679,7 @@ describe("008 D6: sin transacción abierta mientras corre el portal", () => {
       expect((await esperarTerminal(e, id)).estado).toBe("completado");
     });
     expect(portal.txEnLlamada.length).toBeGreaterThan(0);
+    expect(portal.txEnLlamada.every((n) => n === 0), "ninguna llamada dentro de una transacción").toBe(true);
   });
 });
 

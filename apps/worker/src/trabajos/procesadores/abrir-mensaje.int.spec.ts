@@ -664,6 +664,7 @@ describe("«Abrir»: fallos del portal y mensajes ajenos", () => {
       },
       { storage: p.almacen },
     );
+    expect(p.portal.txEnLlamada, "ninguna llamada dentro de una transacción").toEqual([0]);
   });
 });
 
