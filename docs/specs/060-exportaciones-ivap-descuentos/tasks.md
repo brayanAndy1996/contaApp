@@ -11,10 +11,10 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (0
 | T5 | Generador sintético del PVSIRE | backend | sonnet · high | T3, T4 | T7, T8, T10 | ✓ | — | 9 | [x] |
 | T6 | Pruebas de BD (rojo) | tester | sonnet · high | — | T1, T2 | ✓ | — | 3, 7, 8 | [x] |
 | T7 | Migración 0116 y `packages/db` | backend | opus · high | T6 | T3, T4, T5, T8, T10 | ✓ | — | 3, 7, 8 | [x] |
-| T8 | Pruebas de backend y worker (rojo) | tester | sonnet · high | T3, T4, T6 | T5, T7 | ✓ | — | 1 a 8 | [~] |
-| T9 | Backend y worker | backend | opus · high | T5, T7, T8 | T10, T11 | ✓ | — | 1 a 8 | [ ] |
-| T10 | Pruebas del frontend (rojo) | tester | sonnet · high | T4 | T5, T7, T9 | ✓ | — | 1, 3, 5, 6 | [~] |
-| T11 | Frontend | frontend | sonnet · high | T10 | T9, T12 a T14 | ✓ | — | 1, 3, 5, 6 | [ ] |
+| T8 | Pruebas de backend y worker (rojo) | tester | sonnet · high | T3, T4, T6 | T5, T7 | ✓ | — | 1 a 8 | [x] |
+| T9 | Backend y worker | backend | opus · high | T5, T7, T8 | T10, T11 | ✓ | — | 1 a 8 | [~] |
+| T10 | Pruebas del frontend (rojo) | tester | sonnet · high | T4 | T5, T7, T9 | ✓ | — | 1, 3, 5, 6 | [x] |
+| T11 | Frontend | frontend | sonnet · high | T10 | T9, T12 a T14 | ✓ | — | 1, 3, 5, 6 | [~] |
 | T12 | Ronda adversarial 1: dominio y archivo | adversario | opus · high | T3, T4 | T7 a T11 | — | ✓ | 2, 4, 5, 7 | [x] |
 | T13 | Corregir hallazgos de T12 | backend | opus · high | T9, T12 | T11 | — | — | 2, 4, 5, 7 | [ ] |
 | T14 | Ronda adversarial 2: migración, API y RLS | adversario | opus · high | T13 | T11 | — | ✓ | 1, 3, 6 a 8 | [ ] |
