@@ -14,7 +14,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (0
 | T8 | Pruebas de backend y worker (rojo) | tester | sonnet · high | T3, T4, T6 | T5, T7 | ✓ | — | 1 a 8 | [x] |
 | T9 | Backend y worker | backend | opus · high | T5, T7, T8 | T10, T11 | ✓ | — | 1 a 8 | [~] |
 | T10 | Pruebas del frontend (rojo) | tester | sonnet · high | T4 | T5, T7, T9 | ✓ | — | 1, 3, 5, 6 | [x] |
-| T11 | Frontend | frontend | sonnet · high | T10 | T9, T12 a T14 | ✓ | — | 1, 3, 5, 6 | [~] |
+| T11 | Frontend | frontend | sonnet · high | T10 | T9, T12 a T14 | ✓ | — | 1, 3, 5, 6 | [x] |
 | T12 | Ronda adversarial 1: dominio y archivo | adversario | opus · high | T3, T4 | T7 a T11 | — | ✓ | 2, 4, 5, 7 | [x] |
 | T13 | Corregir hallazgos de T12 | backend | opus · high | T9, T12 | T11 | — | — | 2, 4, 5, 7 | [ ] |
 | T14 | Ronda adversarial 2: migración, API y RLS | adversario | opus · high | T13 | T11 | — | ✓ | 1, 3, 6 a 8 | [ ] |
@@ -151,6 +151,7 @@ Con un solo tester, el orden es T1, T2, T6, T8, T10. El CI se mira con T9 y T11 
 ## T22 · Pruebas del error de importar compras
 - **Contexto**: decisión del 2026-12-28; `packages/sire-archivo/src/{errores.ts,txt/mapeo-compras.ts,txt/valores.ts}`, `apps/backend/src/modules/compras/{errores,importar-propuesta.service}.ts` y sus pruebas, `apps/frontend/lib/importar-sire.ts`, `apps/frontend/app/(app)/clientes/[clienteId]/compras/importar/`
 - **Hacer**: 422 `{ codigo: "columna_sin_equivalente", columna }`, con `columna` solo «IMB» o «Nro Final (Rango)», nunca datos del archivo. Texto en compras: «El archivo trae importes o datos en la columna «{columna}», que ContApp aún no maneja en compras. No se importó nada.»; sin `columna`, el mismo sin nombrarla. Ventas no cambia.
+- **También (dudas de T11)**: en el alta, la ayuda del nombre dice «Obligatorio en facturas y en boletas de S/ 700.00 o más, salvo en exportaciones»; y los montos del alta admiten «-» en el teclado del celular, como al corregir (notas de crédito).
 - **Dueño de**: las pruebas de esas rutas.
 - **Hecho cuando**: rojo solo por lo nuevo.
 
