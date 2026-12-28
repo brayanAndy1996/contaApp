@@ -335,6 +335,7 @@ async function venta(
   return v;
 }
 
+// Spec 060a (R-6): corregir exige los 12 componentes; con 7, como antes, responde 400.
 const componentes = (
   baseGravada: string,
   igv: string,
@@ -346,6 +347,11 @@ const componentes = (
   isc: "0.00",
   icbper: "0.00",
   otros: "0.00",
+  exportacion: "0.00",
+  descuentoBase: "0.00",
+  descuentoIgv: "0.00",
+  baseIvap: "0.00",
+  ivap: "0.00",
 });
 
 /** Una venta agregada a mano (RUC y nombre inventados del catálogo), con lo que modifica si es una nota. */

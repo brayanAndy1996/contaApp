@@ -406,7 +406,11 @@ test("CA-13 (059b): con 5.000 ventas corregidas, pantalla y Excel < 2 s y recál
   for (let i = 0; i < 9; i += 1) {
     const t = performance.now();
     const r = await llamadas.pedir("POST", `${base}/${lista.filas[i]!.id}/corregir/vista`, {
-      montos: { baseGravada: "300.00", igv: "54.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00" },
+      // Spec 060a (R-6): la vista exige los 12 componentes.
+      montos: {
+        baseGravada: "300.00", igv: "54.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00",
+        exportacion: "0.00", descuentoBase: "0.00", descuentoIgv: "0.00", baseIvap: "0.00", ivap: "0.00",
+      },
     });
     vistas.push(performance.now() - t);
     expect(r.status).toBe(200);
