@@ -57,7 +57,7 @@ Cada error lleva `filaId`, código, campo y una explicación con cifras, por eje
 
 ### El resumen de cambios
 
-`resumirCambios(original, vigente)` (`prevalidacion/resumen.ts`) compara lo que llegó del SIRE con lo que vas a enviar: cuántas filas **modificadas**, **excluidas** y **agregadas**, y el impacto en IGV por destino (DG, DGNG, DNG) y total, todo en `Money`. Una fila que editaste y luego devolviste a sus montos originales no cuenta como modificada.
+`resumirCambios(original, vigente)` (`prevalidacion/resumen.ts`) compara lo que llegó del SIRE con lo que vas a enviar: cuántas filas **modificadas**, **excluidas** y **agregadas**, y el impacto en IGV por destino (DG, DGNG, DNG) y total, todo en `Money`. Una fila que editaste y luego devolviste a sus montos originales no cuenta como modificada. En ventas (`resumirCopiasVentas`), «modificadas» son las ventas del SIRE, no excluidas, cuyos montos vigentes difieren de los de `venta`; una agregada a mano sigue contando como agregada, y el impacto en IGV es solo el total.
 
 ## 3. Formatos TXT versionados
 
@@ -227,8 +227,17 @@ Nada de lo que escribe el usuario entra en la ruta, así que no hay forma de ped
 
 012b también lleva a ventas lo que compras ya tenía (014):
 
-- **Estado del periodo** (`venta_periodo`, migración 0039): `abierto` → `revisado` → `generado`, con reabrir. Con `generado`, descargar, importar o agregar ventas da `409 periodo_generado`.
-- **Excluir ventas del SIRE** (`venta_exclusion`, 059a): cualquiera del SIRE, tenga error o no. El motivo lo valida `motivoExclusionSchema`, el de compras: de 1 a 200 caracteres, en una línea y con algo visible. Una manual no se excluye (`409 no_excluible`), y excluir una ya excluida da `409 ya_excluida`. Se restaura cuando quieras; el registro guarda quién excluyó y quién restauró. La fila `venta` no cambia: la corrección de montos es la 059b, pendiente.
+- **Estado del periodo** (`venta_periodo`, migración 0039): `abierto` → `revisado` → `generado`, con reabrir. Con `generado` (o `enviado` a SUNAT), descargar, importar, agregar o corregir ventas da `409 periodo_generado`.
+- **Excluir ventas del SIRE** (`venta_exclusion`, 059a): cualquiera del SIRE, tenga error o no. El motivo lo valida `motivoExclusionSchema`, el de compras: de 1 a 200 caracteres, en una línea y con algo visible. Una manual no se excluye (`409 no_excluible`), y excluir una ya excluida da `409 ya_excluida`. Se restaura cuando quieras; el registro guarda quién excluyó y quién restauró. La fila `venta` no cambia: los montos se corrigen aparte, con versiones (abajo y en el módulo 11).
+
+### Ventas: corregir los montos (059)
+
+Corregir, poner en 0.00 y volver al original no tocan `venta`: agregan una versión en `venta_version` (módulo 11, sección 9). Lo que cambia en este flujo:
+
+- El previo, el TXT y la huella usan los montos **vigentes**; el «original» del resumen de cambios es la fila `venta`. Sin versiones, la huella es la de siempre. Con una corrección cambia: un worker de una versión anterior calcularía otra y respondería `resumen_cambiado` en vez de generar con los montos viejos.
+- `igvVentaCuadra` (`prevalidacion/ventas.ts`) es la misma regla del error `IGV` de `prevalidar`. La grilla la usa para la insignia «IGV no cuadra», solo en ventas corregidas. Se puede guardar con el IGV mal: lo que bloquea es generar.
+- Con una venta corregida, `modificadas` es mayor que 0: la pantalla no ofrece «Aceptar propuesta en SUNAT» y, si la última versión generada lleva cambios, el trabajo de aceptación se cancela con `hay_cambios`.
+- El archivo ya generado queda igual. Para incluir la corrección hay que reabrir y generar: nace otra versión.
 
 ### Razón social larga
 

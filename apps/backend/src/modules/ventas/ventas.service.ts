@@ -26,6 +26,7 @@ import {
   notasDeVentas,
   resumirVentas,
   validarFilaVenta,
+  ventaAFila,
 } from "@contapp/domain";
 import {
   filtrosVentasSchema,
@@ -81,8 +82,8 @@ function excluidasDeSerie(
 }
 
 /**
- * 059a (R-13): por cada venta del SIRE no excluida (la única que ofrece «Excluir»), las notas vigentes que la modifican, con las
- * ventas y sus notas en el orden de la grilla (el de `filas`).
+ * 059a (R-13) y 059b (P-8): por cada venta no excluida (del SIRE, que se excluye o se pone en 0.00, o agregada a mano, que se pone
+ * en 0.00), las notas vigentes que la modifican, con las ventas y sus notas en el orden de la grilla (el de `filas`).
  */
 function notasPorVenta(filas: readonly VentaFila[]): NotasDeVentaDto[] {
   const porId = new Map(filas.map((f) => [f.id, f]));
@@ -92,6 +93,10 @@ function notasPorVenta(filas: readonly VentaFila[]): NotasDeVentaDto[] {
       estado: f.exclusion !== null ? "excluida" : f.origen === "manual" ? "agregada" : "original",
       comprobante: { tipo: f.tipo, serie: f.serie, numero: f.numero },
       datosOficiales: f.datosOficiales,
+      // El dominio solo mira los montos de las notas (una con todo en 0.00 no avisa): no se convierten los de las demás.
+      get montos() {
+        return ventaAFila({ ...f, excluida: false }).montos;
+      },
     })),
   );
   const notas = new Map<string, NotasDeVentaDto["notas"]>();
@@ -103,7 +108,7 @@ function notasPorVenta(filas: readonly VentaFila[]): NotasDeVentaDto[] {
   }
   return filas.flatMap((f) => {
     const lista = notas.get(f.id);
-    if (lista === undefined || f.origen !== "sire" || f.exclusion !== null) return [];
+    if (lista === undefined || f.exclusion !== null) return [];
     return [{ ventaId: f.id, total: lista.length, notas: lista.slice(0, MAXIMO_NOTAS_NOMBRADAS) }];
   });
 }

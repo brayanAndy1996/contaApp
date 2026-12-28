@@ -1,0 +1,64 @@
+// Corregir los montos de una venta en soles (spec 059b, R-7, R-8, R-11). Una sola función para guardar y para la vista previa.
+import { MontoFueraDeRangoError, Money } from "../dinero/index";
+import type { Moneda } from "../dinero/index";
+import { esNotaCredito } from "../formatos/condiciones";
+import { COLUMNAS_VENTA, COMPONENTES_VENTA } from "./columnas";
+import type { ColumnaVenta, ComponenteVenta, MontosVenta } from "./columnas";
+
+/** La venta vigente: una fila leída de la BD entra tal cual. */
+export interface VentaCorregible extends MontosVenta {
+  readonly tipo: string;
+  readonly moneda: Moneda;
+}
+
+/** Los siete componentes nuevos; el total no se edita: es su suma. */
+export type MontosCorregirVenta = Readonly<Record<ComponenteVenta, string>>;
+
+export type AvisoCorreccionVenta = "nota_en_positivo" | "venta_en_negativo";
+export type RechazoCorreccionVenta = "venta_en_dolares" | "sin_cambios" | "fuera_de_rango";
+
+export type ResultadoCorreccionVenta =
+  | { readonly ok: true; readonly montos: MontosVenta; readonly avisos: readonly AvisoCorreccionVenta[] }
+  | { readonly ok: false; readonly rechazo: RechazoCorreccionVenta };
+
+const rechazar = (rechazo: RechazoCorreccionVenta): ResultadoCorreccionVenta => Object.freeze({ ok: false, rechazo });
+
+const esPositivo = (m: Money): boolean => !m.esCero() && !m.esNegativo();
+const esMenorQueCero = (m: Money): boolean => !m.esCero() && m.esNegativo();
+
+/** Una nota de crédito resta: va en negativo. Los demás comprobantes, en positivo (P-10). */
+function avisosDe(tipo: string, nuevos: Record<ColumnaVenta, Money>): AvisoCorreccionVenta[] {
+  if (esNotaCredito(tipo)) return COLUMNAS_VENTA.some((c) => esPositivo(nuevos[c])) ? ["nota_en_positivo"] : [];
+  return COLUMNAS_VENTA.some((c) => esMenorQueCero(nuevos[c])) ? ["venta_en_negativo"] : [];
+}
+
+/** Los siete componentes y su suma, o `null` si alguno no cabe en NUMERIC(14,2). */
+function conTotal(montos: MontosCorregirVenta): Record<ColumnaVenta, Money> | null {
+  try {
+    const nuevos = {} as Record<ColumnaVenta, Money>;
+    for (const c of COMPONENTES_VENTA) nuevos[c] = Money.desde(montos[c], "PEN");
+    nuevos.total = Money.suma(COMPONENTES_VENTA.map((c) => nuevos[c]), "PEN");
+    return nuevos;
+  } catch (e) {
+    if (e instanceof MontoFueraDeRangoError) return null;
+    throw e;
+  }
+}
+
+/**
+ * Montos corregidos, con el total = suma de los siete. «Sin cambios» compara también el total: reenviar los mismos componentes de una
+ * venta que no cuadraba la corrige. Los avisos no bloquean: una nota de crédito que queda con algún monto positivo suma en vez de
+ * restar; otro comprobante con algún monto negativo resta ventas e IGV.
+ * Una cadena que no es un monto lanza el error de dinero: el esquema HTTP ya la rechazó.
+ */
+export function corregirVenta(venta: VentaCorregible, montos: MontosCorregirVenta): ResultadoCorreccionVenta {
+  if (venta.moneda !== "PEN") return rechazar("venta_en_dolares");
+  const nuevos = conTotal(montos);
+  if (nuevos === null) return rechazar("fuera_de_rango");
+  if (COLUMNAS_VENTA.every((c) => nuevos[c].igual(Money.desde(venta[c], "PEN")))) return rechazar("sin_cambios");
+
+  const textos = {} as Record<ColumnaVenta, string>;
+  for (const c of COLUMNAS_VENTA) textos[c] = nuevos[c].toString();
+  const avisos = avisosDe(venta.tipo, nuevos);
+  return Object.freeze({ ok: true, montos: Object.freeze(textos), avisos: Object.freeze(avisos) });
+}

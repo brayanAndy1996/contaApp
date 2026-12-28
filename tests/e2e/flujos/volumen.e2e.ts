@@ -4,8 +4,10 @@
 // `tiempo-deshacer-llamada`, `tiempo-deshacer-recarga` y `tiempo-deshacer-total`; spec 022, T1).
 // Acelerar el Ctrl+Z de la masiva (recarga el listado entero) queda para una spec de rendimiento (P-3).
 import type { Page, TestInfo } from "@playwright/test";
+import { Pool } from "pg";
 import {
   PERIODO,
+  RUCS,
   estado,
   expect,
   test,
@@ -22,8 +24,15 @@ import {
   grilla,
   rutaCompras,
 } from "../soporte/selectores/compras.js";
+import {
+  botonExportar,
+  rutaVentas,
+  totalDelResumen,
+  grilla as grillaVentas,
+} from "../soporte/selectores/ventas.js";
 import type { Siembra } from "../soporte/siembra.js";
 import { sembrarVolumen } from "../soporte/siembra-grilla.js";
+import { factura, sembrarVentas } from "../soporte/siembra-ventas.js";
 
 const TOTAL = 5_000;
 const EXCLUIDAS = 150;
@@ -336,4 +345,78 @@ test.describe("E-06 volumen", { tag: "@volumen" }, () => {
         .filter({ hasText: "Hay más de 5000 compras en el filtro: filtra más para seleccionarlas." }),
     ).toHaveCount(1);
   });
+});
+
+test("CA-13 (059b): con 5.000 ventas corregidas, pantalla y Excel < 2 s y recálculo < 100 ms", { tag: "@volumen" }, async ({
+  siembra,
+  sesiones,
+  api,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  const estudio = await siembra.estudio();
+  const cliente = await siembra.cliente(estudio.tenantId, { ruc: RUCS.generico });
+  await sembrarVentas(
+    cliente,
+    PERIODO,
+    Array.from({ length: TOTAL }, (_, i) => factura(i + 1, "100.00", "18.00", "118.00")),
+  );
+  // Todas corregidas a 200.00 + 36.00 (la siembra ya comprobó que solo se opera sobre la base de la E2E).
+  const pool = new Pool({ connectionString: process.env.MIGRATIONS_DATABASE_URL, max: 1 });
+  try {
+    await pool.query(
+      `insert into venta_version (tenant_id, cliente_id, periodo, venta_id, n, base_gravada, igv, exonerada, inafecta, isc,
+                                  icbper, otros, total, accion, usuario_id)
+       select tenant_id, cliente_id, periodo, id, 2, 200, 36, 0, 0, 0, 0, 0, 236, 'corregir', $2 from venta where cliente_id = $1`,
+      [cliente.id, estudio.dueno.id],
+    );
+  } finally {
+    await pool.end();
+  }
+  const { page, sesion } = await sesiones.paginaDe(estudio.dueno);
+  const llamadas = api(sesion);
+  const VIGENTE = ["5000", "1000000.00", "180000.00", "0.00", "0.00", "0.00", "0.00", "0.00", "1180000.00"];
+
+  let desde = performance.now();
+  await page.goto(rutaVentas(cliente.id, PERIODO));
+  await expect(grillaVentas(page).getByText("Corregida", { exact: true }).first()).toBeVisible();
+  await expect(totalDelResumen(page)).toHaveText(VIGENTE);
+  const primeras = milisegundos(desde);
+  anotar(testInfo, "tiempo-primeras-filas", primeras);
+
+  desde = performance.now();
+  // Con 25 por página ya dice 5.000: lo que cambia con «todas» es la respuesta y que «Siguiente» se apaga.
+  const respuesta = page.waitForResponse((r) => r.url().includes("tamano=todas"));
+  await page.getByLabel("Filas por página").selectOption("todas");
+  await (await respuesta).finished();
+  await expect(page.getByRole("button", { name: "Siguiente", exact: true })).toBeDisabled();
+  await expect(grillaVentas(page).getByText("Corregida", { exact: true }).first()).toBeVisible();
+  const todas = milisegundos(desde);
+  anotar(testInfo, "tiempo-todas", todas);
+
+  desde = performance.now();
+  const descarga = page.waitForEvent("download");
+  await botonExportar(page).click();
+  await (await descarga).path();
+  const excel = milisegundos(desde);
+  anotar(testInfo, "tiempo-excel", excel);
+
+  const base = `/clientes/${cliente.id}/periodos/${PERIODO}/ventas`;
+  const lista = await llamadas.exigir<{ filas: { id: string }[] }>("GET", `${base}?pagina=1&tamano=10`);
+  const vistas: number[] = [];
+  for (let i = 0; i < 9; i += 1) {
+    const t = performance.now();
+    const r = await llamadas.pedir("POST", `${base}/${lista.filas[i]!.id}/corregir/vista`, {
+      montos: { baseGravada: "300.00", igv: "54.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00" },
+    });
+    vistas.push(performance.now() - t);
+    expect(r.status).toBe(200);
+  }
+  const vista = Math.round(vistas.sort((a, b) => a - b)[4]!);
+  anotar(testInfo, "tiempo-vista-mediana", vista);
+
+  console.log(`CA-13 (059b): primeras ${primeras} ms · todas ${todas} ms · Excel ${excel} ms · vista (mediana de 9) ${vista} ms`);
+  expect(primeras).toBeLessThan(TOPE_PRIMERAS_FILAS_MS);
+  expect(todas).toBeLessThan(TOPE_PRIMERAS_FILAS_MS);
+  expect(excel).toBeLessThan(TOPE_PRIMERAS_FILAS_MS);
+  expect(vista).toBeLessThan(100);
 });

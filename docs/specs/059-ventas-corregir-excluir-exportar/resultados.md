@@ -102,3 +102,110 @@ Sin verificar: PostgreSQL 17 y el CI; los E2E después de la mezcla; SOL y SIRE 
 - **Defecto abierto de T7** (motivo largo en «Ventas excluidas» del previo): cerrado antes de T9 por `f2e078bd`, con `wrap-anywhere` en `apps/frontend/components/archivos/previo-archivo.tsx`. La sección T7 sigue diciendo «abierto» porque es el registro de entonces.
 - **Cierre:** `cierre.md` nuevo (≈600 palabras). `ESTADO.md`: fila 059 nueva y nota [059] quitada. `tasks.md`: T10 `[x]`.
 - **No hecho aquí:** el CI (lo abre el orquestador con el PR); capturas de la guía; PostgreSQL 17; SOL y SIRE reales; táctil y lector de pantalla reales; la suite completa de E2E y de integración tras la mezcla (solo los siete flujos y las dos pruebas de H-059); CA-6 a CA-13 (059b).
+
+# Resultados 059b · Corregir ventas y «Poner en 0.00»
+
+## C11 · E2E, criterios y capturas
+
+E2E con backend, worker y base reales (PostgreSQL 16, adaptadores en `mock`). Nueva: `tests/e2e/flujos/corregir-059b.e2e.ts` (8 pruebas, E-21) y CA-13 en `volumen.e2e.ts`. No se tocó código de producción. «E2E» = `corregir-059b`; «int» = backend, en `modules/ventas`.
+
+| Criterio | Estado | Evidencia |
+|---|---|---|
+| CA-6 | cumple | E2E «CA-6 y CA-8»: F001-12 → 550.00 + 99.00 = 649.00; resumen 1750.00 / 315.00 / 2365.00; 1 modificada; impacto 9.00; prorrata 85,00 % → 85,37 %; línea del TXT y Excel. int `corregir` y `correccion-efectos` «059 CA-6» |
+| CA-7 | cumple | E2E «CA-7 y CA-12»: 99.01 y 57.75 cuadran el 2026-10-15; 99.02 se guarda con «IGV no cuadra» y «Generar» queda apagado; 57.75 no cuadra el 2027-01-05. int `corregir` «059 CA-7» |
+| CA-8 | cumple | E2E «CA-6 y CA-8»: desde «Excluir» → «Poner en 0.00» (sin excluir); la línea sigue en el TXT con todos sus importes en 0.00; volver → 1,180.00 y 3 versiones. int `cero-original` y `correccion-efectos` «059 CA-8» |
+| CA-9 | cumple | E2E «guía 07»: tras corregir, «0 nuevos, 0 difieren» y las 11 filas `venta` idénticas (leídas por SQL antes y después). int `cero-original` «059 CA-9»; int del worker (`descargar-propuesta`, `corregir-ventas-059b.adv`) |
+| CA-10 | cumple | E2E «CA-10, excluida, dólares»: dos a la vez → 200 y 409 `version_obsoleta`; dos personas en pantalla (el diálogo relee y deja repetir); excluida 409 `venta_excluida`; USD 409 `venta_en_dolares`. int `corregir` «059 CA-10» |
+| CA-11 | cumple | E2E ««Aceptar propuesta»… CA-11»: enviado (409 y menú apagado) → reabrir, corregir y generar la versión 4; la enviada conserva su SHA-256 y sus 590.00; la nueva lleva 649.00. int del worker `generar-archivo` y `periodo-enviado-059b.adv` |
+| CA-12 | cumple | E2E «CA-7 y CA-12»: boleta sin cliente 590.00 → 708.00 pide documento, tipo y nombre del cliente; el previo la bloquea. int `corregir` «059 CA-12» |
+| CA-13 | cumple | `volumen.e2e.ts` «CA-13 (059b)» y `correccion.rendimiento.int` (tiempos abajo) |
+| Boleta 291 | cumple | E2E «boleta 291 anulada»: en 0.00 la serie sigue completa, va en el TXT en 0.00 y SOL no la da por faltante. int `cero-original` (291 a mano) |
+| Redondeo USD | cumple | E2E «CA-10»: 0.56 + 0.11 = 0.67 en USD no se corrige (menú y 409); 0.00 y volver dejan los mismos montos. int `corregir` y `cero-original` |
+
+**Además, en el navegador** (E2E):
+- Aviso de notas vigentes al poner en 0.00: venta del SIRE con nota del SIRE, venta del SIRE con nota a mano y venta a mano con nota a mano; sin nota, o con la nota en 0.00, no avisa; no bloquea.
+- Factura y boleta en negativo avisan y dejan guardar; la nota de crédito en positivo, también.
+- «Aceptar propuesta en SUNAT» no se ofrece con una venta corregida y generada; vuelve tras «Volver al original» y generar.
+- USD: «Poner en 0.00» e «Historial», sin «Corregir montos». Lectura: solo «Historial» y 403 al escribir.
+- 390 y 1366 px solo con teclado: menú, corregir, historial, 0.00 y volver; el foco vuelve a «Más», los diálogos caben, la página no se desplaza en horizontal y la fila mide 36 px.
+
+**Guía 07, «Pruébalo», pasos 18 a 26:** recorridos tal cual sobre una descarga limpia (paso 1), no después de los pasos 2 a 17. Todos coinciden con la pantalla: no se cambió su texto.
+
+**Capturas** (datos del catálogo sintético, revisadas una por una): `ventas.png` y `ventas-excluida.png` rehechas; nuevas `ventas-corregir.png`, `ventas-cero.png` y `ventas-historial.png`, enlazadas en la guía 07; `contenido.js` regenerado.
+
+**Visto, anterior a la 059b:** el bloqueo de CA-12 nombra los campos internos («El campo docContraparte es obligatorio»; texto de la 043, igual en el previo).
+
+**CA-13 en el navegador** (C11, 5.000 ventas corregidas sembradas por SQL, PostgreSQL 16 local, una corrida): primeras filas y resumen 611 ms; «todas» las filas 218 ms; Excel 330 ms; vista de una corrección por HTTP, mediana de 9, 13 ms (topes 2.000, 2.000, 2.000 y 100).
+
+**C4 y C6 · rendimiento** (medido por quien hizo cada tarea; ms, mediana de 15, PostgreSQL 16 local; no se repitió aquí)
+
+| Medida | ms |
+|---|---|
+| Migrar la 0115 con 200.000 ventas y 332.000 filas de auditoría | 60; `venta` no cambia |
+| Listado de 5.000 sin versiones, antes → después | 37 → 34 (sin analizar, 88 → 98) |
+| Listado de 5.000, todas corregidas | 58 a 70 |
+| Página de 50, primera, antes → después / corregidas | 3,3 → 3,9 / 3 a 4 |
+| Página de 50, última, antes → después / corregidas | 13 → 18 (1,41×) / 24 a 48; tras borrar 200.000 versiones, 13,5 → 21 (1,55×) |
+| Venta por id, antes → después / corregida | 0,9 → 2,2 / 1,2 |
+| Prorrata, 12 meses × 5.000, antes → después | 52 → 104; tras borrar, 51 → 121; sin analizar, 209 → 294; todas corregidas, 241 a 267 |
+| Guardar una versión / historial de 21 | 2,1 / 1,3 |
+| Vista previa con 5.000 corregidas | unos 15 por llamada (límite 100) |
+
+La prorrata pasa su tope de 150 ms sin analizar (ya lo pasaba antes) y con todas corregidas: aceptado por el orquestador.
+
+**Suite completa** (una vez, base nueva, `--trace off`; Node 24, PostgreSQL 16)
+
+| Suite | Resultado |
+|---|---|
+| build · lint · typecheck (sin caché) | 13 · 14 · 24 tareas en verde |
+| domain · shared · sunat · sire-archivo | 5134 (3 todo) · 5509 · 1521 · 467 |
+| db · crypto · storage · correo · queue · sunat-sol · limites | 2783 · 291 · 427 · 118 · 1105 · 570 · 347 |
+| backend · worker · frontend (unitarias) | 1889 · 1005 · 2775 |
+| rendimiento del dominio | 18 |
+| aislamiento | 5546 verdes, 1 roja conocida (`credencial-r1a.adv:150`, PG 16), 2 expected fail |
+| int: backend · worker · cierre · queue | 6220 (1 expected fail) · 1099 · 3 · 123 |
+| E2E | 160 verdes y 3 rojas: `correo:226` y `cuenta-segura:138`, conocidas, y `ventas-excluir` CA-4 (abajo) |
+| volumen | 4 |
+
+**Prueba vieja cambiada:** `ventas-excluir` CA-4 (059a) esperaba las 20 columnas del Excel; la 059b añade «Versión» entre «Origen» y «Motivo de exclusión». Con ese cambio, sus 4 pruebas pasan (repetido solo ese archivo). La prueba nueva de volumen falló dos veces por sus propias aserciones (separador de miles y grilla virtualizada); corregidas, se repitió solo `@volumen`.
+
+**Sin verificar:** PostgreSQL 17 y el CI (aquí no hay PG 17), cobertura, táctil y lector de pantalla reales, XML y SIRE reales, y que SUNAT acepte montos corregidos (primer envío real).
+
+## C13 · Revisión final (sobre `08c6206a`)
+**El código cumple la spec: sin defectos de producto que bloqueen.** Falta una corrección de pruebas antes de fusionar (R-1), así que C13 queda sin marcar.
+
+- **CA-6 a CA-13, boleta 291 y USD:** contrastados con el código y con sus pruebas. Repetido aquí: int de ventas y previo del backend, 864; `hu40`, 861; worker (059b, generar, descargar, aceptar), 196; aislamiento (versiones, exclusión, purga, auditoría), 264 y 1 roja (R-1); `db`, 1035; dominio y `shared` afectados, 1634; frontend de ventas, archivos y auditoría, 515. Los E2E no se repitieron.
+- **Lecturas de montos de `venta`:** todas las consultas SQL sobre `venta` están en la tabla del plan. Vigentes: `DESDE_VENTA_VIGENTE` y prorrata, dentro de `porIndice`. Originales: `SQL_ORIGINAL`, `leerExistentes`, la versión 1 y «volver al original».
+- **Guía:** los textos citados coinciden con los del código. Capturas: solo datos de prueba.
+
+| # | Dónde | Gravedad | Qué | Corrige |
+|---|---|---|---|---|
+| R-1 | `tests/aislamiento/ventas-indice-059b.spec.ts:168` | **bloquea la fusión** (no es del producto) | El control P-1 falla al azar: 10 de 27 corridas en PG 16. El recorrido y el índice cuestan casi lo mismo (unas 100 páginas frente a 100.5), y basta con que varíe el índice. P-2, la protección real, pasó siempre. Hay que dejar menos páginas vivas (`/ 5` → `/ 3` en `inflar`) y repetir 20 veces | tester |
+| R-2 | `apps/frontend/components/compras/estado-xml.pendiente.spec.tsx:73` | media (CI; de la 034) | Tumbó el CI de `08c6206a`; aquí, 5 de 5 en verde. Parece que mira `aborted` sin `waitFor` | tester |
+| R-3 | `plan-059b.md`, «Vuelta atrás» | media (operación) | «Mientras ninguna venta esté corregida» no basta: con versiones ya devueltas al original, la app anterior no puede quitar esa venta manual (FK) y su Auditoría no abre la página que traiga `venta.corregida`. La condición es `venta_version` vacía, contada como superusuario: con RLS forzada, otro rol sin estudio ve 0 | devops (C14) |
+| R-4 | `apps/frontend/lib/archivos.ts:43` | baja | Punto 2 | frontend |
+| R-5 | `apps/frontend/lib/auditoria.ts:112` | baja | Punto 3 | frontend |
+| R-6 | `packages/domain/src/prevalidacion/oficial.ts:116` y `:119`, `explicaciones.ts:18` | baja (043) | Punto 6 | backend |
+| R-7 | `docs/guia/07-ventas.md:81` | baja | Punto 4: no dice que la diferencia vuelve a salir en cada descarga | devops |
+
+**Puntos consultados**
+1. **U-8 (027): no se contradicen.** La regla cuenta periodos «revisados», que incluyen `generado`; `enviado` llegó después (032) y sigue a `generado`. Sin el cambio, enviar restaba historial al proveedor. Efecto: S7 (−4) puede volver a aplicar y habrá menos marcas. Conviene una línea en la 027.
+2. **Previo de `enviado`:** es verdad que para generar hay que reabrir, y antes decía «listo para generarse». Pero «no se puede generar **todavía**» sugiere algo pendiente y no dice que ya se envió. Mejor: «El periodo ya se envió a SUNAT. Reábrelo solo si necesitas generar otra versión.» Basta con mirar `previo.estado.estado`.
+3. **Auditoría:** la frase es cierta en los tres casos y el «Historial» los distingue, así que cumple R-9 y R-12. Pero `datos.accion` ya se guarda y no se muestra: añadir al detalle «Corrección», «Puesta en 0.00» o «Vuelta al original».
+4. **«1 distinta» permanente:** es lo que pide R-10 y ya pasaba sin correcciones, porque la fila `venta` no cambia (013 D16). No mueve montos, y «Aceptar propuesta» queda cerrado por el lado seguro. Se acepta; se explica en la guía.
+5. **Documentos anteriores:** 013 D4 sigue vigente (`venta` es inmutable). 012b P-6 sí cambió: anotar «cambiada por 059 P-2» allí, y «por 059 P-1» en P-8 y D12. H-043-8 se mantiene y ya está en la guía 10; no hay que tocar la 043.
+6. **`docContraparte`:** gravedad baja; el bloqueo es correcto, solo falla el nombre del campo. No corregirlo aquí: el texto sale también en compras y lo fijan pruebas de la 012 y la 043. Tarea aparte.
+7. **Seguridad: conforme.** RLS forzada con `WITH CHECK`; el trigger exige mismo cliente y periodo; backend sin UPDATE y worker solo SELECT; escribir y la vista, `sire.clasificar`; historial, `clientes.ver`; auditoría con `{periodo, accion}`; errores solo con código. Montos en `Money` y `NUMERIC(14,2)`; el navegador compara y suma como decimal exacto.
+8. **Repositorio público: conforme.** Todo RUC del diff fuera de los fixtures está en los dos `contenido.js`, regenerados; los de dígito válido ya estaban en `main`, con las mismas apariciones. Algunos parecen de entidades reales: anterior a esta spec, revisarlo aparte.
+9. **Despliegue: el orden es seguro.** Con la 0115 y la app anterior no cambia nada. Un worker anterior no genera con correcciones (`resumen_cambiado`). Un backend anterior muestra los originales, pero su huella no pasa en el worker nuevo. Una pestaña abierta desde antes no puede leer la Auditoría con `venta.corregida` hasta recargar. Vuelta atrás: R-3.
+
+**Sin verificar:** CI en verde sobre este commit; PG 17 aquí; E2E y tiempos (los de C4, C6 y C11); convivencia de versiones ejecutada (se dedujo del código); SIRE real.
+
+**R-1 corregido** (PG 16, `/ 3` en `inflar`): coste estimado de recorrer `venta_version` 58.7–60.7 frente a 100.4 por el índice (con `/ 5`: 96.7–99.7 frente a 100.5–104.5, y 2 de 6 rojas). `ventas-indice-059b` 20 de 20 en verde (9 pruebas); con `porIndice` anulado en el `dist` (restaurado) fallan las 8 de P-2.
+Suite de aislamiento sobre base nueva: 5546 verdes, 2 `expected fail` y 1 roja conocida (`credencial-r1a.adv.spec.ts:150`). Sobre la base local ya usada salen 3 rojas más (`buzon-atencion-tablas`, `planes`, `roles-r1b.adv`) por filas que dejaron corridas anteriores. PG 17, sin probar aquí.
+
+**Cobertura del backend (CI del PR 41).** `correccion.service.ts`, antes: sentencias 93.02, ramas 76.47 (26/34), funciones 100, líneas 97.18. Era el único archivo bajo el umbral.
+Después (`correccion.service.spec.ts`, 20 pruebas; suites de ventas, PG 16): 100 en las cuatro (ramas 34/34). Sin razón social, la vista solo se prueba simulando la lectura: el CHECK de `cliente` lo impide en la BD.
+
+**E2E de teclado (CI del PR 41).** Fallo de la prueba, no del producto: Radix mueve el foco del menú en diferido y el bucle pulsaba otra flecha antes de ver el cambio, pasándose de la opción. Ahora espera el cambio de foco.
+Sin CPU ralentizada, antes: 5 rojas de 40 (igual con 4 que con 8 workers); después: 0 de 40 con 4 y con 8. Los menús y grillas propios de 058/058b mueven el foco al momento y no cambian. Sin probar en el CI.

@@ -98,7 +98,7 @@ Todas con la opción recomendada (a):
 - **U-5** +3 por ítem coincidente con tope +6 y «n de m ítems» (R-3).
 - **U-6** Umbral 3 por defecto, configurable 1–20 por estudio (R-11).
 - **U-7** CIIU por `ConsultaRuc` con mock; el worker consulta y guarda en caché por estudio 30 días (R-14). El puerto ya existía (007b): se amplía con la actividad principal en vez de crear otro.
-- **U-8** S7 con ≥ 3 compras en periodos revisados de los últimos 6 meses sin excluidas; S6 con ≥ 2 excluidas en 12 meses (R-3).
+- **U-8** S7 con ≥ 3 compras en periodos revisados de los últimos 6 meses sin excluidas; S6 con ≥ 2 excluidas en 12 meses (R-3). *Nota 059b: desde la 059b, un periodo `enviado` cuenta igual que `generado` en este historial (commit 59829909).*
 - **U-9** Sin XML no se evalúa R-GP (R-5).
 - **U-10** Reemplaza R-GP (mismo código e interruptor); una regla aprendida no cambia el puntaje (R-9).
 - **U-11** Permisos de 021: `reglas.gestionar` (global para diccionario y umbral; sobre el cliente para aprender) y `reglas.ver` (D-3).

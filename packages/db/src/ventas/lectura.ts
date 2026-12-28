@@ -1,7 +1,7 @@
 // Lectura de ventas (spec 013, D10, D16). SQL estático y parametrizado dentro de withTenant: filtros, orden y
 // paginación en el servidor; los montos del rango se comparan como NUMERIC en SQL, nunca como `number`.
 import { COLUMNAS_DATOS_VENTA, datosDeFilaVenta } from "../datos-oficiales";
-import { consultar, VentasRepoError, type Fila, type TxConsulta } from "./errores";
+import { consultar, leerPorIndice, VentasRepoError, type Fila, type TxConsulta } from "./errores";
 import type {
   ExistenteVenta,
   FiltrosVentas,
@@ -12,12 +12,30 @@ import type {
 /** «Todas» entrega como máximo 5.000 filas (D10); el resto se pide paginando. */
 export const TOPE_TODAS = 5000;
 
-/** Columnas de `venta` en la forma de `VentaFila`: montos y tipo de cambio como cadenas, fecha AAAA-MM-DD. */
-export const COLUMNAS_VENTA = `id, cliente_id, periodo, propuesta_id, origen, clave, tipo, serie, numero, numero_n,
-  to_char(fecha, 'YYYY-MM-DD') as fecha, tipo_doc_contraparte, doc_contraparte, moneda, tipo_cambio::text as tipo_cambio,
-  base_gravada::text as base_gravada, igv::text as igv, exonerada::text as exonerada, inafecta::text as inafecta,
-  isc::text as isc, icbper::text as icbper, otros::text as otros, total::text as total, creada_por, creada_en,
+/** Los 8 montos de `venta` y de `venta_version`. */
+export const MONTOS_VENTA = ["base_gravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros", "total"] as const;
+type MontoVenta = (typeof MONTOS_VENTA)[number];
+
+const columnas = (monto: (m: MontoVenta) => string): string => `id, cliente_id, periodo, propuesta_id, origen, clave, tipo, serie,
+  numero, numero_n, to_char(fecha, 'YYYY-MM-DD') as fecha, tipo_doc_contraparte, doc_contraparte, moneda,
+  tipo_cambio::text as tipo_cambio, ${MONTOS_VENTA.map((m) => `${monto(m)}::text as ${m}`).join(", ")}, creada_por, creada_en,
   ${COLUMNAS_DATOS_VENTA}`;
+
+/** Columnas de `venta` en la forma de `VentaFila`, con los montos ORIGINALES: montos y tipo de cambio como cadenas, fecha AAAA-MM-DD. */
+export const COLUMNAS_VENTA = columnas((m) => m);
+
+/**
+ * Spec 059b (R-10): la última versión de los montos de cada `venta` (columnas `vigente_*`, nulas si no tiene ninguna). Es el único sitio que
+ * dice cuál es la vigente: grilla, resumen, archivo y prorrata lo comparten. Búsqueda por la única (tenant_id, venta_id, n) recorrida al
+ * revés; toda lectura que lo use va dentro de `leerPorIndice` (o `porIndice` con su error).
+ */
+export const LATERAL_VERSION_VIGENTE = `left join lateral (
+    select y.n as vigente_n, ${MONTOS_VENTA.map((m) => `y.${m} as vigente_${m}`).join(", ")}
+      from venta_version y where y.tenant_id = venta.tenant_id and y.venta_id = venta.id order by y.n desc limit 1
+  ) vv on true`;
+
+/** El monto vigente de `venta` en una consulta que une `LATERAL_VERSION_VIGENTE`. */
+export const montoVigente = (m: MontoVenta): string => `coalesce(vigente_${m}, venta.${m})`;
 
 // Orden de la grilla (D10): tipo, serie, número numérico y, al final de la serie, los no evaluables por su texto.
 const ORDEN = `order by tipo, serie, numero_n nulls last, numero, id`;
@@ -54,39 +72,50 @@ export const aVenta = (f: Fila): VentaFila => ({
     f.exclusion_motivo == null
       ? null
       : { motivo: f.exclusion_motivo, por: f.exclusion_por, en: f.exclusion_en },
+  // Igual con la versión: sin su lateral, la fila es la de `venta`, o sea, la versión 1.
+  version: f.version ?? 1,
+  corregida: f.corregida === true,
 });
 
 /**
- * Spec 012b (D12): columnas de `venta` más su exclusión vigente (`exclusion_motivo`, `exclusion_por`, `exclusion_en`, nulas si no
- * hay). El único parcial de `venta_exclusion` deja a lo sumo una vigente por venta: la unión no duplica filas.
+ * Una venta tal como vale hoy: con sus montos vigentes (059b) y su exclusión vigente (012b D12: `exclusion_motivo`, `exclusion_por`,
+ * `exclusion_en`, nulas si no hay). El único parcial de `venta_exclusion` deja a lo sumo una vigente por venta y el `limit 1`, una
+ * versión: las uniones no duplican filas. Quien lea con esto va dentro de `leerPorIndice`.
  */
-export const DESDE_VENTA_CON_EXCLUSION = `venta left join lateral (
+export const DESDE_VENTA_VIGENTE = `venta left join lateral (
     select x.motivo as exclusion_motivo, x.excluida_por as exclusion_por, x.excluida_en as exclusion_en
       from venta_exclusion x where x.tenant_id = venta.tenant_id and x.venta_id = venta.id and x.restaurada_en is null
-  ) ex on true`;
-export const COLUMNAS_VENTA_CON_EXCLUSION = `${COLUMNAS_VENTA}, exclusion_motivo, exclusion_por, exclusion_en`;
+  ) ex on true
+  ${LATERAL_VERSION_VIGENTE}`;
+export const COLUMNAS_VENTA_VIGENTE = `${columnas(montoVigente)}, exclusion_motivo, exclusion_por, exclusion_en,
+  coalesce(vigente_n, 1) as version,
+  (vigente_n is not null and (${MONTOS_VENTA.map((m) => `vigente_${m}`).join(", ")})
+    <> (${MONTOS_VENTA.map((m) => `venta.${m}`).join(", ")})) as corregida`;
 
 // Filtros opcionales: un parámetro nulo desactiva su condición. `q` ya llega con %, _ y \ escapados (escape '\').
-const DONDE = `cliente_id = $1 and periodo = $2
+const donde = (total: string): string => `cliente_id = $1 and periodo = $2
     and ($3::text is null or tipo = $3::text)
     and ($4::text is null or serie = $4::text)
-    and ($5::numeric is null or total >= $5::numeric)
-    and ($6::numeric is null or total <= $6::numeric)
+    and ($5::numeric is null or ${total} >= $5::numeric)
+    and ($6::numeric is null or ${total} <= $6::numeric)
     and ($7::text is null or (serie || '-' || numero) ilike '%' || $7::text || '%' escape '\\'
          or doc_contraparte ilike '%' || $7::text || '%' escape '\\')`;
 
-const SQL_CONTAR = `select count(*)::int as n from venta where ${DONDE}`;
+// Sin filtro por monto no hace falta buscar la versión de cada venta para contarlas.
+const SQL_CONTAR = `select count(*)::int as n from venta where ${donde("total")}`;
+const SQL_CONTAR_POR_MONTO = `select count(*)::int as n from venta ${LATERAL_VERSION_VIGENTE} where ${donde(montoVigente("total"))}`;
 
-const SQL_PAGINA = `select ${COLUMNAS_VENTA_CON_EXCLUSION} from ${DESDE_VENTA_CON_EXCLUSION}
-  where ${DONDE} ${ORDEN} limit $8::int offset $9::int`;
+const SQL_PAGINA = `select ${COLUMNAS_VENTA_VIGENTE} from ${DESDE_VENTA_VIGENTE}
+  where ${donde(montoVigente("total"))} ${ORDEN} limit $8::int offset $9::int`;
 
-const SQL_TODAS_DEL_PERIODO = `select ${COLUMNAS_VENTA_CON_EXCLUSION} from ${DESDE_VENTA_CON_EXCLUSION}
+const SQL_TODAS_DEL_PERIODO = `select ${COLUMNAS_VENTA_VIGENTE} from ${DESDE_VENTA_VIGENTE}
   where cliente_id = $1 and periodo = $2 ${ORDEN}`;
 
 // Spec 022 (D-4): la misma fila que `SQL_TODAS_DEL_PERIODO` pero por id (y por cliente y periodo), sin traer el periodo.
-const SQL_POR_ID = `select ${COLUMNAS_VENTA_CON_EXCLUSION} from ${DESDE_VENTA_CON_EXCLUSION}
+const SQL_POR_ID = `select ${COLUMNAS_VENTA_VIGENTE} from ${DESDE_VENTA_VIGENTE}
   where cliente_id = $1 and periodo = $2 and id = $3`;
 
+// Los de `venta`, no los vigentes (059b R-10): lo que vuelve a llegar del SIRE se compara con lo que llegó la primera vez.
 const SQL_EXISTENTES = `select clave, origen, to_char(fecha, 'YYYY-MM-DD') as fecha, moneda,
     coalesce(tipo_cambio::text, '') as tipo_cambio, tipo_doc_contraparte, doc_contraparte,
     base_gravada::text as base_gravada, igv::text as igv, exonerada::text as exonerada, inafecta::text as inafecta,
@@ -118,7 +147,7 @@ function textoOpcional(v: string | undefined): string | null {
 
 /**
  * Página de ventas de un cliente y periodo, filtrada y ordenada en el servidor (D10). `tipo` y `serie` son igualdad
- * exacta; `min` y `max` se comparan con el total como NUMERIC sin redondear el límite; `q` busca una coincidencia
+ * exacta; `min` y `max` se comparan con el total vigente como NUMERIC sin redondear el límite; `q` busca una coincidencia
  * parcial, sin distinguir mayúsculas, en `serie-numero` y en el documento de la contraparte. «Todas» entrega como
  * máximo 5.000 filas y agrega `todas_limitada` cuando hay más.
  */
@@ -143,10 +172,13 @@ export async function listarVentas(
   ];
   const limite = f.tamano === "todas" ? TOPE_TODAS : f.tamano;
   const desplazamiento = f.tamano === "todas" ? 0 : (f.pagina - 1) * f.tamano;
-  const [conteo, pagina] = await Promise.all([
-    consultar(tx, SQL_CONTAR, filtros),
-    consultar(tx, SQL_PAGINA, [...filtros, limite, desplazamiento]),
-  ]);
+  const sqlContar = f.min === undefined && f.max === undefined ? SQL_CONTAR : SQL_CONTAR_POR_MONTO;
+  const [conteo, pagina] = await leerPorIndice(tx, () =>
+    Promise.all([
+      consultar(tx, sqlContar, filtros),
+      consultar(tx, SQL_PAGINA, [...filtros, limite, desplazamiento]),
+    ]),
+  );
   const total: number = conteo.rows[0]!.n;
   return {
     filas: pagina.rows.map(aVenta),
@@ -161,7 +193,7 @@ export async function leerFilasVentas(
   clienteId: string,
   periodo: string,
 ): Promise<VentaFila[]> {
-  const r = await consultar(tx, SQL_TODAS_DEL_PERIODO, [clienteId, periodo]);
+  const r = await leerPorIndice(tx, () => consultar(tx, SQL_TODAS_DEL_PERIODO, [clienteId, periodo]));
   return r.rows.map(aVenta);
 }
 
@@ -175,12 +207,12 @@ export async function leerFilaVenta(
   periodo: string,
   ventaId: string,
 ): Promise<VentaFila | null> {
-  const r = await consultar(tx, SQL_POR_ID, [clienteId, periodo, ventaId]);
+  const r = await leerPorIndice(tx, () => consultar(tx, SQL_POR_ID, [clienteId, periodo, ventaId]));
   const f = r.rows[0];
   return f === undefined ? null : aVenta(f);
 }
 
-/** Lo ya guardado del periodo (sire y manual) en la forma que consume `planificarComplemento` (D16). */
+/** Lo ya guardado del periodo (sire y manual), con los montos originales, en la forma que consume `planificarComplemento` (D16). */
 export async function leerExistentes(
   tx: TxConsulta,
   clienteId: string,

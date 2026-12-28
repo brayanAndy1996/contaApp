@@ -3,12 +3,14 @@
 import { excluirVentaSchema, type NotasDeVentaDto } from "@contapp/shared";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MENSAJES } from "../../lib/acceso";
+import { MENSAJES_CORREGIR_VENTA } from "../../lib/corregir-venta";
 import { useRestaurarFoco } from "../../lib/restaurar-foco";
 import { MENSAJES_VENTAS as M, excluirVenta } from "../../lib/ventas";
 import { Alert, Button, Input, Label, panelDialogo } from "../ui";
 
 // Excluir una venta del SIRE, con error o sin él (spec 012b, T15; 059a, R-1, R-2). `alertdialog` con motivo obligatorio
-// de 1 a 200 caracteres en una línea, los avisos (salto en la numeración; una anulada va en 0.00) y «Confirmar»/«Cancelar».
+// de 1 a 200 caracteres en una línea, los avisos (salto en la numeración; una anulada va en 0.00, con «Poner en 0.00») y
+// «Confirmar»/«Cancelar».
 // Espera la respuesta del servidor (sin actualización optimista); el motivo es texto del usuario y nunca se interpreta
 // como HTML. Que solo se excluya lo del SIRE lo valida el backend (409 `no_excluible`).
 
@@ -21,6 +23,7 @@ export function ExcluirVenta({
   alTerminar,
   alCancelar,
   alFallar,
+  alPonerEnCero,
 }: {
   clienteId: string;
   periodo: string;
@@ -34,6 +37,8 @@ export function ExcluirVenta({
   alCancelar: () => void;
   /** El servidor rechazó (409/403/404): la pantalla vuelve a pedir el estado. */
   alFallar?: (status: number, codigo: string) => void;
+  /** 059b (P-5): una anulada va en 0.00; sin excluir ni pedir motivo, la pantalla abre ese otro diálogo. */
+  alPonerEnCero?: () => void;
 }) {
   const [motivo, setMotivo] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -92,9 +97,16 @@ export function ExcluirVenta({
       >
         {M.avisoExcluir}
       </p>
-      <p id="excluir-venta-anulada" className="m-0 text-sm text-tinta-media">
-        {M.avisoExcluirAnulada}
-      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <p id="excluir-venta-anulada" className="m-0 text-sm text-tinta-media">
+          {M.avisoExcluirAnulada}
+        </p>
+        {alPonerEnCero && (
+          <Button variant="secundario" size="sm" onClick={alPonerEnCero} disabled={ocupado} className="max-lg:h-11">
+            {MENSAJES_CORREGIR_VENTA.cero}
+          </Button>
+        )}
+      </div>
       {avisoNotas && (
         <p
           id="excluir-venta-notas"

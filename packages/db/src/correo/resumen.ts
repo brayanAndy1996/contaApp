@@ -1,6 +1,8 @@
 // Lectura del resumen diario de un usuario (spec 028; R-13, D-6, R-16), en UNA consulta con la `tx` del estudio (worker o backend):
 // alcance del usuario (asignados no archivados, o todos los no archivados si «todos» rige), mensajes por cliente desde el corte y estado
 // del periodo del mes anterior por libro con su descarga. El dominio ordena y recorta.
+import { periodoCerrado } from "../compras/periodo";
+import type { EstadoPeriodoCompras } from "../compras/tipos";
 import {
   ARGUMENTO_INVALIDO,
   consultarCorreo,
@@ -21,7 +23,7 @@ export interface ClienteResumen {
   criticosNuevos: number;
   /** Todos los no históricos sin `atendido_en` del cliente (nuevos o anteriores). */
   pendientesAtender: number;
-  /** Estado del periodo de compras; null si está `generado`. */
+  /** Estado del periodo de compras; null si está `generado` o `enviado` (ya no hay nada pendiente). */
   compras: EstadoPeriodoResumen | null;
   ventas: EstadoPeriodoResumen | null;
 }
@@ -73,10 +75,10 @@ select a.id, a.razon_social,
   left join msg on msg.cliente_id = a.id`;
 
 function estado(
-  guardado: unknown,
+  guardado: EstadoPeriodoCompras | null,
   descargado: unknown,
 ): EstadoPeriodoResumen | null {
-  if (guardado === "generado") return null;
+  if (guardado !== null && periodoCerrado(guardado)) return null;
   if (guardado === "revisado") return "revisado";
   return descargado === true ? "abierto" : "sin_descargar";
 }
@@ -109,8 +111,8 @@ export async function leerResumen(
       nuevos: Number(f.nuevos),
       criticosNuevos: Number(f.criticos),
       pendientesAtender: Number(f.pendientes),
-      compras: estado(f.compras_estado, f.compras_descargado),
-      ventas: estado(f.ventas_estado, f.ventas_descargado),
+      compras: estado(f.compras_estado as EstadoPeriodoCompras | null, f.compras_descargado),
+      ventas: estado(f.ventas_estado as EstadoPeriodoCompras | null, f.ventas_descargado),
     };
     if (r.nuevos > 0 || r.compras !== null || r.ventas !== null) salida.push(r);
   }

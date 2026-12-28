@@ -34,13 +34,14 @@ const COLUMNAS: readonly ColumnaXlsx[] = [
   ...MONTOS.map(([, titulo]) => ({ titulo, ancho: 16 })),
   { titulo: "Moneda de los montos", ancho: 22 },
   { titulo: "Origen", ancho: 10 },
+  { titulo: "Versión", ancho: 9 },
   { titulo: "Motivo de exclusión", ancho: 32 },
 ];
 
 const texto = (valor: string | null): CeldaXlsx => (valor === null ? null : { tipo: "texto", valor });
 
 /**
- * Una venta como fila del Excel, con lo guardado y sin convertir. Cada monto pasa por `Money` (rango y escala de NUMERIC(14,2))
+ * Una venta como fila del Excel, con sus montos vigentes (059b) y sin convertir. Cada monto pasa por `Money` (rango y escala de NUMERIC(14,2))
  * y se escribe desde su cadena exacta; el nombre y el motivo se neutralizan al escribirlos.
  */
 function filaExcel(f: VentaFila): CeldaXlsx[] {
@@ -58,6 +59,7 @@ function filaExcel(f: VentaFila): CeldaXlsx[] {
     ...MONTOS.map(([k]): CeldaXlsx => ({ tipo: "monto", valor: Money.desde(f[k], f.moneda).toString() })),
     texto(f.moneda === "PEN" ? "Soles" : "Sin comprobar"),
     texto(f.origen === "manual" ? "Manual" : "SIRE"),
+    { tipo: "entero", valor: f.version },
     texto(f.exclusion === null ? null : motivoLegible(f.exclusion.motivo)),
   ];
 }

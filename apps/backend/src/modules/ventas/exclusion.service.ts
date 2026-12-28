@@ -1,20 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
-import {
-  excluirVenta,
-  leerFilaVenta,
-  restaurarVenta,
-  VentasRepoError,
-  type Alcance,
-  type ContappDb,
-  type Tx,
-  type VentaFila,
-} from "@contapp/db";
+import { excluirVenta, restaurarVenta, VentasRepoError, type Alcance, type ContappDb } from "@contapp/db";
 import { excluirVentaSchema, restaurarVentaSchema, type VentaDto } from "@contapp/shared";
 import { AccesoError } from "../acceso/errores.js";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
 import { contextoDe } from "../clientes/contexto.js";
-import { aVentaDto, exigirEscrituraVentas, idDe, periodoDe } from "./apoyo.js";
+import { aVentaDto, exigirEscrituraVentas, periodoDe, ventaDelPeriodo } from "./apoyo.js";
 import { VentasError } from "./errores.js";
 
 /** SQLSTATE `unique_violation`: el único parcial de vigentes (una sola exclusión vigente por venta). */
@@ -81,12 +72,4 @@ export class ExclusionVentasService {
     });
     return aVentaDto(restaurada);
   }
-}
-
-/** La venta de ESTE cliente y periodo (con su exclusión vigente); un id mal formado, ajeno o de otro periodo es un 404. */
-async function ventaDelPeriodo(tx: Tx, clienteId: string, periodo: string, ventaCruda: string): Promise<VentaFila> {
-  const ventaId = idDe(ventaCruda);
-  const venta = await leerFilaVenta(tx, clienteId, periodo, ventaId);
-  if (venta === null) throw new AccesoError("no_encontrado");
-  return venta;
 }

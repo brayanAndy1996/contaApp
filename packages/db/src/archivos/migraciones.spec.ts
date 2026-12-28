@@ -177,3 +177,56 @@ describe("0113_moneda_montos", () => {
     expect(sql).not.toMatch(/\b(UPDATE|DELETE\s+FROM|INSERT\s+INTO|VALIDATE\s+CONSTRAINT|CREATE\s+(UNIQUE\s+)?INDEX)\b/i);
   });
 });
+
+// Spec 059b (C3, rojo): 0115 crea `venta_version` (plan 059b, «BD»). Las reglas reales las prueban
+// tests/aislamiento/venta-version-tablas-059b.spec.ts.
+describe("0115_venta_version", () => {
+  const TAG = "0115_venta_version";
+
+  it("existe, está en el diario y sigue a la 0114", () => {
+    expect(existsSync(`${carpeta}/${TAG}.sql`), `falta ${TAG}.sql (C4)`).toBe(true);
+    const diario = JSON.parse(readFileSync(`${carpeta}/meta/_journal.json`, "utf8")) as {
+      entries: { idx: number; tag: string; breakpoints: boolean }[];
+    };
+    const i = diario.entries.findIndex((x) => x.tag === TAG);
+    expect(diario.entries[i]).toMatchObject({ idx: 115, breakpoints: true });
+    expect(diario.entries[i - 1]?.tag).toBe("0114_compra_correccion");
+  });
+
+  it("la tabla nace con RLS forzada y dueño contapp_migrator; sin grants amplios, ni UPDATE ni TRUNCATE", () => {
+    const sql = sinComentarios(leer(TAG));
+    expect(sql, `falta ${TAG}.sql`).not.toBe("");
+    for (const accion of ["ENABLE ROW LEVEL SECURITY", "FORCE ROW LEVEL SECURITY", "OWNER TO\\s+contapp_migrator"]) {
+      expect(sql, accion).toMatch(new RegExp(`ALTER TABLE\\s+(?:public\\.)?"?venta_version"?\\s+${accion}`, "i"));
+    }
+    expect(sql).not.toMatch(/GRANT\s+ALL/i);
+    expect(sql).not.toMatch(/\bTO\s+PUBLIC\b/i);
+    expect(sql).not.toMatch(/ALTER\s+DEFAULT\s+PRIVILEGES/i);
+    expect(sql).not.toMatch(/GRANT[^;]*\b(UPDATE|TRUNCATE)\b[^;]*venta_version/i);
+  });
+
+  it("no toca `venta`, amplía el CHECK de auditoría NOT VALID y la purga borra las versiones antes que las ventas", () => {
+    const sql = sinComentarios(leer(TAG));
+    expect(sql, `falta ${TAG}.sql`).not.toBe("");
+    expect(sql).not.toMatch(/ALTER TABLE\s+(?:public\.)?"?venta"?\s/i);
+    expect(sql).toMatch(/auditoria_accion_valida[\s\S]*'venta\.corregida'[\s\S]*NOT VALID/i);
+    expect(sql).toMatch(
+      /FUNCTION\s+interno\.cliente_purgar[\s\S]*DELETE FROM public\.venta_version[\s\S]*DELETE FROM public\.venta\s/i,
+    );
+  });
+
+  it("toda función de `public` fija search_path, es de contapp_migrator y no la ejecuta PUBLIC", () => {
+    const sql = sinComentarios(leer(TAG));
+    const funciones = [...sql.matchAll(/CREATE\s+(?:OR REPLACE\s+)?FUNCTION\s+(?:public\.)?(\w+)\s*\(([\s\S]*?)\$\$/gi)];
+    expect(funciones.length, `falta ${TAG}.sql o sus triggers`).toBeGreaterThan(0);
+    for (const m of funciones) {
+      expect(m[0], `${m[1]}: search_path fijo`).toMatch(/SET\s+search_path\s*=\s*pg_catalog,\s*pg_temp/i);
+      expect(sql, `${m[1]}: dueño`).toMatch(
+        new RegExp(`ALTER FUNCTION\\s+(?:public\\.)?${m[1]}\\([^)]*\\)\\s+OWNER TO\\s+contapp_migrator`, "i"),
+      );
+      expect(sql, `${m[1]}: sin EXECUTE a PUBLIC`).toMatch(
+        new RegExp(`REVOKE ALL ON FUNCTION\\s+(?:public\\.)?${m[1]}\\([^)]*\\)\\s+FROM\\s+PUBLIC`, "i"),
+      );
+    }
+  });
+});

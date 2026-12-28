@@ -31,6 +31,7 @@ import {
 } from "../../../../../components/ui";
 import { AgregarVenta } from "../../../../../components/ventas/agregar-venta";
 import { ConfirmarAccion } from "../../../../../components/ventas/confirmar-accion";
+import { CorregirVentaDialogo } from "../../../../../components/ventas/corregir-venta";
 import { CruceSol } from "../../../../../components/ventas/cruce-sol";
 import {
   CorrelatividadVentas,
@@ -44,9 +45,11 @@ import { EditarDatosSunatVenta } from "../../../../../components/ventas/editar-d
 import { ExcluirVenta } from "../../../../../components/ventas/excluir-venta";
 import { ExportarVentas } from "../../../../../components/ventas/exportar-ventas";
 import { GrillaVentas } from "../../../../../components/ventas/grilla-ventas";
+import { HistorialVenta } from "../../../../../components/ventas/historial-venta";
 import { JustificarSalto } from "../../../../../components/ventas/justificar-salto";
 import { LupaVenta } from "../../../../../components/ventas/lupa-venta";
 import { ResumenVentas } from "../../../../../components/ventas/resumen-ventas";
+import { VersionVentaDialogo } from "../../../../../components/ventas/version-venta";
 import {
   MENSAJES,
   cargarYo,
@@ -54,6 +57,7 @@ import {
   tiene,
 } from "../../../../../lib/acceso";
 import { obtenerCliente, type ClienteDto } from "../../../../../lib/clientes";
+import { MENSAJES_CORREGIR_VENTA as COR, type AccionMenuVenta } from "../../../../../lib/corregir-venta";
 import { MENSAJES_DATOS_SUNAT } from "../../../../../lib/datos-sunat";
 import { PERMISO_ENVIAR_SIRE } from "../../../../../lib/envios";
 import {
@@ -106,6 +110,12 @@ type AccionExclusion =
   | { tipo: "excluir"; ventaId: string; clave: string | null }
   | { tipo: "restaurar"; ventaId: string; clave: string };
 
+/** Diálogo elegido en el menú «Más» (059b); «Poner en 0.00» llega además desde el de excluir. */
+type DialogoVenta =
+  | { tipo: "corregir"; venta: VentaDto }
+  | { tipo: "cero" | "original"; ventaId: string; clave: string }
+  | { tipo: "historial"; ventaId: string; clave: string; origen: VentaDto["origen"] };
+
 /** Rechazos de una escritura tras los que lo que se ve puede no ser lo que hay en el servidor (059a). */
 const RECARGA_TRAS_RECHAZO: ReadonlySet<number> = new Set([403, 404, 409]);
 
@@ -156,6 +166,7 @@ function Ventas() {
     autor: EstadoPeriodoRespuesta["autor"];
   } | null>(null);
   const [exclusion, setExclusion] = useState<AccionExclusion | null>(null);
+  const [dialogoVenta, setDialogoVenta] = useState<DialogoVenta | null>(null);
   /** «Editar datos para SUNAT» (spec 043, T8b): la venta cuyos datos se editan. */
   const [edicionDatos, setEdicionDatos] = useState<VentaDto | null>(null);
   /** Sube cuando las ventas cambian: la tarjeta «Cruce con SOL» relee. */
@@ -351,6 +362,7 @@ function Ventas() {
     setEstado("abierto");
     setMarca(null);
     setExclusion(null);
+    setDialogoVenta(null);
     setResaltada(null);
     setPorUbicar(null);
     setCorrelatividad(null);
@@ -495,6 +507,29 @@ function Ventas() {
     setFormulario(null);
     setConfirmacion(null);
     setExclusion(a);
+  }
+
+  function pedirAccionVenta(accion: AccionMenuVenta, v: VentaDto) {
+    setAviso(null);
+    setErrorAccion(null);
+    setFormulario(null);
+    setConfirmacion(null);
+    setExclusion(null);
+    const clave = `${v.serie}-${v.numero}`;
+    if (accion === "corregir") setDialogoVenta({ tipo: accion, venta: v });
+    else if (accion === "historial") setDialogoVenta({ tipo: accion, ventaId: v.id, clave, origen: v.origen });
+    else setDialogoVenta({ tipo: accion, ventaId: v.id, clave });
+  }
+
+  /** Cambiados los montos de una venta: se cierra el diálogo, se avisa y se recarga todo lo que depende de ellos. */
+  function alCambiarMontos(mensaje: string) {
+    setDialogoVenta(null);
+    setAviso(mensaje);
+    recargarTrasCambio();
+  }
+
+  function alRechazarVersion(status: number) {
+    if (RECARGA_TRAS_RECHAZO.has(status)) recargarTrasCambio();
   }
 
   function pedirEdicionDatos(v: VentaDto) {
@@ -941,6 +976,8 @@ function Ventas() {
                   : undefined
               }
               alEditarDatos={puedeClasificar ? pedirEdicionDatos : undefined}
+              alAccion={pedirAccionVenta}
+              escribe={puedeClasificar}
               alQuitar={
                 puedeClasificar
                   ? (v: VentaDto) =>
@@ -1035,6 +1072,10 @@ function Ventas() {
               alFallar={(status) => {
                 if (RECARGA_TRAS_RECHAZO.has(status)) recargarTrasCambio();
               }}
+              alPonerEnCero={() => {
+                setExclusion(null);
+                setDialogoVenta({ tipo: "cero", ventaId: exclusion.ventaId, clave: exclusion.clave ?? "" });
+              }}
             />
           ) : (
             <ConfirmarAccion
@@ -1046,6 +1087,47 @@ function Ventas() {
             />
           )}
         </div>
+      )}
+
+      {/* Menú «Más» (059b). No dependen de `escribible`: si el periodo se bloquea con uno abierto, lo explica él. */}
+      {periodoValido && dialogoVenta?.tipo === "corregir" && puedeClasificar && (
+        <CorregirVentaDialogo
+          key={dialogoVenta.venta.id}
+          clienteId={clienteId}
+          periodo={periodo}
+          venta={datosPagina?.filas.find((f) => f.id === dialogoVenta.venta.id) ?? dialogoVenta.venta}
+          bloqueo={bloqueo}
+          alTerminar={() => alCambiarMontos(COR.corregida)}
+          alCancelar={() => setDialogoVenta(null)}
+          alRechazo={alRechazarVersion}
+        />
+      )}
+      {periodoValido && (dialogoVenta?.tipo === "cero" || dialogoVenta?.tipo === "original") && puedeClasificar && (
+        <VersionVentaDialogo
+          key={`${dialogoVenta.tipo}|${dialogoVenta.ventaId}`}
+          clienteId={clienteId}
+          periodo={periodo}
+          ventaId={dialogoVenta.ventaId}
+          clave={dialogoVenta.clave}
+          accion={dialogoVenta.tipo}
+          notas={correlatividad?.notas?.find((n) => n.ventaId === dialogoVenta.ventaId)}
+          bloqueo={bloqueo}
+          alTerminar={() => alCambiarMontos(dialogoVenta.tipo === "cero" ? COR.puestaEnCero : COR.devuelta)}
+          alCancelar={() => setDialogoVenta(null)}
+          alRechazo={alRechazarVersion}
+        />
+      )}
+      {periodoValido && dialogoVenta?.tipo === "historial" && (
+        <HistorialVenta
+          key={dialogoVenta.ventaId}
+          clienteId={clienteId}
+          periodo={periodo}
+          ventaId={dialogoVenta.ventaId}
+          clave={dialogoVenta.clave}
+          origen={dialogoVenta.origen}
+          alCerrar={() => setDialogoVenta(null)}
+          alRechazo={alRechazarVersion}
+        />
       )}
 
       {/* Datos para SUNAT de una venta (043, T8b): diálogo sobre todo lo demás; mismo permiso y estado que el alta manual. */}

@@ -143,6 +143,7 @@ En la pantalla de ventas, cada comprobante tiene su botón de lupa junto a la se
 | Acciones de fila, historial del proveedor | Sí. | No: excluir, restaurar y quitar se hacen en la grilla. |
 | Agregar desde el XML | Sí, con «Agregar compra». | No existe. Para una venta que falta: formulario manual o [cruce con SOL](07-ventas.md). |
 | Efecto de subir el XML | Vuelve a evaluar las reglas. | Nada: no cambia la venta ni el resumen. |
+| Columna «SIRE» de la comparación | Siempre «SIRE». | Si corregiste los montos de la venta, se titula «Corregida» y compara esos montos con el XML ([módulo 07](07-ventas.md)). |
 
 Lo que sí es igual: subir el XML pide `sire.clasificar`, se permite en cualquier estado del periodo, el tope es 1 MiB, un XML subido o real no se reemplaza, «Subir XML» aparece también si el XML es simulado, y el servidor comprueba que el XML sea de ese comprobante. En ventas el receptor solo se compara cuando la venta no es a consumidor final. Los mensajes de error son los de la tabla «Reglas y límites» de abajo.
 

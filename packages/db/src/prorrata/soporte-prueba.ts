@@ -94,6 +94,7 @@ export async function sembrarEstudio(admin: Pool): Promise<Estudio> {
         "delete from prorrata_mes_manual where tenant_id = $1",
         "delete from declaracion_mensual where tenant_id = $1",
         "delete from prorrata_obtencion where tenant_id = $1",
+        "delete from venta_version where tenant_id = $1",
         "delete from venta_exclusion where tenant_id = $1",
         "delete from venta where tenant_id = $1",
         "delete from venta_periodo where tenant_id = $1",
@@ -372,6 +373,24 @@ export async function sembrarVentas(
     });
   }
   return sembradas;
+}
+
+/** Spec 059b (0115): la versión 2 de una venta sembrada; `cero` deja los 8 montos en 0.00. */
+export async function versionarVenta(
+  admin: Pool,
+  e: Estudio,
+  c: ClienteSembrado,
+  periodo: string,
+  ventaId: string,
+  montos: SumasPen | "cero",
+): Promise<void> {
+  const m = montos === "cero" ? { baseGravada: "0.00", igv: "0.00", exonerada: "0.00", inafecta: "0.00" } : montos;
+  await admin.query(
+    `insert into venta_version (tenant_id, cliente_id, periodo, venta_id, n, base_gravada, igv, exonerada, inafecta, isc, icbper,
+       otros, total, accion, usuario_id)
+     values ($1, $2, $3, $4, 2, $5, $6, $7, $8, 0, 0, 0, $5::numeric + $6::numeric + $7::numeric + $8::numeric, $9, $10)`,
+    [e.tenantId, c.id, periodo, ventaId, m.baseGravada, m.igv, m.exonerada, m.inafecta, montos === "cero" ? "cero" : "corregir", e.dueno.id],
+  );
 }
 
 /** Volumen para el rendimiento: `n` ventas del periodo (una cada 50 en USD con tipo de cambio), con una sola sentencia. */

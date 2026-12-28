@@ -200,6 +200,12 @@ export interface VentaDto extends MontosVentaDto {
   cuadra: boolean;
   /** D12: la exclusión vigente (la venta no entra al TXT) o null. */
   exclusion: ExclusionVenta | null;
+  /** 059b: `n` de la versión vigente; la 1 es la venta guardada. */
+  version: number;
+  /** 059b: algún monto vigente difiere del original. */
+  corregida: boolean;
+  /** 059b: el IGV de una venta corregida no cuadra con su base; solo existe en ese caso. */
+  igvNoCuadra?: true;
   /** Spec 043: datos para SUNAT de la venta; la propiedad no existe si no tiene ninguno. */
   datosOficiales?: DatosOficialesVenta;
 }
@@ -246,7 +252,7 @@ export interface SerieCorrelatividadDto {
   excluidas?: { total: number; numeros: string[] };
 }
 
-/** 059a (R-13): notas de crédito o débito vigentes del periodo que modifican a una venta del SIRE no excluida. */
+/** 059a (R-13) y 059b (P-8): notas de crédito o débito vigentes del periodo, con algún monto, que modifican a una venta no excluida. */
 export interface NotasDeVentaDto {
   ventaId: string;
   total: number;

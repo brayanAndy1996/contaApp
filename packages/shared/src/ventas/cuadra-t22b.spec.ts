@@ -32,6 +32,8 @@ describe("VentaDto.cuadra (T22b, D26)", () => {
       total: "118.00",
       cuadra: true,
       exclusion: null,
+      version: 1,
+      corregida: false,
     };
     expect(v.cuadra).toBe(true);
   });

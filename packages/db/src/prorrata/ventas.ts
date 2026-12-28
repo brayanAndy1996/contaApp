@@ -1,8 +1,11 @@
 // Totales de ventas por periodo para la prorrata (spec 026, R-2, R-5, R-7; CA-3, CA-5, CA-11). Una sola consulta agregada sobre los
-// periodos pedidos: las filas que cuentan son las de `leerFilasVentas` (013) sin exclusión vigente, de cualquier origen. Las PEN se
-// suman exactas en SQL (NUMERIC); las USD salen una por una con su tipo de cambio (el dominio las convierte como `resumirVentas`).
+// periodos pedidos: las filas que cuentan son las de `leerFilasVentas` (013) sin exclusión vigente, de cualquier origen, con sus montos
+// vigentes (059b R-10: el mismo lateral que la grilla y el archivo). Las PEN se suman exactas en SQL (NUMERIC); las USD salen una por una
+// con su tipo de cambio (el dominio las convierte como `resumirVentas`).
 import type { TxConsulta } from "../compras/errores";
-import { consultarProrrata, esUuidProrrata, exigirPeriodos } from "./errores";
+import { porIndice } from "../compras/por-indice";
+import { LATERAL_VERSION_VIGENTE, montoVigente } from "../ventas/lectura";
+import { consultarProrrata, esUuidProrrata, exigirPeriodos, ProrrataRepoError } from "./errores";
 
 export interface FilaUsdProrrata {
   baseGravada: string;
@@ -25,6 +28,9 @@ export interface TotalesVentasPeriodo {
   usd: FilaUsdProrrata[];
 }
 
+const sumaPen = (m: "base_gravada" | "igv" | "exonerada" | "inafecta"): string =>
+  `coalesce(sum(${montoVigente(m)}) filter (where venta.moneda = 'PEN' and x.venta_id is null), 0.00)::text as ${m}`;
+
 // Una fila por periodo pedido (en su orden). «cargado»: hay propuesta de ventas del periodo o alguna venta (también excluida). Las
 // sumas y las USD solo de las filas sin exclusión vigente (la única parcial (tenant, venta) con restaurada_en nulo: a lo sumo una por
 // venta, la unión no duplica). Las sumas parten de 0.00 (escala 2: «0.00» sin filas).
@@ -38,16 +44,17 @@ const SQL_TOTALES = `with pedidos as (
   from pedidos pe
   cross join lateral (
     select count(*) as filas,
-      coalesce(sum(v.base_gravada) filter (where v.moneda = 'PEN' and x.venta_id is null), 0.00)::text as base_gravada,
-      coalesce(sum(v.igv) filter (where v.moneda = 'PEN' and x.venta_id is null), 0.00)::text as igv,
-      coalesce(sum(v.exonerada) filter (where v.moneda = 'PEN' and x.venta_id is null), 0.00)::text as exonerada,
-      coalesce(sum(v.inafecta) filter (where v.moneda = 'PEN' and x.venta_id is null), 0.00)::text as inafecta,
-      coalesce(json_agg(json_build_object('baseGravada', v.base_gravada::text, 'igv', v.igv::text, 'exonerada', v.exonerada::text,
-        'inafecta', v.inafecta::text, 'tipoCambio', v.tipo_cambio::text)) filter (where v.moneda = 'USD' and x.venta_id is null),
-        '[]'::json) as usd
-    from venta v
-    left join venta_exclusion x on x.tenant_id = v.tenant_id and x.venta_id = v.id and x.restaurada_en is null
-    where v.cliente_id = $1 and v.periodo = pe.periodo
+      ${sumaPen("base_gravada")},
+      ${sumaPen("igv")},
+      ${sumaPen("exonerada")},
+      ${sumaPen("inafecta")},
+      coalesce(json_agg(json_build_object('baseGravada', ${montoVigente("base_gravada")}::text, 'igv', ${montoVigente("igv")}::text,
+        'exonerada', ${montoVigente("exonerada")}::text, 'inafecta', ${montoVigente("inafecta")}::text,
+        'tipoCambio', venta.tipo_cambio::text)) filter (where venta.moneda = 'USD' and x.venta_id is null), '[]'::json) as usd
+    from venta
+    left join venta_exclusion x on x.tenant_id = venta.tenant_id and x.venta_id = venta.id and x.restaurada_en is null
+    ${LATERAL_VERSION_VIGENTE}
+    where venta.cliente_id = $1 and venta.periodo = pe.periodo
   ) s`;
 
 /** Una entrada por periodo pedido, en el mismo orden (los no cargados también, en cero). */
@@ -59,7 +66,7 @@ export async function leerTotalesVentasProrrata(
   const lista = exigirPeriodos(periodos);
   if (lista.length === 0) return [];
   const filas = esUuidProrrata(clienteId)
-    ? await consultarProrrata(tx, SQL_TOTALES, [clienteId, lista])
+    ? await porIndice(tx, () => consultarProrrata(tx, SQL_TOTALES, [clienteId, lista]), (e) => ProrrataRepoError.desde(e))
     : [];
   const porPeriodo = new Map(filas.map((f) => [f.periodo as string, f]));
   return lista.map((periodo) => {

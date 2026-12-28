@@ -163,6 +163,48 @@ export class EscenarioVentas extends EscenarioTrabajos {
     return r.rows[0].id as string;
   }
 
+  /**
+   * Spec 059b (0115): versión de una venta sembrada con el superusuario (pasa por el trigger: `n` = última + 1, venta sin
+   * exclusión vigente; con `corregir` el total es la suma de los 7).
+   */
+  async versionVenta(
+    tenantId: string,
+    clienteId: string,
+    ventaId: string,
+    o: {
+      n?: number;
+      accion?: "corregir" | "cero" | "original";
+      periodo?: string;
+      usuarioId?: string;
+      montos?: Partial<Record<keyof typeof MONTOS_CERO, string>>;
+    } = {},
+  ): Promise<void> {
+    this.tenants.add(tenantId);
+    const m = { ...MONTOS_CERO, ...(o.montos ?? {}) };
+    await this.admin.query(
+      `insert into venta_version (tenant_id, cliente_id, periodo, venta_id, n, base_gravada, igv, exonerada, inafecta, isc,
+                                  icbper, otros, total, accion, usuario_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+      [
+        tenantId,
+        clienteId,
+        o.periodo ?? PERIODO,
+        ventaId,
+        o.n ?? 2,
+        m.baseGravada,
+        m.igv,
+        m.exonerada,
+        m.inafecta,
+        m.isc,
+        m.icbper,
+        m.otros,
+        m.total,
+        o.accion ?? "corregir",
+        o.usuarioId ?? (await this.usuarioDe(tenantId)),
+      ],
+    );
+  }
+
   /** Salto justificado sembrado con el superusuario. */
   async salto(
     tenantId: string,
@@ -210,6 +252,8 @@ export class EscenarioVentas extends EscenarioTrabajos {
       for (const tabla of [
         // Spec 012b (T4): versiones de archivo (inmutables por trigger), exclusiones y estado del periodo de ventas.
         "archivo_generado",
+        // Spec 059b (0115): versiones de venta. Si aún no existe, `.catch` la ignora.
+        "venta_version",
         "venta_exclusion",
         "venta_periodo",
         "venta_salto_justificado",

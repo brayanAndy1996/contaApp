@@ -18,7 +18,7 @@
 // Secuencia, en UNA `withTenant` (D4): versión de ESTE trabajo (H-012b-4, H-012b-6: si ya la tiene, por su `trabajo_id` o por
 // el `resultado` que dejó al devolver una existente, la devuelve sin tocar el estado ni comparar huellas) -> cliente activo ->
 // advisory `propuesta:{libro}:{periodo}:{cliente}` -> compare-and-set del estado del periodo (`estadoVisto` -> `generado`,
-// `FOR UPDATE`; si no pasa y el periodo ya está `generado` con la última versión de la misma huella, devuelve esa versión:
+// `FOR UPDATE`; si no pasa y el periodo ya está `generado` o `enviado` con la última versión de la misma huella, devuelve esa versión:
 // segundo de dos trabajos con el mismo previo) -> filas (y proveedores conocidos o justificados) ->
 // `prepararArchivo` -> formato, huella y aptitud -> `generarTxt` -> TXT idéntico a la última versión (P-5): devuelve esa ->
 // `empaquetar` -> `storage.guardar` -> `insertarVersion` (máx + 1; el trigger exige el periodo `generado` por quien genera).
@@ -39,6 +39,7 @@ import {
   leerFilasReemplazoVentas,
   leerProveedoresConocidos,
   listarJustificados,
+  periodoCerrado,
   ultimaVersion,
   type ContappDb,
   type Tx,
@@ -363,12 +364,12 @@ export function generarArchivo(d: DepsGenerarArchivo): Procesador {
           // Otra ejecución de este mismo trabajo pudo confirmar mientras se esperaba el advisory.
           const propia = await versionDelTrabajo(tx, t, periodo, libro);
           if (propia !== null) return resultadoDe(propia, false);
-          // D6: el segundo de dos trabajos con el mismo previo.
+          // D6: el segundo de dos trabajos con el mismo previo; también si entre tanto el periodo pasó a `enviado` (H-059b-5).
           const estado =
             libro === "compras"
               ? await leerEstadoPeriodo(tx, t.clienteId, periodo)
               : await leerEstadoPeriodoVentas(tx, t.clienteId, periodo);
-          const ultima = estado.estado === "generado" ? await ultimaVersion(tx, t.clienteId, periodo, libro) : null;
+          const ultima = periodoCerrado(estado.estado) ? await ultimaVersion(tx, t.clienteId, periodo, libro) : null;
           if (ultima !== null && ultima.huella === huella) return devolverExistente(tx, t, ultima);
           throw new ErrorArchivo("estado_invalido");
         }
