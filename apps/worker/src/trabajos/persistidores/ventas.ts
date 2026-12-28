@@ -2,7 +2,8 @@
 // lo recibido en `prepararFilaVenta` de `packages/db`, la misma que usa la importación del backend. Una venta descuadrada
 // pero legible se guarda tal cual llegó (D3).
 //
-// Comparación (D16): fecha, moneda, tipo de cambio, tipo y número de documento y los 8 montos; nunca la razón social.
+// Comparación (D16): fecha, moneda, tipo de cambio, tipo y número de documento y los 13 montos (060a); nunca la razón social, FOB ni
+// gratuitas.
 // Lo recibido se normaliza como `leerExistentes` devuelve lo guardado (ver `packages/db/src/ventas/preparacion.ts`).
 // Spec 012b y 059b: con el periodo de ventas `generado` o `enviado`, la descarga termina en `ErrorDatos` sin crear nada.
 import {
@@ -18,7 +19,7 @@ import {
   tipoCambioConEscala,
   type VentaNueva,
 } from "@contapp/db";
-import { claveNormalizada, validarFilaVenta } from "@contapp/domain";
+import { claveNormalizada, Money, notaEquivalente, validarFilaVenta, type Moneda } from "@contapp/domain";
 import { validarDatosOficiales } from "@contapp/sire-archivo";
 import { ErrorDatos } from "@contapp/sunat";
 import { ErrorPropuesta } from "./errores.js";
@@ -31,6 +32,24 @@ import type {
 
 export { TIPO_DOC_AUSENTE, tipoCambioConEscala };
 
+/** Un valor propio de la fila cruda; lo heredado no cuenta. */
+const propio = (cruda: unknown, campo: string): unknown =>
+  typeof cruda === "object" && cruda !== null && Object.hasOwn(cruda, campo) ? (cruda as Record<string, unknown>)[campo] : undefined;
+
+/**
+ * Spec 060a: FOB o gratuitas, que `validarFilaVenta` no devuelve porque no suman. Ausente o vacío es sin dato (`null`), nunca 0.00; un
+ * monto ilegible vuelve ilegible la fila, como cualquier otro.
+ */
+function informativo(cruda: unknown, campo: "valorFob" | "opGratuitas", moneda: Moneda): string | null {
+  const v = propio(cruda, campo);
+  if (v === undefined || v === null || v === "") return null;
+  try {
+    return Money.desde(v as string, moneda).toString();
+  } catch {
+    throw new ErrorPropuesta("fila_invalida");
+  }
+}
+
 function preparar(filas: readonly unknown[]): FilaPreparada<VentaNueva>[] {
   return filas.map((cruda) => {
     const r = validarFilaVenta(cruda);
@@ -39,16 +58,16 @@ function preparar(filas: readonly unknown[]): FilaPreparada<VentaNueva>[] {
     const f = r.fila;
     // Spec 043: los datos para SUNAT de la fila (nombre del cliente, vencimiento, documento modificado) se validan como en el mapeo del
     // TXT; uno ilegible vuelve ilegible la fila, y un nombre de más de 200 se recorta (como la razón social de compras).
-    const datosOficiales = validarDatosOficiales(
-      "ventas",
-      typeof cruda === "object" && cruda !== null && Object.hasOwn(cruda, "datosOficiales")
-        ? (cruda as { datosOficiales?: unknown }).datosOficiales
-        : undefined,
-    );
+    const datosOficiales = validarDatosOficiales("ventas", propio(cruda, "datosOficiales"));
     if (datosOficiales === null) throw new ErrorPropuesta("fila_invalida");
     return {
       ...prepararFilaVenta(
-        datosOficiales === undefined ? f : { ...f, datosOficiales },
+        {
+          ...f,
+          valorFob: informativo(cruda, "valorFob", f.moneda),
+          opGratuitas: informativo(cruda, "opGratuitas", f.moneda),
+          ...(datosOficiales === undefined ? {} : { datosOficiales }),
+        },
         claveNormalizada(f.tipo, f.serie, f.numero),
       ),
       tipo: f.tipo,
@@ -71,6 +90,7 @@ export const persistidorVentas: PersistidorLibro<VentaNueva> = {
     const existentes = await leerExistentes(tx, ctx.clienteId, ctx.periodo);
     return existentes.map(existenteComplementable);
   },
+  equivalencia: notaEquivalente,
   async completar(tx, ctx, iguales) {
     await completarDatosVentas(
       tx,

@@ -17,7 +17,6 @@ import {
   erroresDeFilaVenta,
   ventaAFila,
   type CabeceraTxt,
-  type MontosVenta,
   type RechazoCorreccionVenta,
 } from "@contapp/domain";
 import {
@@ -34,7 +33,7 @@ import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
 import { contextoDe } from "../clientes/contexto.js";
 import { autorDe, autoresDe } from "../compras/autor.js";
-import { aVentaDto, exigirCliente, exigirEscrituraVentas, periodoDe, ventaDelPeriodo } from "./apoyo.js";
+import { aVentaDto, exigirCliente, exigirEscrituraVentas, montosDe, periodoDe, ventaDelPeriodo } from "./apoyo.js";
 import { VentasError } from "./errores.js";
 
 /** SQLSTATE `unique_violation`: `versionBase` ya no es la vigente (la única de 0115, última barrera). */
@@ -51,17 +50,6 @@ function exigirNoExcluida(venta: VentaFila): void {
 function exigirVersion(venta: VentaFila, versionBase: number): void {
   if (venta.version !== versionBase) throw new VentasError("version_obsoleta");
 }
-
-const montosDe = (v: MontosVenta): MontosVenta => ({
-  baseGravada: v.baseGravada,
-  igv: v.igv,
-  exonerada: v.exonerada,
-  inafecta: v.inafecta,
-  isc: v.isc,
-  icbper: v.icbper,
-  otros: v.otros,
-  total: v.total,
-});
 
 /** La última barrera de la BD: una versión ya usada es `version_obsoleta`. */
 async function guardar(escritura: Promise<void>): Promise<void> {

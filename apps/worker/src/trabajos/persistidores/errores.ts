@@ -14,7 +14,9 @@ export type DetalleErrorPropuesta =
   | "objeto_ajeno"
   | "archivo_ajeno"
   | "archivo_invalido"
-  | "columna_sin_equivalente";
+  | "columna_sin_equivalente"
+  // Spec 060a (R-9): comprobantes agrupados por rango; tiene motivo propio (`clasificarFallo`).
+  | "rango_no_soportado";
 
 export class ErrorPropuesta extends ErrorDatos {
   constructor(readonly detalle: DetalleErrorPropuesta) {

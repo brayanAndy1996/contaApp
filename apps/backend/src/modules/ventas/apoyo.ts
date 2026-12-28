@@ -12,7 +12,7 @@ import {
   type Tx,
   type VentaFila,
 } from "@contapp/db";
-import { cuadraVenta, igvVentaCuadra, puedeEscribir } from "@contapp/domain";
+import { cuadraVenta, igvVentaCuadra, puedeEscribir, type MontosVenta } from "@contapp/domain";
 import { motivoLegible, type PropuestaVentasDto, type VentaDto } from "@contapp/shared";
 import { AccesoError } from "../acceso/errores.js";
 import type { PeticionAcceso } from "../acceso/guards/decoradores.js";
@@ -129,6 +129,23 @@ export async function ventaDelPeriodo(tx: Tx, clienteId: string, periodo: string
   return venta;
 }
 
+/** Los trece montos de una venta, sin lo demás (060a). El tipo obliga a nombrarlos todos: el DTO, el alta y la corrección usan esta lista. */
+export const montosDe = (v: MontosVenta): MontosVenta => ({
+  baseGravada: v.baseGravada,
+  descuentoBase: v.descuentoBase,
+  igv: v.igv,
+  descuentoIgv: v.descuentoIgv,
+  exportacion: v.exportacion,
+  exonerada: v.exonerada,
+  inafecta: v.inafecta,
+  isc: v.isc,
+  baseIvap: v.baseIvap,
+  ivap: v.ivap,
+  icbper: v.icbper,
+  otros: v.otros,
+  total: v.total,
+});
+
 /**
  * Fila de la BD → `VentaDto`: ni la clave interna, ni la propuesta, ni el usuario, ni el estudio. `cuadra` se calcula
  * aquí con el dominio (D26): no hay columna; la fila se devuelve tal cual llegó aunque no cuadre (D3).
@@ -145,14 +162,7 @@ export function aVentaDto(f: VentaFila): VentaDto {
     docContraparte: f.docContraparte,
     moneda: f.moneda,
     tipoCambio: f.tipoCambio,
-    baseGravada: f.baseGravada,
-    igv: f.igv,
-    exonerada: f.exonerada,
-    inafecta: f.inafecta,
-    isc: f.isc,
-    icbper: f.icbper,
-    otros: f.otros,
-    total: f.total,
+    ...montosDe(f),
     cuadra: cuadraVenta(f, f.moneda),
     // 059b: la versión vigente; el IGV solo se señala en las corregidas, con la misma regla del previo.
     version: f.version,

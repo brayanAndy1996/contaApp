@@ -68,6 +68,7 @@ function traducir(e: unknown): unknown {
       respuesta_ajena: "archivo_ajeno",
       fila_invalida: "fila_invalida",
       columna_no_soportada: "columna_sin_equivalente",
+      rango_no_soportado: "rango_no_soportado",
     };
     return new ErrorPropuesta(detalle[e.detalle] ?? "archivo_invalido");
   }

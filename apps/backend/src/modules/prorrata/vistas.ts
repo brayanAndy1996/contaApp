@@ -105,9 +105,15 @@ function armarMeses(d: DatosProrrata): {
         sire === undefined || !sire.cargado
           ? null
           : {
-              pen: { baseGravada: sire.pen.baseGravada, exonerada: sire.pen.exonerada, inafecta: sire.pen.inafecta },
+              pen: {
+                baseGravada: sire.pen.baseGravada,
+                descuentoBase: sire.pen.descuentoBase,
+                exonerada: sire.pen.exonerada,
+                inafecta: sire.pen.inafecta,
+              },
               usd: sire.usd.map((f) => ({
                 baseGravada: f.baseGravada,
+                descuentoBase: f.descuentoBase,
                 exonerada: f.exonerada,
                 inafecta: f.inafecta,
                 tipoCambio: f.tipoCambio,
@@ -168,10 +174,11 @@ function aCoeficienteVista(r: ResultadoProrrata): CoeficienteVista {
  * IGV de ventas de M con las mismas filas y la misma conversión que el resumen de 013: las sumas PEN (hechas en SQL) entran como una
  * fila PEN y cada USD con su tipo de cambio como una fila USD; `resumirVentas` convierte columna por columna y las USD sin tipo de
  * cambio no suman, y lo avisa (H-026-2-6). Sus avisos (ese y el `usd_sin_comprobar` de 072) pasan al IGV estimado con `ventas_`.
+ * 060a (R-7): el descuento de IGV sale aparte y lo resta el dominio; exportación e IVAP no son IGV.
  */
-function igvDeVentas(t: TotalesVentasPeriodo): { igv: Money; avisos: AvisoIgvEstimado[] } {
+function igvDeVentas(t: TotalesVentasPeriodo): { igv: Money; descuentoIgv: Money; avisos: AvisoIgvEstimado[] } {
   const cero = "0.00";
-  const base = { tipo: "00", isc: cero, icbper: cero, otros: cero, total: cero };
+  const base = { tipo: "00", isc: cero, icbper: cero, otros: cero, exportacion: cero, baseIvap: cero, ivap: cero, total: cero };
   const filas: FilaResumenVenta[] = [
     {
       ...base,
@@ -179,6 +186,8 @@ function igvDeVentas(t: TotalesVentasPeriodo): { igv: Money; avisos: AvisoIgvEst
       moneda: "PEN",
       baseGravada: t.pen.baseGravada,
       igv: t.pen.igv,
+      descuentoBase: t.pen.descuentoBase,
+      descuentoIgv: t.pen.descuentoIgv,
       exonerada: t.pen.exonerada,
       inafecta: t.pen.inafecta,
     },
@@ -190,13 +199,19 @@ function igvDeVentas(t: TotalesVentasPeriodo): { igv: Money; avisos: AvisoIgvEst
         tipoCambio: f.tipoCambio,
         baseGravada: f.baseGravada,
         igv: f.igv,
+        descuentoBase: f.descuentoBase,
+        descuentoIgv: f.descuentoIgv,
         exonerada: f.exonerada,
         inafecta: f.inafecta,
       }),
     ),
   ];
   const r = resumirVentas(filas);
-  return { igv: Money.desde(r.total.igv, "PEN"), avisos: r.avisos.map((a) => `ventas_${a}` as const) };
+  return {
+    igv: Money.desde(r.total.igv, "PEN"),
+    descuentoIgv: Money.desde(r.total.descuentoIgv, "PEN"),
+    avisos: r.avisos.map((a) => `ventas_${a}` as const),
+  };
 }
 
 /** IGV estimado de M (R-7). Con el coeficiente tiene precedencia; luego faltan las ventas, luego las compras de M. */
@@ -212,6 +227,7 @@ function aIgvVista(
   const ventas = igvDeVentas(ventasM);
   const igv = estimarIgv({
     igvVentas: ventas.igv,
+    descuentoIgvVentas: ventas.descuentoIgv,
     igvDg: Money.desde(comprasM.igvDg, "PEN"),
     igvDgng: Money.desde(comprasM.igvDgng, "PEN"),
     igvDng: Money.desde(comprasM.igvDng, "PEN"),

@@ -24,16 +24,25 @@ const origenSerie = (serie: string): "E" | "F" | null => {
   return inicial === "E" || inicial === "F" ? inicial : null;
 };
 
+/** 060a (R-8): el lector de XML no las totaliza. */
+const SIN_COMPARAR = ["exportacion", "baseIvap", "ivap"] as const satisfies readonly ColumnaComparacionVenta[];
+type SinComparar = (typeof SIN_COMPARAR)[number];
+const vaSinComparar = (c: ColumnaComparacionVenta): c is SinComparar => (SIN_COMPARAR as readonly string[]).includes(c);
+
 /**
- * Las 7 columnas en orden fijo. `noGravado` del SIRE es exonerada + inafecta (el XML suma 9997 + 9998); `otrosTributos` es `otros`.
+ * Las 10 columnas en orden fijo. `noGravado` del SIRE es exonerada + inafecta (el XML suma 9997 + 9998); `otrosTributos` es `otros`.
+ * 060a (R-8): `bi` e `igv` incluyen su descuento, porque el XML trae el neto; exportación e IVAP van sin comparar, tampoco con XML.
  * Sin XML, `xml` es `null` y nada difiere. Sin regla ni explicación: la diferencia se resalta con texto en el frontend (D-2).
  */
 export function compararVenta(venta: VentaFila, detalle: DetalleXml | null): ComparacionVentaFila[] {
   const moneda: Moneda = venta.moneda;
   const m = (v: string): Money => Money.desde(v, moneda);
   const sire: Record<ColumnaComparacionVenta, Money> = {
-    bi: m(venta.baseGravada),
-    igv: m(venta.igv),
+    bi: Money.suma([m(venta.baseGravada), m(venta.descuentoBase)], moneda),
+    igv: Money.suma([m(venta.igv), m(venta.descuentoIgv)], moneda),
+    exportacion: m(venta.exportacion),
+    baseIvap: m(venta.baseIvap),
+    ivap: m(venta.ivap),
     noGravado: Money.suma([m(venta.exonerada), m(venta.inafecta)], moneda),
     isc: m(venta.isc),
     icbper: m(venta.icbper),
@@ -41,7 +50,7 @@ export function compararVenta(venta: VentaFila, detalle: DetalleXml | null): Com
     total: m(venta.total),
   };
   const t = detalle?.totales;
-  const xml: Record<ColumnaComparacionVenta, Money> | null =
+  const xml: Record<Exclude<ColumnaComparacionVenta, SinComparar>, Money> | null =
     t === undefined
       ? null
       : {
@@ -54,6 +63,7 @@ export function compararVenta(venta: VentaFila, detalle: DetalleXml | null): Com
           total: m(t.total),
         };
   return COLUMNAS_COMPARACION_VENTA.map((columna): ComparacionVentaFila => {
+    if (vaSinComparar(columna)) return { columna, sire: sire[columna].toString(), xml: null, difiere: false, sinComparar: true };
     const delXml = xml === null ? null : xml[columna];
     return {
       columna,
@@ -106,6 +116,7 @@ export function aDetalleVenta(venta: VentaFila, rucCliente: string, xml: XmlVige
     },
     items: aItems(detalle),
     comparacion: compararVenta(venta, detalle),
+    informativos: { valorFob: venta.valorFob ?? null, opGratuitas: venta.opGratuitas ?? null },
     xml: estadoXmlVenta(venta, xml),
   };
 }

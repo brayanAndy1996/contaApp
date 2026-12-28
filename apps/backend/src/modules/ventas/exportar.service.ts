@@ -8,16 +8,23 @@ import { contextoDe } from "../clientes/contexto.js";
 import { generarLibro, type CeldaXlsx, type ColumnaXlsx } from "../compras/escritor-xlsx.js";
 import { exigirCliente, periodoDe } from "./apoyo.js";
 
-/** Los 8 montos, en el orden de las columnas. */
+/** Los 13 montos y los dos informativos (060a), en el orden de las columnas. */
 const MONTOS = [
   ["baseGravada", "Base gravada"],
+  ["descuentoBase", "Dscto. base"],
   ["igv", "IGV"],
+  ["descuentoIgv", "Dscto. IGV"],
+  ["exportacion", "Exportación"],
   ["exonerada", "Exonerada"],
   ["inafecta", "Inafecta"],
   ["isc", "ISC"],
+  ["baseIvap", "Base IVAP"],
+  ["ivap", "IVAP"],
   ["icbper", "ICBPER"],
   ["otros", "Otros"],
   ["total", "Total"],
+  ["valorFob", "Valor FOB embarcado"],
+  ["opGratuitas", "Operaciones gratuitas"],
 ] as const;
 
 // Sin «(S/)»: no se sabe si el SIRE trae en soles las ventas en dólares (072 P-1); lo dice «Moneda de los montos».
@@ -38,6 +45,9 @@ const COLUMNAS: readonly ColumnaXlsx[] = [
   { titulo: "Motivo de exclusión", ancho: 32 },
 ];
 
+/** Un monto sin dato (FOB y gratuitas) es una celda vacía, nunca 0.00. */
+const monto = (valor: string | null | undefined, moneda: VentaFila["moneda"]): CeldaXlsx =>
+  valor == null ? null : { tipo: "monto", valor: Money.desde(valor, moneda).toString() };
 const texto = (valor: string | null): CeldaXlsx => (valor === null ? null : { tipo: "texto", valor });
 
 /**
@@ -56,7 +66,7 @@ function filaExcel(f: VentaFila): CeldaXlsx[] {
     texto(f.datosOficiales?.nombreContraparte ?? null),
     texto(f.moneda),
     texto(f.tipoCambio),
-    ...MONTOS.map(([k]): CeldaXlsx => ({ tipo: "monto", valor: Money.desde(f[k], f.moneda).toString() })),
+    ...MONTOS.map(([k]) => monto(f[k], f.moneda)),
     texto(f.moneda === "PEN" ? "Soles" : "Sin comprobar"),
     texto(f.origen === "manual" ? "Manual" : "SIRE"),
     { tipo: "entero", valor: f.version },

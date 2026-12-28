@@ -22,6 +22,7 @@ import {
 import {
   analizarCorrelatividad,
   claveNormalizada,
+  columnasEnUso,
   MontoFueraDeRangoError,
   notasDeVentas,
   resumirVentas,
@@ -29,6 +30,7 @@ import {
   ventaAFila,
 } from "@contapp/domain";
 import {
+  COLUMNAS_VENTA_OPCIONALES,
   filtrosVentasSchema,
   saltoJustificarSchema,
   ventaAgregarSchema,
@@ -48,7 +50,7 @@ import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
 import { contextoDe } from "../clientes/contexto.js";
 import { Encolador } from "../trabajos/encolador.js";
-import { aPropuestaDto, aVentaDto, exigirCliente, exigirEscrituraVentas, idDe, periodoDe } from "./apoyo.js";
+import { aPropuestaDto, aVentaDto, exigirCliente, exigirEscrituraVentas, idDe, montosDe, periodoDe } from "./apoyo.js";
 import { aRespuestaEstado } from "./estado.service.js";
 import { VentasError } from "./errores.js";
 
@@ -79,6 +81,15 @@ function excluidasDeSerie(
     .map((clave) => clave.slice(prefijo.length));
   if (numeros.length === 0) return undefined;
   return { total: numeros.length, numeros: numeros.sort(porNumero).slice(0, MAXIMO_EXCLUIDAS_NOMBRADAS) };
+}
+
+/**
+ * 060a: una de las cinco opcionales en 0.00 no viaja en lo que se compara, así que si difiere y no llegó es «0.00». Los demás campos
+ * siempre traen su valor.
+ */
+function conCeros(campos: readonly string[], valoresSire: Readonly<Record<string, string>>): Record<string, string> {
+  const ausentes = COLUMNAS_VENTA_OPCIONALES.filter((c) => campos.includes(c) && !Object.hasOwn(valoresSire, c));
+  return { ...valoresSire, ...Object.fromEntries(ausentes.map((c) => [c, "0.00"])) };
 }
 
 /**
@@ -203,22 +214,7 @@ export class VentasService {
     // 012b D12, RF-056: las excluidas no suman; se cuentan aparte.
     const filas = todas.filter((f) => f.exclusion === null);
     try {
-      const r = resumirVentas(
-        filas.map((f) => ({
-          clave: f.clave,
-          tipo: f.tipo,
-          moneda: f.moneda,
-          tipoCambio: f.tipoCambio,
-          baseGravada: f.baseGravada,
-          igv: f.igv,
-          exonerada: f.exonerada,
-          inafecta: f.inafecta,
-          isc: f.isc,
-          icbper: f.icbper,
-          otros: f.otros,
-          total: f.total,
-        })),
-      );
+      const r = resumirVentas(filas);
       return {
         porTipo: r.porTipo.map((t) => ({ ...t })),
         total: { ...r.total },
@@ -226,6 +222,8 @@ export class VentasService {
         avisos: [...r.avisos],
         ...bloqueEstado,
         excluidas: todas.length - filas.length,
+        // 060a (R-6): del periodo entero, también las excluidas: la grilla las muestra.
+        columnasEnUso: columnasEnUso(todas),
       };
     } catch (e) {
       if (e instanceof MontoFueraDeRangoError) throw new VentasError("resumen_fuera_de_rango");
@@ -324,7 +322,7 @@ export class VentasService {
       numero: d.numero,
       origenExistente: d.origenExistente,
       campos: d.campos,
-      valoresSire: d.valoresSire,
+      valoresSire: conCeros(d.campos, d.valoresSire),
     }));
   }
 
@@ -365,14 +363,8 @@ export class VentasService {
           docContraparte: f.docContraparte,
           moneda: f.moneda,
           tipoCambio: f.tipoCambio ?? null,
-          baseGravada: f.baseGravada,
-          igv: f.igv,
-          exonerada: f.exonerada,
-          inafecta: f.inafecta,
-          isc: f.isc,
-          icbper: f.icbper,
-          otros: f.otros,
-          total: f.total,
+          // 060a: las cinco que el cuerpo no trae ya valen 0.00. FOB y gratuitas no se agregan a mano: quedan sin dato.
+          ...montosDe(f),
           // Spec 043: vencimiento, documento modificado y nombre del cliente (ya validados por `ventaAgregarSchema`).
           ...(valor.data.datosOficiales === undefined ? {} : { datosOficiales: valor.data.datosOficiales }),
         });

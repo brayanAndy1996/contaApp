@@ -14,6 +14,7 @@ export type CodigoVentas =
   | "columnas_faltantes"
   | "archivo_ajeno"
   | "columna_sin_equivalente"
+  | "rango_no_soportado"
   | "archivo_demasiado_grande"
   | "periodo_revisado"
   | "periodo_generado"
@@ -50,6 +51,8 @@ const ESTADO: Record<CodigoVentas, number> = {
   archivo_ajeno: HttpStatus.UNPROCESSABLE_ENTITY,
   // 044, P-7: una columna del SIRE sin equivalente en el puerto trae un monto distinto de cero; se rechaza el archivo entero.
   columna_sin_equivalente: HttpStatus.UNPROCESSABLE_ENTITY,
+  // 060a, R-9: «Nro Final (Rango)» trae comprobantes agrupados; se rechaza el archivo entero.
+  rango_no_soportado: HttpStatus.UNPROCESSABLE_ENTITY,
   archivo_demasiado_grande: HttpStatus.PAYLOAD_TOO_LARGE,
   // 012b D5, P-9: el periodo está revisado y quien escribe no tiene `sire.aprobar_generar`.
   periodo_revisado: HttpStatus.FORBIDDEN,
