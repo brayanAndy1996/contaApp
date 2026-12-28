@@ -74,7 +74,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 
 Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 
-- [060] H-060-1 · baja · abierto — `packages/domain/src/complemento/index.ts:123`: una nota guardada sin fecha y recibida dos veces con fechas contradictorias sale «igual» y oculta la diferencia. Lo corrige T13. Prueba en rojo: `packages/domain/src/ventas/ronda1-060.adv.spec.ts`.
+- [060] H-060-1 · baja · corregido (046dd590) — `packages/domain/src/complemento/index.ts:123`: una nota guardada sin fecha y recibida dos veces con fechas contradictorias sale «igual» y oculta la diferencia. Prueba: `packages/domain/src/ventas/ronda1-060.adv.spec.ts`.
 - [060] A-1 · decisión del usuario — en una nota de un periodo anterior se validan base y descuento por separado, pero el archivo escribe la suma: la misma línea se acepta o se bloquea según el reparto.
 - [060] A-2 · decisión del usuario — un descuento de base sin descuento de IGV pasa sin aviso.
 - [060] A-3 · a la espera de una propuesta real — un «-» en «Nro Final (Rango)» se rechaza como rango (antes también se rechazaba).
