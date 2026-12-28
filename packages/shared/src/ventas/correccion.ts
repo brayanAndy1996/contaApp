@@ -5,7 +5,7 @@ import { montosVentaSchema } from "./exclusion.js";
 
 // Spec 059b (R-7 a R-9). Corregir los montos de una venta, ponerla en 0.00, volver al original e historial. Los cuerpos son estrictos.
 
-/** Los siete componentes; el total no se edita: es su suma. */
+/** Los doce componentes, todos obligatorios (060a R-6: si falta uno se rechaza, nunca 0.00); el total no se edita: es su suma. */
 const componentesVentaSchema = z.strictObject(montosVentaSchema.omit({ total: true }).shape);
 
 /** `POST …/ventas/:id/corregir/vista`: no escribe, así que no lleva `versionBase`. */
@@ -25,7 +25,7 @@ export const volverVentaAlOriginalSchema = z.strictObject({ versionBase: version
 export type VolverVentaAlOriginal = z.infer<typeof volverVentaAlOriginalSchema>;
 
 /** Avisan sin impedir guardar. */
-export const AVISOS_CORRECCION_VENTA = ["nota_en_positivo", "venta_en_negativo"] as const;
+export const AVISOS_CORRECCION_VENTA = ["nota_en_positivo", "venta_en_negativo", "ivap_no_cuadra"] as const;
 
 /** `bloqueos`: los errores de la venta corregida que impedirían generar el archivo; tampoco impiden guardar. */
 export const vistaCorregirVentaRespuestaSchema = z.object({

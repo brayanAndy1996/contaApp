@@ -129,11 +129,16 @@ export function obligatorio(valor: string): string {
 }
 
 /**
- * Columna monetaria o de rango sin equivalente en el puerto (P-2, CA-7): vacía o cero pasa; otro monto válido es
+ * Columna monetaria o de rango sin equivalente en el puerto (P-2, CA-7; desde 060a solo compras): vacía o cero pasa; otro monto válido es
  * `columna_no_soportada` (no se pierde en silencio); un formato inválido es `fila_invalida`.
  */
 export function sinEquivalente(valor: string): void {
   if (valor === "") return;
   if (!GRAMATICA_MONTO.test(valor)) throw filaInvalida();
   if (!GRAMATICA_CERO.test(valor)) throw new ErrorDatosSire("columna_no_soportada");
+}
+
+/** 060a (R-9): `Nro Final (Rango)` con algo distinto de vacío o cero (también letras) es un comprobante agrupado. */
+export function sinRango(valor: string): void {
+  if (valor !== "" && !GRAMATICA_CERO.test(valor)) throw new ErrorDatosSire("rango_no_soportado");
 }

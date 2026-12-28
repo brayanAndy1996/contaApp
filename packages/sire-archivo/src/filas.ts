@@ -15,8 +15,7 @@ export type DatosOficialesSire = {
 };
 
 /**
- * Fila de la propuesta del SIRE. Montos como cadenas decimales. En ventas solo se usan `biDg`, `igvDg`,
- * `noGravado`, `isc`, `icbper`, `otros` y `total`.
+ * Fila de la propuesta de compras del SIRE. Montos como cadenas decimales.
  */
 export interface FilaPropuestaSire {
   tipo: string;
@@ -69,6 +68,15 @@ export interface FilaVentaSire {
   isc: string;
   icbper: string;
   otros: string;
+  /** Spec 060a (R-1): cada monto en su columna, con su signo; 0.00 si la celda está vacía. */
+  exportacion: string;
+  descuentoBase: string;
+  descuentoIgv: string;
+  baseIvap: string;
+  ivap: string;
+  /** 060a: informativos (no suman al total). Ausentes = sin dato, nunca 0.00. */
+  valorFob?: string;
+  opGratuitas?: string;
   total: string;
   /** Spec 043: nombre del cliente, vencimiento y documento modificado cuando el export los trae. */
   datosOficiales?: DatosOficialesSire;

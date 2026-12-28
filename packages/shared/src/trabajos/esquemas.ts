@@ -21,6 +21,8 @@ export const MOTIVOS_TRABAJO = [
   "marcado_por_sunat",
   // 047: el worker no pudo descifrar la credencial guardada (p. ej. otra llave maestra). No se reintenta.
   "credencial_ilegible",
+  // 060a (R-9): la propuesta de ventas trae comprobantes agrupados por rango. No se reintenta.
+  "rango_no_soportado",
 ] as const;
 
 export const PRIORIDADES = ["interactivo", "programado"] as const;

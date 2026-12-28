@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MONEDAS } from "../clientes/esquemas.js";
 import { datosOficialesVentaSchema, type DatosOficialesVenta } from "../datos-oficiales.js";
-import type { AvisoResumenVentas, ExclusionVenta } from "./exclusion.js";
+import type { AvisoResumenVentas, ColumnaVentaOpcional, ExclusionVenta } from "./exclusion.js";
 
 // Esquemas y DTOs de ventas (spec 013). Reglas duras: los montos viajan SIEMPRE como cadenas decimales
 // (nunca `number`; el frontend no suma ni compara) y las claves desconocidas se descartan (z.object).
@@ -93,6 +93,12 @@ export const ventaAgregarSchema = z
     isc: montoSchema,
     icbper: montoSchema,
     otros: montoSchema,
+    /** 060a: ausente = 0.00. FOB y gratuitas no se cargan a mano. */
+    exportacion: montoSchema.optional(),
+    descuentoBase: montoSchema.optional(),
+    descuentoIgv: montoSchema.optional(),
+    baseIvap: montoSchema.optional(),
+    ivap: montoSchema.optional(),
     total: montoSchema,
     /** Spec 043: vencimiento, documento modificado y nombre del cliente (todos opcionales; sin `car`, `damAnio` ni `modificado.dam`). */
     datosOficiales: datosOficialesVentaSchema.optional(),
@@ -182,6 +188,11 @@ export interface MontosVentaDto {
   isc: string;
   icbper: string;
   otros: string;
+  exportacion: string;
+  descuentoBase: string;
+  descuentoIgv: string;
+  baseIvap: string;
+  ivap: string;
   total: string;
 }
 
@@ -196,7 +207,7 @@ export interface VentaDto extends MontosVentaDto {
   docContraparte: string;
   moneda: "PEN" | "USD";
   tipoCambio: string | null;
-  /** D26: Σ de las siete columnas = total (tolerancia 0.00), calculado al leer; una venta manual siempre cuadra. */
+  /** D26: Σ de los doce componentes = total (tolerancia 0.00), calculado al leer; una venta manual siempre cuadra. */
   cuadra: boolean;
   /** D12: la exclusión vigente (la venta no entra al TXT) o null. */
   exclusion: ExclusionVenta | null;
@@ -230,6 +241,7 @@ export interface ResumenVentasDto {
   total: MontosVentaDto & { cantidad: number };
   sinConvertir: { clave: string; moneda: string }[];
   avisos: AvisoResumenVentas[];
+  columnasEnUso: ColumnaVentaOpcional[];
 }
 
 export interface FaltanteVentasDto {

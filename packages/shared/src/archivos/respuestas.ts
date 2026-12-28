@@ -26,6 +26,8 @@ export const CODIGOS_AVISO_ARCHIVO = [
   "NOTA_DE_EXCLUIDA",
   "FECHA_CORREGIDA",
   "TC_CORREGIDO",
+  // 060a (P-5): el IVAP no es el 4 % de su base.
+  "IVAP_NO_CUADRA",
 ] as const;
 export type CodigoAvisoArchivo = (typeof CODIGOS_AVISO_ARCHIVO)[number];
 

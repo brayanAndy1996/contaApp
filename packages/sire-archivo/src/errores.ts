@@ -49,7 +49,7 @@ export class ErrorPortal extends ErrorSunat {
   }
 }
 
-export type DetalleDatosSire = "respuesta_ajena" | "fila_invalida" | "columna_no_soportada" | "ticket_con_errores" | "sin_datos";
+export type DetalleDatosSire = "respuesta_ajena" | "fila_invalida" | "columna_no_soportada" | "rango_no_soportado" | "ticket_con_errores" | "sin_datos";
 export type DetallePortalSire =
   | "encabezado"
   | "zip_invalido"

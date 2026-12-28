@@ -22,7 +22,11 @@ export const exclusionVentaSchema = exclusionVigenteSchema.nullable();
 export const AVISOS_RESUMEN_VENTAS = ["usd_sin_tipo_cambio", "usd_sin_comprobar"] as const;
 export type AvisoResumenVentas = (typeof AVISOS_RESUMEN_VENTAS)[number];
 
-/** Las siete columnas y el total, todos cadenas decimales. */
+/** 060a: componentes que un periodo puede no usar; la grilla y el resumen los muestran solo si están en `columnasEnUso`. */
+export const COLUMNAS_VENTA_OPCIONALES = ["exportacion", "descuentoBase", "descuentoIgv", "baseIvap", "ivap"] as const;
+export type ColumnaVentaOpcional = (typeof COLUMNAS_VENTA_OPCIONALES)[number];
+
+/** Los doce componentes y el total, todos cadenas decimales. */
 export const montosVentaSchema = z.object({
   baseGravada: montoDecimalSchema,
   igv: montoDecimalSchema,
@@ -31,6 +35,11 @@ export const montosVentaSchema = z.object({
   isc: montoDecimalSchema,
   icbper: montoDecimalSchema,
   otros: montoDecimalSchema,
+  exportacion: montoDecimalSchema,
+  descuentoBase: montoDecimalSchema,
+  descuentoIgv: montoDecimalSchema,
+  baseIvap: montoDecimalSchema,
+  ivap: montoDecimalSchema,
   total: montoDecimalSchema,
 });
 const cantidad = z.number().int().min(0);
@@ -46,5 +55,7 @@ export const resumenVentasSchema = z.object({
   avisos: z.array(z.enum(AVISOS_RESUMEN_VENTAS)),
   ...estadoPeriodoRespuestaSchema.shape,
   excluidas: cantidad,
+  /** 060a: columnas con algún monto distinto de 0.00 en el periodo entero, excluidas incluidas. */
+  columnasEnUso: z.array(z.enum(COLUMNAS_VENTA_OPCIONALES)),
 });
 export type ResumenVentasVista = z.infer<typeof resumenVentasSchema>;

@@ -17,7 +17,7 @@ import {
   moneda,
   monto,
   obligatorio,
-  sinEquivalente,
+  sinRango,
   tipoCambio,
   verificarPropias,
   type EsperadoTxt,
@@ -42,6 +42,15 @@ const C = {
   icbper: "ICBPER",
   otros: "Otros Tributos",
   total: "Total CP",
+  // Spec 060a (R-1).
+  exportacion: "Valor Facturado Exportación",
+  descuentoBase: "Dscto BI",
+  descuentoIgv: "Dscto IGV / IPM",
+  baseIvap: "BI Grav IVAP",
+  ivap: "IVAP",
+  valorFob: "Valor FOB Embarcado",
+  opGratuitas: "Valor OP Gratuitas",
+  rango: "Nro Final (Rango)",
 } as const;
 
 /**
@@ -57,29 +66,18 @@ const OPCIONALES = {
   nombre: "Apellidos Nombres/ Razón Social",
 } as const;
 
-/** P-2: columnas monetarias o de rango sin equivalente en el puerto (requeridas; solo vacías o cero). */
-const SIN_EQUIVALENTE = [
-  "Valor Facturado Exportación",
-  "Dscto BI",
-  "Dscto IGV / IPM",
-  "BI Grav IVAP",
-  "IVAP",
-  "Nro Final (Rango)",
-  "Valor FOB Embarcado",
-  "Valor OP Gratuitas",
-] as const;
-
-const REQUERIDAS: readonly string[] = [...Object.values(C), ...SIN_EQUIVALENTE];
+const REQUERIDAS: readonly string[] = Object.values(C);
 
 const CONSUMIDOR_FINAL = "-";
 
 export function mapearVentas(txt: TxtLeido, esperado: EsperadoTxt): FilaVentaSire[] {
   const indice = columnas(txt.encabezado, REQUERIDAS);
   const i = Object.fromEntries(Object.entries(C).map(([k, n]) => [k, indice(n)])) as Record<keyof typeof C, number>;
-  const iSinEquivalente = SIN_EQUIVALENTE.map(indice);
   const opcional = columnasOpcionales(txt.encabezado, Object.values(OPCIONALES));
   const o = Object.fromEntries(Object.entries(OPCIONALES).map(([k, n]) => [k, opcional(n)])) as Record<keyof typeof OPCIONALES, number | undefined>;
   verificarPropias(txt.filas, i.ruc, i.periodo, esperado);
+  // 060a (R-9): primero el rango de todo el archivo, para que su motivo no lo tape otro error de fila.
+  for (const f of txt.filas) sinRango(celda(f, i.rango));
 
   return txt.filas.map((f) => {
     const m = moneda(celda(f, i.moneda));
@@ -87,6 +85,7 @@ export function mapearVentas(txt: TxtLeido, esperado: EsperadoTxt): FilaVentaSir
     const sinDoc = (v: string): string => (v === CONSUMIDOR_FINAL ? "" : v);
     const tipoDoc = sinDoc(celda(f, i.tipoDoc));
     const nroDoc = sinDoc(celda(f, i.nroDoc));
+    const montoOCero = (v: string): string => (v === "" ? "0.00" : monto(v, m));
     const fila: FilaVentaSire = {
       tipo: obligatorio(celda(f, i.tipo)),
       serie: celda(f, i.serie),
@@ -101,12 +100,20 @@ export function mapearVentas(txt: TxtLeido, esperado: EsperadoTxt): FilaVentaSir
       isc: monto(celda(f, i.isc), m),
       icbper: monto(celda(f, i.icbper), m),
       otros: monto(celda(f, i.otros), m),
+      exportacion: montoOCero(celda(f, i.exportacion)),
+      descuentoBase: montoOCero(celda(f, i.descuentoBase)),
+      descuentoIgv: montoOCero(celda(f, i.descuentoIgv)),
+      baseIvap: montoOCero(celda(f, i.baseIvap)),
+      ivap: montoOCero(celda(f, i.ivap)),
       total: monto(celda(f, i.total), m),
     };
     if (tipoDoc !== "") fila.tipoDocContraparte = tipoDoc;
     const tc = celda(f, i.tipoCambio);
     if (m === "USD" && tc !== "") fila.tipoCambio = tipoCambio(tc);
-    for (const j of iSinEquivalente) sinEquivalente(celda(f, j));
+    const fob = celda(f, i.valorFob);
+    if (fob !== "") fila.valorFob = monto(fob, m);
+    const gratuitas = celda(f, i.opGratuitas);
+    if (gratuitas !== "") fila.opGratuitas = monto(gratuitas, m);
     // H-043-9: un dato que no aplica al tipo y es ilegible (relleno) se trata como vacío; si aplica, la fila es ilegible.
     const datos = validarDatosOficiales("ventas", {
       fechaVencimiento: fechaOpc(celdaOpcional(f, o.vencimiento)),
