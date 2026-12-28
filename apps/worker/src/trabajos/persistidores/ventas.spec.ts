@@ -185,4 +185,21 @@ describe("persistidorVentas.preparar · exportación, IVAP, descuentos e informa
     expect((f as { modFecha?: string }).modFecha).toBe("2026-09-15");
     expect(f!.campos).not.toHaveProperty("modFecha");
   });
+
+  it.each([
+    ["valorFob", "1,950.00"],
+    ["valorFob", "SECRETO-FOB"],
+    ["opGratuitas", "25.505"],
+    ["opGratuitas", "SECRETO-GRATIS"],
+  ])("%s ilegible («%s»): la fila se rechaza, sin copiar el valor", (campo, valor) => {
+    let e: unknown;
+    try {
+      persistidorVentas.preparar([cruda(), cruda({ [campo]: valor })]);
+    } catch (x) {
+      e = x;
+    }
+    expect(e).toBeInstanceOf(ErrorPropuesta);
+    expect(e).toMatchObject({ detalle: "fila_invalida" });
+    expect(JSON.stringify(e) + String((e as Error).stack)).not.toContain(valor);
+  });
 });

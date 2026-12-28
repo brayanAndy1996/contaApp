@@ -123,7 +123,13 @@ describe("comparación SIRE contra XML (CA-2, CA-5)", () => {
   it("con XML igual no hay diferencias; viaja quién y cuándo lo subió y los ítems", () => {
     const dto = aDetalleVenta(venta(), RUC, vigente(detalleXml()));
     expect(dto.items).toHaveLength(1);
-    expect(dto.comparacion.every((c) => c.xml !== null && !c.difiere)).toBe(true);
+    // 060a (R-8): exportación e IVAP no las totaliza el lector de XML: van «sin comparar»; las demás sí traen su valor del XML.
+    const sinComparar = dto.comparacion.filter((c) => c.sinComparar === true);
+    expect(sinComparar.map((c) => c.columna)).toEqual(["exportacion", "baseIvap", "ivap"]);
+    expect(sinComparar.every((c) => c.xml === null && !c.difiere)).toBe(true);
+    const comparadas = dto.comparacion.filter((c) => c.sinComparar !== true);
+    expect(comparadas.map((c) => c.columna)).toEqual(["bi", "igv", "noGravado", "isc", "icbper", "otrosTributos", "total"]);
+    expect(comparadas.every((c) => c.xml !== null && !c.difiere)).toBe(true);
     expect(dto.xml).toEqual({
       estado: "disponible",
       origen: "subido",

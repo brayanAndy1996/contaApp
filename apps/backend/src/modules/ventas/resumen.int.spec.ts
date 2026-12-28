@@ -238,6 +238,7 @@ describe("CA-9 · resumen por tipo con las filas del contribuyente de prueba", (
       autor: null,
       en: null,
       excluidas: 0,
+      columnasEnUso: [], // 060a (R-6)
     });
   });
 
