@@ -29,7 +29,7 @@ export interface FilaComplementable<D = unknown> {
    * Spec 060a (R-3): fecha del documento que modifica una nota, AAAA-MM-DD. Va fuera de `campos` porque no se compara: `planificar` la usa
    * para saber si base y descuento son equivalentes. Solo ventas.
    */
-  modFecha?: string;
+  modFecha?: string | null;
   datos: D;
 }
 
@@ -38,7 +38,7 @@ export interface ExistenteComplementable {
   origen: "sire" | "manual";
   campos: Readonly<Record<string, string>>;
   /** Como en `FilaComplementable`, la ya guardada. */
-  modFecha?: string;
+  modFecha?: string | null;
 }
 
 export interface PlanComplementable {
@@ -69,7 +69,7 @@ export interface EntradaComplemento<F extends FilaComplementable, T extends TxCo
   /** `planificarComplemento` del dominio: pura, sin IO. */
   planificar(
     existentes: readonly ExistenteComplementable[],
-    recibidas: readonly { clave: string; campos: Readonly<Record<string, string>>; modFecha?: string }[],
+    recibidas: readonly { clave: string; campos: Readonly<Record<string, string>>; modFecha?: string | null }[],
   ): PlanComplementable;
   /** Inserta las filas nuevas con su propuesta. Nunca actualiza. */
   insertar(tx: T, propuestaId: string, nuevas: readonly F[]): Promise<void>;
