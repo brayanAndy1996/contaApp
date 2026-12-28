@@ -65,7 +65,9 @@ export const presentacion = (p: Partial<PresentacionPrueba> = {}): PresentacionP
   ...p,
 });
 
-export const PEN_CERO = { baseGravada: "0.00", exonerada: "0.00", inafecta: "0.00" };
+/** 060: los totales del SIRE traen aparte el descuento de la base. */
+export const SIN_DESCUENTO = { descuentoBase: "0.00" };
+export const PEN_CERO = { ...SIN_DESCUENTO, baseGravada: "0.00", exonerada: "0.00", inafecta: "0.00" };
 
 /** Mes declarado con una sola presentación (original). */
 export const mesDeclarado = (periodo: string, gravadas: string, exportaciones: string, noGravadas: string) =>
@@ -86,7 +88,7 @@ export const mesSire = (periodo: string, baseGravada: string, noGravadas = "0.00
     periodo,
     declaraciones: [],
     manual: null,
-    sire: { pen: { baseGravada, exonerada: noGravadas, inafecta: "0.00" }, usd: [] },
+    sire: { pen: { ...SIN_DESCUENTO, baseGravada, exonerada: noGravadas, inafecta: "0.00" }, usd: [] },
   });
 
 /** Mes sin ningún origen. */

@@ -30,8 +30,14 @@ interface Fila {
   icbper: string;
   otros: string;
   total: string;
+  // 060: cinco columnas más, que entran en el total y en cada suma.
+  descuentoBase: string;
+  descuentoIgv: string;
+  exportacion: string;
+  baseIvap: string;
+  ivap: string;
 }
-const COLUMNAS = ["baseGravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros", "total"] as const;
+const COLUMNAS = ["baseGravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros", "total", "descuentoBase", "descuentoIgv", "exportacion", "baseIvap", "ivap"] as const;
 
 const fila = (tipo: string, serie: string, numero: string, montos: Partial<Fila> = {}): Fila => ({
   clave: `${tipo}|${serie}|${numero}`,
@@ -46,9 +52,14 @@ const fila = (tipo: string, serie: string, numero: string, montos: Partial<Fila>
   icbper: "0.00",
   otros: "0.00",
   total: "0.00",
+  descuentoBase: "0.00",
+  descuentoIgv: "0.00",
+  exportacion: "0.00",
+  baseIvap: "0.00",
+  ivap: "0.00",
   ...montos,
 });
-const CERO = { baseGravada: "0.00", igv: "0.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", total: "0.00" };
+const CERO = { baseGravada: "0.00", igv: "0.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", total: "0.00", descuentoBase: "0.00", descuentoIgv: "0.00", exportacion: "0.00", baseIvap: "0.00", ivap: "0.00" };
 
 describe("resumirVentas · por tipo (CA-9)", () => {
   it("suma cantidad y cada columna por tipo, y el total general", () => {
@@ -124,8 +135,9 @@ describe("resumirVentas · exactitud decimal, sin number (CA-9)", () => {
     for (const x of [...r.porTipo, r.total]) {
       expect(typeof x.cantidad).toBe("number");
       for (const c of COLUMNAS) {
-        expect(typeof x[c], c).toBe("string");
-        expect(x[c], c).toMatch(/^-?[0-9]+\.[0-9]{2}$/);
+        const valor = (x as unknown as Record<string, string>)[c];
+        expect(typeof valor, c).toBe("string");
+        expect(valor, c).toMatch(/^-?[0-9]+\.[0-9]{2}$/);
       }
     }
   });
@@ -268,7 +280,7 @@ describe("resumirVentas · la suma de los tipos iguala a la de las filas (CA-9)"
           fila(x.tipo, "S001", String(n + 1), { moneda: x.moneda, tipoCambio: x.tc, baseGravada: x.b, igv: x.i, exonerada: x.e, otros: x.o, total: "0.00" }),
         );
         const r = resumirVentas(filas);
-        for (const c of COLUMNAS) expect(r.total[c], c).toBe(sumar(r.porTipo.map((t) => t[c])));
+        for (const c of COLUMNAS) expect((r.total as unknown as Record<string, string>)[c], c).toBe(sumar(r.porTipo.map((t) => (t as unknown as Record<string, string>)[c]!)));
         expect(r.total.cantidad).toBe(r.porTipo.reduce((a, t) => a + t.cantidad, 0));
         expect(r.total.cantidad + r.sinConvertir.length).toBe(filas.length);
         // La conversión de cada fila USD coincide con redondearSunat(columna × tc) (el oráculo de 010 D7).

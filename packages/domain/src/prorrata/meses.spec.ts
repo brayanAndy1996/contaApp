@@ -11,7 +11,8 @@ import { describe, expect, it } from "vitest";
 import { Money } from "../dinero/index";
 import { resumirVentas } from "../ventas/index";
 import { NUM_RUNS, SEMILLA } from "../../tests/ayudas/comprobante";
-import { PEN_CERO, aCentimos, aTexto, presentacion } from "../../tests/ayudas/prorrata";
+import { NUEVAS_EN_CERO } from "../../tests/ayudas/filas-venta";
+import { PEN_CERO, SIN_DESCUENTO, aCentimos, aTexto, presentacion } from "../../tests/ayudas/prorrata";
 import { resolverMes } from "./meses";
 
 const P = "202604";
@@ -141,7 +142,7 @@ describe("resolverMes: manual", () => {
 
 describe("resolverMes: SIRE (ventas de 013)", () => {
   it("gravadas = base gravada, no gravadas = exoneradas + inafectas, exportaciones 0 con su aviso (R-2, R-2b)", () => {
-    const m = resolverMes(fuente({ sire: { pen: { baseGravada: "1000.00", exonerada: "200.00", inafecta: "50.00" }, usd: [] } }));
+    const m = resolverMes(fuente({ sire: { pen: { ...SIN_DESCUENTO, baseGravada: "1000.00", exonerada: "200.00", inafecta: "50.00" }, usd: [] } }));
     expect(m.origen).toBe("sire");
     expect(montos(m)).toEqual(["1000.00", "0.00", "250.00", "1250.00"]);
     expect(avisos(m)).toEqual(["sire_sin_exportaciones"]);
@@ -155,12 +156,12 @@ describe("resolverMes: SIRE (ventas de 013)", () => {
   });
 
   it("las notas de crédito (montos negativos) restan", () => {
-    const m = resolverMes(fuente({ sire: { pen: { baseGravada: "-300.00", exonerada: "-20.00", inafecta: "10.00" }, usd: [] } }));
+    const m = resolverMes(fuente({ sire: { pen: { ...SIN_DESCUENTO, baseGravada: "-300.00", exonerada: "-20.00", inafecta: "10.00" }, usd: [] } }));
     expect(montos(m)).toEqual(["-300.00", "0.00", "-10.00", "-310.00"]);
   });
 
   it("convierte cada fila USD como `resumirVentas` de 013: redondearSunat(columna × tc) fila a fila, no sobre la suma", () => {
-    const fila = { baseGravada: "0.15", exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.305" };
+    const fila = { ...SIN_DESCUENTO, baseGravada: "0.15", exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.305" };
     // 0.15 × 3.305 = 0.49575 → 0.50 por fila (dos filas = 1.00; sumadas antes darían 0.30 × 3.305 = 0.9915 → 0.99)
     const m = resolverMes(fuente({ sire: { pen: PEN_CERO, usd: [fila, fila] } }));
     expect(String(m.gravadas)).toBe("1.00");
@@ -174,8 +175,8 @@ describe("resolverMes: SIRE (ventas de 013)", () => {
         sire: {
           pen: PEN_CERO,
           usd: [
-            { baseGravada: "100.00", exonerada: "10.00", inafecta: "0.00", tipoCambio: "3.305" },
-            { baseGravada: "-0.15", exonerada: "0.15", inafecta: "0.15", tipoCambio: "3.305" },
+            { ...SIN_DESCUENTO, baseGravada: "100.00", exonerada: "10.00", inafecta: "0.00", tipoCambio: "3.305" },
+            { ...SIN_DESCUENTO, baseGravada: "-0.15", exonerada: "0.15", inafecta: "0.15", tipoCambio: "3.305" },
           ],
         },
       }),
@@ -197,8 +198,8 @@ describe("resolverMes: SIRE (ventas de 013)", () => {
         sire: {
           pen: { ...PEN_CERO, baseGravada: "10.00" },
           usd: [
-            { baseGravada: "999.00", exonerada: "999.00", inafecta: "999.00", tipoCambio },
-            { baseGravada: "100.00", exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.000" },
+            { ...SIN_DESCUENTO, baseGravada: "999.00", exonerada: "999.00", inafecta: "999.00", tipoCambio },
+            { ...SIN_DESCUENTO, baseGravada: "100.00", exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.000" },
           ],
         },
       }),
@@ -232,6 +233,7 @@ describe("resolverMes: SIRE (ventas de 013)", () => {
           icbper: "0.00",
           otros: "0.00",
           total: "0.00",
+          ...NUEVAS_EN_CERO,
         }));
         const esperado = resumirVentas(completas);
         const sumaPen = (c: "baseGravada" | "exonerada" | "inafecta") =>
@@ -239,10 +241,10 @@ describe("resolverMes: SIRE (ventas de 013)", () => {
         const m = resolverMes(
           fuente({
             sire: {
-              pen: { baseGravada: sumaPen("baseGravada"), exonerada: sumaPen("exonerada"), inafecta: sumaPen("inafecta") },
+              pen: { ...SIN_DESCUENTO, baseGravada: sumaPen("baseGravada"), exonerada: sumaPen("exonerada"), inafecta: sumaPen("inafecta") },
               usd: filas
                 .filter((f) => f.moneda === "USD")
-                .map((f) => ({ baseGravada: f.baseGravada, exonerada: f.exonerada, inafecta: f.inafecta, tipoCambio: f.tipoCambio })),
+                .map((f) => ({ ...SIN_DESCUENTO, baseGravada: f.baseGravada, exonerada: f.exonerada, inafecta: f.inafecta, tipoCambio: f.tipoCambio })),
             },
           }),
         );
@@ -278,7 +280,7 @@ describe("resolverMes: falta y entradas inválidas", () => {
       fuente({
         declaraciones: [presentacion({ numeroOrden: "2" }), presentacion({ numeroOrden: "1" })],
         manual: { gravadas: "1.00", exportaciones: "0.00", noGravadas: "0.00" },
-        sire: { pen: PEN_CERO, usd: [{ baseGravada: "1.00", exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.3" }] },
+        sire: { pen: PEN_CERO, usd: [{ ...SIN_DESCUENTO, baseGravada: "1.00", exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.3" }] },
       }),
     );
     expect(() => resolverMes(f)).not.toThrow();
@@ -298,7 +300,7 @@ describe("resolverMes: falta y entradas inválidas", () => {
     ["presentación con `number`", { declaraciones: [presentacion({ ventasGravadasBase: 100 as never })] }],
     ["presentación con 3 decimales", { declaraciones: [presentacion({ exportaciones: "1.234" })] }],
     ["SIRE con `number`", { sire: { pen: { ...PEN_CERO, baseGravada: 5 }, usd: [] } }],
-    ["SIRE USD con `number` como monto", { sire: { pen: PEN_CERO, usd: [{ baseGravada: 5, exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.3" }] } }],
+    ["SIRE USD con `number` como monto", { sire: { pen: PEN_CERO, usd: [{ ...SIN_DESCUENTO, baseGravada: 5, exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.3" }] } }],
   ])("monto inválido (%s) lanza: ningún monto entra como `number`", (_n, extra) => {
     expect(() => resolverMes(fuente(extra))).toThrow();
   });

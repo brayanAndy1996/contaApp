@@ -106,6 +106,12 @@ export interface MontosVentaTxt {
   readonly icbper?: string;
   readonly otros?: string;
   readonly total?: string;
+  // 060.
+  readonly descuentoBase?: string;
+  readonly descuentoIgv?: string;
+  readonly exportacion?: string;
+  readonly baseIvap?: string;
+  readonly ivap?: string;
 }
 
 /** Fila de ventas con los datos oficiales opcionales. Por defecto: boleta B001-290 al consumidor final, 2026-10-03. */

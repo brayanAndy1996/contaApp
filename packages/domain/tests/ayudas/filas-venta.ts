@@ -1,6 +1,7 @@
 // Ayudas de prueba de 012b (T1): filas de ventas y compras leídas, solo con la API pública. No es producción.
 // Las cifras de la boleta 291 y de las series salen de fixtures/sire/20700000002-ventas-202610.json (copia en ventas.ts).
 import { Money } from "../../src/index";
+import { COLUMNAS_VENTA } from "../../src/ventas/columnas";
 import type {
   CabeceraTxt,
   ColumnaVenta,
@@ -13,22 +14,27 @@ import { FIXTURE_VENTAS_202610 } from "./ventas";
 
 export const CABECERA_VENTAS: CabeceraTxt = { rucDeclarante: "20700000002", periodo: "202610", libro: "ventas" };
 
-type Parcial = Partial<Record<Exclude<ColumnaVenta, "total">, string>> & { total?: string };
+/** Spec 060: los cinco componentes nuevos y sus ceros (descuentos, exportación e IVAP). */
+export type ColumnaNueva = "descuentoBase" | "descuentoIgv" | "exportacion" | "baseIvap" | "ivap";
+export type MontosNuevos = Record<ColumnaNueva, string>;
+export const COLUMNAS_NUEVAS: readonly ColumnaNueva[] = ["descuentoBase", "descuentoIgv", "exportacion", "baseIvap", "ivap"];
+export const NUEVAS_EN_CERO: MontosNuevos = { descuentoBase: "0.00", descuentoIgv: "0.00", exportacion: "0.00", baseIvap: "0.00", ivap: "0.00" };
 
-/** Montos de una venta: `total` = Σ de las siete columnas salvo que se dé (así se arma una descuadrada). */
+type Parcial = Partial<Record<Exclude<ColumnaVenta, "total"> | ColumnaNueva, string>> & { total?: string };
+
+/**
+ * Montos de una venta: `total` = Σ de los componentes salvo que se dé (así se arma una descuadrada). Las columnas son las
+ * del dominio más las que se den (060: mientras el dominio no conozca las nuevas, darlas hace fallar la prueba).
+ */
 export function montosVenta(moneda: Moneda, m: Parcial = { baseGravada: "100.00", igv: "18.00" }): Record<ColumnaVenta, Money> {
   const v = (x: string | undefined): Money => Money.desde(x ?? "0.00", moneda);
-  const comp = {
-    baseGravada: v(m.baseGravada),
-    igv: v(m.igv),
-    exonerada: v(m.exonerada),
-    inafecta: v(m.inafecta),
-    isc: v(m.isc),
-    icbper: v(m.icbper),
-    otros: v(m.otros),
-  };
+  const nombres = new Set<string>(COLUMNAS_VENTA);
+  for (const [k, x] of Object.entries(m)) if (x !== undefined) nombres.add(k);
+  nombres.delete("total");
+  const comp: Record<string, Money> = {};
+  for (const n of nombres) comp[n] = v(m[n as keyof Parcial]);
   const total = m.total === undefined ? Money.suma(Object.values(comp), moneda) : v(m.total);
-  return { ...comp, total };
+  return { ...comp, total } as Record<ColumnaVenta, Money>;
 }
 
 type Sobre = Partial<Omit<FilaReemplazoVenta, "montos">> & { moneda?: Moneda; montos?: Parcial };
@@ -75,9 +81,10 @@ export function filasFixtureVentas(): FilaReemplazoVenta[] {
 
 export const comoExcluida = (f: FilaReemplazoVenta): FilaReemplazoVenta => ({ ...f, estado: "excluida" });
 
-/** Venta tal como la entrega `packages/db` (cadenas), cuadrada y del SIRE. */
-export function ventaLeida(over: Partial<VentaLeidaPlana> = {}): VentaLeidaPlana {
+/** Venta tal como la entrega `packages/db` (cadenas), cuadrada y del SIRE. 060: con las cinco columnas nuevas en 0.00. */
+export function ventaLeida(over: Partial<VentaLeidaPlana> & Partial<MontosNuevos> = {}): VentaLeidaPlana {
   return {
+    ...NUEVAS_EN_CERO,
     id: "v1",
     origen: "sire",
     tipo: "03",

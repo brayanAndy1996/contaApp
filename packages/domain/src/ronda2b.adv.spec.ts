@@ -139,6 +139,8 @@ describe("T13b · ronda adversarial 2b", () => {
       "corregirCompra",
       // 059b (C1, plan «Dominio»): corregir una venta en soles y la regla del IGV de ventas, exportadas.
       "corregirVenta", "igvVentaCuadra",
+      // 060 (T1, plan «Equivalencia de R-3» y «HTTP»): el dominio decide la equivalencia de notas y las columnas en uso.
+      "columnasEnUso", "notaEquivalente",
     ].sort();
     expect(Object.keys(Publico).sort()).toEqual(esperados);
 
