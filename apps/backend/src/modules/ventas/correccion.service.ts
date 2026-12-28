@@ -88,7 +88,7 @@ export class CorreccionVentasService {
     if (!valor.success) throw new AccesoError("solicitud_invalida");
     const { versionBase, montos } = valor.data;
     return this.escribir(sesion, alcance, permisos, clienteId, periodo, ventaCruda, versionBase, async (tx, venta, datos) => {
-      const r = corregirVenta(venta, montos);
+      const r = corregirVenta(venta, montos, periodo);
       // Los dólares van antes que la versión; «sin cambios» y el desborde, después.
       if (!r.ok && r.rechazo === "venta_en_dolares") throw rechazoHttp(r.rechazo);
       exigirVersion(venta, versionBase);
@@ -155,7 +155,7 @@ export class CorreccionVentasService {
       await exigirEscrituraVentas(tx, alcance, permisos, clienteId, periodo, { bloquear: false });
       const venta = await ventaDelPeriodo(tx, clienteId, periodo, ventaCruda);
       exigirNoExcluida(venta);
-      const r = corregirVenta(venta, valor.data.montos);
+      const r = corregirVenta(venta, valor.data.montos, periodo);
       if (!r.ok) throw rechazoHttp(r.rechazo);
       const cliente = await leerClienteDto(tx, clienteId);
       if (cliente === null) throw new AccesoError("no_encontrado");

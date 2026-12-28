@@ -167,7 +167,7 @@ export function aVentaDto(f: VentaFila): VentaDto {
     // 059b: la versión vigente; el IGV solo se señala en las corregidas, con la misma regla del previo.
     version: f.version,
     corregida: f.corregida,
-    ...(f.corregida && !igvVentaCuadra(f) ? { igvNoCuadra: true as const } : {}),
+    ...(f.corregida && !igvVentaCuadra(f, f.periodo) ? { igvNoCuadra: true as const } : {}),
     // 012b D12: la exclusión vigente (motivo, quién y cuándo) o null.
     exclusion:
       f.exclusion === null ? null : { motivo: motivoLegible(f.exclusion.motivo), por: f.exclusion.por, en: f.exclusion.en.toISOString() },

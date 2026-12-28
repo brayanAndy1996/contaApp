@@ -24,6 +24,7 @@ export type CodigoAvisoArchivo =
   | "SIN_FILAS"
   | "NOTA_DE_EXCLUIDA"
   | "IVAP_NO_CUADRA"
+  | "DESCUENTO_SIN_IGV"
   | "FECHA_CORREGIDA"
   | "TC_CORREGIDO";
 

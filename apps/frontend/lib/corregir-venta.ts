@@ -47,6 +47,8 @@ export const MENSAJES_CORREGIR_VENTA = {
   ventaEnNegativo: "Un comprobante que no es nota de crédito lleva montos positivos: en negativo resta ventas e IGV.",
   /** Spec 060a (P-5). */
   ivapNoCuadra: "El IVAP no es el 4 % de su base. Revisa los dos montos.",
+  /** Spec 060a (P-7). */
+  descuentoSinIgv: "Hay descuento de base y no hay descuento de IGV. Revisa si corresponde.",
   corregida: "Venta corregida.",
   puestaEnCero: "Venta puesta en 0.00.",
   devuelta: "Venta devuelta al original.",

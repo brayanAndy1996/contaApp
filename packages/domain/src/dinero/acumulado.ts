@@ -50,6 +50,10 @@ export class Acumulado {
     return new Acumulado(CLAVE, this.#d.plus(o.#d));
   }
 
+  esCero(): boolean {
+    return this.#d.isZero();
+  }
+
   /** `true` si el valor cabe en NUMERIC(14,2). */
   cabe(): boolean {
     return this.#d.abs().lte(LIMITE);

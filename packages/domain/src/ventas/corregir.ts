@@ -5,17 +5,20 @@ import { ivapCuadra } from "../dinero/ivap";
 import { esNotaCredito } from "../formatos/condiciones";
 import { COLUMNAS_VENTA, COMPONENTES_VENTA } from "./columnas";
 import type { ColumnaVenta, ComponenteVenta, MontosVenta } from "./columnas";
+import { descuentoSinIgv, esNotaAnterior } from "./igv";
 
 /** La venta vigente: una fila leída de la BD entra tal cual. */
 export interface VentaCorregible extends MontosVenta {
   readonly tipo: string;
   readonly moneda: Moneda;
+  /** La fecha del modificado decide si una nota de crédito es de un periodo anterior (060, P-7). */
+  readonly datosOficiales?: { readonly modificado?: { readonly fecha?: string } };
 }
 
 /** Los doce componentes nuevos; el total no se edita: es su suma. */
 export type MontosCorregirVenta = Readonly<Record<ComponenteVenta, string>>;
 
-export type AvisoCorreccionVenta = "nota_en_positivo" | "venta_en_negativo" | "ivap_no_cuadra";
+export type AvisoCorreccionVenta = "nota_en_positivo" | "venta_en_negativo" | "ivap_no_cuadra" | "descuento_sin_igv";
 export type RechazoCorreccionVenta = "venta_en_dolares" | "sin_cambios" | "fuera_de_rango";
 
 export type ResultadoCorreccionVenta =
@@ -36,9 +39,11 @@ function avisosDeSigno(tipo: string, nuevos: Record<ColumnaVenta, Money>): Aviso
   return COLUMNAS_VENTA.some((c) => !esDescuento(c) && esMenorQueCero(nuevos[c])) ? ["venta_en_negativo"] : [];
 }
 
-function avisosDe(tipo: string, nuevos: Record<ColumnaVenta, Money>): AvisoCorreccionVenta[] {
-  const avisos = avisosDeSigno(tipo, nuevos);
+function avisosDe(venta: VentaCorregible, nuevos: Record<ColumnaVenta, Money>, periodo: string | undefined): AvisoCorreccionVenta[] {
+  const avisos = avisosDeSigno(venta.tipo, nuevos);
   if (!ivapCuadra(nuevos.baseIvap, nuevos.ivap)) avisos.push("ivap_no_cuadra");
+  const notaAnterior = esNotaAnterior(venta.tipo, venta.datosOficiales?.modificado?.fecha, periodo);
+  if (descuentoSinIgv(nuevos, notaAnterior)) avisos.push("descuento_sin_igv");
   return avisos;
 }
 
@@ -58,10 +63,12 @@ function conTotal(montos: MontosCorregirVenta): Record<ColumnaVenta, Money> | nu
 /**
  * Montos corregidos, con el total = suma de los doce. «Sin cambios» compara también el total: reenviar los mismos componentes de una
  * venta que no cuadraba la corrige. Los avisos no bloquean: una nota de crédito que queda con algún monto positivo suma en vez de
- * restar; otro comprobante con algún monto negativo (sin contar sus descuentos) resta ventas e IGV; el IVAP no es el 4 % de su base.
+ * restar; otro comprobante con algún monto negativo (sin contar sus descuentos) resta ventas e IGV; el IVAP no es el 4 % de su base; hay
+ * descuento de base y no de IGV. Para esto último, `periodo` (AAAAMM) es el del libro y todo código de producción lo pasa: en una nota de
+ * crédito de un periodo anterior cuenta también el IGV de su columna (060, P-6 y P-7).
  * Un componente ausente o que no es un monto lanza el error de dinero, nunca vale 0.00: el esquema HTTP ya lo rechazó.
  */
-export function corregirVenta(venta: VentaCorregible, montos: MontosCorregirVenta): ResultadoCorreccionVenta {
+export function corregirVenta(venta: VentaCorregible, montos: MontosCorregirVenta, periodo?: string): ResultadoCorreccionVenta {
   if (venta.moneda !== "PEN") return rechazar("venta_en_dolares");
   const nuevos = conTotal(montos);
   if (nuevos === null) return rechazar("fuera_de_rango");
@@ -69,6 +76,6 @@ export function corregirVenta(venta: VentaCorregible, montos: MontosCorregirVent
 
   const textos = {} as Record<ColumnaVenta, string>;
   for (const c of COLUMNAS_VENTA) textos[c] = nuevos[c].toString();
-  const avisos = avisosDe(venta.tipo, nuevos);
+  const avisos = avisosDe(venta, nuevos, periodo);
   return Object.freeze({ ok: true, montos: Object.freeze(textos), avisos: Object.freeze(avisos) });
 }

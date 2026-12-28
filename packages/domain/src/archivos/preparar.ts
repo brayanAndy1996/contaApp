@@ -15,6 +15,7 @@ import type { ResultadoPrevalidacion } from "../prevalidacion/index";
 import { prevalidarCopia } from "../prevalidacion/prevalidar";
 import { mismoTc, resumirCopias, resumirCopiasVentas } from "../prevalidacion/resumen";
 import type { ContextoReglas } from "../reglas/index";
+import { descuentoSinIgv, esNotaAnterior } from "../ventas/igv";
 import { canonDeCopias } from "./huella";
 import type { ArchivoPreparado, AvisoArchivo, EntradaPrepararCompras, EntradaPrepararVentas, MotivoNoGenerable } from "./tipos";
 
@@ -79,6 +80,18 @@ function avisosDeIvap(vigente: readonly FilaVentaCopia[]): AvisoArchivo[] {
       const explicacion = `El IVAP (${montos.ivap.toString()}) no es el 4 % de su base (${montos.baseIvap.toString()}).`;
       return Object.freeze({ codigo: "IVAP_NO_CUADRA", filaId: id, explicacion });
     });
+}
+
+// ---------------------------------------------------------------- descuento de base sin descuento de IGV (060 R-4, P-7)
+const DESCUENTO_SIN_IGV = "Hay descuento de base y no hay descuento de IGV. Revisa si corresponde.";
+
+/** Un aviso DESCUENTO_SIN_IGV por venta no excluida, en el orden de las filas. Nunca bloquea. */
+function avisosDeDescuento(vigente: readonly FilaVentaCopia[], periodo: string): AvisoArchivo[] {
+  const notaAnterior = (f: FilaVentaCopia): boolean =>
+    esNotaAnterior(f.comprobante.tipo, f.datosOficiales.modificado.fecha, periodo);
+  return vigente
+    .filter((f) => f.estado !== "excluida" && descuentoSinIgv(f.montos, notaAnterior(f)))
+    .map(({ id }) => Object.freeze({ codigo: "DESCUENTO_SIN_IGV", filaId: id, explicacion: DESCUENTO_SIN_IGV }));
 }
 
 // ---------------------------------------------------------------- fecha y TC distintos de la propuesta (058b, P-2)
@@ -165,6 +178,7 @@ function prepararVentas(
   const avisos = [
     ...avisosDeNotas(vigente),
     ...avisosDeIvap(vigente),
+    ...avisosDeDescuento(vigente, cabecera.periodo),
     ...avisosDeSaltos(vigente, saltos),
     ...avisoSinFilas(formato.permiteVacio, vigente),
   ];
@@ -173,10 +187,11 @@ function prepararVentas(
 
 /**
  * Previo del periodo: `resultado` = prevalidar de la vigente, `resumen` = resumirCambios del libro,
- * `avisos` (FECHA_CORREGIDA y TC_CORREGIDO en compras, y R-ISC/R-NEW/R-GP con `reglas`; NOTA_DE_EXCLUIDA, IVAP_NO_CUADRA y SALTO_CORRELATIVIDAD en ventas), `generable`
- * (apto y formato oficial o `permitirProvisional`), su `motivo` y el `canon` de la huella. `libro` debe
- * ser el de la cabecera y las filas, de ese libro; ventas no lleva `reglas` ni compras `saltos`. Forma
- * imposible → EntradaPrevalidacionInvalidaError. Pura; no muta la entrada.
+ * `avisos` (FECHA_CORREGIDA y TC_CORREGIDO en compras, y R-ISC/R-NEW/R-GP con `reglas`; NOTA_DE_EXCLUIDA, IVAP_NO_CUADRA,
+ * DESCUENTO_SIN_IGV y SALTO_CORRELATIVIDAD en ventas), `generable` (apto y formato oficial o
+ * `permitirProvisional`), su `motivo` y el `canon` de la huella. `libro` debe ser el de la
+ * cabecera y las filas, de ese libro; ventas no lleva `reglas` ni compras `saltos`. Forma imposible →
+ * EntradaPrevalidacionInvalidaError. Pura; no muta la entrada.
  */
 export function prepararArchivo(e: EntradaPrepararCompras | EntradaPrepararVentas): ArchivoPreparado {
   const v = leerObjeto(e, CLAVES, REQUERIDAS);

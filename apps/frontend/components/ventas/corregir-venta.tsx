@@ -242,6 +242,11 @@ export function CorregirVentaDialogo({
             {T.ivapNoCuadra}
           </Alert>
         )}
+        {lista?.avisos.includes("descuento_sin_igv") && (
+          <Alert tono="aviso" role="status">
+            {T.descuentoSinIgv}
+          </Alert>
+        )}
         {mensaje && <Alert tono="error">{mensaje}</Alert>}
         {desfasada && errorDeLectura && (
           <div className="flex flex-wrap items-center gap-2">

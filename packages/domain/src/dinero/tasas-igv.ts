@@ -6,13 +6,15 @@ import {
   type TasaIgv,
   igvCuadra,
 } from "./igv";
+import type { Acumulado } from "./acumulado";
 import { D } from "./decimal";
 import type { DocumentoMoneda } from "./documento";
 import { FactorInvalidoError } from "./errores";
 import type { Moneda } from "./moneda";
 import type { Money } from "./money";
+import { centimosDeExacto, exactoDesdeDecimal } from "./monto-exacto";
 import { TipoCambio, decimalDeMultiplicador } from "./tipo-cambio";
-import { TOLERANCIA_CUADRE, TOLERANCIA_IGV, Tolerancia, textoTolerancia } from "./tolerancia";
+import { TOLERANCIA_CUADRE, TOLERANCIA_IGV, Tolerancia, dentroDeTolerancia, textoTolerancia } from "./tolerancia";
 
 export interface VigenciaTasa {
   readonly tasa: TasaIgv;
@@ -107,6 +109,25 @@ export function igvAceptable(
   if (igv.esCero()) return true;
   if (bi.esCero() || bi.esNegativo() !== igv.esNegativo()) return false;
   return igvCuadraConAlguna(bi, igv, tasas, tol);
+}
+
+/**
+ * 060 (P-6): la misma decisión que `igvAceptable`, con ±0.01, sobre sumas que pueden no caber en NUMERIC(14,2). Exacta: nunca lanza por
+ * rango. Uso interno de packages/domain.
+ */
+export function igvAceptableSuma(
+  bi: Acumulado,
+  igv: Acumulado,
+  tasas: readonly VigenciaTasa[],
+): boolean {
+  const base = new D(bi.toString());
+  const suIgv = new D(igv.toString());
+  if (suIgv.isZero()) return true;
+  if (base.isZero() || base.isNegative() !== suIgv.isNegative()) return false;
+  const exacta = exactoDesdeDecimal(base, "PEN");
+  return tasas.some((v) =>
+    dentroDeTolerancia(suIgv.minus(centimosDeExacto(exacta.por(v.tasa))), TOLERANCIA_IGV),
+  );
 }
 
 /**

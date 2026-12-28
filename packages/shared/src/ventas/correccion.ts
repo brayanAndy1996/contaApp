@@ -25,7 +25,7 @@ export const volverVentaAlOriginalSchema = z.strictObject({ versionBase: version
 export type VolverVentaAlOriginal = z.infer<typeof volverVentaAlOriginalSchema>;
 
 /** Avisan sin impedir guardar. */
-export const AVISOS_CORRECCION_VENTA = ["nota_en_positivo", "venta_en_negativo", "ivap_no_cuadra"] as const;
+export const AVISOS_CORRECCION_VENTA = ["nota_en_positivo", "venta_en_negativo", "ivap_no_cuadra", "descuento_sin_igv"] as const;
 
 /** `bloqueos`: los errores de la venta corregida que impedirían generar el archivo; tampoco impiden guardar. */
 export const vistaCorregirVentaRespuestaSchema = z.object({

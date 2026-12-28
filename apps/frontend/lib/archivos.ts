@@ -153,6 +153,8 @@ export const MENSAJES_ARCHIVO = {
     TC_CORREGIDO: "Tipo de cambio corregido",
     // Spec 060a (P-5): aviso; no impide generar.
     IVAP_NO_CUADRA: "IVAP que no cuadra",
+    // Spec 060a (P-7): aviso; no impide generar.
+    DESCUENTO_SIN_IGV: "Descuento sin IGV",
   } as Readonly<Record<string, string>>,
   /** Spec 043 (R-3): texto de respaldo del aviso `SIN_FILAS` si el servidor no manda explicación. */
   sinOperaciones: "Sin operaciones: se enviará un archivo vacío",

@@ -28,6 +28,8 @@ export const CODIGOS_AVISO_ARCHIVO = [
   "TC_CORREGIDO",
   // 060a (P-5): el IVAP no es el 4 % de su base.
   "IVAP_NO_CUADRA",
+  // 060a (P-7): hay descuento de base y no de IGV.
+  "DESCUENTO_SIN_IGV",
 ] as const;
 export type CodigoAvisoArchivo = (typeof CODIGOS_AVISO_ARCHIVO)[number];
 
