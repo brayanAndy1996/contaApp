@@ -3,8 +3,8 @@
 //
 // Contrato que fija la prueba para T3:
 //   - los componentes son 12: los 7 de antes y `descuentoBase`, `descuentoIgv`, `exportacion`, `baseIvap`, `ivap`;
-//   - `columnasEnUso(filas)` (exportada por el índice): nombres de columna cuyo monto es distinto de 0.00 en alguna fila;
-//     de las cinco nuevas, exactamente las usadas (también si sus sumas se anulan);
+//   - `columnasEnUso(filas)` (exportada por el índice): de las cinco nuevas (nunca las de antes: es el contrato de
+//     `shared`, COLUMNAS_VENTA_OPCIONALES), las que son distintas de 0.00 en alguna fila, aunque sus sumas se anulen;
 //   - `corregirVenta` exige los 12 (uno de menos lanza, nunca es 0.00) y puede avisar `ivap_no_cuadra`;
 //   - `igvVentaCuadra` mira la base con su IGV y el descuento con el suyo;
 //   - `validarFilaVenta`: las cinco nuevas son opcionales y ausente = «0.00».
@@ -19,9 +19,7 @@ import { LAYOUT_VENTAS_PROVISIONAL } from "./index";
 
 const columnasEnUso = (filas: readonly object[]): string[] =>
   [...exportada<(f: readonly object[]) => readonly string[]>("columnasEnUso")(filas)];
-/** De lo que devuelve, las cinco columnas nuevas, ordenadas. */
-const nuevasEnUso = (filas: readonly object[]): string[] =>
-  columnasEnUso(filas).filter((c) => (COLUMNAS_NUEVAS as readonly string[]).includes(c)).sort();
+const nuevasEnUso = (filas: readonly object[]): string[] => columnasEnUso(filas).sort();
 
 const corregir = (v: VentaLeidaPlana, montos: Record<string, string>): ResultadoCorreccionVenta =>
   corregirVenta(v, montos as unknown as MontosCorregirVenta);
