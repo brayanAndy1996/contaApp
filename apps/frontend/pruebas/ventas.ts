@@ -119,6 +119,12 @@ export const MENSAJES_VENTAS = {
     icbper: "ICBPER",
     otros: "Otros",
     total: "Total",
+    // Spec 060a (R-6): las 5 columnas nuevas. El plan no fija las etiquetas: las fija esta prueba.
+    exportacion: "Exportación",
+    descuentoBase: "Dscto. base",
+    descuentoIgv: "Dscto. IGV",
+    baseIvap: "Base IVAP",
+    ivap: "IVAP",
   },
   ventaAgregada: "Venta agregada.",
   datosInvalidos: "Revisa los datos de la venta.",
@@ -261,6 +267,50 @@ export const TEXTOS_059B = {
   cerrar: "Cerrar",
 } as const;
 
+/**
+ * Spec 060a: textos de la pantalla. «grupo» es literal del plan; el resto (menos R-9, en `importar-sire.ts`) lo fija esta
+ * prueba: ni la spec ni el plan lo dicen.
+ */
+export const TEXTOS_060 = {
+  grupo: "Exportación, IVAP y descuentos",
+  ivapNoCuadra: "El IVAP no es el 4 % de su base. Revisa los dos montos.",
+  codigoIvapPrevio: "IVAP que no cuadra",
+  valorFob: "Valor FOB embarcado",
+  opGratuitas: "Operaciones gratuitas",
+  sinDato: "Sin dato",
+} as const;
+
+/**
+ * jsdom no aplica CSS: se da por oculto lo que lleva `hidden`, la clase `hidden` o está dentro de un `<details>` cerrado
+ * (fuera de su `<summary>`). Sirve para el grupo plegado, sea un `<details>` o un botón que despliega.
+ */
+export function seVe(elemento: Element | null): boolean {
+  if (elemento === null) return false;
+  for (let e: Element | null = elemento; e !== null; e = e.parentElement) {
+    if (e.hasAttribute("hidden") || e.classList.contains("hidden")) return false;
+    const padre: Element | null = e.parentElement;
+    if (padre?.tagName === "DETAILS" && !padre.hasAttribute("open") && e.tagName !== "SUMMARY") return false;
+  }
+  return true;
+}
+
+/** Los 12 componentes y el total con valores todos distintos: un monto en otra columna se nota. Σ = total. */
+export const DOCE_MONTOS = {
+  baseGravada: "101.00",
+  descuentoBase: "-2.00",
+  igv: "18.18",
+  descuentoIgv: "-0.36",
+  exportacion: "303.00",
+  exonerada: "4.00",
+  inafecta: "5.00",
+  isc: "6.00",
+  baseIvap: "700.00",
+  ivap: "28.00",
+  icbper: "8.00",
+  otros: "9.00",
+  total: "1179.82",
+} as const;
+
 /** Permisos de prueba. */
 export const PERMISOS = {
   todos: ["clientes.ver", "sire.descargar", "sire.clasificar"],
@@ -296,8 +346,14 @@ export interface VentaVista {
   isc: string;
   icbper: string;
   otros: string;
+  /** 060a. */
+  exportacion: string;
+  descuentoBase: string;
+  descuentoIgv: string;
+  baseIvap: string;
+  ivap: string;
   total: string;
-  /** T22b (D26): el backend lo calcula al leer; `false` si Σ de las siete columnas no es el total. */
+  /** T22b (D26): el backend lo calcula al leer; `false` si Σ de los doce componentes no es el total. */
   cuadra: boolean;
   /** 059b: `n` de la versión vigente; la 1 es la venta guardada. */
   version: number;
@@ -328,6 +384,11 @@ export function ventaDe(parcial: Partial<VentaVista> = {}): VentaVista {
     isc: "0.00",
     icbper: "0.00",
     otros: "0.00",
+    exportacion: "0.00",
+    descuentoBase: "0.00",
+    descuentoIgv: "0.00",
+    baseIvap: "0.00",
+    ivap: "0.00",
     total: "118.00",
     cuadra: true,
     version: 1,
@@ -410,6 +471,11 @@ const COLUMNAS_CERO = {
   isc: "0.00",
   icbper: "0.00",
   otros: "0.00",
+  exportacion: "0.00",
+  descuentoBase: "0.00",
+  descuentoIgv: "0.00",
+  baseIvap: "0.00",
+  ivap: "0.00",
   total: "0.00",
 };
 
@@ -432,6 +498,8 @@ export function resumenDe(
   extra: {
     sinConvertir?: { clave: string; moneda: string }[];
     avisos?: string[];
+    /** 060a: columnas opcionales con algún monto en el periodo entero. */
+    columnasEnUso?: string[];
   } = {},
 ) {
   return {
@@ -443,6 +511,7 @@ export function resumenDe(
     },
     sinConvertir: extra.sinConvertir ?? [],
     avisos: extra.avisos ?? [],
+    columnasEnUso: extra.columnasEnUso ?? [],
   };
 }
 
@@ -859,18 +928,23 @@ export const COLUMNAS_MONTO_VENTA = [
   "isc",
   "icbper",
   "otros",
+  "exportacion",
+  "descuentoBase",
+  "descuentoIgv",
+  "baseIvap",
+  "ivap",
   "total",
 ] as const;
 
 export type MontosVista = Record<(typeof COLUMNAS_MONTO_VENTA)[number], string>;
 
-/** Los 8 montos de una venta (o de cualquier objeto que los tenga), con los cambios que se pidan. */
+/** Los 13 montos de una venta (o de cualquier objeto que los tenga), con los cambios que se pidan. */
 export function montosVentaDe(base: Partial<MontosVista> = {}, cambios: Partial<MontosVista> = {}): MontosVista {
   const todos = { ...COLUMNAS_CERO, ...base, ...cambios };
   return Object.fromEntries(COLUMNAS_MONTO_VENTA.map((c) => [c, todos[c]])) as MontosVista;
 }
 
-/** Los 7 componentes que viajan en `corregir` y su vista: todos menos el total. */
+/** Los 12 componentes que viajan en `corregir` y su vista: todos menos el total. */
 export function componentesDe(montos: MontosVista): Omit<MontosVista, "total"> {
   const componentes: Partial<MontosVista> = montosVentaDe(montos);
   delete componentes.total;

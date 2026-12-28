@@ -186,7 +186,7 @@ test("obtener → mes faltante a mano → coeficiente → IGV estimado → alert
     await expect(filaMes(page, "202610")).toContainText("150.00");
     await expect(filaMes(page, "202610")).toContainText("1,535.00");
     await expect(filaMes(page, "202610")).toContainText(
-      "El SIRE no separa exportaciones",
+      "La prorrata aún no toma las exportaciones del SIRE: si el cliente exportó este mes, ingrésalo a mano",
     );
     await expect(filaMes(page, "202610")).toContainText(
       "Hay ventas en USD sin tipo de cambio",

@@ -84,7 +84,7 @@ describe("Lupa de ventas · CA-1 (cabecera y «Sin XML»)", () => {
 });
 
 describe("Lupa de ventas · CA-2 (subir y completar sin recargar)", () => {
-  it("al subir el XML se vuelve a pedir el detalle y salen ítems, 7 columnas y la diferencia con texto", async () => {
+  it("al subir el XML se vuelve a pedir el detalle y salen ítems, 10 columnas (060a) y la diferencia con texto", async () => {
     let hecho = false;
     const f = instalarFetchVentas({
       extra: {
@@ -111,7 +111,7 @@ describe("Lupa de ventas · CA-2 (subir y completar sin recargar)", () => {
     // CA-7: la glosa con `<script>` sale como texto, sin crear elementos.
     expect(screen.getByText(GLOSA_HOSTIL_VENTA)).toBeTruthy();
     expect(document.querySelector("script")).toBeNull();
-    // Las 7 columnas con sus etiquetas de venta; la que difiere lo dice con texto.
+    // Las 10 columnas con sus etiquetas de venta; la que difiere lo dice con texto.
     const tabla = screen.getByRole("table", { name: LC.comparacion.tabla });
     for (const etiqueta of Object.values(L.columnas)) expect(within(tabla).getByText(etiqueta)).toBeTruthy();
     expect(within(tabla).getAllByText(LC.comparacion.difiere)).toHaveLength(1);

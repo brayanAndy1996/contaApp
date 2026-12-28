@@ -85,7 +85,7 @@ describe("<TablaMeses /> · origen y avisos (CA-3, R-2b, R-5)", () => {
     expect(fila("2026-03").textContent).toContain(M.origen.declarado);
   });
 
-  it("un mes SIRE muestra el aviso de que el SIRE no separa exportaciones", () => {
+  it("un mes SIRE muestra el aviso de que la prorrata aún no toma las exportaciones del SIRE", () => {
     montar();
     expect(within(fila("2026-01")).getByText(M.avisosMes.sire_sin_exportaciones)).toBeTruthy();
   });
