@@ -73,3 +73,4 @@ Hoy una venta con exportación, IVAP o descuento hace rechazar **toda** la desca
 - **P-3 · IVAP en la prorrata mientras falte D-12:** (a) no cuenta, con aviso de supuesto; (b) sin coeficiente si hay IVAP; (c) como no gravada. [(a)]
 - **P-4 · Rango final:** aceptarlo contradice la 043 (F-4) y toca numeración y cruce. (a) Seguir rechazando; (b) otra spec. [(a), hasta ver un caso real.]
 - **P-5 · IVAP distinto del 4 % de su base (±0.01):** tasa por confirmar con el contador. (a) Avisar; (b) bloquear. [(a)]
+- **Textos (2026-12-28):** el usuario pidió corregir aquí el aviso de la prorrata (T11) y el error de importar compras, que nombrará la columna (T22, T23).

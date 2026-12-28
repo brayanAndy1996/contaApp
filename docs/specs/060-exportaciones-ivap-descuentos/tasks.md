@@ -4,16 +4,16 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (0
 
 | # | Tarea | Rol | Modelo · esfuerzo | Depende de | ∥ con | TDD | ADV | CA | Estado |
 |---|---|---|---|---|---|---|---|---|---|
-| T1 | Pruebas de dominio (rojo) | tester | sonnet · high | — | T2, T6 | ✓ | — | 1 a 5, 7 | [ ] |
-| T2 | Pruebas de lector, contratos, cola y PVSIRE (rojo) | tester | sonnet · high | — | T1, T6 | ✓ | — | 1, 3, 6, 7, 9 | [ ] |
-| T3 | Dominio | backend | opus · high | T1 | T4, T7 | ✓ | — | 1 a 5, 7 | [ ] |
-| T4 | Lector, contratos y cola | backend | sonnet · high | T2 | T3, T7 | ✓ | — | 1, 3, 6, 7 | [ ] |
+| T1 | Pruebas de dominio (rojo) | tester | sonnet · high | — | T2, T6 | ✓ | — | 1 a 5, 7 | [x] |
+| T2 | Pruebas de lector, contratos, cola y PVSIRE (rojo) | tester | sonnet · high | — | T1, T6 | ✓ | — | 1, 3, 6, 7, 9 | [x] |
+| T3 | Dominio | backend | opus · high | T1 | T4, T7 | ✓ | — | 1 a 5, 7 | [~] |
+| T4 | Lector, contratos y cola | backend | sonnet · high | T2 | T3, T7 | ✓ | — | 1, 3, 6, 7 | [x] |
 | T5 | Generador sintético del PVSIRE | backend | sonnet · high | T3, T4 | T7, T8, T10 | ✓ | — | 9 | [ ] |
-| T6 | Pruebas de BD (rojo) | tester | sonnet · high | — | T1, T2 | ✓ | — | 3, 7, 8 | [ ] |
-| T7 | Migración 0116 y `packages/db` | backend | opus · high | T6 | T3, T4, T5, T8, T10 | ✓ | — | 3, 7, 8 | [ ] |
+| T6 | Pruebas de BD (rojo) | tester | sonnet · high | — | T1, T2 | ✓ | — | 3, 7, 8 | [x] |
+| T7 | Migración 0116 y `packages/db` | backend | opus · high | T6 | T3, T4, T5, T8, T10 | ✓ | — | 3, 7, 8 | [~] |
 | T8 | Pruebas de backend y worker (rojo) | tester | sonnet · high | T3, T4, T6 | T5, T7 | ✓ | — | 1 a 8 | [ ] |
 | T9 | Backend y worker | backend | opus · high | T5, T7, T8 | T10, T11 | ✓ | — | 1 a 8 | [ ] |
-| T10 | Pruebas del frontend (rojo) | tester | sonnet · high | T4 | T5, T7, T9 | ✓ | — | 1, 3, 5, 6 | [ ] |
+| T10 | Pruebas del frontend (rojo) | tester | sonnet · high | T4 | T5, T7, T9 | ✓ | — | 1, 3, 5, 6 | [~] |
 | T11 | Frontend | frontend | sonnet · high | T10 | T9, T12 a T14 | ✓ | — | 1, 3, 5, 6 | [ ] |
 | T12 | Ronda adversarial 1: dominio y archivo | adversario | opus · high | T3, T4 | T7 a T11 | — | ✓ | 2, 4, 5, 7 | [ ] |
 | T13 | Corregir hallazgos de T12 | backend | opus · high | T9, T12 | T11 | — | — | 2, 4, 5, 7 | [ ] |
@@ -21,10 +21,12 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (0
 | T15 | Corregir hallazgos de T14 | backend | opus · high | T11, T14 | — | — | — | según hallazgo | [ ] |
 | T16 | ZIP sintético y pasos para el usuario | devops | haiku · max | T5, T15 | T18, T19 | — | — | 9 | [ ] |
 | T17 | Validar el ZIP en el PVSIRE | usuario | — | T16 | T18, T19 | — | — | 9 | [ ] |
-| T18 | E2E, criterios y capturas | tester | sonnet · high | T15 | T16, T17, T19 | — | — | 1 a 8 | [ ] |
-| T19 | Guía, curso y requerimientos | devops | sonnet · high | T15 | T16 a T18 | — | — | — | [ ] |
+| T18 | E2E, criterios y capturas | tester | sonnet · high | T23 | T16, T17, T19 | — | — | 1 a 8 | [ ] |
+| T19 | Guía, curso y requerimientos | devops | sonnet · high | T23 | T16 a T18 | — | — | — | [ ] |
 | T20 | Revisión final contra la spec | arquitecto | opus · high | T18, T19 | T17 | — | — | 1 a 9 | [ ] |
 | T21 | Cierre | devops | haiku · max | T17, T20 | — | — | — | — | [ ] |
+| T22 | Pruebas del error de importar compras (rojo) | tester | sonnet · high | T9, T11 | T12 a T14 | ✓ | — | — | [ ] |
+| T23 | Error de importar compras con su columna | backend | sonnet · high | T15, T22 | — | ✓ | — | — | [ ] |
 
 Con un solo tester, el orden es T1, T2, T6, T8, T10. El CI se mira con T9 y T11 hechas: antes no compila todo. T9 va con opus: mueve montos en unos diez servicios. Escalamientos: —
 
@@ -54,7 +56,7 @@ Con un solo tester, el orden es T1, T2, T6, T8, T10. El CI se mira con T9 y T11 
 
 ## T5 · Generador sintético del PVSIRE
 - **Contexto**: `packages/sunat/src/pvsire/generar-sintetico.ts`, `packages/domain/src/ventas/columnas.ts`
-- **Hacer**: casos de exportación sin cliente, IVAP, factura con descuento y nota de periodo anterior con descuentos; actualizar `filaVenta`. Los RUC se siguen calculando.
+- **Hacer**: casos de exportación sin cliente, IVAP, factura con descuento y nota de periodo anterior con descuentos; actualizar `filaVenta`. Los RUC se siguen calculando. También el mock SIRE de `packages/sunat`: rellenar los 5 y quitar el cast a `FilaVentaSire`.
 - **Dueño de**: `packages/sunat/src`, sin pruebas.
 - **Hecho cuando**: `generar-sintetico.spec.ts`, typecheck y lint de `packages/sunat` en verde.
 
@@ -72,13 +74,13 @@ Con un solo tester, el orden es T1, T2, T6, T8, T10. El CI se mira con T9 y T11 
 
 ## T8 · Pruebas de backend y worker
 - **Contexto**: `apps/backend/test/{soporte-ventas,soporte-correccion,soporte-prorrata,soporte-archivos}.ts`; en `apps/backend/src/modules`: `ventas/{corregir,correccion-efectos,importacion-sire-044,resumen,exportar,lupa-lectura,agregar,correccion.rendimiento}.int.spec.ts`, `ventas/{detalle-venta,correccion.service,importar-propuesta.service}.spec.ts`, `archivos/previo.int.spec.ts`, `prorrata/lectura.int.spec.ts`; `apps/backend/src/aislamiento/hu40-api.int.spec.ts`; `apps/worker/test/ventas.ts`; en `apps/worker/src/trabajos`: `persistidores/ventas.spec.ts`, `procesadores/{descargar-propuesta,generar-archivo}.int.spec.ts`
-- **Hacer**: CA-1 a CA-8 con sus cifras, por descarga y por importación. Sin cada uno de los 12: 400 y ninguna versión. `columnasEnUso` con sumas que se anulan y con una excluida. Descargar una nota guardada en base: 0 distintas. Rango: motivo del trabajo y 422, sin propuesta. Excel, celda por celda. Ramas nuevas también en unitarias.
+- **Hacer**: CA-1 a CA-8 con sus cifras, por descarga y por importación. Sin cada uno de los 12: 400 y ninguna versión. `columnasEnUso` con sumas que se anulan y con una excluida. Descargar una nota guardada en base: 0 distintas. Rango: motivo del trabajo y 422, sin propuesta. Excel, celda por celda. Ramas nuevas también en unitarias. Incluye el rango al importar y arreglar el typecheck de `packages/shared/src/ventas/cuadra-t22b.spec.ts`.
 - **Dueño de**: pruebas y `test/` de `apps/{backend,worker}`.
 - **Hecho cuando**: rojo solo por lo nuevo.
 
 ## T9 · Backend y worker
 - **Contexto**: en `apps/backend/src/modules`: `ventas/{apoyo,correccion.service,ventas.service,importar-propuesta.service,detalle-venta,exportar.service,errores}.ts`, `prorrata/vistas.ts`; en `apps/worker/src/trabajos`: `persistidores/{ventas,tipos}.ts`, `procesadores/descargar-propuesta.ts`, `clasificar-fallo.ts`
-- **Hacer**: «Consumidores» y «HTTP» del plan. Sin aritmética ni SQL propio: el dominio decide la equivalencia, los avisos y `columnasEnUso`.
+- **Hacer**: «Consumidores» y «HTTP» del plan. Sin aritmética ni SQL propio: el dominio decide la equivalencia, los avisos y `columnasEnUso`. También `rango_no_soportado` en `apps/worker/src/trabajos/procesadores/importar-propuesta.ts` (`traducir`) y en el backend de ventas.
 - **Dueño de**: `apps/{backend,worker}/src`, sin pruebas.
 - **Hecho cuando**: T8, typecheck y lint en verde; `pnpm cobertura:backend` y `pnpm cobertura:worker` con 90 % o más por archivo (las pruebas que falten las agrega el tester).
 
@@ -90,7 +92,7 @@ Con un solo tester, el orden es T1, T2, T6, T8, T10. El CI se mira con T9 y T11 
 
 ## T11 · Frontend
 - **Contexto**: `apps/frontend/components/ventas/{agregar-venta,corregir-venta,version-venta,historial-venta,grilla-ventas,resumen-ventas,diferencias-ventas,descarga-ventas,lupa-venta}.tsx`, `apps/frontend/components/lupa/comparacion-xml.tsx`, `apps/frontend/components/notificaciones/texto-notificacion.tsx`, `apps/frontend/app/(app)/clientes/[clienteId]/ventas/page.tsx`, `apps/frontend/app/(app)/trabajos/page.tsx`, `apps/frontend/lib/{ventas,corregir-venta,lupa-ventas,compras,auditoria,importar-sire,datos-sunat,archivos}.ts`
-- **Hacer**: «Pantalla» del plan. Una sola lista de columnas y etiquetas para todas las vistas de ventas. El texto de R-9, literal; «Datos inválidos» sigue para el resto. No tocar los textos de prorrata.
+- **Hacer**: «Pantalla» del plan. Una sola lista de columnas y etiquetas para todas las vistas de ventas. El texto de R-9, literal; «Datos inválidos» sigue para el resto. Aviso `sire_sin_exportaciones` (`lib/prorrata.ts`), literal: «La prorrata aún no toma las exportaciones del SIRE: si el cliente exportó este mes, ingrésalo a mano».
 - **Dueño de**: `apps/frontend`, sin pruebas.
 - **Hecho cuando**: T10, typecheck y lint en verde; fila de 36 px y sin desplazamiento horizontal de la página a 390 px.
 
@@ -144,3 +146,15 @@ Con un solo tester, el orden es T1, T2, T6, T8, T10. El CI se mira con T9 y T11 
 ## T21 · Cierre
 - **Hacer**: PR, `cierre.md` (orden de despliegue, vuelta atrás, supuestos del SIRE sin comprobar, qué espera la 060b), `HALLAZGOS.md`, `ESTADO.md` (060a hecha; siguiente migración libre: 0117).
 - **Hecho cuando**: `pnpm rucs:control` y CI en verde.
+
+## T22 · Pruebas del error de importar compras
+- **Contexto**: decisión del 2026-12-28; `packages/sire-archivo/src/{errores.ts,txt/mapeo-compras.ts,txt/valores.ts}`, `apps/backend/src/modules/compras/{errores,importar-propuesta.service}.ts` y sus pruebas, `apps/frontend/lib/importar-sire.ts`, `apps/frontend/app/(app)/clientes/[clienteId]/compras/importar/`
+- **Hacer**: 422 `{ codigo: "columna_sin_equivalente", columna }`, con `columna` solo «IMB» o «Nro Final (Rango)», nunca datos del archivo. Texto en compras: «El archivo trae importes o datos en la columna «{columna}», que ContApp aún no maneja en compras. No se importó nada.»; sin `columna`, el mismo sin nombrarla. Ventas no cambia.
+- **Dueño de**: las pruebas de esas rutas.
+- **Hecho cuando**: rojo solo por lo nuevo.
+
+## T23 · Error de importar compras con su columna
+- **Contexto**: el de T22.
+- **Hacer**: lo que piden las pruebas de T22, de `sire-archivo` a la pantalla.
+- **Dueño de**: el código de esas rutas.
+- **Hecho cuando**: T22, typecheck y lint en verde.
