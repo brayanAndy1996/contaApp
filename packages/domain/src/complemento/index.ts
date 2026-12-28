@@ -102,7 +102,15 @@ export function planificarComplemento(
     asegurarCadenas(e.campos);
     if (!porClave.has(e.clave)) porClave.set(e.clave, e);
   }
-  for (const r of recibidas) asegurarCadenas(r.campos);
+  // Fechas del modificado que trae cada clave; con más de una no se completa ninguna y no se sabe de qué periodo es la nota.
+  const fechas = new Map<string, Set<string>>();
+  for (const r of recibidas) {
+    asegurarCadenas(r.campos);
+    if (equivalencia === undefined || !r.modFecha) continue;
+    const vistas = fechas.get(r.clave);
+    if (vistas === undefined) fechas.set(r.clave, new Set([r.modFecha]));
+    else vistas.add(r.modFecha);
+  }
 
   const primeras = new Map<string, RecibidaComplemento>();
   const nuevas: string[] = [];
@@ -119,9 +127,12 @@ export function planificarComplemento(
     }
     let difieren: readonly string[] = camposQueDifieren(base.campos, r.campos);
     if (difieren.length > 0 && equivalencia !== undefined) {
-      // La fecha guardada manda también frente a una repetida, que se compara con la primera aparición.
-      const modFecha = existente?.modFecha || base.modFecha || null;
-      difieren = equivalencia({ clave: r.clave, existente: { campos: base.campos, modFecha }, recibida: r, difieren });
+      // La fecha guardada manda también frente a una repetida, que se compara con la primera aparición. Si la guardada no tiene
+      // y lo recibido se contradice, no hay fecha en ningún lado (H-060-1).
+      const sinFecha = existente !== undefined && !existente.modFecha && (fechas.get(r.clave)?.size ?? 0) > 1;
+      const modFecha = sinFecha ? null : existente?.modFecha || base.modFecha || null;
+      const recibida = sinFecha ? { campos: r.campos, modFecha } : r;
+      difieren = equivalencia({ clave: r.clave, existente: { campos: base.campos, modFecha }, recibida, difieren });
     }
     if (difieren.length === 0) iguales++;
     else distintas.push(diferencia(r.clave, existente?.origen ?? "sire", difieren, r.campos));
