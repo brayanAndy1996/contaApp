@@ -62,7 +62,7 @@ Nada se convierte solo ni se pisa (RNF-052).
 - Externas: una venta real en USD (P-1).
 
 ## Decisiones (usuario, 2026-12-23)
-- **P-1 · Ventas:** comprobar una venta USD real antes del corte 2; si no hay ninguna, asumir soles.
+- **P-1 · Ventas:** comprobar una venta USD real antes del corte 2; si no hay ninguna, asumir soles. *2026-12-28: el contador afirma que vienen en soles y el usuario aprobó seguirlo. Antes de publicar el corte 2 se compara una venta USD real con su PDF.*
 - **P-2 · Agregadas «por confirmar»:** impiden generar hasta confirmarlas, también en lote.
 - **P-3 · Alta a mano en USD:** se escriben los dólares y se ven los soles antes de guardar. El contador puede confirmarlo después.
 - **P-4 · Tolerancia del IGV en USD:** la de R-5; ampliada de 0.01 a 0.015 × TC tras T12 (usuario, 2026-12-24).

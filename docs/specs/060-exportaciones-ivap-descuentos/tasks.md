@@ -21,12 +21,15 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (0
 | T15 | Corregir hallazgos de T14 | backend | opus · high | T11, T14 | — | — | — | según hallazgo | [~] |
 | T16 | ZIP sintético y pasos para el usuario | devops | haiku · max | T5, T15 | T18, T19 | — | — | 9 | [ ] |
 | T17 | Validar el ZIP en el PVSIRE | usuario | — | T16 | T18, T19 | — | — | 9 | [ ] |
-| T18 | E2E, criterios y capturas | tester | sonnet · high | T23 | T16, T17, T19 | — | — | 1 a 8 | [ ] |
+| T18 | E2E, criterios y capturas | tester | sonnet · high | T23, T25 | T16, T17, T19 | — | — | 1 a 8 | [ ] |
 | T19 | Guía, curso y requerimientos | devops | sonnet · high | T23 | T16 a T18 | — | — | — | [x] |
 | T20 | Revisión final contra la spec | arquitecto | opus · high | T18, T19 | T17 | — | — | 1 a 9 | [ ] |
 | T21 | Cierre | devops | haiku · max | T17, T20 | — | — | — | — | [ ] |
 | T22 | Pruebas del error de importar compras (rojo) | tester | sonnet · high | T9, T11 | T12 a T14 | ✓ | — | — | [x] |
 | T23 | Error de importar compras con su columna | backend | sonnet · high | T15, T22 | — | ✓ | — | — | [x] |
+| T24 | Pruebas de P-6, P-7 y P-8 (rojo) | tester | sonnet · high | T14 | — | ✓ | — | 2, 4 | [~] |
+| T25 | P-6, P-7 y P-8 | backend | opus · high | T24 | — | ✓ | — | 2, 4 | [ ] |
+| T26 | Ronda adversarial 3: P-6 a P-8 (~10 pruebas) | adversario | opus · high | T25 | T16, T18 | — | ✓ | 2, 4 | [ ] |
 
 Con un solo tester, el orden es T1, T2, T6, T8, T10. El CI se mira con T9 y T11 hechas: antes no compila todo. T9 va con opus: mueve montos en unos diez servicios. Escalamientos: —
 
@@ -160,3 +163,16 @@ Con un solo tester, el orden es T1, T2, T6, T8, T10. El CI se mira con T9 y T11 
 - **Hacer**: lo que piden las pruebas de T22, de `sire-archivo` a la pantalla.
 - **Dueño de**: el código de esas rutas.
 - **Hecho cuando**: T22, typecheck y lint en verde.
+
+## T24 · Pruebas de P-6, P-7 y P-8
+- **Contexto**: `spec.md` R-3, R-4, P-6 a P-8; `packages/domain/src/prevalidacion/{ventas,oficial}.ts`; `apps/worker/src/trabajos/procesadores/{generar-archivo,aceptar-propuesta}.ts` y sus pruebas
+- **Hacer**: P-6, un solo error `IGV`: campo `igv`, o `descuentoIgv` si base e IGV propios son 0.00. P-7, aviso nuevo como el del IVAP (P-5), con descuento de base distinto de 0.00 y sin descuento de IGV (en notas de periodo anterior, si la suma del IGV es 0.00). P-8, en ventas y compras: tras excluir una fila nueva, «Aceptar propuesta» no sigue.
+- **Dueño de**: `*.spec.ts`. **Hecho cuando**: rojo solo por lo nuevo.
+
+## T25 · P-6, P-7 y P-8
+- **Contexto**: T24; `h0602-opcion-A` descrita en `ESTADO.md` (H-060-2, H-060-6).
+- **Hecho cuando**: T24 y ronda 2 en verde; huellas congeladas, iguales; guía 10 y curso 10 al día; typecheck y lint.
+
+## T26 · Adversarial 3
+- **Superficies**: signos cruzados y redondeos en la suma; periodo de la nota al corregir y volver al original; versiones y aceptación con cada mezcla de conteos, en compras y ventas.
+- **Dueño de**: `*.adv.spec.ts`. **Hecho cuando**: hallazgos con severidad.
