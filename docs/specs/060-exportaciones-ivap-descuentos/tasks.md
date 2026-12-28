@@ -21,7 +21,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (0
 | T15 | Corregir hallazgos de T14 | backend | opus · high | T11, T14 | — | — | — | según hallazgo | [x] |
 | T16 | ZIP sintético y pasos para el usuario | devops | haiku · max | T5, T15 | T18, T19 | — | — | 9 | [x] |
 | T17 | Validar el ZIP en el PVSIRE | usuario | — | T16 | T18, T19 | — | — | 9 | [ ] |
-| T18 | E2E, criterios y capturas | tester | sonnet · high | T23, T25 | T16, T17, T19 | — | — | 1 a 8 | [~] |
+| T18 | E2E, criterios y capturas | tester | sonnet · high | T23, T25 | T16, T17, T19 | — | — | 1 a 8 | [x] |
 | T19 | Guía, curso y requerimientos | devops | sonnet · high | T23 | T16 a T18 | — | — | — | [x] |
 | T20 | Revisión final contra la spec | arquitecto | opus · high | T18, T19 | T17 | — | — | 1 a 9 | [ ] |
 | T21 | Cierre | devops | haiku · max | T17, T20 | — | — | — | — | [ ] |

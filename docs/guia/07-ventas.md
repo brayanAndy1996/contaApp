@@ -523,6 +523,8 @@ El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-fa
 
 ![Pantalla de ventas con el periodo, el estado, el resumen en soles y la correlatividad](web/img/ventas.png)
 
+![Resumen de ventas con las columnas de exportación, descuentos e IVAP](web/img/ventas-exportacion.png)
+
 *La pantalla «Ventas» de un cliente: arriba, el periodo, «Importar propuesta», «Exportar a Excel» y «Agregar venta manual»; debajo, el estado del periodo, «Generar archivo», la descarga, el resumen en soles, el cruce con SOL, la correlatividad y la grilla, con «Más» en cada fila.*
 
 **Grilla «Ventas del periodo»**
@@ -795,7 +797,7 @@ Usa el cliente `20700000002` con su credencial SIRE guardada (clave inventada) y
 26. **Dejarlo como estaba.** En la F001-10, «Más» → «Volver al original» → «Confirmar».
 27. **Exportación, IVAP y descuentos.** Usa `fixtures/sire/http/ventas-propuesta-202610-060.txt`, en un periodo sin ventas (como en el paso 15). Importa el archivo: «Filas válidas: 5» y «5 nuevos, 0 difieren».
     - En «Resumen» aparecen las columnas nuevas: base gravada 1000.00 e IGV 180.00 en la fila 01, con exportación 2000.00, base IVAP 500.00 e IVAP 20.00; dscto. base -100.00 y dscto. IGV -18.00 en la fila 07. El total es 3882.00.
-    - La F001-2 es una exportación sin cliente. En su lupa, «Otros datos del SIRE» dice 1950.00 en «Valor FOB embarcado».
+    - La F001-2 es una exportación sin cliente. En su lupa, «Otros datos del SIRE» dice «1,950.00» en «Valor FOB embarcado».
     - La FC01-1 es una nota de un periodo anterior (modifica una factura de septiembre). En el archivo generado lleva -100.00 en el campo 16, -18.00 en el 18 y 0.00 en el 15 y el 17.
 
 **Para ver los errores de descarga** (los «centinelas» del simulador, módulo 06):
