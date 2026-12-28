@@ -25,8 +25,8 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (0
 | T19 | Guía, curso y requerimientos | devops | sonnet · high | T23 | T16 a T18 | — | — | — | [ ] |
 | T20 | Revisión final contra la spec | arquitecto | opus · high | T18, T19 | T17 | — | — | 1 a 9 | [ ] |
 | T21 | Cierre | devops | haiku · max | T17, T20 | — | — | — | — | [ ] |
-| T22 | Pruebas del error de importar compras (rojo) | tester | sonnet · high | T9, T11 | T12 a T14 | ✓ | — | — | [~] |
-| T23 | Error de importar compras con su columna | backend | sonnet · high | T15, T22 | — | ✓ | — | — | [ ] |
+| T22 | Pruebas del error de importar compras (rojo) | tester | sonnet · high | T9, T11 | T12 a T14 | ✓ | — | — | [x] |
+| T23 | Error de importar compras con su columna | backend | sonnet · high | T15, T22 | — | ✓ | — | — | [~] |
 
 Con un solo tester, el orden es T1, T2, T6, T8, T10. El CI se mira con T9 y T11 hechas: antes no compila todo. T9 va con opus: mueve montos en unos diez servicios. Escalamientos: —
 
