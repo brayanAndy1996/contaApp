@@ -155,6 +155,8 @@ Si no cambiaste nada de la propuesta, puedes aceptarla tal cual en lugar de reem
 
 Si hay cambios pendientes, el servidor responde «El resumen tiene cambios pendientes: no se puede aceptar la propuesta.».
 
+Una venta corregida o puesta en 0.00 cuenta en «Modificadas» ([módulo 07](07-ventas.md)): mientras haya una, el botón no aparece. Si la devuelves al original, deja de contar.
+
 <!-- VERIFICAR: la ruta real de «Aceptar propuesta» no se probó en el piloto. Está probada solo con el simulador y un servidor falso. -->
 
 ### Registrar el preliminar

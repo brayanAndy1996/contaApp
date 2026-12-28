@@ -511,6 +511,8 @@ export async function abrirBancoVentas(): Promise<BancoVentas> {
           const borrar = [
             // Spec 012b: versiones de archivo (inmutables), exclusiones y estado del periodo de ventas, antes que `venta`.
             "delete from archivo_generado where tenant_id = any($1::uuid[])",
+            // 059b: las versiones, antes que `venta`.
+            "delete from venta_version where tenant_id = any($1::uuid[])",
             "delete from venta_exclusion where tenant_id = any($1::uuid[])",
             "delete from venta_periodo where tenant_id = any($1::uuid[])",
             "delete from venta_salto_justificado where tenant_id = any($1::uuid[])",

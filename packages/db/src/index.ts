@@ -283,9 +283,15 @@ export type {
   PaginaVentas,
   VentaFila,
   VentaNueva,
+  AccionVersionVenta,
+  DatosVersionVenta,
+  MontosVentaDb,
+  VersionVenta,
 } from "./ventas/tipos";
 export { propuesta, propuestaDiferencia } from "./schema/propuestas";
-export { venta, ventaExclusion, ventaPeriodo, ventaSaltoJustificado } from "./schema/ventas";
+export { venta, ventaExclusion, ventaPeriodo, ventaSaltoJustificado, ventaVersion } from "./schema/ventas";
+// Spec 059b: versiones de los montos de una venta (la 1 es `venta`). Las escrituras rechazan con VentasRepoError; 23505 = versión obsoleta.
+export { corregirVenta, leerVersionesVenta, ponerVentaEnCero, volverVentaAlOriginal } from "./ventas/versiones";
 // Spec 012b: estado del periodo de ventas, exclusión de ventas del SIRE (desde 059a, con o sin error) y las listas del previo y del worker.
 export { fijarEstadoPeriodoVentas, leerEstadoPeriodoVentas } from "./ventas/periodo";
 export { exclusionVigente, excluirVenta, restaurarVenta } from "./ventas/exclusion";
@@ -308,7 +314,7 @@ export {
   leerCompraIdsDeOperacion,
   rehacer,
 } from "./compras/operaciones";
-export { fijarEstadoPeriodo, leerEstadoPeriodo } from "./compras/periodo";
+export { fijarEstadoPeriodo, leerEstadoPeriodo, periodoCerrado } from "./compras/periodo";
 // Spec 044 (0098): auditoría de la importación de la propuesta de compras.
 export { auditarImportacionCompras } from "./compras/importacion";
 export { leerExistentesCompras, leerProveedoresConocidos } from "./compras/existentes";

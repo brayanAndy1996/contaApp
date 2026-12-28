@@ -59,7 +59,19 @@ import {
   limpiarPrefijo,
   nuevoPrefijo,
 } from "../../../test/trabajos.js";
-import { fila, mundoVentas, sembrarManual, sembrarPropuesta, sembrarSalto, type MundoVentas } from "../../../test/ventas.js";
+import { fila, mundoVentas, sembrarManual, sembrarPropuesta, sembrarSalto, sembrarVersionVenta, ventasDe, type MundoVentas } from "../../../test/ventas.js";
+import {
+  CANARIO_TOKEN,
+  ColaEspia,
+  EscrituraControlada,
+  ctxEnvio,
+  envioDe,
+  fijarBandera,
+  limpiarEnvios,
+  sembrarEnvio,
+  TIPO_ACEPTAR,
+} from "../../../test/envios.js";
+import { aceptarPropuesta } from "./aceptar-propuesta.js";
 import { ErrorArchivo, generarArchivo, type DepsGenerarArchivo, type ResultadoGenerarArchivo } from "./generar-archivo.js";
 
 // Spec 012b, T5 (rojo; integración con PostgreSQL y Redis reales, BullMQ real y un storage en memoria): el procesador
@@ -150,6 +162,7 @@ afterAll(async () => {
       )
       .catch(() => undefined);
   }
+  await limpiarEnvios(admin, e?.estudios ?? []).catch(() => undefined);
   await limpiarArchivos(admin, e?.estudios ?? []).catch(() => undefined);
   await limpiarCompras(admin, e?.estudios ?? []).catch(() => undefined);
   await e?.limpiar();
@@ -1154,5 +1167,101 @@ describe("por la cola `archivos`", () => {
     } finally {
       await w.detener({ esperaMs: 2000 });
     }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Spec 059b (C5): el archivo de ventas con montos corregidos o en 0.00 (R-10; CA-8, CA-9, CA-11). El worker no cambia de código:
+// lee lo vigente por `packages/db` y cuenta las modificadas por el dominio.
+// ---------------------------------------------------------------------------------------------------------------
+
+describe("059b · el archivo de ventas con correcciones", () => {
+  /** F001-10 1000.00 + 180.00 y F001-12 500.00 + 90.00, del SIRE. */
+  async function dosFacturas(): Promise<{ m: MundoVentas; f10: string; f12: string }> {
+    const m = await mundo();
+    const prop = await sembrarPropuesta(admin, m, { filas: 2 });
+    const f10 = await sembrarVentaSire(admin, m, prop, ventaFactura("F001", "10", { baseGravada: "1000.00", igv: "180.00", total: "1180.00" }));
+    const f12 = await sembrarVentaSire(admin, m, prop, ventaFactura("F001", "12", { baseGravada: "500.00", igv: "90.00", total: "590.00" }));
+    return { m, f10, f12 };
+  }
+  const CORREGIDA = { baseGravada: "550.00", igv: "99.00", total: "649.00" };
+  const txtDe = async (almacen: AlmacenEspia, ruta: string): Promise<string[]> =>
+    lineasDeTxt(leerZipUnico(await almacen.leer(ruta)).contenido);
+  const lineaDe = (lineas: string[], numero: string): string => {
+    const l = lineas.find((x) => x.includes(`|F001|${numero}|`));
+    expect(l, `F001-${numero}`).toBeDefined();
+    return l!;
+  };
+
+  it("CA-8: F001-10 en 0.00 sigue en el archivo con sus montos en 0.00; 1 modificada e impacto -180.00", async () => {
+    const { m, f10 } = await dosFacturas();
+    await sembrarVersionVenta(admin, m, f10, { accion: "cero" });
+    const almacen = new AlmacenEspia();
+    await generar(m, almacen, await parametros(m, "ventas"));
+    const [ver] = await versionesDe(admin, m.c.id);
+    expect(ver).toMatchObject({ modificadas: 1, excluidas: 0, agregadas: 0, impacto_total: "-180.00", lineas: 2 });
+    const lineas = await txtDe(almacen, ver!.ruta);
+    expect(lineas).toHaveLength(2);
+    expect(lineaDe(lineas, "10")).toContain("0.00|0.00|0.00");
+    expect(lineaDe(lineas, "10")).not.toContain("1000.00");
+    expect(lineaDe(lineas, "10")).not.toContain("180.00");
+    expect(lineaDe(lineas, "12")).toContain("500.00");
+  });
+
+  it("con la huella de antes de corregir: resumen_cambiado, sin rastro y sin tocar el estado", async () => {
+    const { m, f12 } = await dosFacturas();
+    const p = await parametros(m, "ventas");
+    await sembrarVersionVenta(admin, m, f12, { montos: CORREGIDA });
+    const almacen = new AlmacenEspia();
+    const antes = await estadoDe(admin, "ventas", m.c.id);
+    esRechazo(await intentar(m, almacen, p), "resumen_cambiado");
+    await sinRastro(m, "ventas", almacen, antes);
+  });
+
+  it("CA-11: reabrir, corregir y generar crea el archivo 2; el 1 conserva su SHA-256 y sus bytes; `venta` no cambia", async () => {
+    const { m, f12 } = await dosFacturas();
+    const almacen = new AlmacenEspia();
+    await generar(m, almacen, await parametros(m, "ventas"));
+    const [v1] = await versionesDe(admin, m.c.id);
+    const zip1 = Buffer.from(await almacen.leer(v1!.ruta));
+    const ventas = await ventasDe(admin, m.c.id);
+
+    await fijarEstado(admin, "ventas", m, "abierto");
+    await sembrarVersionVenta(admin, m, f12, { montos: CORREGIDA });
+    await generar(m, almacen, await parametros(m, "ventas"));
+
+    const vs = await versionesDe(admin, m.c.id);
+    expect(vs.map((x) => [x.version, x.modificadas])).toEqual([
+      [1, 0],
+      [2, 1],
+    ]);
+    expect(vs[0]).toEqual(v1);
+    const zip1Despues = Buffer.from(await almacen.leer(v1!.ruta));
+    expect(sha256Hex(zip1Despues)).toBe(v1!.sha_zip);
+    expect(zip1Despues.equals(zip1)).toBe(true);
+    expect(lineaDe(await txtDe(almacen, vs[0]!.ruta), "12")).toContain("500.00");
+    const nueva = lineaDe(await txtDe(almacen, vs[1]!.ruta), "12");
+    expect(nueva).toContain("550.00");
+    expect(nueva).toContain("99.00");
+    expect(nueva).not.toContain("500.00");
+    expect(await ventasDe(admin, m.c.id)).toEqual(ventas);
+  });
+
+  it("«Aceptar propuesta» tras generar con UNA sola corrección: cancelado `hay_cambios`, sin llamar a SUNAT", async () => {
+    const { m, f12 } = await dosFacturas();
+    await sembrarVersionVenta(admin, m, f12, { montos: CORREGIDA });
+    const almacen = new AlmacenEspia();
+    await generar(m, almacen, await parametros(m, "ventas"));
+    await fijarBandera(admin, m.T, true);
+    const envioId = await sembrarEnvio(admin, m, { libro: "ventas", periodo: PERIODO, operacion: "aceptar", estado: "pendiente" });
+    const puerto = new EscrituraControlada();
+    const cola = new ColaEspia();
+    const proc = aceptarPropuesta({ db: dbWorker, storage: almacen, sireEscritura: puerto, encolar: cola.encolar });
+    const r = await proc(ctxEnvio(m, envioId, TIPO_ACEPTAR));
+    expect(r).toMatchObject({ envioId, estado: "cancelado", motivo: "hay_cambios" });
+    expect((await envioDe(admin, envioId)).estado).toBe("cancelado");
+    expect(puerto.llamadas).toHaveLength(0);
+    expect(cola.encolados).toHaveLength(0);
+    expect(JSON.stringify(r)).not.toContain(CANARIO_TOKEN);
   });
 });

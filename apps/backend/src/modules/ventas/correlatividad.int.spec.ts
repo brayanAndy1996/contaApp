@@ -691,8 +691,8 @@ describe("059 · R-3: la excluida cuenta como presente y la serie la declara", (
   });
 });
 
-// Spec 059a (R-13, T6b). `CorrelatividadVentasDto.notas?: { ventaId, total, notas: { comprobante, manual }[] }[]`: solo ventas del
-// SIRE no excluidas que alguna nota vigente del periodo modifica; hasta 10 notas por venta, con el total real. Sin ninguna, la
+// Spec 059a (R-13, T6b). `CorrelatividadVentasDto.notas?: { ventaId, total, notas: { comprobante, manual }[] }[]`: ventas no
+// excluidas (059b, P-8: también las agregadas a mano, que se ponen en 0.00) que alguna nota vigente del periodo modifica; hasta 10 notas por venta, con el total real. Sin ninguna, la
 // clave no va (la prueba «sin bandera de bloqueo» de arriba sigue exigiendo que la respuesta sea solo `series`).
 describe("059 · R-13: la correlatividad dice qué notas modifican cada venta", () => {
   type Sembrada = FilaV & { mod?: { tipo?: string; serie?: string; numero?: string }; excluida?: boolean; manual?: boolean };
@@ -760,7 +760,8 @@ describe("059 · R-13: la correlatividad dice qué notas modifican cada venta", 
     expect(body.notas).toEqual(expect.arrayContaining([uno(ids[0]!, "FC01-2"), uno(ids[1]!, "FC01-1")]));
   });
 
-  it("la venta excluida no se lista, la agregada a mano tampoco y la nota excluida no cuenta", async () => {
+  // 059b (P-8): antes la agregada a mano no se listaba; ahora sí, porque también se pone en 0.00.
+  it("la venta excluida no se lista, la agregada a mano sí y la nota excluida no cuenta", async () => {
     const { ids, body } = await periodo([
       factura(10),
       factura(11, { excluida: true }),
@@ -770,7 +771,8 @@ describe("059 · R-13: la correlatividad dice qué notas modifican cada venta", 
       nota("07", "FC01", 3, { mod: { numero: "10" } }),
       nota("07", "FC01", 4, { mod: { numero: "10" }, excluida: true }),
     ]);
-    expect(body.notas).toEqual([uno(ids[0]!, "FC01-3")]);
+    expect(body.notas).toHaveLength(2);
+    expect(body.notas).toEqual(expect.arrayContaining([uno(ids[0]!, "FC01-3"), uno(ids[2]!, "FC01-2")]));
   });
 
   it("f001 / 0011 empareja; sin serie, sin número, de otro periodo o de varios comprobantes, no", async () => {

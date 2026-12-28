@@ -4,6 +4,7 @@ import {
   clienteVisible,
   leerClienteDto,
   leerEstadoPeriodoVentas,
+  leerFilaVenta,
   type Alcance,
   type EstadoPeriodoCompras,
   type EstadoPeriodoVentas,
@@ -11,7 +12,7 @@ import {
   type Tx,
   type VentaFila,
 } from "@contapp/db";
-import { cuadraVenta, puedeEscribir } from "@contapp/domain";
+import { cuadraVenta, igvVentaCuadra, puedeEscribir } from "@contapp/domain";
 import { motivoLegible, type PropuestaVentasDto, type VentaDto } from "@contapp/shared";
 import { AccesoError } from "../acceso/errores.js";
 import type { PeticionAcceso } from "../acceso/guards/decoradores.js";
@@ -121,6 +122,13 @@ export function idDe(valor: string): string {
   return valor;
 }
 
+/** La venta de ESTE cliente y periodo, como vale hoy; un id mal formado, ajeno o de otro periodo es un 404. */
+export async function ventaDelPeriodo(tx: Tx, clienteId: string, periodo: string, ventaCruda: string): Promise<VentaFila> {
+  const venta = await leerFilaVenta(tx, clienteId, periodo, idDe(ventaCruda));
+  if (venta === null) throw new AccesoError("no_encontrado");
+  return venta;
+}
+
 /**
  * Fila de la BD → `VentaDto`: ni la clave interna, ni la propuesta, ni el usuario, ni el estudio. `cuadra` se calcula
  * aquí con el dominio (D26): no hay columna; la fila se devuelve tal cual llegó aunque no cuadre (D3).
@@ -146,6 +154,10 @@ export function aVentaDto(f: VentaFila): VentaDto {
     otros: f.otros,
     total: f.total,
     cuadra: cuadraVenta(f, f.moneda),
+    // 059b: la versión vigente; el IGV solo se señala en las corregidas, con la misma regla del previo.
+    version: f.version,
+    corregida: f.corregida,
+    ...(f.corregida && !igvVentaCuadra(f) ? { igvNoCuadra: true as const } : {}),
     // 012b D12: la exclusión vigente (motivo, quién y cuándo) o null.
     exclusion:
       f.exclusion === null ? null : { motivo: motivoLegible(f.exclusion.motivo), por: f.exclusion.por, en: f.exclusion.en.toISOString() },

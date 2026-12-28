@@ -34,6 +34,8 @@ export const cabeceraVentaSchema = z.object({
   noCuadra: z.boolean(),
   /** Marca «Excluida» (012b). */
   excluida: z.boolean(),
+  /** 059b: algún monto vigente difiere del original. Un servidor anterior no lo envía → false. */
+  corregida: z.boolean().default(false),
 });
 export type CabeceraVenta = z.infer<typeof cabeceraVentaSchema>;
 

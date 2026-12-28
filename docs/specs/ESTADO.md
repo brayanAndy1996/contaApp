@@ -64,9 +64,9 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 044-importar-archivo-sire | A | hecha | — | Mergeada en `main` (6586a1e, PR #15). Paquete `sire-archivo`; importar TXT/ZIP real en ventas y compras. Migraciones 0098–0099 (siguiente libre: 0100). Detalle: `044-*/cierre.md` |
 | 053-tasas-igv | A | hecha | — | Mergeada en `main` (b38589b, PR #34). Sin migraciones. Al desplegar: backend y worker juntos y «Volver a evaluar». Pendiente del contador: inicio del 10 % (D-8). Detalle: `053-*/cierre.md` |
 | 054-xml-cpe | A | borrador | T0 | XML real por la API `consultacpe`, no documentada. Bloqueada por T0: prueba del usuario en Postman. Detalle: `054-*/spec.md` |
-| 072-montos-usd-soles | A | en curso | — | Corte 1 en `main` (58fcb93, PR #35): compras en soles. Corte 2 (ventas) espera P-1. Migración 0113 (siguiente libre: 0115). Detalle: `072-*/cierre.md` |
-| 058-grilla-compras | A | verificada | B13 | 058a en `main` (3bdb267, PR #36). 058b verificada, PR pendiente: corregir fecha y TC, migración 0114; el CI, con el PR. Detalle: `058-*/cierre.md` |
-| 059-ventas-corregir-excluir-exportar | A | en curso | — | 059a en `main` (69104d75, PR #39). 059b lista para planificar, con migración 0115. Detalle: `059-*/cierre.md` |
+| 072-montos-usd-soles | A | en curso | — | Corte 1 en `main` (58fcb93, PR #35): compras en soles. Corte 2 (ventas) espera P-1. Migración 0113 (siguiente libre: 0116). Detalle: `072-*/cierre.md` |
+| 058-grilla-compras | A | hecha | — | En `main`: 058a (3bdb267, PR #36) y 058b (725b4129, PR #40): corregir fecha y TC, migración 0114. Revisar el primer envío real con una compra corregida. Detalle: `058-*/cierre.md` |
+| 059-ventas-corregir-excluir-exportar | A | hecha | — | 059a en `main` (69104d75, PR #39). 059b hecha, a falta de fusionar el PR (CI pendiente); migración 0115 (`venta_version`). Detalle: `059-*/cierre.md` |
 | 055 a 057 y 060 a 071 | — | pendiente | — | Requerimientos del contador, con orden y ficha por spec: [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md) |
 
 ## Hallazgos adversariales abiertos
@@ -97,7 +97,7 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [despliegue] Riesgo bajo aceptado: Node 24 (Unicode 16) vs ICU de PostgreSQL: la BD puede rechazar letras muy nuevas. → `HALLAZGOS.md#notas-movidas`
 - [005] Riesgo bajo aceptado: se rechazan ZWJ/ZWNJ en nombres de invitación (persa, índicos, emojis); no afecta al español. → `005-*/cierre.md`
 - [005] Riesgo bajo aceptado: `invitacion_vigente` lee la membresía del invitador sin bloqueo. → `005-*/cierre.md`
-- [siguientes] Próxima migración libre: 0115 (la 072 usa la 0113 y la 058b, la 0114); rangos usados por cada spec hasta 021. → `HALLAZGOS.md#notas-movidas`
+- [siguientes] Próxima migración libre: 0116 (la 059b usa la 0115; la 072 usa la 0113 y la 058b, la 0114); rangos usados por cada spec hasta 021. → `HALLAZGOS.md#notas-movidas`
 - [permisos] Si se separan `clientes.crear` y `clientes.asignar`, revisar `POST /clientes` con `responsableId` y el select de responsable. → `HALLAZGOS.md#notas-movidas`
 - [RF-005/006] Un plan asignado a un estudio en Prueba lo deja en `prueba` (decisión 2026-11-03): resolver antes de aplicar vencimientos. → `HALLAZGOS.md#notas-movidas`
 - [R3] El Dueño aún no cambia de plan por su cuenta (RF-005); lo hace el super-admin.
@@ -182,6 +182,8 @@ No son decisiones tomadas ni pendientes del usuario: cada spec las resuelve al p
 - [043/5.37] Excluidos del RCE (5.37): encabezado de 80 columnas y filas de 41 celdas; una spec que los use debe aceptar filas cortas y fijar plazo máximo. → `043-*/cierre.md`
 - [043/export] Una columna opcional renombrada queda vacía en silencio (aceptado 2026-12-07): candidata a aviso de «columna opcional ausente». → `043-*/cierre.md`
 - [043/oficial] Sin confirmar en el PVSIRE: puntos [B] 6 (boleta USD sin cliente) y 9 (valores reales del export, con la prueba de contrato de 041). → `043-*/cierre.md`
+- [034] Prueba intermitente `apps/frontend/components/compras/estado-xml.pendiente.spec.tsx:73`: tumbó el CI de 08c6206a; parece que mira `aborted` sin `waitFor`. → `059-*/resultados.md` R-2
+- [043] El bloqueo por falta de documento muestra «El campo docContraparte es obligatorio», con el nombre interno (compras y ventas; `oficial.ts:116` y `:119`). → `059-*/resultados.md` R-6
 - [053] En noviembre de 2027, revisar la tasa especial de IGV: SUNAT solo publica hasta 2027. → `053-*/spec.md` P-4
 - [072] Una compra en otra moneda, o en USD sin tipo de cambio, hace fallar toda la descarga del SIRE (se mantiene). → `072-*/cierre.md`
 - [072] El texto «Se deshizo la operación (1 compras).» es preexistente: el plural no concuerda con 1 (`apps/frontend/lib/compras.ts`). → `072-*/cierre.md`

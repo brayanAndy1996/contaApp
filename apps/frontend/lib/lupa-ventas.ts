@@ -26,6 +26,8 @@ export const MENSAJES_LUPA_VENTA = {
   abrir: (comprobante: string) => `Ver comprobante ${comprobante}`,
   cargando: "Cargando el comprobante…",
   reintentar: "Reintentar",
+  /** Spec 059b: la columna «SIRE» de una venta corregida muestra los montos vigentes. */
+  columnaCorregida: "Corregida",
 
   cabecera: {
     seccion: "Cabecera",

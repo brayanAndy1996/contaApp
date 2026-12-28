@@ -339,7 +339,12 @@ export function LupaVenta({
             alSubido={recargar}
           />
           <ItemsXml items={datos.items} hayXml={hayXml} />
-          <ComparacionXml filas={datos.comparacion} hayXml={hayXml} columnas={L.columnas} />
+          <ComparacionXml
+            filas={datos.comparacion}
+            hayXml={hayXml}
+            columnas={L.columnas}
+            tituloSire={datos.cabecera.corregida ? L.columnaCorregida : undefined}
+          />
         </>
       )}
     </ArmazonLupa>

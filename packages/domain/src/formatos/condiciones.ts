@@ -25,6 +25,7 @@ const CLIENTE_OPCIONAL: ReadonlySet<string> = new Set([
 export const BOLETAS: ReadonlySet<string> = new Set(["03", "12"]);
 
 export const esNota = (tipo: string): boolean => NOTAS.has(tipo);
+export const esNotaCredito = (tipo: string): boolean => NOTAS_CREDITO.has(tipo);
 export const esDam = (tipo: string): boolean => DAM.has(tipo);
 export const modificadoEsDam = (tipoModificado: string): boolean => MODIFICADO_DAM.has(tipoModificado);
 
@@ -54,5 +55,5 @@ export function periodoSiguiente(periodo: string): string {
  * fecha válida no lo es (la prevalidación ya da el error del documento modificado).
  */
 export function esNcDePeriodoAnterior(tipo: string, fechaModificado: string, periodo: string): boolean {
-  return NOTAS_CREDITO.has(tipo) && esFechaValida(fechaModificado) && mesDe(fechaModificado) < periodo;
+  return esNotaCredito(tipo) && esFechaValida(fechaModificado) && mesDe(fechaModificado) < periodo;
 }

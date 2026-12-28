@@ -546,6 +546,51 @@ export async function sembrarManual(
   return r.rows[0].id as string;
 }
 
+/** Los 8 montos de una versión (spec 059b). */
+export interface MontosVersion {
+  baseGravada: string;
+  igv: string;
+  exonerada: string;
+  inafecta: string;
+  isc: string;
+  icbper: string;
+  otros: string;
+  total: string;
+}
+
+/** Versión de una venta (0115), como la deja corregir o «Poner en 0.00»; pasa por el trigger de inserción. */
+export async function sembrarVersionVenta(
+  admin: ContappDb,
+  m: Pick<MundoVentas, "T" | "u" | "c">,
+  ventaId: string,
+  o: { n?: number; accion?: "corregir" | "cero" | "original"; montos?: Partial<MontosVersion>; periodo?: string } = {},
+): Promise<void> {
+  const cero = { baseGravada: "0.00", igv: "0.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", total: "0.00" };
+  const x = { ...cero, ...o.montos };
+  await admin.pool.query(
+    `insert into venta_version (tenant_id, cliente_id, periodo, venta_id, n, base_gravada, igv, exonerada, inafecta, isc, icbper,
+                                otros, total, accion, usuario_id)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+    [
+      m.T,
+      m.c.id,
+      o.periodo ?? PERIODO,
+      ventaId,
+      o.n ?? 2,
+      x.baseGravada,
+      x.igv,
+      x.exonerada,
+      x.inafecta,
+      x.isc,
+      x.icbper,
+      x.otros,
+      x.total,
+      o.accion ?? "corregir",
+      m.u,
+    ],
+  );
+}
+
 /** Salto justificado vigente (como lo deja `justificar` de 013). Devuelve su id. */
 export async function sembrarSalto(
   admin: ContappDb,
@@ -607,6 +652,8 @@ export async function limpiarVentas(
     // 012b: `archivo_generado`, `venta_exclusion` y `venta_periodo` (aún sin migrar: el catch las ignora).
     const borrar = [
       "delete from archivo_generado where tenant_id = any($1::uuid[])",
+      // 059b: las versiones, antes que `venta`.
+      "delete from venta_version where tenant_id = any($1::uuid[])",
       "delete from venta_exclusion where tenant_id = any($1::uuid[])",
       "delete from venta_periodo where tenant_id = any($1::uuid[])",
       "delete from venta_salto_justificado where tenant_id = any($1::uuid[])",

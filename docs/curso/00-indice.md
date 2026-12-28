@@ -54,7 +54,7 @@ pnpm curso:web
 | 08 | [Dinero y dominio](08-dinero-y-dominio.md) | `Money`, `decimal.js`, redondeo, IGV y por qué nunca se usa `number` para soles. |
 | 09 | [Pruebas y calidad](09-pruebas-y-calidad.md) | TDD, pruebas adversariales, cobertura, lint y CI. |
 | 10 | [Prevalidación y archivo SIRE](10-prevalidacion-y-archivo-sire.md) | Qué bloquea un periodo, formatos TXT versionados, ZIP con SHA-256, el trabajo `archivo.generar` y la descarga de versiones. |
-| 11 | [Ventas y correlatividad](11-ventas-y-correlatividad.md) | Propuesta común del SIRE, ventas inmutables, importación TXT/Excel, grilla y correlatividad (la boleta 291). |
+| 11 | [Ventas y correlatividad](11-ventas-y-correlatividad.md) | Propuesta común del SIRE, ventas inmutables y sus correcciones por versiones, importación TXT/Excel, grilla y correlatividad (la boleta 291). |
 | 12 | [Compras](12-compras.md) | Versiones por fila, clasificación, sugerencias, deshacer/rehacer, estados del periodo y la grilla tipo Excel. |
 | 13 | [Lupa XML](13-lupa-xml.md) | XML UBL del comprobante: parser seguro, obtención en la cola, re-evaluación de reglas y la lupa en pantalla. |
 | 14 | [Auditoría y notificaciones](14-auditoria-y-notificaciones.md) | Registro inmutable de cada acción escrito por triggers, quién hizo qué, y notificaciones en la app que llegan exactamente una vez. |

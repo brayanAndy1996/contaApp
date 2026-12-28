@@ -38,6 +38,7 @@ let ajeno: { id: string; ruc: string };
 
 const COLUMNAS_DTO = [
   "baseGravada",
+  "corregida", // 059b
   "cuadra",
   "docContraparte",
   "exclusion", // 012b: la exclusión vigente (D12) o null
@@ -57,6 +58,7 @@ const COLUMNAS_DTO = [
   "tipoCambio",
   "tipoDocContraparte",
   "total",
+  "version", // 059b
 ];
 
 /** 69 ventas del periodo: B001 1..30, F001 1..20 (S/ 236.00), FC01 1..10 (NC de -59.00), 3 con comodines y 6 de montos extremos. */

@@ -1,4 +1,4 @@
-// Estado del periodo de ventas (spec 012b, P-1, P-9, D5): abierto, revisado o generado; la ausencia de fila equivale a `abierto`.
+// Estado del periodo de ventas (spec 012b, P-1, P-9, D5; 032, P-10): abierto, revisado, generado o enviado; sin fila equivale a `abierto`.
 // Mismo contrato que el estado de compras (014) sobre su propia tabla `venta_periodo`: el estado de ventas es independiente.
 // Orden de bloqueo: tras el advisory del libro (`bloquearPeriodoLibro`), las escrituras de ventas (también excluir y restaurar)
 // toman `venta_periodo FOR SHARE` y generar, revisar y reabrir lo toman `FOR UPDATE`.
@@ -54,7 +54,7 @@ export async function leerEstadoPeriodoVentas(
 
 /**
  * Compare-and-set bajo `FOR UPDATE`: pasa de `desde` a `hacia` y marca quién y cuándo; devuelve `null` si el estado vigente no era
- * `desde`. Sin fila previa, el estado vigente es `abierto`. Un estado fuera de los tres valores lo rechaza el CHECK (VentasRepoError
+ * `desde`. Sin fila previa, el estado vigente es `abierto`. Un estado fuera de los cuatro valores lo rechaza el CHECK (VentasRepoError
  * 23514). Con el rol del worker, el trigger `periodo_worker_acotado` solo deja marcar `generado` desde `abierto` o `revisado`.
  * Generar fija `generado` PRIMERO, en la misma transacción en la que luego lee las filas (`leerFilasReemplazoVentas`).
  */

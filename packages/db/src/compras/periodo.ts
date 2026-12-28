@@ -1,4 +1,4 @@
-// Estado del periodo de compras (spec 014, D-9, DU-4): abierto, revisado o generado. La ausencia de fila equivale a `abierto`.
+// Estado del periodo de compras (spec 014, D-9, DU-4): abierto, revisado, generado o enviado (032, P-10). Sin fila equivale a `abierto`.
 // Orden de bloqueo: tras el advisory de la descarga, `compra_periodo` es lo primero que toman las acciones (`FOR SHARE`) y lo que
 // toma un cambio de estado (`FOR UPDATE`): una acción en curso retiene el cambio y un cambio en curso retiene a la acción.
 import { consultar, type TxConsulta } from "./errores";
@@ -22,6 +22,22 @@ const aEstado = (f: {
   marcadoPor: f.marcado_por,
   marcadoEn: f.marcado_en,
 });
+
+/** Un estado nuevo no compila hasta decidir aquí si cierra el periodo (H-059b-1). */
+const CERRADO: Readonly<Record<EstadoPeriodoCompras, boolean>> = {
+  abierto: false,
+  revisado: false,
+  generado: true,
+  enviado: true,
+};
+
+/**
+ * `true` si el periodo (de compras o de ventas) ya tiene su archivo: `generado` o `enviado` (032, P-10). Nadie agrega ni cambia filas hasta
+ * reabrirlo. `revisado` no lo cierra: ahí decide el permiso (DU-21, 012b P-9). Un valor desconocido cuenta como cerrado.
+ */
+export function periodoCerrado(estado: EstadoPeriodoCompras): boolean {
+  return CERRADO[estado] !== false;
+}
 
 const ABIERTO: EstadoPeriodo = {
   estado: "abierto",
@@ -53,7 +69,7 @@ export async function leerEstadoPeriodo(
 
 /**
  * Compare-and-set bajo `FOR UPDATE`: pasa de `desde` a `hacia` y marca quién y cuándo; devuelve `null` si el estado vigente no era
- * `desde` (otro lo cambió antes). Sin fila previa, el estado vigente es `abierto`. Un estado fuera de los tres valores lo rechaza
+ * `desde` (otro lo cambió antes). Sin fila previa, el estado vigente es `abierto`. Un estado fuera de los cuatro valores lo rechaza
  * el CHECK de la tabla (ComprasRepoError 23514). Lo usan el backend (revisar y reabrir) y 012b (marcar `generado`).
  *
  * [012b] Protocolo: fije `generado` PRIMERO, en la misma transacción que luego llama a `leerFilasReemplazo`. El `FOR UPDATE`

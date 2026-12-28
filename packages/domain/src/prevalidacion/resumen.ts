@@ -7,6 +7,7 @@ import { MontoFueraDeRangoError, Money, redondearSunat } from "../dinero/index";
 import { tcConTresDecimales } from "../formatos/valores";
 import { PARES_DESTINO } from "../reglas/entrada";
 import type { Entero } from "../texto/entero";
+import { COLUMNAS_VENTA } from "../ventas/columnas";
 import { tipoCambioDe } from "./aritmetica";
 import { compararTexto, invalida, leerCabecera, leerFilas, leerFilasVenta } from "./entrada";
 import type { FilaCopia, FilaVentaCopia, OrigenUsdCopia } from "./entrada";
@@ -197,8 +198,14 @@ function igvVentaEnPen(f: FilaVentaCopia): Money | null {
   }
 }
 
+/** 059b: lo único que se corrige de una venta son sus ocho montos. */
+function corregida(original: FilaVentaCopia, vigente: FilaVentaCopia): boolean {
+  if (original.moneda !== vigente.moneda) return true;
+  return COLUMNAS_VENTA.some((c) => !original.montos[c].igual(vigente.montos[c]));
+}
+
 /**
- * Resumen de ventas sobre copias ya leídas: no hay modificadas (ventas no se edita) y el impacto es
+ * Resumen de ventas sobre copias ya leídas: `modificadas` son las corregidas (059b) y el impacto es
  * solo el total: Σ IGV de las vigentes no excluidas − Σ IGV de las originales, en PEN. Una excluida
  * resta su IGV; la USD sin TC va a `filasSinConvertir` y no suma en ningún lado.
  */
@@ -207,6 +214,9 @@ export function resumirCopiasVentas(
   vigentes: readonly FilaVentaCopia[],
 ): ResumenCambiosVentas {
   const { excluidas, agregadas, suman } = emparejar(originales, vigentes);
+  let modificadas: Entero = 0;
+  for (const { vigente, original } of suman) if (original !== null && corregida(original, vigente)) modificadas++;
+
   const igv: Money[] = [];
   const sinConvertir = new Set<string>();
   const acumular = (f: FilaVentaCopia, resta: boolean): void => {
@@ -217,7 +227,7 @@ export function resumirCopiasVentas(
   for (const { vigente } of suman) acumular(vigente, false);
   for (const f of originales) acumular(f, true);
   return Object.freeze({
-    modificadas: 0,
+    modificadas,
     excluidas,
     agregadas,
     impactoIgv: Object.freeze({ total: sumaEnRango(igv) }),

@@ -34,7 +34,7 @@
 2. Backend y frontend juntos, porque el motivo pasa a ser obligatorio: una pestaña vieja que excluya sin motivo recibe 400 y se recarga (plan, «Exclusiones antiguas y despliegue»).
 
 ## Pendiente
-- 058b: verificada, con P-2, P-8, P-9 y P-11 aprobadas (2026-12-27). Ver «Cierre 058b»; quedan el PR y el CI.
+- 058b: verificada, con P-2, P-8, P-9 y P-11 aprobadas (2026-12-27). En `main` (PR #40). Ver «Cierre 058b».
 - Nota para la 058b, resuelta allí: `resumirCompras` suma una fila del SIRE sin TC original si su versión vigente convierte (`plan-058b.md`, «`packages/domain/src`»).
 - Capturas de la guía (`docs/guia/web/img/compras.png` y `compras-movil.png`): rehechas en la 058b.
 - Observaciones que no bloquean:
@@ -85,8 +85,8 @@
 5. Revisar el primer envío real con una compra corregida: no está comprobado que SUNAT lo acepte (P-2).
 
 ## Pendiente
-- PR y CI: los abre el orquestador. B13 queda `[ ]` hasta que el CI esté en verde.
-- Sin verificar: PostgreSQL 17 y el CI (con el PR); táctil y lector de pantalla reales; SUNAT real (P-2).
+- Ninguno de la entrega: PR #40 en `main` (725b4129), con el CI en verde (7 de 7, PostgreSQL 17).
+- Sin verificar: táctil y lector de pantalla reales; SUNAT real (P-2).
 - P-10, spec aparte tras la 058b: una compra en otra moneda, o en USD sin TC, hace fallar la descarga del SIRE. Mientras, el TC que falte se completa en SUNAT (Anexo 10).
 - Anteriores a la 058b, sin tocar (notas de `ESTADO.md`): `fechaCorta` escribe «5/1/2027» en el diálogo y el historial, y «05/01/2027» en el previo; el previo de un periodo futuro dice «Revisa los datos: la solicitud no es válida.», sin motivo.
 - Límite de la guía: volver al TC original devuelve los soles del SIRE, salvo que una edición, clasificación o sugerencia haya movido montos; ahí pueden diferir en céntimos. «Deshacer» devuelve lo exacto. Con un TC anterior menor de 1.000, los dólares pueden variar céntimos.

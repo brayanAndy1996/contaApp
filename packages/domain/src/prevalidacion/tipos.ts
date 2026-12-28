@@ -149,9 +149,9 @@ export interface ContextoPrevalidacionVentas {
   readonly registro?: RegistroFormatos;
 }
 
-/** Resumen de cambios de ventas: no hay modificadas; el impacto es solo el IGV total, en PEN. */
+/** Resumen de cambios de ventas. `modificadas`: las del SIRE no excluidas con algún monto corregido (059b). El impacto es solo el IGV total, en PEN. */
 export interface ResumenCambiosVentas {
-  readonly modificadas: 0;
+  readonly modificadas: Entero;
   readonly excluidas: Entero;
   readonly agregadas: Entero;
   readonly impactoIgv: { readonly total: Money };

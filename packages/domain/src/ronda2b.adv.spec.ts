@@ -137,6 +137,8 @@ describe("T13b · ronda adversarial 2b", () => {
       "notasDeVentas",
       // 058b (B1, plan «packages/domain»): compras/corregir es público; `convertirADolares` queda interno.
       "corregirCompra",
+      // 059b (C1, plan «Dominio»): corregir una venta en soles y la regla del IGV de ventas, exportadas.
+      "corregirVenta", "igvVentaCuadra",
     ].sort();
     expect(Object.keys(Publico).sort()).toEqual(esperados);
 

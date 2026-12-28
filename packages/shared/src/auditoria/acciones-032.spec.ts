@@ -37,8 +37,8 @@ describe("acciones de auditoría de 032", () => {
       ["plataforma.escritura_cambiada", "plataforma.plan_editado", "plataforma.suscripcion_asignada"].sort(),
     );
   });
-  it("el catálogo queda en 80, sin repetidos y todas con forma entidad.hecho", () => {
-    expect(ACCIONES_AUDITORIA).toHaveLength(80);
+  it("el catálogo queda en 81, sin repetidos y todas con forma entidad.hecho", () => {
+    expect(ACCIONES_AUDITORIA).toHaveLength(81); // 059b: + venta.corregida
     expect(new Set(ACCIONES_AUDITORIA).size).toBe(ACCIONES_AUDITORIA.length);
     for (const a of ACCIONES_AUDITORIA) expect(a).toMatch(/^[a-z]+\.[a-z_]+$/);
   });

@@ -3,12 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import type { VentaDto } from "@contapp/shared";
+import { MENSAJES_CORREGIR_VENTA as COR, type AccionMenuVenta } from "../../lib/corregir-venta";
 import { MENSAJES_DATOS_SUNAT as DS } from "../../lib/datos-sunat";
 import { MENSAJES_LUPA_VENTA as LUPA } from "../../lib/lupa-ventas";
 import { MENSAJES_VENTAS as M, NOMBRE_TIPO_COMPROBANTE } from "../../lib/ventas";
 import {
   Badge,
   Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Table,
   TableBody,
   TableCell,
@@ -50,6 +55,70 @@ const CELDA = "whitespace-nowrap px-2 py-0";
 const BOTON_FILA =
   "relative ml-2 h-7 px-2 text-xs max-lg:before:absolute max-lg:before:inset-x-0 max-lg:before:-inset-y-2 max-lg:before:min-h-11 max-lg:before:-translate-y-px max-lg:before:content-['']";
 
+/**
+ * Menú «Más» de la fila (spec 059b). El diálogo elegido se abre al cerrarse el menú, con el foco ya en «Más»: así queda
+ * dentro del diálogo y vuelve al botón al cerrarlo.
+ */
+function MenuVenta({
+  v,
+  excluida,
+  escribe,
+  bloqueo,
+  alAccion,
+}: {
+  v: VentaDto;
+  excluida: boolean;
+  /** `sire.clasificar` con el cliente activo: sin él solo se ofrece «Historial». */
+  escribe: boolean;
+  bloqueo: string | null;
+  alAccion: (accion: AccionMenuVenta, v: VentaDto) => void;
+}) {
+  const boton = useRef<HTMLButtonElement>(null);
+  const elegida = useRef<AccionMenuVenta | null>(null);
+  const item = (accion: AccionMenuVenta, texto: string) => (
+    <DropdownMenuItem
+      disabled={accion !== "historial" && bloqueo !== null}
+      onSelect={() => {
+        elegida.current = accion;
+      }}
+      className="max-lg:min-h-11"
+    >
+      {texto}
+    </DropdownMenuItem>
+  );
+  const conEscrituras = escribe && !excluida;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          ref={boton}
+          variant="secundario"
+          aria-label={COR.mas(`${v.serie}-${v.numero}`)}
+          className={`${BOTON_FILA} font-sans`}
+        >
+          {COR.masCorto}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        onCloseAutoFocus={(e) => {
+          const accion = elegida.current;
+          if (accion === null) return;
+          elegida.current = null;
+          e.preventDefault();
+          boton.current?.focus();
+          alAccion(accion, v);
+        }}
+      >
+        {conEscrituras && v.moneda === "PEN" && item("corregir", COR.corregir)}
+        {conEscrituras && item("cero", COR.cero)}
+        {conEscrituras && v.corregida && item("original", COR.volver)}
+        {item("historial", COR.historial)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function FilaVenta({
   v,
   alAbrirLupa,
@@ -57,10 +126,14 @@ function FilaVenta({
   alExcluir,
   alRestaurar,
   alEditarDatos,
+  alAccion,
+  escribe,
   bloqueo,
   resaltada,
 }: {
   v: VentaDto;
+  alAccion?: (accion: AccionMenuVenta, v: VentaDto) => void;
+  escribe: boolean;
   alAbrirLupa?: (v: VentaDto) => void;
   alQuitar?: (v: VentaDto) => void;
   alExcluir?: (v: VentaDto) => void;
@@ -105,6 +178,16 @@ function FilaVenta({
         {!v.cuadra && (
           <Badge tono="error" className="ml-2 h-5 px-2 font-sans">
             {M.noCuadra}
+          </Badge>
+        )}
+        {v.corregida && (
+          <Badge tono="info" className="ml-2 h-5 px-2 font-sans">
+            {COR.insigniaCorregida}
+          </Badge>
+        )}
+        {v.igvNoCuadra && (
+          <Badge tono="error" className="ml-2 h-5 px-2 font-sans">
+            {COR.insigniaIgv}
           </Badge>
         )}
         {exclusion && (
@@ -157,6 +240,9 @@ function FilaVenta({
             {exclusion ? M.restaurar : M.excluir}
           </Button>
         )}
+        {alAccion && (
+          <MenuVenta v={v} excluida={exclusion !== null} escribe={escribe} bloqueo={bloqueo} alAccion={alAccion} />
+        )}
       </TableCell>
       <TableCell className={CELDA}>{v.fechaEmision}</TableCell>
       <TableCell className={`${CELDA} font-mono`}>
@@ -184,6 +270,8 @@ export function GrillaVentas({
   alExcluir,
   alRestaurar,
   alEditarDatos,
+  alAccion,
+  escribe = false,
   puedeExcluir,
   bloqueo = null,
   resaltada = null,
@@ -199,6 +287,10 @@ export function GrillaVentas({
   alRestaurar?: (v: VentaDto) => void;
   /** «Datos SUNAT» (spec 043, T8b): abre «Editar datos para SUNAT» de la fila; sin esta función no hay botón. */
   alEditarDatos?: (v: VentaDto) => void;
+  /** Menú «Más» (059b): corregir, 0.00, volver al original e historial; sin esta función no hay menú. */
+  alAccion?: (accion: AccionMenuVenta, v: VentaDto) => void;
+  /** Con `sire.clasificar` y el cliente activo el menú ofrece las escrituras; si no, solo «Historial». */
+  escribe?: boolean;
   /** Qué ventas se pueden excluir (059a: toda venta del SIRE); la excluida muestra «Restaurar». */
   puedeExcluir?: (v: VentaDto) => boolean;
   /** Motivo del bloqueo de las escrituras por el estado del periodo: los botones quedan deshabilitados con este texto. */
@@ -282,6 +374,8 @@ export function GrillaVentas({
               alExcluir={alExcluir && (!puedeExcluir || puedeExcluir(v)) ? alExcluir : undefined}
               alRestaurar={alRestaurar}
               alEditarDatos={alEditarDatos}
+              alAccion={alAccion}
+              escribe={escribe}
               bloqueo={bloqueo}
               resaltada={v.id === resaltada}
             />

@@ -262,6 +262,67 @@ export const ventaExclusion = pgTable(
   ],
 );
 
+// Spec 059b (R-7 a R-12). Versiones de los montos de una venta: la 1 es la fila de `venta`, que no cambia; corregir, poner en 0.00 y volver
+// al original insertan la siguiente con los 8 montos. Vigente = la de mayor `n`. RLS, grants, triggers (venta del mismo cliente y periodo,
+// sin exclusión, `n` = última + 1, corregir solo en PEN, original idéntico a `venta`; nadie actualiza) y auditoría en 0115_venta_version.
+export const ventaVersion = pgTable(
+  "venta_version",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .default(tenantIdPorDefecto)
+      .references(() => tenant.id),
+    clienteId: uuid("cliente_id").notNull(),
+    periodo: char("periodo", { length: 6 }).notNull(),
+    ventaId: uuid("venta_id").notNull(),
+    n: integer("n").notNull(),
+    baseGravada: monto("base_gravada"),
+    igv: monto("igv"),
+    exonerada: monto("exonerada"),
+    inafecta: monto("inafecta"),
+    isc: monto("isc"),
+    icbper: monto("icbper"),
+    otros: monto("otros"),
+    total: monto("total"),
+    accion: text("accion").notNull(),
+    usuarioId: uuid("usuario_id").notNull(),
+    creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("venta_version_venta_n_unique").on(t.tenantId, t.ventaId, t.n),
+    foreignKey({
+      name: "venta_version_cliente_fk",
+      columns: [t.tenantId, t.clienteId],
+      foreignColumns: [cliente.tenantId, cliente.id],
+    }),
+    foreignKey({
+      name: "venta_version_venta_fk",
+      columns: [t.tenantId, t.ventaId],
+      foreignColumns: [venta.tenantId, venta.id],
+    }),
+    foreignKey({
+      name: "venta_version_usuario_fk",
+      columns: [t.tenantId, t.usuarioId],
+      foreignColumns: [membresia.tenantId, membresia.usuarioId],
+    }),
+    check("venta_version_periodo_formato", sql`${t.periodo} ~ '^[0-9]{4}(0[1-9]|1[0-2])$'`),
+    // La versión 1 es la fila de `venta`.
+    check("venta_version_n_desde_dos", sql`${t.n} >= 2`),
+    check("venta_version_accion_valida", sql`${t.accion} IN ('corregir', 'cero', 'original')`),
+    check(
+      "venta_version_cero_en_cero",
+      sql`${t.accion} <> 'cero' OR (${t.baseGravada} = 0 AND ${t.igv} = 0 AND ${t.exonerada} = 0 AND ${t.inafecta} = 0 AND ${t.isc} = 0 AND ${t.icbper} = 0 AND ${t.otros} = 0 AND ${t.total} = 0)`,
+    ),
+    // Volver al original admite un total que no cuadra: es el que dio el SIRE. NUMERIC admite NaN y NaN = NaN: con un componente así, el total
+    // también lo es (como en 0025).
+    check(
+      "venta_version_total_es_suma",
+      sql`${t.accion} = 'original' OR (${t.total} = ${t.baseGravada} + ${t.igv} + ${t.exonerada} + ${t.inafecta} + ${t.isc} + ${t.icbper} + ${t.otros} AND ${t.total} <> 'NaN')`,
+    ),
+  ],
+);
+
 // Spec 035 (D-3, D-4, D-9). Cruce de ventas con los comprobantes emitidos en SOL: un encabezado por ejecución del worker (repetir crea
 // otro; el último por `ejecutado_en` es el vigente) y una fila por emitido tal como lo dio SOL. Las dos son SOLO DE INSERCIÓN (trigger
 // BEFORE UPDATE OR DELETE: 42501 salvo superusuario) y nadie de la app escribe directo: escribe `venta_cruce_registrar` (0089). RLS

@@ -20,4 +20,5 @@ export type {
 export { PrevalidacionError, EntradaPrevalidacionInvalidaError } from "./errores";
 export { prevalidar } from "./prevalidar";
 export { resumirCambios } from "./resumen";
-export { erroresDeFilaVenta } from "./ventas";
+export { erroresDeFilaVenta, igvVentaCuadra } from "./ventas";
+export type { VentaConIgv } from "./ventas";

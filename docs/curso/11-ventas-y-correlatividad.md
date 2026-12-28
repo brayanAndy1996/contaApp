@@ -2,16 +2,17 @@
 
 > Módulo anterior: [10-prevalidacion-y-archivo-sire.md](10-prevalidacion-y-archivo-sire.md) · Siguiente: [12-compras.md](12-compras.md) · Índice: [00-indice.md](00-indice.md)
 >
-> Cubre la spec **013** (ventas RVIE: descarga, importación, grilla y correlatividad). Conviene haber leído [03](03-rls-y-withtenant.md), [05](05-bullmq-y-la-cola.md) y [08](08-dinero-y-dominio.md).
+> Cubre la spec **013** (ventas RVIE: descarga, importación, grilla y correlatividad) y lo que le agregó la **059** (excluir, exportar y corregir montos). Conviene haber leído [03](03-rls-y-withtenant.md), [05](05-bullmq-y-la-cola.md) y [08](08-dinero-y-dominio.md).
 
 ## Lo que aprenderás
 
 - Qué es el **modelo común de propuesta** (`propuesta`, `propuesta_diferencia`) y por qué un solo trabajo `sire.propuesta.descargar` sirve a ventas y a compras.
-- Por qué las ventas del SIRE son **inmutables** y cómo una nueva descarga **complementa** sin pisar lo trabajado.
+- Por qué la fila que trae el SIRE es **inmutable** y cómo una nueva descarga **complementa** sin pisar lo trabajado.
 - Cómo se importa la propuesta desde TXT o Excel en **dos fases**, y por qué el layout provisional **falla cerrado** fuera de desarrollo.
 - Cómo se arma la grilla, el **resumen en soles** y la marca «No cuadra».
 - Cómo se detectan los **saltos de numeración** (la boleta 291), cómo se justifican y cómo se agrega la venta faltante.
-- Cómo se excluye una venta del SIRE con motivo, por qué sigue contando en la numeración, cómo se avisa de una nota que la modifica y cómo sale el Excel del periodo (059a).
+- Cómo se excluye una venta del SIRE con motivo, por qué sigue contando en la numeración, cómo se avisa de una nota que la modifica y cómo sale el Excel del periodo (059).
+- Cómo se corrigen los montos **sin tocar la venta** (versiones), cómo se pone en 0.00 y cómo se vuelve al original (059).
 
 ---
 
@@ -157,7 +158,7 @@ export function claveNormalizada(tipo: string, serie: string, numero: string): s
 
 ### Inmutables por construcción (D4)
 
-Las ventas del SIRE no se editan: si una boleta está mal, se corrige en el sistema de facturación del cliente. La BD lo garantiza con un trigger.
+La fila `venta` no se edita nunca: es lo que llegó del SIRE. La BD lo garantiza con un trigger. Si un monto está mal, se corrige con una **versión** aparte, que no la toca (sección 9).
 
 `packages/db/migrations/0030_venta.sql:60-77` (fragmento):
 
@@ -243,7 +244,7 @@ Es el mismo método de 010 D7 que viste en el módulo 08: redondear cada columna
 
 ## 6. «No cuadra»
 
-Una venta del SIRE puede llegar con el total distinto de la suma de sus siete componentes. No se corrige (sería alterar lo que declaró el emisor), pero tampoco se esconde (D26). El cuadre se calcula **al leer**, sin columna en la tabla.
+Una venta del SIRE puede llegar con el total distinto de la suma de sus siete componentes. No se corrige sola (sería alterar lo que declaró el emisor), pero tampoco se esconde (D26). El contador puede arreglarla con una versión (sección 9); la fila `venta` queda igual. El cuadre se calcula **al leer**, sin columna en la tabla, con los montos vigentes.
 
 `packages/domain/src/ventas/layout.ts:125-134`:
 
@@ -260,7 +261,7 @@ export function cuadraVenta(montos: Readonly<Record<ColumnaVenta, string>>, mone
 }
 ```
 
-El backend lo pone en cada fila como `cuadra` (`apps/backend/src/modules/ventas/apoyo.ts:139`) y la grilla pinta la etiqueta roja (`apps/frontend/components/ventas/grilla-ventas.tsx:68-72`, con el texto «No cuadra» de `apps/frontend/lib/ventas.ts:146`). Una venta **agregada a mano** siempre cuadra: si no, el backend la rechaza con `400 venta_descuadrada` (D9).
+El backend lo pone en cada fila como `cuadra` (`apps/backend/src/modules/ventas/apoyo.ts:156`) y la grilla pinta la etiqueta roja (`apps/frontend/components/ventas/grilla-ventas.tsx:178-182`, con el texto «No cuadra» de `apps/frontend/lib/ventas.ts:158`). Una venta **agregada a mano** siempre cuadra: si no, el backend la rechaza con `400 venta_descuadrada` (D9).
 
 ## 7. Correlatividad: la boleta 291
 
@@ -329,7 +330,7 @@ Justificar es `POST …/ventas/saltos-justificados` con comentario de 1 a 500 ca
 
 ### Lo que agregó 012b después
 
-013 no permitía editar, excluir ni cerrar ventas. 012b añadió el **estado del periodo de ventas** (`venta_periodo`: abierto, revisado, generado) y la **exclusión con motivo** de ventas del SIRE con error (`venta_exclusion`; desde 059a, de cualquier venta del SIRE). Por eso `persistidorVentas.leerExistentes` ahora rechaza la descarga si el periodo está `generado`. Lo viste en el módulo 10, sección 6.
+013 no permitía editar, excluir ni cerrar ventas. 012b añadió el **estado del periodo de ventas** (`venta_periodo`: abierto, revisado, generado) y la **exclusión con motivo** de ventas del SIRE con error (`venta_exclusion`; desde 059a, de cualquier venta del SIRE). Por eso `persistidorVentas.leerExistentes` ahora rechaza la descarga si el periodo está `generado` o `enviado` a SUNAT. Lo viste en el módulo 10, sección 6.
 
 ### Lo que agregó 059a
 
@@ -340,7 +341,49 @@ La spec 059 (sin migración) cambió cuatro cosas de ventas:
 - **Excel del periodo** (R-6, R-12): `GET /api/clientes/:clienteId/periodos/:periodo/ventas/exportar.xlsx`, con permiso `clientes.ver` y alcance por cliente. Sirve también con el cliente archivado y en cualquier estado del periodo. Responde con `Cache-Control: no-store` y el nombre es `ventas-AAAAMM.xlsx`. Tiene dos hojas, «Ventas» y «Excluidas», que salen de una sola lectura (`leerFilasVentas`) con `generarLibro` de `compras/escritor-xlsx.ts`, que neutraliza los textos. Los montos pasan por `Money` como cadena. La ruta se registra en `ventas.module.ts` antes que `VentasController`, igual que la lupa y el cruce.
 - **Cruce con SOL** (R-4): una venta excluida que SOL lista como vigente no sale como faltante (módulo 24).
 
-Lo que no cambia: los montos de una venta del SIRE siguen sin editarse. La corrección de montos, con versiones, es la 059b (una migración), pendiente.
+La segunda parte de la 059 (una migración) añadió la corrección de montos con versiones (sección 9). La fila `venta` sigue sin modificarse.
+
+## 9. Corregir, poner en 0.00 y volver al original (059)
+
+`venta` no cambia: es la **versión 1**. Corregir, poner en 0.00 y volver al original **insertan** una fila en `venta_version` (migración 0115) con los 8 montos. La **vigente** es la de mayor `n`. Sin versiones, todo sale como antes, huella incluida. «Corregida» significa que algún monto vigente difiere del original, no que «tiene versiones»: una venta devuelta al original no está corregida.
+
+Piénsalo como un asiento de ajuste: el original no se borra, se anota encima lo que vale ahora.
+
+### En el dominio
+
+`corregirVenta(venta, montos)` (`packages/domain/src/ventas/corregir.ts`) recibe los **7 componentes**; el total es su suma. Rechaza dólares (`venta_en_dolares`), lo que no cabe en `NUMERIC(14,2)` (`fuera_de_rango`) y `sin_cambios`. Reenviar los mismos 7 cuando el total del SIRE no cuadraba **sí** es un cambio. Avisa sin bloquear: `nota_en_positivo` (una nota de crédito 07 u 87 con algún monto positivo) y `venta_en_negativo` (otro comprobante con algún monto negativo).
+
+### Las rutas
+
+| Ruta (`…/ventas/:ventaId`) | Qué hace | Permiso |
+|---|---|---|
+| `POST …/corregir/vista` | Antes → después, `bloqueos` y `avisos`. No escribe | `sire.clasificar` |
+| `POST …/corregir` | `{ versionBase, montos }`: inserta la versión | `sire.clasificar` |
+| `POST …/cero` y `…/original` | `{ versionBase }`: versión en 0.00 o con los montos de `venta` | `sire.clasificar` |
+| `GET …/versiones` | La 1 y las siguientes, con autor y hora | `clientes.ver` |
+
+Orden de los rechazos: cuerpo (400) → cliente (404, 409 archivado) → periodo (403 revisado, 409 generado) → venta (404) → 409 `venta_excluida`, `venta_en_dolares` (solo al corregir), `version_obsoleta` → 400 `sin_cambios`. La vista aplica los mismos, menos `version_obsoleta`. Los `bloqueos` salen de `erroresDeFilaVenta`, la misma función del previo: avisan de que no se podrá generar, pero no impiden guardar.
+
+### Bloqueo y concurrencia
+
+`exigirEscrituraVentas` (bloqueo advisory del libro y `venta_periodo FOR SHARE`) → releer la venta vigente → comparar `versionBase` → insertar. Nada leído antes del bloqueo decide. La última barrera es la única `(tenant_id, venta_id, n)`: su `23505` se responde como `409 version_obsoleta`. Así, de dos correcciones desde la misma versión, entra una (módulo 02).
+
+### Lo que impone la BD (0115)
+
+- `CHECK`: `n ≥ 2`; `cero` con todo en 0.00; total igual a la suma de los 7 (salvo `original`).
+- Trigger al insertar: venta del mismo cliente y periodo y sin exclusión vigente; `corregir`, solo en soles; `original`, con montos idénticos a `venta`; `n` es la última + 1.
+- Nadie hace `UPDATE` ni `TRUNCATE`. Solo se borran las versiones de una venta agregada a mano (al quitarla) y las de un cliente en eliminación (purga, módulo 26).
+- RLS forzada, y auditoría `venta.corregida` con `{ periodo, accion }`, sin montos.
+
+### Una sola lectura de la vigente
+
+`LATERAL_VERSION_VIGENTE` (`packages/db/src/ventas/lectura.ts`) es un `left join lateral` a la última versión, con `coalesce` por monto. Lo comparten la grilla, el filtro por monto, el resumen, el previo, el archivo, el Excel y la prorrata. Toda lectura que lo usa va dentro de `porIndice` (`packages/db/src/compras/por-indice.ts`), que apaga `enable_seqscan` mientras dura: con estadísticas viejas, PostgreSQL podría recorrer `venta_version` entera por cada venta.
+
+### Qué sigue usando el original
+
+`leerExistentes` (descargar e importar de nuevo) compara con los montos de `venta`: una descarga no ve tu corrección como diferencia ni la pisa (013 D16). La correlatividad, el cruce con SOL y las notas no usan montos, con una excepción: una nota con todos sus montos vigentes en 0.00 ya no avisa (`notasDeVentas`).
+
+**Ojo al desplegar:** volver a una versión anterior de la app solo es seguro si `venta_version` está vacía (cuéntala como superusuario: con RLS forzada, otro rol ve 0). Con correcciones, generaría con los montos originales sin avisar; y aunque todas hayan vuelto al original, la Auditoría y quitar ventas manuales fallarían.
 
 ## Práctica
 
@@ -414,6 +457,24 @@ SELECT tipo, serie, numero, origen, total
 FROM venta WHERE origen = 'manual' ORDER BY creada_en DESC LIMIT 5;
 ```
 
+**E. Corregir en el dominio** (desde la raíz, con los paquetes construidos como en A):
+
+```bash
+cd packages/domain && node -e '
+const d = require("./dist");
+const v = { tipo: "01", moneda: "PEN", baseGravada: "300.00", igv: "54.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", total: "354.00" };
+const siete = (o) => ({ baseGravada: "300.00", igv: "54.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", ...o });
+const r = d.corregirVenta(v, siete({ baseGravada: "320.00", igv: "57.60" }));
+console.log(r.ok, r.montos.total, JSON.stringify(r.avisos));
+console.log(d.igvVentaCuadra({ tipo: "01", fecha: "2026-10-05", baseGravada: "320.00", igv: "57.70" }));
+console.log(d.corregirVenta(v, siete()).rechazo, d.corregirVenta({ ...v, moneda: "USD" }, siete({ igv: "1.00" })).rechazo);
+console.log(JSON.stringify(d.corregirVenta(v, siete({ baseGravada: "-300.00", igv: "-54.00" })).avisos));'
+# true 377.60 []
+# false
+# sin_cambios venta_en_dolares
+# ["venta_en_negativo"]
+```
+
 ## Impacto en ContApp
 
 - La boleta 291 ya no pasa desapercibida: el contador ve el salto en cuanto abre el periodo y deja constancia de por qué falta, con su nombre y fecha.
@@ -425,8 +486,9 @@ FROM venta WHERE origen = 'manual' ORDER BY creada_en DESC LIMIT 5;
 ## Errores comunes
 
 - **«Importar me da 422 `layout_no_oficial` en el servidor de pruebas.»** El layout provisional solo se acepta con `NODE_ENV` exactamente `development` o `test`. `staging` o vacío fallan a propósito (D20).
-- **«Quiero corregir el total de una venta del SIRE.»** No se puede: el trigger `venta_inmutable` rechaza todo `UPDATE`. Se corrige en el sistema de facturación del cliente y se vuelve a descargar; mientras tanto, la grilla muestra «No cuadra» y 012b permite excluirla con motivo.
-- **«Descargué otra vez y el total de la 290 sigue igual.»** Es lo esperado: complementar no pisa lo existente. Mira las diferencias de esa propuesta (`GET …/propuestas/:propuestaId/diferencias`).
+- **«Quiero corregir el total de una venta del SIRE.»** El total no se escribe: se corrigen los siete componentes y el total es su suma («Corregir montos» en la pantalla, solo en soles). Un `UPDATE` sobre `venta` lo rechaza el trigger `venta_inmutable`.
+- **«Me sale 409 `version_obsoleta`.»** Alguien cambió la venta antes que tú. Relee `…/versiones` y repite sobre lo nuevo.
+- **«Descargué otra vez y el total de la 290 sigue igual.»** Es lo esperado: complementar no pisa lo existente. Mira las diferencias de esa propuesta (`GET …/propuestas/:propuestaId/diferencias`). Con una venta corregida, la comparación es con `venta`, no con la versión vigente.
 - **«Agregué la B001-291 y da 409 `duplicado`.»** Ya existe una fila con esa clave (quizás `b001` o `00291`). Revisa la grilla antes de agregar.
 - **«La serie empieza en la 10 y no me avisa de la 1 a la 9.»** Correcto: solo se revisa entre el menor y el mayor número del periodo (P-5).
 - **«Voy a sumar el resumen en el frontend.»** No: el frontend solo muestra cadenas del servidor y no suma (regla de `number`, módulo 08).
@@ -438,6 +500,8 @@ FROM venta WHERE origen = 'manual' ORDER BY creada_en DESC LIMIT 5;
 3. Las filas son B001-290, b001-291 y B001-0000000292. ¿Qué devuelve `analizarCorrelatividad` para esa serie?
 4. Una descarga trae 20.001 filas. ¿Qué se guarda?
 5. ¿Por qué `cuadra` se calcula al leer y no se guarda como columna en `venta`?
+6. Dos personas corrigen la misma venta a la vez, las dos desde la versión 1. ¿Qué pasa?
+7. Una venta corregida se descarga otra vez y el SIRE trae los mismos datos de antes. ¿Aparece en «difieren»?
 
 <details><summary>Soluciones</summary>
 
@@ -446,12 +510,15 @@ FROM venta WHERE origen = 'manual' ORDER BY creada_en DESC LIMIT 5;
 3. Una sola serie `B001`, `completa`, sin faltantes y con `noEvaluables: 0`: la serie se normaliza a mayúsculas y los ceros a la izquierda se ignoran (H-013-7, H-013-8).
 4. Nada: `propuesta_demasiado_grande` antes de abrir la transacción, sin encabezado ni filas (D19). El tope es de las filas recibidas, no del periodo.
 5. Porque `venta` es inmutable: no se podría actualizar la columna si cambiara la regla de cuadre, y el dominio ya tiene una sola verdad aritmética (`verificarCuadre`). Calcularlo al leer no requirió migración (D26).
+6. Una entra como versión 2 y la otra recibe `409 version_obsoleta`: el bloqueo advisory las pone en fila y, además, la única `(tenant_id, venta_id, n)` no admite dos versiones 2.
+7. No: la descarga compara con `venta`, el original (013 D16). La corrección sigue vigente.
 
 </details>
 
 ## Para profundizar
 
 - Spec del proyecto: [013 spec](../specs/013-ventas/spec.md), con su [plan](../specs/013-ventas/plan.md) y `tasks.md`; hallazgos H-013-1 a H-013-8 en [ESTADO](../specs/ESTADO.md).
+- Excluir, exportar y corregir: [059 spec](../specs/059-ventas-corregir-excluir-exportar/spec.md) y la migración `packages/db/migrations/0115_venta_version.sql`.
 - El caso real en pruebas: `packages/domain/src/correlatividad/boleta-291.spec.ts`.
 - Bloqueos advisory de PostgreSQL: <https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS>
 - Triggers en PL/pgSQL: <https://www.postgresql.org/docs/current/plpgsql-trigger.html>

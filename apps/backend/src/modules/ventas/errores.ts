@@ -20,7 +20,11 @@ export type CodigoVentas =
   | "estado_invalido"
   | "no_excluible"
   | "ya_excluida"
-  | "no_excluida";
+  | "no_excluida"
+  | "venta_excluida"
+  | "venta_en_dolares"
+  | "version_obsoleta"
+  | "sin_cambios";
 
 const ESTADO: Record<CodigoVentas, number> = {
   // D9: la clave (tipo, serie, número) ya está en el periodo, también contra una fila del SIRE.
@@ -57,6 +61,12 @@ const ESTADO: Record<CodigoVentas, number> = {
   no_excluible: HttpStatus.CONFLICT,
   ya_excluida: HttpStatus.CONFLICT,
   no_excluida: HttpStatus.CONFLICT,
+  // 059b R-12: primero se restaura; en dólares todavía no se corrige (R-11); alguien cambió la venta antes.
+  venta_excluida: HttpStatus.CONFLICT,
+  venta_en_dolares: HttpStatus.CONFLICT,
+  version_obsoleta: HttpStatus.CONFLICT,
+  // 059b: los mismos montos, 0.00 sobre 0.00 o volver al original sin estar corregida.
+  sin_cambios: HttpStatus.BAD_REQUEST,
 };
 
 /**

@@ -123,6 +123,8 @@ export const CLASIFICACION: Record<string, Clasificada> = {
   venta_exclusion: { destino: "purga", filtro: DEL_CLIENTE },
   venta_periodo: { destino: "purga", filtro: DEL_CLIENTE },
   venta_salto_justificado: { destino: "purga", filtro: DEL_CLIENTE },
+  // Spec 059b (0115): las versiones de una venta corregida (con cliente_id y FK a venta).
+  venta_version: { destino: "purga", filtro: DEL_CLIENTE },
   // Spec 032 (T8, 0106, plan D-5): el envio a SUNAT y su confirmacion (con cliente_id y FK a cliente).
   envio_sire: { destino: "purga", filtro: DEL_CLIENTE },
   envio_confirmacion: { destino: "purga", filtro: DEL_CLIENTE },
@@ -184,6 +186,8 @@ export const SOLO_INSERCION: { tabla: string; update: boolean }[] = [
   { tabla: "venta_cruce_emitido", update: true },
   { tabla: "venta_cruce", update: true },
   { tabla: "venta_exclusion", update: true },
+  // Spec 059b (0115): antes que `venta` (quince desde 059b).
+  { tabla: "venta_version", update: true },
   { tabla: "venta", update: true },
   { tabla: "buzon_atencion", update: true },
   { tabla: "archivo_generado", update: true },
@@ -211,6 +215,7 @@ export const ORDEN_PURGA = [
   "documento_xml_obtencion",
   "regla_aprendida",
   "venta_exclusion",
+  "venta_version",
   "venta",
   "propuesta_diferencia",
   "propuesta",
@@ -564,6 +569,7 @@ export class EscenarioPurga extends EscenarioCatalogo {
 
     // Ventas: sire (con propuesta), exclusion, salto, periodo generado, archivo.
     const v = await this.venta(tenantId, c, { numero: String(100 + Math.floor(Math.random() * 1000)) });
+    await this.versionVenta(tenantId, id, v, { accion: "cero", usuarioId: u }); // antes de excluir: una excluida no se corrige
     await this.exclusion(tenantId, id, v, { por: u });
     await this.salto(tenantId, id, {});
     await this.periodoDe("ventas", tenantId, c, PERIODO, "generado", u);

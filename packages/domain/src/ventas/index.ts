@@ -4,3 +4,11 @@ export type { FilaResumenVenta, ResumenVentas, TotalesPorTipo, TotalesVenta, Ven
 export { LAYOUT_VENTAS_PROVISIONAL, cuadraVenta, validarFilaVenta } from "./layout";
 export type { ColumnaLayout, ErrorFilaVenta, FilaVentaValida, LayoutVentas, ResultadoFilaVenta } from "./layout";
 export type { ColumnaVenta, MontosVenta } from "./columnas";
+export { corregirVenta } from "./corregir";
+export type {
+  AvisoCorreccionVenta,
+  MontosCorregirVenta,
+  RechazoCorreccionVenta,
+  ResultadoCorreccionVenta,
+  VentaCorregible,
+} from "./corregir";

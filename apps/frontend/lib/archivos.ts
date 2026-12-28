@@ -37,6 +37,8 @@ export const MENSAJES_ARCHIVO = {
     "El formato del archivo aún no es el oficial de SUNAT. Sirve para revisar, no para presentar.",
   generable: "El archivo está listo para generarse.",
   noGenerable: "El archivo no se puede generar todavía.",
+  /** Spec 059 (C13, R-4): con el periodo `enviado` no hay nada pendiente; reemplaza a `noGenerable` y su motivo. */
+  periodoEnviado: "El periodo ya se envió a SUNAT. Reábrelo solo si necesitas generar otra versión.",
   motivos: {
     prevalidacion_fallida: "Hay errores por corregir antes de generar.",
     formato_no_oficial: "El formato del archivo aún no es el oficial de SUNAT.",
@@ -51,7 +53,7 @@ export const MENSAJES_ARCHIVO = {
   erroresOmitidos: (n: number) =>
     n === 1 ? "Y 1 error más que no se muestra." : `Y ${n} errores más que no se muestran.`,
   erroresVentasAyuda:
-    "Las ventas llegaron así del SIRE: el error se corrige en el sistema de facturación. Para generar este periodo, puedes excluir la venta con un motivo; no irá en el archivo.",
+    "Corrige los montos en la grilla (menú «Más»; solo ventas en soles) o excluye la venta con un motivo.",
   excluir: "Excluir",
   excluirComprobante: (comprobante: string) => `Excluir la venta ${comprobante}`,
   excluirVenta: (comprobante: string) => `Excluir la venta ${comprobante}`,

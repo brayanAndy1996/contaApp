@@ -32,6 +32,9 @@ const SQL_CREAR_MANUAL = `insert into venta (cliente_id, periodo, propuesta_id, 
   returning ${COLUMNAS_VENTA}`;
 
 // Solo borra una fila `manual`: la del SIRE no entra al DELETE (el trigger la rechazaría con error).
+// Antes se van sus versiones (059b), con la misma condición: las de una venta del SIRE quedan.
+const SQL_QUITAR_VERSIONES = `delete from venta_version
+  where venta_id = $1 and exists (select 1 from venta v where v.id = $1 and v.origen = 'manual')`;
 const SQL_QUITAR_MANUAL = `delete from venta where id = $1 and origen = 'manual'`;
 
 /** Filas por sentencia: acota el tamaño del parámetro jsonb (el tope de una propuesta es 20.000 filas). */
@@ -105,8 +108,12 @@ export async function crearVentaManual(
   return aVenta(r.rows[0]!);
 }
 
-/** `true` solo si borró una fila `manual` del estudio; una del SIRE, inexistente o de otro estudio da `false`. */
+/**
+ * `true` solo si borró una fila `manual` del estudio, con las versiones de sus montos; una del SIRE, inexistente o de otro estudio da
+ * `false` y no pierde nada.
+ */
 export async function quitarVentaManual(tx: TxConsulta, ventaId: string): Promise<boolean> {
+  await consultar(tx, SQL_QUITAR_VERSIONES, [ventaId]);
   const r = await consultar(tx, SQL_QUITAR_MANUAL, [ventaId]);
   return r.rowCount > 0;
 }

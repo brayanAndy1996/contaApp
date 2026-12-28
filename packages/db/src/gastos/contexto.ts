@@ -69,9 +69,9 @@ const SQL_ESTUDIO = `select
              '{}'::jsonb) as ciiu_proveedores`;
 
 // (2) Historial (U-8) por proveedor: compras vivas del cliente con su versión VIGENTE (puntero), de M-12..M-1. Aceptadas: no excluida,
-// de M-6..M-1, en un periodo `revisado` o `generado`; excluidas: vigente excluida (cualquier estado del periodo).
+// de M-6..M-1, en un periodo `revisado`, `generado` o `enviado` (032: viene de `generado`); excluidas: vigente excluida (cualquier estado del periodo).
 const SQL_HISTORIAL = `select c.doc_tipo, c.doc_numero,
-    count(*) filter (where not v.excluida and c.periodo >= $5::bpchar and cp.estado in ('revisado', 'generado'))::int as aceptadas6,
+    count(*) filter (where not v.excluida and c.periodo >= $5::bpchar and cp.estado in ('revisado', 'generado', 'enviado'))::int as aceptadas6,
     count(*) filter (where v.excluida and c.periodo >= $5::bpchar)::int as excluidas6,
     count(*) filter (where v.excluida)::int as excluidas12
   from compra c

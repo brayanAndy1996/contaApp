@@ -77,6 +77,7 @@ const falta = async (clienteId: string) => {
 };
 const COLUMNAS_DTO = [
   "baseGravada",
+  "corregida", // 059b
   "cuadra",
   "docContraparte",
   "exclusion", // 012b: la exclusión vigente (D12) o null
@@ -96,6 +97,7 @@ const COLUMNAS_DTO = [
   "tipoCambio",
   "tipoDocContraparte",
   "total",
+  "version", // 059b
 ];
 
 describe("CA-8 · agregar la 291", () => {

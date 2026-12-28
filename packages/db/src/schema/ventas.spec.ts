@@ -1,6 +1,7 @@
 import { getTableName } from "drizzle-orm";
 import { getTableConfig, PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
+import * as ventas from "./ventas";
 import { venta, ventaSaltoJustificado } from "./ventas";
 
 // Spec 013 (T2, rojo): declaración Drizzle de `venta` (0030) y `venta_salto_justificado` (0031), sin BD. Las restricciones
@@ -143,5 +144,31 @@ describe("esquema 013: venta_salto_justificado", () => {
     expect(todos).toContain("hasta");
     expect(todos).toContain("99999999");
     expect(todos).toContain("500");
+  });
+});
+
+// Spec 059b (C3, rojo): declaración Drizzle de `venta_version` (0115). Se lee por nombre para que el typecheck no dependa de ella.
+describe("esquema 059b: venta_version", () => {
+  const tabla = () => {
+    const t = (ventas as Record<string, unknown>).ventaVersion;
+    if (t === undefined) throw new Error("./ventas aún no exporta ventaVersion (C4)");
+    return getTableConfig(t as never);
+  };
+
+  it("tiene las columnas del plan (más, a lo sumo, id), todas NOT NULL y los montos en NUMERIC(14,2)", () => {
+    const c = tabla();
+    expect(c.name).toBe("venta_version");
+    expect(c.columns.map((x) => x.name).filter((x) => x !== "id").sort()).toEqual(
+      ["tenant_id", "cliente_id", "periodo", "venta_id", "n", ...MONTOS, "accion", "usuario_id", "creada_en"].sort(),
+    );
+    expect(c.columns.filter((x) => !x.notNull).map((x) => x.name)).toEqual([]);
+    for (const m of MONTOS) expect(c.columns.find((x) => x.name === m)!.getSQLType(), m).toBe("numeric(14, 2)");
+  });
+
+  it("única (tenant_id, venta_id, n) y FK a la venta, sin cascada", () => {
+    const c = tabla();
+    expect(unicas(c)).toContainEqual(["tenant_id", "venta_id", "n"]);
+    expect(fks(c)).toContainEqual({ desde: ["tenant_id", "venta_id"], hacia: "venta", destino: ["tenant_id", "id"] });
+    for (const f of c.foreignKeys) expect(f.onDelete ?? "no action").toBe("no action");
   });
 });

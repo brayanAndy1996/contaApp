@@ -1,5 +1,6 @@
 // Tipos de los repositorios de ventas (spec 013). Los montos y el tipo de cambio son CADENAS decimales ("118.00", "3.456"),
 // nunca `number` (CLAUDE.md: Money/decimal.js y NUMERIC(14,2)); la fecha, "AAAA-MM-DD"; las marcas de tiempo, Date.
+import type { EstadoPeriodoCompras } from "../compras/tipos";
 import type { DatosOficialesDb } from "../datos-oficiales";
 
 export type MonedaVenta = "PEN" | "USD";
@@ -43,7 +44,38 @@ export type VentaFila = VentaNueva & {
   creadaEn: Date;
   /** Spec 012b (D12): la exclusión vigente de la venta; `null` si nunca se excluyó o se restauró. */
   exclusion: ExclusionLeida | null;
+  /** Spec 059b: la versión de los montos de esta fila: la mayor `n` de `venta_version`, o 1 (los de `venta`) si no tiene ninguna. */
+  version: number;
+  /** Spec 059b (R-10): algún monto vigente difiere del original. No es «tiene versiones»: al volver al original es `false`. */
+  corregida: boolean;
 };
+
+/** Los 8 montos de una venta, como cadenas. */
+export type MontosVentaDb = Pick<
+  VentaNueva,
+  "baseGravada" | "igv" | "exonerada" | "inafecta" | "isc" | "icbper" | "otros" | "total"
+>;
+
+// Spec 059b (R-7 a R-9): versiones de los montos. La 1 es la fila de `venta`.
+export type AccionVersionVenta = "corregir" | "cero" | "original";
+
+export interface DatosVersionVenta {
+  clienteId: string;
+  periodo: string;
+  ventaId: string;
+  /** La versión que vio quien corrige: se inserta la siguiente y, si ya no es la vigente, se rechaza (23505). */
+  versionBase: number;
+  usuarioId: string;
+}
+
+export interface VersionVenta {
+  n: number;
+  accion: AccionVersionVenta;
+  montos: MontosVentaDb;
+  /** En la 1, quien agregó la venta a mano; `null` si bajó del SIRE. */
+  usuarioId: string | null;
+  creadaEn: Date;
+}
 
 /** La exclusión vigente de una venta, como la lleva `VentaFila` (sin el motivo en logs ni errores). */
 export interface ExclusionLeida {
@@ -113,8 +145,9 @@ export interface Justificado {
   revertidoEn: Date | null;
 }
 
-// Spec 012b (P-1, P-9): estado del periodo de ventas, igual al de compras (014). Sin fila equivale a `abierto`.
-export type EstadoPeriodoVentas = "abierto" | "revisado" | "generado";
+// Spec 012b (P-1, P-9; 032, P-10): estado del periodo de ventas, con los mismos valores que el de compras (014) y también `enviado`. Es un
+// alias para que las dos listas no se separen (H-059b-1). Sin fila equivale a `abierto`.
+export type EstadoPeriodoVentas = EstadoPeriodoCompras;
 
 export interface EstadoPeriodoVenta {
   estado: EstadoPeriodoVentas;

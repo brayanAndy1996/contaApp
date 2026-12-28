@@ -15,6 +15,7 @@ import {
   leerProveedoresConocidos,
   leerReglasMotor,
   listarPorObtener,
+  periodoCerrado,
   reevaluarSiCambia,
   reglasHistorialVigentes,
   tipoCambioConEscala,
@@ -91,11 +92,11 @@ export const persistidorCompras: PersistidorLibro<CompraNueva> = {
 
   async leerExistentes(tx: TxPersistidor, ctx: ContextoPersistidor) {
     // `FOR SHARE` sobre el estado del periodo (y lo crea `abierto` si falta): una marca de `generado` concurrente espera a esta
-    // transacción. `generado` rechaza la descarga antes de crear la propuesta; `revisado` se acepta (DU-21).
+    // transacción. `generado` y `enviado` (H-059b-1) rechazan la descarga antes de crear la propuesta; `revisado` se acepta (DU-21).
     const estado = await leerEstadoPeriodo(tx, ctx.clienteId, ctx.periodo, {
       compartido: true,
     });
-    if (estado.estado === "generado") throw new ErrorDatos();
+    if (periodoCerrado(estado.estado)) throw new ErrorDatos();
     return leerExistentesCompras(tx, ctx.clienteId, ctx.periodo);
   },
 

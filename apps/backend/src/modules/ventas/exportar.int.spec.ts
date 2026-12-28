@@ -2,7 +2,7 @@
 // Contrato (plan 059a, «Backend» y «Excel»):
 //  - 200 `.xlsx` (`clientes.ver` y alcance por cliente; también cliente archivado y periodo en cualquier estado), `no-store`,
 //    `attachment; filename="ventas-AAAAMM.xlsx"`.
-//  - El periodo ENTERO, sin filtros, en las hojas «Ventas» y «Excluidas», con las mismas 20 columnas.
+//  - El periodo ENTERO, sin filtros, en las hojas «Ventas» y «Excluidas», con las mismas 21 columnas (059b añade «Versión»).
 //  - Montos como celdas numéricas con lo guardado (sin convertir); textos neutralizados. Consumidor final (`-`, tipo `0`): documento vacío.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -39,6 +39,7 @@ const COLUMNAS = [
   "Total",
   "Moneda de los montos",
   "Origen",
+  "Versión", // 059b (plan, «Worker y Excel»)
   "Motivo de exclusión",
 ];
 
@@ -93,7 +94,7 @@ const valor = (celda: CeldaXlsx | null | undefined): Valor => {
   if (celda.tipo === "numero") return { c: centimosDeCelda(celda.valor) };
   return celda.tipo === "texto" ? celda.valor : `NO ES TEXTO NI NÚMERO (${celda.tipo}): ${celda.valor}`;
 };
-/** Las filas de datos de una hoja, cada una con sus 20 columnas. */
+/** Las filas de datos de una hoja, cada una con sus 21 columnas. */
 const datos = (h: HojaXlsx): Valor[][] => h.filas.slice(1).map((f) => COLUMNAS.map((_, i) => valor(f[i])));
 /** La fila de un comprobante, como objeto por título de columna. */
 function filaDe(h: HojaXlsx, serie: string, numero: string): Record<string, Valor> {
@@ -116,7 +117,7 @@ describe("059 R-6 · el archivo: cabeceras, hojas y columnas", () => {
     expect(r.bytes.subarray(0, 2).toString("latin1")).toBe("PK");
   });
 
-  it("dos hojas, «Ventas» y «Excluidas», con las 20 columnas; un periodo vacío solo trae la cabecera", async () => {
+  it("dos hojas, «Ventas» y «Excluidas», con las 21 columnas; un periodo vacío solo trae la cabecera", async () => {
     const hojas = await libro(await nuevoCliente());
     expect(hojas.map((h) => h.nombre)).toEqual(["Ventas", "Excluidas"]);
     for (const h of hojas) {
@@ -163,6 +164,7 @@ describe("059 R-6 · el archivo: cabeceras, hojas y columnas", () => {
       Total: c(119150n),
       "Moneda de los montos": "Soles",
       Origen: "SIRE",
+      "Versión": c(100n), // entero 1, sin correcciones
       "Motivo de exclusión": null,
     });
   });

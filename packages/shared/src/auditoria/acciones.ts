@@ -105,6 +105,8 @@ export const ACCIONES_AUDITORIA = [
   "envio.propuesta_aceptada",
   "envio.preliminar_registrado",
   "plataforma.escritura_cambiada",
+  // Spec 059b: corregir una venta, ponerla en 0.00 o volver al original (`datos = {periodo, accion}`, sin montos).
+  "venta.corregida",
 ] as const;
 
 export type AccionAuditoria = (typeof ACCIONES_AUDITORIA)[number];

@@ -111,6 +111,9 @@ export const ACCIONES_AUDITORIA_BD = [
   "envio.propuesta_aceptada",
   "envio.preliminar_registrado",
   "plataforma.escritura_cambiada",
+  // Spec 059b (0115): corregir los montos de una venta, ponerla en 0.00 o volver al original, por trigger sobre `venta_version` (actor
+  // usuario; entidad venta; datos = {periodo, accion}, sin montos).
+  "venta.corregida",
 ] as const;
 
 const lista = (valores: readonly string[]) => sql.raw(valores.map((v) => `'${v}'`).join(", "));
@@ -148,6 +151,7 @@ export const auditoria = pgTable(
       "auditoria_actor_coherente",
       sql`(${t.actorTipo} = 'usuario' AND ${t.usuarioId} IS NOT NULL AND ${t.trabajoId} IS NULL) OR (${t.actorTipo} = 'trabajo' AND ${t.trabajoId} IS NOT NULL) OR (${t.actorTipo} = 'sistema' AND ${t.usuarioId} IS NULL AND ${t.trabajoId} IS NULL)`,
     ),
+    // En la BD es NOT VALID desde 0115: solo se añaden acciones, así que las filas anteriores ya la cumplen y no se recorren.
     check("auditoria_accion_valida", sql`${t.accion} IN (${lista(ACCIONES_AUDITORIA_BD)})`),
     check("auditoria_entidad_formato", sql`${t.entidad} ~ '^[a-z][a-z_]{0,62}$'`),
     check("auditoria_ocurrida_en_ms", sql`${t.ocurridaEn} = date_trunc('milliseconds', ${t.ocurridaEn})`),

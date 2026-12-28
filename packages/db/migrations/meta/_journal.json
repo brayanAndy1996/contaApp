@@ -806,6 +806,13 @@
       "when": 1798374996745,
       "tag": "0114_compra_correccion",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1798396620769,
+      "tag": "0115_venta_version",
+      "breakpoints": true
     }
   ]
 }

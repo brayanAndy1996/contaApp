@@ -2,8 +2,8 @@
 // única verdad de «esta venta tiene error»: la usa `prevalidar` por dentro y el servidor, con
 // `erroresDeFilaVenta`, para decidir si una venta del SIRE es excluible. Sin las reglas de 011: el IGV se
 // mira sobre `baseGravada` (tasas vigentes, igvAceptable como en compras; 053) y el cuadre es exacto (cuadraVenta).
-import { TOLERANCIA_IGV } from "../dinero/index";
-import type { Cuadrable, Money } from "../dinero/index";
+import { Money, TOLERANCIA_IGV, tasasIgvDe } from "../dinero/index";
+import type { Cuadrable, VigenciaTasa } from "../dinero/index";
 import { igvAceptable } from "../dinero/tasas-igv";
 import { seleccionarFormato } from "../formatos/registro";
 import type { RegistroFormatos } from "../formatos/registro";
@@ -24,10 +24,29 @@ function cuadrable(f: FilaVentaCopia): Cuadrable {
 }
 
 /** IGV sobre la base gravada: 0.00, o del mismo signo que la base y a una tasa vigente en su fecha (±0.01). */
+const igvCuadraConBase = (baseGravada: Money, igv: Money, tasas: readonly VigenciaTasa[]): boolean =>
+  igvAceptable(baseGravada, igv, tasas, TOLERANCIA_IGV);
+
+/** Lo que hace falta de una venta leída para mirar su IGV. */
+export interface VentaConIgv {
+  readonly tipo: string;
+  /** Emisión AAAA-MM-DD. */
+  readonly fecha: string;
+  readonly baseGravada: string;
+  readonly igv: string;
+  readonly datosOficiales?: { readonly modificado?: { readonly fecha?: string } };
+}
+
+/** 059b (R-8): la misma decisión que el error `IGV` de `prevalidar`, sobre una venta leída. No depende de la moneda. */
+export function igvVentaCuadra(v: VentaConIgv): boolean {
+  const tasas = tasasIgvDe({ tipo: v.tipo, emision: v.fecha, modificado: v.datosOficiales?.modificado?.fecha });
+  return igvCuadraConBase(Money.desde(v.baseGravada, "PEN"), Money.desde(v.igv, "PEN"), tasas);
+}
+
 function igvVenta(f: FilaVentaCopia): ErrorPrevalidacion[] {
   const { baseGravada, igv } = f.montos;
   const tasas = tasasDeFila(f);
-  if (igvAceptable(baseGravada, igv, tasas, TOLERANCIA_IGV)) return [];
+  if (igvCuadraConBase(baseGravada, igv, tasas)) return [];
   return [
     crearError({ filaId: f.id, codigo: "IGV", campo: "igv", explicacion: igvNoCuadra(igv, baseGravada, tasas) }),
   ];

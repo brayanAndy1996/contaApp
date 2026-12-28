@@ -58,7 +58,9 @@ export function PrevioArchivo({
         >
           {previo.generable
             ? M.generable
-            : `${M.noGenerable}${previo.motivo ? ` ${M.motivos[previo.motivo]}` : ""}`}
+            : previo.motivo === "periodo_generado" && previo.estado.estado === "enviado"
+              ? M.periodoEnviado
+              : `${M.noGenerable}${previo.motivo ? ` ${M.motivos[previo.motivo]}` : ""}`}
         </p>
       </div>
 

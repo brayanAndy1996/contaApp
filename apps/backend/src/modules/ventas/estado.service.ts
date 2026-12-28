@@ -4,7 +4,6 @@ import {
   fijarEstadoPeriodoVentas,
   type Alcance,
   type ContappDb,
-  type EstadoPeriodoCompras,
   type EstadoPeriodoVenta,
   type EstadoPeriodoVentas,
   type Tx,
@@ -67,7 +66,7 @@ export class EstadoVentasService {
     alcance: Alcance,
     clienteId: string,
     periodoCrudo: string,
-    desde: readonly EstadoPeriodoCompras[],
+    desde: readonly EstadoPeriodoVentas[],
     hacia: EstadoPeriodoVentas,
     /** Quien reabre confirmó el aviso de «SUNAT ya tiene esa versión» (U-3). */
     confirmadoEnviado = false,
@@ -83,8 +82,7 @@ export class EstadoVentasService {
           if (desde.includes("enviado") && !confirmadoEnviado) throw new EnviosError("requiere_confirmacion_enviado");
         }
         for (const origen of desde) {
-          // `venta_periodo` ya admite `enviado` (0106); el tipo de `packages/db` para ventas aún no lo lista.
-          const nuevo = await fijarEstadoPeriodoVentas(tx, clienteId, periodo, origen as EstadoPeriodoVentas, hacia, ctx.userId);
+          const nuevo = await fijarEstadoPeriodoVentas(tx, clienteId, periodo, origen, hacia, ctx.userId);
           if (nuevo !== null) return await aRespuestaEstado(tx, nuevo);
         }
         throw new VentasError("estado_invalido");

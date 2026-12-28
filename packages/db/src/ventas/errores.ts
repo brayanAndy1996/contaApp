@@ -1,6 +1,7 @@
 // Error de los repositorios de ventas (spec 013). Mismo patrón que TrabajosRepoError y CredencialRepoError: del
 // error de `pg` solo se conserva el SQLSTATE; nunca el mensaje original, detail, where, constraint, table, column ni
 // cause (pueden traer la fila fallida). El mensaje es fijo.
+import { porIndice } from "../compras/por-indice";
 import type { Tx } from "../with-tenant";
 
 const SQLSTATE = /^[0-9A-Z]{5}$/;
@@ -45,3 +46,7 @@ export async function consultar(
     throw VentasRepoError.desde(e);
   }
 }
+
+/** `porIndice` con los errores de este repositorio: toda lectura con la versión vigente o la exclusión de cada venta va aquí dentro. */
+export const leerPorIndice = <T>(tx: TxConsulta, fn: () => Promise<T>): Promise<T> =>
+  porIndice(tx, fn, (e) => VentasRepoError.desde(e));
