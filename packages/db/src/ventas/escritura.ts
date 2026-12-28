@@ -6,9 +6,10 @@ import { aVenta, COLUMNAS_VENTA } from "./lectura";
 import { columnasDeMontos, MONTOS_VENTA, valoresDeMontos } from "./montos";
 import type { ContextoInsercionVentas, VentaFila, VentaNueva } from "./tipos";
 
-// El lote viaja como un solo jsonb de cadenas: el texto SQL no depende de la cantidad de filas ni de los datos, y el
+// El lote viaja como un solo json de cadenas: el texto SQL no depende de la cantidad de filas ni de los datos, y el
 // destino aplica las conversiones y los límites de columna (serie varchar(4), NUMERIC(14,2), fecha) con error, no con
-// truncamiento. 20.000 filas no caben en un solo INSERT parametrizado (65.535 parámetros): se parte en lotes.
+// truncamiento. json y no jsonb: se recorre una sola vez y armar el binario costaba un 10 % de la inserción (060a).
+// 20.000 filas no caben en un solo INSERT parametrizado (65.535 parámetros): se parte en lotes.
 const SQL_INSERTAR = `insert into venta (cliente_id, periodo, propuesta_id, origen, clave, tipo, serie, numero, numero_n,
     fecha, tipo_doc_contraparte, doc_contraparte, moneda, tipo_cambio, ${MONTOS_VENTA.join(", ")}, valor_fob, op_gratuitas,
     fecha_vencimiento, mod_fecha, mod_tipo, mod_serie, mod_numero, nombre_contraparte)
@@ -17,7 +18,7 @@ const SQL_INSERTAR = `insert into venta (cliente_id, periodo, propuesta_id, orig
          x.fecha::date, x.tipo_doc_contraparte, x.doc_contraparte, x.moneda, x.tipo_cambio::numeric,
          ${MONTOS_VENTA.map((m) => `x.${m}::numeric`).join(", ")}, x.valor_fob::numeric, x.op_gratuitas::numeric,
          x.fecha_vencimiento::date, x.mod_fecha::date, x.mod_tipo, x.mod_serie, x.mod_numero, x.nombre_contraparte
-    from jsonb_to_recordset($4::jsonb) as x(clave text, tipo text, serie text, numero text, fecha text,
+    from json_to_recordset($4::json) as x(clave text, tipo text, serie text, numero text, fecha text,
       tipo_doc_contraparte text, doc_contraparte text, moneda text, tipo_cambio text,
       ${MONTOS_VENTA.map((m) => `${m} text`).join(", ")}, valor_fob text, op_gratuitas text, fecha_vencimiento text, mod_fecha text,
       mod_tipo text, mod_serie text, mod_numero text, nombre_contraparte text)`;
@@ -38,7 +39,7 @@ const SQL_QUITAR_VERSIONES = `delete from venta_version
   where venta_id = $1 and exists (select 1 from venta v where v.id = $1 and v.origen = 'manual')`;
 const SQL_QUITAR_MANUAL = `delete from venta where id = $1 and origen = 'manual'`;
 
-/** Filas por sentencia: acota el tamaño del parámetro jsonb (el tope de una propuesta es 20.000 filas). */
+/** Filas por sentencia: acota el tamaño del parámetro json (el tope de una propuesta es 20.000 filas). */
 const LOTE_VENTAS = 2000;
 
 /**
