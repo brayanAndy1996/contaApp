@@ -297,6 +297,12 @@ const ventaNueva = (numero: string, datos?: Datos) => ({
   icbper: "0.00",
   otros: "0.00",
   total: "118.00",
+  // 060a: los componentes son obligatorios en `VentaNueva`.
+  descuentoBase: "0.00",
+  descuentoIgv: "0.00",
+  exportacion: "0.00",
+  baseIvap: "0.00",
+  ivap: "0.00",
   ...(datos === undefined ? {} : { datosOficiales: datos }),
 });
 

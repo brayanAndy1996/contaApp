@@ -444,6 +444,12 @@ describe("CA-1 · libros (013/014/016/012b)", () => {
           icbper: "0.00",
           otros: "0.00",
           total: "118.00",
+          // 060a: los componentes son obligatorios en `VentaNueva`.
+          descuentoBase: "0.00",
+          descuentoIgv: "0.00",
+          exportacion: "0.00",
+          baseIvap: "0.00",
+          ivap: "0.00",
         }),
       ),
     );
@@ -486,7 +492,7 @@ describe("CA-1 · libros (013/014/016/012b)", () => {
     const c = await ec.cliente(X);
     const ventaId = await ec.venta(X, c, { tipo: "01", serie: "F001", numero: "12", montos: { baseGravada: "500.00", igv: "90.00", total: "590.00" } });
     const base = { clienteId: c.id, periodo: PERIODO, ventaId, usuarioId: ux };
-    const montos = { baseGravada: "550.00", igv: "99.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", total: "649.00" };
+    const montos = { baseGravada: "550.00", igv: "99.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", total: "649.00", descuentoBase: "0.00", descuentoIgv: "0.00", exportacion: "0.00", baseIvap: "0.00", ivap: "0.00" };
     const pasos: [string, (tx: Tx) => Promise<unknown>][] = [
       ["corregir", (tx) => f<(tx: Tx, d: unknown) => Promise<void>>("corregirVenta")(tx, { ...base, versionBase: 1, montos })],
       ["cero", (tx) => f<(tx: Tx, d: unknown) => Promise<void>>("ponerVentaEnCero")(tx, { ...base, versionBase: 2 })],

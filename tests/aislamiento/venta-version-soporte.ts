@@ -2,13 +2,13 @@
 //
 // CONTRATO de `packages/db` que fijan (lo implementa C4; todo exportado por `@contapp/db`, la `tx` de withTenant primero):
 //   VentaFila suma `version: number` (la mayor `n`; 1 sin versiones) y `corregida: boolean` (algún monto vigente difiere del
-//   original), obligatorios. Sus 8 montos son los VIGENTES, salvo en `original` de `leerFilasReemplazoVentas` (los de `venta`,
+//   original), obligatorios. Sus 13 montos (060a: 12 componentes y el total) son los VIGENTES, salvo en `original` de `leerFilasReemplazoVentas` (los de `venta`,
 //   con `version: 1`, `corregida: false` y `exclusion: null`). `leerExistentes` sigue dando los de `venta`.
 //   ventas/versiones.ts
 //     corregirVenta(tx, { clienteId, periodo, ventaId, versionBase, usuarioId, montos }): Promise<void>
 //     ponerVentaEnCero(tx, { clienteId, periodo, ventaId, versionBase, usuarioId }): Promise<void>
 //     volverVentaAlOriginal(tx, { clienteId, periodo, ventaId, versionBase, usuarioId }): Promise<void>
-//       Insertan la versión `versionBase + 1` (`montos`: los 8, como cadenas; los calcula el dominio). Lo que rechaza la BD sale
+//       Insertan la versión `versionBase + 1` (`montos`: los 13, como cadenas; los calcula el dominio). Lo que rechaza la BD sale
 //       como VentasRepoError con su SQLSTATE: versión base vieja 23505 o 23514; excluida o USD (solo corregir) 23514.
 //     leerVersionesVenta(tx, clienteId, periodo, ventaId): Promise<{ n, accion, montos, usuarioId, creadaEn: Date }[]>
 //       `n` ascendente e INCLUYE la 1 (los montos de `venta`, accion «original», usuarioId = `creada_por`: nulo en una del
