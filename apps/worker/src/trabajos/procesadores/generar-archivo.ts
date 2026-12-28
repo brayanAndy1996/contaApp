@@ -20,7 +20,7 @@
 // advisory `propuesta:{libro}:{periodo}:{cliente}` -> compare-and-set del estado del periodo (`estadoVisto` -> `generado`,
 // `FOR UPDATE`; si no pasa y el periodo ya está `generado` o `enviado` con la última versión de la misma huella, devuelve esa versión:
 // segundo de dos trabajos con el mismo previo) -> filas (y proveedores conocidos o justificados) ->
-// `prepararArchivo` -> formato, huella y aptitud -> `generarTxt` -> TXT idéntico a la última versión (P-5): devuelve esa ->
+// `prepararArchivo` -> formato, huella y aptitud -> `generarTxt` -> TXT idéntico a la última versión y mismos conteos (P-5; 060, P-8): devuelve esa ->
 // `empaquetar` -> `storage.guardar` -> `insertarVersion` (máx + 1; el trigger exige el periodo `generado` por quien genera).
 // Cuando el trabajo termina devolviendo una versión que no creó (P-5 o el segundo del mismo previo), deja ese `resultado` en
 // `job_registro` dentro de la misma transacción (columna del ejecutor de 008, que el worker ya escribe): así su reintento la
@@ -294,6 +294,10 @@ async function versionDelTrabajo(
   return typeof devuelta === "string" && UUID.test(devuelta) ? leerVersion(tx, devuelta, filtro) : null;
 }
 
+/** Los mismos conteos que guardó la versión: lo que `insertarVersion` escribiría ahora. */
+const mismosCambios = (v: VersionArchivo, r: ArchivoPreparado["resumen"]): boolean =>
+  v.modificadas === r.modificadas && v.excluidas === r.excluidas && v.agregadas === r.agregadas;
+
 /** Devuelve una versión que este trabajo no creó y lo deja en su `resultado`, en la misma transacción (ver arriba). */
 async function devolverExistente(tx: Tx, t: TrabajoEnCurso, v: VersionArchivo): Promise<ResultadoGenerarArchivo> {
   const r = resultadoDe(v, false);
@@ -386,7 +390,8 @@ export function generarArchivo(d: DepsGenerarArchivo): Procesador {
         if (!preparado.resultado.apto) throw new ErrorArchivo("prevalidacion_fallida");
         if (!preparado.generable) throw new ErrorArchivo(preparado.motivo ?? "prevalidacion_fallida");
 
-        // (6) TXT. Si sale idéntico a la última versión (mismo formato), no hay versión nueva (P-5).
+        // (6) TXT. Si sale idéntico a la última versión (mismo formato) y con los mismos cambios, no hay versión nueva (P-5). Con otros
+        // cambios sí: dos repartos de una nota (060 R-3) dan el mismo TXT, y «Aceptar propuesta» lee los de la última versión (H-060-2).
         const opcionesTxt = { permitirProvisional, ...(d.registro === undefined ? {} : { registro: d.registro }) };
         const txt =
           libro === "compras"
@@ -398,7 +403,8 @@ export function generarArchivo(d: DepsGenerarArchivo): Procesador {
           ultima !== null &&
           ultima.sha256Txt === sha256Txt &&
           ultima.formatoId === txt.formato.id &&
-          ultima.formatoVersion === txt.formato.version
+          ultima.formatoVersion === txt.formato.version &&
+          mismosCambios(ultima, preparado.resumen)
         ) {
           return devolverExistente(tx, t, ultima);
         }
