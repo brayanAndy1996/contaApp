@@ -1,6 +1,6 @@
 # Spec 060 · Exportaciones, IVAP y descuentos en ventas
 
-Estado: borrador
+Estado: aprobada (2026-12-28), con la opción (a) en P-1 a P-5
 Nivel de riesgo: **A** — (1) sí: cambia lo declarado; (3) sí: un monto en otra columna no se nota; (4) sí: notas, USD, prorrata y versiones.
 Cubre: RF-179 · cambia RF-131 (retira R-2b de la 026) · HU-11, HU-25, HU-35
 
@@ -67,7 +67,7 @@ Hoy una venta con exportación, IVAP o descuento hace rechazar **toda** la desca
 - Specs: 026, 043, 053, 059; 072 corte 2 (P-2).
 - Externas: PVSIRE (lo corre el usuario) y una propuesta real con estas columnas, para comprobar dos supuestos: las notas de periodos anteriores llegan en «Dscto» y en negativo, y «Total CP» suma el IVAP y no las gratuitas. Si el total no es así, la venta «no cuadra» y bloquea.
 
-## Preguntas abiertas [recomendación]
+## Decisiones (el usuario aprobó la opción (a) en todas)
 - **P-1 · Cortes:** (a) 060a y después 060b; (b) todo junto. [(a): abre antes la descarga.]
 - **P-2 · Exportaciones en USD:** la app las convierte sin saber si ya venían en soles (072 P-1); inflaría el coeficiente. (a) La 060b espera al corte 2 de la 072; (b) sale antes, con aviso. [(a)]
 - **P-3 · IVAP en la prorrata mientras falte D-12:** (a) no cuenta, con aviso de supuesto; (b) sin coeficiente si hay IVAP; (c) como no gravada. [(a)]
