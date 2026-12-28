@@ -4,6 +4,7 @@
 // resultado = igvVentas − creditoDg − creditoDgng; situacion: "a_pagar" (> 0) | "saldo_a_favor" (< 0) | "cero". DNG no da crédito.
 import { describe, expect, it } from "vitest";
 import { pen } from "../../tests/ayudas/prorrata";
+import { MonedaDistintaError } from "../dinero/index";
 import { estimarIgv } from "./igv-estimado";
 import { porcentajeProrrata } from "./porcentaje";
 
@@ -145,5 +146,43 @@ describe("estimarIgv: entradas inválidas (nunca `number`)", () => {
     const incompleta: Record<string, unknown> = { ...entrada() };
     delete incompleta.prorrata;
     expect(() => estimarIgv(incompleta as never)).toThrow();
+  });
+});
+
+describe("estimarIgv: descuento de IGV de las ventas (060a, R-7)", () => {
+  it("presente: 180.00 con descuento −18.00 → ventas 162.00, resultado 62.00 a pagar", () => {
+    const r = estimarIgv({ ...entrada({ igvVentas: "180.00", igvDg: "100.00" }), descuentoIgvVentas: pen("-18.00") });
+    expect(texto(r)).toMatchObject({ igvVentas: "162.00", resultado: "62.00", situacion: "a_pagar" });
+  });
+
+  it("presente: el descuento cambia la situación (sin él a pagar; con él saldo a favor)", () => {
+    const base = entrada({ igvVentas: "180.00", igvDg: "170.00" });
+    expect(texto(estimarIgv(base))).toMatchObject({ resultado: "10.00", situacion: "a_pagar" });
+    const r = estimarIgv({ ...base, descuentoIgvVentas: pen("-18.00") });
+    expect(texto(r)).toMatchObject({ igvVentas: "162.00", resultado: "-8.00", situacion: "saldo_a_favor" });
+  });
+
+  it("ausente es igual que 0.00", () => {
+    const base = entrada({ igvVentas: "180.00", igvDg: "100.00" });
+    const esperado = texto(estimarIgv({ ...base, descuentoIgvVentas: pen("0.00") }));
+    expect(texto(estimarIgv(base))).toEqual(esperado);
+    expect(texto(estimarIgv({ ...base, descuentoIgvVentas: undefined }))).toEqual(esperado);
+    expect(esperado.igvVentas).toBe("180.00");
+  });
+
+  it.each([
+    ["null", null],
+    ["un objeto que imita un Money", { moneda: "PEN", toString: () => "-18.00" }],
+  ])("no válido (%s) → lo rechaza Money, sin tratarlo como ausente", (_n, valor) => {
+    expect(() => estimarIgv({ ...entrada({ igvVentas: "180.00" }), descuentoIgvVentas: valor } as never)).toThrow(MonedaDistintaError);
+  });
+
+  it.each([null, undefined, 10])("la entrada entera no válida (%s) → ENTRADA_INVALIDA", (valor) => {
+    expect(() => estimarIgv(valor as never)).toThrow(expect.objectContaining({ codigo: "ENTRADA_INVALIDA" }));
+  });
+
+  it("una prorrata que solo imita un Porcentaje → ENTRADA_INVALIDA", () => {
+    const falsa = { comoFactor: () => P50.comoFactor() };
+    expect(() => estimarIgv({ ...entrada(), prorrata: falsa } as never)).toThrow(expect.objectContaining({ codigo: "ENTRADA_INVALIDA" }));
   });
 });
