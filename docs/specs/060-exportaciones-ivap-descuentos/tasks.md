@@ -29,7 +29,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (0
 | T23 | Error de importar compras con su columna | backend | sonnet · high | T15, T22 | — | ✓ | — | — | [x] |
 | T24 | Pruebas de P-6, P-7 y P-8 (rojo) | tester | sonnet · high | T14 | — | ✓ | — | 2, 4 | [x] |
 | T25 | P-6, P-7 y P-8 | backend | opus · high | T24 | — | ✓ | — | 2, 4 | [x] |
-| T26 | Ronda adversarial 3: P-6 a P-8 (~10 pruebas) | adversario | opus · high | T25 | T16, T18 | — | ✓ | 2, 4 | [~] |
+| T26 | Ronda adversarial 3: P-6 a P-8 (~10 pruebas) | adversario | opus · high | T25 | T16, T18 | — | ✓ | 2, 4 | [x] |
 
 Con un solo tester, el orden es T1, T2, T6, T8, T10. El CI se mira con T9 y T11 hechas: antes no compila todo. T9 va con opus: mueve montos en unos diez servicios. Escalamientos: —
 
