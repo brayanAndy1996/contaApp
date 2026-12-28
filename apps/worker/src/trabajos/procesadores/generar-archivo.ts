@@ -18,8 +18,9 @@
 // Secuencia, en UNA `withTenant` (D4): versión de ESTE trabajo (H-012b-4, H-012b-6: si ya la tiene, por su `trabajo_id` o por
 // el `resultado` que dejó al devolver una existente, la devuelve sin tocar el estado ni comparar huellas) -> cliente activo ->
 // advisory `propuesta:{libro}:{periodo}:{cliente}` -> compare-and-set del estado del periodo (`estadoVisto` -> `generado`,
-// `FOR UPDATE`; si no pasa y el periodo ya está `generado` o `enviado` con la última versión de la misma huella, devuelve esa versión:
-// segundo de dos trabajos con el mismo previo) -> filas (y proveedores conocidos o justificados) ->
+// `FOR UPDATE`; si no pasa y el periodo ya está `generado` o `enviado`, devuelve la última versión si es de la misma huella: segundo
+// de dos trabajos con el mismo previo. También (H-060-7) si el periodo se marcó después de encolar este trabajo y el previo armado
+// ahora da su huella y sale igual que ella: TXT, formato y conteos) -> filas (y proveedores conocidos o justificados) ->
 // `prepararArchivo` -> formato, huella y aptitud -> `generarTxt` -> TXT idéntico a la última versión y mismos conteos (P-5; 060, P-8): devuelve esa ->
 // `empaquetar` -> `storage.guardar` -> `insertarVersion` (máx + 1; el trigger exige el periodo `generado` por quien genera).
 // Cuando el trabajo termina devolviendo una versión que no creó (P-5 o el segundo del mismo previo), deja ese `resultado` en
@@ -125,6 +126,8 @@ const SQL_VERSION_DEL_TRABAJO = `select id from archivo_generado
 // La versión existente que este trabajo devolvió (P-5 o segundo del mismo previo) y dejó en su `resultado`.
 const SQL_RESULTADO_DEL_TRABAJO = "select resultado->>'archivoId' as archivo_id from job_registro where id = $1::uuid";
 const SQL_FIJAR_RESULTADO = "update job_registro set resultado = $2::jsonb where id = $1::uuid";
+// ¿El periodo se marcó con este trabajo ya encolado? Entonces otro lo cambió mientras esperaba (H-060-7).
+const SQL_ENCOLADO_ANTES = "select creado_en < $2::timestamptz as antes from job_registro where id = $1::uuid";
 // ¿Se confirmó la versión de este intento? (su id es también el nombre del ZIP; H-012b-3).
 const SQL_VERSION_CONFIRMADA = "select 1 from archivo_generado where id = $1::uuid and trabajo_id = $2::uuid";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -298,6 +301,35 @@ async function versionDelTrabajo(
 const mismosCambios = (v: VersionArchivo, r: ArchivoPreparado["resumen"]): boolean =>
   v.modificadas === r.modificadas && v.excluidas === r.excluidas && v.agregadas === r.agregadas;
 
+/** Por qué el previo armado no sirve para este trabajo (paso 5), o `null` si sirve. */
+function rechazoPrevio(a: ArchivoPreparado, huella: string, permitirProvisional: boolean): DetalleErrorArchivo | null {
+  if (!a.resultado.formato.oficial && !permitirProvisional) return "formato_no_oficial";
+  if (sha256Hex(a.canon) !== huella) return "resumen_cambiado";
+  if (!a.resultado.apto) return "prevalidacion_fallida";
+  if (!a.generable) return a.motivo ?? "prevalidacion_fallida";
+  return null;
+}
+
+function txtDe(
+  libro: ParametrosGenerarArchivo["libro"],
+  vigente: Preparado["vigente"],
+  cabecera: CabeceraTxt,
+  permitirProvisional: boolean,
+  registro: RegistroFormatos | undefined,
+) {
+  const opciones = { permitirProvisional, ...(registro === undefined ? {} : { registro }) };
+  return libro === "compras"
+    ? generarTxt(vigente as readonly FilaReemplazo[], cabecera, opciones)
+    : generarTxt(vigente as readonly FilaReemplazoVenta[], cabecera, opciones);
+}
+
+/** P-5 y 060 P-8: el TXT, el formato y los conteos son los que guardó la versión. */
+const saleIgual = (v: VersionArchivo, txt: ReturnType<typeof txtDe>, r: ArchivoPreparado["resumen"]): boolean =>
+  v.sha256Txt === sha256Hex(txt.bytes) &&
+  v.formatoId === txt.formato.id &&
+  v.formatoVersion === txt.formato.version &&
+  mismosCambios(v, r);
+
 /** Devuelve una versión que este trabajo no creó y lo deja en su `resultado`, en la misma transacción (ver arriba). */
 async function devolverExistente(tx: Tx, t: TrabajoEnCurso, v: VersionArchivo): Promise<ResultadoGenerarArchivo> {
   const r = resultadoDe(v, false);
@@ -334,6 +366,31 @@ export function generarArchivo(d: DepsGenerarArchivo): Procesador {
     const usuario = t.creadoPor;
     const nodeEnv = "nodeEnv" in d ? d.nodeEnv : process.env.NODE_ENV;
     const permitirProvisional = permiteProvisional(nodeEnv);
+
+    const preparar = (tx: Tx, cabecera: CabeceraTxt): Promise<Preparado> =>
+      (libro === "compras" ? prepararCompras : prepararVentas)(tx, t, cabecera, permitirProvisional, d.registro);
+
+    // H-060-7: el primer trabajo pudo devolver una versión con otra huella (P-5); el segundo la reconoce por lo que saldría ahora.
+    // Solo para quien se encoló antes de que el periodo se marcara: uno posterior pidió con un estado ya viejo. Solo lee: ni versión
+    // nueva ni cambio de estado. Un previo que no se puede armar tampoco coincide.
+    const coincideConElPrevio = async (
+      tx: Tx,
+      cabecera: CabeceraTxt,
+      marcadoEn: Date | null,
+      v: VersionArchivo,
+    ): Promise<boolean> => {
+      if (marcadoEn === null) return false;
+      const encolado = await tx.query<{ antes: boolean }>(SQL_ENCOLADO_ANTES, [t.id, marcadoEn]);
+      if (encolado.rows[0]?.antes !== true) return false;
+      try {
+        const { preparado, vigente } = await preparar(tx, cabecera);
+        if (rechazoPrevio(preparado, huella, permitirProvisional) !== null) return false;
+        return saleIgual(v, txtDe(libro, vigente, cabecera, permitirProvisional, d.registro), preparado.resumen);
+      } catch (e) {
+        if (e instanceof ErrorArchivo) return false;
+        throw e;
+      }
+    };
 
     let guardada: { id: string; ruta: string } | null = null;
     try {
@@ -374,40 +431,24 @@ export function generarArchivo(d: DepsGenerarArchivo): Procesador {
               ? await leerEstadoPeriodo(tx, t.clienteId, periodo)
               : await leerEstadoPeriodoVentas(tx, t.clienteId, periodo);
           const ultima = periodoCerrado(estado.estado) ? await ultimaVersion(tx, t.clienteId, periodo, libro) : null;
-          if (ultima !== null && ultima.huella === huella) return devolverExistente(tx, t, ultima);
+          if (ultima !== null && (ultima.huella === huella || (await coincideConElPrevio(tx, cabecera, estado.marcadoEn, ultima)))) {
+            return devolverExistente(tx, t, ultima);
+          }
           throw new ErrorArchivo("estado_invalido");
         }
 
         // (4) Filas y el mismo armado del previo que el backend.
-        const { preparado, vigente, avisosFilas } =
-          libro === "compras"
-            ? await prepararCompras(tx, t, cabecera, permitirProvisional, d.registro)
-            : await prepararVentas(tx, t, cabecera, permitirProvisional, d.registro);
+        const { preparado, vigente, avisosFilas } = await preparar(tx, cabecera);
 
         // (5) Formato (D2), huella (P-2; antes que la prevalidación, como el 409 antes del 422) y aptitud.
-        if (!preparado.resultado.formato.oficial && !permitirProvisional) throw new ErrorArchivo("formato_no_oficial");
-        if (sha256Hex(preparado.canon) !== huella) throw new ErrorArchivo("resumen_cambiado");
-        if (!preparado.resultado.apto) throw new ErrorArchivo("prevalidacion_fallida");
-        if (!preparado.generable) throw new ErrorArchivo(preparado.motivo ?? "prevalidacion_fallida");
+        const rechazo = rechazoPrevio(preparado, huella, permitirProvisional);
+        if (rechazo !== null) throw new ErrorArchivo(rechazo);
 
         // (6) TXT. Si sale idéntico a la última versión (mismo formato) y con los mismos cambios, no hay versión nueva (P-5). Con otros
         // cambios sí: dos repartos de una nota (060 R-3) dan el mismo TXT, y «Aceptar propuesta» lee los de la última versión (H-060-2).
-        const opcionesTxt = { permitirProvisional, ...(d.registro === undefined ? {} : { registro: d.registro }) };
-        const txt =
-          libro === "compras"
-            ? generarTxt(vigente as readonly FilaReemplazo[], cabecera, opcionesTxt)
-            : generarTxt(vigente as readonly FilaReemplazoVenta[], cabecera, opcionesTxt);
-        const sha256Txt = sha256Hex(txt.bytes);
+        const txt = txtDe(libro, vigente, cabecera, permitirProvisional, d.registro);
         const ultima = await ultimaVersion(tx, t.clienteId, periodo, libro);
-        if (
-          ultima !== null &&
-          ultima.sha256Txt === sha256Txt &&
-          ultima.formatoId === txt.formato.id &&
-          ultima.formatoVersion === txt.formato.version &&
-          mismosCambios(ultima, preparado.resumen)
-        ) {
-          return devolverExistente(tx, t, ultima);
-        }
+        if (ultima !== null && saleIgual(ultima, txt, preparado.resumen)) return devolverExistente(tx, t, ultima);
 
         // (7) ZIP -> storage -> versión. Si algo falla desde aquí, el `catch` de afuera decide si el ZIP es huérfano.
         const id = randomUUID();
