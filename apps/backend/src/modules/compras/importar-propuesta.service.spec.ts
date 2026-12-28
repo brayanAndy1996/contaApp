@@ -118,6 +118,30 @@ describe("vistaPrevia", () => {
     await expect(vistaPrevia(s)).rejects.toMatchObject({ codigo });
   });
 
+  // 060a (T22): el 422 nombra la columna que trae el error del lector, en la vista previa y al confirmar.
+  const rechazoDe = async (columna?: string) => {
+    vi.mocked(leerArchivoCompras).mockImplementation(() => {
+      throw Object.assign(new ErrorDatosSire("columna_no_soportada"), columna === undefined ? {} : { columna });
+    });
+    const cuerpos: unknown[] = [];
+    for (const paso of [vistaPrevia, confirmar]) {
+      const e = (await paso(armar().s).catch((x: unknown) => x)) as { cuerpo?: unknown; getStatus?: () => number };
+      expect(e.getStatus?.()).toBe(422);
+      cuerpos.push(e.cuerpo);
+    }
+    return cuerpos;
+  };
+
+  it.each(["IMB", "Nro Final (Rango)"])("columna sin equivalente «%s»: el cuerpo es el código y la columna", async (columna) => {
+    const esperado = { codigo: "columna_sin_equivalente", columna };
+    expect(await rechazoDe(columna)).toStrictEqual([esperado, esperado]);
+  });
+
+  it("si el error del lector no trae columna, el cuerpo es solo el código", async () => {
+    const esperado = { codigo: "columna_sin_equivalente" };
+    expect(await rechazoDe()).toStrictEqual([esperado, esperado]);
+  });
+
   it("un error inesperado del lector sale tal cual", async () => {
     const inesperado = new Error("fallo inesperado");
     vi.mocked(leerArchivoCompras).mockImplementation(() => {

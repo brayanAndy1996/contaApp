@@ -318,13 +318,18 @@ describe("CA-3 / CA-5 · archivo ilegible o de otro libro: se rechaza entero y n
 });
 
 describe("CA-6 · columna sin equivalente con monto: 422 columna_sin_equivalente", () => {
-  it.each([["IMB", "5.00"]])("%s con %s: se rechaza el archivo entero, también dentro de un ZIP", async (columna, monto) => {
+  // 060a (T22): la respuesta nombra la columna y nunca el dato que traía.
+  it.each([
+    ["IMB", "987654.32"],
+    ["Nro Final (Rango)", "87654321"],
+  ])("%s con %s: se rechaza el archivo entero, también dentro de un ZIP, nombrando la columna", async (columna, monto) => {
     const malo = conCelda(TXT, 2, columna, monto);
     for (const bytes of [malo, enZip(malo)]) {
       for (const paso of [previa, confirmar]) {
         const r = await paso(contador, real.id, bytes);
         expect(r.status, `${columna}: ${r.texto}`).toBe(422);
-        expect(r.json).toEqual({ codigo: "columna_sin_equivalente" });
+        expect(r.json).toEqual({ codigo: "columna_sin_equivalente", columna });
+        expect(r.texto).not.toContain(monto);
       }
     }
     await nadaGuardado(F.tenantId, real.id);

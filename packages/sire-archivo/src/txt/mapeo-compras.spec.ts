@@ -292,6 +292,38 @@ describe("mapearCompras · columnas sin equivalente (CA-7, P-2)", () => {
   });
 });
 
+// 060a (T22, decisión del 2026-12-28): el error nombra su columna. CONTRATO para T23: `ErrorDatosSire("columna_no_soportada")` lleva
+// `columna`, que solo vale «IMB» o «Nro Final (Rango)» (el nombre de ContApp, nunca algo leído del archivo).
+describe("mapearCompras · el error de columna sin equivalente nombra su columna (060a)", () => {
+  const columnaDe = (e: unknown) => (e as { columna?: unknown }).columna;
+
+  it.each([
+    ["IMB", "987654.32"],
+    ["Nro Final (Rango)", "87654321"],
+  ])("%s con dato -> `columna` la nombra, sin copiar el valor (%s) ni datos de la fila", (col, valor) => {
+    const e = falla(conCelda(BASE, 2, col, valor));
+    esperarError(e, "ErrorDatosSire", "columna_no_soportada");
+    expect(columnaDe(e)).toBe(col);
+    sinSecretos(e, [valor, "PRUEBA PROVEEDOR MIXTO", "20700000045"]);
+  });
+
+  it.each([
+    ["IMB", "imb"],
+    ["Nro Final (Rango)", "NRO  FINAL (RANGO)"],
+  ])("«%s» escrita en el archivo como «%s» se nombra con el nombre de ContApp", (col, escrita) => {
+    const b = conEncabezado(conCelda(BASE, 2, col, "7"), (celdas) => celdas.map((c) => (c === col ? escrita : c)));
+    const e = falla(b);
+    esperarError(e, "ErrorDatosSire", "columna_no_soportada");
+    expect(columnaDe(e)).toBe(col);
+  });
+
+  it.each(["IMB", "Nro Final (Rango)"])("%s ilegible sigue siendo fila_invalida, sin `columna`", (col) => {
+    const e = falla(conCelda(BASE, 2, col, "CANARIO"));
+    esperarError(e, "ErrorDatosSire", "fila_invalida");
+    expect(columnaDe(e)).toBeUndefined();
+  });
+});
+
 // ── CA-14: volumen ──────────────────────────────────────────────────────────────────────────────────────────
 const NOMBRES_TXT = {
   contribuyente: "Apellidos y Nombres o Razón social",

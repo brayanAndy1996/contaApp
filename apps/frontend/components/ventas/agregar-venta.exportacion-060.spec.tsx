@@ -166,3 +166,32 @@ describe("060a · R-5: con exportación el cliente es opcional", () => {
     expect(nombre().getAttribute("aria-required") === "true").toBe(obligatorio);
   });
 });
+
+// 060a · T22 (dudas de T11).
+describe("060a · T22: ayuda del nombre del cliente y signo «-» en el alta", () => {
+  const AYUDA = /^Obligatorio en facturas y en boletas de S\/ 700\.00 o más, salvo en exportaciones\.?$/;
+  const FIJOS = ["baseGravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros", "total"] as const;
+  const teclado = (c: keyof typeof M.campos) => campo(c).getAttribute("inputmode");
+
+  it.each([
+    ["una boleta menor de 700.00", { tipo: "03", serie: "B001" }],
+    ["una factura de exportación", { exportacion: "2000.00", total: "2000.00" }],
+  ])("la ayuda del nombre dice «salvo en exportaciones» (%s)", (_caso, extra) => {
+    montar({ ...BASE, ...extra });
+    expect(screen.queryByText(AYUDA)).not.toBeNull();
+  });
+
+  it.each(["07", "87"])("al escribir el tipo %s, todos los montos admiten «-» en el celular", async (tipo) => {
+    const { usuario } = montar(BASE);
+    await usuario.click(control());
+    poner("tipo", tipo);
+    // Ni `decimal` ni `numeric`: esos teclados no traen el signo en muchos celulares.
+    for (const c of [...FIJOS, ...NUEVAS]) expect([null, "text"], c).toContain(teclado(c));
+  });
+
+  it("una factura sin montos negativos sigue con el teclado numérico en los de siempre", () => {
+    montar(BASE);
+    for (const c of FIJOS) expect(teclado(c), c).toBe("decimal");
+  });
+});
+

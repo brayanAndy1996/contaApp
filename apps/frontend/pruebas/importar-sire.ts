@@ -23,6 +23,11 @@ export const MENSAJES_ARCHIVO_SIRE = {
 /** Textos de la pantalla nueva `/clientes/:id/compras/importar` y del enlace en compras. */
 export const MENSAJES_IMPORTAR_COMPRAS = {
   ...MENSAJES_ARCHIVO_SIRE,
+  // 060a (T22): compras tiene su propio texto (ventas sigue con el de arriba). Con `columna` la nombra; sin ella, no.
+  columnaSinEquivalente:
+    "El archivo trae importes o datos en una columna que ContApp aún no maneja en compras. No se importó nada.",
+  columnaSinEquivalenteDe: (columna: string) =>
+    `El archivo trae importes o datos en la columna «${columna}», que ContApp aún no maneja en compras. No se importó nada.`,
   titulo: "Importar propuesta de compras",
   enlaceImportar: "Importar propuesta",
   volverACompras: "Volver a compras",
