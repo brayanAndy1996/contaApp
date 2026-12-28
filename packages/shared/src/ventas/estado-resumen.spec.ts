@@ -9,7 +9,10 @@ import { resumenVentasSchema } from "./index.js";
 //    exportándolas una sola vez (sin choque de nombres con 012b).
 //  - resumenVentasSchema (packages/shared/src/ventas/exclusion.ts): la forma de `ResumenVentasDto` (013) más
 //    `estado` ("abierto"|"revisado"|"generado") y `excluidas` (entero >= 0, cantidad; las excluidas NO suman).
-const monto = (v = "0.00") => ({ baseGravada: v, igv: v, exonerada: v, inafecta: v, isc: v, icbper: v, otros: v, total: v });
+//  - Spec 060a (R-6, plan «HTTP»): los montos suman exportacion, descuentoBase, descuentoIgv, baseIvap e ivap, y el resumen trae
+//    `columnasEnUso` (cuáles de esas 5 usa el periodo entero, excluidas incluidas).
+const NUEVOS = ["exportacion", "descuentoBase", "descuentoIgv", "baseIvap", "ivap"] as const;
+const monto = (v = "0.00") => ({ baseGravada: v, igv: v, exonerada: v, inafecta: v, isc: v, icbper: v, otros: v, total: v, exportacion: v, descuentoBase: v, descuentoIgv: v, baseIvap: v, ivap: v });
 
 const resumen = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
   porTipo: [{ tipo: "01", cantidad: 2, ...monto("100.00") }],
@@ -18,6 +21,7 @@ const resumen = (extra: Record<string, unknown> = {}): Record<string, unknown> =
   avisos: ["usd_sin_tipo_cambio"],
   estado: "abierto",
   excluidas: 0,
+  columnasEnUso: [],
   por: null,
   autor: null,
   en: null,
@@ -72,6 +76,26 @@ describe("resumenVentasSchema · quién marcó el periodo", () => {
     expect(ok(resumen({ por: "no-uuid" }))).toBe(false);
     expect(ok(resumen({ en: "ayer" }))).toBe(false);
     expect(ok(resumen({ autor: { id: "no-uuid", nombre: "Ana", activo: true } }))).toBe(false);
+  });
+});
+
+describe("resumenVentasSchema · exportación, descuentos e IVAP (060a CA-1)", () => {
+  const cifras = { baseGravada: "1000.00", igv: "180.00", exonerada: "300.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", total: "3882.00", exportacion: "2000.00", descuentoBase: "-100.00", descuentoIgv: "-18.00", baseIvap: "500.00", ivap: "20.00" };
+
+  it("conserva los 13 montos, por tipo y en el total, y las columnas en uso", () => {
+    const r = resumen({ porTipo: [{ tipo: "01", cantidad: 3, ...cifras }], total: { cantidad: 5, ...cifras }, columnasEnUso: [...NUEVOS] });
+    expect(resumenVentasSchema.safeParse(r).data).toEqual(r);
+  });
+
+  it.each(NUEVOS)("exige %s por tipo y en el total", (campo) => {
+    const sin = Object.fromEntries(Object.entries(cifras).filter(([k]) => k !== campo));
+    expect(ok(resumen({ total: { cantidad: 5, ...sin } }))).toBe(false);
+    expect(ok(resumen({ porTipo: [{ tipo: "01", cantidad: 3, ...sin }] }))).toBe(false);
+  });
+
+  it("columnasEnUso es una lista de esas columnas", () => {
+    expect(resumenVentasSchema.safeParse(resumen({ columnasEnUso: ["exportacion", "ivap"] })).data).toMatchObject({ columnasEnUso: ["exportacion", "ivap"] });
+    for (const v of [["otra"], "exportacion", [1], null]) expect(ok(resumen({ columnasEnUso: v })), JSON.stringify(v)).toBe(false);
   });
 });
 

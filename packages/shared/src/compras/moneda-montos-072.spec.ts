@@ -301,6 +301,12 @@ describe("avisos de ventas en dólares sin comprobar", () => {
     icbper: CERO,
     otros: CERO,
     total: CERO,
+    // Spec 060a: el resumen de ventas exige además estos 5 y `columnasEnUso`.
+    exportacion: CERO,
+    descuentoBase: CERO,
+    descuentoIgv: CERO,
+    baseIvap: CERO,
+    ivap: CERO,
   };
   it("resumen de ventas: usd_sin_comprobar, junto al de sin tipo de cambio", () => {
     const avisos = ["usd_sin_tipo_cambio", "usd_sin_comprobar"];
@@ -314,6 +320,7 @@ describe("avisos de ventas en dólares sin comprobar", () => {
       autor: null,
       en: null,
       excluidas: 0,
+      columnasEnUso: [],
     };
     expect(datos("resumenVentasSchema", r).avisos).toEqual(avisos);
   });

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { previoArchivoSchema } from "./index.js";
+import { avisoPrevioSchema, previoArchivoSchema } from "./index.js";
 
 // Spec 012b · T2 (rojo). `GET …/archivos/previo` (plan, Contratos: HTTP; D1, D12; CA-1, CA-5, CA-10, CA-15).
 // Contrato fijado por estas pruebas (previoArchivoSchema, packages/shared/src/archivos/respuestas.ts):
@@ -260,5 +260,13 @@ describe("previoArchivoSchema · estado.autor (017)", () => {
   it("exige la clave autor y rechaza un autor mal formado", () => {
     expect(ok(conEstado({ estado: "revisado", por, en }))).toBe(false);
     expect(ok(conEstado({ estado: "revisado", por, autor: { id: "x", nombre: "Ana", activo: true }, en }))).toBe(false);
+  });
+});
+
+// Spec 060a (P-5, plan «Dominio»): el previo avisa el IVAP que no es el 4 % de su base.
+describe("aviso IVAP_NO_CUADRA", () => {
+  it("es un código de aviso del previo", () => {
+    const aviso = { filaId: null, comprobante: "F001-3", codigo: "IVAP_NO_CUADRA", explicacion: "El IVAP no es el 4 % de su base" };
+    expect(avisoPrevioSchema.safeParse(aviso).data).toEqual(aviso);
   });
 });

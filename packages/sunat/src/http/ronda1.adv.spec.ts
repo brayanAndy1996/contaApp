@@ -236,13 +236,17 @@ describe("adv · TXT", () => {
       const xc = await bajar("compras", [parteTxt("compras", conCelda(COMPRAS(), 1, "IMB", v))]);
       if (!esDatos(xc, "fila_invalida")) fallos.push(`compras IMB ${JSON.stringify(v)} -> ${forma(xc)}`);
     }
-    // Controles: vacío, 0 y 0.00 sí pasan; un monto real va a columna_no_soportada.
-    for (const v of ["", "0", "0.00"]) {
+    // Controles: vacío, 0, 0.00 y -0.00 sí pasan y quedan en 0.00. Spec 060a (cambia este control): en ventas un monto real ya no es
+    // columna_no_soportada, entra en su campo; el rango pasa a rango_no_soportado. Compras no cambia.
+    const descuento = (x: Resultado): unknown => (x.r !== undefined ? (x.r.filas[0] as unknown as { descuentoBase?: string }).descuentoBase : forma(x));
+    for (const [v, esperado] of [["", "0.00"], ["0", "0.00"], ["0.00", "0.00"], ["-0.00", "0.00"], ["0.01", "0.01"], ["-0.01", "-0.01"]] as const) {
       const x = await bajar("ventas", [parteTxt("ventas", conCelda(VENTAS(), 1, "Dscto BI", v))]);
-      if (x.e !== undefined) fallos.push(`control ${JSON.stringify(v)} -> ${forma(x)}`);
+      if (descuento(x) !== esperado) fallos.push(`control ${JSON.stringify(v)} -> ${String(descuento(x))}`);
     }
-    const real = await bajar("ventas", [parteTxt("ventas", conCelda(VENTAS(), 1, "Dscto BI", "0.01"))]);
-    if (!esDatos(real, "columna_no_soportada")) fallos.push(`control 0.01 -> ${forma(real)}`);
+    const rangoVentas = await bajar("ventas", [parteTxt("ventas", conCelda(VENTAS(), 1, "Nro Final (Rango)", "300"))]);
+    if (!esDatos(rangoVentas, "rango_no_soportado")) fallos.push(`ventas rango 300 -> ${forma(rangoVentas)}`);
+    const rangoCompras = await bajar("compras", [parteTxt("compras", conCelda(COMPRAS(), 1, "Nro Final (Rango)", "300"))]);
+    if (!esDatos(rangoCompras, "columna_no_soportada")) fallos.push(`compras rango 300 -> ${forma(rangoCompras)}`);
     expect(fallos).toEqual([]);
   });
 

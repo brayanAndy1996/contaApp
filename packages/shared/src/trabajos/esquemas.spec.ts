@@ -61,6 +61,7 @@ describe("catalogos de estados, motivos y prioridades", () => {
       "error_interno",
       "marcado_por_sunat", // 046 T14-3: la alerta del buzón SOL, con motivo propio
       "credencial_ilegible", // 047: credencial guardada que el worker no puede descifrar
+      "rango_no_soportado", // 060a R-9: la propuesta trae comprobantes agrupados por rango
     ]);
     for (const m of MOTIVOS_TRABAJO) expect(m).toMatch(/^[a-z_]+$/);
   });
