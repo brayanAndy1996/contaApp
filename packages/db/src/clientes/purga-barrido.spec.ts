@@ -95,7 +95,7 @@ describe("barridosPendientes · el resultado", () => {
           tenant_id: "x",
           solicitada_por: "y",
           purgada_en: new Date(),
-          ruc: "20100070970",
+          ruc: "20701000260",
         },
         { cliente_id: C2 },
       ],

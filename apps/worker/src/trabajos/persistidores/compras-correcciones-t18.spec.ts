@@ -13,7 +13,7 @@ const fila = (numero: string, extra: Partial<FilaPropuestaSire> = {}): FilaPropu
   tipo: "01",
   serie: "F001",
   numero,
-  rucContraparte: "20100070970",
+  rucContraparte: "20701000260",
   razonSocialContraparte: "PROVEEDOR SINTETICO S.A.C.",
   fechaEmision: "2026-10-05",
   moneda: "PEN",

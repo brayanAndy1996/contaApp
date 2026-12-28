@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { persistidorCompras } from "./compras.js";
 import { planificarHistorialDescarga } from "./compras-historial.js";
 
-const RUC = "20100070970";
+const RUC = "20701000260";
 
 const fila = (numero: string, extra: Partial<FilaPropuestaSire> = {}): FilaPropuestaSire => ({
   tipo: "01",

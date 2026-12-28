@@ -155,7 +155,7 @@ export async function compraDelWorker(
 ): Promise<string> {
   const serie = f.serie ?? "F001";
   const docTipo = f.docTipo ?? "6";
-  const docNumero = f.docNumero ?? "20100070970";
+  const docNumero = f.docNumero ?? "20701000260";
   const m = f.montos ?? FACTURA_DG;
   const c = await tx.query(
     `insert into compra (cliente_id, periodo, propuesta_id, clave, tipo_doc, serie, numero, doc_tipo, doc_numero, razon_social,
@@ -263,7 +263,7 @@ export class EscenarioReglas extends EscenarioAuditoria {
         tenantId,
         typeof c === "string" ? c : c.id,
         o.docTipo ?? "6",
-        o.docNumero ?? "20100070970",
+        o.docNumero ?? "20701000260",
         o.destino ?? "DNG",
         o.activa ?? true,
         o.version ?? 1,

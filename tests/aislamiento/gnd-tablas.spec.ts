@@ -72,8 +72,8 @@ beforeAll(async () => {
   await eg.config(Y, 7);
   await eg.categorias(X, cx, { permitidas: ["juguetes"], quitadas: [] });
   await eg.categorias(Y, cy, { permitidas: [], quitadas: ["calzado-ropa"] });
-  await eg.ciiu(X, "20100070970", "4752");
-  await eg.ciiu(Y, "20100070970", "4771");
+  await eg.ciiu(X, "20701000260", "4752");
+  await eg.ciiu(Y, "20701000260", "4771");
   compraX = (await eg.compra(X, cx)).id;
   compraY = (await eg.compra(Y, cy)).id;
   historialId = (
@@ -498,7 +498,7 @@ describe("0069 · grants: backend y worker solo leen; la plataforma la escribe s
       `insert into gnd_cliente_categorias (cliente_id, permitidas, quitadas, version) values ('${cx2.id}', '{}', '{}', 1)`,
       "update gnd_cliente_categorias set permitidas = '{juguetes}'",
       "delete from gnd_cliente_categorias",
-      "insert into gnd_ciiu (ruc, ciiu) values ('20100070971', '4752')",
+      "insert into gnd_ciiu (ruc, ciiu) values ('20701000261', '4752')",
       "update gnd_ciiu set ciiu = '4771'",
       "delete from gnd_ciiu",
     ];
@@ -583,7 +583,7 @@ const BASES: Record<string, () => Fila> = {
   }),
   gnd_ciiu: () => ({
     tenant_id: Z,
-    ruc: "20100070971",
+    ruc: "20701000261",
     ciiu: "4752",
   }),
 };
@@ -955,11 +955,11 @@ describe("0069 · gnd_global_desactivada, gnd_config, gnd_cliente_categorias y g
       expect(cod(await insertar("gnd_ciiu", { ciiu: c })), c).toBe("23514");
     expect(cod(await insertar("gnd_ciiu", { ciiu: "47521" }))).toBe("22001");
     expect(
-      cod(await insertar("gnd_ciiu", { tenant_id: X, ruc: "20100070970" })),
+      cod(await insertar("gnd_ciiu", { tenant_id: X, ruc: "20701000260" })),
       "ya en X",
     ).toBe("23505");
     expect(
-      cod(await insertar("gnd_ciiu", { tenant_id: Z, ruc: "20100070970" })),
+      cod(await insertar("gnd_ciiu", { tenant_id: Z, ruc: "20701000260" })),
       "mismo RUC en otro estudio",
     ).toBe("ok");
   });

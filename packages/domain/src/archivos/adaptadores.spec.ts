@@ -23,7 +23,7 @@ describe("compraLeidaAFila · mapeo", () => {
     expect(fila.id).toBe("c1");
     expect(fila.estado).toBe("original");
     expect(fila.comprobante).toEqual({ tipo: "01", serie: "F001", numero: "123" });
-    expect(fila.proveedor).toEqual({ tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR DE PRUEBA SAC" });
+    expect(fila.proveedor).toEqual({ tipo: "6", numero: "20701000260", razonSocial: "PROVEEDOR DE PRUEBA SAC" });
     expect(fila.fechaEmision).toBe("2026-10-05");
     expect(fila.montos.moneda).toBe("PEN");
     expect(fila.montos.obtener("biDg").toString()).toBe("100.00");
@@ -53,7 +53,7 @@ describe("compraLeidaAFila · mapeo", () => {
 
   it("sin razón social la fila no la lleva, sin aviso", () => {
     const { fila, avisos } = compraLeidaAFila(conRazon(null));
-    expect(fila.proveedor).toEqual({ tipo: "6", numero: "20100070970" });
+    expect(fila.proveedor).toEqual({ tipo: "6", numero: "20701000260" });
     expect(avisos).toEqual([]);
   });
 

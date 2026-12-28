@@ -61,7 +61,7 @@ describe("CA-6 · lo que no es duplicado", () => {
   it("otro proveedor, otro tipo de documento del proveedor, otro tipo de comprobante o otra serie", () => {
     const base = compro("a", "F001", "123");
     expect(dup([base, compro("b", "F001", "123", { proveedor: { tipo: "6", numero: "20700000011" } })])).toEqual([]);
-    expect(dup([base, compro("b", "F001", "123", { proveedor: { tipo: "7", numero: "20100070970" } })])).toEqual([]);
+    expect(dup([base, compro("b", "F001", "123", { proveedor: { tipo: "7", numero: "20701000260" } })])).toEqual([]);
     expect(
       dup([base, filaReemplazo(undefined, { id: "b", comprobante: { tipo: "03", serie: "F001", numero: "123" } })]),
     ).toEqual([]);

@@ -24,16 +24,16 @@ const fila = (id: string, numero: string, m: Record<string, string>): FilaEvalua
   documento: { moneda: "PEN", tipoCambio: null },
 });
 const contexto = (o: Partial<ContextoReglas> = {}): ContextoReglas => ({
-  proveedoresConocidos: [{ tipo: "6", numero: "20100070970" }],
+  proveedoresConocidos: [{ tipo: "6", numero: "20701000260" }],
   proveedoresIsc: [{ tipo: "6", numero: "20500000009" }],
   diccionario: DICCIONARIO_GLOSAS_BASE,
   ...o,
 });
 const FILAS: FilaEvaluable[] = [
-  fila("a", "20100070970", { biDg: "100.00", igvDg: "18.00", total: "118.00" }),
+  fila("a", "20701000260", { biDg: "100.00", igvDg: "18.00", total: "118.00" }),
   fila("b", "20999999999", { biDg: "21.48", igvDg: "1.61", total: "23.09" }),
   fila("c", "20500000009", { biDgng: "50.00", igvDgng: "0.00", total: "50.00" }),
-  fila("d", "20100070970", { biDng: "770.00", igvDng: "138.60", total: "908.60" }),
+  fila("d", "20701000260", { biDng: "770.00", igvDng: "138.60", total: "908.60" }),
 ];
 
 describe("crearEvaluadorReglas: evaluarReglas con el contexto validado al crear (T25c b)", () => {
@@ -72,7 +72,7 @@ describe("crearEvaluadorReglas: evaluarReglas con el contexto validado al crear 
   });
 
   it("cambiar el contexto después de crear no cambia lo evaluado (queda la copia validada)", () => {
-    const conocidosMutables = [{ tipo: "6", numero: "20100070970" }];
+    const conocidosMutables = [{ tipo: "6", numero: "20701000260" }];
     const ctx = contexto({ proveedoresConocidos: conocidosMutables });
     const evaluar = crearEvaluadorReglas(ctx);
     const antes = evaluar(FILAS);

@@ -19,7 +19,7 @@ function fila(i: number, usd: boolean): FilaReemplazo {
     id: `f${i}`,
     estado: i % 7 === 0 ? "excluida" : "original",
     comprobante: { tipo: "01", serie: i % 2 ? "F001" : "f002", numero: String(i).padStart((i % 5) + 1, "0") },
-    proveedor: { tipo: "6", numero: "20100070970", razonSocial: i % 3 ? "ÑANDÚ & CÍA S.A.C." : "ACME" },
+    proveedor: { tipo: "6", numero: "20701000260", razonSocial: i % 3 ? "ÑANDÚ & CÍA S.A.C." : "ACME" },
     fechaEmision: `2026-${i % 2 ? "09" : "10"}-${String((i % 28) + 1).padStart(2, "0")}`,
     // 072 (R-1): los montos van en soles; `moneda` y el tipo de cambio describen el comprobante.
     moneda,

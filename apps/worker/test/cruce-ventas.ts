@@ -125,7 +125,7 @@ export function emitidosBase(): ComprobanteEmitidoSol[] {
       serie: "F001",
       numero: "55",
       tipoDocReceptor: "6",
-      docReceptor: "20100070970",
+      docReceptor: "20701000260",
       nombreReceptor: "<script>alert(1)</script>",
       moneda: "USD",
       tipoCambio: "3.752",

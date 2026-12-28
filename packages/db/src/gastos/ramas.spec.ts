@@ -144,7 +144,7 @@ describe("aprender: argumentos de forma equivocada (sin ir a la BD)", () => {
 describe("ciiu: argumentos de forma equivocada (sin ir a la BD)", () => {
   it("ciiuPendientes: rucs que no es arreglo o trae no-textos -> 22023", async () => {
     const { tx, llamadas } = txFalso({ rows: [] });
-    expect(await codigo(() => ciiuPendientes(tx, "20100070970" as never))).toBe(
+    expect(await codigo(() => ciiuPendientes(tx, "20701000260" as never))).toBe(
       "22023",
     );
     expect(await codigo(() => ciiuPendientes(tx, [1] as never))).toBe("22023");
@@ -160,9 +160,9 @@ describe("ciiu: argumentos de forma equivocada (sin ir a la BD)", () => {
   it.each([
     ["entradas no es arreglo", "x"],
     ["entradas es null", null],
-    ["el RUC no es texto", [{ ruc: 20100070970, ciiu: "4711" }]],
-    ["el CIIU es un número", [{ ruc: "20100070970", ciiu: 4711 }]],
-    ["el CIIU falta (undefined)", [{ ruc: "20100070970" }]],
+    ["el RUC no es texto", [{ ruc: 20701000260, ciiu: "4711" }]],
+    ["el CIIU es un número", [{ ruc: "20701000260", ciiu: 4711 }]],
+    ["el CIIU falta (undefined)", [{ ruc: "20701000260" }]],
     ["un elemento es null", [null]],
   ])("guardarCiiu: %s -> 22023", async (_n, entradas) => {
     const { tx, llamadas } = txFalso({ rows: [{ n: 1 }] });
@@ -176,14 +176,14 @@ describe("ciiu: argumentos de forma equivocada (sin ir a la BD)", () => {
     const { tx, llamadas } = txFalso({ rows: [{ n: "2" }] });
     expect(
       await guardarCiiu(tx, [
-        { ruc: "20100070970", ciiu: "4711" },
-        { ruc: "20100070971", ciiu: null },
+        { ruc: "20701000260", ciiu: "4711" },
+        { ruc: "20701000261", ciiu: null },
       ]),
     ).toBe(2);
     expect(llamadas).toHaveLength(1);
     expect(JSON.parse(llamadas[0]!.valores[0] as string)).toEqual([
-      { ruc: "20100070970", ciiu: "4711" },
-      { ruc: "20100070971", ciiu: null },
+      { ruc: "20701000260", ciiu: "4711" },
+      { ruc: "20701000261", ciiu: null },
     ]);
   });
 });
@@ -362,16 +362,16 @@ describe("leerContextoGastos: respuestas incompletas de la BD", () => {
 
   it("proveedor sin CIIU en la caché, sin historial y que no es RUC: ciiu null y conteos en 0", async () => {
     const { tx, llamadas } = txFalso(
-      { rows: [{ umbral: 4, ciiu_proveedores: { "20100070970": "4711" } }] },
+      { rows: [{ umbral: 4, ciiu_proveedores: { "20701000260": "4711" } }] },
       { rows: [] },
     );
     const r = await leerContextoGastos(tx, {
       ...e,
       proveedores: [
-        { tipo: "6", numero: "20100070970" },
-        { tipo: "6", numero: "20100070971" },
+        { tipo: "6", numero: "20701000260" },
+        { tipo: "6", numero: "20701000261" },
         { tipo: "1", numero: "12345678" },
-        { tipo: "6", numero: "20100070970" },
+        { tipo: "6", numero: "20701000260" },
       ],
     });
     expect(r.umbral).toBe(4);
@@ -384,7 +384,7 @@ describe("leerContextoGastos: respuestas incompletas de la BD", () => {
       [0, 0, 0],
     ]);
     expect(llamadas).toHaveLength(2);
-    expect(llamadas[0]!.valores[1]).toEqual(["20100070970", "20100070971"]);
+    expect(llamadas[0]!.valores[1]).toEqual(["20701000260", "20701000261"]);
   });
 });
 

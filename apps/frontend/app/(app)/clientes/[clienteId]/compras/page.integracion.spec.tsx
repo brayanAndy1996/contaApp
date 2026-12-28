@@ -392,7 +392,7 @@ describe("/clientes/:id/compras · ensamblado (spec 015 T10)", () => {
       };
       await escribir(M.campos.serie, "f001");
       await escribir(M.campos.numero, "9001");
-      await escribir(M.campos.documento, "20100070970");
+      await escribir(M.campos.documento, "20701000260");
       await escribir(M.campos.razonSocial, "PROVEEDOR NUEVO S.A.C.");
       await user.type(
         within(screen.getByRole("dialog", { name: M.formularioAgregar })).getByLabelText(M.campos.fecha),

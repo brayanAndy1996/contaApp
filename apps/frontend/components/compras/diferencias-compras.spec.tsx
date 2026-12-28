@@ -45,7 +45,7 @@ describe("DiferenciasCompras (spec 015 T3, D-14)", () => {
             origenExistente: "manual",
             campos: ["documento", "razonSocial", "campo_nuevo"],
             valoresSire: {
-              documento: "20100070970",
+              documento: "20701000260",
               razonSocial: TEXTO_HOSTIL,
               campo_nuevo: "x",
             },
@@ -56,7 +56,7 @@ describe("DiferenciasCompras (spec 015 T3, D-14)", () => {
     expect(screen.getByText("Manual")).toBeTruthy();
     // El documento no se formatea como monto.
     expect(
-      screen.getByText(`${M.campos.documento}: 20100070970`),
+      screen.getByText(`${M.campos.documento}: 20701000260`),
     ).toBeTruthy();
     expect(
       screen.getByText(`${M.campos.razonSocial}: ${TEXTO_HOSTIL}`),

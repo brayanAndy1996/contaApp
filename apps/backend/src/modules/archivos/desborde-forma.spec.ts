@@ -20,7 +20,7 @@ class FueraDeRango extends Error {}
 const fuera = (): Error => new FueraDeRango();
 
 const CAB_VENTAS: CabeceraTxt = {
-  rucDeclarante: "20100070970",
+  rucDeclarante: "20701000260",
   periodo: "202610",
   libro: "ventas",
 };
@@ -47,7 +47,7 @@ function venta(n: number, montos: MontosVenta): FilaReemplazoVenta {
     id: `01-F001-${n}`,
     estado: "agregada",
     comprobante: { tipo: "01", serie: "F001", numero: String(n) },
-    contraparte: { tipo: "6", numero: "20100070970" },
+    contraparte: { tipo: "6", numero: "20701000260" },
     fechaEmision: "2026-10-05",
     montos,
     tipoCambio: null,
@@ -82,7 +82,7 @@ function compra(
     id: `c${n}`,
     estado: "agregada",
     comprobante: { tipo: "01", serie: "F001", numero: String(n) },
-    proveedor: { tipo: "6", numero: "20100070970" },
+    proveedor: { tipo: "6", numero: "20701000260" },
     fechaEmision: "2026-10-05",
     moneda: origenUsd === null ? "PEN" : "USD",
     montos,

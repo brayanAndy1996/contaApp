@@ -76,9 +76,9 @@ describe("CA-7 · bloqueo por construcción (D4)", () => {
     const malas: FilaReemplazo[][] = [
       [filaReemplazo(undefined, { moneda: "USD", tipoCambio: null })],
       [filaReemplazo(undefined, { id: "a" }), filaReemplazo(undefined, { id: "b" })],
-      [filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20100070970", razonSocial: "A|B" } })],
+      [filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20701000260", razonSocial: "A|B" } })],
       [filaReemplazo(undefined, { fechaEmision: "2026-11-01" })],
-      [filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20100070971" } })],
+      [filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20701000261" } })],
     ];
     for (const filas of malas) expect(() => gen(filas)).toThrow(ArchivoNoPrevalidadoError);
   });
@@ -93,7 +93,7 @@ describe("CA-7 · bloqueo por construcción (D4)", () => {
   });
 
   it("una fila mutada después de prevalidar no se cuela: generarTxt vuelve a prevalidar", () => {
-    const f = filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20100070970", razonSocial: "ACME" } });
+    const f = filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20701000260", razonSocial: "ACME" } });
     expect(() => gen([f])).not.toThrow();
     (f.proveedor as { razonSocial?: string }).razonSocial = "A|B";
     expect(() => gen([f])).toThrow(ArchivoNoPrevalidadoError);
@@ -102,7 +102,7 @@ describe("CA-7 · bloqueo por construcción (D4)", () => {
   it("un getter que cambia de valor tras la primera lectura no se cuela en los bytes", () => {
     let lecturas = 0;
     const fila = { ...filaReemplazo() } as Record<string, unknown>;
-    fila.proveedor = Object.defineProperty({ tipo: "6", numero: "20100070970" }, "razonSocial", {
+    fila.proveedor = Object.defineProperty({ tipo: "6", numero: "20701000260" }, "razonSocial", {
       enumerable: true,
       get: () => (++lecturas === 1 ? "ACME SAC" : "MAL|MAL"),
     });
@@ -165,10 +165,10 @@ describe("CA-9 · formato provisional y versiones (D5)", () => {
 describe("contenido exacto del TXT provisional (D8, byte por byte)", () => {
   it("una fila PEN con ñ en la razón social, codificada en latin1 (ñ = 0xF1)", () => {
     const f = filaReemplazo({ biDg: "100.00", igvDg: "18.00" }, {
-      proveedor: { tipo: "6", numero: "20100070970", razonSocial: "PEÑA SAC" },
+      proveedor: { tipo: "6", numero: "20701000260", razonSocial: "PEÑA SAC" },
     });
     const esperado =
-      "202610|01|F001|123|05/10/2026|6|20100070970|PEÑA SAC|PEN||100.00|18.00|0.00|0.00|0.00|0.00|0.00|0.00|0.00|0.00|118.00\r\n";
+      "202610|01|F001|123|05/10/2026|6|20701000260|PEÑA SAC|PEN||100.00|18.00|0.00|0.00|0.00|0.00|0.00|0.00|0.00|0.00|118.00\r\n";
     const r = gen([f]);
     expect(Array.from(r.bytes)).toEqual(bytesLatin1(esperado));
     expect(r.bytes).toContain(0xd1);
@@ -177,7 +177,7 @@ describe("contenido exacto del TXT provisional (D8, byte por byte)", () => {
 
   it("una fila USD lleva el TC con 3 decimales; sin razón social el campo queda vacío", () => {
     const f = filaReemplazo({ biDg: "0.15", igvDg: "0.03" }, { moneda: "USD", tipoCambio: "3.3" });
-    const esperado = "202610|01|F001|123|05/10/2026|6|20100070970||USD|3.300|0.15|0.03|0.00|0.00|0.00|0.00|0.00|0.00|0.00|0.00|0.18\r\n";
+    const esperado = "202610|01|F001|123|05/10/2026|6|20701000260||USD|3.300|0.15|0.03|0.00|0.00|0.00|0.00|0.00|0.00|0.00|0.00|0.18\r\n";
     expect(latin1(gen([f]).bytes)).toBe(esperado);
   });
 
@@ -187,7 +187,7 @@ describe("contenido exacto del TXT provisional (D8, byte por byte)", () => {
   });
 
   it("no recorta ni normaliza el texto: los espacios de la razón social se conservan", () => {
-    const f = filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20100070970", razonSocial: "  ACME  SAC " } });
+    const f = filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20701000260", razonSocial: "  ACME  SAC " } });
     expect(latin1(gen([f]).bytes)).toContain("|  ACME  SAC |PEN|");
   });
 
@@ -259,11 +259,11 @@ describe("D6 · orden de líneas y determinismo", () => {
   it("a igual comprobante salvo el documento del proveedor, ordena por documento", () => {
     const filas = [
       f("a", { proveedor: { tipo: "6", numero: "20700000070" } }),
-      f("b", { proveedor: { tipo: "6", numero: "20100070970" } }),
+      f("b", { proveedor: { tipo: "6", numero: "20701000260" } }),
       f("c", { proveedor: { tipo: "6", numero: "20700000011" } }),
     ];
     const docs = lineasCrlf(gen(filas).bytes).map((l) => l.split("|")[6]);
-    expect(docs).toEqual(["20100070970", "20700000011", "20700000070"]);
+    expect(docs).toEqual(["20700000011", "20700000070", "20701000260"]);
   });
 
   it("dos llamadas con las mismas filas dan los mismos bytes, nombres y líneas", () => {

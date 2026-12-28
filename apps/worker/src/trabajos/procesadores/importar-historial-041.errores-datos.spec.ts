@@ -19,7 +19,7 @@ import { importarHistorial } from "./importar-historial.js";
 const IMPORTACION = "0194a1b2-0000-7000-8000-0000000000c1";
 const CLIENTE = "0194a1b2-0000-7000-8000-0000000000c2";
 const RUC = "20700000002";
-const PROV = "20100070970";
+const PROV = "20701000260";
 const TOKEN_CANARIO = "CANARIO-TOKEN-h1";
 
 type Carga = Record<string, unknown>;

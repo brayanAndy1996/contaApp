@@ -41,7 +41,7 @@ describe("CATALOGO_REGLAS_MOTOR (RF-089, P-8)", () => {
 
 describe("esRucAportable (P-10)", () => {
   it("RUC (tipo 6) que empieza en 20: sí", () => {
-    expect(esRucAportable({ tipo: "6", numero: "20100070970" })).toBe(true);
+    expect(esRucAportable({ tipo: "6", numero: "20701000260" })).toBe(true);
     expect(esRucAportable({ tipo: "6", numero: "20999999999" })).toBe(true);
   });
 
@@ -56,8 +56,8 @@ describe("esRucAportable (P-10)", () => {
   });
 
   it("tipo 0 (sin documento) u otros tipos, aunque el número empiece en 20: no", () => {
-    expect(esRucAportable({ tipo: "0", numero: "20100070970" })).toBe(false);
-    expect(esRucAportable({ tipo: "7", numero: "20100070970" })).toBe(false);
-    expect(esRucAportable({ tipo: "A", numero: "20100070970" })).toBe(false);
+    expect(esRucAportable({ tipo: "0", numero: "20701000260" })).toBe(false);
+    expect(esRucAportable({ tipo: "7", numero: "20701000260" })).toBe(false);
+    expect(esRucAportable({ tipo: "A", numero: "20701000260" })).toBe(false);
   });
 });

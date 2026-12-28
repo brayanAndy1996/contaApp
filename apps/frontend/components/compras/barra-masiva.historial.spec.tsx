@@ -31,7 +31,7 @@ import { BarraMasiva } from "./barra-masiva";
 
 const OP = uuidDe(9, 1);
 const RUTA_CLASIFICAR = `POST ${BASE}/masivas/clasificar`;
-const PROVEEDOR_X = { tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR X S.A.C." };
+const PROVEEDOR_X = { tipo: "6", numero: "20701000260", razonSocial: "PROVEEDOR X S.A.C." };
 const PROVEEDOR_Y = { tipo: "6", numero: "20555555551", razonSocial: "PROVEEDOR Y S.A.C." };
 
 beforeEach(() => reiniciarSesion());

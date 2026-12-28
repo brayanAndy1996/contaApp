@@ -316,7 +316,7 @@ describe("revisarBuzonRespuestaSchema y abrirMensajeRespuestaSchema", () => {
   });
   it("el trabajo no deja salir tenantId, ruc, parámetros ni resultado (CA-10)", () => {
     const r = datos(revisarBuzonRespuestaSchema, {
-      trabajo: { ...trabajo(), tenantId: randomUUID(), ruc: "20100070970", parametros: { mensajeId: randomUUID() }, resultado: { nuevos: 1 } },
+      trabajo: { ...trabajo(), tenantId: randomUUID(), ruc: "20701000260", parametros: { mensajeId: randomUUID() }, resultado: { nuevos: 1 } },
     });
     const t = r.trabajo as Record<string, unknown>;
     for (const k of ["tenantId", "ruc", "parametros", "resultado"]) expect(t).not.toHaveProperty(k);

@@ -181,7 +181,7 @@ describe("eliminarRegla: entrada inválida", () => {
 
 describe("recordarRegla: la regla escrita se relee en la misma transacción", () => {
   it("si la relectura no la encuentra, falla (no devuelve una regla inventada)", async () => {
-    const compra = filas({ id: COMPRA, periodo: "202610", doc_tipo: "6", doc_numero: "20100070970" });
+    const compra = filas({ id: COMPRA, periodo: "202610", doc_tipo: "6", doc_numero: "20701000260" });
     const { tx, llamadas } = txFalsa([compra, filas({ id: REGLA }), escritas(0), vacio()]);
     await expect(
       recordarRegla(tx, { clienteId: CLIENTE, compraIds: [COMPRA], destino: "DNG", versionBase: null, usuarioId: USUARIO }),
@@ -194,12 +194,12 @@ describe("reglasHistorialVigentes (aplicar.ts)", () => {
   it("pasa cliente y periodo como parámetros y traduce las columnas a la forma pública", async () => {
     const { tx, llamadas } = txFalsa([
       filas(
-        { regla_id: REGLA, doc_tipo: "6", doc_numero: "20100070970", destino: "DNG", version: 3 },
+        { regla_id: REGLA, doc_tipo: "6", doc_numero: "20701000260", destino: "DNG", version: 3 },
         { regla_id: COMPRA, doc_tipo: "1", doc_numero: "AB-123", destino: "DGNG", version: 1 },
       ),
     ]);
     expect(await reglasHistorialVigentes(tx, CLIENTE, "202610")).toEqual([
-      { reglaId: REGLA, docTipo: "6", docNumero: "20100070970", destino: "DNG", version: 3 },
+      { reglaId: REGLA, docTipo: "6", docNumero: "20701000260", destino: "DNG", version: 3 },
       { reglaId: COMPRA, docTipo: "1", docNumero: "AB-123", destino: "DGNG", version: 1 },
     ]);
     expect(llamadas).toHaveLength(1);

@@ -143,7 +143,7 @@ function cache(o: {
 const ctx = (
   t = "00000000-0000-4000-8000-0000000000a1",
   cl = "00000000-0000-4000-8000-0000000000c1",
-  ruc = "20100070970",
+  ruc = "20701000260",
 ) => ({ tenantId: t, clienteId: cl, ruc });
 
 describe("CA-11: obtención, caché y single-flight", () => {
@@ -159,7 +159,7 @@ describe("CA-11: obtención, caché y single-flight", () => {
     expect(new Set(tokens)).toEqual(new Set([auth.tokens[0]]));
     // El adaptador recibió las credenciales del cliente y su RUC.
     expect(auth.credenciales[0]).toMatchObject({
-      ruc: "20100070970",
+      ruc: "20701000260",
       clientSecret: SECRETO,
     });
   });
@@ -230,7 +230,7 @@ describe("CA-11: obtención, caché y single-flight", () => {
     const y = ctx(
       undefined,
       "00000000-0000-4000-8000-0000000000c2",
-      "20100070971",
+      "20701000261",
     );
     const t1 = await a.c.obtener(x);
     const t2 = await a.c.obtener(y);
@@ -320,7 +320,7 @@ describe("CA-11: 401, errores y valores alterados", () => {
     const y = ctx(
       undefined,
       "00000000-0000-4000-8000-0000000000c2",
-      "20100070971",
+      "20701000261",
     );
     const tokenX = await c.obtener(x);
     const valorX = (await redis.getBuffer(

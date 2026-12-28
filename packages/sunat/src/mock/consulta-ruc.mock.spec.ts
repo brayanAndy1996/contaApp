@@ -15,7 +15,7 @@ import type { ConsultaRuc } from "../puertos.js";
 //    "datos" -> ErrorDatos; sin `veces`, hasta fallar(null); con `veces: n`, las siguientes n llamadas.
 //  - `llamadas` (total, incluye fallidas) y `llamadasDe(ruc)`.
 //  - Los errores no llevan el RUC ni dato de entrada (message fijo, como en errores.ts).
-const RUC_A = "20100070970";
+const RUC_A = "20701000260";
 const RUC_B = "20100000001";
 const RUC_FALLA_TRANSITORIA = "20100000007";
 const RUC_FALLA_DATOS = "20100000008";

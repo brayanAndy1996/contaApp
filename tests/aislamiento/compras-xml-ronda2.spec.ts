@@ -231,8 +231,8 @@ describe("H-016-8 · el INSERT del worker en compra_version queda acotado a n = 
       await admin.query(
         `insert into compra (tenant_id, cliente_id, periodo, propuesta_id, clave, tipo_doc, serie, numero, doc_tipo, doc_numero,
                              fecha, moneda, origen, version_vigente)
-         values ($1, $2, $3, $4, $5, '01', 'F001', $6, '6', '20100070970', '2026-10-05', 'PEN', 'sire', 1) returning id`,
-        [X, cx.id, PERIODO, propuestaId, claveCompra("01", "F001", numeroC, "6", "20100070970"), numeroC],
+         values ($1, $2, $3, $4, $5, '01', 'F001', $6, '6', '20701000260', '2026-10-05', 'PEN', 'sire', 1) returning id`,
+        [X, cx.id, PERIODO, propuestaId, claveCompra("01", "F001", numeroC, "6", "20701000260"), numeroC],
       )
     ).rows[0].id as string;
     const r = await codigoDe(
@@ -251,8 +251,8 @@ describe("H-016-8 · el INSERT del worker en compra_version queda acotado a n = 
           await tx.query(
             `insert into compra (cliente_id, periodo, propuesta_id, clave, tipo_doc, serie, numero, doc_tipo, doc_numero,
                                  fecha, moneda, origen, version_vigente)
-             values ($1, $2, $3, $4, '01', 'F001', $5, '6', '20100070970', '2026-10-05', 'PEN', 'sire', 1) returning id`,
-            [cx.id, PERIODO, propuestaId, claveCompra("01", "F001", numeroC, "6", "20100070970"), numeroC],
+             values ($1, $2, $3, $4, '01', 'F001', $5, '6', '20701000260', '2026-10-05', 'PEN', 'sire', 1) returning id`,
+            [cx.id, PERIODO, propuestaId, claveCompra("01", "F001", numeroC, "6", "20701000260"), numeroC],
           )
         ).rows[0].id as string;
         await tx.query(INSERTAR_VERSION, valoresVersion(id, 2));
@@ -267,12 +267,12 @@ describe("H-016-8 · el INSERT del worker en compra_version queda acotado a n = 
     const nueva = () => {
       const n = numero();
       return {
-        clave: claveCompra("01", "F001", n, "6", "20100070970"),
+        clave: claveCompra("01", "F001", n, "6", "20701000260"),
         tipoDoc: "01",
         serie: "F001",
         numero: n,
         docTipo: "6",
-        docNumero: "20100070970",
+        docNumero: "20701000260",
         razonSocial: "PROVEEDOR SINTETICO SAC",
         fecha: "2026-10-05",
         moneda: "PEN" as const,

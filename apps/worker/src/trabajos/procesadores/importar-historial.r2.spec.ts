@@ -97,7 +97,7 @@ const correr = (b: ReturnType<typeof bd>, api: SireApiClient, intentos = 0) =>
     conToken: (usar) => usar("tok"),
   });
 
-const PROV = "20100070970";
+const PROV = "20701000260";
 const candidataDe = (b: ReturnType<typeof bd>, ruc: string): Carga | undefined =>
   b.completar[0]?.candidatas.find((c) => c.doc_numero === ruc);
 

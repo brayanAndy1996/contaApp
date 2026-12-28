@@ -64,7 +64,7 @@ async function cargar(
     await cx.query(
       `insert into compra (tenant_id, cliente_id, periodo, propuesta_id, clave, tipo_doc, serie, numero, doc_tipo, doc_numero,
                            razon_social, fecha, moneda, tipo_cambio, origen, version_vigente, descartada_en)
-       select $1, $2, $3, $4, '01|F001|' || i || '|6|20100070970', '01', 'F001', i::text, '6', '20100070970',
+       select $1, $2, $3, $4, '01|F001|' || i || '|6|20701000260', '01', 'F001', i::text, '6', '20701000260',
               'PROVEEDOR SINTETICO SAC', date '2026-10-05', 'PEN', null, 'sire', 1,
               case when i % 20 = 0 then now() else null end
          from generate_series(1, $5::int) i`,

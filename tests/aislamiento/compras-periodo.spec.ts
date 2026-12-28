@@ -468,7 +468,7 @@ describe("leerFilasReemplazo · entrega a 012b (D-10, CA-14)", () => {
       numero: "1",
       tipoDoc: "01",
       docTipo: "6",
-      docNumero: "20100070970",
+      docNumero: "20701000260",
     });
   });
 
@@ -608,7 +608,7 @@ describe("leerExistentesCompras · lo que compara la descarga repetida (D-18, DU
       numero: "1",
       propuestaId: propX,
       razonSocial: "CANARIO-RAZON SAC",
-      docNumero: "20100070970",
+      docNumero: "20701000260",
     });
     const [e] = await comoBackend((tx) =>
       leerExistentesCompras(tx, c.id, PERIODO),
@@ -626,7 +626,7 @@ describe("leerExistentesCompras · lo que compara la descarga repetida (D-18, DU
       true,
     );
     expect(
-      Object.values(e.campos).some((v) => v.includes("20100070970")),
+      Object.values(e.campos).some((v) => v.includes("20701000260")),
       "el documento del proveedor entra en la comparacion",
     ).toBe(true);
     expect(JSON.stringify(e)).not.toContain("CANARIO-RAZON");

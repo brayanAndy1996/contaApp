@@ -26,8 +26,8 @@ describe("valores de la línea", () => {
 
   it("ordena por el tipo de documento del proveedor a igual comprobante", () => {
     const filas = [
-      filaReemplazo(undefined, { id: "a", proveedor: { tipo: "7", numero: "20100070970" } }),
-      filaReemplazo(undefined, { id: "b", proveedor: { tipo: "6", numero: "20100070970" } }),
+      filaReemplazo(undefined, { id: "a", proveedor: { tipo: "7", numero: "20701000260" } }),
+      filaReemplazo(undefined, { id: "b", proveedor: { tipo: "6", numero: "20701000260" } }),
     ];
     const lineas = lineasCrlf(generarTxt(filas, CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL }).bytes);
     expect(lineas.map((l) => l.split("|")[5])).toEqual(["6", "7"]);

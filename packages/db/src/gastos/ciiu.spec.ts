@@ -175,14 +175,14 @@ describe("guardarCiiu (R-14, CA-16)", () => {
   });
 
   it.each([
-    ["RUC de 10 dígitos", { ruc: "2010007097", ciiu: "4771" }],
-    ["RUC de 12 dígitos", { ruc: "201000709701", ciiu: "4771" }],
-    ["RUC con letras", { ruc: "2010007097A", ciiu: "4771" }],
+    ["RUC de 10 dígitos", { ruc: "2070100026", ciiu: "4771" }],
+    ["RUC de 12 dígitos", { ruc: "207010002601", ciiu: "4771" }],
+    ["RUC con letras", { ruc: "2070100026A", ciiu: "4771" }],
     ["RUC vacío", { ruc: "", ciiu: "4771" }],
-    ["CIIU de 3 dígitos", { ruc: "20100070970", ciiu: "477" }],
-    ["CIIU de 5 dígitos", { ruc: "20100070970", ciiu: "47711" }],
-    ["CIIU con letra", { ruc: "20100070970", ciiu: "47A1" }],
-    ["CIIU vacío", { ruc: "20100070970", ciiu: "" }],
+    ["CIIU de 3 dígitos", { ruc: "20701000260", ciiu: "477" }],
+    ["CIIU de 5 dígitos", { ruc: "20701000260", ciiu: "47711" }],
+    ["CIIU con letra", { ruc: "20701000260", ciiu: "47A1" }],
+    ["CIIU vacío", { ruc: "20701000260", ciiu: "" }],
   ])(
     "%s -> 22023 y no guarda ni las entradas válidas del mismo lote",
     async (_n, mala) => {
@@ -242,9 +242,9 @@ describe("guardarCiiu (R-14, CA-16)", () => {
 });
 
 pruebasTraduccion([
-  ["ciiuPendientes", (tx) => ciiuPendientes(tx, ["20100070970"])],
+  ["ciiuPendientes", (tx) => ciiuPendientes(tx, ["20701000260"])],
   [
     "guardarCiiu",
-    (tx) => guardarCiiu(tx, [{ ruc: "20100070970", ciiu: "4771" }]),
+    (tx) => guardarCiiu(tx, [{ ruc: "20701000260", ciiu: "4771" }]),
   ],
 ]);

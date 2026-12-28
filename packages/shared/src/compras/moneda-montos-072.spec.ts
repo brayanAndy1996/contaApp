@@ -42,7 +42,7 @@ const fila = (o: Record<string, unknown> = {}) => ({
   tipo: "01",
   serie: "F001",
   numero: "1",
-  proveedor: { tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR SINTETICO SAC" },
+  proveedor: { tipo: "6", numero: "20701000260", razonSocial: "PROVEEDOR SINTETICO SAC" },
   fecha: "2026-10-05",
   moneda: "USD",
   tipoCambio: "3.750",
@@ -182,7 +182,7 @@ describe("GET …/compras/resumen: montosUsd", () => {
 describe("lupa: comparable", () => {
   const detalle = (o: Record<string, unknown> = {}) => ({
     cabecera: {
-      ruc: "20100070970",
+      ruc: "20701000260",
       razonSocial: null,
       proveedorNuevo: false,
       tipo: "01",
@@ -253,7 +253,7 @@ describe("versiones y envíos: avisosMoneda opcional", () => {
     sinCoincidenciaEn: null,
   };
   const resumenEnvio = {
-    ruc: "20100070970",
+    ruc: "20701000260",
     razonSocial: "CLIENTE SINTETICO SAC",
     periodo: "202610",
     libro: "compras",

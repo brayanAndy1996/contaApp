@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { aprenderDeHistorial } from "./index";
 import type { FilaHistorial } from "./index";
 
-const RUC = "20100070970";
+const RUC = "20701000260";
 type Dest = "DG" | "DGNG" | "DNG";
 /** `FilaHistorial` con los campos que T20 añade; asignable hoy y después a `FilaHistorial`. */
 type FilaCmp = FilaHistorial & { serie?: string; numero?: string };

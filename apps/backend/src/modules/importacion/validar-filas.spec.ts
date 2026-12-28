@@ -109,7 +109,7 @@ describe("validarFilas · RUC", () => {
         `${rucConPrefijo("20", 7).slice(0, 10)}${(Number(rucConPrefijo("20", 7)[10]) + 1) % 10}`,
     ],
     ["menos de 11 dígitos", () => rucConPrefijo("20", 7).slice(0, 10)],
-    ["letras", () => "2010007097X"],
+    ["letras", () => "2070100026X"],
     ["vacío", () => ""],
     [
       "con un espacio interior",

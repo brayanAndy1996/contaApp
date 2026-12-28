@@ -62,7 +62,7 @@ describe("explicaciones de estructura", () => {
     ]);
     const largo = prev([filaReemplazo(undefined, { comprobante: { tipo: "01", serie: "F0011", numero: "1" } })]).errores;
     expect(largo[0]?.explicacion).toBe("El campo serie supera el máximo de 4 caracteres");
-    const car = prev([filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20100070970", razonSocial: "AB \u{1F600}" } })]).errores;
+    const car = prev([filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20701000260", razonSocial: "AB \u{1F600}" } })]).errores;
     expect(car[0]?.explicacion).toBe("El campo razonSocial tiene un carácter no permitido (U+1F600) en la posición 3");
   });
 
@@ -102,7 +102,7 @@ describe("forma del XML y del contexto", () => {
   });
 
   it("razonSocial: undefined cuenta como ausente", () => {
-    const f = filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20100070970", razonSocial: undefined } as never });
+    const f = filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20701000260", razonSocial: undefined } as never });
     expect(prev([f]).errores).toEqual([]);
   });
 
@@ -126,7 +126,7 @@ describe("formato que incluye las excluidas (D14, desvío de T9)", () => {
 
   it("las excluidas van al TXT, así que se prevalidan como las demás y cuentan para SIN_FILAS", () => {
     expect(prev([excluida()], { registro }).apto).toBe(true);
-    const rota = excluida({ proveedor: { tipo: "6", numero: "20100070970", razonSocial: "A|B" } });
+    const rota = excluida({ proveedor: { tipo: "6", numero: "20701000260", razonSocial: "A|B" } });
     expect(prev([filaReemplazo(), rota], { registro }).errores).toEqual([
       expect.objectContaining({ filaId: "x", codigo: "CARACTER_NO_PERMITIDO", campo: "razonSocial" }),
     ]);

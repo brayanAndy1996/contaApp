@@ -446,7 +446,7 @@ describe("/clientes/:id/compras · página de compras (spec 015 T3)", () => {
             filaDe({
               id: uuidDe(6, 1),
               numero: "7001",
-              proveedor: { tipo: "6", numero: "20100070970", razonSocial: TEXTO_HOSTIL },
+              proveedor: { tipo: "6", numero: "20701000260", razonSocial: TEXTO_HOSTIL },
             }),
           ],
         },

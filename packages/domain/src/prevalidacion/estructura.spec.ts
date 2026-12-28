@@ -12,7 +12,7 @@ const prev = (filas: FilaReemplazo[], periodo = CABECERA.periodo): ResultadoPrev
   prevalidar(filas, { registro: REGISTRO_PROVISIONAL, cabecera: { ...CABECERA, periodo } });
 
 function conRazon(razonSocial: string): FilaReemplazo {
-  return filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20100070970", razonSocial } });
+  return filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20701000260", razonSocial } });
 }
 
 describe("fila válida", () => {
@@ -91,13 +91,13 @@ describe("RUC del proveedor y del declarante (CA-5)", () => {
   const prov = (tipo: string, numero: string) => filaReemplazo(undefined, { proveedor: { tipo, numero } });
 
   it("RUC (tipo 6) válido pasa; con dígito verificador malo da RUC_INVALIDO en numeroDocProveedor", () => {
-    expect(prev([prov("6", "20100070970")]).errores).toEqual([]);
-    expect(prev([prov("6", "20100070971")]).errores).toContainEqual(
+    expect(prev([prov("6", "20701000260")]).errores).toEqual([]);
+    expect(prev([prov("6", "20701000261")]).errores).toContainEqual(
       expect.objectContaining({ filaId: "f1", codigo: "RUC_INVALIDO", campo: "numeroDocProveedor" }),
     );
   });
 
-  it.each([["10 dígitos", "2010007097"], ["12 dígitos", "201000709701"], ["con letra", "2010007097A"], ["prefijo inexistente", "30100070970"]])(
+  it.each([["10 dígitos", "2070100026"], ["12 dígitos", "207010002601"], ["con letra", "2070100026A"], ["prefijo inexistente", "30701000260"]])(
     "RUC del proveedor %s da RUC_INVALIDO",
     (_n, numero) => {
       expect(prev([prov("6", numero)]).errores.map((e) => e.codigo)).toContain("RUC_INVALIDO");
@@ -212,7 +212,7 @@ describe("las filas excluidas no se validan (D4, CA-7)", () => {
       id: "mala",
       estado: "excluida",
       comprobante: { tipo: "01", serie: "", numero: "9" },
-      proveedor: { tipo: "6", numero: "20100070971", razonSocial: "A|B" },
+      proveedor: { tipo: "6", numero: "20701000261", razonSocial: "A|B" },
       fechaEmision: "2026-02-30",
     });
     const r = prev([filaReemplazo(), mala]);

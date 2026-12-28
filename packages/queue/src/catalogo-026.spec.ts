@@ -103,7 +103,7 @@ describe("catálogo 026: parámetros = {periodo} estricto", () => {
   it.each([
     ["clienteId", { clienteId: randomUUID() }],
     ["tenantId", { tenantId: randomUUID() }],
-    ["ruc", { ruc: "20100070970" }],
+    ["ruc", { ruc: "20701000260" }],
     ["clave", { clave: "CANARIO" }],
     ["claveSol", { claveSol: "CANARIO", usuarioSol: "CANARIO" }],
     ["periodos", { periodos: ["202610", "202609"] }],

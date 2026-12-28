@@ -38,7 +38,7 @@ export type EstadoPeriodo = "abierto" | "revisado" | "generado";
 export const TIPO_ARCHIVO = "archivo.generar";
 /** RUC válido, distinto del contribuyente de prueba, para un segundo cliente. */
 export const RUC_OTRO_CLIENTE = "20700000011";
-const RUC_CONTRAPARTE = "20100070970";
+const RUC_CONTRAPARTE = "20701000260";
 
 export interface ParametrosGenerar {
   periodo: string;

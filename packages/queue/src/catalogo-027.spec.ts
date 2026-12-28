@@ -106,7 +106,7 @@ describe("catálogo 027: parámetros = {periodo} estricto", () => {
     ["tenantId", { tenantId: randomUUID() }],
     ["compraIds", { compraIds: [randomUUID()] }],
     ["umbral", { umbral: 3 }],
-    ["ruc", { ruc: "20100070970" }],
+    ["ruc", { ruc: "20701000260" }],
     ["diccionario", { diccionario: ["zapato"] }],
     ["periodos", { periodos: ["202610", "202609"] }],
     ["constructor", { constructor: 1 }],

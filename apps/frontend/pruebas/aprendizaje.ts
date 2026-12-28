@@ -80,7 +80,7 @@ export function importacionDe(parcial: Partial<ImportacionPrueba> = {}): Importa
 export function candidataDe(parcial: Partial<CandidataPrueba> = {}): CandidataPrueba {
   return {
     id: uuidDe(26, 1),
-    proveedor: { tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR PRUEBA S.A.C." },
+    proveedor: { tipo: "6", numero: "20701000260", razonSocial: "PROVEEDOR PRUEBA S.A.C." },
     destinoPropuesto: "DNG",
     conteos: { DG: 0, DGNG: 0, DNG: 11, mixto: 1, total: 12 },
     periodosConProveedor: 5,

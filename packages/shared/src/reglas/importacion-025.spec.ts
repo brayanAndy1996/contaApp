@@ -49,7 +49,7 @@ describe("solicitarImportacionSchema (U-5)", () => {
   it.each([
     ["clienteId", { clienteId: randomUUID() }],
     ["tenantId", { tenantId: randomUUID() }],
-    ["ruc", { ruc: "20100070970" }],
+    ["ruc", { ruc: "20701000260" }],
     ["periodo", { periodo: "202610" }],
     ["lista de periodos explícita", { lista: ["202610", "202609"] }],
   ])("es estricto: rechaza la clave extra %s (el backend calcula los periodos)", (_c, extra) => {
@@ -143,7 +143,7 @@ describe("importacionVistaSchema", () => {
     it("el resumen solo lleva conteos y periodos: descarta montos, RUC y razón social (D-11)", () => {
       const d = datos(
         S,
-        importacion({ resumen: { periodosLeidos: 5, periodosSinDatos: [], candidatas: 14, sinCriterio: 3, ruc: "20100070970", razonSocial: "PROVEEDOR SAC", total: "118.00" } }),
+        importacion({ resumen: { periodosLeidos: 5, periodosSinDatos: [], candidatas: 14, sinCriterio: 3, ruc: "20701000260", razonSocial: "PROVEEDOR SAC", total: "118.00" } }),
       );
       expect(Object.keys(d.resumen).sort()).toEqual(["candidatas", "periodosLeidos", "periodosSinDatos", "sinCriterio"]);
     });
@@ -168,7 +168,7 @@ describe("importacionVistaSchema", () => {
     expect(ok(S, importacion({ solicitadaPor: null }))).toBe(false);
   });
   it("descarta claves ajenas (tenantId, clienteId, ruc, razonSocial, montos)", () => {
-    const d = datos(S, importacion({ tenantId: randomUUID(), clienteId: randomUUID(), ruc: "20100070970", razonSocial: "PROVEEDOR SAC", total: "118.00" }));
+    const d = datos(S, importacion({ tenantId: randomUUID(), clienteId: randomUUID(), ruc: "20701000260", razonSocial: "PROVEEDOR SAC", total: "118.00" }));
     for (const k of ["tenantId", "clienteId", "ruc", "razonSocial", "total"]) expect(k in d).toBe(false);
   });
 });

@@ -71,7 +71,7 @@ export const MENSAJES_REGLAS = {
 export function reglaDe(parcial: Partial<ReglaVista> = {}): ReglaVista {
   return reglaVistaSchema.parse({
     id: uuidDe(7, 1),
-    proveedor: { tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR PRUEBA S.A.C." },
+    proveedor: { tipo: "6", numero: "20701000260", razonSocial: "PROVEEDOR PRUEBA S.A.C." },
     destino: "DNG",
     activa: true,
     version: 1,

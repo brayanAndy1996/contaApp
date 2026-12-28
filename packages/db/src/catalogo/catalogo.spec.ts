@@ -17,7 +17,7 @@ import { confirmarCorreccion } from "./confirmar";
 import { crearCatalogoRepo } from "./plataforma";
 
 const SESION = Buffer.alloc(32, 4);
-const RUC_A = "20100070970";
+const RUC_A = "20701000260";
 const RUC_B = "20555000111";
 const CANARIO_RAZON = "CANARIO RAZON 033 SAC";
 const AHORA = new Date("2026-11-29T10:00:00Z");
@@ -96,7 +96,7 @@ describe("leerMarcasProveedores (D-1, D-6)", () => {
     expect(texto).not.toMatch(/razon_social|\bnota\b|\bversion\b|select \*/);
     expect(texto).not.toContain(RUC_A);
     expect(valores).toHaveLength(1);
-    expect([...(valores[0] as string[])].sort()).toEqual([RUC_A, RUC_B]);
+    expect([...(valores[0] as string[])].sort()).toEqual([RUC_A, RUC_B].sort());
   });
 
   it("sin RUC 20 validos no consulta y devuelve listas vacias", async () => {

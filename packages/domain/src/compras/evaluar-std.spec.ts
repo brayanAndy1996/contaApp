@@ -17,7 +17,7 @@ vi.mock("../reglas/entrada", async (original) => {
 const validarContexto = vi.mocked(entrada.validarContexto);
 
 const CERO = { biDg: "0.00", igvDg: "0.00", biDgng: "0.00", igvDgng: "0.00", biDng: "0.00", igvDng: "0.00", noGravado: "0.00", isc: "0.00", icbper: "0.00", otrosTributos: "0.00", total: "0.00" };
-const PROV = { tipo: "6", numero: "20100070970" };
+const PROV = { tipo: "6", numero: "20701000260" };
 const OTRO = { tipo: "6", numero: "20999999999" };
 const SELVA = { zona: "amazonia", ventasExoneradas: true, ventasMixtas: false } as const;
 const GENERAL = { zona: "general", ventasExoneradas: true, ventasMixtas: false } as const;
@@ -81,7 +81,7 @@ describe("crearEvaluarCompras con perfil: R-STD (D-8)", () => {
   });
 
   it("el documento de la regla se normaliza (espacios y minúsculas) y uno fuera de gramática se omite sin vaciar la evaluación", () => {
-    const e = evaluador({ perfil: SELVA, proveedoresConRegla: [{ tipo: "66", numero: "con|barra" }, { tipo: "6", numero: " 2010 0070970 " }] });
+    const e = evaluador({ perfil: SELVA, proveedoresConRegla: [{ tipo: "66", numero: "con|barra" }, { tipo: "6", numero: " 2070 1000260 " }] });
     expect(reglasDe(e, compra())).not.toContain("R-STD");
     expect(reglasDe(e, compra({ docNumero: OTRO.numero }))).toContain("R-STD");
   });

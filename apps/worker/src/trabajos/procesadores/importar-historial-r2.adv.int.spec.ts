@@ -92,8 +92,8 @@ describe("T18 · dominio y 0064 coinciden (umbral y gramática)", () => {
         f({ ruc: "12345678", tipoDoc: "1", destino: "DG" }),
         f({ ruc: " ab-1234　", tipoDoc: " z ", destino: "DG" }),
         f({ ruc: "--", tipoDoc: "0", destino: "DG" }),
-        f({ ruc: "20100070970", tipoDoc: "06", destino: "DG" }),
-        f({ ruc: "2010007097", destino: "DG" }),
+        f({ ruc: "20701000260", tipoDoc: "06", destino: "DG" }),
+        f({ ruc: "2070100026", destino: "DG" }),
       ];
       porPeriodo.set(p, filas);
     }

@@ -201,7 +201,7 @@ describe("iniciarTrabajos · cliente.purgar (spec 037)", () => {
     const { d, logs } = deps();
     const en = await iniciarTrabajos(d);
     h.purgarClientes.mockRejectedValueOnce(
-      Object.assign(new Error("CANARIO-mensaje 20100070970"), { codigo: "estudios_no_disponibles" }),
+      Object.assign(new Error("CANARIO-mensaje 20701000260"), { codigo: "estudios_no_disponibles" }),
     );
     await expect(h.workerSistema.procesar!({ tipo: "cliente.purgar" })).resolves.toBeUndefined();
     h.purgarClientes.mockRejectedValueOnce(new Error("CANARIO-sin-codigo"));

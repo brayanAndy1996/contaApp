@@ -51,7 +51,7 @@ const hallazgo = {
   masiva: true,
 };
 const cabecera = {
-  ruc: "20100070970",
+  ruc: "20701000260",
   razonSocial: "PROVEEDOR SAC",
   proveedorNuevo: false,
   tipo: "01",

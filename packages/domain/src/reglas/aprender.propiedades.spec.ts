@@ -9,11 +9,11 @@ import type { FilaHistorial } from "./index";
 
 const PERIODOS = ["202601", "202602", "202603", "202604", "202605", "202606"];
 const DOCS: readonly { tipo: string | undefined; numero: string; clave: string }[] = [
-  { tipo: undefined, numero: "20100070970", clave: "6:20100070970" },
-  { tipo: "6", numero: " 2010 0070970 ", clave: "6:20100070970" },
+  { tipo: undefined, numero: "20701000260", clave: "6:20701000260" },
+  { tipo: "6", numero: " 2070 1000260 ", clave: "6:20701000260" },
   { tipo: undefined, numero: "20555555555", clave: "6:20555555555" },
   { tipo: "6", numero: "20999999999", clave: "6:20999999999" },
-  { tipo: "1", numero: "20100070", clave: "1:20100070" },
+  { tipo: "1", numero: "20701000", clave: "1:20701000" },
   { tipo: "1", numero: "ab- 12", clave: "1:AB-12" },
   { tipo: "1", numero: "AB-12", clave: "1:AB-12" },
   { tipo: "1", numero: "-", clave: "" },
@@ -193,10 +193,10 @@ describe("aprenderDeHistorial: propiedades contra un oráculo", () => {
   it("los demás proveedores no influyen: agregar filas de otro proveedor no cambia las candidatas existentes", () => {
     fc.assert(
       fc.property(filasArb, filasArb, (a, b) => {
-        const soloA = a.filter((g) => g.doc.clave === "6:20100070970").map(aFila);
-        const otros = b.filter((g) => g.doc.clave !== "6:20100070970" && g.doc.clave !== "").map(aFila);
-        const solo = aprenderDeHistorial(soloA).candidatas.filter((c) => clave(c) === "6:20100070970");
-        const junto = aprenderDeHistorial([...soloA, ...otros]).candidatas.filter((c) => clave(c) === "6:20100070970");
+        const soloA = a.filter((g) => g.doc.clave === "6:20701000260").map(aFila);
+        const otros = b.filter((g) => g.doc.clave !== "6:20701000260" && g.doc.clave !== "").map(aFila);
+        const solo = aprenderDeHistorial(soloA).candidatas.filter((c) => clave(c) === "6:20701000260");
+        const junto = aprenderDeHistorial([...soloA, ...otros]).candidatas.filter((c) => clave(c) === "6:20701000260");
         expect(junto).toEqual(solo);
       }),
       opciones,

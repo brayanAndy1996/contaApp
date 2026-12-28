@@ -58,8 +58,8 @@ describe("notificacionSchema: buzon_critico", () => {
 
   it.each([
     ["asunto", "RESOLUCIÓN COACTIVA N° 123"],
-    ["ruc", "20100070970"],
-    ["numeroRuc", "20100070970"],
+    ["ruc", "20701000260"],
+    ["numeroRuc", "20701000260"],
     ["remitente", "SUNAT"],
     ["contenido", "Se le notifica…"],
     ["idSunat", "9988776655"],

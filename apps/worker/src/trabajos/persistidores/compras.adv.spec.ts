@@ -11,7 +11,7 @@ const fila = (extra: Partial<FilaPropuestaSire> = {}): FilaPropuestaSire => ({
   tipo: "01",
   serie: "F001",
   numero: "123",
-  rucContraparte: "20100070970",
+  rucContraparte: "20701000260",
   razonSocialContraparte: "PROVEEDOR SINTETICO S.A.C.",
   fechaEmision: "2026-10-05",
   moneda: "PEN",

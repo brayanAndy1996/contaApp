@@ -8,7 +8,7 @@ import type { CodigoReglaMotor } from "../reglas/index";
 import { crearEvaluarCompras, type CompraEvaluable } from "./evaluar";
 
 const CERO = { biDg: "0.00", igvDg: "0.00", biDgng: "0.00", igvDgng: "0.00", biDng: "0.00", igvDng: "0.00", noGravado: "0.00", isc: "0.00", icbper: "0.00", otrosTributos: "0.00", total: "0.00" };
-const PROV = { tipo: "6", numero: "20100070970" };
+const PROV = { tipo: "6", numero: "20701000260" };
 const compra = (o: Partial<CompraEvaluable> = {}): CompraEvaluable => ({
   docTipo: PROV.tipo,
   docNumero: PROV.numero,
@@ -41,7 +41,7 @@ describe("proveedoresConRegla: un proveedor con regla deja de ser R-NEW (D-7)", 
   });
 
   it("el documento de la regla se normaliza (espacios y minúsculas)", () => {
-    const e = crearEvaluarCompras([], opciones({ proveedoresConRegla: [{ tipo: "6", numero: " 2010 0070970 " }] }));
+    const e = crearEvaluarCompras([], opciones({ proveedoresConRegla: [{ tipo: "6", numero: " 2070 1000260 " }] }));
     expect(reglasDe(e, compra())).not.toContain("R-NEW");
     const f = crearEvaluarCompras([], opciones({ proveedoresConRegla: [{ tipo: "1", numero: "ab-12" }] }));
     expect(reglasDe(f, compra({ docTipo: "1", docNumero: "AB-12" }))).not.toContain("R-NEW");

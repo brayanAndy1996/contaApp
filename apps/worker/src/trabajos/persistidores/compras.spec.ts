@@ -30,7 +30,7 @@ const fila = (extra: Partial<FilaPropuestaSire> = {}): FilaPropuestaSire => ({
   tipo: "01",
   serie: "F001",
   numero: "123",
-  rucContraparte: "20100070970",
+  rucContraparte: "20701000260",
   razonSocialContraparte: "PROVEEDOR SINTETICO S.A.C.",
   fechaEmision: "2026-10-05",
   moneda: "PEN",
@@ -89,7 +89,7 @@ describe("persistidorCompras.preparar: clave y comprobante", () => {
     const [f] = persistidorCompras.preparar([
       fila({ serie: "f001", numero: "000123" }),
     ]);
-    expect(f!.clave).toBe("01|F001|123|6|20100070970");
+    expect(f!.clave).toBe("01|F001|123|6|20701000260");
     expect(f!.serie).toBe("F001");
   });
 
@@ -98,7 +98,7 @@ describe("persistidorCompras.preparar: clave y comprobante", () => {
     const [otro] = persistidorCompras.preparar([
       fila({ tipoDocContraparte: "4", rucContraparte: "ab123456" }),
     ]);
-    expect(ruc!.clave).toBe("01|F001|123|6|20100070970");
+    expect(ruc!.clave).toBe("01|F001|123|6|20701000260");
     expect(otro!.clave).toBe("01|F001|123|4|AB123456");
   });
 
@@ -107,7 +107,7 @@ describe("persistidorCompras.preparar: clave y comprobante", () => {
       .preparar([
         fila(),
         fila({ tipo: "03" }),
-        fila({ rucContraparte: "20100070971" }),
+        fila({ rucContraparte: "20701000261" }),
         fila({ tipoDocContraparte: "1", rucContraparte: "12345678" }),
       ])
       .map((f) => f.clave);
@@ -228,7 +228,7 @@ describe("persistidorCompras.preparar: campos comparables (cadenas con la escala
     const [f] = persistidorCompras.preparar([
       fila({ razonSocialContraparte: "RAZON SOCIAL UNICA XYZ" }),
     ]);
-    expect(Object.values(f!.campos)).toContain("20100070970");
+    expect(Object.values(f!.campos)).toContain("20701000260");
     expect(JSON.stringify(f!.campos)).not.toContain("RAZON SOCIAL UNICA XYZ");
     expect(Object.keys(f!.campos).join(",")).not.toMatch(/raz[oó]n/i);
   });
@@ -274,7 +274,7 @@ describe("persistidorCompras.preparar: una fila ilegible lanza fila_invalida", (
     ["barra vertical en el número", { numero: "12|3" }],
     [
       "barra vertical en el documento del proveedor",
-      { rucContraparte: "2010|0070970" },
+      { rucContraparte: "2070|1000260" },
     ],
     ["barra vertical en el tipo de documento", { tipoDocContraparte: "6|" }],
   ];
@@ -317,7 +317,7 @@ describe("persistidorCompras.preparar: una fila ilegible lanza fila_invalida", (
       String((e as Error).message);
     expect(texto).not.toContain("SECRETO-123");
     expect(texto).not.toContain("RAZON-CANARIO");
-    expect(texto).not.toContain("20100070970");
+    expect(texto).not.toContain("20701000260");
   });
 
   it("es todo o nada: una sola ilegible entre filas válidas lanza y no devuelve las demás", () => {

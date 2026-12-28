@@ -155,7 +155,7 @@ describe("ronda 1b · __proto__, prototipos contaminados, getters y Proxy", () =
     expect(() => generarTxt([filaReemplazo()], cab, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL })).toThrow(
       EntradaPrevalidacionInvalidaError,
     );
-    const proveedor = JSON.parse('{"tipo":"6","numero":"20100070970","__proto__":{"razonSocial":"A|B"}}') as FilaReemplazo["proveedor"];
+    const proveedor = JSON.parse('{"tipo":"6","numero":"20701000260","__proto__":{"razonSocial":"A|B"}}') as FilaReemplazo["proveedor"];
     expect(() => prev([filaReemplazo(undefined, { proveedor })])).toThrow(EntradaPrevalidacionInvalidaError);
 
     const proto = Object.prototype as Record<string, unknown>;
@@ -179,7 +179,7 @@ describe("ronda 1b · __proto__, prototipos contaminados, getters y Proxy", () =
     const proto = Object.prototype as Record<string, unknown>;
     proto.patron = /^X$/;
     try {
-      const f = filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20100070970", razonSocial: "ACME SAC" } });
+      const f = filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20701000260", razonSocial: "ACME SAC" } });
       expect(prev([f]).errores).toEqual([]);
     } finally {
       delete proto.patron;
@@ -195,7 +195,7 @@ describe("ronda 1b · __proto__, prototipos contaminados, getters y Proxy", () =
           return Reflect.get(t, k, r) as unknown;
         },
       });
-    const base = filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20100070970", razonSocial: "ACME" } });
+    const base = filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20701000260", razonSocial: "ACME" } });
     let periodo = 0;
     const cabecera = contar("cab", {
       rucDeclarante: "20700000002",
@@ -269,7 +269,7 @@ describe("ronda 1b · codificar: sustitutos sueltos, caracteres combinados y C1"
       ["José SAC", "U+0301"],
       ["ACME\uDE00", "U+DE00"],
     ] as const) {
-      const f = filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20100070970", razonSocial: razon } });
+      const f = filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20701000260", razonSocial: razon } });
       const [e, ...resto] = prev([f]).errores;
       expect(resto).toEqual([]);
       expect(e).toMatchObject({ codigo: "CARACTER_NO_PERMITIDO", campo: "razonSocial" });
@@ -277,7 +277,7 @@ describe("ronda 1b · codificar: sustitutos sueltos, caracteres combinados y C1"
       expect(e?.explicacion).not.toContain(razon);
     }
     const ok = filaReemplazo(undefined, {
-      proveedor: { tipo: "6", numero: "20100070970", razonSocial: "ÑANDÚ ¡¿ÿ ÁÉÍÓÚ" },
+      proveedor: { tipo: "6", numero: "20701000260", razonSocial: "ÑANDÚ ¡¿ÿ ÁÉÍÓÚ" },
     });
     const bytes = generarTxt([ok], CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL }).bytes;
     expect(latin1(bytes)).toContain("|ÑANDÚ ¡¿ÿ ÁÉÍÓÚ|");
@@ -296,7 +296,7 @@ describe("ronda 1b · duplicados y resumen", () => {
     const original = filaReemplazo();
     const vigente = filaReemplazo(undefined, {
       estado: "modificada",
-      proveedor: { tipo: "6", numero: "20100070970", razonSocial: "" },
+      proveedor: { tipo: "6", numero: "20701000260", razonSocial: "" },
     });
     const lineaO = lineasCrlf(generarTxt([original], CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL }).bytes);
     const lineaV = lineasCrlf(generarTxt([vigente], CABECERA, { permitirProvisional: true, registro: REGISTRO_PROVISIONAL }).bytes);

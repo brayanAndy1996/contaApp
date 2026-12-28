@@ -237,7 +237,7 @@ export async function sembrarXmlSubido(
 }
 
 /**
- * Un XML `subido` por cada compra de `sembrarCompras` (serie F900, números 1..n, proveedor 20100070970) con el ítem de F001-5070
+ * Un XML `subido` por cada compra de `sembrarCompras` (serie F900, números 1..n, proveedor 20701000260) con el ítem de F001-5070
  * (con `glosa` si se da), en una sola sentencia. Sirve para llegar a 5.000 compras evaluables sin pasar por la descarga.
  */
 export async function sembrarXmlMasivo(
@@ -251,10 +251,10 @@ export async function sembrarXmlMasivo(
   await admin.pool.query(
     `insert into documento_xml (tenant_id, cliente_id, ruc_emisor, tipo, serie, numero, n, origen, ruta, sha256, tamano, detalle,
                                 subido_por)
-     select $1::uuid, $2::uuid, '20100070970', '01', 'F900', g::text, 1, 'subido',
+     select $1::uuid, $2::uuid, '20701000260', '01', 'F900', g::text, 1, 'subido',
             'xml/' || $1::text || '/' || $2::text || '/' || gen_random_uuid()::text || '.xml', $3::bytea, $4::int,
             -- La identidad del detalle es la de cada compra sembrada (si no, las reglas lo toman por un XML ajeno y lo descartan).
-            jsonb_set(jsonb_set(jsonb_set($5::jsonb, '{identidad,emisor,ruc}', '"20100070970"'::jsonb),
+            jsonb_set(jsonb_set(jsonb_set($5::jsonb, '{identidad,emisor,ruc}', '"20701000260"'::jsonb),
                                 '{identidad,serie}', '"F900"'::jsonb),
                       '{identidad,numero}', to_jsonb(g::text)),
             $6::uuid

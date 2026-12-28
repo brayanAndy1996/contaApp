@@ -35,7 +35,7 @@ import type {
 const SEMILLA = 20261027;
 const CORRIDAS = 1000;
 
-const PROV: DocProveedor = { tipo: "6", numero: "20100070970" };
+const PROV: DocProveedor = { tipo: "6", numero: "20701000260" };
 const COMP = { tipo: "01", serie: "F001", numero: "123" } as const;
 
 type Valores = Partial<Record<ColumnaCompra, string>> & { total: string };
@@ -393,10 +393,10 @@ describe("ronda 1a · R-RED con origen USD y TC de 3 decimales (CA-6, D7 de 010;
 describe("ronda 1a · XML de otro comprobante (CA-11, CA-1, D-1)", () => {
   const sanJuan = m$("PEN", { biDg: "770.00", total: "770.00" });
   it.each([
-    ["otro RUC", { proveedor: { tipo: "6", numero: "20100070971" } }],
+    ["otro RUC", { proveedor: { tipo: "6", numero: "20701000261" } }],
     [
       "otro tipo de documento del proveedor",
-      { proveedor: { tipo: "1", numero: "20100070970" } },
+      { proveedor: { tipo: "1", numero: "20701000260" } },
     ],
     ["otra serie", { comprobante: { ...COMP, serie: "F002" } }],
     ["otro número", { comprobante: { ...COMP, numero: "124" } }],
@@ -476,15 +476,15 @@ describe("ronda 1a · R-NEW con documentos normalizados y orden por unidades de 
   it("espacios y minúsculas se normalizan; tipo distinto y ceros extra son otro proveedor; orden sin locale", () => {
     const m = m$("PEN", { biDg: "100.00", igvDg: "18.00", total: "118.00" });
     const conocidos: DocProveedor[] = [
-      { tipo: "6", numero: " 2010 0070970 " },
+      { tipo: "6", numero: " 2070 1000260 " },
       { tipo: "0", numero: "ABC-12" },
     ];
     const filas: FilaEvaluable[] = [
-      fila(m, { id: "a", proveedor: { tipo: "6", numero: "20100070970" } }),
-      fila(m, { id: "B", proveedor: { tipo: "6", numero: "2010007 0970" } }),
+      fila(m, { id: "a", proveedor: { tipo: "6", numero: "20701000260" } }),
+      fila(m, { id: "B", proveedor: { tipo: "6", numero: "2070100 0260" } }),
       fila(m, { id: "Z", proveedor: { tipo: "0", numero: "abc-12" } }),
-      fila(m, { id: "_", proveedor: { tipo: "1", numero: "20100070970" } }),
-      fila(m, { id: "-", proveedor: { tipo: "6", numero: "020100070970" } }),
+      fila(m, { id: "_", proveedor: { tipo: "1", numero: "20701000260" } }),
+      fila(m, { id: "-", proveedor: { tipo: "6", numero: "020701000260" } }),
       fila(m, { id: "10", proveedor: { tipo: "6", numero: "20600000001" } }),
       fila(m, { id: "9", proveedor: { tipo: "6", numero: " 20600 000001" } }),
     ];

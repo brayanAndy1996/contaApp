@@ -113,12 +113,12 @@ const marcas = async (compraId: string): Promise<MarcaMoneda[]> =>
   );
 
 const identidad = (serie: string, numero: string, o: Partial<IdentidadCompra> = {}): IdentidadCompra => ({
-  clave: claveCompra("01", serie, numero, "6", "20100070970"),
+  clave: claveCompra("01", serie, numero, "6", "20701000260"),
   tipoDoc: "01",
   serie,
   numero,
   docTipo: "6",
-  docNumero: "20100070970",
+  docNumero: "20701000260",
   razonSocial: "PROVEEDOR SINTETICO SAC",
   fecha: "2026-10-05",
   moneda: "PEN",
@@ -271,8 +271,8 @@ describe("0113 · migrar con datos previos no cambia versiones ni archivos (CA-6
         const r = await c.query(
           `insert into compra (tenant_id, cliente_id, periodo, propuesta_id, clave, tipo_doc, serie, numero, doc_tipo, doc_numero,
                                fecha, moneda, tipo_cambio, origen, version_vigente)
-           values ($1, $2, $3, $4, $5, '01', 'F001', $6, '6', '20100070970', '2026-10-05', $7, $8, $9, 1) returning id`,
-          [T, CL, PERIODO, origen === "sire" ? randomUUID() : null, claveCompra("01", "F001", numero, "6", "20100070970"), numero, moneda, tc, origen],
+           values ($1, $2, $3, $4, $5, '01', 'F001', $6, '6', '20701000260', '2026-10-05', $7, $8, $9, 1) returning id`,
+          [T, CL, PERIODO, origen === "sire" ? randomUUID() : null, claveCompra("01", "F001", numero, "6", "20701000260"), numero, moneda, tc, origen],
         );
         await c.query(
           `insert into compra_version (tenant_id, compra_id, n, bi_dg, igv_dg, bi_dgng, igv_dgng, bi_dng, igv_dng, no_gravado, isc,
@@ -527,7 +527,7 @@ describe("por confirmar y por revisar: listarCompras y contarMontosUsd", () => {
       await ec.version(X, r.k.id, 2, { montos: MUEVE, accion: "sugerencia" });
       let xmlId: string | null = null;
       if (origenXml !== null) {
-        const identidadXml = { rucEmisor: "20100070970", tipo: "01", serie: r.num.serie, numero: r.num.numero };
+        const identidadXml = { rucEmisor: "20701000260", tipo: "01", serie: r.num.serie, numero: r.num.numero };
         xmlId = await ec.xml(X, c, identidadXml, { origen: origenXml, subidoPor: origenXml === "subido" ? ux : null });
       }
       await ec.evaluacion(X, r.k.id, enVersion, 1, xmlId);

@@ -55,7 +55,7 @@ describe("armarCorreoPendientes · R-14", () => {
   });
 
   it("claves extra, tipo fuera de U-1, cantidad inválida o sin diferidos → lanza", () => {
-    esperarLanza(() => armarCorreoPendientes(entradaPendientes([{ tipo: "buzon_critico", cantidad: 1 }], { ruc: "20100070970" })));
+    esperarLanza(() => armarCorreoPendientes(entradaPendientes([{ tipo: "buzon_critico", cantidad: 1 }], { ruc: "20701000260" })));
     esperarLanza(() => armarCorreoPendientes(entradaPendientes([{ tipo: "buzon_critico", cantidad: 1, asunto: "x" }])));
     esperarLanza(() => armarCorreoPendientes(entradaPendientes([{ tipo: "trabajo_terminado", cantidad: 1 }])));
     esperarLanza(() => armarCorreoPendientes(entradaPendientes([{ tipo: "buzon_critico", cantidad: -1 }])));

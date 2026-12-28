@@ -205,7 +205,7 @@ describe("0070 · quien llama: estudio, usuario y membresia activa (42501)", () 
       case "ciiu":
         return [
           SQL.ciiu,
-          [JSON.stringify([{ ruc: "20100070970", ciiu: null }])],
+          [JSON.stringify([{ ruc: "20701000260", ciiu: null }])],
         ];
     }
   };
@@ -1156,16 +1156,16 @@ describe("gnd_ciiu_guardar (worker; R-14, CA-16)", () => {
     const aud = await eg.cuantas(e.id);
     const r = await ciiu(
       [
-        { ruc: "20100070970", ciiu: "4752" },
-        { ruc: "20100070971", ciiu: null },
+        { ruc: "20701000260", ciiu: "4752" },
+        { ruc: "20701000261", ciiu: null },
       ],
       e.id,
     );
     expect(filas(r)[0].n).toBe(2);
     const f = await eg.ciiuDe(e.id);
     expect(f.map((x) => [x.ruc, x.ciiu])).toEqual([
-      ["20100070970", "4752"],
-      ["20100070971", null],
+      ["20701000260", "4752"],
+      ["20701000261", null],
     ]);
     const despues = await eg.totales(e.id);
     expect(despues.gnd_ciiu).toBe(2);
@@ -1177,16 +1177,16 @@ describe("gnd_ciiu_guardar (worker; R-14, CA-16)", () => {
   it("actualiza lo que ya existe (ciiu y consultado_en), incluso de dato a «sin dato» y de «sin dato» a dato; no toca otros RUC ni otros estudios", async () => {
     const e = await estudioNuevo();
     const otro = await estudioNuevo();
-    await eg.ciiu(e.id, "20100070970", "4752", { haceDias: 40 });
-    await eg.ciiu(e.id, "20100070971", null, { haceDias: 40 });
-    await eg.ciiu(e.id, "20100070972", "5610", { haceDias: 40 });
-    await eg.ciiu(otro.id, "20100070970", "9999", { haceDias: 40 });
+    await eg.ciiu(e.id, "20701000260", "4752", { haceDias: 40 });
+    await eg.ciiu(e.id, "20701000261", null, { haceDias: 40 });
+    await eg.ciiu(e.id, "20701000262", "5610", { haceDias: 40 });
+    await eg.ciiu(otro.id, "20701000260", "9999", { haceDias: 40 });
     const antes = await eg.ciiuDe(e.id);
     const antesOtro = await eg.ciiuDe(otro.id);
     const r = await ciiu(
       [
-        { ruc: "20100070970", ciiu: null },
-        { ruc: "20100070971", ciiu: "4771" },
+        { ruc: "20701000260", ciiu: null },
+        { ruc: "20701000261", ciiu: "4771" },
       ],
       e.id,
     );
@@ -1194,12 +1194,12 @@ describe("gnd_ciiu_guardar (worker; R-14, CA-16)", () => {
     const f = Object.fromEntries(
       (await eg.ciiuDe(e.id)).map((x) => [x.ruc, x]),
     );
-    expect(f["20100070970"]!.ciiu).toBeNull();
-    expect(f["20100070971"]!.ciiu).toBe("4771");
-    expect(f["20100070972"]).toEqual(
-      antes.find((x) => x.ruc === "20100070972"),
+    expect(f["20701000260"]!.ciiu).toBeNull();
+    expect(f["20701000261"]!.ciiu).toBe("4771");
+    expect(f["20701000262"]).toEqual(
+      antes.find((x) => x.ruc === "20701000262"),
     );
-    expect(f["20100070970"]!.consultado_en.getTime()).toBeGreaterThan(
+    expect(f["20701000260"]!.consultado_en.getTime()).toBeGreaterThan(
       antes[0]!.consultado_en.getTime() + 39 * 86_400_000,
     );
     expect(await eg.ciiuDe(otro.id)).toEqual(antesOtro);
@@ -1207,15 +1207,15 @@ describe("gnd_ciiu_guardar (worker; R-14, CA-16)", () => {
 
   it("consultado_en es el reloj de la BD al llamar (clock_timestamp), no el inicio de la transaccion", async () => {
     const e = await estudioNuevo();
-    await eg.ciiu(e.id, "20100070970", "4752", { haceDias: 40 });
+    await eg.ciiu(e.id, "20701000260", "4752", { haceDias: 40 });
     const r = await worker.withTenant({ tenantId: e.id }, async (tx) => {
       await tx.query("select pg_sleep(0.05)");
       await tx.query(SQL.ciiu, [
-        JSON.stringify([{ ruc: "20100070970", ciiu: "4752" }]),
+        JSON.stringify([{ ruc: "20701000260", ciiu: "4752" }]),
       ]);
       return (
         await tx.query(
-          "select consultado_en > now() as despues from gnd_ciiu where ruc = '20100070970'",
+          "select consultado_en > now() as despues from gnd_ciiu where ruc = '20701000260'",
         )
       ).rows[0].despues as boolean;
     });
@@ -1238,19 +1238,19 @@ describe("gnd_ciiu_guardar (worker; R-14, CA-16)", () => {
 
   it("RUC o CIIU invalidos dan 22023 a TODO: la entrada valida de la misma llamada tampoco se guarda", async () => {
     const e = await estudioNuevo();
-    const buena = { ruc: "20100070970", ciiu: "4752" };
+    const buena = { ruc: "20701000260", ciiu: "4752" };
     const malas: [unknown, string][] = [
-      [[buena, { ruc: "2010007097", ciiu: "4752" }], "RUC de 10 digitos"],
-      [[buena, { ruc: "201000709701", ciiu: "4752" }], "RUC de 12 digitos"],
-      [[buena, { ruc: "2010007097a", ciiu: "4752" }], "RUC con letra"],
-      [[buena, { ruc: "20100070971", ciiu: "475" }], "CIIU de 3 digitos"],
-      [[buena, { ruc: "20100070971", ciiu: "47521" }], "CIIU de 5 digitos"],
-      [[buena, { ruc: "20100070971", ciiu: "47a2" }], "CIIU con letra"],
+      [[buena, { ruc: "2070100026", ciiu: "4752" }], "RUC de 10 digitos"],
+      [[buena, { ruc: "207010002601", ciiu: "4752" }], "RUC de 12 digitos"],
+      [[buena, { ruc: "2070100026a", ciiu: "4752" }], "RUC con letra"],
+      [[buena, { ruc: "20701000261", ciiu: "475" }], "CIIU de 3 digitos"],
+      [[buena, { ruc: "20701000261", ciiu: "47521" }], "CIIU de 5 digitos"],
+      [[buena, { ruc: "20701000261", ciiu: "47a2" }], "CIIU con letra"],
       [[buena, { ciiu: "4752" }], "sin RUC"],
-      [[buena, { ruc: "20100070971" }], "sin clave ciiu"],
-      [[buena, { ruc: 20100070971, ciiu: "4752" }], "RUC numerico"],
-      [[buena, "20100070971"], "elemento que no es objeto"],
-      [{ ruc: "20100070970", ciiu: "4752" }, "objeto en vez de arreglo"],
+      [[buena, { ruc: "20701000261" }], "sin clave ciiu"],
+      [[buena, { ruc: 20701000261, ciiu: "4752" }], "RUC numerico"],
+      [[buena, "20701000261"], "elemento que no es objeto"],
+      [{ ruc: "20701000260", ciiu: "4752" }, "objeto en vez de arreglo"],
       [null, "nulo"],
     ];
     for (const [t, n] of malas)
@@ -1268,10 +1268,10 @@ describe("gnd_ciiu_guardar (worker; R-14, CA-16)", () => {
   it("solo escribe en el estudio de la sesion: el RUC de otro estudio con la misma clave es otra fila", async () => {
     const a = await estudioNuevo();
     const b = await estudioNuevo();
-    expect(cod(await ciiu([{ ruc: "20100070970", ciiu: "4752" }], a.id))).toBe(
+    expect(cod(await ciiu([{ ruc: "20701000260", ciiu: "4752" }], a.id))).toBe(
       "ok",
     );
-    expect(cod(await ciiu([{ ruc: "20100070970", ciiu: "4771" }], b.id))).toBe(
+    expect(cod(await ciiu([{ ruc: "20701000260", ciiu: "4771" }], b.id))).toBe(
       "ok",
     );
     expect((await eg.ciiuDe(a.id))[0]!.ciiu).toBe("4752");

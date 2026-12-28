@@ -15,7 +15,7 @@ import {
 //  - filtrosClientesSchema: FiltrosClientes desde la query string: responsable (uuid|'ninguno'),
 //    credencial (EstadoCredencial), archivados ('1' -> true), q (<= 100).
 // Claves desconocidas descartadas (z.object): tenantId, id, archivadoAt, etc. no viajan por el cuerpo.
-const RUC = "20100070970";
+const RUC = "20701000260";
 const U = "01920000-0000-7000-8000-0000000000a1";
 const perfil = {
   regimen: "rmt",
@@ -100,19 +100,19 @@ describe("clienteCrearSchema", () => {
   });
 
   it.each([
-    ["dígito verificador errado", "20100070971"],
+    ["dígito verificador errado", "20701000261"],
     ["prefijo 11", "11111111113"],
     ["prefijo 30", "30111111118"],
-    ["10 dígitos", "2010007097"],
-    ["12 dígitos", "201000709700"],
-    ["letras", "2010007097A"],
-    ["espacios", " 20100070970"],
+    ["10 dígitos", "2070100026"],
+    ["12 dígitos", "207010002600"],
+    ["letras", "2070100026A"],
+    ["espacios", " 20701000260"],
     ["vacío", ""],
   ])("rechaza el RUC con %s", (_c, ruc) => {
     expect(ok(clienteCrearSchema, { ruc })).toBe(false);
   });
 
-  it.each([[20100070970], [null], [undefined], [{}]])(
+  it.each([[20701000260], [null], [undefined], [{}]])(
     "rechaza un RUC que no es string (%j)",
     (ruc) => {
       expect(ok(clienteCrearSchema, { ruc })).toBe(false);

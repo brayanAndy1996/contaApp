@@ -25,7 +25,7 @@ const TABLAS_NUEVAS = [
   "compra_evaluacion",
 ] as const;
 const ID = {
-  rucEmisor: "20100070970",
+  rucEmisor: "20701000260",
   tipo: "01",
   serie: "F001",
   numero: "2056",
@@ -463,7 +463,7 @@ describe("0035 y 0036 · aislamiento por estudio (CA-17)", () => {
       dbs.contapp_worker,
       { tenantId: X },
       `insert into documento_xml (tenant_id, cliente_id, ruc_emisor, tipo, serie, numero, n, origen, ruta, sha256, tamano, detalle)
-       values ($1, $2, '20100070970', '01', 'F001', '1', 1, 'real', $3, $4, 10, '{}')`,
+       values ($1, $2, '20701000260', '01', 'F001', '1', 1, 'real', $3, $4, 10, '{}')`,
       [Y, cy.id, e.ruta, e.sha],
     );
     expect(codigo(conTenantAjeno)).toBe("42501");
@@ -471,7 +471,7 @@ describe("0035 y 0036 · aislamiento por estudio (CA-17)", () => {
       dbs.contapp_worker,
       { tenantId: X },
       `insert into documento_xml (cliente_id, ruc_emisor, tipo, serie, numero, n, origen, ruta, sha256, tamano, detalle)
-       values ($1, '20100070970', '01', 'F001', '1', 1, 'real', $2, $3, 10, '{}')`,
+       values ($1, '20701000260', '01', 'F001', '1', 1, 'real', $2, $3, 10, '{}')`,
       [cy.id, e.ruta, e.sha],
     );
     expect(codigo(clienteAjeno), "FK compuesta (tenant_id, cliente_id)").toBe(
@@ -484,7 +484,7 @@ describe("0035 y 0036 · aislamiento por estudio (CA-17)", () => {
       dbs.contapp_backend,
       { tenantId: X },
       `insert into documento_xml_obtencion (cliente_id, ruc_emisor, tipo, serie, numero, estado)
-       values ($1, '20100070970', '01', 'F001', '1', 'pendiente')`,
+       values ($1, '20701000260', '01', 'F001', '1', 'pendiente')`,
       [cy.id],
     );
     expect(codigo(ajeno)).toBe("23503");
@@ -492,7 +492,7 @@ describe("0035 y 0036 · aislamiento por estudio (CA-17)", () => {
       dbs.contapp_backend,
       { tenantId: X },
       `insert into documento_xml_obtencion (tenant_id, cliente_id, ruc_emisor, tipo, serie, numero, estado)
-       values ($1, $2, '20100070970', '01', 'F001', '1', 'pendiente')`,
+       values ($1, $2, '20701000260', '01', 'F001', '1', 'pendiente')`,
       [Y, cy.id],
     );
     expect(codigo(otroTenant)).toBe("42501");
@@ -634,7 +634,7 @@ describe("0035 · documento_xml: CHECK de origen, subido_por y tamano; unica por
       dbs[rol],
       { tenantId: X },
       `insert into documento_xml (cliente_id, ruc_emisor, tipo, serie, numero, n, origen, ruta, sha256, tamano, detalle, subido_por)
-       values ($1, '20100070970', '01', 'F001', $2, $3, $4, $5, $6, $7, $8::jsonb, $9)`,
+       values ($1, '20701000260', '01', 'F001', $2, $3, $4, $5, $6, $7, $8::jsonb, $9)`,
       [
         cx.id,
         o.numero ?? "6001",
@@ -734,7 +734,7 @@ describe("0035 · documento_xml_obtencion: estado cerrado y una fila por comprob
       dbs.contapp_worker,
       { tenantId: X },
       `insert into documento_xml_obtencion (cliente_id, ruc_emisor, tipo, serie, numero, estado)
-       values ($1, '20100070970', '01', 'F001', $2, $3)`,
+       values ($1, '20701000260', '01', 'F001', $2, $3)`,
       [cx.id, numero, estado],
     );
 
@@ -927,12 +927,12 @@ describe("0036 · backfill: los hallazgos sembrados antes de migrar quedan en la
         const r = await c!.query(
           `insert into compra (tenant_id, cliente_id, periodo, propuesta_id, clave, tipo_doc, serie, numero, doc_tipo, doc_numero,
                                fecha, moneda, origen, version_vigente)
-           values ($1, $2, $3, null, $4, '01', $5, $6, '6', '20100070970', '2026-10-05', 'PEN', 'agregada', $7) returning id`,
+           values ($1, $2, $3, null, $4, '01', $5, $6, '6', '20701000260', '2026-10-05', 'PEN', 'agregada', $7) returning id`,
           [
             T,
             CL,
             PERIODO,
-            claveCompra("01", serie, numero, "6", "20100070970"),
+            claveCompra("01", serie, numero, "6", "20701000260"),
             serie,
             numero,
             versiones,

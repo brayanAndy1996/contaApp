@@ -80,7 +80,7 @@ describe("CA-15: payload forjado en BullMQ", () => {
         jobId: uuid(),
         tenantId: uuid(),
         tipo: "prueba.eco",
-        ruc: "20100070970",
+        ruc: "20701000260",
       },
     ],
     ["falta el tenantId", { jobId: uuid(), tipo: "prueba.eco" }],

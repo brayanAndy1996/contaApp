@@ -14,7 +14,7 @@ import { prepararSinDesborde } from "./desborde-resumen.js";
 class FueraDeRango extends Error {}
 const fuera = (): Error => new FueraDeRango();
 
-const CAB_VENTAS: CabeceraTxt = { rucDeclarante: "20100070970", periodo: "202610", libro: "ventas" };
+const CAB_VENTAS: CabeceraTxt = { rucDeclarante: "20701000260", periodo: "202610", libro: "ventas" };
 const CAB_COMPRAS: CabeceraTxt = { ...CAB_VENTAS, libro: "compras" };
 
 function venta(n: number, base: string, igv: string, total: string, estado: FilaReemplazoVenta["estado"] = "agregada"): FilaReemplazoVenta {
@@ -23,7 +23,7 @@ function venta(n: number, base: string, igv: string, total: string, estado: Fila
     id: `01-F001-${n}`,
     estado,
     comprobante: { tipo: "01", serie: "F001", numero: String(n) },
-    contraparte: { tipo: "6", numero: "20100070970" },
+    contraparte: { tipo: "6", numero: "20701000260" },
     fechaEmision: "2026-10-05",
     montos: {
       baseGravada: m(base),
@@ -44,7 +44,7 @@ function compra(n: number, bi: string, igv: string, total: string, usd = false):
     id: `c${n}`,
     estado: "agregada",
     comprobante: { tipo: "01", serie: "F001", numero: String(n) },
-    proveedor: { tipo: "6", numero: "20100070970" },
+    proveedor: { tipo: "6", numero: "20701000260" },
     fechaEmision: "2026-10-05",
     moneda: usd ? "USD" : "PEN",
     montos: MontosComprobante.desde("PEN", { biDg: bi, igvDg: igv, total }),

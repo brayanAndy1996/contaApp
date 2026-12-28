@@ -273,7 +273,7 @@ describe("opcionesAuditoriaSchema (D-6)", () => {
   const miembro = (extra: Record<string, unknown> = {}) => ({ id: randomUUID(), nombre: "Ana Pérez", activo: true, ...extra });
   const cliente = (extra: Record<string, unknown> = {}) => ({
     id: randomUUID(),
-    ruc: "20100070970",
+    ruc: "20701000260",
     razonSocial: "SAN JUAN SAC",
     archivado: false,
     ...extra,

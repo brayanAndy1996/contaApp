@@ -306,7 +306,7 @@ describe("filaBandejaSchema", () => {
     const f = filaBandeja({
       tenantId: U1,
       idSunat: "999",
-      cliente: { id: U2, razonSocial: "San Juan SAC", archivado: false, ruc: "20100070970" },
+      cliente: { id: U2, razonSocial: "San Juan SAC", archivado: false, ruc: "20701000260" },
       atencion: { ...atencionAtendida, comentario: "CANARIO-COMENTARIO" },
     });
     const r = datos(filaBandejaSchema, f) as { cliente: Record<string, unknown>; atencion: Record<string, unknown> };

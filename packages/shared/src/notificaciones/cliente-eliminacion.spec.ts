@@ -61,7 +61,7 @@ describe("notificacionSchema: cliente_eliminacion", () => {
   });
 
   it.each([
-    ["ruc", "20100070970"],
+    ["ruc", "20701000260"],
     ["razonSocial", "SAN JUAN SAC"],
     ["clienteId", randomUUID()],
     ["usuarioId", randomUUID()],

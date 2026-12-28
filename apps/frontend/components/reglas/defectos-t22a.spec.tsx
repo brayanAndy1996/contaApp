@@ -110,7 +110,7 @@ describe("<CandidatasImportadas /> · omitidas al activar (T22a · D2)", () => {
     const a = await filaDe(CAND_A.id);
 
     await usuario.click(
-      within(a).getByRole("checkbox", { name: M.seleccionar("20100070970") }),
+      within(a).getByRole("checkbox", { name: M.seleccionar("20701000260") }),
     );
     await usuario.click(
       screen.getByRole("button", { name: M.activarSeleccionadas }),
@@ -144,7 +144,7 @@ describe("<CandidatasImportadas /> · omitidas al activar (T22a · D2)", () => {
     const a = await filaDe(CAND_A.id);
     const b = await filaDe(CAND_B.id);
     await usuario.click(
-      within(a).getByRole("checkbox", { name: M.seleccionar("20100070970") }),
+      within(a).getByRole("checkbox", { name: M.seleccionar("20701000260") }),
     );
     await usuario.click(
       within(b).getByRole("checkbox", { name: M.seleccionar("20700000011") }),

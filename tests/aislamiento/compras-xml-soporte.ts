@@ -115,7 +115,7 @@ export const identidadDe = (o: {
   numero: string;
   docNumero?: string;
 }): IdentidadXml => ({
-  rucEmisor: o.docNumero ?? "20100070970",
+  rucEmisor: o.docNumero ?? "20701000260",
   tipo: o.tipoDoc ?? "01",
   serie: o.serie,
   numero: o.numero,

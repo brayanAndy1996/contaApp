@@ -97,10 +97,10 @@ describe("catálogo 025: parámetros de reglas.historial.importar = {importacion
     ["periodo", { periodo: "202610" }],
     ["clienteId", { clienteId: randomUUID() }],
     ["tenantId", { tenantId: randomUUID() }],
-    ["ruc", { ruc: "20100070970" }],
+    ["ruc", { ruc: "20701000260" }],
     ["clave", { clave: "CANARIO" }],
     ["token", { token: "CANARIO" }],
-    ["candidatas", { candidatas: [{ docNumero: "20100070970" }] }],
+    ["candidatas", { candidatas: [{ docNumero: "20701000260" }] }],
     ["constructor", { constructor: 1 }],
   ])("es estricto: rechaza la clave extra %s (el payload no amplía nada: los periodos y el cliente salen de la importación)", (_c, extra) => {
     expect(ok({ importacionId: randomUUID(), ...extra })).toBe(false);

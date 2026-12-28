@@ -14,7 +14,7 @@ import type {
 } from "../../src/reglas/index";
 import { DICCIONARIO_GLOSAS_BASE } from "../../src/texto/index";
 
-export const PROV = { tipo: "6", numero: "20100070970" } as const;
+export const PROV = { tipo: "6", numero: "20701000260" } as const;
 export const COMP = { tipo: "01", serie: "F001", numero: "123" } as const;
 
 export type Columnas = Partial<Record<ColumnaCompra, string>>;

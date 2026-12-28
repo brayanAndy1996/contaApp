@@ -872,7 +872,7 @@ describe("traducción de errores (tx falsa): solo el SQLSTATE, nunca el mensaje 
   const CLIENTE = "01990000-0000-7000-8000-000000000001";
   const CANDIDATA = "01990000-0000-7000-8000-000000000002";
   const IMPORTACION = "01990000-0000-7000-8000-000000000003";
-  const CANARIO = "CANARIO-RUC-20100070970-RAZON-SOCIAL";
+  const CANARIO = "CANARIO-RUC-20701000260-RAZON-SOCIAL";
   const llamadas: Array<[string, (tx: never) => Promise<unknown>]> = [
     [
       "listar",
@@ -976,13 +976,13 @@ describe("traducción de errores (tx falsa): solo el SQLSTATE, nunca el mensaje 
     await listarCandidatas(f.tx, {
       clienteId: CLIENTE,
       grupo: "conflicto",
-      posicion: { docTipo: "6", docNumero: "20100070970" },
+      posicion: { docTipo: "6", docNumero: "20701000260" },
       limite: 7,
     }).catch(() => undefined);
     expect(f.llamadas.length).toBeGreaterThan(0);
     for (const l of f.llamadas) {
       expect(l.texto).not.toContain(CLIENTE);
-      expect(l.texto).not.toContain("20100070970");
+      expect(l.texto).not.toContain("20701000260");
     }
     expect(JSON.stringify(f.llamadas.map((l) => l.valores))).toContain(CLIENTE);
   });
