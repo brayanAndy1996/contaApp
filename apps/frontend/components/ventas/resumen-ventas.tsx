@@ -1,7 +1,7 @@
 "use client";
 
-import type { MontosVentaDto } from "@contapp/shared";
 import {
+  columnasVisiblesVenta,
   MENSAJES_VENTAS as M,
   NOMBRE_TIPO_COMPROBANTE,
   type ResumenVentasConEstado,
@@ -23,20 +23,10 @@ import {
 // Resumen de ventas en soles (spec 013, D11; RF-056). Todas las cifras las calcula el servidor (con
 // notas de crédito restando y USD convertido); aquí solo se muestran las cadenas recibidas.
 
-const COLUMNAS_MONTO: ReadonlyArray<[keyof MontosVentaDto, string]> = [
-  ["baseGravada", "Base gravada"],
-  ["igv", "IGV"],
-  ["exonerada", "Exonerada"],
-  ["inafecta", "Inafecta"],
-  ["isc", "ISC"],
-  ["icbper", "ICBPER"],
-  ["otros", "Otros"],
-  ["total", "Total"],
-];
-
 const MONTO = "px-2";
 
 export function ResumenVentas({ resumen }: { resumen: ResumenVentasConEstado | null }) {
+  const columnas = columnasVisiblesVenta(resumen?.columnasEnUso);
   return (
     <Card aria-label="Resumen">
       <CardTitle>Resumen</CardTitle>
@@ -66,9 +56,9 @@ export function ResumenVentas({ resumen }: { resumen: ResumenVentasConEstado | n
               <TableHead scope="col" className={`${MONTO} py-1.5 text-right`}>
                 Cantidad
               </TableHead>
-              {COLUMNAS_MONTO.map(([clave, titulo]) => (
+              {columnas.map((clave) => (
                 <TableHead key={clave} scope="col" className={`${MONTO} py-1.5 text-right`}>
-                  {titulo}
+                  {M.campos[clave]}
                 </TableHead>
               ))}
             </TableRow>
@@ -86,7 +76,7 @@ export function ResumenVentas({ resumen }: { resumen: ResumenVentasConEstado | n
                 <TableCell numerico className={`${MONTO} py-1.5`}>
                   {t.cantidad}
                 </TableCell>
-                {COLUMNAS_MONTO.map(([clave]) => (
+                {columnas.map((clave) => (
                   <TableCell key={clave} numerico className={`${MONTO} py-1.5`}>
                     {t[clave]}
                   </TableCell>
@@ -102,7 +92,7 @@ export function ResumenVentas({ resumen }: { resumen: ResumenVentasConEstado | n
               <TableCell numerico className={`${MONTO} py-1.5`}>
                 {resumen.total.cantidad}
               </TableCell>
-              {COLUMNAS_MONTO.map(([clave]) => (
+              {columnas.map((clave) => (
                 <TableCell key={clave} numerico className={`${MONTO} py-1.5`}>
                   {resumen.total[clave]}
                 </TableCell>

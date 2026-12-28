@@ -10,6 +10,7 @@ import {
 import { MENSAJES, cargarYo, mensajeDeError } from "../../../lib/acceso";
 import { MENSAJES_BUZON } from "../../../lib/buzon";
 import { listarClientes } from "../../../lib/clientes";
+import { MENSAJES_ARCHIVO_SIRE } from "../../../lib/importar-sire";
 import {
   Alert,
   Badge,
@@ -98,6 +99,7 @@ const MOTIVOS: Record<NonNullable<TrabajoVista["motivo"]>, string> = {
   error_interno: "Error interno",
   marcado_por_sunat: "SUNAT marcó el mensaje como leído al abrirlo (no se reintenta)",
   credencial_ilegible: "No se pudo leer la credencial guardada. Vuelve a ingresarla en el cliente.",
+  rango_no_soportado: MENSAJES_ARCHIVO_SIRE.rangoNoSoportado,
 };
 
 /** Más de esta cantidad de trabajos de un tipo se resume en una línea. */

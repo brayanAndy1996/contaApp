@@ -266,6 +266,7 @@ const MOTIVOS: Record<string, string> = {
   error_interno: "Error interno",
   marcado_por_sunat: "SUNAT marcó el mensaje como leído al abrirlo",
   credencial_ilegible: "No se pudo leer la credencial guardada",
+  rango_no_soportado: "Comprobantes agrupados por rango, aún no soportados",
 };
 
 const CAMPOS_CLIENTE: Record<string, string> = {

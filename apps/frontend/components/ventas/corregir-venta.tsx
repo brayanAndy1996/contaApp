@@ -1,32 +1,41 @@
 "use client";
 
-import { corregirVentaSchema, vistaCorregirVentaSchema, type VentaDto } from "@contapp/shared";
+import {
+  COLUMNAS_VENTA_OPCIONALES,
+  corregirVentaSchema,
+  vistaCorregirVentaSchema,
+  type VentaDto,
+} from "@contapp/shared";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MENSAJES } from "../../lib/acceso";
 import {
-  COLUMNAS_COMPONENTE,
-  COLUMNAS_MONTO,
   MENSAJES_CORREGIR_VENTA as T,
   guardarCorreccionVenta,
   leerVersionesVenta,
   useVistaCorregirVenta,
 } from "../../lib/corregir-venta";
 import { conMiles, iguales, sumar } from "../../lib/montos-compras";
-import { MENSAJES_VENTAS as M } from "../../lib/ventas";
+import {
+  COLUMNAS_MONTO_VENTA,
+  COMPONENTES_FIJOS_VENTA,
+  COMPONENTES_VENTA,
+  MENSAJES_VENTAS as M,
+  type ColumnaMontoVenta,
+  type ComponenteVenta,
+} from "../../lib/ventas";
 import { Alert, Button, Input, Label } from "../ui";
 import { DialogTitle } from "../ui/dialog";
+import { GrupoOpcionales } from "./grupo-opcionales";
 import { DialogoVenta } from "./version-venta";
 
-// «Corregir montos» (spec 059b, R-7, R-8; CA-6, CA-7, CA-12). Se editan los 7 componentes; el total, el cuadre del IGV y
+// «Corregir montos» (spec 059b, R-7, R-8; CA-6, CA-7, CA-12). Se editan los 12 componentes (060a: los de exportación, IVAP y descuentos, en un grupo); el total, el cuadre del IGV y
 // los demás bloqueos salen de la vista del servidor. No se guarda sin una vista al día; un bloqueo se muestra y no impide
 // guardar. Si el total del SIRE no cuadraba, los mismos montos ya son un cambio y la vista se pide al abrir.
 //
 // Tras un 409 de versión se releen `/versiones` (la fila puede haber salido de la página filtrada). Lo tecleado se
 // conserva; no se vuelve a guardar hasta tener una versión posterior a la rechazada.
 
-type Componente = (typeof COLUMNAS_COMPONENTE)[number];
-
-type Vigente = Pick<VentaDto, "version" | "cuadra" | (typeof COLUMNAS_MONTO)[number]>;
+type Vigente = Pick<VentaDto, "version" | "cuadra" | ColumnaMontoVenta>;
 
 export function CorregirVentaDialogo({
   clienteId,
@@ -48,7 +57,9 @@ export function CorregirVentaDialogo({
   /** El servidor rechazó la vista o el guardado: la pantalla vuelve a pedir lo que muestra. */
   alRechazo: (status: number) => void;
 }) {
-  const [escritos, setEscritos] = useState<Partial<Record<Componente, string>>>({});
+  const [escritos, setEscritos] = useState<Partial<Record<ComponenteVenta, string>>>({});
+  /** `null`: nadie plegó ni desplegó el grupo. */
+  const [grupo, setGrupo] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const enviando = useRef(false);
@@ -62,13 +73,15 @@ export function CorregirVentaDialogo({
   const desfasada = venta.version <= versionRechazada;
 
   // El teclado decimal de muchos celulares no trae el signo «-».
-  const llevaSigno = venta.tipo === "07" || venta.tipo === "87" || COLUMNAS_MONTO.some((c) => venta[c].startsWith("-"));
+  const llevaSigno = venta.tipo === "07" || venta.tipo === "87" || COLUMNAS_MONTO_VENTA.some((c) => venta[c].startsWith("-"));
 
-  const valor = (c: Componente): string => escritos[c] ?? venta[c];
-  const montos = Object.fromEntries(COLUMNAS_COMPONENTE.map((c) => [c, valor(c).trim()])) as Record<Componente, string>;
+  const valor = (c: ComponenteVenta): string => escritos[c] ?? venta[c];
+  const montos = Object.fromEntries(COMPONENTES_VENTA.map((c) => [c, valor(c).trim()])) as Record<ComponenteVenta, string>;
   const armado = vistaCorregirVentaSchema.safeParse({ montos });
+  const grupoAbierto =
+    grupo ?? COLUMNAS_VENTA_OPCIONALES.some((c) => escritos[c] !== undefined || !iguales(venta[c], "0.00"));
   // «500» y «500.00» son el mismo monto.
-  const hayCambios = !venta.cuadra || COLUMNAS_COMPONENTE.some((c) => !iguales(montos[c], venta[c]));
+  const hayCambios = !venta.cuadra || COMPONENTES_VENTA.some((c) => !iguales(montos[c], venta[c]));
   const excluida = (venta.exclusion ?? null) !== null;
   const motivoDeBloqueo = excluida ? M.errores.venta_excluida! : bloqueo;
   const cuerpo = armado.success && hayCambios && motivoDeBloqueo === null ? armado.data : null;
@@ -99,8 +112,8 @@ export function CorregirVentaDialogo({
       setErrorDeLectura(MENSAJES.errorGeneral);
       return;
     }
-    // `/versiones` no trae `cuadra`: es el de lo releído (D26, Σ de las siete = total, exacto), no el de la fila vieja.
-    const cuadra = iguales(sumar(COLUMNAS_COMPONENTE.map((c) => ultima.montos[c])), ultima.montos.total);
+    // `/versiones` no trae `cuadra`: es el de lo releído (D26, Σ de los doce = total, exacto), no el de la fila vieja.
+    const cuadra = iguales(sumar(COMPONENTES_VENTA.map((c) => ultima.montos[c])), ultima.montos.total);
     setReleida({ ...ultima.montos, version: ultima.n, cuadra });
   }
 
@@ -144,6 +157,24 @@ export function CorregirVentaDialogo({
     setOcupado(false);
   }
 
+  const campo = (c: ComponenteVenta, conSigno = false) => (
+    <Label key={c}>
+      {M.campos[c]}
+      <Input
+        type="text"
+        inputMode={conSigno || llevaSigno ? "text" : "decimal"}
+        autoComplete="off"
+        value={valor(c)}
+        onChange={(e) => {
+          setEscritos((previos) => ({ ...previos, [c]: e.target.value }));
+          setError(null);
+        }}
+        disabled={ocupado}
+        className="cifra min-w-0 font-normal max-lg:h-11"
+      />
+    </Label>
+  );
+
   const titulo = `${T.corregir} ${venta.serie}-${venta.numero}`;
   const mensaje = error ?? errorDeVista?.mensaje ?? motivoDeBloqueo;
 
@@ -156,25 +187,12 @@ export function CorregirVentaDialogo({
     >
       <DialogTitle className="text-lg">{titulo}</DialogTitle>
       <form onSubmit={(e) => void enviar(e)} noValidate className="flex flex-col gap-3">
-        <div className="grid grid-cols-2 gap-3">
-          {COLUMNAS_COMPONENTE.map((c) => (
-            <Label key={c}>
-              {M.campos[c]}
-              <Input
-                type="text"
-                inputMode={llevaSigno ? "text" : "decimal"}
-                autoComplete="off"
-                value={valor(c)}
-                onChange={(e) => {
-                  setEscritos((previos) => ({ ...previos, [c]: e.target.value }));
-                  setError(null);
-                }}
-                disabled={ocupado}
-                className="cifra min-w-0 font-normal max-lg:h-11"
-              />
-            </Label>
-          ))}
-        </div>
+        <div className="grid grid-cols-2 gap-3">{COMPONENTES_FIJOS_VENTA.map((c) => campo(c))}</div>
+        <GrupoOpcionales abierto={grupoAbierto} alAlternar={() => setGrupo(!grupoAbierto)}>
+          <div className="grid grid-cols-2 gap-3">
+            {COLUMNAS_VENTA_OPCIONALES.map((c) => campo(c, c === "descuentoBase" || c === "descuentoIgv"))}
+          </div>
+        </GrupoOpcionales>
 
         {!armado.success && (
           <p role="alert" className="m-0 text-sm font-medium text-error">
@@ -217,6 +235,11 @@ export function CorregirVentaDialogo({
         {lista?.avisos.includes("venta_en_negativo") && (
           <Alert tono="aviso" role="status">
             {T.ventaEnNegativo}
+          </Alert>
+        )}
+        {lista?.avisos.includes("ivap_no_cuadra") && (
+          <Alert tono="aviso" role="status">
+            {T.ivapNoCuadra}
           </Alert>
         )}
         {mensaje && <Alert tono="error">{mensaje}</Alert>}

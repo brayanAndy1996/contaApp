@@ -6,6 +6,9 @@ import {
   type ExcluirVentaInput,
   type ReabrirPeriodo,
   type ResumenVentasVista,
+  COLUMNAS_VENTA_OPCIONALES,
+  type ColumnaVentaOpcional,
+  type MontosVentaDto,
   type CorrelatividadVentasDto,
   type DiferenciaVentasDto,
   type PaginaVentasDto,
@@ -32,8 +35,8 @@ import { MENSAJES_ARCHIVO_SIRE, mensajeDeArchivoSire } from "./importar-sire";
  * `GET …/ventas/resumen` (013 + 012b): suma `estado`, `excluidas` y (017) `autor` y `en` de quien marcó el periodo. Son opcionales aquí para tolerar un
  * servidor anterior a 012b: sin `estado`, el periodo se trata como `abierto`.
  */
-export type ResumenVentasConEstado = ResumenVentasDto &
-  Partial<Pick<ResumenVentasVista, "estado" | "excluidas" | "autor" | "en">>;
+export type ResumenVentasConEstado = Omit<ResumenVentasDto, "columnasEnUso"> &
+  Partial<Pick<ResumenVentasVista, "estado" | "excluidas" | "autor" | "en" | "columnasEnUso">>;
 
 export type {
   CorrelatividadVentasDto,
@@ -124,7 +127,13 @@ export const MENSAJES_VENTAS = {
     icbper: "ICBPER",
     otros: "Otros",
     total: "Total",
+    exportacion: "Exportación",
+    descuentoBase: "Dscto. base",
+    descuentoIgv: "Dscto. IGV",
+    baseIvap: "Base IVAP",
+    ivap: "IVAP",
   },
+  grupoOpcionales: "Exportación, IVAP y descuentos",
   ventaAgregada: "Venta agregada.",
   datosInvalidos: "Revisa los datos de la venta.",
   ventaDuplicada:
@@ -275,8 +284,44 @@ export const MENSAJES_VENTAS = {
     error_interno: "Error interno",
     marcado_por_sunat: "SUNAT marcó el mensaje como leído al abrirlo (no se reintenta)",
     credencial_ilegible: "No se pudo leer la credencial guardada. Vuelve a ingresarla en el cliente.",
+    rango_no_soportado: MENSAJES_ARCHIVO_SIRE.rangoNoSoportado,
   },
 } as const;
+
+// Spec 060a (R-6): única lista de los montos de una venta, en el orden en que la muestran todas las vistas. Las
+// etiquetas son `MENSAJES_VENTAS.campos`.
+
+export const COLUMNAS_MONTO_VENTA = [
+  "baseGravada",
+  "descuentoBase",
+  "igv",
+  "descuentoIgv",
+  "exportacion",
+  "exonerada",
+  "inafecta",
+  "isc",
+  "baseIvap",
+  "ivap",
+  "icbper",
+  "otros",
+  "total",
+] as const satisfies readonly (keyof MontosVentaDto)[];
+
+export type ColumnaMontoVenta = (typeof COLUMNAS_MONTO_VENTA)[number];
+export type ComponenteVenta = Exclude<ColumnaMontoVenta, "total">;
+
+/** Los doce componentes: todo menos el total. */
+export const COMPONENTES_VENTA = COLUMNAS_MONTO_VENTA.filter((c): c is ComponenteVenta => c !== "total");
+
+const esOpcional = (c: ColumnaMontoVenta): c is ColumnaVentaOpcional =>
+  (COLUMNAS_VENTA_OPCIONALES as readonly string[]).includes(c);
+
+/** Los componentes de siempre; los demás son los `COLUMNAS_VENTA_OPCIONALES`. */
+export const COMPONENTES_FIJOS_VENTA = COMPONENTES_VENTA.filter((c) => !esOpcional(c));
+
+/** Columnas de grilla y resumen: una opcional sale solo si el servidor dice que el periodo la usa. */
+export const columnasVisiblesVenta = (enUso: readonly ColumnaVentaOpcional[] = []): ColumnaMontoVenta[] =>
+  COLUMNAS_MONTO_VENTA.filter((c) => !esOpcional(c) || enUso.includes(c));
 
 const codigoDe = (datos: unknown): string =>
   (datos as { codigo?: string } | null)?.codigo ?? "";

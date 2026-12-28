@@ -2,11 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
-import type { VentaDto } from "@contapp/shared";
+import type { ColumnaVentaOpcional, VentaDto } from "@contapp/shared";
 import { MENSAJES_CORREGIR_VENTA as COR, type AccionMenuVenta } from "../../lib/corregir-venta";
 import { MENSAJES_DATOS_SUNAT as DS } from "../../lib/datos-sunat";
 import { MENSAJES_LUPA_VENTA as LUPA } from "../../lib/lupa-ventas";
-import { MENSAJES_VENTAS as M, NOMBRE_TIPO_COMPROBANTE } from "../../lib/ventas";
+import {
+  MENSAJES_VENTAS as M,
+  NOMBRE_TIPO_COMPROBANTE,
+  columnasVisiblesVenta,
+  type ColumnaMontoVenta,
+} from "../../lib/ventas";
 import {
   Badge,
   Button,
@@ -32,22 +37,8 @@ const ALTO_FILA = 36;
 const ALTO_VENTANA = 480;
 const MARGEN_FILAS = 8;
 
-const COLUMNAS = [
-  "Tipo",
-  "Comprobante",
-  "Fecha",
-  "Documento",
-  "Moneda",
-  "T. cambio",
-  "Base gravada",
-  "IGV",
-  "Exonerada",
-  "Inafecta",
-  "ISC",
-  "ICBPER",
-  "Otros",
-  "Total",
-] as const;
+/** Columnas que no son montos; los montos salen de `columnasVisiblesVenta`. */
+const COLUMNAS_FIJAS = ["Tipo", "Comprobante", "Fecha", "Documento", "Moneda", "T. cambio"] as const;
 
 // Alto fijo de 36 px (P-2): las celdas no llevan relleno vertical y los botones de fila son compactos.
 const CELDA = "whitespace-nowrap px-2 py-0";
@@ -121,6 +112,7 @@ function MenuVenta({
 
 function FilaVenta({
   v,
+  montos,
   alAbrirLupa,
   alQuitar,
   alExcluir,
@@ -132,6 +124,7 @@ function FilaVenta({
   resaltada,
 }: {
   v: VentaDto;
+  montos: readonly ColumnaMontoVenta[];
   alAccion?: (accion: AccionMenuVenta, v: VentaDto) => void;
   escribe: boolean;
   alAbrirLupa?: (v: VentaDto) => void;
@@ -251,14 +244,9 @@ function FilaVenta({
       </TableCell>
       <TableCell className={CELDA}>{v.moneda}</TableCell>
       <TableCell numerico className={CELDA}>{v.tipoCambio ?? ""}</TableCell>
-      <TableCell numerico className={CELDA}>{v.baseGravada}</TableCell>
-      <TableCell numerico className={CELDA}>{v.igv}</TableCell>
-      <TableCell numerico className={CELDA}>{v.exonerada}</TableCell>
-      <TableCell numerico className={CELDA}>{v.inafecta}</TableCell>
-      <TableCell numerico className={CELDA}>{v.isc}</TableCell>
-      <TableCell numerico className={CELDA}>{v.icbper}</TableCell>
-      <TableCell numerico className={CELDA}>{v.otros}</TableCell>
-      <TableCell numerico className={CELDA}>{v.total}</TableCell>
+      {montos.map((c) => (
+        <TableCell key={c} numerico className={CELDA}>{v[c]}</TableCell>
+      ))}
     </TableRow>
   );
 }
@@ -275,8 +263,11 @@ export function GrillaVentas({
   puedeExcluir,
   bloqueo = null,
   resaltada = null,
+  columnasEnUso,
 }: {
   filas: VentaDto[];
+  /** Columnas opcionales con algún monto en el periodo entero (060a, del resumen); sin ellas no se muestran. */
+  columnasEnUso?: readonly ColumnaVentaOpcional[];
   /** Lupa del comprobante (spec 034): un botón por fila; sin esta función no hay botón. */
   alAbrirLupa?: (v: VentaDto) => void;
   /** «Quitar» solo en las ventas de origen `manual` y solo si la pantalla lo pasa (`sire.clasificar`, cliente activo). */
@@ -332,6 +323,8 @@ export function GrillaVentas({
     Math.ceil((desplazamiento + ALTO_VENTANA) / ALTO_FILA) + MARGEN_FILAS,
   );
   const visibles = filas.slice(inicio, fin);
+  const montos = columnasVisiblesVenta(columnasEnUso);
+  const columnas = [...COLUMNAS_FIJAS, ...montos.map((c) => M.campos[c])];
 
   return (
     <div
@@ -348,7 +341,7 @@ export function GrillaVentas({
         <caption className="sr-only">{M.tablaVentas}</caption>
         <TableHeader className="sticky top-0 z-10 shadow-[0_1px_0_var(--color-linea)]">
           <TableRow className="hover:bg-hoja-alterna">
-            {COLUMNAS.map((c, i) => (
+            {columnas.map((c, i) => (
               <TableHead
                 key={c}
                 scope="col"
@@ -362,13 +355,14 @@ export function GrillaVentas({
         <TableBody>
           {inicio > 0 && (
             <tr aria-hidden="true" style={{ height: inicio * ALTO_FILA }}>
-              <td colSpan={COLUMNAS.length} />
+              <td colSpan={columnas.length} />
             </tr>
           )}
           {visibles.map((v) => (
             <FilaVenta
               key={v.id}
               v={v}
+              montos={montos}
               alAbrirLupa={alAbrirLupa}
               alQuitar={alQuitar}
               alExcluir={alExcluir && (!puedeExcluir || puedeExcluir(v)) ? alExcluir : undefined}
@@ -385,12 +379,12 @@ export function GrillaVentas({
               aria-hidden="true"
               style={{ height: (filas.length - fin) * ALTO_FILA }}
             >
-              <td colSpan={COLUMNAS.length} />
+              <td colSpan={columnas.length} />
             </tr>
           )}
           {filas.length === 0 && (
             <TableRow>
-              <TableCell colSpan={COLUMNAS.length} className="px-2 py-3 text-tinta-suave">
+              <TableCell colSpan={columnas.length} className="px-2 py-3 text-tinta-suave">
                 {M.sinVentas}
               </TableCell>
             </TableRow>

@@ -11,7 +11,11 @@ import { Alert, Badge, Table, TableBody, TableCell, TableHead, TableHeader, Tabl
 // explicación del hallazgo que la cubre (p. ej. R-MIX). Las cifras vienen del servidor: aquí solo se les da formato.
 
 /** Fila comparable: la de compras (`ComparacionFila`) o la de ventas; solo cambia el conjunto de columnas. */
-export type FilaComparacion = Omit<ComparacionFila, "columna"> & { columna: string };
+export type FilaComparacion = Omit<ComparacionFila, "columna"> & {
+  columna: string;
+  /** Spec 060a (R-8): la fila no se compara (ventas: el XML no totaliza exportación ni IVAP). */
+  sinComparar?: boolean;
+};
 
 export function ComparacionXml({
   filas,
@@ -51,7 +55,15 @@ export function ComparacionXml({
         <TableBody>
           {filas.map((f) => {
             const difiere = comparable && f.difiere;
-            const estado = f.xml === null ? T.sinXml : !comparable ? T.sinComparar : difiere ? T.difiere : T.coincide;
+            const estado = f.sinComparar
+              ? T.sinComparar
+              : f.xml === null
+                ? T.sinXml
+                : !comparable
+                  ? T.sinComparar
+                  : difiere
+                    ? T.difiere
+                    : T.coincide;
             return (
               <TableRow
                 key={f.columna}

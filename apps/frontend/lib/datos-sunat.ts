@@ -125,10 +125,12 @@ export function valoresDesde(datos: DatosOficialesCompra | DatosOficialesVenta |
 }
 
 /**
- * Ventas: ¿falta el nombre del cliente que el formato exige? Facturas (01) y boletas 03/12 de S/ 700.00 o más. En USD no se convierte:
- * lo decide la prevalidación del servidor (CA-5), que dirá `FALTA_NOMBRE_CLIENTE` en el previo.
+ * Ventas: ¿falta el nombre del cliente que el formato exige? Facturas (01) y boletas 03/12 de S/ 700.00 o más; con exportación mayor
+ * que 0 no se exige (spec 060a, R-5). En USD no se convierte: lo decide la prevalidación del servidor (CA-5), que dirá
+ * `FALTA_NOMBRE_CLIENTE` en el previo.
  */
-export function exigeNombreCliente(tipo: string, moneda: string, total: string): boolean {
+export function exigeNombreCliente(tipo: string, moneda: string, total: string, exportacion = "0.00"): boolean {
+  if (esMayorOIgual(exportacion.trim(), "0.01")) return false;
   const t = tipo.trim();
   if (t === "01") return true;
   return (t === "03" || t === "12") && moneda === "PEN" && esMayorOIgual(total.trim(), "700.00");

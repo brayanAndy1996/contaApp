@@ -151,6 +151,8 @@ export const MENSAJES_ARCHIVO = {
     // Spec 058b (R-10): avisos; no impiden generar.
     FECHA_CORREGIDA: "Fecha corregida",
     TC_CORREGIDO: "Tipo de cambio corregido",
+    // Spec 060a (P-5): aviso; no impide generar.
+    IVAP_NO_CUADRA: "IVAP que no cuadra",
   } as Readonly<Record<string, string>>,
   /** Spec 043 (R-3): texto de respaldo del aviso `SIN_FILAS` si el servidor no manda explicación. */
   sinOperaciones: "Sin operaciones: se enviará un archivo vacío",

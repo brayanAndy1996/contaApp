@@ -1,12 +1,16 @@
 "use client";
 
-import { ventaAgregarSchema, type VentaAgregarInput } from "@contapp/shared";
+import { COLUMNAS_VENTA_OPCIONALES, ventaAgregarSchema, type VentaAgregarInput } from "@contapp/shared";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MENSAJES } from "../../lib/acceso";
+import { iguales } from "../../lib/montos-compras";
 import {
+  COLUMNAS_MONTO_VENTA,
+  COMPONENTES_FIJOS_VENTA,
   MENSAJES_VENTAS as M,
   agregarVenta,
   mensajeDeErrorVentas,
+  type ColumnaMontoVenta,
 } from "../../lib/ventas";
 import {
   MENSAJES_DATOS_SUNAT as D,
@@ -19,6 +23,7 @@ import {
 import { SeccionDatosSunat } from "../datos-sunat/seccion-datos-sunat";
 import { Alert, Button, Input, Label, Select } from "../ui";
 import type { SaltoElegido } from "./correlatividad-ventas";
+import { GrupoOpcionales } from "./grupo-opcionales";
 
 // Formulario «Agregar venta» (spec 013, D9; RF-055, CA-8). Valida la forma con `ventaAgregarSchema` de shared
 // y envía los montos como cadenas. NO suma ni compara montos: si el total no cuadra o la clave se repite,
@@ -33,27 +38,12 @@ type Campo =
   | "tipoCambio"
   | "tipoDoc"
   | "documento"
-  | "baseGravada"
-  | "igv"
-  | "exonerada"
-  | "inafecta"
-  | "isc"
-  | "icbper"
-  | "otros"
-  | "total";
+  | ColumnaMontoVenta;
 
 type Valores = Record<Campo, string>;
 
-const MONTOS = [
-  "baseGravada",
-  "igv",
-  "exonerada",
-  "inafecta",
-  "isc",
-  "icbper",
-  "otros",
-  "total",
-] as const;
+/** Los de siempre y el total; los de exportación, IVAP y descuentos van en su grupo. */
+const MONTOS = [...COMPONENTES_FIJOS_VENTA, "total"] as const;
 
 const CERO = "0.00";
 
@@ -83,6 +73,11 @@ function desdePrellenado(p: VentaAgregarInput): Valores {
     icbper: p.icbper,
     otros: p.otros,
     total: p.total,
+    exportacion: p.exportacion ?? CERO,
+    descuentoBase: p.descuentoBase ?? CERO,
+    descuentoIgv: p.descuentoIgv ?? CERO,
+    baseIvap: p.baseIvap ?? CERO,
+    ivap: p.ivap ?? CERO,
   };
 }
 
@@ -91,7 +86,9 @@ function inicial(
   prellenado?: VentaAgregarInput,
 ): Valores {
   if (prellenado) return desdePrellenado(prellenado);
+  const ceros = Object.fromEntries(COLUMNAS_MONTO_VENTA.map((c) => [c, CERO])) as Record<ColumnaMontoVenta, string>;
   return {
+    ...ceros,
     tipo: salto?.tipo ?? "",
     serie: salto?.serie ?? "",
     numero: salto ? String(salto.desde) : "",
@@ -100,18 +97,13 @@ function inicial(
     tipoCambio: "",
     tipoDoc: "",
     documento: "-",
-    baseGravada: CERO,
-    igv: CERO,
-    exonerada: CERO,
-    inafecta: CERO,
-    isc: CERO,
-    icbper: CERO,
-    otros: CERO,
-    total: CERO,
   };
 }
 
-/** Arma el cuerpo del POST con las cadenas escritas; lo no aplicable (tipo de cambio en PEN, tipo de documento vacío) no viaja. */
+/**
+ * Arma el cuerpo del POST con las cadenas escritas; lo no aplicable (tipo de cambio en PEN, tipo de documento vacío) no
+ * viaja, ni un monto opcional que quedó en 0.00 (060a: ausente = 0.00). Uno vacío o ilegible viaja para que se rechace.
+ */
 function cuerpoDe(v: Valores): Record<string, unknown> {
   const t = (c: Campo) => v[c].trim();
   return {
@@ -131,6 +123,9 @@ function cuerpoDe(v: Valores): Record<string, unknown> {
     icbper: t("icbper"),
     otros: t("otros"),
     total: t("total"),
+    ...Object.fromEntries(
+      COLUMNAS_VENTA_OPCIONALES.filter((c) => !iguales(t(c), CERO)).map((c) => [c, t(c)]),
+    ),
   };
 }
 
@@ -158,6 +153,9 @@ export function AgregarVenta({
   const [valores, setValores] = useState<Valores>(() =>
     inicial(salto, prellenado),
   );
+  const [grupoAbierto, setGrupoAbierto] = useState(() =>
+    COLUMNAS_VENTA_OPCIONALES.some((c) => !iguales(valores[c], CERO)),
+  );
   const [datosSunat, setDatosSunat] = useState<ValoresDatosSunat>(() => valoresDesde(prellenado?.datosOficiales));
   const [error, setError] = useState<string | null>(null);
   const [errorNombre, setErrorNombre] = useState<string | undefined>(undefined);
@@ -174,7 +172,7 @@ export function AgregarVenta({
     setDatosSunat((previos) => ({ ...previos, [campo]: valor }));
     if (campo === "nombreContraparte") setErrorNombre(undefined);
   };
-  const nombreObligatorio = exigeNombreCliente(valores.tipo, valores.moneda, valores.total);
+  const nombreObligatorio = exigeNombreCliente(valores.tipo, valores.moneda, valores.total, valores.exportacion);
 
   async function enviar(evento: FormEvent<HTMLFormElement>): Promise<void> {
     evento.preventDefault();
@@ -220,6 +218,8 @@ export function AgregarVenta({
       ancho?: string;
       modo?: "numeric" | "decimal";
       ref?: boolean;
+      /** Monto negativo: el teclado decimal de muchos celulares no trae el signo «-». */
+      conSigno?: boolean;
     } = {},
   ) => (
     <Label>
@@ -227,7 +227,7 @@ export function AgregarVenta({
       <Input
         ref={opciones.ref ? primero : undefined}
         type="text"
-        inputMode={opciones.modo}
+        inputMode={opciones.conSigno ? "text" : opciones.modo}
         autoComplete="off"
         value={valores[campo]}
         onChange={(e) => poner(campo)(e.target.value)}
@@ -282,6 +282,15 @@ export function AgregarVenta({
           <span key={m}>{texto(m, { ancho: "w-32", modo: "decimal" })}</span>
         ))}
       </div>
+      <GrupoOpcionales abierto={grupoAbierto} alAlternar={() => setGrupoAbierto(!grupoAbierto)}>
+        <div className="flex flex-wrap gap-3">
+          {COLUMNAS_VENTA_OPCIONALES.map((m) => (
+            <span key={m}>
+              {texto(m, { ancho: "w-32", modo: "decimal", conSigno: m === "descuentoBase" || m === "descuentoIgv" })}
+            </span>
+          ))}
+        </div>
+      </GrupoOpcionales>
       <SeccionDatosSunat
         libro="ventas"
         tipo={valores.tipo}

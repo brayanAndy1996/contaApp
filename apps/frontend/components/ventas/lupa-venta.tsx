@@ -5,6 +5,7 @@ import { CircleAlert, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { MENSAJES } from "../../lib/acceso";
 import { fechaHoraLima } from "../../lib/fechas";
+import { conMiles } from "../../lib/montos-compras";
 import { MENSAJES_LUPA as LC, etiquetaTipo, mensajeDeErrorXml } from "../../lib/lupa-compras";
 import {
   MENSAJES_LUPA_VENTA as L,
@@ -232,6 +233,23 @@ function EstadoXmlVenta({
   );
 }
 
+/** Spec 060a: FOB y gratuitas solo se muestran; `null` es «Sin dato», nunca un 0.00 inventado. */
+function InformativosLupaVenta({ informativos }: { informativos: DetalleVentaDto["informativos"] }) {
+  const I = L.informativos;
+  return (
+    <section aria-label={I.seccion} className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold text-tinta">{I.seccion}</h3>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4">
+        {(["valorFob", "opGratuitas"] as const).map((c) => (
+          <Dato key={c} etiqueta={I[c]}>
+            <span className="cifras">{informativos[c] === null ? I.sinDato : conMiles(informativos[c])}</span>
+          </Dato>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 interface EstadoDetalle {
   id: string;
   datos: DetalleVentaDto | null;
@@ -345,6 +363,7 @@ export function LupaVenta({
             columnas={L.columnas}
             tituloSire={datos.cabecera.corregida ? L.columnaCorregida : undefined}
           />
+          <InformativosLupaVenta informativos={datos.informativos} />
         </>
       )}
     </ArmazonLupa>
