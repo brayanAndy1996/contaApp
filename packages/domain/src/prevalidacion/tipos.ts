@@ -126,7 +126,7 @@ export interface ResumenCambios {
 // ---------------------------------------------------------------- ventas (spec 012b, D12; plan, Contratos: Dominio)
 export type EstadoFilaVenta = "original" | "agregada" | "excluida";
 
-/** Fila de ventas del periodo a generar. La moneda es la de sus `montos` (las ocho columnas, todas en la misma). */
+/** Fila de ventas del periodo a generar. La moneda es la de sus `montos` (las trece columnas, todas en la misma). */
 export interface FilaReemplazoVenta {
   /** ^[A-Za-z0-9_-]{1,64}$, único en la llamada. */
   readonly id: string;

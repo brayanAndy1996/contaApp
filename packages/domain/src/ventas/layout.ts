@@ -6,7 +6,7 @@ import { Money, TOLERANCIA_CUADRE, TipoCambio, verificarCuadre } from "../dinero
 import type { Moneda } from "../dinero/index";
 import { enteroDeDigitos } from "../texto/entero";
 import type { Entero } from "../texto/entero";
-import { COLUMNAS_VENTA, COMPONENTES_VENTA } from "./columnas";
+import { COLUMNAS_OPCIONALES, COLUMNAS_VENTA, COMPONENTES_VENTA } from "./columnas";
 import type { ColumnaVenta, MontosVenta } from "./columnas";
 
 export interface ColumnaLayout {
@@ -20,6 +20,8 @@ export interface LayoutVentas {
   readonly oficial: false;
   readonly columnas: readonly ColumnaLayout[];
 }
+
+const esOpcional = (c: ColumnaVenta): boolean => (COLUMNAS_OPCIONALES as readonly string[]).includes(c);
 
 const col = (nombre: string, obligatoria: boolean): ColumnaLayout => Object.freeze({ nombre, obligatoria });
 
@@ -37,7 +39,7 @@ export const LAYOUT_VENTAS_PROVISIONAL: LayoutVentas = Object.freeze({
     col("fechaEmision", true),
     col("moneda", true),
     col("tipoCambio", false),
-    ...COLUMNAS_VENTA.map((c) => col(c, true)),
+    ...COLUMNAS_VENTA.map((c) => col(c, !esOpcional(c))),
   ]),
 });
 
@@ -119,7 +121,7 @@ function tipoCambioValido(v: unknown): boolean {
 
 /**
  * El cuadre es exacto (tolerancia 0.00) en la moneda del comprobante; Σ fuera de rango es «no cuadra». Es la regla
- * pública que usan `validarFilaVenta` y la lectura de ventas (spec 013, D26). Los ocho montos deben ser cadenas
+ * pública que usan `validarFilaVenta` y la lectura de ventas (spec 013, D26). Los trece montos deben ser cadenas
  * NUMERIC(14,2) válidas (como las guarda la BD); si no lo son, lanza el error de dinero correspondiente.
  */
 export function cuadraVenta(montos: Readonly<Record<ColumnaVenta, string>>, moneda: Moneda): boolean {
@@ -190,6 +192,11 @@ export function validarFilaVenta(cruda: unknown): ResultadoFilaVenta {
   const montos = {} as Record<ColumnaVenta, string>;
   for (const c of COLUMNAS_VENTA) {
     const v = leer(cruda, c);
+    // 060: los archivos anteriores no traen las cinco opcionales; ausente es 0.00.
+    if (esOpcional(c) && sinValor(v)) {
+      montos[c] = "0.00";
+      continue;
+    }
     if (v === undefined || v === null) {
       falla(c, "CAMPO_OBLIGATORIO");
       continue;

@@ -1,6 +1,7 @@
-// Corregir los montos de una venta en soles (spec 059b, R-7, R-8, R-11). Una sola función para guardar y para la vista previa.
+// Corregir los montos de una venta en soles (spec 059b, R-7, R-8, R-11; 060, R-2, R-4, R-6). Una sola función para guardar y para la vista previa.
 import { MontoFueraDeRangoError, Money } from "../dinero/index";
 import type { Moneda } from "../dinero/index";
+import { ivapCuadra } from "../dinero/ivap";
 import { esNotaCredito } from "../formatos/condiciones";
 import { COLUMNAS_VENTA, COMPONENTES_VENTA } from "./columnas";
 import type { ColumnaVenta, ComponenteVenta, MontosVenta } from "./columnas";
@@ -11,10 +12,10 @@ export interface VentaCorregible extends MontosVenta {
   readonly moneda: Moneda;
 }
 
-/** Los siete componentes nuevos; el total no se edita: es su suma. */
+/** Los doce componentes nuevos; el total no se edita: es su suma. */
 export type MontosCorregirVenta = Readonly<Record<ComponenteVenta, string>>;
 
-export type AvisoCorreccionVenta = "nota_en_positivo" | "venta_en_negativo";
+export type AvisoCorreccionVenta = "nota_en_positivo" | "venta_en_negativo" | "ivap_no_cuadra";
 export type RechazoCorreccionVenta = "venta_en_dolares" | "sin_cambios" | "fuera_de_rango";
 
 export type ResultadoCorreccionVenta =
@@ -26,13 +27,22 @@ const rechazar = (rechazo: RechazoCorreccionVenta): ResultadoCorreccionVenta => 
 const esPositivo = (m: Money): boolean => !m.esCero() && !m.esNegativo();
 const esMenorQueCero = (m: Money): boolean => !m.esCero() && m.esNegativo();
 
-/** Una nota de crédito resta: va en negativo. Los demás comprobantes, en positivo (P-10). */
-function avisosDe(tipo: string, nuevos: Record<ColumnaVenta, Money>): AvisoCorreccionVenta[] {
+/** 060 (R-2): un descuento va en negativo en cualquier comprobante. */
+const esDescuento = (c: ColumnaVenta): boolean => c === "descuentoBase" || c === "descuentoIgv";
+
+/** Una nota de crédito resta: va en negativo. Los demás comprobantes, en positivo (P-10), salvo sus descuentos. */
+function avisosDeSigno(tipo: string, nuevos: Record<ColumnaVenta, Money>): AvisoCorreccionVenta[] {
   if (esNotaCredito(tipo)) return COLUMNAS_VENTA.some((c) => esPositivo(nuevos[c])) ? ["nota_en_positivo"] : [];
-  return COLUMNAS_VENTA.some((c) => esMenorQueCero(nuevos[c])) ? ["venta_en_negativo"] : [];
+  return COLUMNAS_VENTA.some((c) => !esDescuento(c) && esMenorQueCero(nuevos[c])) ? ["venta_en_negativo"] : [];
 }
 
-/** Los siete componentes y su suma, o `null` si alguno no cabe en NUMERIC(14,2). */
+function avisosDe(tipo: string, nuevos: Record<ColumnaVenta, Money>): AvisoCorreccionVenta[] {
+  const avisos = avisosDeSigno(tipo, nuevos);
+  if (!ivapCuadra(nuevos.baseIvap, nuevos.ivap)) avisos.push("ivap_no_cuadra");
+  return avisos;
+}
+
+/** Los doce componentes y su suma, o `null` si alguno no cabe en NUMERIC(14,2). */
 function conTotal(montos: MontosCorregirVenta): Record<ColumnaVenta, Money> | null {
   try {
     const nuevos = {} as Record<ColumnaVenta, Money>;
@@ -46,10 +56,10 @@ function conTotal(montos: MontosCorregirVenta): Record<ColumnaVenta, Money> | nu
 }
 
 /**
- * Montos corregidos, con el total = suma de los siete. «Sin cambios» compara también el total: reenviar los mismos componentes de una
+ * Montos corregidos, con el total = suma de los doce. «Sin cambios» compara también el total: reenviar los mismos componentes de una
  * venta que no cuadraba la corrige. Los avisos no bloquean: una nota de crédito que queda con algún monto positivo suma en vez de
- * restar; otro comprobante con algún monto negativo resta ventas e IGV.
- * Una cadena que no es un monto lanza el error de dinero: el esquema HTTP ya la rechazó.
+ * restar; otro comprobante con algún monto negativo (sin contar sus descuentos) resta ventas e IGV; el IVAP no es el 4 % de su base.
+ * Un componente ausente o que no es un monto lanza el error de dinero, nunca vale 0.00: el esquema HTTP ya lo rechazó.
  */
 export function corregirVenta(venta: VentaCorregible, montos: MontosCorregirVenta): ResultadoCorreccionVenta {
   if (venta.moneda !== "PEN") return rechazar("venta_en_dolares");

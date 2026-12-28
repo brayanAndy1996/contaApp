@@ -30,6 +30,8 @@ export interface MontosMes {
 
 export interface TotalesSirePen {
   readonly baseGravada: string;
+  /** 060 (R-7): aparte y en negativo; las gravadas son la suma de los dos. */
+  readonly descuentoBase: string;
   readonly exonerada: string;
   readonly inafecta: string;
 }
@@ -164,7 +166,7 @@ function desdeSire(periodo: string, sire: Record<string, unknown>): MesProrrata 
   const pen = objeto(sire.pen);
   if (!Array.isArray(sire.usd)) throw new ProrrataError("ENTRADA_INVALIDA");
   // Las PEN son sumas hechas en SQL (NUMERIC sin tope): pueden pasar de 12 enteros aunque cada venta quepa.
-  const gravadas: Acumulado[] = [Acumulado.desdeSuma(pen.baseGravada)];
+  const gravadas: Acumulado[] = [Acumulado.desdeSuma(pen.baseGravada), Acumulado.desdeSuma(pen.descuentoBase)];
   const noGravadas: Acumulado[] = [Acumulado.desdeSuma(pen.exonerada), Acumulado.desdeSuma(pen.inafecta)];
   const avisos: AvisoMes[] = ["sire_sin_exportaciones"];
   let sinTipoCambio = false;
@@ -174,6 +176,7 @@ function desdeSire(periodo: string, sire: Record<string, unknown>): MesProrrata 
     const fila = objeto(f);
     // Montos validados aunque la fila no se convierta (ninguno entra como `number`).
     const base = dolares(fila.baseGravada);
+    const descuento = dolares(fila.descuentoBase);
     const exonerada = dolares(fila.exonerada);
     const inafecta = dolares(fila.inafecta);
     const tc = tipoCambioUtil(fila.tipoCambio);
@@ -183,7 +186,7 @@ function desdeSire(periodo: string, sire: Record<string, unknown>): MesProrrata 
     }
     // Columna por columna con el redondeo SUNAT, como `columnaUsdEnSoles` de 013, pero sin tope (la columna × tc puede no caber).
     usdConvertida = true;
-    gravadas.push(Acumulado.convertido(base, tc));
+    gravadas.push(Acumulado.convertido(base, tc), Acumulado.convertido(descuento, tc));
     noGravadas.push(Acumulado.convertido(exonerada, tc), Acumulado.convertido(inafecta, tc));
   }
   if (sinTipoCambio) avisos.push("usd_sin_tipo_cambio");

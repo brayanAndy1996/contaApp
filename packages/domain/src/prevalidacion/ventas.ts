@@ -1,7 +1,8 @@
 // Prevalidación de una fila de ventas (spec 012b, D1, D12, P-6, P-8; plan, Contratos: Dominio). Es la
 // única verdad de «esta venta tiene error»: la usa `prevalidar` por dentro y el servidor, con
 // `erroresDeFilaVenta`, para decidir si una venta del SIRE es excluible. Sin las reglas de 011: el IGV se
-// mira sobre `baseGravada` (tasas vigentes, igvAceptable como en compras; 053) y el cuadre es exacto (cuadraVenta).
+// mira sobre `baseGravada` y, aparte, el del descuento sobre el suyo (tasas vigentes, igvAceptable como en compras; 053; 060, R-4), y el
+// cuadre es exacto (cuadraVenta). El IVAP no es IGV: solo avisa (`archivos/preparar.ts`).
 import { Money, TOLERANCIA_IGV, tasasIgvDe } from "../dinero/index";
 import type { Cuadrable, VigenciaTasa } from "../dinero/index";
 import { igvAceptable } from "../dinero/tasas-igv";
@@ -17,7 +18,7 @@ import { validarEstructura } from "./estructura";
 import { igvNoCuadra } from "./explicaciones";
 import type { ErrorPrevalidacion, FilaReemplazoVenta } from "./tipos";
 
-/** Las siete columnas que componen el total, en la moneda de la venta. */
+/** Las doce columnas que componen el total, en la moneda de la venta. */
 function cuadrable(f: FilaVentaCopia): Cuadrable {
   const componentes: readonly Money[] = Object.freeze(COMPONENTES_VENTA.map((c) => f.montos[c]));
   return { moneda: f.moneda, total: f.montos.total, componentes: () => componentes };
@@ -34,22 +35,34 @@ export interface VentaConIgv {
   readonly fecha: string;
   readonly baseGravada: string;
   readonly igv: string;
+  readonly descuentoBase: string;
+  readonly descuentoIgv: string;
   readonly datosOficiales?: { readonly modificado?: { readonly fecha?: string } };
 }
 
-/** 059b (R-8): la misma decisión que el error `IGV` de `prevalidar`, sobre una venta leída. No depende de la moneda. */
+/** Un monto de la venta leída; ausente es 0.00 (un descuento solo no cuadra: le falta el otro). */
+const montoLeido = (x: string | undefined): Money => Money.desde(x ?? "0.00", "PEN");
+
+/** 059b (R-8) y 060 (R-4): la misma decisión que los errores `IGV` de `prevalidar`, sobre una venta leída. No depende de la moneda. */
 export function igvVentaCuadra(v: VentaConIgv): boolean {
   const tasas = tasasIgvDe({ tipo: v.tipo, emision: v.fecha, modificado: v.datosOficiales?.modificado?.fecha });
-  return igvCuadraConBase(Money.desde(v.baseGravada, "PEN"), Money.desde(v.igv, "PEN"), tasas);
+  return (
+    igvCuadraConBase(Money.desde(v.baseGravada, "PEN"), Money.desde(v.igv, "PEN"), tasas) &&
+    igvCuadraConBase(montoLeido(v.descuentoBase), montoLeido(v.descuentoIgv), tasas)
+  );
 }
 
 function igvVenta(f: FilaVentaCopia): ErrorPrevalidacion[] {
-  const { baseGravada, igv } = f.montos;
+  const { baseGravada, igv, descuentoBase, descuentoIgv } = f.montos;
   const tasas = tasasDeFila(f);
-  if (igvCuadraConBase(baseGravada, igv, tasas)) return [];
-  return [
-    crearError({ filaId: f.id, codigo: "IGV", campo: "igv", explicacion: igvNoCuadra(igv, baseGravada, tasas) }),
-  ];
+  const errores: ErrorPrevalidacion[] = [];
+  const mirar = (campo: "igv" | "descuentoIgv", base: Money, suIgv: Money): void => {
+    if (igvCuadraConBase(base, suIgv, tasas)) return;
+    errores.push(crearError({ filaId: f.id, codigo: "IGV", campo, explicacion: igvNoCuadra(suIgv, base, tasas) }));
+  };
+  mirar("igv", baseGravada, igv);
+  mirar("descuentoIgv", descuentoBase, descuentoIgv);
+  return errores;
 }
 
 /**

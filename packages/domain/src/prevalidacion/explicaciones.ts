@@ -89,3 +89,6 @@ export const fechaInvalidaEn = (campo: string): string =>
 /** NC de periodo anterior (R-5) con base o IGV positivo: el descuento del RVIE (campos 16 y 18) es negativo (H-043-8). */
 export const descuentoPositivo = (campo: string): string =>
   `El campo ${campo} debe ser negativo: una nota de crédito de un periodo anterior descuenta la base y el IGV`;
+
+/** Descuento positivo en cualquier comprobante (060, R-2). */
+export const descuentoSinSigno = (campo: string): string => `El campo ${campo} es un descuento: debe ir en negativo`;

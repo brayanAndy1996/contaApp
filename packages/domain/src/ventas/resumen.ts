@@ -1,6 +1,6 @@
 // Resumen de ventas por tipo de comprobante (spec 013, D11, RF-056, CA-9). Todo en soles, con Money.
 // Una fila USD se convierte columna por columna con el método de 010 D7 (`redondearSunat(columna × tc)`)
-// y su total es la suma de las siete columnas convertidas; una USD sin tipo de cambio no se suma: sale en
+// y su total es la suma de las doce columnas convertidas; una USD sin tipo de cambio no se suma: sale en
 // `sinConvertir`. Las notas de crédito traen montos negativos y restan. Pura y sin mutar la entrada.
 import { Money } from "../dinero/index";
 import type { Moneda, TipoCambio } from "../dinero/index";

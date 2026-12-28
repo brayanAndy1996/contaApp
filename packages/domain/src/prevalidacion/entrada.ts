@@ -72,7 +72,7 @@ export interface FilaVentaCopia {
   readonly comprobante: ComprobanteCopia;
   readonly contraparte: { readonly tipo: string | null; readonly numero: string };
   readonly fechaEmision: string;
-  /** La de las ocho columnas (todas en la misma). */
+  /** La de las trece columnas (todas en la misma). */
   readonly moneda: Moneda;
   readonly montos: Readonly<Record<ColumnaVenta, Money>>;
   readonly tipoCambio: string | null;
@@ -345,7 +345,7 @@ function leerContraparte(o: unknown): { readonly tipo: string | null; readonly n
   return Object.freeze({ tipo: tipo === undefined ? null : texto(tipo), numero: texto(v.get("numero")) });
 }
 
-/** Las ocho columnas, todas Money reales y en la misma moneda. */
+/** Las trece columnas, todas Money reales y en la misma moneda. */
 function leerMontosVenta(o: unknown): { moneda: Moneda; montos: Readonly<Record<ColumnaVenta, Money>> } {
   const v = leerObjeto(o, COLUMNAS_VENTA);
   const montos = {} as Record<ColumnaVenta, Money>;

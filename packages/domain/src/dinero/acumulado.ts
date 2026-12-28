@@ -60,6 +60,11 @@ export class Acumulado {
     if (this.cabe()) return moneyDesdeDecimal(this.#d, moneda);
     return moneyDesdeDecimal(this.#d.isNegative() ? LIMITE.negated() : LIMITE, moneda);
   }
+
+  /** Texto canónico, como el de Money (2 decimales, nunca «-0.00»), aunque el valor no quepa. */
+  toString(): string {
+    return this.#d.toFixed(2);
+  }
 }
 Object.freeze(Acumulado);
 Object.freeze(Acumulado.prototype);
