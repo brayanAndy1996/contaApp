@@ -270,3 +270,11 @@ describe("aviso IVAP_NO_CUADRA", () => {
     expect(avisoPrevioSchema.safeParse(aviso).data).toEqual(aviso);
   });
 });
+
+// Spec 060a (P-7): el previo avisa el descuento de base sin descuento de IGV.
+describe("aviso DESCUENTO_SIN_IGV", () => {
+  it("es un código de aviso del previo", () => {
+    const aviso = { filaId: null, comprobante: "F001-1", codigo: "DESCUENTO_SIN_IGV", explicacion: "Hay descuento de base y no hay descuento de IGV." };
+    expect(avisoPrevioSchema.safeParse(aviso).data).toEqual(aviso);
+  });
+});

@@ -20,3 +20,16 @@ describe("<PrevioArchivo /> · IVAP_NO_CUADRA", () => {
     expect(avisos.textContent).not.toContain("IVAP_NO_CUADRA");
   });
 });
+
+describe("<PrevioArchivo /> · DESCUENTO_SIN_IGV (P-7)", () => {
+  it("muestra su nombre, el comprobante y la explicación del servidor", () => {
+    const aviso = { filaId: FILA_ID, comprobante: "F001-1", codigo: "DESCUENTO_SIN_IGV", explicacion: X.descuentoSinIgv };
+    render(<PrevioArchivo previo={previoConErrorDe({ errores: [], avisos: [aviso as never] })} libro="ventas" />);
+
+    const avisos = screen.getByRole("region", { name: M.tituloAvisos });
+    expect(within(avisos).getByText(X.codigoDescuentoPrevio)).toBeTruthy();
+    expect(avisos.textContent).toContain("F001-1");
+    expect(avisos.textContent).toContain(X.descuentoSinIgv);
+    expect(avisos.textContent).not.toContain("DESCUENTO_SIN_IGV");
+  });
+});

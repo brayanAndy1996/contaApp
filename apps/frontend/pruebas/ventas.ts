@@ -275,6 +275,8 @@ export const TEXTOS_060 = {
   grupo: "Exportación, IVAP y descuentos",
   ivapNoCuadra: "El IVAP no es el 4 % de su base. Revisa los dos montos.",
   codigoIvapPrevio: "IVAP que no cuadra",
+  descuentoSinIgv: "Hay descuento de base y no hay descuento de IGV. Revisa si corresponde.",
+  codigoDescuentoPrevio: "Descuento sin IGV",
   valorFob: "Valor FOB embarcado",
   opGratuitas: "Operaciones gratuitas",
   sinDato: "Sin dato",

@@ -406,6 +406,23 @@ describe("060a · «Corregir montos»: grupo «Exportación, IVAP y descuentos»
     await vi.waitFor(() => expect(f.de(rutaGuardar(F3))).toHaveLength(1));
   });
 
+  it("P-7: el descuento de base sin descuento de IGV avisa y se puede guardar", async () => {
+    const f = await montar({
+      extra: () => ({
+        [rutaVista(F1)]: vistaDe(F1, "1080.00", { avisos: ["descuento_sin_igv"] }),
+        [rutaGuardar(F1)]: guardada(F1),
+      }),
+    });
+    const user = userEvent.setup();
+    const m = await abrirCorregir(user, F1);
+    expect(m.d.queryByText(X.descuentoSinIgv)).toBeNull();
+    m.poner("descuentoBase", "-100.00");
+    expect(await m.d.findByText(X.descuentoSinIgv)).toBeTruthy();
+    await m.habilitado();
+    await user.click(m.guardar());
+    await vi.waitFor(() => expect(f.de(rutaGuardar(F1))).toHaveLength(1));
+  });
+
   it("los descuentos admiten el signo «-» en el celular", async () => {
     await montar();
     const user = userEvent.setup();

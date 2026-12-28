@@ -160,6 +160,11 @@ describe("vistaCorregirVentaRespuestaSchema", () => {
     expect(datos("vistaCorregirVentaRespuestaSchema", conIvap)).toEqual(conIvap);
   });
 
+  it("admite el aviso `descuento_sin_igv` (060a, P-7) sin bloqueos", () => {
+    const sinIgv = { ...vista, bloqueos: [], avisos: ["descuento_sin_igv"] };
+    expect(datos("vistaCorregirVentaRespuestaSchema", sinIgv)).toEqual(sinIgv);
+  });
+
   it.each(NUEVOS)("exige %s en `antes` y en `despues`", (clave) => {
     rechaza("vistaCorregirVentaRespuestaSchema", { ...vista, antes: sinClaves(vista.antes, [clave]) });
     rechaza("vistaCorregirVentaRespuestaSchema", { ...vista, despues: sinClaves(vista.despues, [clave]) });
