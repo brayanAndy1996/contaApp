@@ -112,7 +112,7 @@ export interface LlamadaApi {
   /** El token tal como lo recibió el puerto (solo vive en la memoria de la prueba). */
   token: string;
   solicitud: SolicitudPropuesta;
-  /** Transacciones `withTenant`/`withSistema` abiertas del worker en el instante de la llamada (0 = ninguna, 008 D6). */
+  /** Transacciones `withTenant`/`withSistema` que envuelven la llamada (0 = ninguna, 008 D6). */
   en: number;
 }
 
@@ -133,7 +133,7 @@ export class SireApiControlado implements SireApiClient {
   private esperas: Array<() => void> = [];
   /** Llamadas detenidas ahora mismo en la barrera. */
   esperando = 0;
-  /** Cuántas transacciones tiene abiertas el worker (se conecta con `ProcesoWorker.dbEstado`). */
+  /** Transacciones que envuelven la llamada (se conecta con `ProcesoWorker.dbEstado.envolventes`). */
   contarTx: () => number = () => 0;
 
   constructor(interno = new MockSireApiClient()) {

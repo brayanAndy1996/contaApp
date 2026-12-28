@@ -116,7 +116,7 @@ export class AlmacenEspia implements StorageProbado {
 
 export interface LlamadaXml {
   solicitud: SolicitudXml;
-  /** Transacciones del worker abiertas en el instante de la llamada (0 = ninguna, 008 D6). */
+  /** Transacciones que envuelven la llamada (0 = ninguna, 008 D6). */
   en: number;
 }
 
@@ -127,7 +127,7 @@ export interface LlamadaXml {
 export class XmlProviderControlado implements XmlProvider {
   readonly mock = new MockXmlProvider();
   readonly llamadas: LlamadaXml[] = [];
-  /** Cuántas transacciones tiene abiertas el worker (se conecta con `ProcesoWorker.dbEstado`). */
+  /** Transacciones que envuelven la llamada (se conecta con `ProcesoWorker.dbEstado.envolventes`). */
   contarTx: () => number = () => 0;
   private puerta: ReturnType<typeof compuerta> | null = null;
   private readonly unaVez = new Map<string, Error>();
@@ -191,7 +191,7 @@ export async function arrancarXml(
     xmlSimuladoEnReglas: simuladoEnReglas,
     ...extra,
   } as Parameters<typeof arrancar007b>[0]);
-  p.xml.contarTx = () => w.dbEstado.abiertas;
+  p.xml.contarTx = () => w.dbEstado.envolventes;
   return w;
 }
 

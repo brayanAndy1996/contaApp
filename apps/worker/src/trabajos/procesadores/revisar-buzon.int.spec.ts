@@ -166,7 +166,7 @@ async function conWorker<T>(
     solPortal: portal,
     ...extra,
   } as Parameters<typeof arrancar007b>[0]);
-  portal.contarTx = () => w.dbEstado.abiertas;
+  portal.contarTx = () => w.dbEstado.envolventes;
   try {
     return await fn(w);
   } finally {

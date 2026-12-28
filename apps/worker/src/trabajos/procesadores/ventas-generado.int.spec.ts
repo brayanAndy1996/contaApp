@@ -69,7 +69,7 @@ afterAll(async () => {
 
 async function conWorker<T>(api: SireApiControlado, fn: (w: ProcesoWorker) => Promise<T>): Promise<T> {
   const w = await arrancar007b({ prefijo, sireApi: api } as Parameters<typeof arrancar007b>[0]);
-  api.contarTx = () => w.dbEstado.abiertas;
+  api.contarTx = () => w.dbEstado.envolventes;
   try {
     return await fn(w);
   } finally {

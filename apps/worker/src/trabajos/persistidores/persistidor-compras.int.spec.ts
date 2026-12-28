@@ -137,7 +137,7 @@ async function conWorker<T>(
     prefijo,
     sireApi: api,
   } as Parameters<typeof arrancar007b>[0]);
-  api.contarTx = () => p.dbEstado.abiertas;
+  api.contarTx = () => p.dbEstado.envolventes;
   try {
     return await fn(p);
   } finally {

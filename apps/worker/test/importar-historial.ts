@@ -445,7 +445,7 @@ export interface LlamadaRegistro {
   /** El token tal como lo recibió el puerto (solo vive en la memoria de la prueba). */
   token: string;
   solicitud: { ruc: string; periodo: string };
-  /** Transacciones `withTenant`/`withSistema` abiertas del worker en el instante de la llamada. */
+  /** Transacciones `withTenant`/`withSistema` que envuelven la llamada. */
   en: number;
 }
 
@@ -470,7 +470,7 @@ export class SireRegistroControlado implements SireApiClient {
   readonly llamadas: LlamadaRegistro[] = [];
   readonly propuestas: SolicitudPropuesta[] = [];
   readonly interno: MockSireApiClient;
-  /** Cuántas transacciones tiene abiertas el worker (se conecta con `ProcesoWorker.dbEstado`). */
+  /** Transacciones que envuelven la llamada (se conecta con `ProcesoWorker.dbEstado.envolventes`). */
   contarTx: () => number = () => 0;
   private puerta: ReturnType<typeof compuerta> | null = null;
   private programada:
