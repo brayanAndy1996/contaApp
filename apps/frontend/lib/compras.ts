@@ -670,6 +670,10 @@ const MAX_BLOQUES = 100;
 // Resultado y validación de respuestas (D-2)
 // ---------------------------------------------------------------------------------------------
 
+/** Columnas que el 422 `columna_sin_equivalente` de compras puede nombrar; cualquier otro valor no se muestra. */
+const COLUMNAS_SIN_EQUIVALENTE = ["IMB", "Nro Final (Rango)"] as const;
+type ColumnaSinEquivalente = (typeof COLUMNAS_SIN_EQUIVALENTE)[number];
+
 export interface ErrorCompras {
   ok: false;
   status: number;
@@ -678,6 +682,8 @@ export interface ErrorCompras {
   mensaje: string;
   /** 409 `version_obsoleta`. */
   versionVigente?: number;
+  /** 422 `columna_sin_equivalente` (060a): solo si es una de las columnas conocidas. */
+  columna?: ColumnaSinEquivalente;
   /** 422 `requiere_dato`. */
   dato?: "gravado" | "destino";
   /** 409 `fila_cambiada`. */
@@ -703,6 +709,9 @@ export function falla(status: number, datos: unknown): ErrorCompras {
     codigo: codigoDe(datos),
     mensaje: mensajeDeErrorCompras(status, datos),
   };
+  const columna = (datos as { columna?: unknown } | null)?.columna;
+  const conocida = COLUMNAS_SIN_EQUIVALENTE.find((c) => c === columna);
+  if (conocida !== undefined) error.columna = conocida;
   const obsoleta = errorVersionObsoletaSchema.safeParse(datos);
   if (obsoleta.success) error.versionVigente = obsoleta.data.versionVigente;
   const requiere = errorRequiereDatoSchema.safeParse(datos);
@@ -1130,6 +1139,11 @@ export const reabrirPeriodoCompras = (
 
 export const MENSAJES_IMPORTAR_COMPRAS = {
   ...MENSAJES_ARCHIVO_SIRE,
+  // 422 columna_sin_equivalente (060a): compras tiene su propio texto; el de ventas no cambia.
+  columnaSinEquivalente:
+    "El archivo trae importes o datos en una columna que ContApp aún no maneja en compras. No se importó nada.",
+  columnaSinEquivalenteDe: (columna: ColumnaSinEquivalente) =>
+    `El archivo trae importes o datos en la columna «${columna}», que ContApp aún no maneja en compras. No se importó nada.`,
   titulo: "Importar propuesta de compras",
   enlaceImportar: "Importar propuesta",
   volverACompras: "Volver a compras",
@@ -1197,6 +1211,11 @@ const esquemaVistaPreviaImportacion: Esquema<VistaPreviaImportacionCompras> = {
 
 /** Mensaje visible de un error de la vista previa o de la confirmación; nunca el cuerpo de la respuesta. */
 export function mensajeDeErrorImportacionCompras(error: ErrorCompras): string {
+  if (error.status === 422 && error.codigo === "columna_sin_equivalente") {
+    return error.columna === undefined
+      ? MENSAJES_IMPORTAR_COMPRAS.columnaSinEquivalente
+      : MENSAJES_IMPORTAR_COMPRAS.columnaSinEquivalenteDe(error.columna);
+  }
   const delArchivo = mensajeDeArchivoSire(error.status, { codigo: error.codigo });
   if (delArchivo !== null) return delArchivo;
   return error.mensaje;

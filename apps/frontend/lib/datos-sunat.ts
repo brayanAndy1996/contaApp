@@ -58,7 +58,7 @@ export const MENSAJES_DATOS_SUNAT = {
   tituloDocumentoModificado: "Documento que modifica",
   carSoloLectura: "Lo asigna SUNAT al descargar la propuesta: no se edita.",
   sinCar: "Sin CAR",
-  nombreClienteObligatorio: "Obligatorio en facturas y en boletas de S/ 700.00 o más.",
+  nombreClienteObligatorio: "Obligatorio en facturas y en boletas de S/ 700.00 o más, salvo en exportaciones.",
   nombreClienteFaltante: "Falta el nombre del cliente: este comprobante lo exige y, sin él, el previo del archivo lo marcará.",
   nombreClienteInvalido:
     "El nombre del cliente no es válido: no puede quedar solo en espacios ni llevar «|», «/» o «\\», y se limita a letras, números y signos comunes (hasta 200 caracteres).",

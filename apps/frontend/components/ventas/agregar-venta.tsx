@@ -173,6 +173,8 @@ export function AgregarVenta({
     if (campo === "nombreContraparte") setErrorNombre(undefined);
   };
   const nombreObligatorio = exigeNombreCliente(valores.tipo, valores.moneda, valores.total, valores.exportacion);
+  // Notas de crédito: sus montos van en negativo.
+  const llevaSigno = ["07", "87"].includes(valores.tipo.trim());
 
   async function enviar(evento: FormEvent<HTMLFormElement>): Promise<void> {
     evento.preventDefault();
@@ -279,14 +281,14 @@ export function AgregarVenta({
       </div>
       <div className="flex flex-wrap gap-3">
         {MONTOS.map((m) => (
-          <span key={m}>{texto(m, { ancho: "w-32", modo: "decimal" })}</span>
+          <span key={m}>{texto(m, { ancho: "w-32", modo: "decimal", conSigno: llevaSigno })}</span>
         ))}
       </div>
       <GrupoOpcionales abierto={grupoAbierto} alAlternar={() => setGrupoAbierto(!grupoAbierto)}>
         <div className="flex flex-wrap gap-3">
           {COLUMNAS_VENTA_OPCIONALES.map((m) => (
             <span key={m}>
-              {texto(m, { ancho: "w-32", modo: "decimal", conSigno: m === "descuentoBase" || m === "descuentoIgv" })}
+              {texto(m, { ancho: "w-32", modo: "decimal", conSigno: llevaSigno || m === "descuentoBase" || m === "descuentoIgv" })}
             </span>
           ))}
         </div>
