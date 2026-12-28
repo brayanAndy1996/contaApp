@@ -80,6 +80,8 @@ export function moneda(valor: string): MonedaSire {
 
 /** Monto `^-?\d{1,12}(\.\d{1,2})?$` → cadena canónica de 2 decimales vía `Money`. */
 export function monto(valor: string, m: MonedaSire): string {
+  // La mayoría de las celdas de un archivo son cero: su forma canónica no necesita leerse.
+  if (valor === "0" || valor === "0.00") return "0.00";
   if (!GRAMATICA_MONTO.test(valor)) throw filaInvalida();
   try {
     return Money.desde(valor, m).toString();
