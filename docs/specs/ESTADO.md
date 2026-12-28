@@ -67,7 +67,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 072-montos-usd-soles | A | en curso | — | Corte 1 en `main` (58fcb93, PR #35): compras en soles. Corte 2 (ventas): P-1 decidida, en soles; va después de la 060a. Migración 0113 (siguiente libre: 0117). Detalle: `072-*/cierre.md` |
 | 058-grilla-compras | A | hecha | — | En `main`: 058a (3bdb267, PR #36) y 058b (725b4129, PR #40): corregir fecha y TC, migración 0114. Revisar el primer envío real con una compra corregida. Detalle: `058-*/cierre.md` |
 | 059-ventas-corregir-excluir-exportar | A | hecha | — | 059a en `main` (69104d75, PR #39). 059b en `main` (f1bf4f4e, PR #41), con migración 0115 (`venta_version`). Detalle: `059-*/cierre.md` |
-| 060-exportaciones-ivap-descuentos | A | en curso | — | Spec aprobada, P-1 a P-8 decididas. 060a: columnas, pantallas, archivo y migración 0116. 060b (prorrata) espera el corte 2 de la 072. Detalle: `060-*/spec.md` |
+| 060-exportaciones-ivap-descuentos | A | en curso | — | Spec aprobada, P-1 a P-8 decididas. 060a: hecha, en PR; falta CA-9 (PVSIRE, usuario). Migración 0116 (siguiente libre: 0117). 060b (prorrata) espera el corte 2 de la 072. Detalle: `060-*/cierre.md` |
 | 073-correcciones-contador | A | pendiente | — | Ficha en la hoja de ruta. Va después de la 060b |
 | 074-comparar-emitido | A | pendiente | — | Ficha en la hoja de ruta. Depende de la 055 |
 | 055 a 057 y 061 a 071 | — | pendiente | — | Requerimientos del contador, con orden y ficha por spec: [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md) |
@@ -76,18 +76,8 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 
 Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 
-- [060] H-060-1 · baja · corregido (046dd590) — `packages/domain/src/complemento/index.ts:123`: una nota guardada sin fecha y recibida dos veces con fechas contradictorias sale «igual» y oculta la diferencia. Prueba: `packages/domain/src/ventas/ronda1-060.adv.spec.ts`.
-- [060] A-1 · corregido (04832fd4): validar la suma (P-6) — en una nota de un periodo anterior se validan base y descuento por separado, pero el archivo escribe la suma: la misma línea se acepta o se bloquea según el reparto.
-- [060] A-2 · corregido (04832fd4): avisar sin bloquear (P-7) — un descuento de base sin descuento de IGV pasa sin aviso.
-- [060] H-060-2 · media · corregido (bec04485) — `apps/worker/…/generar-archivo.ts:399`: en notas de periodo anterior, dos repartos distintos dan el mismo TXT y se reutiliza la versión con su conteo viejo; el previo y la versión no coinciden y «Aceptar propuesta» se cancela o se permite de más. No cambia lo declarado. Opción A: versión nueva si cambian los conteos aunque el TXT sea idéntico; limita 012b P-5 a «sin cambios».
-- [012b] H-060-6 · alta · corregido (bec04485) — anterior a la 060 y ya en `main`: generar, reabrir, llega una venta nueva, se excluye y se vuelve a generar; se reutiliza la versión con 0 excluidas y «Aceptar propuesta» sigue pese a la exclusión. Reproducido en ventas y en compras. Lo corrige la opción A de H-060-2.
-- [012b] H-060-7 · baja · corregido (a360cae0) — `generar-archivo.ts`, segundo de dos trabajos simultáneos con el mismo previo: si el primero reutilizaba una versión con otra huella, fallaba con `estado_invalido` aunque el archivo esté bien. Prueba: `apps/worker/…/ronda3-060.adv.int.spec.ts`.
 - [prorrata] posible 500 si el IGV de compras del mes pasa de 12 enteros (`compras/resumen.service.ts`, `igvVigente`). Visto en el código, sin reproducir.
-- [060] H-060-3 · baja · corregido (a494a58c) — `detalle-venta.ts:41,42,46`: la lupa da 500 si base + descuento (o exonerada + inafecta) pasa de 12 enteros.
-- [060] H-060-4 · baja · corregido (a494a58c) — `prorrata/vistas.ts:187`, `lectura.service.ts:63`: 500 en la prorrata si una suma intermedia pasa de 12 enteros.
-- [060] H-060-5 · baja · aceptado — la 0116 puede abortar (40P01) si coincide con una generación de archivo; se puede repetir. Se despliega sin generaciones en curso (T19 lo pone en la guía).
 - [060] A-3 · a la espera de una propuesta real — un «-» en «Nro Final (Rango)» se rechaza como rango (antes también se rechazaba).
-- [060] A-4 · baja · aceptado — un IVAP de 0.01 sin base no avisa: cabe en el ±0.01 de P-5.
 - [037] H-5 · baja · aceptado — `packages/storage/src/local.ts`: la purga no es atómica entre comprobar el padre y el `rename`. Límite aceptado por el usuario: requisito de despliegue en `037-*/spec.md` («Límites aceptados»). Caracterización R2-S1: `packages/storage/src/purga-r2.adv.spec.ts`.
 
 ## Decisiones pendientes del usuario

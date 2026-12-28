@@ -24,7 +24,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (0
 | T18 | E2E, criterios y capturas | tester | sonnet · high | T23, T25 | T16, T17, T19 | — | — | 1 a 8 | [x] |
 | T19 | Guía, curso y requerimientos | devops | sonnet · high | T23 | T16 a T18 | — | — | — | [x] |
 | T20 | Revisión final contra la spec | arquitecto | opus · high | T18, T19 | T17 | — | — | 1 a 9 | [x] |
-| T21 | Cierre | devops | haiku · max | T17, T20 | — | — | — | — | [ ] |
+| T21 | Cierre | devops | haiku · max | T17, T20 | — | — | — | — | [~] |
 | T22 | Pruebas del error de importar compras (rojo) | tester | sonnet · high | T9, T11 | T12 a T14 | ✓ | — | — | [x] |
 | T23 | Error de importar compras con su columna | backend | sonnet · high | T15, T22 | — | ✓ | — | — | [x] |
 | T24 | Pruebas de P-6, P-7 y P-8 (rojo) | tester | sonnet · high | T14 | — | ✓ | — | 2, 4 | [x] |
