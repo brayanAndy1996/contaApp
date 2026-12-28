@@ -157,24 +157,28 @@ Esta versión agrega columnas a las ventas (migración 0116). El orden importa: 
 ```bash
 sudo -s                                         # consola de root
 export CONTAPP_VERSION=0.1.1                    # la versión nueva
-cd /opt/contapp/despliegue
-bash scripts/cargar-imagenes.sh /opt/contapp/contapp-imagenes.tar.gz
-bash scripts/respaldar.sh
-bash scripts/migrar.sh                          # 1 · la base de datos
-source scripts/comun.sh
-"${COMPOSE[@]}" up -d --wait backend frontend   # 2 · backend y frontend juntos
-"${COMPOSE[@]}" up -d --wait                    # 3 · el worker, al final
+cd /opt/contapp/despliegue && source scripts/comun.sh
+
+# 1 · la base de datos; 2 · backend y frontend juntos; 3 · el worker, al final
+bash scripts/cargar-imagenes.sh /opt/contapp/contapp-imagenes.tar.gz &&
+bash scripts/respaldar.sh &&
+bash scripts/migrar.sh &&
+"${COMPOSE[@]}" up -d --wait backend frontend &&
+"${COMPOSE[@]}" up -d --wait &&
 bash scripts/verificar.sh
 ```
 
-- **Si la migración falla con `40P01`** (interbloqueo), coincidió con una generación de archivo. No queda nada a medias: vuelve a correr `bash scripts/migrar.sh`.
+  Los `&&` detienen todo si un paso falla: sin la migración, el backend nuevo no debe arrancar.
+
+- **Si la migración falla con `40P01`** (interbloqueo), coincidió con una generación de archivo. No queda nada a medias: vuelve a correr desde `bash scripts/migrar.sh`.
 - **Entre el paso 2 y el 3:** importar ventas ya funciona; descargar una propuesta con estas columnas sigue fallando con «Datos inválidos», y no se genera el archivo de un periodo con montos en ellas. Se resuelve con el paso 3.
 - **Después:** pide que **recarguen las pestañas abiertas**. Una pestaña anterior envía menos montos al corregir una venta y recibe un error.
 - **Versiones anteriores del archivo:** si antes de actualizar se reabrió un periodo para excluir algo y se volvió a generar, su versión puede decir «0 excluidas» y dejar usar «Aceptar propuesta». Reabre ese periodo y genera otra vez antes de aceptar.
-- **Vuelta atrás:** solo es segura si ninguna venta usó las columnas nuevas y ningún trabajo terminó con `rango_no_soportado`. La versión anterior escribiría 0.00 en esas columnas. Cuéntalo antes, como superusuario:
+- **Vuelta atrás:** solo es segura si ninguna venta usó las columnas nuevas y ningún trabajo terminó con `rango_no_soportado`. La versión anterior escribiría 0.00 en esas columnas. Detén antes el backend y el worker, para que nadie guarde nada entre el conteo y la vuelta atrás. Cuenta como superusuario:
 
 ```bash
 cd /opt/contapp/despliegue && source scripts/comun.sh
+"${COMPOSE[@]}" stop backend worker
 "${COMPOSE[@]}" exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' <<'SQL'
 SELECT count(*) FROM venta         WHERE exportacion <> 0 OR descuento_base <> 0 OR descuento_igv <> 0 OR base_ivap <> 0 OR ivap <> 0;
 SELECT count(*) FROM venta_version WHERE exportacion <> 0 OR descuento_base <> 0 OR descuento_igv <> 0 OR base_ivap <> 0 OR ivap <> 0;
