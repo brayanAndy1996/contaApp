@@ -13,7 +13,7 @@ const DETALLE_XML: DetalleXml = {
     serie: "F001",
     numero: "2056",
     emisor: { ruc: "20700000045", razonSocial: "PROVEEDOR" },
-    receptor: { tipoDoc: "6", numero: "20100070970" },
+    receptor: { tipoDoc: "6", numero: "20701000260" },
   },
   fecha: "2026-10-05",
   moneda: "PEN",

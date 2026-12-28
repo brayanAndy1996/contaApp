@@ -146,7 +146,7 @@ describe("CA-8 · cuándo una fila modificada cuenta", () => {
     ["el tipo de comprobante", { comprobante: { tipo: "03", serie: "F001", numero: "1" } }],
     ["el documento del proveedor", { proveedor: { tipo: "6", numero: "20700000011" } }],
     ["la fecha de emisión", { fechaEmision: "2026-10-06" }],
-    ["la razón social (cambia la línea del TXT; T6)", { proveedor: { tipo: "6", numero: "20100070970", razonSocial: "ACME" } }],
+    ["la razón social (cambia la línea del TXT; T6)", { proveedor: { tipo: "6", numero: "20701000260", razonSocial: "ACME" } }],
   ])("cambia %s (identidad)", (_n, over) => {
     expect(mod(over as Partial<FilaReemplazo>).modificadas).toBe(1);
   });

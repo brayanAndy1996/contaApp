@@ -164,7 +164,7 @@ async function descargar(m: MundoVentas, timeoutMs = 90_000) {
 const responder = (api: SireApiControlado, filas: FilaPropuestaSire[]) =>
   api.responder(filas as never);
 
-const PX = "20100070970"; // proveedor con regla
+const PX = "20701000260"; // proveedor con regla
 const PY = "20600000011"; // segundo proveedor con regla válida (control positivo dentro de cada prueba)
 const PZ = "20600000029"; // proveedor sin regla
 

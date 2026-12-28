@@ -356,7 +356,7 @@ describe("iniciar: errores traducidos con el SQLSTATE", () => {
 describe("traducción de errores (tx falsa): solo el SQLSTATE, nunca el mensaje ni el detalle", () => {
   const CLIENTE = "01990000-0000-7000-8000-000000000001";
   const IMPORTACION = "01990000-0000-7000-8000-000000000002";
-  const CANARIO = "CANARIO-RUC-20100070970-RAZON-SOCIAL";
+  const CANARIO = "CANARIO-RUC-20701000260-RAZON-SOCIAL";
   const llamadas: Array<[string, (tx: never) => Promise<unknown>]> = [
     [
       "iniciar",
@@ -452,7 +452,7 @@ describe("worker: leer, completar y fallar (D-1, D-2, D-4)", () => {
     n: number,
     o: Partial<CandidataNueva> = {},
   ): CandidataNueva => ({
-    proveedor: { tipo: "6", numero: `2010007097${n}` },
+    proveedor: { tipo: "6", numero: `2070100026${n}` },
     razonSocial: `PROVEEDOR SINTETICO ${n} SAC`,
     destino: "DNG",
     conteos: { DG: 0, DGNG: 0, DNG: 4, mixto: 1, total: 5 },
@@ -553,8 +553,8 @@ describe("worker: leer, completar y fallar (D-1, D-2, D-4)", () => {
       ]),
     ).toEqual([
       ["1", "45678912", "DG", "pendiente"],
-      ["6", "20100070971", "DNG", "pendiente"],
-      ["6", "20100070972", null, "pendiente"],
+      ["6", "20701000261", "DNG", "pendiente"],
+      ["6", "20701000262", null, "pendiente"],
     ]);
     expect(filas[1]).toMatchObject({
       razon_social: "PROVEEDOR SINTETICO 1 SAC",

@@ -531,7 +531,7 @@ describe("CA-1 · libros (013/014/016/012b)", () => {
 
   it("xml.subido {n} solo para origen 'subido': el XML real del worker no deja fila; subir sobre uno simulado deja n = 2", async () => {
     const c = await ec.cliente(X);
-    const id = { rucEmisor: "20100070970", tipo: "01", serie: "F001", numero: "55" };
+    const id = { rucEmisor: "20701000260", tipo: "01", serie: "F001", numero: "55" };
     const real = await ec.capturar(X, "xml.subido", async () => ec.xml(X, c, { ...id, numero: "56" }, { origen: "real" }));
     expect(real.filas).toEqual([]);
     await ec.xml(X, c, id, { origen: "simulado" });

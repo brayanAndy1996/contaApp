@@ -373,7 +373,7 @@ describe("CA-1: la primera descarga con el mock", () => {
     responder(api, [
       filaCompra("1", { razonSocialContraparte: html }),
       filaCompra("2", {
-        rucContraparte: "20100070971",
+        rucContraparte: "20701000261",
         razonSocialContraparte: undefined,
       }),
     ]);

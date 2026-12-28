@@ -15,7 +15,7 @@ const SIN_SIMULADO = { xmlSimuladoEnReglas: false } as const;
 
 // San Juan (emisor de ISC) en una factura con IGV 18 % y el ISC dentro de la BI: BI DG 100.00, IGV 18.00; el XML indica ISC 20.00.
 const SAN_JUAN = { tipo: "6", numero: "20700000011" } as const;
-const OTRO = { tipo: "6", numero: "20100070970" } as const;
+const OTRO = { tipo: "6", numero: "20701000260" } as const;
 const detalleIsc = (): DetalleXml =>
   detalleSanJuan({ totales: { gravado: "80.00", igv: "18.00", noGravado: "0.00", isc: "20.00", icbper: "0.00", otros: "0.00", total: "118.00" } });
 const SJ_SIN_XML: CompraEvaluable = {

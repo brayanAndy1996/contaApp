@@ -105,7 +105,7 @@ describe("T15 · importarHistorial", () => {
     // se cuente como leído ni sus filas lleguen a las candidatas. Aquí solo 202610 coincide con lo pedido.
     const b = bd();
     // El puerto contesta siempre el registro de 202610, pida lo que pida (mismo libro): tres «periodos» con el mismo comprobante.
-    const api = puerto(() => ({ libro: "compras", periodo: "202610", filas: [fila("20100070970", "1")] }));
+    const api = puerto(() => ({ libro: "compras", periodo: "202610", filas: [fila("20701000260", "1")] }));
     await correr(b, api);
     expect(b.completar).toHaveLength(1);
     const c = b.completar[0]!;

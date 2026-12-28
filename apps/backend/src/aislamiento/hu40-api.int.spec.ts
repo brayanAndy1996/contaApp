@@ -3070,7 +3070,7 @@ const CASOS: Caso[] = [
         (responsableId) => ({
           metodo: "POST" as const,
           ruta: "/clientes",
-          cuerpo: { ruc: "20100070970", razonSocial: "Intruso HU40", responsableId, tenantId: c.ajeno.tenantId },
+          cuerpo: { ruc: "20701000260", razonSocial: "Intruso HU40", responsableId, tenantId: c.ajeno.tenantId },
         }),
       ),
   },
@@ -3105,7 +3105,7 @@ const CASOS: Caso[] = [
       idsDeCliente(c.ajeno).map((id) => ({
         metodo: "POST" as const,
         ruta: `/clientes/${id}/eliminacion`,
-        cuerpo: { ruc: "20100070970" },
+        cuerpo: { ruc: "20701000260" },
       })),
     extra: async (c) => {
       const f = await h.sql("select count(*)::int n from cliente_eliminacion where cliente_id = any($1::uuid[])", [c.ajeno.clientes]);

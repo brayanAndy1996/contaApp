@@ -46,7 +46,7 @@ describe("evaluarReglas aislado por fila (D19)", () => {
   });
 
   it("un contexto de reglas malformado lanza EntradaReglasInvalidaError aunque ninguna fila llegue a las reglas", () => {
-    const conRucMalo = filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20100070971" } });
+    const conRucMalo = filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20701000261" } });
     expect(prev([conRucMalo], { reglas: ctxBase() }).apto).toBe(false);
     expect(() => prev([conRucMalo], { reglas: { ...ctxBase(), diccionario: {} } })).toThrow(EntradaReglasInvalidaError);
   });

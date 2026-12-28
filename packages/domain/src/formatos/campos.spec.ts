@@ -101,7 +101,7 @@ describe("validarCampo · patrón y tipos", () => {
   it("tipo ruc: 11 dígitos con dígito verificador válido", () => {
     const c = campoDePrueba({ nombre: "numeroDocProveedor", longitudMax: 11, tipo: "ruc" });
     expect(val("20700000002", c)).toBeNull();
-    expect(val("20100070970", c)).toBeNull();
+    expect(val("20701000260", c)).toBeNull();
   });
 
   it.each([

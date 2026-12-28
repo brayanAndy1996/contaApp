@@ -16,7 +16,7 @@ function redisMemoria() {
     del: vi.fn(async (k: string) => Number(m.delete(k))),
   };
 }
-const ctx = { tenantId: "t", clienteId: "c", ruc: "20100070970" };
+const ctx = { tenantId: "t", clienteId: "c", ruc: "20701000260" };
 const cred = async () => ({
   clientId: "i",
   clientSecret: "s",

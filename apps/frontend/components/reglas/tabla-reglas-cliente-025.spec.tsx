@@ -47,7 +47,7 @@ describe("<TablaReglasCliente /> · origen (D-5)", () => {
 
     const importada = await esperarFila("20700000011");
     expect(within(importada).getByText(M.origenImportacion)).toBeTruthy();
-    const propia = await esperarFila("20100070970");
+    const propia = await esperarFila("20701000260");
     expect(within(propia).queryByText(M.origenImportacion)).toBeNull();
     // Una sola marca en toda la tabla.
     expect(screen.getAllByText(M.origenImportacion)).toHaveLength(1);

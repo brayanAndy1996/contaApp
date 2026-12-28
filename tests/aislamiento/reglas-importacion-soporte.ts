@@ -203,7 +203,7 @@ export function carga(o: OpcionesCarga = {}): Record<string, unknown> {
   const mixto = o.mixto ?? 0;
   return {
     doc_tipo: o.docTipo ?? "6",
-    doc_numero: o.docNumero ?? "20100070970",
+    doc_numero: o.docNumero ?? "20701000260",
     razon_social:
       o.razonSocial === undefined ? "PROVEEDOR SINTETICO SAC" : o.razonSocial,
     destino_propuesto: o.destino === undefined ? "DNG" : o.destino,

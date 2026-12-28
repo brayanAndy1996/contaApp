@@ -32,7 +32,7 @@ const alta = (razonSocial: string) => ({
   tipo: "01",
   serie: "F001",
   numero: "1",
-  proveedor: { tipo: "6", numero: "20100070970", razonSocial },
+  proveedor: { tipo: "6", numero: "20701000260", razonSocial },
   fecha: "2026-10-15",
   moneda: "PEN",
   montos: { biDg: "100.00", igvDg: "18.00" },
@@ -95,7 +95,7 @@ describe("H-014-3 · la búsqueda q del listado no admite caracteres de control"
   });
 
   it("caso feliz: prefijo de RUC, fragmento con tilde y serie-número se aceptan; el máximo sigue siendo 100", () => {
-    for (const q of ["20100070970", "peña & hijos", "F001-123", "a".repeat(100)]) {
+    for (const q of ["20701000260", "peña & hijos", "F001-123", "a".repeat(100)]) {
       expect(listarComprasSchema.safeParse({ q }).data?.q).toBe(q);
     }
     expect(listarComprasSchema.safeParse({}).success).toBe(true);

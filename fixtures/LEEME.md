@@ -6,7 +6,8 @@ Todo lo de esta carpeta es **sintético**: inventado para el desarrollo y las pr
 
 | Ruta | Qué es |
 |---|---|
-| `rucs-prueba.json` | RUC de prueba: el contribuyente, los proveedores de cada caso y un proveedor genérico. Es la única fuente de RUC de esta carpeta. |
+| `rucs-prueba.json` | RUC de prueba: el contribuyente, los proveedores de cada caso y un proveedor genérico. Es la única fuente de RUC de los fixtures. |
+| `rucs-inventados.json` | Los demás RUC inventados con dígito verificador válido que aparecen en el repositorio (pruebas, seed, guía y curso): `{ruc, uso}`. No son fixtures: los generadores deterministas no lo recorren. Ver «Control de RUC». |
 | `xml/{ruc}-01-{serie}-{numero}.xml` | Una factura UBL 2.1 por caso de la tabla (5 XML, todos compras). |
 | `sire/{ruc}-compras-{periodo}.json` | Propuesta de compras del contribuyente de prueba: una fila por XML, con los montos mal ubicados que corrige 011 en San Juan y en la mixta. |
 | `sire/{ruc}-ventas-{periodo}.json` | Propuesta de ventas del contribuyente de prueba, con las columnas de `FilaVentaSire`: boletas B001-290 y B001-292 (sin la 291), una serie F001 completa, una nota de crédito, dos ventas USD (con y sin tipo de cambio), una serie B003 con saltos y una fila exonerada. Sin XML. Ver «Ventas» abajo. |
@@ -88,6 +89,15 @@ Registro presentado de compras (P-3, 5.51; el manual no documenta el TXT: se asu
 - **RUC.** 11 dígitos, prefijo 20 y dígito verificador módulo 11 válido (`validarRuc`). Todos los de esta carpeta terminan en 0-6.
 - **Contraparte en ventas.** `docContraparte` es `-` para el consumidor final, sin `tipoDocContraparte`. Con documento, `tipoDocContraparte` es `6` (RUC, el mismo código que usa 012 en `TIPO_DOC_RUC`) y `docContraparte` es un RUC de `rucs-prueba.json`. Los roles de esa tabla son de compras: en ventas el RUC solo identifica al cliente de prueba.
 - **Notas de crédito.** `tipo` `07` con montos negativos, también el total (010 D6).
+
+## Control de RUC
+
+El repositorio es público: **no se publica ningún RUC real**. `pnpm rucs:control` (`scripts/control-rucs.mjs`, job `ci`) falla si un archivo versionado de texto, o su nombre, trae un RUC con dígito verificador válido (prefijos 10, 15, 17 y 20) que no esté en `rucs-prueba.json` ni en `rucs-inventados.json`. Dice archivo y línea, sin repetir el número.
+
+- **RUC nuevo.** Usa uno de los catálogos. Si necesitas otro, invéntalo (p. ej. con prefijo `2070`), conserva el último dígito que pida la prueba y anótalo en `rucs-inventados.json` con su uso. No lo copies de un documento real ni lo añadas a `rucs-prueba.json`, porque cambiaría los datos generados.
+- **No cuenta** como RUC: 11 cifras dentro de un número más largo (salvo el nombre `LE{ruc}…` del SIRE) o dentro de un bloque de 24 o más letras y cifras (hash, base64, identificador).
+- **No revisa** imágenes ni otros binarios: una captura de pantalla se mira a ojo antes de subirla.
+- El CI no corre en un push que solo cambia `docs/` o `.md` (`paths-ignore`): tras editar la guía o el curso, ejecuta `pnpm rucs:control`.
 
 ## Casos y cifras
 

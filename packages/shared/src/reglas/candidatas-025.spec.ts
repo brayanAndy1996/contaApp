@@ -81,7 +81,7 @@ describe("filtrosCandidatasSchema", () => {
     ["clienteId", { clienteId: randomUUID() }],
     ["tenantId", { tenantId: randomUUID() }],
     ["importacionId", { importacionId: randomUUID() }],
-    ["ruc", { ruc: "20100070970" }],
+    ["ruc", { ruc: "20701000260" }],
   ])("es estricto: rechaza la clave extra %s", (_c, extra) => {
     expect(ok(S, extra)).toBe(false);
     expect(ok(S, { grupo: "propuestas", ...extra })).toBe(false);
@@ -92,7 +92,7 @@ describe("candidataVistaSchema", () => {
   const S = "candidataVistaSchema";
   const candidata = (o: Record<string, unknown> = {}) => ({
     id: randomUUID(),
-    proveedor: { tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR SAC" },
+    proveedor: { tipo: "6", numero: "20701000260", razonSocial: "PROVEEDOR SAC" },
     destinoPropuesto: "DNG",
     conteos: { DG: 0, DGNG: 0, DNG: 11, mixto: 1, total: 12 },
     periodosConProveedor: 5,
@@ -177,17 +177,17 @@ describe("candidataVistaSchema", () => {
   });
   it("rechaza un proveedor sin número o con número que no es texto", () => {
     expect(ok(S, candidata({ proveedor: { tipo: "6", razonSocial: null } }))).toBe(false);
-    expect(ok(S, candidata({ proveedor: { tipo: "6", numero: 20100070970, razonSocial: null } }))).toBe(false);
+    expect(ok(S, candidata({ proveedor: { tipo: "6", numero: 20701000260, razonSocial: null } }))).toBe(false);
   });
   it("el RUC y la razón social solo salen dentro de `proveedor`: las claves ajenas se descartan", () => {
     const d = datos(
       S,
-      candidata({ ruc: "20100070970", docNumero: "20100070970", razonSocial: "PROVEEDOR SAC", tenantId: randomUUID(), clienteId: randomUUID(), importacionId: randomUUID(), total: "118.00" }),
+      candidata({ ruc: "20701000260", docNumero: "20701000260", razonSocial: "PROVEEDOR SAC", tenantId: randomUUID(), clienteId: randomUUID(), importacionId: randomUUID(), total: "118.00" }),
     );
     for (const k of ["ruc", "docNumero", "razonSocial", "tenantId", "clienteId", "importacionId", "total"]) expect(k in d).toBe(false);
   });
   it("descarta claves ajenas dentro de `proveedor`", () => {
-    const d = datos(S, candidata({ proveedor: { tipo: "6", numero: "20100070970", razonSocial: "X", tenantId: randomUUID() } }));
+    const d = datos(S, candidata({ proveedor: { tipo: "6", numero: "20701000260", razonSocial: "X", tenantId: randomUUID() } }));
     expect(Object.keys(d.proveedor).sort()).toEqual(["numero", "razonSocial", "tipo"]);
   });
 });
@@ -236,7 +236,7 @@ describe("activarCandidatasSchema (CA-3, CA-4)", () => {
     });
     it("rechaza una clave extra dentro del ítem (la candidata no cambia por el cuerpo)", () => {
       expect(ok(S, { items: [{ id: randomUUID(), regla: { id: randomUUID() } }] })).toBe(false);
-      expect(ok(S, { items: [{ id: randomUUID(), proveedor: { numero: "20100070970" } }] })).toBe(false);
+      expect(ok(S, { items: [{ id: randomUUID(), proveedor: { numero: "20701000260" } }] })).toBe(false);
     });
   });
 
@@ -311,7 +311,7 @@ describe("respuestaActivarSchema (CA-4, U-8)", () => {
     expect(ok(S, { omitidas: [] })).toBe(false);
   });
   it("descarta claves ajenas: la respuesta no devuelve proveedor ni montos", () => {
-    const r = datos(S, { activadas: [], omitidas: [{ id: randomUUID(), motivo: "conflicto", ruc: "20100070970", razonSocial: "PROVEEDOR SAC" }], total: "1.00" });
+    const r = datos(S, { activadas: [], omitidas: [{ id: randomUUID(), motivo: "conflicto", ruc: "20701000260", razonSocial: "PROVEEDOR SAC" }], total: "1.00" });
     expect(Object.keys(r).sort()).toEqual(["activadas", "omitidas"]);
     expect(Object.keys(r.omitidas[0]).sort()).toEqual(["id", "motivo"]);
   });
@@ -344,7 +344,7 @@ describe("reemplazarCandidataSchema (CA-4)", () => {
     expect(ok(S, { destino, versionRegla: 1 })).toBe(false);
   });
   it("descarta claves ajenas (clienteId, reglaId, proveedor)", () => {
-    const d = datos(S, { versionRegla: 1, clienteId: randomUUID(), reglaId: randomUUID(), proveedor: { numero: "20100070970" } });
+    const d = datos(S, { versionRegla: 1, clienteId: randomUUID(), reglaId: randomUUID(), proveedor: { numero: "20701000260" } });
     expect(Object.keys(d)).toEqual(["versionRegla"]);
   });
 });

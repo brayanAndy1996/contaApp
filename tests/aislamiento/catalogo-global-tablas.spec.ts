@@ -280,7 +280,7 @@ describe("0090 · grants (D-1, D-3, D-7)", () => {
           await intentar(
             db,
             { tenantId: X, userId: ux },
-            "insert into correccion_confirmacion (cliente_id, compra_id, ruc_proveedor, senal) values (gen_random_uuid(), $1, '20100070970', 'R-ISC')",
+            "insert into correccion_confirmacion (cliente_id, compra_id, ruc_proveedor, senal) values (gen_random_uuid(), $1, '20701000260', 'R-ISC')",
             [k],
           ),
         ),
@@ -347,7 +347,7 @@ describe("0090 · CHECK (D-3) y codigo del motor", () => {
   });
 
   it("correccion_confirmacion: senal solo R-ISC|R-ICB y RUC solo 20 (23514); una sola fila por compra y senal (23505)", async () => {
-    const k = await ec.compraDe(X, "20100070970");
+    const k = await ec.compraDe(X, "20701000260");
     const ins = (ruc: string, senal: string) =>
       intentarRaw(
         admin,
@@ -355,15 +355,15 @@ describe("0090 · CHECK (D-3) y codigo del motor", () => {
         `insert into correccion_confirmacion (tenant_id, cliente_id, compra_id, ruc_proveedor, senal) values ($1, $2, $3, $4, $5)`,
         [X, k.clienteId, k.id, ruc, senal],
       );
-    expect(codigo(await ins("20100070970", "R-ISC"))).toBe("ok");
-    expect(codigo(await ins("20100070970", "R-ICB"))).toBe("ok");
-    expect(codigo(await ins("20100070970", "DG")), "senal de 021").toBe("23514");
-    expect(codigo(await ins("10100070970", "R-ISC")), "RUC 10").toBe("23514");
+    expect(codigo(await ins("20701000260", "R-ISC"))).toBe("ok");
+    expect(codigo(await ins("20701000260", "R-ICB"))).toBe("ok");
+    expect(codigo(await ins("20701000260", "DG")), "senal de 021").toBe("23514");
+    expect(codigo(await ins("10701000260", "R-ISC")), "RUC 10").toBe("23514");
     await admin.query(
-      `insert into correccion_confirmacion (tenant_id, cliente_id, compra_id, ruc_proveedor, senal) values ($1, $2, $3, '20100070970', 'R-ISC')`,
+      `insert into correccion_confirmacion (tenant_id, cliente_id, compra_id, ruc_proveedor, senal) values ($1, $2, $3, '20701000260', 'R-ISC')`,
       [X, k.clienteId, k.id],
     );
-    expect(codigo(await ins("20100070970", "R-ISC")), "repetida").toBe("23505");
+    expect(codigo(await ins("20701000260", "R-ISC")), "repetida").toBe("23505");
   });
 
   it("estudio_regla_motor: admite R-ICB (y siguen R-ISC y R-STD); otro codigo da 23514", async () => {

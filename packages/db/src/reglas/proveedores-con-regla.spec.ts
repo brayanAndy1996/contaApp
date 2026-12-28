@@ -19,11 +19,11 @@ function txCon(filas: Record<string, unknown>[]) {
 describe("leerProveedoresConRegla (025)", () => {
   it("devuelve solo tipo y número de documento, con una consulta que filtra por cliente, no eliminadas y activas", async () => {
     const { tx, llamadas } = txCon([
-      { doc_tipo: "6", doc_numero: "20100070970", razon_social: "NO VIAJA" },
+      { doc_tipo: "6", doc_numero: "20701000260", razon_social: "NO VIAJA" },
       { doc_tipo: "1", doc_numero: "12345678" },
     ]);
     expect(await leerProveedoresConRegla(tx, CLIENTE)).toEqual([
-      { tipo: "6", numero: "20100070970" },
+      { tipo: "6", numero: "20701000260" },
       { tipo: "1", numero: "12345678" },
     ]);
     expect(llamadas).toHaveLength(1);
@@ -32,7 +32,7 @@ describe("leerProveedoresConRegla (025)", () => {
   });
 
   it("un id que no es uuid no llega a la BD", async () => {
-    const { tx, llamadas } = txCon([{ doc_tipo: "6", doc_numero: "20100070970" }]);
+    const { tx, llamadas } = txCon([{ doc_tipo: "6", doc_numero: "20701000260" }]);
     expect(await leerProveedoresConRegla(tx, "no-es-uuid")).toEqual([]);
     expect(llamadas).toHaveLength(0);
   });

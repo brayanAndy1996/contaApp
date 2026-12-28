@@ -33,7 +33,7 @@ const vista = (o: Record<string, unknown> = {}) => ({
   tipo: "01",
   serie: "F001",
   numero: "2056",
-  proveedor: { tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR SAC" },
+  proveedor: { tipo: "6", numero: "20701000260", razonSocial: "PROVEEDOR SAC" },
   fecha: "2026-10-12",
   moneda: "PEN",
   montos: { biDg: "100.00", igvDg: "18.00", noGravado: "5.00" },
@@ -163,7 +163,7 @@ describe("vistaPreviaDesdeXmlSchema", () => {
       ok(
         vistaPreviaDesdeXmlSchema,
         vista({
-          proveedor: { tipo: "6", numero: "20100070970", razonSocial: "" },
+          proveedor: { tipo: "6", numero: "20701000260", razonSocial: "" },
         }),
       ),
     ).toBe(false);
@@ -176,7 +176,7 @@ describe("vistaPreviaDesdeXmlSchema", () => {
         vista({
           proveedor: {
             tipo: "6",
-            numero: "20100070970",
+            numero: "20701000260",
             razonSocial: "A\u0000B",
           },
         }),
@@ -188,7 +188,7 @@ describe("vistaPreviaDesdeXmlSchema", () => {
         vista({
           proveedor: {
             tipo: "6",
-            numero: "20100070970",
+            numero: "20701000260",
             razonSocial: "<b>X</b> SAC",
           },
         }),

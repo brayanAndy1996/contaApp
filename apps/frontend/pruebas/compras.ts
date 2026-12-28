@@ -119,7 +119,7 @@ export function filaDe(parcial: Partial<FilaCompraVista> = {}): FilaCompraVista 
     tipo: "01",
     serie: "F001",
     numero: "1",
-    proveedor: { tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR PRUEBA S.A.C." },
+    proveedor: { tipo: "6", numero: "20701000260", razonSocial: "PROVEEDOR PRUEBA S.A.C." },
     fecha: "2026-10-01",
     moneda: "PEN",
     tipoCambio: null,

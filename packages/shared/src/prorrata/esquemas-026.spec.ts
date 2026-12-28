@@ -86,7 +86,7 @@ describe("obtenerDeclaracionesSchema (D-3)", () => {
   it.each([
     ["clienteId", { clienteId: randomUUID() }],
     ["tenantId", { tenantId: randomUUID() }],
-    ["ruc", { ruc: "20100070970" }],
+    ["ruc", { ruc: "20701000260" }],
     ["claveSol", { claveSol: "CANARIO-SOL-clave", usuarioSol: "CANARIO-USUARIO" }],
     ["periodos", { periodos: ["202610", "202609"] }],
     ["ventana", { ventana: 12 }],

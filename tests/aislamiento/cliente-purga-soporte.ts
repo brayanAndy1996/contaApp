@@ -529,7 +529,7 @@ export class EscenarioPurga extends EscenarioCatalogo {
     await this.version(tenantId, k.id, 2);
     await this.operacion(tenantId, c, { usuarioId: u });
     await this.periodoDe("compras", tenantId, c, PERIODO, "generado", u);
-    const xml = await this.xml(tenantId, c, { rucEmisor: "20100070970", tipo: "01", serie: "F001", numero: hex(3) });
+    const xml = await this.xml(tenantId, c, { rucEmisor: "20701000260", tipo: "01", serie: "F001", numero: hex(3) });
     await a.query(
       `insert into compra_evaluacion (tenant_id, compra_id, version_n, n, documento_xml_id) values ($1, $2, 2, 1, $3)`,
       [tenantId, k.id, xml],
@@ -541,7 +541,7 @@ export class EscenarioPurga extends EscenarioCatalogo {
     );
     await a.query(
       `insert into documento_xml_obtencion (tenant_id, cliente_id, ruc_emisor, tipo, serie, numero, estado)
-       values ($1, $2, '20100070970', '01', 'F001', $3, 'pendiente')`,
+       values ($1, $2, '20701000260', '01', 'F001', $3, 'pendiente')`,
       [tenantId, id, String(Math.floor(Math.random() * 1e6))],
     );
     const pdif = await this.propuesta(tenantId, c, { libro: "compras", distintas: 1 });
@@ -552,7 +552,7 @@ export class EscenarioPurga extends EscenarioCatalogo {
     );
     await a.query(
       `insert into correccion_confirmacion (tenant_id, cliente_id, compra_id, ruc_proveedor, senal)
-       values ($1, $2, $3, '20100070970', 'R-ISC')`,
+       values ($1, $2, $3, '20701000260', 'R-ISC')`,
       [tenantId, id, k.id],
     );
     await a.query(
@@ -615,7 +615,7 @@ export class EscenarioPurga extends EscenarioCatalogo {
     ).rows[0].id as string;
     await a.query(
       `insert into regla_candidata (tenant_id, cliente_id, importacion_id, doc_tipo, doc_numero, n_total, periodos_con_proveedor)
-       values ($1, $2, $3, '6', '20100070970', 0, 0)`,
+       values ($1, $2, $3, '6', '20701000260', 0, 0)`,
       [tenantId, id, imp],
     );
 

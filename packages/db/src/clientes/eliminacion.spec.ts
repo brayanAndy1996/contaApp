@@ -20,7 +20,7 @@ import { errorPg, txFalso } from "../trabajos/soporte-prueba";
 import { EliminacionError, cancelarEliminacion, solicitarEliminacion } from "./eliminacion";
 
 const C = "0190b037-0000-7000-8000-0000000000c1";
-const RUC = "20100070970";
+const RUC = "20701000260";
 const SOL = new Date("2026-11-29T15:00:00.000Z");
 const PUR = new Date("2026-12-06T15:00:00.000Z");
 const fila = { solicitada_en: SOL, purga_en: PUR };

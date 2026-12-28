@@ -8,7 +8,7 @@ import { leerMarcasProveedores } from "./marcas";
 import { crearCatalogoRepo } from "./plataforma";
 
 const SESION = Buffer.alloc(32, 7);
-const RUC_A = "20100070970";
+const RUC_A = "20701000260";
 const RUC_B = "20555000111";
 const AHORA = new Date("2026-11-29T10:00:00Z");
 
@@ -79,11 +79,11 @@ describe("crearCatalogoRepo · columnas nulas o ausentes", () => {
 
 describe("CatalogoRepoError · solo el SQLSTATE (D-8)", () => {
   it.each([
-    ["un texto", "boom con 20100070970"],
+    ["un texto", "boom con 20701000260"],
     ["null", null],
     ["undefined", undefined],
     ["un número", 42],
-    ["un objeto sin code", { message: "x 20100070970" }],
+    ["un objeto sin code", { message: "x 20701000260" }],
     ["un code que no es texto", { code: 42501 }],
     ["un code mal formado (minúsculas)", { code: "ca409" }],
     ["un code de 6 caracteres", { code: "CA4099" }],
@@ -91,12 +91,12 @@ describe("CatalogoRepoError · solo el SQLSTATE (D-8)", () => {
     const e = CatalogoRepoError.desde(lanzado);
     expect(e).toBeInstanceOf(CatalogoRepoError);
     expect(e.codigo).toBe("desconocido");
-    expect(JSON.stringify(e) + e.message).not.toContain("20100070970");
+    expect(JSON.stringify(e) + e.message).not.toContain("20701000260");
     await expect(consultarCatalogo(txQueLanza(lanzado), "select 1", [])).rejects.toMatchObject({ codigo: "desconocido" });
   });
 
   it.each(["42501", "22023", "P0002", "CA409", "CA420"])("el SQLSTATE %s se conserva y nada más", async (code) => {
-    const e = await consultarCatalogo(txQueLanza({ code, message: "RUC 20100070970", detail: "razón" }), "select 1", []).catch((x: unknown) => x);
+    const e = await consultarCatalogo(txQueLanza({ code, message: "RUC 20701000260", detail: "razón" }), "select 1", []).catch((x: unknown) => x);
     expect(e).toMatchObject({ codigo: code });
     expect((e as Error).message).toBe(`Error de base de datos en el catalogo (SQLSTATE ${code})`);
     expect((e as { detail?: unknown }).detail).toBeUndefined();
@@ -106,7 +106,7 @@ describe("CatalogoRepoError · solo el SQLSTATE (D-8)", () => {
 describe("leerMarcasProveedores · entradas que no son RUC 20", () => {
   it("descarta lo que no es texto o no cumple ^20[0-9]{9}$; sin nada válido no consulta", async () => {
     const { tx, llamadas } = txCon([]);
-    const r = await leerMarcasProveedores(tx, [123 as unknown as string, null as unknown as string, undefined as unknown as string, "10123456789", "2010007097", "2010007097X"]);
+    const r = await leerMarcasProveedores(tx, [123 as unknown as string, null as unknown as string, undefined as unknown as string, "10123456789", "2070100026", "2070100026X"]);
     expect(r).toEqual({ proveedoresIsc: [], proveedoresIcbper: [] });
     expect(llamadas).toHaveLength(0);
   });

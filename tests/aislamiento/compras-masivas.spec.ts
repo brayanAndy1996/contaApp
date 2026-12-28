@@ -623,12 +623,12 @@ describe("concurrencia de masivas: sin interbloqueos ni filas a medias (D-2, CA-
         nuevas: 10,
       });
       const nuevas = Array.from({ length: 10 }, (_, i) => ({
-        clave: claveCompra("01", "FC3N", String(i + 1), "6", "20100070970"),
+        clave: claveCompra("01", "FC3N", String(i + 1), "6", "20701000260"),
         tipoDoc: "01",
         serie: "FC3N",
         numero: String(i + 1),
         docTipo: "6",
-        docNumero: "20100070970",
+        docNumero: "20701000260",
         razonSocial: "PROVEEDOR SINTETICO SAC",
         fecha: "2026-10-05",
         moneda: "PEN",
@@ -708,12 +708,12 @@ describe("aplicarMasiva · alcance y limites", () => {
     const nuevas: (IdentidadCompra & { montos: Montos })[] = Array.from(
       { length: 500 },
       (_, i) => ({
-        clave: claveCompra("01", "FM08", String(i + 1), "6", "20100070970"),
+        clave: claveCompra("01", "FM08", String(i + 1), "6", "20701000260"),
         tipoDoc: "01",
         serie: "FM08",
         numero: String(i + 1),
         docTipo: "6",
-        docNumero: "20100070970",
+        docNumero: "20701000260",
         razonSocial: null,
         fecha: "2026-10-05",
         moneda: "PEN",

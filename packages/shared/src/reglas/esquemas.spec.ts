@@ -75,7 +75,7 @@ describe("recordarReglaSchema", () => {
   });
 
   it("descarta claves ajenas (clienteId, tenantId, proveedor, ruc)", () => {
-    const d = datos(recordarReglaSchema, { ...base, clienteId: randomUUID(), tenantId: "x", proveedor: { numero: "20100070970" }, ruc: "20100070970" });
+    const d = datos(recordarReglaSchema, { ...base, clienteId: randomUUID(), tenantId: "x", proveedor: { numero: "20701000260" }, ruc: "20701000260" });
     expect(Object.keys(d).sort()).toEqual(["compraIds", "destino", "versionBase"]);
   });
 });

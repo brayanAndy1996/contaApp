@@ -110,7 +110,7 @@ describe("ronda 2a · aislamiento de evaluarReglas (D19)", () => {
   });
 
   it("un contexto `reglas` malformado lanza aunque ninguna fila llegue a evaluarReglas", () => {
-    const rota = filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20100070970", razonSocial: "A|B" } });
+    const rota = filaReemplazo(undefined, { proveedor: { tipo: "6", numero: "20701000260", razonSocial: "A|B" } });
     const excluida = filaReemplazo(undefined, { id: "x", estado: "excluida" });
     for (const filas of [[rota], [excluida], [rota, excluida]]) {
       expect(() => prev(filas, { reglas: { proveedoresConocidos: "x" } })).toThrow(EntradaReglasInvalidaError);
@@ -280,8 +280,8 @@ describe("ronda 2a · cada campo se valida con el valor que se escribe (H-012-23
       }),
     );
     const sinRazon = filaN(1);
-    const usd = filaN(2, { moneda: "USD", tipoCambio: "3.500", proveedor: { tipo: "6", numero: "20100070970", razonSocial: "ACME" } });
-    const nc = filaN(3, { comprobante: { tipo: "07", serie: "F001", numero: "3" }, proveedor: { tipo: "6", numero: "20100070970", razonSocial: "ACME" } }, { biDg: "-100.00", igvDg: "-18.00" });
+    const usd = filaN(2, { moneda: "USD", tipoCambio: "3.500", proveedor: { tipo: "6", numero: "20701000260", razonSocial: "ACME" } });
+    const nc = filaN(3, { comprobante: { tipo: "07", serie: "F001", numero: "3" }, proveedor: { tipo: "6", numero: "20701000260", razonSocial: "ACME" } }, { biDg: "-100.00", igvDg: "-18.00" });
     const r = prev([sinRazon, usd, nc], { registro });
     expect(claves(r.errores)).toEqual(["f1:CAMPO_OBLIGATORIO:razonSocial", "f2:PATRON:moneda", "f3:PATRON:biDg"]);
   });

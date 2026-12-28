@@ -132,7 +132,7 @@ function fila(o: Partial<TrabajoFila> = {}): TrabajoFila {
     id,
     tenantId: T,
     clienteId: C,
-    ruc: "20100070970",
+    ruc: "20701000260",
     tipo: "unit.eco",
     cola: "sire",
     canal: "sire",

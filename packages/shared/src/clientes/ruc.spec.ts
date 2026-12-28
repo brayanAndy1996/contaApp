@@ -11,7 +11,7 @@ describe("validarRuc", () => {
     ["15", "15000000016"],
     ["16", "16000000012"],
     ["17", "17000000019"],
-    ["20", "20100070970"],
+    ["20", "20701000260"],
     ["20 (otro)", "20600000013"],
     ["20 con dígito verificador 0 (11 - resto = 10)", "20000000010"],
     ["20 con dígito verificador 1 (11 - resto = 11 u 1)", "20000000711"],
@@ -21,7 +21,7 @@ describe("validarRuc", () => {
 
   it.each([
     ["10", "10123456780"],
-    ["20", "20100070971"],
+    ["20", "20701000261"],
     ["20 (último dígito +1 módulo 10)", "20600000014"],
   ])("rechaza el dígito verificador errado (prefijo %s)", (_p, ruc) => {
     expect(validarRuc(ruc)).toBe(false);
@@ -40,30 +40,30 @@ describe("validarRuc", () => {
   );
 
   it.each([
-    ["10 dígitos", "2010007097"],
-    ["12 dígitos", "201000709700"],
-    ["letras", "2010007097A"],
+    ["10 dígitos", "2070100026"],
+    ["12 dígitos", "207010002600"],
+    ["letras", "2070100026A"],
     ["todo letras", "ABCDEFGHIJK"],
-    ["espacio al inicio", " 20100070970"],
-    ["espacio al final", "20100070970 "],
-    ["espacio interno", "2010007 0970"],
-    ["guion", "20-10007097"],
-    ["decimal", "2010007097.0"],
-    ["dígitos no ASCII (árabe-índicos)", "٢٠١٠٠٠٧٠٩٧٠"],
-    ["salto de línea", "20100070970\n"],
+    ["espacio al inicio", " 20701000260"],
+    ["espacio al final", "20701000260 "],
+    ["espacio interno", "2070100 0260"],
+    ["guion", "20-70100026"],
+    ["decimal", "2070100026.0"],
+    ["dígitos no ASCII (árabe-índicos)", "٢٠٧٠١٠٠٠٢٦٠"],
+    ["salto de línea", "20701000260\n"],
     ["cadena vacía", ""],
   ])("rechaza %s", (_c, ruc) => {
     expect(validarRuc(ruc)).toBe(false);
   });
 
   it.each([
-    ["número", 20100070970],
+    ["número", 20701000260],
     ["null", null],
     ["undefined", undefined],
     ["objeto", {}],
-    ["arreglo", ["20100070970"]],
+    ["arreglo", ["20701000260"]],
     ["booleano", true],
-    ["String objeto", new String("20100070970")],
+    ["String objeto", new String("20701000260")],
   ])("rechaza una entrada que no es string (%s) sin lanzar", (_c, valor) => {
     expect(validarRuc(valor as unknown as string)).toBe(false);
   });

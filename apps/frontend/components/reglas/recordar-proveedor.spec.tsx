@@ -22,7 +22,7 @@ import { RecordarProveedor, type PropsRecordarProveedor } from "./recordar-prove
 //     entrega a la pantalla y no pinta role="alert"; sin él, pinta role="alert").
 
 const COMPRA = uuidDe(9, 11);
-const PROVEEDOR = { tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR PRUEBA S.A.C." };
+const PROVEEDOR = { tipo: "6", numero: "20701000260", razonSocial: "PROVEEDOR PRUEBA S.A.C." };
 
 beforeEach(() => reiniciarSesion());
 afterEach(() => {

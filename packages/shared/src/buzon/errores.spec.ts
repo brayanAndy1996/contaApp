@@ -44,7 +44,7 @@ describe("errorBuzonSchema", () => {
     expect(errorBuzonSchema.safeParse("captura_reciente").success).toBe(false);
   });
   it("el cuerpo no deja pasar datos extra (clave, RUC, asunto)", () => {
-    const r = errorBuzonSchema.safeParse({ codigo: "credencial_invalida", claveSol: "CANARIO", ruc: "20100070970" });
+    const r = errorBuzonSchema.safeParse({ codigo: "credencial_invalida", claveSol: "CANARIO", ruc: "20701000260" });
     expect(r.success).toBe(true);
     expect((r as { data?: unknown }).data).toEqual({ codigo: "credencial_invalida" });
   });

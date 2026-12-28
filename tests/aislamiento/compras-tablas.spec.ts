@@ -391,7 +391,7 @@ describe("0032 y 0033 · aislamiento por estudio (CA-13)", () => {
       { tenantId: X },
       `insert into compra (tenant_id, cliente_id, periodo, propuesta_id, clave, tipo_doc, serie, numero, doc_tipo, doc_numero,
          fecha, moneda, origen, version_vigente)
-       values ($1, $2, $3, $4, 'k', '01', 'F001', '1', '6', '20100070970', '2026-10-05', 'PEN', 'sire', 1)`,
+       values ($1, $2, $3, $4, 'k', '01', 'F001', '1', '6', '20701000260', '2026-10-05', 'PEN', 'sire', 1)`,
       [Y, cy.id, PERIODO, propY],
     );
     expect(codigo(conTenantAjeno)).toBe("42501");

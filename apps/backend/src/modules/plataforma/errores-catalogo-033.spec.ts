@@ -41,7 +41,7 @@ describe("aErrorCatalogo", () => {
   });
 
   it.each([
-    ["un Error cualquiera", new Error("boom con 20100070970")],
+    ["un Error cualquiera", new Error("boom con 20701000260")],
     ["un HttpException ya traducido", new CatalogoError("no_encontrado")],
     ["un texto", "42501"],
     ["null", null],

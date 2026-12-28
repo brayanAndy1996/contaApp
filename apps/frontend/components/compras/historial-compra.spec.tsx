@@ -128,7 +128,7 @@ describe("HistorialCompra", () => {
   it("escapa la razón social hostil del SIRE y muestra el error del servidor si no hay detalle", async () => {
     const hostil = filaDe({
       id: uuidDe(4, 1),
-      proveedor: { tipo: "6", numero: "20100070970", razonSocial: TEXTO_HOSTIL },
+      proveedor: { tipo: "6", numero: "20701000260", razonSocial: TEXTO_HOSTIL },
     });
     instalarFetchCompras({ estado: { filas: [hostil, C_2056_MIXTA] } });
     const { container, unmount } = render(

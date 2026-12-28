@@ -11,7 +11,7 @@ import { MontoInvalidoError } from "../dinero/index";
 import { aprenderDeHistorial } from "./index";
 import type { FilaHistorial } from "./index";
 
-const RUC = "20100070970";
+const RUC = "20701000260";
 type Dest = "DG" | "DGNG" | "DNG";
 
 const fila = (destino: Dest | "MIXTA", over: Partial<FilaHistorial> = {}): FilaHistorial => ({

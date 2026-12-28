@@ -18,7 +18,7 @@ const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 /** TXT de prueba: líneas CRLF y todos los valores de byte (0x00-0xFF), como saldría en latin1. */
 function txtDePrueba(): Uint8Array {
   const todos = Uint8Array.from({ length: 256 }, (_, i) => i);
-  const lineas = new TextEncoder().encode("202610|01|F001|123|05/10/2026|6|20100070970||PEN||100.00|18.00|118.00\r\n");
+  const lineas = new TextEncoder().encode("202610|01|F001|123|05/10/2026|6|20701000260||PEN||100.00|18.00|118.00\r\n");
   const out = new Uint8Array(lineas.length * 2 + todos.length);
   out.set(lineas, 0);
   out.set(todos, lineas.length);
@@ -189,7 +189,7 @@ describe("D7 · nombres (EmpaquetadoInvalidoError)", () => {
 
   it("rechaza un nombreZip válido que no corresponde al nombreTxt (otro periodo, otro RUC o extensión .txt)", () => {
     lanza({ ...ok, nombreZip: "CONTAPP-PROVISIONAL-20700000002-202611-RCE.zip" });
-    lanza({ ...ok, nombreZip: "CONTAPP-PROVISIONAL-20100070970-202610-RCE.zip" });
+    lanza({ ...ok, nombreZip: "CONTAPP-PROVISIONAL-20701000260-202610-RCE.zip" });
     lanza({ ...ok, nombreZip: TXT_NOMBRE });
   });
 

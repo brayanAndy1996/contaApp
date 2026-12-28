@@ -158,7 +158,7 @@ export function ublSintetico(o: {
   return ubl({
     moneda,
     id: "F001-1040",
-    emisor: { ruc: "20100070970", razonSocial: "PRUEBA EMISOR SINTETICO" },
+    emisor: { ruc: "20701000260", razonSocial: "PRUEBA EMISOR SINTETICO" },
     receptor: { tipoDoc: "0", numero: "-" },
     subtotales,
     pagable: o.total,

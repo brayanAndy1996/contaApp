@@ -15,7 +15,7 @@ interface Esquema {
 const ok = (s: Esquema, v: unknown) => s.safeParse(v).success;
 const regla = (o: Record<string, unknown> = {}) => ({
   id: randomUUID(),
-  proveedor: { tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR SAC" },
+  proveedor: { tipo: "6", numero: "20701000260", razonSocial: "PROVEEDOR SAC" },
   destino: "DNG",
   activa: true,
   version: 1,
@@ -35,7 +35,7 @@ describe("reglaVistaSchema", () => {
     expect(reglaVistaSchema.parse(r)).toEqual(r);
   });
   it("acepta razón social null y creadaPor null (usuario desconocido)", () => {
-    expect(ok(reglaVistaSchema, regla({ proveedor: { tipo: "6", numero: "20100070970", razonSocial: null } }))).toBe(true);
+    expect(ok(reglaVistaSchema, regla({ proveedor: { tipo: "6", numero: "20701000260", razonSocial: null } }))).toBe(true);
     expect(ok(reglaVistaSchema, regla({ creadaPor: null }))).toBe(true);
   });
   it("acepta un proveedor con documento que no es RUC (tipo 1, DNI)", () => {
@@ -100,7 +100,7 @@ describe("reglaVistaSchema", () => {
   it("rechaza activa que no es booleano y un proveedor sin número", () => {
     expect(ok(reglaVistaSchema, regla({ activa: "true" }))).toBe(false);
     expect(ok(reglaVistaSchema, regla({ proveedor: { tipo: "6", razonSocial: null } }))).toBe(false);
-    expect(ok(reglaVistaSchema, regla({ proveedor: { tipo: "6", numero: 20100070970, razonSocial: null } }))).toBe(false);
+    expect(ok(reglaVistaSchema, regla({ proveedor: { tipo: "6", numero: 20701000260, razonSocial: null } }))).toBe(false);
   });
 
   it("sin campos de RUC fuera de `proveedor`: la forma son exactamente las claves del contrato", () => {
@@ -110,12 +110,12 @@ describe("reglaVistaSchema", () => {
   });
   it("descarta claves ajenas (ruc, docNumero, tenantId, clienteId, eliminadaEn) al analizar", () => {
     const r = reglaVistaSchema.parse(
-      regla({ ruc: "20100070970", docNumero: "20100070970", tenantId: randomUUID(), clienteId: randomUUID(), eliminadaEn: "2026-11-13T10:00:00.000Z" }),
+      regla({ ruc: "20701000260", docNumero: "20701000260", tenantId: randomUUID(), clienteId: randomUUID(), eliminadaEn: "2026-11-13T10:00:00.000Z" }),
     ) as Record<string, unknown>;
     for (const k of ["ruc", "docNumero", "tenantId", "clienteId", "eliminadaEn"]) expect(k in r).toBe(false);
   });
   it("descarta claves ajenas dentro de `proveedor`", () => {
-    const r = reglaVistaSchema.parse(regla({ proveedor: { tipo: "6", numero: "20100070970", razonSocial: "X", tenantId: randomUUID() } }));
+    const r = reglaVistaSchema.parse(regla({ proveedor: { tipo: "6", numero: "20701000260", razonSocial: "X", tenantId: randomUUID() } }));
     expect(Object.keys(r.proveedor).sort()).toEqual(["numero", "razonSocial", "tipo"]);
   });
 });

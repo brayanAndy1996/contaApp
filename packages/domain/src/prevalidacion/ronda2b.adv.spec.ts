@@ -182,7 +182,7 @@ describe("ronda 2b · R-ISC con xml.isc − isc fuera de NUMERIC(14,2), por prev
       }),
       xml: { ...xml, comprobante: { tipo: "01", serie: "F001", numero: "124" } },
     });
-    const reglas = ctxBase({ proveedoresIsc: [{ tipo: "6", numero: "20100070970" }] });
+    const reglas = ctxBase({ proveedoresIsc: [{ tipo: "6", numero: "20701000260" }] });
     let r: ResultadoPrevalidacion | null = null;
     expect(() => {
       r = prev([igvCero, marcado], { reglas });

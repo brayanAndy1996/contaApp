@@ -98,7 +98,7 @@ const correr = (b: ReturnType<typeof bd>, api: SireApiClient, intentos = 0) =>
     conToken: (usar) => usar("tok"),
   });
 
-const PROV = "20100070970";
+const PROV = "20701000260";
 const candidataDe = (b: ReturnType<typeof bd>, ruc: string): Carga | undefined =>
   b.completar[0]?.candidatas.find((c) => c.doc_numero === ruc);
 
@@ -178,12 +178,12 @@ describe("T18 · lo que llega a completar cumple la gramática de 0064", () => {
       { ruc: "--", tipoDoc: "0" },
       { ruc: "-1-", tipoDoc: "7" },
       { ruc: "ab12345", tipoDoc: "z" },
-      { ruc: " 201　000 70970 ", razon: "‮SAC‬ | \n" },
-      { ruc: "２０１０００７０９７０" },
+      { ruc: " 207　010 00260 ", razon: "‮SAC‬ | \n" },
+      { ruc: "２０７０１０００２６０" },
       { ruc: "12345678", tipoDoc: "1", razon: "Ñ".repeat(10_000) },
       { ruc: "X1234567890123456789", tipoDoc: "B" },
-      { ruc: "20100070971", tipoDoc: "06" },
-      { ruc: "20100070972", tipoDoc: "", razon: "\u0000\uD800", moneda: "USD" },
+      { ruc: "20701000261", tipoDoc: "06" },
+      { ruc: "20701000262", tipoDoc: "", razon: "\u0000\uD800", moneda: "USD" },
     ];
     const api = puerto((p) =>
       raras.flatMap((r, i) => [

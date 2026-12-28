@@ -7,10 +7,10 @@ import { crearEvaluarCompras } from "./evaluar";
 import type { CompraEvaluable, HallazgoJson } from "./evaluar";
 
 const CERO = { biDg: "0.00", igvDg: "0.00", biDgng: "0.00", igvDgng: "0.00", biDng: "0.00", igvDng: "0.00", noGravado: "0.00", isc: "0.00", icbper: "0.00", otrosTributos: "0.00", total: "0.00" };
-const CONOCIDO = [{ tipo: "6", numero: "20100070970" }];
+const CONOCIDO = [{ tipo: "6", numero: "20701000260" }];
 const compra = (montos: Partial<typeof CERO>, o: Partial<CompraEvaluable> = {}): CompraEvaluable => ({
   docTipo: "6",
-  docNumero: "20100070970",
+  docNumero: "20701000260",
   tipoDoc: "01",
   serie: "F001",
   numero: "1040",

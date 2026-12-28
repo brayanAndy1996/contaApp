@@ -129,7 +129,7 @@ async function pedir(
   const s: Solicitud = {
     correo: o.correo ?? ep.correoRegistro(),
     estudio: o.estudio ?? ep.nombreEstudio(),
-    ruc: o.ruc === undefined ? "20100070970" : o.ruc,
+    ruc: o.ruc === undefined ? "20701000260" : o.ruc,
     nombre: o.nombre ?? "Dueña de Prueba",
     hash: o.hash ?? tokenHashNuevo(),
   };
@@ -177,7 +177,7 @@ describe("auth.registro_crear (CA-3, CA-4, D3)", () => {
       expect(p, s.correo).toHaveLength(1);
       expect(p[0]).toMatchObject({
         nombre_estudio: s.estudio,
-        ruc_estudio: "20100070970",
+        ruc_estudio: "20701000260",
         nombre_usuario: "Dueña de Prueba",
         consumida_en: null,
       });
@@ -345,7 +345,7 @@ describe("auth.registro_confirmar_nueva (CA-3: una transaccion, un solo uso, 14 
       "select id, nombre, ruc_estudio from tenant where nombre = $1",
       [s.estudio],
     );
-    expect(x).toMatchObject({ nombre: s.estudio, ruc_estudio: "20100070970" });
+    expect(x).toMatchObject({ nombre: s.estudio, ruc_estudio: "20701000260" });
     ep.ea.estudios.push(x.id);
     const [u] = await adm("select id, nombre from usuario where email = $1", [
       s.correo,

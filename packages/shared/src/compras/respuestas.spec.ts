@@ -53,7 +53,7 @@ const fila = {
   tipo: "01",
   serie: "F001",
   numero: "123",
-  proveedor: { tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR SAC" },
+  proveedor: { tipo: "6", numero: "20701000260", razonSocial: "PROVEEDOR SAC" },
   fecha: "2026-10-05",
   moneda: "PEN",
   tipoCambio: null,
@@ -196,7 +196,7 @@ describe("masivas, deshacer, descarga y errores con datos", () => {
   // nuevas, iguales, distintas, claves (≤ 40), truncado }` (plan 014, Contrato real de 013, punto 5). Reemplaza al
   // `{ agregadas, existentes, difieren, difierenTotal }` de T4.
   describe("informe de descarga (forma real del resultado de 013)", () => {
-    const claves = (n: number) => Array.from({ length: n }, (_, i) => `01|F001|${i + 1}|6|20100070970`);
+    const claves = (n: number) => Array.from({ length: n }, (_, i) => `01|F001|${i + 1}|6|20701000260`);
     const informe = (o: Record<string, unknown> = {}) => ({
       propuestaId: randomUUID(),
       recibidas: 6,

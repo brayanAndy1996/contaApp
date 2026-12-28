@@ -199,12 +199,12 @@ const identidad = (
   numero: string,
   o: Partial<IdentidadCompra> = {},
 ): IdentidadCompra => ({
-  clave: claveCompra("01", serie, numero, "6", "20100070970"),
+  clave: claveCompra("01", serie, numero, "6", "20701000260"),
   tipoDoc: "01",
   serie,
   numero,
   docTipo: "6",
-  docNumero: "20100070970",
+  docNumero: "20701000260",
   razonSocial: "PROVEEDOR SINTETICO SAC",
   fecha: "2026-10-05",
   moneda: "PEN",
@@ -1126,8 +1126,8 @@ describe("insertarCompras · lo que persiste la descarga (D-3, CA-1)", () => {
         "1040",
         { biDg: "770.00", igvDg: "138.60" },
         {
-          docNumero: "20100070970",
-          clave: claveCompra("01", "F001", "1040", "6", "20100070970"),
+          docNumero: "20701000260",
+          clave: claveCompra("01", "F001", "1040", "6", "20701000260"),
         },
       ),
       nueva(
@@ -1135,8 +1135,8 @@ describe("insertarCompras · lo que persiste la descarga (D-3, CA-1)", () => {
         "2056",
         { biDg: "21.48", igvDg: "1.61", noGravado: "8.97" },
         {
-          docNumero: "20100070971",
-          clave: claveCompra("01", "F001", "2056", "6", "20100070971"),
+          docNumero: "20701000261",
+          clave: claveCompra("01", "F001", "2056", "6", "20701000261"),
         },
       ),
       nueva(
@@ -1146,8 +1146,8 @@ describe("insertarCompras · lo que persiste la descarga (D-3, CA-1)", () => {
         {
           moneda: "USD",
           tipoCambio: "3.456",
-          docNumero: "20100070972",
-          clave: claveCompra("01", "F001", "4062", "6", "20100070972"),
+          docNumero: "20701000262",
+          clave: claveCompra("01", "F001", "4062", "6", "20701000262"),
         },
       ),
     ];

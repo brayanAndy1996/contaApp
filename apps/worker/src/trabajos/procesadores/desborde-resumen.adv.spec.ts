@@ -10,12 +10,12 @@ class FueraDeRango extends Error {}
 describe("ADV-012b-r2 · desborde en el worker", () => {
   it("ADV-012b-r2-10: un monto de venta que no es Money (sin desborde) se propaga como forma, no como resumen_fuera_de_rango", () => {
     const m = (v: string) => Money.desde(v, "PEN");
-    const cabecera: CabeceraTxt = { rucDeclarante: "20100070970", periodo: "202610", libro: "ventas" };
+    const cabecera: CabeceraTxt = { rucDeclarante: "20701000260", periodo: "202610", libro: "ventas" };
     const fila: FilaReemplazoVenta = {
       id: "v1",
       estado: "agregada",
       comprobante: { tipo: "01", serie: "F001", numero: "1" },
-      contraparte: { tipo: "6", numero: "20100070970" },
+      contraparte: { tipo: "6", numero: "20701000260" },
       fechaEmision: "2026-10-05",
       montos: {
         baseGravada: m("100.00"),

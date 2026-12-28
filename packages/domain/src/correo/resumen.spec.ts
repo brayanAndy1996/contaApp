@@ -192,7 +192,7 @@ describe("armarCorreoResumen · saneo de textos de usuario · CA-7", () => {
 
 describe("armarCorreoResumen · entradas fuera de contrato (R-6)", () => {
   it("claves extra se rechazan: RUC, asunto o remitente de mensajes no son campos del contrato", () => {
-    esperarLanza(() => armarCorreoResumen(entradaResumen([cliente("Uno SAC", { ruc: "20100070970" })])));
+    esperarLanza(() => armarCorreoResumen(entradaResumen([cliente("Uno SAC", { ruc: "20701000260" })])));
     esperarLanza(() => armarCorreoResumen(entradaResumen([cliente("Uno SAC", { asunto: "RESOLUCIÓN" })])));
     esperarLanza(() => armarCorreoResumen(entradaResumen([cliente("Uno SAC")], { remitente: "x@y.com" })));
     esperarLanza(() => armarCorreoResumen(entradaResumen([cliente("Uno SAC")], { enlaces: { ...ENLACES, otro: "https://x.test" } })));

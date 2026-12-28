@@ -80,10 +80,10 @@ describe("<CandidatasImportadas /> · Propuestas (CA-3)", () => {
     montar();
 
     const a = await filaDe(CAND_A.id);
-    expect(within(a).getByText(/20100070970/)).toBeTruthy();
+    expect(within(a).getByText(/20701000260/)).toBeTruthy();
     expect(within(a).getByText(/PROVEEDOR PRUEBA S\.A\.C\./)).toBeTruthy();
     expect(within(a).getByText(frecuencia(CAND_A), { exact: false })).toBeTruthy();
-    expect((within(a).getByRole("combobox", { name: M.campoDestino("20100070970") }) as HTMLSelectElement).value).toBe("DNG");
+    expect((within(a).getByRole("combobox", { name: M.campoDestino("20701000260") }) as HTMLSelectElement).value).toBe("DNG");
 
     const b = await filaDe(CAND_B.id);
     expect(within(b).getByText(frecuencia(CAND_B), { exact: false })).toBeTruthy();
@@ -97,7 +97,7 @@ describe("<CandidatasImportadas /> · Propuestas (CA-3)", () => {
 
   it("la razón social del SIRE se ve como texto, sin interpretarse (CA-12)", async () => {
     instalarFetchAprendizaje({
-      candidatas: [candidataDe({ proveedor: { tipo: "6", numero: "20100070970", razonSocial: TEXTO_HOSTIL } })],
+      candidatas: [candidataDe({ proveedor: { tipo: "6", numero: "20701000260", razonSocial: TEXTO_HOSTIL } })],
     });
     montar();
 
@@ -171,7 +171,7 @@ describe("<CandidatasImportadas /> · activar y descartar (CA-3, D-5)", () => {
     const activar = screen.getByRole("button", { name: M.activarSeleccionadas }) as HTMLButtonElement;
     expect(activar.disabled).toBe(true);
 
-    await usuario.click(within(a).getByRole("checkbox", { name: M.seleccionar("20100070970") }));
+    await usuario.click(within(a).getByRole("checkbox", { name: M.seleccionar("20701000260") }));
     await usuario.click(within(b).getByRole("checkbox", { name: M.seleccionar("20700000011") }));
     await usuario.selectOptions(within(b).getByRole("combobox", { name: M.campoDestino("20700000011") }), "DGNG");
     expect(activar.disabled).toBe(false);
@@ -186,7 +186,7 @@ describe("<CandidatasImportadas /> · activar y descartar (CA-3, D-5)", () => {
     // U-6: aviso y enlace a la grilla filtrada por proveedor.
     expect(screen.getByText(M.avisoPeriodoCargado)).toBeTruthy();
     const enlace = screen.getAllByRole("link", { name: M.irAGrilla })[0] as HTMLAnchorElement;
-    expect(enlace.getAttribute("href")).toMatch(/^\/clientes\/c-1\/compras\?periodo=\d{6}&q=(20100070970|20700000011)$/);
+    expect(enlace.getAttribute("href")).toMatch(/^\/clientes\/c-1\/compras\?periodo=\d{6}&q=(20701000260|20700000011)$/);
   });
 
   it("activar una sola con su destino propuesto: el enlace de U-6 filtra por ese proveedor", async () => {
@@ -197,13 +197,13 @@ describe("<CandidatasImportadas /> · activar y descartar (CA-3, D-5)", () => {
     const { usuario } = montar();
     const a = await filaDe(CAND_A.id);
 
-    await usuario.click(within(a).getByRole("checkbox", { name: M.seleccionar("20100070970") }));
+    await usuario.click(within(a).getByRole("checkbox", { name: M.seleccionar("20701000260") }));
     await usuario.click(screen.getByRole("button", { name: M.activarSeleccionadas }));
 
     expect(await screen.findByText(M.reglasActivadas(1))).toBeTruthy();
     const enlace = screen.getByRole("link", { name: M.irAGrilla }) as HTMLAnchorElement;
-    expect(enlace.getAttribute("href")).toMatch(/^\/clientes\/c-1\/compras\?periodo=\d{6}&q=20100070970$/);
-    expect(rutaGrilla("202611", "20100070970")).toContain("q=20100070970");
+    expect(enlace.getAttribute("href")).toMatch(/^\/clientes\/c-1\/compras\?periodo=\d{6}&q=20701000260$/);
+    expect(rutaGrilla("202611", "20701000260")).toContain("q=20701000260");
   });
 
   it("descartar la seleccionada manda {ids}, anuncia y no crea reglas", async () => {
@@ -232,7 +232,7 @@ describe("<CandidatasImportadas /> · activar y descartar (CA-3, D-5)", () => {
     const { usuario } = montar();
     const a = await filaDe(CAND_A.id);
 
-    await usuario.click(within(a).getByRole("checkbox", { name: M.seleccionar("20100070970") }));
+    await usuario.click(within(a).getByRole("checkbox", { name: M.seleccionar("20701000260") }));
     await usuario.click(screen.getByRole("button", { name: M.activarSeleccionadas }));
 
     const alerta = await screen.findByRole("alert");

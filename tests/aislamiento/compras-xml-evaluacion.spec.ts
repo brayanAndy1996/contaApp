@@ -85,7 +85,7 @@ const comprobante = (serie = "F001") => {
   return {
     serie,
     numero,
-    id: { rucEmisor: "20100070970", tipo: "01", serie, numero } as IdentidadXml,
+    id: { rucEmisor: "20701000260", tipo: "01", serie, numero } as IdentidadXml,
   };
 };
 /** Un cliente propio para que cada prueba tenga su periodo limpio. */
@@ -407,12 +407,12 @@ describe("evaluacion numerada · versiones nuevas (D-5, P-2)", () => {
     const sin = comprobante();
     const xmlId = await ec.xml(X, c, con.id, { origen: "real" }); // sobrevive a descartar y volver a agregar (D-4)
     const nueva = (k: ReturnType<typeof comprobante>) => ({
-      clave: claveCompra("01", k.serie, k.numero, "6", "20100070970"),
+      clave: claveCompra("01", k.serie, k.numero, "6", "20701000260"),
       tipoDoc: "01",
       serie: k.serie,
       numero: k.numero,
       docTipo: "6",
-      docNumero: "20100070970",
+      docNumero: "20701000260",
       razonSocial: "PROVEEDOR SINTETICO SAC",
       fecha: "2026-10-05",
       moneda: "PEN" as const,

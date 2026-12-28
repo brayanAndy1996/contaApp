@@ -18,12 +18,12 @@ const fila = (id: string, numero: string, m: Record<string, string>): FilaEvalua
   documento: { moneda: "PEN", tipoCambio: null },
 });
 const FILAS: FilaEvaluable[] = [
-  fila("a", "20100070970", { biDg: "100.00", igvDg: "18.00", total: "118.00" }),
+  fila("a", "20701000260", { biDg: "100.00", igvDg: "18.00", total: "118.00" }),
   fila("b", "20999999999", { biDg: "21.48", igvDg: "1.61", total: "23.09" }),
   fila("c", "20500000009", { biDgng: "50.00", total: "50.00" }),
 ];
 const VALIDO: ContextoReglas = {
-  proveedoresConocidos: [{ tipo: "6", numero: "20100070970" }],
+  proveedoresConocidos: [{ tipo: "6", numero: "20701000260" }],
   proveedoresIsc: [{ tipo: "6", numero: "20500000009" }],
   diccionario: DICCIONARIO_GLOSAS_BASE,
   reglasApagadas: ["R-RED"],
@@ -76,7 +76,7 @@ describe("ronda 3 · crearEvaluadorReglas: contexto que cambia tras crear y esta
     const mutable = { ...FILAS[2]!, proveedor: { ...FILAS[2]!.proveedor } };
     const conMutable = evaluar([mutable]);
     const copia = JSON.parse(JSON.stringify(conMutable)) as unknown;
-    (mutable.proveedor as { numero: string }).numero = "20100070970";
+    (mutable.proveedor as { numero: string }).numero = "20701000260";
     expect(JSON.parse(JSON.stringify(conMutable))).toEqual(copia);
     expect(evaluar([FILAS[2]!])).toEqual(evaluarReglas([FILAS[2]!], VALIDO));
     expect(evaluar(FILAS)).toEqual(esperado);

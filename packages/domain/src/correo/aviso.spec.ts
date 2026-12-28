@@ -186,8 +186,8 @@ describe("armarCorreoAviso · saneo de textos de usuario · CA-7", () => {
 
 describe("armarCorreoAviso · entradas fuera de contrato", () => {
   it("claves extra se rechazan: ruc, asunto o contenido del mensaje no son campos del contrato (R-6)", () => {
-    esperarLanza(() => armarCorreoAviso(entradaAviso([avisoBuzon(1)], { ruc: "20100070970" })));
-    esperarLanza(() => armarCorreoAviso(entradaAviso([avisoBuzon(1, { ruc: "20100070970" })])));
+    esperarLanza(() => armarCorreoAviso(entradaAviso([avisoBuzon(1)], { ruc: "20701000260" })));
+    esperarLanza(() => armarCorreoAviso(entradaAviso([avisoBuzon(1, { ruc: "20701000260" })])));
     esperarLanza(() => armarCorreoAviso(entradaAviso([avisoBuzon(1, { asunto: "RESOLUCIÓN COACTIVA N.º 1" })])));
     esperarLanza(() => armarCorreoAviso(entradaAviso([avisoBuzon(1, { contenido: "texto del mensaje" })])));
     esperarLanza(() => armarCorreoAviso(entradaAviso([avisoBuzon(1)], { enlaces: { ...ENLACES, otro: "https://x.test" } })));

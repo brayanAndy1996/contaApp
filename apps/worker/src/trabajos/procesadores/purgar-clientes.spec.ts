@@ -20,7 +20,7 @@ const C2 = "0190a000-0000-7000-8000-0000000000c2";
 const C3 = "0190a000-0000-7000-8000-0000000000c3";
 const D1 = "0190a000-0000-7000-8000-0000000000d1";
 const D2 = "0190a000-0000-7000-8000-0000000000d2";
-const RUC = "20100070970";
+const RUC = "20701000260";
 const RAZON = "CANARIO RAZON SOCIAL SAC";
 
 type Resp = { estado: string; conteos?: Record<string, unknown>; [k: string]: unknown } | Error;

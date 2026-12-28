@@ -92,7 +92,7 @@ describe("CA-1 · la fila del SIRE ya viene en soles (375.00 + 67.50 = 442.50, T
 
   it("su línea del archivo lleva los mismos montos, USD y 3.750, y es apta", () => {
     expect(lineas([f()])).toEqual([
-      "202610|01|F001|123|05/10/2026|6|20100070970|PROVEEDOR DE PRUEBA SAC|USD|3.750|375.00|67.50|0.00|0.00|0.00|0.00|0.00|0.00|0.00|0.00|442.50",
+      "202610|01|F001|123|05/10/2026|6|20701000260|PROVEEDOR DE PRUEBA SAC|USD|3.750|375.00|67.50|0.00|0.00|0.00|0.00|0.00|0.00|0.00|0.00|442.50",
     ]);
     expect(prevalidar([f()], OPC).errores).toEqual([]);
   });
@@ -105,7 +105,7 @@ describe("CA-2 · alta en dólares: US$ 100.03 + 18.01 a 3.750", () => {
       { ...compraLeida(), ...USD, origen: "agregada", monedaMontos: "PEN", montos: { ...j.columnas, total: j.total } },
     );
     expect(lineas([f])).toEqual([
-      "202610|01|F001|123|05/10/2026|6|20100070970|PROVEEDOR DE PRUEBA SAC|USD|3.750|375.11|67.54|0.00|0.00|0.00|0.00|0.00|0.00|0.00|0.00|442.65",
+      "202610|01|F001|123|05/10/2026|6|20701000260|PROVEEDOR DE PRUEBA SAC|USD|3.750|375.11|67.54|0.00|0.00|0.00|0.00|0.00|0.00|0.00|0.00|442.65",
     ]);
     expect(prevalidar([f], OPC).errores).toEqual([]);
   });

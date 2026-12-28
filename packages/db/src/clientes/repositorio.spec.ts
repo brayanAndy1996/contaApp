@@ -22,7 +22,7 @@ import {
 
 const T = "01920000-0000-7000-8000-0000000000a1";
 const C = "01920000-0000-7000-8000-0000000000c1";
-const RUC = "20100070970";
+const RUC = "20701000260";
 type Tx = Parameters<typeof crearCliente>[0];
 type Llamada = { texto: string; valores: unknown[] };
 

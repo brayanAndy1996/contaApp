@@ -223,6 +223,12 @@ El equipo sigue agregando funciones a ContApp (por ejemplo buzones SOL, reglas a
    pnpm db:migrate
    ```
    No hace falta volver a ejecutar `pnpm db:seed`.
+
+   **Si los RUC de tus clientes del seed no coinciden con la tabla «Estudios y clientes del seed»**, tu base es anterior al cambio de RUC de prueba: `pnpm db:seed` no actualiza las filas que ya existen. Cámbialos una sola vez, sin perder datos (si cambiaste `POSTGRES_USER`, ponlo en `-U`):
+   ```bash
+   docker compose exec -T postgres psql -U postgres -d contapp -c "update cliente c set ruc = n.ruc from (values ('3a1','20701000260'),('3a2','20701000138'),('3a3','20701000545'),('3b1','20701000260'),('3b2','20701000464')) n(s, ruc) where c.id = ('01920000-0000-7000-8000-000000000' || n.s)::uuid;"
+   ```
+   Debe responder `UPDATE 5` (menos si eliminaste alguno). La otra opción es «Empezar de cero».
 9. **Arranca ContApp** como en «Arrancar ContApp»: terminal 1 con el `.env` cargado para el backend y el worker, terminal 2 sin `.env` para el frontend.
 10. **Recarga el navegador sin caché** con Ctrl+Shift+R (en macOS, Cmd+Shift+R), para no ver pantallas de la versión anterior.
 
@@ -290,10 +296,10 @@ Todos usan la contraseña de desarrollo `desarrollo-contapp-2026`, guardada en e
 
 | Estudio | Plan | Clientes (RUC · razón social) | Asignaciones |
 |---|---|---|---|
-| Estudio A (seed) | Corporativo, activa | `20100070970` · Cliente compartido (A) · `20100047218` · Cliente A dos · `20131312955` · Cliente A tres | Usuario AB es responsable de «Cliente compartido (A)» |
-| Estudio B (seed) | Corporativo, activa | `20100070970` · Cliente compartido (B) · `20100130204` · Cliente B dos · `20601234567` · Cliente B tres | Usuario AB es responsable de «Cliente compartido (B)» |
+| Estudio A (seed) | Corporativo, activa | `20701000260` · Cliente compartido (A) · `20701000138` · Cliente A dos · `20701000545` · Cliente A tres | Usuario AB es responsable de «Cliente compartido (A)» |
+| Estudio B (seed) | Corporativo, activa | `20701000260` · Cliente compartido (B) · `20701000464` · Cliente B dos · `20601234567` · Cliente B tres | Usuario AB es responsable de «Cliente compartido (B)» |
 
-El RUC `20100070970` está a propósito en los dos estudios: sirve para comprobar que un estudio nunca ve los datos del otro.
+El RUC `20701000260` está a propósito en los dos estudios: sirve para comprobar que un estudio nunca ve los datos del otro.
 
 ### Variables del `.env`
 

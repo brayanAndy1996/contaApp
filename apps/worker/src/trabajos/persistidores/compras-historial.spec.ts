@@ -12,7 +12,7 @@ import { planificarHistorial } from "@contapp/domain";
 import type { CompraNueva, ReglaVigente } from "@contapp/db";
 import { planificarHistorialDescarga } from "./compras-historial.js";
 
-const RUC = "20100070970";
+const RUC = "20701000260";
 
 const nueva = (numero: string, o: Partial<CompraNueva> = {}): CompraNueva => ({
   clave: `01|F001|${numero}|6|${RUC}`,

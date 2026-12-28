@@ -50,7 +50,7 @@ export async function sembrarRegla(
       o.tenantId ?? m.T,
       o.clienteId ?? m.c.id,
       o.docTipo ?? "6",
-      o.docNumero ?? "20100070970",
+      o.docNumero ?? "20701000260",
       o.destino ?? "DNG",
       o.activa ?? true,
       o.version ?? 1,

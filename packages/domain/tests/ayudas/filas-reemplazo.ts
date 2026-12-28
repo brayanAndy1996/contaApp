@@ -28,7 +28,7 @@ type Sobreescritura = Partial<Omit<FilaReemplazo, "montos">> & {
 
 /**
  * Fila `original` PEN que cuadra (BI DG 100.00 + IGV DG 18.00 = 118.00), F001-123 del proveedor
- * 20100070970, emitida el 2026-10-05. `moneda: "USD"` pide además `tipoCambio`; con él, los montos de una
+ * 20701000260, emitida el 2026-10-05. `moneda: "USD"` pide además `tipoCambio`; con él, los montos de una
  * fila no agregada van en soles (072, R-1), salvo `montosEn: "USD"`.
  */
 export function filaReemplazo(
@@ -42,7 +42,7 @@ export function filaReemplazo(
     id: "f1",
     estado: "original",
     comprobante: { tipo: "01", serie: "F001", numero: "123" },
-    proveedor: { tipo: "6", numero: "20100070970" },
+    proveedor: { tipo: "6", numero: "20701000260" },
     fechaEmision: "2026-10-05",
     montos: montos ?? montosDe(montosEn ?? enQueEstan, columnas),
     moneda,

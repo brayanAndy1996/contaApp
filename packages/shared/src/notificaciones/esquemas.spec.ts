@@ -67,7 +67,7 @@ describe("notificacionSchema", () => {
 
   it("rechaza claves extra en params (nunca viaja un secreto, RUC ni razón social)", () => {
     expect(ok(base({ params: { credencial: "sol", claveSol: "centinela" } }))).toBe(false);
-    expect(ok(base({ tipo: "plan_limite", params: { recurso: "rucs", umbral: 90, usado: 9, limite: 10, ruc: "20100070970" } }))).toBe(false);
+    expect(ok(base({ tipo: "plan_limite", params: { recurso: "rucs", umbral: 90, usado: 9, limite: 10, ruc: "20701000260" } }))).toBe(false);
     expect(ok(base({ tipo: "trabajo_terminado", params: { tipoTrabajo: "x", estado: "error", motivo: null, razonSocial: "SAN JUAN SAC" } }))).toBe(false);
   });
 

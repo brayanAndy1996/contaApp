@@ -560,7 +560,7 @@ export async function falla(p: Promise<unknown>): Promise<ProrrataRepoError> {
 export function pruebasTraduccion(
   llamadas: Array<[string, (tx: never) => Promise<unknown>]>,
 ): void {
-  const CANARIO = "CANARIO-RUC-20100070970-MONTO-987654.32-MOTIVO";
+  const CANARIO = "CANARIO-RUC-20701000260-MONTO-987654.32-MOTIVO";
   describe.each(llamadas)("traducción de errores: %s", (_nombre, llamar) => {
     it.each(["P0002", "55000", "CA409", "CA412", "CA413", "22023", "42501"])(
       "conserva solo el SQLSTATE %s",

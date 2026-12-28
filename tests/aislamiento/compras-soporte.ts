@@ -322,7 +322,7 @@ export class EscenarioCompras extends EscenarioVentas {
     const serie = o.serie ?? "F001";
     const numero = o.numero ?? String(1000 + consecutivo);
     const docTipo = o.docTipo ?? "6";
-    const docNumero = o.docNumero ?? "20100070970";
+    const docNumero = o.docNumero ?? "20701000260";
     const clave =
       o.clave ?? claveCompra(tipoDoc, serie, numero, docTipo, docNumero);
     const propuestaId =
@@ -565,12 +565,12 @@ export function valoresCompra(
     clienteId,
     o.periodo ?? PERIODO,
     o.propuestaId === undefined ? null : o.propuestaId,
-    o.clave ?? claveCompra("01", serie, numero, "6", "20100070970"),
+    o.clave ?? claveCompra("01", serie, numero, "6", "20701000260"),
     "01",
     serie,
     numero,
     "6",
-    "20100070970",
+    "20701000260",
     "PROVEEDOR SINTETICO SAC",
     "2026-10-05",
     o.moneda ?? "PEN",

@@ -36,7 +36,7 @@ export const MONTOS: ReadonlyArray<readonly [keyof FilaPropuestaSire, string]> =
   ];
 
 /** Proveedor sintético de las filas armadas a mano. */
-export const RUC_PROVEEDOR = "20100070970";
+export const RUC_PROVEEDOR = "20701000260";
 
 /** Factura de S/ 118.00 (100 + 18) que cuadra; `extra` pisa cualquier campo. */
 export function filaCompra(
@@ -414,8 +414,8 @@ export async function sembrarCompras(
       `with c as (
          insert into compra (tenant_id, cliente_id, periodo, propuesta_id, clave, tipo_doc, serie, numero, doc_tipo,
                              doc_numero, razon_social, fecha, moneda, tipo_cambio, origen, version_vigente)
-         select $1, $2, $3, $4, '01|' || $5::text || '|' || g || '|6|20100070970', '01', $5::text, g::text, '6',
-                '20100070970', 'PROVEEDOR SEMBRADO', '2026-10-05', 'PEN', null, 'sire', 1
+         select $1, $2, $3, $4, '01|' || $5::text || '|' || g || '|6|20701000260', '01', $5::text, g::text, '6',
+                '20701000260', 'PROVEEDOR SEMBRADO', '2026-10-05', 'PEN', null, 'sire', 1
            from generate_series(1, $6::int) g
          returning tenant_id, id)
        insert into compra_version (tenant_id, compra_id, n, bi_dg, igv_dg, bi_dgng, igv_dgng, bi_dng, igv_dng, no_gravado,

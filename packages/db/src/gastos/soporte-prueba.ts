@@ -176,7 +176,7 @@ export interface ProveedorSembrado {
 /** Proveedor por omisión de las pruebas (RUC sintético). */
 export const PROVEEDOR: ProveedorSembrado = {
   tipo: "6",
-  numero: "20100070970",
+  numero: "20701000260",
 };
 
 export interface OpcionesCompra {
@@ -544,7 +544,7 @@ export async function falla(p: Promise<unknown>): Promise<GastosRepoError> {
 export function pruebasTraduccion(
   llamadas: Array<[string, (tx: never) => Promise<unknown>]>,
 ): void {
-  const CANARIO = "CANARIO-GLOSA-ZAPATILLA-RUC-20100070970-PALABRA";
+  const CANARIO = "CANARIO-GLOSA-ZAPATILLA-RUC-20701000260-PALABRA";
   describe.each(llamadas)("traducción de errores: %s", (_nombre, llamar) => {
     it.each([
       "P0002",

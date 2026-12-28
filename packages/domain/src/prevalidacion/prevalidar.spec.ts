@@ -96,7 +96,7 @@ describe("las filas excluidas no bloquean (D4, CA-7)", () => {
       id: "x",
       estado: "excluida",
       comprobante: { tipo: "01", serie: "F001", numero: "123" },
-      proveedor: { tipo: "6", numero: "20100070971", razonSocial: "A|B" },
+      proveedor: { tipo: "6", numero: "20701000261", razonSocial: "A|B" },
       fechaEmision: "2030-01-01",
     });
     const r = prev([buena("123"), peor]);
@@ -135,8 +135,8 @@ describe("errores frente a excepciones (D3, plan)", () => {
     lanza([{ ...base(), id: 7 }]);
     lanza([{ ...base(), comprobante: { tipo: "01", serie: 123, numero: "1" } }]);
     lanza([{ ...base(), comprobante: { tipo: "01", serie: "F001", numero: 1 } }]);
-    lanza([{ ...base(), proveedor: { tipo: "6", numero: 20100070970 } }]);
-    lanza([{ ...base(), proveedor: { tipo: "6", numero: "20100070970", razonSocial: 5 } }]);
+    lanza([{ ...base(), proveedor: { tipo: "6", numero: 20701000260 } }]);
+    lanza([{ ...base(), proveedor: { tipo: "6", numero: "20701000260", razonSocial: 5 } }]);
     lanza([{ ...base(), tipoCambio: 3.3 }]);
   });
 
@@ -153,7 +153,7 @@ describe("errores frente a excepciones (D3, plan)", () => {
   it("claves extra o ausentes en la fila, el comprobante o el proveedor", () => {
     lanza([{ ...base(), extra: 1 }]);
     lanza([{ ...base(), comprobante: { tipo: "01", serie: "F001", numero: "1", x: 1 } }]);
-    lanza([{ ...base(), proveedor: { tipo: "6", numero: "20100070970", x: 1 } }]);
+    lanza([{ ...base(), proveedor: { tipo: "6", numero: "20701000260", x: 1 } }]);
     lanza([{ ...base(), proveedor: { tipo: "6" } }]);
     const { comprobante: _c, ...sinComprobante } = base();
     void _c;
@@ -162,7 +162,7 @@ describe("errores frente a excepciones (D3, plan)", () => {
 
   it("__proto__ como clave propia, en la fila o en el proveedor", () => {
     lanza([JSON.parse(`{"__proto__": {"polluted": true}, "id": "f1"}`)]);
-    const conProto = { ...base(), proveedor: JSON.parse(`{"tipo":"6","numero":"20100070970","__proto__":{"x":1}}`) };
+    const conProto = { ...base(), proveedor: JSON.parse(`{"tipo":"6","numero":"20701000260","__proto__":{"x":1}}`) };
     lanza([conProto]);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
@@ -217,7 +217,7 @@ describe("errores frente a excepciones (D3, plan)", () => {
   it("los datos corregibles NO lanzan: texto, serie, RUC, fecha, montos y TC malos son errores", () => {
     const f = filaReemplazo({ biDg: "100.00", igvDg: "20.00" }, {
       comprobante: { tipo: "01", serie: "f|1", numero: "1" },
-      proveedor: { tipo: "6", numero: "20100070971", razonSocial: "A\nB" },
+      proveedor: { tipo: "6", numero: "20701000261", razonSocial: "A\nB" },
       fechaEmision: "2026-02-30",
       tipoCambio: "no-es-un-tc",
     });
@@ -314,7 +314,7 @@ describe("avisos R-ISC, R-NEW y R-GP: no bloquean (D11)", () => {
 
   it("las reglas no se evalúan en filas excluidas", () => {
     const r = conReglas([buena("1"), filaSanJuan({ estado: "excluida", comprobante: { tipo: "01", serie: "F009", numero: "9" } })], {
-      proveedoresConocidos: [{ tipo: "6", numero: "20100070970" }],
+      proveedoresConocidos: [{ tipo: "6", numero: "20701000260" }],
     });
     expect(r.avisos).toEqual([]);
   });
@@ -329,7 +329,7 @@ describe("propiedad: mismos errores con o sin reglas", () => {
     (id, n) => filaReemplazo({ biDg: "770.00", igvDg: "0.00" }, { id, comprobante: { tipo: "01", serie: "F001", numero: n } }),
     (id, n) => filaReemplazo(undefined, { id, comprobante: { tipo: "01", serie: "F0011", numero: n } }),
     (id, n) => filaReemplazo({ biDg: "100.00", igvDg: "18.00" }, { id, moneda: "USD", tipoCambio: null, comprobante: { tipo: "01", serie: "F001", numero: n } }),
-    (id, n) => filaReemplazo(undefined, { id, comprobante: { tipo: "01", serie: "F001", numero: n }, proveedor: { tipo: "6", numero: "20100070971", razonSocial: "A|B" } }),
+    (id, n) => filaReemplazo(undefined, { id, comprobante: { tipo: "01", serie: "F001", numero: n }, proveedor: { tipo: "6", numero: "20701000261", razonSocial: "A|B" } }),
     (id, n) => filaReemplazo(undefined, { id, estado: "excluida", comprobante: { tipo: "01", serie: "F001", numero: n } }),
     (id, n) => filaReemplazo({ biDg: "100.00", igvDg: "18.00", icbper: "1.50" }, { id, comprobante: { tipo: "01", serie: "F001", numero: n }, fechaEmision: "2026-11-02" }),
   ];
@@ -340,7 +340,7 @@ describe("propiedad: mismos errores con o sin reglas", () => {
       fc.property(fc.array(fc.integer({ min: 0, max: fabricas.length - 1 }), { minLength: 0, maxLength: 8 }), fc.boolean(), (idx, desconocidos) => {
         const filas = idx.map((k, i) => fabricas[k]!(`f${i}`, String(i % 5 === 4 ? 1 : i + 1)));
         const sin = prev(filas);
-        const con = prev(filas, { reglas: ctxBase({ proveedoresConocidos: desconocidos ? [] : [{ tipo: "6", numero: "20100070970" }] }) });
+        const con = prev(filas, { reglas: ctxBase({ proveedoresConocidos: desconocidos ? [] : [{ tipo: "6", numero: "20701000260" }] }) });
         expect(sinSugerencia(con.errores)).toEqual(sinSugerencia(sin.errores));
         expect(con.apto).toBe(sin.apto);
         expect(sin.avisos).toEqual([]);
@@ -351,7 +351,7 @@ describe("propiedad: mismos errores con o sin reglas", () => {
 
   it("con un diccionario vacío y sin proveedores ISC tampoco cambia qué bloquea", () => {
     const filas = [filaSanJuan(), filaReemplazo({ biDg: "21.48", igvDg: "1.61" }, { id: "m", comprobante: { tipo: "01", serie: "F001", numero: "2" } })];
-    const con = prev(filas, { reglas: { proveedoresConocidos: [], proveedoresIsc: [{ tipo: "6", numero: "20100070970" }], diccionario: DICCIONARIO_GLOSAS_BASE } });
+    const con = prev(filas, { reglas: { proveedoresConocidos: [], proveedoresIsc: [{ tipo: "6", numero: "20701000260" }], diccionario: DICCIONARIO_GLOSAS_BASE } });
     expect(con.errores.map((e) => e.codigo)).toEqual(prev(filas).errores.map((e) => e.codigo));
   });
 });
@@ -428,7 +428,7 @@ describe("sin mutación y lectura única de la entrada", () => {
     Object.defineProperty(comprobante, "numero", { enumerable: true, value: "123" });
     Object.defineProperty(comprobante, "serie", { enumerable: true, get: () => (++lecturas.serie === 1 ? "F001" : "F|01") });
     fila.comprobante = comprobante;
-    const proveedor = { tipo: "6", numero: "20100070970" } as Record<string, unknown>;
+    const proveedor = { tipo: "6", numero: "20701000260" } as Record<string, unknown>;
     Object.defineProperty(proveedor, "razonSocial", { enumerable: true, get: () => (++lecturas.razon === 1 ? "ACME" : "A|B") });
     fila.proveedor = proveedor;
     const r = prev([fila as unknown as FilaReemplazo]);

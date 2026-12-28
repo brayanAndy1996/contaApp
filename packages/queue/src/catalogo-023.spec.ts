@@ -77,7 +77,7 @@ describe("catálogo 023: parámetros de sol.buzon.revisar = {} estricto", () => 
     ["claveSol", { claveSol: "CANARIO", usuarioSol: "CANARIO" }],
     ["clienteId", { clienteId: randomUUID() }],
     ["tenantId", { tenantId: randomUUID() }],
-    ["ruc", { ruc: "20100070970" }],
+    ["ruc", { ruc: "20701000260" }],
     ["origen", { origen: "programado" }],
     ["constructor", { constructor: 1 }],
   ])("rechaza la clave extra %s (no hay dónde llevar un secreto ni un cliente)", (_c, extra) => {

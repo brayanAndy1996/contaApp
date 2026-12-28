@@ -17,7 +17,7 @@ const fila = (extra: Record<string, unknown> = {}) => ({
   ocurridaEn: "2026-11-11T15:30:00.000Z",
   accion: "cliente.editado",
   actor: { tipo: "usuario", autor, trabajoId: null },
-  cliente: { id: randomUUID(), ruc: "20100070970", razonSocial: "SAN JUAN SAC" },
+  cliente: { id: randomUUID(), ruc: "20701000260", razonSocial: "SAN JUAN SAC" },
   entidad: "cliente",
   entidadId: randomUUID(),
   datos: { cambios: { razon_social: ["VIEJA SAC", "SAN JUAN SAC"] } },
@@ -62,7 +62,7 @@ describe("filaAuditoriaSchema", () => {
     ["trabajoId no es uuid", { actor: { tipo: "trabajo", autor: null, trabajoId: "x" } }],
     ["autor sin activo", { actor: { tipo: "usuario", autor: { id: randomUUID(), nombre: "Ana" }, trabajoId: null } }],
     ["cliente sin ruc", { cliente: { id: randomUUID(), razonSocial: "X" } }],
-    ["cliente sin id", { cliente: { ruc: "20100070970", razonSocial: "X" } }],
+    ["cliente sin id", { cliente: { ruc: "20701000260", razonSocial: "X" } }],
   ])("rechaza %s", (_n, extra) => {
     expect(ok(fila(extra))).toBe(false);
   });

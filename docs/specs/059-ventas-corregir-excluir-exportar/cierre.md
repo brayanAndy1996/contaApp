@@ -51,7 +51,7 @@
 
 ## 059b · Corregir ventas y «Poner en 0.00» (2026-12-27)
 
-Estado: hecha, a falta de fusionar el PR. El CI en verde está pendiente, así que C14 sigue sin marcar.
+Estado: en `main` (f1bf4f4e, PR #41), con el CI en verde (7 de 7) sobre 75580aaf.
 
 ### Qué entrega
 - Corregir los montos de una venta en soles: 7 campos, y el total es la suma. La venta queda marcada «Corregida» (P-2).
@@ -85,10 +85,9 @@ Estado: hecha, a falta de fusionar el PR. El CI en verde está pendiente, así q
 
 ### Sin verificar: primer envío real pendiente
 - Nada de esto se ha probado con un archivo aceptado por SUNAT ni con SIRE real.
-- Tampoco: CI con el PR, PostgreSQL 17, cobertura, táctil y lector de pantalla reales, XML real.
+- Tampoco: táctil y lector de pantalla reales, XML real.
 
 ### Pendiente
-- CI en verde con el PR. Después, marcar C14.
 - Primer envío real: comprobar que SUNAT acepta los montos corregidos.
 - R-2 y R-6: ver «Hallazgos».
 - Revisar aparte: algunos RUC con dígito válido, ya en `main`, parecen de entidades reales (revisión C13, punto 8). Son anteriores a la 059b.

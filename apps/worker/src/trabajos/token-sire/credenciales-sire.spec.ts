@@ -15,7 +15,7 @@ vi.mock("@contapp/db", async (original) => ({
 const ctx = {
   tenantId: "0190a000-0000-7000-8000-0000000000a1",
   clienteId: "c",
-  ruc: "20100070970",
+  ruc: "20701000260",
 };
 
 function secreto(valor: Record<string, string>) {

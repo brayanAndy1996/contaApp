@@ -24,36 +24,36 @@ describe("solicitarEliminacionSchema", () => {
   it("acepta {ruc} de 11 dígitos y devuelve los mismos datos", () => {
     const e = esquema();
     expect(e).toBeDefined();
-    const r = e!.safeParse({ ruc: "20100070970" });
+    const r = e!.safeParse({ ruc: "20701000260" });
     expect(r.success).toBe(true);
-    expect(r.data).toEqual({ ruc: "20100070970" });
+    expect(r.data).toEqual({ ruc: "20701000260" });
   });
 
   it("solo valida la forma: no exige dígito verificador", () => {
     expect(ok({ ruc: "00000000000" })).toBe(true);
-    expect(ok({ ruc: "20100070971" })).toBe(true);
+    expect(ok({ ruc: "20701000261" })).toBe(true);
   });
 
   it.each([
     ["vacío", ""],
-    ["10 dígitos", "2010007097"],
-    ["12 dígitos", "201000709701"],
-    ["letras", "2010007097A"],
-    ["con espacio al inicio", " 20100070970"],
-    ["con espacio al final", "20100070970 "],
-    ["con salto de línea al final", "20100070970\n"],
-    ["con guion", "2010007-0970"],
-    ["dígitos árabes", "٢٠١٠٠٠٧٠٩٧٠"],
-    ["dígitos de ancho completo", "２０１００٠７０９７０"],
-    ["número en vez de texto", 20100070970],
+    ["10 dígitos", "2070100026"],
+    ["12 dígitos", "207010002601"],
+    ["letras", "2070100026A"],
+    ["con espacio al inicio", " 20701000260"],
+    ["con espacio al final", "20701000260 "],
+    ["con salto de línea al final", "20701000260\n"],
+    ["con guion", "2070100-0260"],
+    ["dígitos árabes", "٢٠٧٠١٠٠٠٢٦٠"],
+    ["dígitos de ancho completo", "２０７０１٠００２６０"],
+    ["número en vez de texto", 20701000260],
     ["null", null],
-    ["lista", ["20100070970"]],
+    ["lista", ["20701000260"]],
   ])("rechaza un ruc %s", (_c, ruc) => {
     expect(ok({ ruc })).toBe(false);
   });
 
   it("rechaza el cuerpo sin ruc, vacío o que no es objeto", () => {
-    for (const cuerpo of [{}, null, undefined, "20100070970", 20100070970, [], [{ ruc: "20100070970" }]]) expect(ok(cuerpo)).toBe(false);
+    for (const cuerpo of [{}, null, undefined, "20701000260", 20701000260, [], [{ ruc: "20701000260" }]]) expect(ok(cuerpo)).toBe(false);
   });
 
   it.each([
@@ -65,6 +65,6 @@ describe("solicitarEliminacionSchema", () => {
     ["usuarioId", "00000000-0000-4000-8000-000000000003"],
     ["constructor", 1],
   ])("rechaza la clave extra %s (estricto)", (clave, valor) => {
-    expect(ok({ ruc: "20100070970", [clave]: valor })).toBe(false);
+    expect(ok({ ruc: "20701000260", [clave]: valor })).toBe(false);
   });
 });

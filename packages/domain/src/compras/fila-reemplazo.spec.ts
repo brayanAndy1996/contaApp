@@ -33,7 +33,7 @@ const compra = (over: Partial<CompraParaReemplazo> = {}, columnas: Columnas = { 
   id: "c1",
   origen: "sire",
   comprobante: { tipo: "01", serie: "F001", numero: "123" },
-  proveedor: { tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR SAC" },
+  proveedor: { tipo: "6", numero: "20701000260", razonSocial: "PROVEEDOR SAC" },
   fechaEmision: "2026-10-05",
   tipoCambio: null,
   version: 1,
@@ -71,15 +71,15 @@ describe("aFilaReemplazo: campos", () => {
     const f = aFilaReemplazo(c);
     expect(f.id).toBe("c1");
     expect(f.comprobante).toEqual({ tipo: "01", serie: "F001", numero: "123" });
-    expect(f.proveedor).toEqual({ tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR SAC" });
+    expect(f.proveedor).toEqual({ tipo: "6", numero: "20701000260", razonSocial: "PROVEEDOR SAC" });
     expect(f.fechaEmision).toBe("2026-10-05");
     expect(f.montos.toJSON()).toEqual(c.montos.toJSON());
   });
 
   it("razón social null: la propiedad queda ausente (no «null» ni «»)", () => {
-    const f = aFilaReemplazo(compra({ proveedor: { tipo: "6", numero: "20100070970", razonSocial: null } }));
+    const f = aFilaReemplazo(compra({ proveedor: { tipo: "6", numero: "20701000260", razonSocial: null } }));
     expect(f.proveedor.razonSocial).toBeUndefined();
-    expect(f.proveedor).toEqual({ tipo: "6", numero: "20100070970" });
+    expect(f.proveedor).toEqual({ tipo: "6", numero: "20701000260" });
   });
 
   it("PEN: tipoCambio null", () => {

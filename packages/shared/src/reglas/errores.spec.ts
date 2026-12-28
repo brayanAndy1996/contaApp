@@ -23,7 +23,7 @@ describe("errorReglaSchema", () => {
     expect(errorReglaSchema.safeParse({}).success).toBe(false);
   });
   it("el cuerpo no filtra datos: descarta ruc, razón social y montos", () => {
-    const r = errorReglaSchema.parse({ codigo: "proveedores_distintos", ruc: "20100070970", razonSocial: "PROVEEDOR SAC", total: "118.00" });
+    const r = errorReglaSchema.parse({ codigo: "proveedores_distintos", ruc: "20701000260", razonSocial: "PROVEEDOR SAC", total: "118.00" });
     expect(Object.keys(r)).toEqual(["codigo"]);
   });
 });

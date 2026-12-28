@@ -51,7 +51,7 @@ async function escribir(usuario: ReturnType<typeof userEvent.setup>, etiqueta: s
 async function llenarBasico(usuario: ReturnType<typeof userEvent.setup>) {
   await escribir(usuario, M.campos.serie, "f001");
   await escribir(usuario, M.campos.numero, "9001");
-  await escribir(usuario, M.campos.documento, "20100070970");
+  await escribir(usuario, M.campos.documento, "20701000260");
   await escribir(usuario, M.campos.razonSocial, "PROVEEDOR NUEVO S.A.C.");
   await usuario.type(screen.getByLabelText(M.campos.fecha), "2026-10-20");
   await escribir(usuario, M.casilleros.biDg, "100");
@@ -79,7 +79,7 @@ describe("AgregarCompra · caso feliz (CA-11)", () => {
       tipo: "01",
       serie: "F001",
       numero: "9001",
-      proveedor: { tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR NUEVO S.A.C." },
+      proveedor: { tipo: "6", numero: "20701000260", razonSocial: "PROVEEDOR NUEVO S.A.C." },
       fecha: "2026-10-20",
       moneda: "PEN",
       montos: {

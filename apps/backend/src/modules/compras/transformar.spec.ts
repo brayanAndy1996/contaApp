@@ -27,7 +27,7 @@ const compra = (o: Partial<CompraConXml> = {}): CompraConXml => ({
   serie: "F001",
   numero: "1",
   docTipo: "6",
-  docNumero: "20100070970",
+  docNumero: "20701000260",
   razonSocial: null,
   fecha: "2026-10-01",
   fechaOriginal: "2026-10-01",
@@ -158,7 +158,7 @@ describe("transformarSugerencia", () => {
 describe("transformarSugerencia · R-GP con confirmación usa el XML vigente de la fila (021)", () => {
   const detalle = (descripcion: string) => ({
     raiz: "Invoice",
-    identidad: { tipo: "01", serie: "F001", numero: "1", emisor: { ruc: "20100070970", razonSocial: "PRUEBA" }, receptor: { tipoDoc: "6", numero: "20700000002" } },
+    identidad: { tipo: "01", serie: "F001", numero: "1", emisor: { ruc: "20701000260", razonSocial: "PRUEBA" }, receptor: { tipoDoc: "6", numero: "20700000002" } },
     fecha: "2026-10-01",
     moneda: "PEN",
     monedaUnica: true,
@@ -167,7 +167,7 @@ describe("transformarSugerencia · R-GP con confirmación usa el XML vigente de 
   });
   const conXml = (descripcion: string, origen: "subido" | "simulado" = "subido"): CompraConXml =>
     compra({ xml: { origen, detalle: detalle(descripcion) } as CompraConXml["xml"] });
-  const CONOCIDOS = [{ tipo: "6", numero: "20100070970" }];
+  const CONOCIDOS = [{ tipo: "6", numero: "20701000260" }];
   const evaluar = (xmlSimuladoEnReglas = false) => {
     const f = crearEvaluarCompras(CONOCIDOS, { xmlSimuladoEnReglas });
     return async (fila: CompraConXml) => f(aEvaluable(fila));

@@ -7,7 +7,7 @@ import type { CandidataDeducida, FilaHistorial } from "./index";
 
 type Dest = "DG" | "DGNG" | "DNG";
 
-const RUC = "20100070970";
+const RUC = "20701000260";
 const OTRO_RUC = "20555555555";
 
 /** Un comprobante (una fila) cuya única base ≠ 0 está en `destino`. */
@@ -194,12 +194,12 @@ describe("aprenderDeHistorial: identidad del proveedor (como la clave de R-NEW)"
 
   it("DNI (tipo 1) es otro proveedor que un RUC con el mismo número", () => {
     const { candidatas } = aprenderDeHistorial([
-      ...varias(3, "DNG", { tipoDocProveedor: "1", numeroDocProveedor: "20100070" }),
-      ...varias(3, "DG", { numeroDocProveedor: "20100070" }),
+      ...varias(3, "DNG", { tipoDocProveedor: "1", numeroDocProveedor: "20701000" }),
+      ...varias(3, "DG", { numeroDocProveedor: "20701000" }),
     ]);
     expect(candidatas.map((c) => [c.proveedor.tipo, c.proveedor.numero, c.destino])).toEqual([
-      ["1", "20100070", "DNG"],
-      ["6", "20100070", "DG"],
+      ["1", "20701000", "DNG"],
+      ["6", "20701000", "DG"],
     ]);
   });
 
@@ -207,7 +207,7 @@ describe("aprenderDeHistorial: identidad del proveedor (como la clave de R-NEW)"
     const c = unica([
       conBase("DNG", { numeroDocProveedor: RUC }),
       conBase("DNG", { numeroDocProveedor: ` ${RUC} ` }),
-      conBase("DNG", { numeroDocProveedor: "2010 0070970" }),
+      conBase("DNG", { numeroDocProveedor: "2070 1000260" }),
     ]);
     expect(c.proveedor).toEqual({ tipo: "6", numero: RUC });
     expect(c.conteos.total).toBe(3);
@@ -230,8 +230,8 @@ describe("aprenderDeHistorial: identidad del proveedor (como la clave de R-NEW)"
       conBase("DNG", { numeroDocProveedor: OTRO_RUC }),
     ]);
     expect(candidatas.map((c) => [c.proveedor.numero, c.destino])).toEqual([
-      [RUC, "DNG"],
       [OTRO_RUC, null],
+      [RUC, "DNG"],
     ]);
   });
 
@@ -301,8 +301,8 @@ describe("aprenderDeHistorial: razón social y periodos", () => {
       conBase("DG", { periodo: "202601", numeroDocProveedor: OTRO_RUC }),
     ]);
     expect(candidatas.map((c) => [c.proveedor.numero, c.periodosConProveedor])).toEqual([
-      [RUC, 2],
       [OTRO_RUC, 1],
+      [RUC, 2],
     ]);
   });
 });

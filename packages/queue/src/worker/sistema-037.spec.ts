@@ -66,7 +66,7 @@ describe("payloadSistemaSchema: cliente.purgar", () => {
   it.each([
     ["tenantId", { tenantId: "x" }],
     ["clienteId", { clienteId: "x" }],
-    ["ruc", { ruc: "20100070970" }],
+    ["ruc", { ruc: "20701000260" }],
     ["estudios", { estudios: ["x"] }],
     ["dia", { dia: "2026-12-06" }],
     ["desde", { desde: "k1" }],

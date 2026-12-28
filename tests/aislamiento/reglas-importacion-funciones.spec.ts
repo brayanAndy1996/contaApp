@@ -446,8 +446,8 @@ describe("reglas_importacion_completar (D-2, D-4, CA-5, CA-6)", () => {
     const casos: [string, Record<string, unknown>][] = [
       ["numero vacio", carga({ docNumero: "" })],
       ["numero «-»", carga({ docNumero: "-" })],
-      ["numero con espacio inicial", carga({ docNumero: " 20100070970" })],
-      ["numero con espacio final", carga({ docNumero: "20100070970 " })],
+      ["numero con espacio inicial", carga({ docNumero: " 20701000260" })],
+      ["numero con espacio final", carga({ docNumero: "20701000260 " })],
       ["numero en minusculas", carga({ docNumero: "abc123def" })],
       ["numero de 21 caracteres", carga({ docNumero: "2".repeat(21) })],
       ["tipo vacio", carga({ docTipo: "" })],
@@ -954,14 +954,14 @@ describe("sin SAVEPOINT en el worker (D-1, CA-6; nota de 0038)", () => {
     const c = await ei.cliente(X);
     const prop = await ei.propuesta(X, c, { libro: "compras", periodo: DESCARGA, nuevas: 5 });
     const control = await worker.withTenant({ tenantId: X }, async (tx) => {
-      await compraDelWorker(tx, c.id, prop, DESCARGA, { numero: "1", docNumero: "20100070971" });
+      await compraDelWorker(tx, c.id, prop, DESCARGA, { numero: "1", docNumero: "20701000261" });
       return "ok";
     });
     expect(control, "control sin SAVEPOINT").toBe("ok");
     const dentro = await worker.withTenant({ tenantId: X }, async (tx) => {
       await tx.query("SAVEPOINT sp_025");
       try {
-        await compraDelWorker(tx, c.id, prop, DESCARGA, { numero: "2", docNumero: "20100070972" });
+        await compraDelWorker(tx, c.id, prop, DESCARGA, { numero: "2", docNumero: "20701000262" });
         return "ok";
       } catch (e) {
         await tx.query("ROLLBACK TO SAVEPOINT sp_025");

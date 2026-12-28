@@ -71,11 +71,11 @@ describe("proveedoresValidos", () => {
   it("descarta tipos y números fuera de la gramática del dominio y los repetidos, en su orden", () => {
     expect(
       proveedoresValidos([
-        { tipo: "6", numero: "20100070970" },
-        { tipo: "6", numero: "20100070970" },
-        { tipo: "", numero: "20100070971" },
-        { tipo: "66", numero: "20100070972" },
-        { tipo: "a", numero: "20100070973" },
+        { tipo: "6", numero: "20701000260" },
+        { tipo: "6", numero: "20701000260" },
+        { tipo: "", numero: "20701000261" },
+        { tipo: "66", numero: "20701000262" },
+        { tipo: "a", numero: "20701000263" },
         { tipo: "A", numero: "ABC-123" },
         { tipo: "6", numero: "" },
         { tipo: "6", numero: "1234567890123456" },
@@ -83,7 +83,7 @@ describe("proveedoresValidos", () => {
         { tipo: "1", numero: "12345678" },
       ]),
     ).toEqual([
-      { tipo: "6", numero: "20100070970" },
+      { tipo: "6", numero: "20701000260" },
       { tipo: "A", numero: "ABC-123" },
       { tipo: "1", numero: "12345678" },
     ]);
@@ -94,9 +94,9 @@ describe("proveedoresValidos", () => {
   });
 
   it("no comparte objetos con la entrada (copia solo tipo y número)", () => {
-    const entrada = { tipo: "6", numero: "20100070970", extra: "no" };
+    const entrada = { tipo: "6", numero: "20701000260", extra: "no" };
     const [salida] = proveedoresValidos([entrada]);
-    expect(salida).toEqual({ tipo: "6", numero: "20100070970" });
+    expect(salida).toEqual({ tipo: "6", numero: "20701000260" });
     expect(salida).not.toBe(entrada);
   });
 });

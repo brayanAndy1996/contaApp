@@ -75,7 +75,7 @@ describe("lib/api · ronda adversarial 2b", () => {
     const evento = vi.fn();
     window.addEventListener(EVENTO_ESTUDIO_DESFASADO, evento);
     try {
-      const r = await api("/clientes", { method: "POST", body: { ruc: "20100070970" } });
+      const r = await api("/clientes", { method: "POST", body: { ruc: "20701000260" } });
       expect(r.status).toBe(409);
     } finally {
       window.removeEventListener(EVENTO_ESTUDIO_DESFASADO, evento);

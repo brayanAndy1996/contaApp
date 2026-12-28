@@ -10,7 +10,7 @@ import { prevalidar } from "../prevalidacion/index";
 import { CABECERA, filaReemplazo } from "../../tests/ayudas/filas-reemplazo";
 import { claveComprobante } from "./index";
 
-const PROV = { tipo: "6", numero: "20100070970" };
+const PROV = { tipo: "6", numero: "20701000260" };
 const COMP = { tipo: "01", serie: "F001", numero: "123" };
 const clave = (c: Partial<typeof COMP> = {}, p: Partial<typeof PROV> = {}) =>
   claveComprobante({ ...COMP, ...c }, { ...PROV, ...p });
@@ -54,7 +54,7 @@ describe("claveComprobante: lo que distingue un comprobante de otro", () => {
     ["serie", { serie: "F002" }, {}],
     ["número", { numero: "124" }, {}],
     ["tipo de documento del proveedor", {}, { tipo: "1" }],
-    ["número de documento del proveedor", {}, { numero: "20100070971" }],
+    ["número de documento del proveedor", {}, { numero: "20701000261" }],
   ] as const)("cambiar el %s da otra clave", (_nombre, c, p) => {
     expect(clave({ ...c }, { ...p })).not.toBe(clave());
   });
@@ -89,7 +89,7 @@ describe("claveComprobante coincide con los duplicados de 012", () => {
     ["documento en minúsculas", [COMP, { tipo: "4", numero: "AB123456" }], [COMP, { tipo: "4", numero: "ab123456" }]],
     ["otro número", [COMP, PROV], [{ ...COMP, numero: "124" }, PROV]],
     ["otro tipo de comprobante", [COMP, PROV], [{ ...COMP, tipo: "03" }, PROV]],
-    ["otro proveedor", [COMP, PROV], [COMP, { ...PROV, numero: "20100070971" }]],
+    ["otro proveedor", [COMP, PROV], [COMP, { ...PROV, numero: "20701000261" }]],
     ["otro tipo de documento", [COMP, PROV], [COMP, { ...PROV, tipo: "1" }]],
   ];
 

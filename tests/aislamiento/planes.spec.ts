@@ -425,7 +425,7 @@ describe("privilegios de contapp_backend (CA-1, CA-8: el backend de un estudio n
     ],
     [
       "UPDATE de tenant.ruc_estudio",
-      "update tenant set ruc_estudio = '20100070970'",
+      "update tenant set ruc_estudio = '20701000260'",
     ],
   ])("permission denied (42501): %s", async (_n, sql) => {
     const r = await intentarRaw(pool, "contapp_backend", sql);
@@ -804,7 +804,7 @@ describe("CHECK de tenant.ruc_estudio (11 digitos, sin unicidad; D2) y admin_pla
 
   it.each([
     ["NULL", null],
-    ["11 digitos", "20100070970"],
+    ["11 digitos", "20701000260"],
   ])("acepta ruc_estudio %s", async (_n, ruc) => {
     expect(await intentarRaw(admin, null, INS, [ruc])).toEqual({
       ok: true,
@@ -813,10 +813,10 @@ describe("CHECK de tenant.ruc_estudio (11 digitos, sin unicidad; D2) y admin_pla
   });
 
   it.each([
-    ["10 digitos", "2010007097"],
-    ["12 digitos", "201000709700"],
-    ["con letras", "2010007097a"],
-    ["con espacios", " 20100070970"],
+    ["10 digitos", "2070100026"],
+    ["12 digitos", "207010002600"],
+    ["con letras", "2070100026a"],
+    ["con espacios", " 20701000260"],
     ["vacio", ""],
   ])("rechaza ruc_estudio %s con 23514", async (_n, ruc) => {
     expect(codigo(await intentarRaw(admin, null, INS, [ruc]))).toBe("23514");
@@ -826,8 +826,8 @@ describe("CHECK de tenant.ruc_estudio (11 digitos, sin unicidad; D2) y admin_pla
     const c = await admin.connect();
     try {
       await c.query("BEGIN");
-      await c.query(INS, ["20100070970"]);
-      await c.query(INS, ["20100070970"]);
+      await c.query(INS, ["20701000260"]);
+      await c.query(INS, ["20701000260"]);
     } finally {
       await c.query("ROLLBACK").catch(() => undefined);
       c.release();
@@ -869,7 +869,7 @@ describe("CHECK de auth.registro_pendiente (D3) y de auth.limite_tasa (registro_
   const ok = {
     correo: "registro-chk@auth.test",
     estudio: "Estudio Valido",
-    ruc: "20100070970" as string | null,
+    ruc: "20701000260" as string | null,
     nombre: "Dueña Prueba",
     hash: () => bytes(32),
   };
@@ -902,8 +902,8 @@ describe("CHECK de auth.registro_pendiente (D3) y de auth.limite_tasa (registro_
     ["nombre_estudio vacio", { estudio: "" }],
     ["nombre_estudio de 201 caracteres", { estudio: "x".repeat(201) }],
     ["nombre_estudio con salto de linea", { estudio: "Estudio\nMalo" }],
-    ["ruc_estudio de 10 digitos", { ruc: "2010007097" }],
-    ["ruc_estudio con letras", { ruc: "2010007097x" }],
+    ["ruc_estudio de 10 digitos", { ruc: "2070100026" }],
+    ["ruc_estudio con letras", { ruc: "2070100026x" }],
     ["nombre_usuario vacio", { nombre: "" }],
     ["nombre_usuario de 201 caracteres", { nombre: "x".repeat(201) }],
     ["nombre_usuario con caracter de control", { nombre: "Dueño\u0007" }],

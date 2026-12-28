@@ -9,7 +9,7 @@ import { prepararSinDesborde } from "./desborde.js";
 class FueraDeRango extends Error {}
 const fuera = (): Error => new FueraDeRango();
 
-const CAB: CabeceraTxt = { rucDeclarante: "20100070970", periodo: "202610", libro: "ventas" };
+const CAB: CabeceraTxt = { rucDeclarante: "20701000260", periodo: "202610", libro: "ventas" };
 const m = (v: string) => Money.desde(v, "PEN");
 
 /** Imita un Money (misma forma visible) sin serlo: p. ej. uno de otra copia del paquete o armado a mano. */
@@ -20,7 +20,7 @@ function venta(igv: Money): FilaReemplazoVenta {
     id: "v1",
     estado: "agregada",
     comprobante: { tipo: "01", serie: "F001", numero: "1" },
-    contraparte: { tipo: "6", numero: "20100070970" },
+    contraparte: { tipo: "6", numero: "20701000260" },
     fechaEmision: "2026-10-05",
     montos: {
       baseGravada: m("100.00"),
@@ -49,7 +49,7 @@ describe("ADV-012b-r2 · desborde: una forma imposible en los montos no es un de
       id: "c1",
       estado: "agregada",
       comprobante: { tipo: "01", serie: "F001", numero: "1" },
-      proveedor: { tipo: "6", numero: "20100070970" },
+      proveedor: { tipo: "6", numero: "20701000260" },
       fechaEmision: "2026-10-05",
       moneda: "PEN",
       montos: falsos,

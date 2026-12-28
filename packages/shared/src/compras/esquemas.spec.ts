@@ -270,7 +270,7 @@ describe("agregarCompraSchema (D-7, HU-18)", () => {
     tipo: "01",
     serie: "F001",
     numero: "123",
-    proveedor: { tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR SAC" },
+    proveedor: { tipo: "6", numero: "20701000260", razonSocial: "PROVEEDOR SAC" },
     fecha: "2026-10-05",
     moneda: "PEN",
     montos: { biDg: "100.00", igvDg: "18.00" },
@@ -314,16 +314,16 @@ describe("agregarCompraSchema (D-7, HU-18)", () => {
   });
 
   it("proveedor: tipo, número y razón social son texto", () => {
-    expect(ok(agregarCompraSchema, con({ proveedor: { tipo: "6", numero: "20100070970", razonSocial: 5 } }))).toBe(false);
-    expect(ok(agregarCompraSchema, con({ proveedor: { tipo: 6, numero: "20100070970", razonSocial: "X" } }))).toBe(false);
-    expect(ok(agregarCompraSchema, con({ proveedor: { tipo: "6", numero: 20100070970, razonSocial: "X" } }))).toBe(false);
-    expect(ok(agregarCompraSchema, con({ proveedor: "20100070970" }))).toBe(false);
+    expect(ok(agregarCompraSchema, con({ proveedor: { tipo: "6", numero: "20701000260", razonSocial: 5 } }))).toBe(false);
+    expect(ok(agregarCompraSchema, con({ proveedor: { tipo: 6, numero: "20701000260", razonSocial: "X" } }))).toBe(false);
+    expect(ok(agregarCompraSchema, con({ proveedor: { tipo: "6", numero: 20701000260, razonSocial: "X" } }))).toBe(false);
+    expect(ok(agregarCompraSchema, con({ proveedor: "20701000260" }))).toBe(false);
     expect(ok(agregarCompraSchema, { ...valido, proveedor: undefined })).toBe(false);
   });
 
   it("la razón social es texto no confiable: cualquier cadena se guarda tal cual, sin interpretarse", () => {
     const peligrosa = '=HYPERLINK("http://x")<script>alert(1)</script>';
-    const d = datos(agregarCompraSchema, con({ proveedor: { tipo: "6", numero: "20100070970", razonSocial: peligrosa } }));
+    const d = datos(agregarCompraSchema, con({ proveedor: { tipo: "6", numero: "20701000260", razonSocial: peligrosa } }));
     expect((d.proveedor as { razonSocial: string }).razonSocial).toBe(peligrosa);
   });
 

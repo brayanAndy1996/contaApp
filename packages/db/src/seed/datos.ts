@@ -45,7 +45,7 @@ const uB = "01920000-0000-7000-8000-0000000001b1";
 const uAB = "01920000-0000-7000-8000-0000000001ab";
 const uSin = "01920000-0000-7000-8000-0000000001c1";
 const uPlataforma = "01920000-0000-7000-8000-0000000001d1";
-const rucRepetido = "20100070970";
+const rucRepetido = "20701000260";
 
 export const SEED = {
   tenantA,
@@ -92,12 +92,12 @@ export const SEED = {
   ] as FilaMembresiaSeed[],
   clientesA: [
     { id: "01920000-0000-7000-8000-0000000003a1", ruc: rucRepetido, razonSocial: "Cliente compartido (A)" },
-    { id: "01920000-0000-7000-8000-0000000003a2", ruc: "20100047218", razonSocial: "Cliente A dos" },
-    { id: "01920000-0000-7000-8000-0000000003a3", ruc: "20131312955", razonSocial: "Cliente A tres" },
+    { id: "01920000-0000-7000-8000-0000000003a2", ruc: "20701000138", razonSocial: "Cliente A dos" },
+    { id: "01920000-0000-7000-8000-0000000003a3", ruc: "20701000545", razonSocial: "Cliente A tres" },
   ] as FilaClienteSeed[],
   clientesB: [
     { id: "01920000-0000-7000-8000-0000000003b1", ruc: rucRepetido, razonSocial: "Cliente compartido (B)" },
-    { id: "01920000-0000-7000-8000-0000000003b2", ruc: "20100130204", razonSocial: "Cliente B dos" },
+    { id: "01920000-0000-7000-8000-0000000003b2", ruc: "20701000464", razonSocial: "Cliente B dos" },
     { id: "01920000-0000-7000-8000-0000000003b3", ruc: "20601234567", razonSocial: "Cliente B tres" },
   ] as FilaClienteSeed[],
   /** Spec 005: uAB (contador) es responsable del primer cliente de A y de B. */

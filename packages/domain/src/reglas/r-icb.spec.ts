@@ -223,7 +223,7 @@ describe("R-ICB: proveedor marcado como emisor de ICBPER (CA-2, D-2, 011 D-2)", 
   it("no marcado y sin XML: sin aviso; la marca compara el documento normalizado (espacios, minúsculas del número)", () => {
     const f = f3064({ biDg: "100.00", igvDg: "18.00" }, null);
     expect(de(evaluar([f]).hallazgos, "R-ICB")).toEqual([]);
-    const conEspacios = ctxBase({ proveedoresIcbper: [{ tipo: "6", numero: " 20100070970 " }] });
+    const conEspacios = ctxBase({ proveedoresIcbper: [{ tipo: "6", numero: " 20701000260 " }] });
     expect(de(evaluar([f], conEspacios).hallazgos, "R-ICB")).toHaveLength(1);
   });
 

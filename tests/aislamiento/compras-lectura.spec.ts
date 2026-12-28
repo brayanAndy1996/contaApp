@@ -131,20 +131,20 @@ describe("listarCompras · filtros, orden y paginación con cursor", () => {
   beforeAll(async () => {
     c = await ec.cliente(X);
     const s = (serie: string, numero: string, o: Record<string, unknown> = {}) =>
-      ec.compra(X, c, { serie, numero, propuestaId: propX, docNumero: "20100070970", ...o });
+      ec.compra(X, c, { serie, numero, propuestaId: propX, docNumero: "20701000260", ...o });
     // Orden esperado: fecha, serie ('C' ordena antes que minúsculas y por bytes), número como entero (999 < 1000), id.
     const a = await s("F001", "1000", { fecha: "2026-10-05", razonSocial: "ALFA PERU SAC" });
-    const b = await s("F001", "999", { fecha: "2026-10-05", razonSocial: "BETA 100% SAC", docNumero: "20100070971" });
-    const d = await s("B001", "7", { fecha: "2026-10-10", razonSocial: "GAMMA SAC", docNumero: "20100070972", montos: montos({ biDng: "100.00" }) });
-    const e = await s("F002", "1", { fecha: "2026-10-01", razonSocial: "DELTA SAC", docNumero: "20100070973" });
-    const f = await s("F003", "2", { fecha: "2026-10-20", razonSocial: "EXCLUIDA SAC", docNumero: "20100070974" });
-    const g = await ec.compra(X, c, { serie: "G001", numero: "1", origen: "agregada", docNumero: "20100070975", razonSocial: "DESCARTADA SAC", fecha: "2026-10-02" });
+    const b = await s("F001", "999", { fecha: "2026-10-05", razonSocial: "BETA 100% SAC", docNumero: "20701000261" });
+    const d = await s("B001", "7", { fecha: "2026-10-10", razonSocial: "GAMMA SAC", docNumero: "20701000262", montos: montos({ biDng: "100.00" }) });
+    const e = await s("F002", "1", { fecha: "2026-10-01", razonSocial: "DELTA SAC", docNumero: "20701000263" });
+    const f = await s("F003", "2", { fecha: "2026-10-20", razonSocial: "EXCLUIDA SAC", docNumero: "20701000264" });
+    const g = await ec.compra(X, c, { serie: "G001", numero: "1", origen: "agregada", docNumero: "20701000265", razonSocial: "DESCARTADA SAC", fecha: "2026-10-02" });
     await ec.version(X, f.id, 2, { excluida: true, motivo: "no es del giro", accion: "excluir" });
     await admin.query("update compra set descartada_en = now() where id = $1", [g.id]);
     await hallazgo(a.id, 1, "R-ISC", true);
     await hallazgo(a.id, 1, "R-MIX");
-    // Otro periodo con el mismo documento que «a» (20100070970): «a» deja de ser de proveedor nuevo.
-    await ec.compra(X, c, { periodo: P_OTRO, serie: "F009", numero: "1", propuestaId: propX, docNumero: "20100070970" });
+    // Otro periodo con el mismo documento que «a» (20701000260): «a» deja de ser de proveedor nuevo.
+    await ec.compra(X, c, { periodo: P_OTRO, serie: "F009", numero: "1", propuestaId: propX, docNumero: "20701000260" });
     ids = { a: a.id, b: b.id, d: d.id, e: e.id, f: f.id, g: g.id };
   });
 
@@ -202,8 +202,8 @@ describe("listarCompras · filtros, orden y paginación con cursor", () => {
   });
 
   it("q busca por prefijo de RUC, fragmento de razón social o de serie-número, sin distinguir mayúsculas", async () => {
-    expect(numeros(await lista({ q: "2010007097" }))).toEqual(["F002-1", "F001-999", "F001-1000", "B001-7"]);
-    expect(numeros(await lista({ q: "20100070972" }))).toEqual(["B001-7"]);
+    expect(numeros(await lista({ q: "2070100026" }))).toEqual(["F002-1", "F001-999", "F001-1000", "B001-7"]);
+    expect(numeros(await lista({ q: "20701000262" }))).toEqual(["B001-7"]);
     expect(numeros(await lista({ q: "alfa" }))).toEqual(["F001-1000"]);
     expect(numeros(await lista({ q: "f001-99" }))).toEqual(["F001-999"]);
     expect(await lista({ q: "no-existe" })).toMatchObject({ filas: [] });
@@ -231,7 +231,7 @@ describe("listarCompras · filtros, orden y paginación con cursor", () => {
 describe("leerDetalleCompra · compra con historial y hallazgos", () => {
   it("devuelve la vigente, todas las versiones en orden y los hallazgos de la vigente", async () => {
     const c = await ec.cliente(X);
-    const k = await ec.compra(X, c, { serie: "D001", numero: "1", propuestaId: propX, docNumero: "20100070980" });
+    const k = await ec.compra(X, c, { serie: "D001", numero: "1", propuestaId: propX, docNumero: "20701000270" });
     await ec.version(X, k.id, 2, { montos: { biDg: "500.00", igvDg: "90.00" }, accion: "editar", motivo: null });
     await hallazgo(k.id, 1, "R-NEW");
     await hallazgo(k.id, 2, "R-RED");
@@ -250,7 +250,7 @@ describe("leerDetalleCompra · compra con historial y hallazgos", () => {
 
   it("sin hallazgos devuelve una lista vacía", async () => {
     const c = await ec.cliente(X);
-    const k = await ec.compra(X, c, { serie: "D002", numero: "1", propuestaId: propX, docNumero: "20100070981" });
+    const k = await ec.compra(X, c, { serie: "D002", numero: "1", propuestaId: propX, docNumero: "20701000271" });
     const d = await comoX((tx) => leerDetalleCompra(tx, c.id, PERIODO, k.id));
     expect(d?.hallazgos).toEqual([]);
   });
@@ -258,8 +258,8 @@ describe("leerDetalleCompra · compra con historial y hallazgos", () => {
   it("es null para id mal formado, inexistente, de otro periodo o cliente, descartada o de otro estudio", async () => {
     const c = await ec.cliente(X);
     const otro = await ec.cliente(X);
-    const k = await ec.compra(X, c, { serie: "D003", numero: "1", propuestaId: propX, docNumero: "20100070982" });
-    const g = await ec.compra(X, c, { serie: "D004", numero: "1", origen: "agregada", docNumero: "20100070983" });
+    const k = await ec.compra(X, c, { serie: "D003", numero: "1", propuestaId: propX, docNumero: "20701000272" });
+    const g = await ec.compra(X, c, { serie: "D004", numero: "1", origen: "agregada", docNumero: "20701000273" });
     await admin.query("update compra set descartada_en = now() where id = $1", [g.id]);
     const leer = (cl: string, p: string, id: string) => comoX((tx) => leerDetalleCompra(tx, cl, p, id));
     expect(await leer(c.id, PERIODO, "no-es-un-uuid")).toBeNull();
@@ -293,10 +293,10 @@ describe("leerOrigenesCompras · origen de las vivas del cliente y periodo", () 
   it("devuelve sire y agregada; omite inexistentes, de otro periodo o cliente, descartadas y ids mal formados", async () => {
     const c = await ec.cliente(X);
     const otro = await ec.cliente(X);
-    const s = await ec.compra(X, c, { serie: "O001", numero: "1", propuestaId: propX, docNumero: "20100071000" });
-    const a = await ec.compra(X, c, { serie: "O001", numero: "2", origen: "agregada", docNumero: "20100071001" });
-    const g = await ec.compra(X, c, { serie: "O001", numero: "3", origen: "agregada", docNumero: "20100071002" });
-    const ajena = await ec.compra(X, otro, { serie: "O001", numero: "4", propuestaId: propX, docNumero: "20100071003" });
+    const s = await ec.compra(X, c, { serie: "O001", numero: "1", propuestaId: propX, docNumero: "20701000380" });
+    const a = await ec.compra(X, c, { serie: "O001", numero: "2", origen: "agregada", docNumero: "20701000381" });
+    const g = await ec.compra(X, c, { serie: "O001", numero: "3", origen: "agregada", docNumero: "20701000382" });
+    const ajena = await ec.compra(X, otro, { serie: "O001", numero: "4", propuestaId: propX, docNumero: "20701000383" });
     await admin.query("update compra set descartada_en = now() where id = $1", [g.id]);
     const leer = (cl: string, ids: string[]) => comoX((tx) => leerOrigenesCompras(tx, cl, PERIODO, ids));
     expect((await leer(c.id, ["no-uuid", "123"])).size).toBe(0);

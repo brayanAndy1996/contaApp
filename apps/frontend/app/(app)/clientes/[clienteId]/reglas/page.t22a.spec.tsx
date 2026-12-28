@@ -85,7 +85,7 @@ describe("página de reglas · refresco tras activar (T22a · D2)", () => {
       return el;
     });
     await vi.waitFor(() => expect(f.de(RUTA_LISTA_REGLAS)).toHaveLength(1));
-    await usuario.click(within(fila).getByRole("checkbox", { name: M.seleccionar("20100070970") }));
+    await usuario.click(within(fila).getByRole("checkbox", { name: M.seleccionar("20701000260") }));
     await usuario.click(screen.getByRole("button", { name: M.activarSeleccionadas }));
 
     expect(await screen.findByText(M.omitidas(1, "no_pendiente"))).toBeTruthy();

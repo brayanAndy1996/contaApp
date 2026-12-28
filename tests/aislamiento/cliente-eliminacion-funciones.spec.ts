@@ -114,7 +114,7 @@ describe("CA-1 · solicitar: solo el Dueño activo del estudio (42501 a los dema
 
   it("un no-Dueño recibe 42501 tambien con un cliente inexistente o ajeno (no distingue clientes)", async () => {
     const u = (await ep.miembro(E, "admin")).id;
-    expect(cod(await solicitar(INEXISTENTE, "20100070970", u))).toBe("42501");
+    expect(cod(await solicitar(INEXISTENTE, "20701000260", u))).toBe("42501");
     expect(cod(await solicitar(cF.id, cF.ruc, u))).toBe("42501");
   });
 

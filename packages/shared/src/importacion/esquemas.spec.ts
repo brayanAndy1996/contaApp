@@ -31,7 +31,7 @@ const datos = (s: Esquema, v: unknown) => {
 
 const fila = {
   n: 2,
-  ruc: "20100070970",
+  ruc: "20701000260",
   estado: "valida",
   motivos: [],
   tieneSol: true,
@@ -42,7 +42,7 @@ const previa = {
     fila,
     {
       n: 3,
-      ruc: "20100070971",
+      ruc: "20701000261",
       estado: "error",
       motivos: ["ruc_invalido"],
       tieneSol: false,
@@ -57,8 +57,8 @@ const previa = {
 const informe = {
   creadas: 3,
   noImportadas: [
-    { n: 5, ruc: "20100070970", motivo: "duplicado", archivado: true },
-    { n: 9, ruc: "20100070989", motivo: "cupo_rucs" },
+    { n: 5, ruc: "20701000260", motivo: "duplicado", archivado: true },
+    { n: 9, ruc: "20701000279", motivo: "cupo_rucs" },
   ],
   consultasEncoladas: 3,
   consultasOmitidas: 0,
@@ -140,7 +140,7 @@ describe("vistaPreviaSchema", () => {
     ["tieneSol", "true"],
     ["tieneSire", 1],
     ["tieneSire", null],
-    ["ruc", 20100070970],
+    ["ruc", 20701000260],
     ["motivos", "ruc_invalido"],
   ])("rechaza la fila con %s = %j", (campo, valor) => {
     expect(
@@ -213,7 +213,7 @@ describe("informeImportacionSchema", () => {
     (m) => {
       const v = {
         ...informe,
-        noImportadas: [{ n: 2, ruc: "20100070970", motivo: m }],
+        noImportadas: [{ n: 2, ruc: "20701000260", motivo: m }],
       };
       expect(ok(informeImportacionSchema, v)).toBe(false);
     },
@@ -244,7 +244,7 @@ describe("informeImportacionSchema", () => {
       noImportadas: [
         {
           n: 2,
-          ruc: "20100070970",
+          ruc: "20701000260",
           motivo: "cupo_rucs",
           claveSol: CANARIO,
           clientSecret: CANARIO,

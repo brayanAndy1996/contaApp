@@ -134,13 +134,13 @@ describe("prorrataVistaSchema: la vista completa", () => {
     expect(ok(S, vista({ versionUsada }))).toBe(false);
   });
   it("no filtra datos ajenos: descarta tenantId, clienteId, RUC, clave y razón social (D-7)", () => {
-    const d = datos(S, vista({ tenantId: randomUUID(), clienteId: randomUUID(), ruc: "20100070970", claveSol: "CANARIO-SOL-clave", razonSocial: "CLIENTE SAC" }));
+    const d = datos(S, vista({ tenantId: randomUUID(), clienteId: randomUUID(), ruc: "20701000260", claveSol: "CANARIO-SOL-clave", razonSocial: "CLIENTE SAC" }));
     for (const k of ["tenantId", "clienteId", "ruc", "claveSol", "razonSocial"]) expect(k in d).toBe(false);
   });
 
   describe("ultimaObtencion", () => {
     it("lleva la fecha y los periodos sin declaración, nada más", () => {
-      const d = datos(S, vista({ ultimaObtencion: { obtenidaEn: "2026-11-22T15:00:00.000Z", periodosSinDeclaracion: [], ruc: "20100070970", nuevas: 3 } }));
+      const d = datos(S, vista({ ultimaObtencion: { obtenidaEn: "2026-11-22T15:00:00.000Z", periodosSinDeclaracion: [], ruc: "20701000260", nuevas: 3 } }));
       expect(Object.keys(d.ultimaObtencion).sort()).toEqual(["obtenidaEn", "periodosSinDeclaracion"]);
     });
     it.each(["ayer", "2026-11-22", "", 0, null])("rechaza obtenidaEn %j", (obtenidaEn) => {
@@ -466,7 +466,7 @@ describe("historialMesVistaSchema (RF-133, D-4)", () => {
     expect(ok(S, h)).toBe(false);
   });
   it("descarta claves ajenas (tenantId, clienteId, RUC, clave SOL)", () => {
-    const d = datos(S, historial({ tenantId: randomUUID(), clienteId: randomUUID(), ruc: "20100070970", claveSol: "CANARIO-SOL-clave" }));
+    const d = datos(S, historial({ tenantId: randomUUID(), clienteId: randomUUID(), ruc: "20701000260", claveSol: "CANARIO-SOL-clave" }));
     for (const k of ["tenantId", "clienteId", "ruc", "claveSol"]) expect(k in d).toBe(false);
   });
 });
@@ -495,7 +495,7 @@ describe("CODIGOS_ERROR_PRORRATA y errorProrrataSchema (D-5)", () => {
     expect(ok("errorProrrataSchema", {})).toBe(false);
   });
   it("el cuerpo no filtra datos: descarta RUC, montos y motivo (D-7)", () => {
-    const d = datos("errorProrrataSchema", { codigo: "mes_declarado", ruc: "20100070970", gravadas: "100000.00", motivo: "CANARIO-MOTIVO" });
+    const d = datos("errorProrrataSchema", { codigo: "mes_declarado", ruc: "20701000260", gravadas: "100000.00", motivo: "CANARIO-MOTIVO" });
     expect(Object.keys(d)).toEqual(["codigo"]);
   });
 });

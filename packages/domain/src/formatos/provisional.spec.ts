@@ -119,9 +119,9 @@ describe("formato provisional RCE", () => {
       nombreTxt: "CONTAPP-PROVISIONAL-20700000002-202610-RCE.txt",
       nombreZip: "CONTAPP-PROVISIONAL-20700000002-202610-RCE.zip",
     });
-    expect(F.nombre({ ruc: "20100070970", periodo: "202601" })).toEqual({
-      nombreTxt: "CONTAPP-PROVISIONAL-20100070970-202601-RCE.txt",
-      nombreZip: "CONTAPP-PROVISIONAL-20100070970-202601-RCE.zip",
+    expect(F.nombre({ ruc: "20701000260", periodo: "202601" })).toEqual({
+      nombreTxt: "CONTAPP-PROVISIONAL-20701000260-202601-RCE.txt",
+      nombreZip: "CONTAPP-PROVISIONAL-20701000260-202601-RCE.zip",
     });
   });
 

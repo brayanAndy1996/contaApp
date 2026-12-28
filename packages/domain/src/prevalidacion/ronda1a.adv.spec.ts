@@ -199,8 +199,8 @@ describe("R1a · USD con TC de 3 decimales y redondeos acumulados", () => {
 // ---------------------------------------------------------------------------------------- excluidas
 describe("R1a · filas excluidas que intentan colarse (D4, D14, D17)", () => {
   it("una excluida rota, duplicada y con «|» no bloquea, no sale en el TXT y no hace DUPLICADO con su gemela", () => {
-    const valida = filaN(1, { proveedor: { tipo: "6", numero: "20100070970", razonSocial: "VISIBLE" } });
-    const gemela = filaN(1, { id: "x1", estado: "excluida", proveedor: { tipo: "6", numero: "20100070970", razonSocial: "OCULTA|1" } });
+    const valida = filaN(1, { proveedor: { tipo: "6", numero: "20701000260", razonSocial: "VISIBLE" } });
+    const gemela = filaN(1, { id: "x1", estado: "excluida", proveedor: { tipo: "6", numero: "20701000260", razonSocial: "OCULTA|1" } });
     const rota = filaN("E999", {
       id: "x2",
       estado: "excluida",
@@ -302,7 +302,7 @@ describe("R1a · razón social con caracteres que rompen el formato (D13)", () =
 
   it.each(malos)("%s → CARACTER_NO_PERMITIDO en razonSocial con la posición exacta y sin el texto crudo", (_n, valor, pos) => {
     expect(validarCampo(valor, rs, F)).toEqual({ codigo: "CARACTER_NO_PERMITIDO", posicion: pos });
-    const f = filaN(1, { proveedor: { tipo: "6", numero: "20100070970", razonSocial: valor } });
+    const f = filaN(1, { proveedor: { tipo: "6", numero: "20701000260", razonSocial: valor } });
     const errs = errDe(prevalidar([f], ctx()).errores, "f1");
     const e = errs.find((x) => x.codigo === "CARACTER_NO_PERMITIDO" && x.campo === "razonSocial");
     expect(e).toBeDefined();
@@ -312,7 +312,7 @@ describe("R1a · razón social con caracteres que rompen el formato (D13)", () =
 
   it("tildes, ñ, ü, & y símbolos latin1 pasan sin alterarse y salen en latin1", () => {
     const valor = "JOSÉ ÑÚÑEZ & CÍA. «ÜBER» S.A.C. ¿OK? ¡SÍ! ÿ";
-    const f = filaN(1, { proveedor: { tipo: "6", numero: "20100070970", razonSocial: valor } });
+    const f = filaN(1, { proveedor: { tipo: "6", numero: "20701000260", razonSocial: valor } });
     expect(prevalidar([f], ctx()).errores).toEqual([]);
     const bytes = generarTxt([f], CABECERA, PERMITIR).bytes;
     expect(latin1(bytes)).toContain(`|${valor}|`);
@@ -337,8 +337,8 @@ describe("R1a · razón social con caracteres que rompen el formato (D13)", () =
     expect(validarCampo("A~B", rsA, fa)).toEqual({ codigo: "CARACTER_NO_PERMITIDO", posicion: 1 });
     expect(validarCampo("A|B", rsA, fa)).toBeNull();
     const filas = [
-      filaN(1, { proveedor: { tipo: "6", numero: "20100070970", razonSocial: "PEÑA" } }),
-      filaN(2, { proveedor: { tipo: "6", numero: "20100070970", razonSocial: "A~B" } }),
+      filaN(1, { proveedor: { tipo: "6", numero: "20701000260", razonSocial: "PEÑA" } }),
+      filaN(2, { proveedor: { tipo: "6", numero: "20701000260", razonSocial: "A~B" } }),
     ];
     const r = prevalidar(filas, { cabecera: CABECERA, registro });
     expect(codigosDe(r.errores, "f1")).toContain("CARACTER_NO_PERMITIDO");
@@ -370,7 +370,7 @@ describe("R1a · razón social con caracteres que rompen el formato (D13)", () =
 
 // ------------------------------------------------------------------------------------- longitudes
 describe("R1a · longitudes en el borde exacto", () => {
-  const conRs = (i: number, razonSocial: string) => filaN(i, { proveedor: { tipo: "6", numero: "20100070970", razonSocial } });
+  const conRs = (i: number, razonSocial: string) => filaN(i, { proveedor: { tipo: "6", numero: "20701000260", razonSocial } });
 
   it("razón social de 100 caracteres (también 100 «Ñ») pasa; de 101 es LONGITUD", () => {
     const r = prevalidar([conRs(1, "A".repeat(100)), conRs(2, "Ñ".repeat(100)), conRs(3, "A".repeat(101)), conRs(4, "Ñ".repeat(101))], ctx());
@@ -520,7 +520,7 @@ describe("R1a · resumirCambios (D12, CA-8)", () => {
   it("razón social ausente → «» no cambia la línea del TXT y no cuenta como modificada; cambiar la moneda sí cuenta", () => {
     const o1 = filaN(1);
     const o2 = filaN(2);
-    const v1 = { ...o1, estado: "modificada" as const, proveedor: { tipo: "6", numero: "20100070970", razonSocial: "" } };
+    const v1 = { ...o1, estado: "modificada" as const, proveedor: { tipo: "6", numero: "20701000260", razonSocial: "" } };
     const v2 = { ...o2, estado: "modificada" as const, montos: montosDe("USD", { biDg: "100.00", igvDg: "18.00" }), tipoCambio: "3.300" };
     const lineaDe = (f: FilaReemplazo) => latin1(generarTxt([f], CABECERA, PERMITIR).bytes);
     expect(lineaDe(v1)).toBe(lineaDe(o1));

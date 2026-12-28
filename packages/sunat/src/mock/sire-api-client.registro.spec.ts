@@ -58,7 +58,7 @@ const fila = (o: Partial<FilaPropuestaSire> = {}): Partial<FilaPropuestaSire> =>
   tipo: "01",
   serie: "F001",
   numero: "100",
-  rucContraparte: "20100070970",
+  rucContraparte: "20701000260",
   razonSocialContraparte: "PROVEEDOR SAC",
   fechaEmision: "2026-10-15",
   moneda: "PEN",
@@ -79,7 +79,7 @@ const mockCon = (archivos: Record<string, unknown>) => new MockSireApiClient({ d
 
 describe("registro presentado: archivo propio por RUC y periodo", () => {
   it("devuelve las filas del archivo, con libro «compras» y el periodo pedido", async () => {
-    const filas = [fila({ numero: "1" }), fila({ numero: "2", rucContraparte: "20100070988" })];
+    const filas = [fila({ numero: "1" }), fila({ numero: "2", rucContraparte: "20701000278" })];
     const mock = mockCon({ [`${RUC}-registro-compras-202610.json`]: { libro: "compras", periodo: "202610", filas } });
     const r = await registro(mock, RUC, "202610");
     expect(r.libro).toBe("compras");
@@ -138,7 +138,7 @@ describe("registro presentado: genérico con el periodo y las fechas del mes", (
     "generico-registro-compras.json": {
       libro: "compras",
       periodo: "202610",
-      filas: [fila({ numero: "1", fechaEmision: "2026-10-05" }), fila({ numero: "2", fechaEmision: "2026-10-31" }), fila({ numero: "3", fechaEmision: "2026-10-15", rucContraparte: "20100070988" })],
+      filas: [fila({ numero: "1", fechaEmision: "2026-10-05" }), fila({ numero: "2", fechaEmision: "2026-10-31" }), fila({ numero: "3", fechaEmision: "2026-10-15", rucContraparte: "20701000278" })],
     },
   };
 

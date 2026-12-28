@@ -133,7 +133,7 @@ describe("R-ISC: proveedor marcado como emisor de ISC (D-2)", () => {
   });
 
   it("la marca compara el documento normalizado (espacios)", () => {
-    const f = fila(cuadra, { proveedor: { tipo: "6", numero: " 20100070970 " } });
+    const f = fila(cuadra, { proveedor: { tipo: "6", numero: " 20701000260 " } });
     expect(de(evaluar([f], ctxIsc).hallazgos, "R-ISC")).toHaveLength(1);
   });
 

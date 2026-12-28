@@ -52,7 +52,7 @@ describe("purgarCliente", () => {
   });
 
   it("sin conteos devuelve conteos = {} y no deja salir otras claves", async () => {
-    const { tx } = txFalso({ rows: [filaEscalar({ estado: "esperando", ruc: "20100070970", razonSocial: "X SAC" })] });
+    const { tx } = txFalso({ rows: [filaEscalar({ estado: "esperando", ruc: "20701000260", razonSocial: "X SAC" })] });
     const r = await purgarCliente(tx, C);
     expect(r).toEqual({ estado: "esperando", conteos: {} });
   });

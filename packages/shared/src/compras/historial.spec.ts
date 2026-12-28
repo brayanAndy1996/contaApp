@@ -37,7 +37,7 @@ const fila = (o: Record<string, unknown> = {}) => ({
   tipo: "01",
   serie: "F001",
   numero: "123",
-  proveedor: { tipo: "6", numero: "20100070970", razonSocial: "PROVEEDOR SAC" },
+  proveedor: { tipo: "6", numero: "20701000260", razonSocial: "PROVEEDOR SAC" },
   fecha: "2026-10-05",
   moneda: "PEN",
   tipoCambio: null,
@@ -102,7 +102,7 @@ describe("segunHistorial en la fila", () => {
   it("solo viaja el id de la regla: descarta destino, version, ruc, tenantId", () => {
     const reglaId = randomUUID();
     const r = filaCompraVistaSchema.parse(
-      fila({ segunHistorial: { reglaId, destino: "DNG", version: 3, ruc: "20100070970", tenantId: randomUUID() } }),
+      fila({ segunHistorial: { reglaId, destino: "DNG", version: 3, ruc: "20701000260", tenantId: randomUUID() } }),
     );
     expect(r.segunHistorial).toEqual({ reglaId });
     expect(Object.keys(r.segunHistorial ?? {})).toEqual(["reglaId"]);

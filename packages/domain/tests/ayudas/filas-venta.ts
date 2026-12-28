@@ -110,7 +110,7 @@ export function compraLeida(over: Partial<CompraLeidaPlana> = {}): CompraLeidaPl
     serie: "F001",
     numero: "123",
     docTipo: "6",
-    docNumero: "20100070970",
+    docNumero: "20701000260",
     razonSocial: "PROVEEDOR DE PRUEBA SAC",
     fecha: "2026-10-05",
     moneda: "PEN",

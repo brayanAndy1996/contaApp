@@ -68,7 +68,7 @@ beforeEach(() => {
 
 describe("crear", () => {
   it("bloquea miembros, reserva cupo, crea y asigna al responsable, en ese orden", async () => {
-    const r = await armar().servicio.crear(sesion, { ruc: "20100070970", responsableId: RESP });
+    const r = await armar().servicio.crear(sesion, { ruc: "20701000260", responsableId: RESP });
     expect(r).toEqual(dto(false));
     expect(orden).toEqual(["miembros", "cupo", "cliente", "asignacion"]);
     expect(cupo.reservar).toHaveBeenCalledWith(TX, TENANT, 1);
@@ -77,14 +77,14 @@ describe("crear", () => {
 
   it("sin responsable no asigna; con razón social y perfil los pasa al repositorio", async () => {
     const perfil = { regimen: "rg", zona: "general", ventasExoneradas: false, ventasMixtas: false, monedaHabitual: "PEN" };
-    await armar().servicio.crear(sesion, { ruc: "20100070970", razonSocial: "Acme", perfil });
+    await armar().servicio.crear(sesion, { ruc: "20701000260", razonSocial: "Acme", perfil });
     expect(orden).toEqual(["miembros", "cupo", "cliente"]);
-    expect(crearCliente).toHaveBeenCalledWith(TX, TENANT, { ruc: "20100070970", razonSocial: "Acme", perfil });
+    expect(crearCliente).toHaveBeenCalledWith(TX, TENANT, { ruc: "20701000260", razonSocial: "Acme", perfil });
   });
 
   it("tras el commit encola una consulta de RUC (programado, con la reserva del 50 %) y devuelve el mismo cliente", async () => {
     const { servicio, encolador } = armar();
-    const r = await servicio.crear(sesion, { ruc: "20100070970" });
+    const r = await servicio.crear(sesion, { ruc: "20701000260" });
     expect(r).toEqual(dto(false));
     expect(encolador.encolarLote).toHaveBeenCalledTimes(1);
     expect(encolador.encolarLote).toHaveBeenCalledWith(
@@ -97,10 +97,10 @@ describe("crear", () => {
   it("si encolar falla, el alta no falla; si el alta falla, no se encola nada", async () => {
     const { servicio, encolador } = armar();
     encolador.encolarLote.mockRejectedValueOnce(new Error("redis caído"));
-    await expect(servicio.crear(sesion, { ruc: "20100070970" })).resolves.toEqual(dto(false));
+    await expect(servicio.crear(sesion, { ruc: "20701000260" })).resolves.toEqual(dto(false));
     const otro = armar();
     vi.mocked(crearCliente).mockRejectedValueOnce(new RucDuplicadoError());
-    await expect(otro.servicio.crear(sesion, { ruc: "20100070970" })).rejects.toMatchObject({ codigo: "ruc_duplicado" });
+    await expect(otro.servicio.crear(sesion, { ruc: "20701000260" })).rejects.toMatchObject({ codigo: "ruc_duplicado" });
     expect(otro.encolador.encolarLote).not.toHaveBeenCalled();
   });
 
@@ -112,7 +112,7 @@ describe("crear", () => {
 
   it("sin estudio activo: estudio_requerido", async () => {
     await expect(
-      armar().servicio.crear({ tenantActivo: null, usuarioId: ACTOR } as SesionResuelta, { ruc: "20100070970" }),
+      armar().servicio.crear({ tenantActivo: null, usuarioId: ACTOR } as SesionResuelta, { ruc: "20701000260" }),
     ).rejects.toMatchObject({ codigo: "estudio_requerido" });
   });
 
@@ -122,7 +122,7 @@ describe("crear", () => {
     ["actor sin clientes.crear", miembro("lectura"), "permiso_denegado"],
   ])("%s: rechaza sin cupo ni escritura", async (_n, actor, codigo) => {
     vi.mocked(bloquearMiembros).mockResolvedValue(new Map(actor === null ? [] : [[ACTOR, actor]]) as never);
-    await expect(armar().servicio.crear(sesion, { ruc: "20100070970" })).rejects.toMatchObject({ codigo });
+    await expect(armar().servicio.crear(sesion, { ruc: "20701000260" })).rejects.toMatchObject({ codigo });
     expect(cupo.reservar).not.toHaveBeenCalled();
     expect(crearCliente).not.toHaveBeenCalled();
   });
@@ -130,12 +130,12 @@ describe("crear", () => {
   it("responsable ajeno: 404; desactivado o sin sire.clasificar: 409; en ambos sin cupo ni escritura", async () => {
     const base = new Map([[ACTOR, miembro("dueno")]]);
     vi.mocked(bloquearMiembros).mockResolvedValue(base as never);
-    await expect(armar().servicio.crear(sesion, { ruc: "20100070970", responsableId: RESP })).rejects.toMatchObject({
+    await expect(armar().servicio.crear(sesion, { ruc: "20701000260", responsableId: RESP })).rejects.toMatchObject({
       codigo: "no_encontrado",
     });
     for (const m of [miembro("contador", false), miembro("lectura")]) {
       vi.mocked(bloquearMiembros).mockResolvedValue(new Map([...base, [RESP, m]]) as never);
-      await expect(armar().servicio.crear(sesion, { ruc: "20100070970", responsableId: RESP })).rejects.toMatchObject({
+      await expect(armar().servicio.crear(sesion, { ruc: "20701000260", responsableId: RESP })).rejects.toMatchObject({
         codigo: "miembro_no_asignable",
       });
     }
@@ -145,10 +145,10 @@ describe("crear", () => {
 
   it("RUC repetido -> 409 ruc_duplicado; el error de cupo se propaga tal cual", async () => {
     vi.mocked(crearCliente).mockRejectedValue(new RucDuplicadoError());
-    await expect(armar().servicio.crear(sesion, { ruc: "20100070970" })).rejects.toMatchObject({ codigo: "ruc_duplicado" });
+    await expect(armar().servicio.crear(sesion, { ruc: "20701000260" })).rejects.toMatchObject({ codigo: "ruc_duplicado" });
     const sinCupo = new Error("cupo");
     cupo.reservar.mockRejectedValue(sinCupo);
-    await expect(armar().servicio.crear(sesion, { ruc: "20100070970" })).rejects.toBe(sinCupo);
+    await expect(armar().servicio.crear(sesion, { ruc: "20701000260" })).rejects.toBe(sinCupo);
   });
 });
 
