@@ -203,3 +203,6 @@ La prorrata pasa su tope de 150 ms sin analizar (ya lo pasaba antes) y con todas
 
 **R-1 corregido** (PG 16, `/ 3` en `inflar`): coste estimado de recorrer `venta_version` 58.7–60.7 frente a 100.4 por el índice (con `/ 5`: 96.7–99.7 frente a 100.5–104.5, y 2 de 6 rojas). `ventas-indice-059b` 20 de 20 en verde (9 pruebas); con `porIndice` anulado en el `dist` (restaurado) fallan las 8 de P-2.
 Suite de aislamiento sobre base nueva: 5546 verdes, 2 `expected fail` y 1 roja conocida (`credencial-r1a.adv.spec.ts:150`). Sobre la base local ya usada salen 3 rojas más (`buzon-atencion-tablas`, `planes`, `roles-r1b.adv`) por filas que dejaron corridas anteriores. PG 17, sin probar aquí.
+
+**Cobertura del backend (CI del PR 41).** `correccion.service.ts`, antes: sentencias 93.02, ramas 76.47 (26/34), funciones 100, líneas 97.18. Era el único archivo bajo el umbral.
+Después (`correccion.service.spec.ts`, 20 pruebas; suites de ventas, PG 16): 100 en las cuatro (ramas 34/34). Sin razón social, la vista solo se prueba simulando la lectura: el CHECK de `cliente` lo impide en la BD.
