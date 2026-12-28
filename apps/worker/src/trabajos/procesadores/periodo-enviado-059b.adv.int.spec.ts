@@ -104,7 +104,7 @@ it.each([
 it("ventas `enviado`: compras sí se descarga; reabierto, la descarga agrega la venta nueva, se corrige la vieja y sale el archivo 2 con el 1 intacto", async () => {
   const api = new SireApiControlado().responder([fila("B001", "1")]);
   const w = await arrancar007b({ prefijo, sireApi: api } as Parameters<typeof arrancar007b>[0]);
-  api.contarTx = () => w.dbEstado.abiertas;
+  api.contarTx = () => w.dbEstado.envolventes;
   try {
     const m = await mundoVentas(e, backend, { ruc: RUC_FIXTURE });
     const descargar = async (libro: "compras" | "ventas") => {
