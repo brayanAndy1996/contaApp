@@ -195,7 +195,7 @@ Con los dos libros en `válido` (el RCE en la variante que gane), T11 pasa los f
 | CA-8 | domain `registro-oficial.spec` (23), `registro.spec`; worker `generar-archivo-oficial.int` (versiones viejas con su formato) | ✓ |
 | CA-9 | domain `oficial-043.adv` (55), `oficial-043-r2.adv` (10), `huella-entorno-043-r2.adv` (16); shared `datos-oficiales-043.adv` (15); sire-archivo `mapeo-oficial-043.adv` (5); worker `formato-oficial-043.adv.int` (2); backend `datos-sunat-043-r2.adv.int` (9); aislamiento `datos-sunat-043-r2.adv` (31) | ✓ |
 | CA-10 | sunat `pvsire/generar-sintetico.spec` (11); resultados T10 (PVSIRE `válido` en los 3 ZIP) y T11 (`oficial: true`) | ✓ (ver CI: la prueba usa `process.cwd()`) |
-| CA-11 | aislamiento `formato-oficial-tablas` (37), `formato-oficial-repos` (11), `compras-tablas` (62), `venta` (29), `escalada.adv` (15); R-7: los RUC añadidos son sintéticos (`207000000xx`, más `20100070970`, ya usado en `main`) | ✓ |
+| CA-11 | aislamiento `formato-oficial-tablas` (37), `formato-oficial-repos` (11), `compras-tablas` (62), `venta` (29), `escalada.adv` (15); R-7: los RUC añadidos son sintéticos (`207000000xx`, más `20701000260`, ya usado en `main`) | ✓ |
 | CA-12 | las suites de arriba y el CI (E2E) | ✗ (6 E2E rojos y el caso de ruta de `hu40-api`; abajo) |
 | CA-13 | worker `completar-datos-043.int` (7), `completar-datos-043-r2.adv.int` (2), `formato-oficial.int` (9); backend `ventas/datos-sunat.int` (6), `datos-sunat-043-r2.adv.int` (9); aislamiento `datos-sunat-043-r2.adv` (31) | ✓ |
 | CA-14 | domain `archivos/entorno.spec` (R-9, `undefined` y `""`); worker `generar-archivo.int` (caso «043 CA-14», `formato_no_oficial` y sin rastro) | ✓ |

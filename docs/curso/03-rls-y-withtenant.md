@@ -309,12 +309,12 @@ SELECT count(*) FROM cliente;   -- 0
 ```sql
 SELECT set_config('app.tenant_id', '01920000-0000-7000-8000-0000000000a1', true);
 SELECT ruc, razon_social FROM cliente ORDER BY ruc;
--- 20100047218 | Cliente A dos
--- 20100070970 | Cliente compartido (A)
--- 20131312955 | Cliente A tres
+-- 20701000138 | Cliente A dos
+-- 20701000260 | Cliente compartido (A)
+-- 20701000545 | Cliente A tres
 SELECT set_config('app.tenant_id', '01920000-0000-7000-8000-0000000000b1', true);
 SELECT ruc, razon_social FROM cliente ORDER BY ruc;
--- 20100070970 | Cliente compartido (B)   <- mismo RUC, otro estudio, otra fila
+-- 20701000260 | Cliente compartido (B)   <- mismo RUC, otro estudio, otra fila
 -- ...
 ```
 

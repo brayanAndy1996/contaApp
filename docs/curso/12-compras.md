@@ -447,13 +447,13 @@ console.log(r.cuadre.celdas.find((c) => !c.cuadra).explicacion);
 console.log(d.puedeEscribir("revisado", ["sire.clasificar"]));
 console.log(d.puedeEscribir("revisado", ["sire.aprobar_generar"]));
 console.log(d.puedeEscribir("generado", ["sire.aprobar_generar"]));
-console.log(d.claveComprobante({ tipo: "01", serie: "f001", numero: "0001040" }, { tipo: "6", numero: "20100070970" }));'
+console.log(d.claveComprobante({ tipo: "01", serie: "f001", numero: "0001040" }, { tipo: "6", numero: "20701000260" }));'
 # total: 117.00 cuadra: false
 # 17.00 no es 18 % ni 10.5 % de 100.00
 # { ok: false, codigo: 'periodo_revisado' }
 # { ok: true }
 # { ok: false, codigo: 'periodo_generado' }
-# 01|F001|1040|6|20100070970
+# 01|F001|1040|6|20701000260
 ```
 
 Observa: el total se recalculó solo, el IGV descuadrado se señala pero no lanza, ni siquiera `sire.aprobar_generar` escribe en `generado`, y la serie en minúsculas y los ceros a la izquierda dan la misma clave.

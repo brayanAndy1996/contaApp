@@ -15,7 +15,7 @@
 
 ## 1. ¿Qué es Redis?
 
-Redis es una base de datos **en memoria**, de tipo **clave → valor**, rapidísima (operaciones de microsegundos). Piensa en la **pizarra de la oficina** del estudio: ahí anotas "Juan está declarando el RUC 20100047218, no lo toques" o "faltan 3 trámites del cliente X". Es rápida de leer y escribir, todos la ven, pero **no es el libro contable**. Si alguien la borra por accidente, la puedes reconstruir mirando los libros.
+Redis es una base de datos **en memoria**, de tipo **clave → valor**, rapidísima (operaciones de microsegundos). Piensa en la **pizarra de la oficina** del estudio: ahí anotas "Juan está declarando el RUC 20701000138, no lo toques" o "faltan 3 trámites del cliente X". Es rápida de leer y escribir, todos la ven, pero **no es el libro contable**. Si alguien la borra por accidente, la puedes reconstruir mirando los libros.
 
 En ContApp, los "libros" son PostgreSQL. La decisión está escrita:
 
@@ -231,9 +231,9 @@ redis-cli TTL curso:saludo                   # (integer) 60  (y va bajando)
 **Lock con arriendo**
 
 ```bash
-redis-cli SET curso:lock:ruc:sire:20100047218 trabajo-1 PX 30000 NX   # OK
-redis-cli SET curso:lock:ruc:sire:20100047218 trabajo-2 PX 30000 NX   # (nil)  <- ocupado
-redis-cli PTTL curso:lock:ruc:sire:20100047218                        # ~29990 ms
+redis-cli SET curso:lock:ruc:sire:20701000138 trabajo-1 PX 30000 NX   # OK
+redis-cli SET curso:lock:ruc:sire:20701000138 trabajo-2 PX 30000 NX   # (nil)  <- ocupado
+redis-cli PTTL curso:lock:ruc:sire:20701000138                        # ~29990 ms
 ```
 
 **El reloj de Redis**
@@ -262,7 +262,7 @@ redis-cli ZCARD curso:cupo:sire                          # 1 cupo vivo
 ```bash
 redis-cli SADD curso:tenants:sire est-a est-b est-a   # 2 (el repetido no cuenta)
 redis-cli SMEMBERS curso:tenants:sire
-redis-cli HSET curso:cliente:1 ruc 20100047218 razon "Cliente A dos"
+redis-cli HSET curso:cliente:1 ruc 20701000138 razon "Cliente A dos"
 redis-cli HGETALL curso:cliente:1
 redis-cli RPUSH curso:lista a b ; redis-cli LPOP curso:lista   # "a"
 redis-cli TYPE curso:cupo:sire                         # zset
