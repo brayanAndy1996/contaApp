@@ -798,3 +798,36 @@ test("390 y 1366 px: grilla, resumen, lupa, corregir con el grupo, historial y a
     });
   }
 });
+
+test("con las 13 columnas, el resumen no necesita desplazarse a 1366 ni a 1280 px; a 390 px la página no se desplaza", async ({
+  siembra,
+  sesiones,
+  api,
+}) => {
+  const { cliente, page } = await preparar({ siembra, sesiones, api });
+  await importar(page, cliente, texto060(), 5, "5 nuevos, 0 difieren");
+  const tabla = regionResumen(page).getByRole("table");
+  /** Lo que sobra a lo ancho del contenedor de la tabla (su propio desplazamiento; la página no lo nota). */
+  const sobra = (): Promise<number> =>
+    tabla.evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth);
+
+  for (const vista of [
+    { width: 1366, height: 768 },
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    await test.step(`${vista.width} px`, async () => {
+      await page.setViewportSize(vista);
+      await page.goto(rutaVentas(cliente.id, PERIODO));
+      await expect(resumenDe(page, "Total")).toHaveCount(1 + TODAS.length);
+      expect(await columnasDeMontos(tabla, 2)).toEqual([...TODAS]);
+      await page.evaluate(() => document.fonts.ready);
+      // En el celular la tabla sí se desplaza dentro de su tarjeta; lo que no puede moverse es la página.
+      if (vista.width >= 1280) expect(await sobra(), `resumen a ${vista.width} px`).toBeLessThanOrEqual(0);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        `página a ${vista.width} px`,
+      ).toBeLessThanOrEqual(0);
+    });
+  }
+});

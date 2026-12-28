@@ -55,7 +55,7 @@ Para quien valida:
 **Si no sale «válido»**, reporta solo, por cada error, el código y el campo (y el número de línea si lo muestra). Ejemplo: `rvie: error 1234, campo 14`. No copies RUC, nombres, montos ni líneas del archivo. Si el PVSIRE no deja elegir el archivo o no abre, copia el mensaje exacto que muestra.
 
 ## Criterios (T18)
-Pruebas de `tests/e2e/flujos/exportacion-060.e2e.ts` (10, en verde), por importación; la descarga, en `descargar-propuesta.int.spec.ts` («060a», 4 en verde).
+Pruebas de `tests/e2e/flujos/exportacion-060.e2e.ts` (11, en verde), por importación; la descarga, en `descargar-propuesta.int.spec.ts` («060a», 4 en verde).
 
 | CA | Resultado | Evidencia |
 |---|---|---|
@@ -70,6 +70,6 @@ Pruebas de `tests/e2e/flujos/exportacion-060.e2e.ts` (10, en verde), por importa
 
 - P-8: versión 2 con 1 excluida, mismo TXT y sin «Aceptar propuesta». Paso 27 de la guía 07: coincide; la lupa escribe «1,950.00», no «1950.00».
 - Casos reales: boleta 291 y redondeo USD en `ventas-excluir` y `corregir-059b`.
-- Menor: a 1366 px, con las 13 columnas, el «Total» del resumen queda cortado por 13 px (se ve al desplazar la tabla).
+- Corregido en 89c9f772: a 1366 y 1280 px, con las 13 columnas, el resumen se ve sin desplazar la tabla; a 390 px la página no se desplaza (undécima prueba del archivo).
 - Pruebas viejas al día (R-6): 12 montos en `corregir-059b` y `volumen`; columnas del Excel en `ventas-excluir`.
-- Suite E2E: 171 en verde; fallan las dos locales ajenas (`correo.e2e.ts:226`, `cuenta-segura.e2e.ts:138`).
+- Suite E2E (antes de la undécima): 171 en verde; fallan las dos locales ajenas (`correo.e2e.ts:226`, `cuenta-segura.e2e.ts:138`).
