@@ -4,7 +4,7 @@
  * Errores con mensaje fijo: no copian el valor de la celda.
  */
 import { Money } from "@contapp/domain";
-import { ErrorDatosSire } from "../errores.js";
+import { ErrorDatosSire, type ColumnaSinEquivalente } from "../errores.js";
 import { ErrorPortalSire } from "../errores.js";
 import { indicesPorEncabezado, normalizarEncabezado } from "./encabezados.js";
 
@@ -132,12 +132,12 @@ export function obligatorio(valor: string): string {
 
 /**
  * Columna monetaria o de rango sin equivalente en el puerto (P-2, CA-7; desde 060a solo compras): vacía o cero pasa; otro monto válido es
- * `columna_no_soportada` (no se pierde en silencio); un formato inválido es `fila_invalida`.
+ * `columna_no_soportada` con el nombre de su columna (no se pierde en silencio); un formato inválido es `fila_invalida`.
  */
-export function sinEquivalente(valor: string): void {
+export function sinEquivalente(valor: string, columna: ColumnaSinEquivalente): void {
   if (valor === "") return;
   if (!GRAMATICA_MONTO.test(valor)) throw filaInvalida();
-  if (!GRAMATICA_CERO.test(valor)) throw new ErrorDatosSire("columna_no_soportada");
+  if (!GRAMATICA_CERO.test(valor)) throw new ErrorDatosSire("columna_no_soportada", columna);
 }
 
 /** 060a (R-9): `Nro Final (Rango)` con algo distinto de vacío o cero (también letras) es un comprobante agrupado. */

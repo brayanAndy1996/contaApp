@@ -73,7 +73,7 @@ const REQUERIDAS: readonly string[] = [...Object.values(C), ...SIN_EQUIVALENTE];
 export function mapearCompras(txt: TxtLeido, esperado: EsperadoTxt): FilaPropuestaSire[] {
   const indice = columnas(txt.encabezado, REQUERIDAS);
   const i = Object.fromEntries(Object.entries(C).map(([k, n]) => [k, indice(n)])) as Record<keyof typeof C, number>;
-  const iSinEquivalente = SIN_EQUIVALENTE.map(indice);
+  const colSinEquivalente = SIN_EQUIVALENTE.map((nombre) => ({ nombre, i: indice(nombre) }));
   const opcional = columnasOpcionales(txt.encabezado, Object.values(OPCIONALES));
   const o = Object.fromEntries(Object.entries(OPCIONALES).map(([k, n]) => [k, opcional(n)])) as Record<keyof typeof OPCIONALES, number | undefined>;
   verificarPropias(txt.filas, i.ruc, i.periodo, esperado);
@@ -103,7 +103,7 @@ export function mapearCompras(txt: TxtLeido, esperado: EsperadoTxt): FilaPropues
     const tipoDoc = celda(f, i.tipoDoc);
     if (tipoDoc !== "") fila.tipoDocContraparte = tipoDoc;
     if (m === "USD") fila.tipoCambio = tipoCambio(celda(f, i.tipoCambio));
-    for (const j of iSinEquivalente) sinEquivalente(celda(f, j));
+    for (const c of colSinEquivalente) sinEquivalente(celda(f, c.i), c.nombre);
     const datos = datosOficiales(f, o, fila.tipo);
     if (datos !== undefined) fila.datosOficiales = datos;
     return fila;
