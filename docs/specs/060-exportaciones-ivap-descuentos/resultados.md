@@ -53,3 +53,23 @@ Para quien valida:
 5. Debe decir **«válido»**. No confirmes ni envíes nada: nada se envía a SUNAT.
 
 **Si no sale «válido»**, reporta solo, por cada error, el código y el campo (y el número de línea si lo muestra). Ejemplo: `rvie: error 1234, campo 14`. No copies RUC, nombres, montos ni líneas del archivo. Si el PVSIRE no deja elegir el archivo o no abre, copia el mensaje exacto que muestra.
+
+## Criterios (T18)
+Pruebas de `tests/e2e/flujos/exportacion-060.e2e.ts` (10, en verde), por importación; la descarga, en `descargar-propuesta.int.spec.ts` («060a», 4 en verde).
+
+| CA | Resultado | Evidencia |
+|---|---|---|
+| 1 | Cumple | Resumen y grilla celda por celda, total 3882.00; IGV de ventas 162.00 |
+| 2 | Cumple | Campos 14 a 26 del TXT; la nota a mano en base da la misma línea |
+| 3 | Cumple | 2500.00, 1 modificada, IGV 0.00, sin «Aceptar propuesta»; vuelta al original; 7 montos, 400 y nada escrito |
+| 4 | Cumple | Descuento positivo y -18.02 bloquean, -18.01 cuadra; total 2000.01, «No cuadra» y bloquea |
+| 5 | Cumple | F001-2 sin cliente se genera y F001-1 no; nota de exportación -200.00 en el 14, también de un periodo anterior |
+| 6 | Cumple | Texto de R-9 sin nada guardado; FOB 1950.00 y gratuitas 25.50 no cambian el total |
+| 7 | Cumple | Migración real (datos y TXT con `9fedaea9`, luego la 0116): mismas filas, `xmin`, `relfilenode` y SHA-256; 0 nuevas y 0 distintas (recorrido de una vez, sin prueba en el repo) |
+| 8 | Cumple | Excel celda por celda; otro estudio, 404; 5.000 ventas, Excel en 464 ms (`volumen.e2e.ts`, CA-13 de 059b) |
+
+- P-8: versión 2 con 1 excluida, mismo TXT y sin «Aceptar propuesta». Paso 27 de la guía 07: coincide; la lupa escribe «1,950.00», no «1950.00».
+- Casos reales: boleta 291 y redondeo USD en `ventas-excluir` y `corregir-059b`.
+- Menor: a 1366 px, con las 13 columnas, el «Total» del resumen queda cortado por 13 px (se ve al desplazar la tabla).
+- Pruebas viejas al día (R-6): 12 montos en `corregir-059b` y `volumen`; columnas del Excel en `ventas-excluir`.
+- Suite E2E: 171 en verde; fallan las dos locales ajenas (`correo.e2e.ts:226`, `cuenta-segura.e2e.ts:138`).
