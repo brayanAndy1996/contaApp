@@ -813,6 +813,13 @@
       "when": 1798396620769,
       "tag": "0115_venta_version",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1798431472605,
+      "tag": "0116_venta_exportacion_ivap",
+      "breakpoints": true
     }
   ]
 }

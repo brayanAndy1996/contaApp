@@ -24,6 +24,8 @@ import { propuesta } from "./propuestas";
 
 // Monto en soles o en la moneda del comprobante: NUMERIC(14,2), nunca doble precisión (CLAUDE.md).
 const monto = (nombre: string) => numeric(nombre, { precision: 14, scale: 2 }).notNull();
+// Spec 060a (0116): componente agregado con filas ya guardadas. Nace en 0.00, que en ellas es cierto: el lector rechazaba otro valor.
+const montoDesde0116 = (nombre: string) => monto(nombre).default("0.00");
 
 // Spec 013 (D1, D4, D14b, D15, D17). Fila de venta del RVIE. RLS, grants y el trigger que la hace inmutable
 // (`venta_inmutable`: ningún UPDATE, DELETE solo de filas `manual`) están en 0030_venta. Va aparte del índice del esquema.
@@ -72,6 +74,14 @@ export const venta = pgTable(
     modNumero: varchar("mod_numero", { length: 20 }),
     // Nombre del cliente (campo 13 del RVIE). El de las compras ya existe: `compra.razon_social`.
     nombreContraparte: varchar("nombre_contraparte", { length: 200 }),
+    // Spec 060a (0116): suman al total. FOB y gratuitas solo se ven (NULL = sin dato, nunca 0.00).
+    descuentoBase: montoDesde0116("descuento_base"),
+    descuentoIgv: montoDesde0116("descuento_igv"),
+    exportacion: montoDesde0116("exportacion"),
+    baseIvap: montoDesde0116("base_ivap"),
+    ivap: montoDesde0116("ivap"),
+    valorFob: numeric("valor_fob", { precision: 14, scale: 2 }),
+    opGratuitas: numeric("op_gratuitas", { precision: 14, scale: 2 }),
   },
   (t) => [
     unique("venta_cliente_periodo_clave_unique").on(t.tenantId, t.clienteId, t.periodo, t.clave),
@@ -263,8 +273,8 @@ export const ventaExclusion = pgTable(
 );
 
 // Spec 059b (R-7 a R-12). Versiones de los montos de una venta: la 1 es la fila de `venta`, que no cambia; corregir, poner en 0.00 y volver
-// al original insertan la siguiente con los 8 montos. Vigente = la de mayor `n`. RLS, grants, triggers (venta del mismo cliente y periodo,
-// sin exclusión, `n` = última + 1, corregir solo en PEN, original idéntico a `venta`; nadie actualiza) y auditoría en 0115_venta_version.
+// al original insertan la siguiente con los 13 montos (060a: 12 componentes y el total). Vigente = la de mayor `n`. RLS, grants, triggers (venta del mismo cliente y periodo,
+// sin exclusión, `n` = última + 1, corregir solo en PEN, original idéntico a `venta`; nadie actualiza) y auditoría en 0115_venta_version y 0116.
 export const ventaVersion = pgTable(
   "venta_version",
   {
@@ -288,6 +298,12 @@ export const ventaVersion = pgTable(
     accion: text("accion").notNull(),
     usuarioId: uuid("usuario_id").notNull(),
     creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+    // Spec 060a (0116).
+    descuentoBase: montoDesde0116("descuento_base"),
+    descuentoIgv: montoDesde0116("descuento_igv"),
+    exportacion: montoDesde0116("exportacion"),
+    baseIvap: montoDesde0116("base_ivap"),
+    ivap: montoDesde0116("ivap"),
   },
   (t) => [
     unique("venta_version_venta_n_unique").on(t.tenantId, t.ventaId, t.n),
@@ -312,13 +328,13 @@ export const ventaVersion = pgTable(
     check("venta_version_accion_valida", sql`${t.accion} IN ('corregir', 'cero', 'original')`),
     check(
       "venta_version_cero_en_cero",
-      sql`${t.accion} <> 'cero' OR (${t.baseGravada} = 0 AND ${t.igv} = 0 AND ${t.exonerada} = 0 AND ${t.inafecta} = 0 AND ${t.isc} = 0 AND ${t.icbper} = 0 AND ${t.otros} = 0 AND ${t.total} = 0)`,
+      sql`${t.accion} <> 'cero' OR (${t.baseGravada} = 0 AND ${t.igv} = 0 AND ${t.exonerada} = 0 AND ${t.inafecta} = 0 AND ${t.isc} = 0 AND ${t.icbper} = 0 AND ${t.otros} = 0 AND ${t.descuentoBase} = 0 AND ${t.descuentoIgv} = 0 AND ${t.exportacion} = 0 AND ${t.baseIvap} = 0 AND ${t.ivap} = 0 AND ${t.total} = 0)`,
     ),
     // Volver al original admite un total que no cuadra: es el que dio el SIRE. NUMERIC admite NaN y NaN = NaN: con un componente así, el total
     // también lo es (como en 0025).
     check(
       "venta_version_total_es_suma",
-      sql`${t.accion} = 'original' OR (${t.total} = ${t.baseGravada} + ${t.igv} + ${t.exonerada} + ${t.inafecta} + ${t.isc} + ${t.icbper} + ${t.otros} AND ${t.total} <> 'NaN')`,
+      sql`${t.accion} = 'original' OR (${t.total} = ${t.baseGravada} + ${t.igv} + ${t.exonerada} + ${t.inafecta} + ${t.isc} + ${t.icbper} + ${t.otros} + ${t.descuentoBase} + ${t.descuentoIgv} + ${t.exportacion} + ${t.baseIvap} + ${t.ivap} AND ${t.total} <> 'NaN')`,
     ),
   ],
 );
