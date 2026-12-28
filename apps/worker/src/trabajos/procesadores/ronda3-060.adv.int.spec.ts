@@ -222,4 +222,54 @@ describe("060 adv 3 · P-8: dos notas de un periodo anterior, una vuelve al orig
     expect(await uno()).toEqual({ ...primera, nueva: false });
     await expect(dos()).resolves.toEqual({ ...primera, nueva: false });
   });
+
+  /** Dos trabajos encolados con el mismo previo y el primero ya corrido: el periodo quedó marcado después de encolar el segundo. */
+  async function segundoPendiente() {
+    const caso = await intercambiadas();
+    const p = await parametros(caso.m, "ventas");
+    const uno = await encolar(caso.m, caso.almacen, p);
+    const id = await encolarGenerar(admin, backend, redis, prefijo, caso.m, p);
+    const dos = () => generarArchivo({ db: dbWorker, storage: caso.almacen, nodeEnv: "production" })(ctxDe(caso.m, id, p));
+    expect(await uno()).toEqual({ ...caso.primera, nueva: false });
+    return { ...caso, p, id, dos };
+  }
+
+  /** El segundo termina en `estado_invalido` y no toca versiones, ZIP, estado del periodo ni su `resultado`. */
+  async function rechazadoSinRastro(c: Awaited<ReturnType<typeof segundoPendiente>>): Promise<void> {
+    const foto = async () => ({
+      versiones: await versionesDe(admin, c.m.c.id),
+      periodo: await estadoDe(admin, "ventas", c.m.c.id),
+      guardados: c.almacen.intentosGuardar.length,
+      zips: c.almacen.rutas(),
+      resultado: (await admin.pool.query("select resultado from job_registro where id = $1", [c.id])).rows[0]?.resultado,
+    });
+    const antes = await foto();
+    expect(antes.periodo).toMatchObject({ estado: "generado" });
+    expect(antes.resultado).toBeNull();
+    await expect(c.dos()).rejects.toMatchObject({ codigo: "datos_invalidos", detalle: "estado_invalido" });
+    expect(await foto()).toEqual(antes);
+  }
+
+  it("H-060-7: si entre tanto se reabrió y se generó con otros montos, el previo del segundo ya no coincide: estado_invalido", async () => {
+    const c = await segundoPendiente();
+    await fijarEstado(admin, "ventas", c.m, "abierto");
+    await cambiar(c.m, c.n2, "original");
+    expect(await generar(c.m, c.almacen, "ventas")).toMatchObject({ version: 2, nueva: true });
+    // La versión 2 es la de los datos de ahora: sin comparar la huella del trabajo, se le entregaría como si fuera la suya.
+    expect((await previo(c.m, "ventas")).huella).not.toBe(c.p.huella);
+    await rechazadoSinRastro(c);
+  });
+
+  it("H-060-7: si el previo de ahora ya no se puede armar (impacto en IGV fuera de rango): estado_invalido, no resumen_fuera_de_rango", async () => {
+    const c = await segundoPendiente();
+    await fijarEstado(admin, "ventas", c.m, "abierto");
+    // Cada venta cabe y cuadra al 18 %; la suma del impacto en IGV no cabe en NUMERIC(14,2) (H-012b-2).
+    for (let i = 10; i < 17; i++) {
+      const enorme = { baseGravada: "800000000000.00", igv: "144000000000.00", total: "944000000000.00" };
+      await sembrarManual(admin, c.m, ventaFactura("F001", String(i), enorme));
+    }
+    await fijarEstado(admin, "ventas", c.m, "generado");
+    await expect(previo(c.m, "ventas")).rejects.toThrow();
+    await rechazadoSinRastro(c);
+  });
 });
