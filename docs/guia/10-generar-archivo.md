@@ -169,7 +169,15 @@ Antes de entregarte el ZIP, ContApp recalcula su huella. Si no coincide con la g
 **Resultado esperado:**
 
 - Si cambiaste algo (por ejemplo, corregiste los montos de una venta), nace la **versión 2**. La versión 1 se sigue descargando con su huella original.
-- Si **no** cambiaste nada, el TXT saldría idéntico: ContApp **no crea una versión nueva**. El trabajo termina, el periodo vuelve a `generado` y la lista sigue con las mismas versiones.
+- Si **no** cambiaste nada, ContApp **no crea una versión nueva**. El trabajo termina, el periodo vuelve a `generado` y la lista sigue con las mismas versiones.
+- A veces nace una **versión nueva con el mismo contenido** que la anterior. Pasa cuando el TXT sale idéntico, pero cambió la cantidad de filas modificadas, excluidas o agregadas. Las dos versiones tienen las mismas líneas y la última lleva las cantidades de ahora.
+
+Dos ejemplos de versión nueva con el mismo contenido:
+
+- Generaste la versión 1 con 5 líneas. Reabres, una descarga trae una factura nueva y la excluyes. El archivo sigue con las mismas 5 líneas, pero ahora hay 1 excluida: nace la versión 2.
+- Una nota de crédito de un periodo anterior llegó en las columnas de descuento y la pasas a base e IGV. En el archivo da la misma línea ([módulo 07](07-ventas.md#nota-de-crédito-de-un-periodo-anterior)), pero ahora hay 1 modificada: nace otra versión.
+
+Esto importa para «Aceptar propuesta» ([módulo 20](20-enviar-a-sunat.md)), que solo se permite si la última versión tiene 0 modificadas, 0 excluidas y 0 agregadas. En los dos ejemplos ya no se puede aceptar la propuesta: hay que enviar el archivo. Vale igual para compras y ventas.
 
 Reabrir nunca borra versiones.
 
@@ -213,6 +221,7 @@ Hay dos casos en que reabrir cambia:
 | «Falta el nombre del cliente» (`FALTA_NOMBRE_CLIENTE`) | Solo ventas | Ver «Errores del formato oficial». | Sí |
 | `R-ISC`, `R-NEW`, `R-GP` | Solo compras | Posible ISC en la base, proveedor nuevo, posible gasto no deducible. | No |
 | «IVAP que no cuadra» (`IVAP_NO_CUADRA`) | Solo ventas | «El IVAP (20.02) no es el 4 % de su base (500.00).», con tus cifras. La tasa está por confirmar con el contador. | No |
+| «Descuento sin IGV» (`DESCUENTO_SIN_IGV`) | Solo ventas | «Hay descuento de base y no hay descuento de IGV. Revisa si corresponde.». Ver [módulo 07](07-ventas.md#exportación-ivap-y-descuentos). | No |
 | «Salto en la correlatividad de los comprobantes» (`SALTO_CORRELATIVIDAD`) | Solo ventas | «Falta B001-291» o «Faltan B003-402 a B003-404». Se justifica en el [módulo 07](07-ventas.md). | No |
 | «Nota de una venta excluida» (`NOTA_DE_EXCLUIDA`) | Solo ventas | «F001-1 · Nota de una venta excluida · Modifica a F001-10, que excluiste. Revisa si también va excluida.». Una nota de crédito o débito del periodo modifica una venta que excluiste. Si la nota es a mano, dice «Revisa si también la quitas.». Ver [módulo 07](07-ventas.md). | No |
 | `RAZON_SOCIAL_RECORTADA` | Compras y ventas | La razón social tenía más de 100 caracteres y se recortó a 100. | No |
@@ -334,7 +343,7 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 **Compras: reabrir y generar de nuevo**
 
 9. Pulsa «Reabrir» y confirma. El panel muestra «Reabierto después de la última versión».
-10. Sin cambiar nada, pulsa «Generar». Termina con «Archivo generado.», pero **no** aparece una versión 2: el archivo habría sido idéntico.
+10. Sin cambiar nada, pulsa «Generar». Termina con «Archivo generado.», pero **no** aparece una versión 2: no hubo cambios.
 11. Pulsa «Reabrir» otra vez. Excluye la compra F001-5070 (zapatilla) con un motivo, desde la grilla. El resumen debe contar 1 en «Excluidas».
 12. Pulsa «Generar». Ahora sí aparece «Versión 2» con «4 líneas». Descarga la versión 1: el archivo se guarda como `LE2070000000220261000080400021112_v1.zip` y su huella sigue siendo la original.
 
@@ -361,7 +370,8 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 | No veo el botón «Generar», solo «No tienes permiso para generar el archivo.» | Tu rol no tiene `sire.aprobar_generar` (Asistente o Lectura). | Pide a un Contador, Administrador o Dueño que genere. |
 | «Generar» está gris aunque no hay errores. | El periodo ya está `generado`, el cliente está archivado, o el previo se está recargando. | Lee el veredicto bajo el formato. Si es `generado`, reabre. |
 | Se queda en «En cola». | El worker no está corriendo o hay otros trabajos antes. | Pulsa «Ver trabajos» y revisa el worker ([módulo 06](06-credenciales-y-trabajos.md)). |
-| Generé otra vez y no salió una versión nueva. | No había cambios: el TXT habría sido idéntico. | Es lo esperado. La versión vigente es la última de la lista. |
+| Generé otra vez y no salió una versión nueva. | No había cambios: ni en el TXT ni en la cantidad de modificadas, excluidas o agregadas. | Es lo esperado. La versión vigente es la última de la lista. |
+| Salió una versión nueva con las mismas líneas que la anterior. | El TXT es idéntico, pero cambió la cantidad de modificadas, excluidas o agregadas. | Es lo esperado. Usa la última versión: sus cantidades son las de ahora. |
 | No puedo editar compras después de generar. | El periodo está `generado`. | «Reabrir». |
 | El previo dice «Falta la fecha de vencimiento o de pago», «Falta el nombre del cliente» u otro dato para SUNAT. | La propuesta no trajo el dato o el periodo se descargó antes del formato oficial. | Vuelve a descargar la propuesta o complétalo con «Editar datos para SUNAT» (módulos [07](07-ventas.md) y [08](08-compras.md)). |
 | Un dato que borré con «Editar datos para SUNAT» volvió. | Al volver a descargar, ContApp completa los datos vacíos con lo que trae SUNAT. | Vuelve a borrarlo después de la descarga, o corrígelo en origen. |
@@ -385,8 +395,8 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 <details>
 <summary>Soluciones</summary>
 
-1. Sí. Los avisos (`R-ISC`, `R-NEW`, `R-GP`, saltos de correlatividad, notas de una venta excluida, razón social recortada) no bloquean. Solo los errores bloquean.
-2. Una sola versión: no se crea una nueva si el TXT sería idéntico. El periodo vuelve a `generado`.
+1. Sí. Los avisos (`R-ISC`, `R-NEW`, `R-GP`, saltos de correlatividad, notas de una venta excluida, descuento sin IGV, razón social recortada) no bloquean. Solo los errores bloquean.
+2. Una sola versión: no se crea una nueva si no cambió nada. El periodo vuelve a `generado`.
 3. Alguien cambió una fila (o excluyó o restauró una venta) después de que abriste el previo. ContApp no genera algo distinto de lo que viste: revisa el previo recargado y vuelve a pulsar «Generar».
 4. Corregirla en el sistema de facturación (ContApp no corrige ventas en dólares, y ponerla en 0.00 no quita ese error). Para generar ahora, exclúyela con un motivo («Excluir» en su error o en la grilla). Ojo: así el IGV del archivo baja. Se puede restaurar después.
 5. Abres «Generar archivo» del periodo, en «Versiones generadas» pulsas «Descargar» en la «Versión 1» (se guarda con `_v1` si ya hay otras) y le das también el «SHA-256 del ZIP» que muestra la lista. El auditor calcula el SHA-256 del ZIP y debe coincidir.

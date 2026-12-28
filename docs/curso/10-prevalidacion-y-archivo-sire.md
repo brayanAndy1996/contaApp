@@ -47,7 +47,7 @@ El comentario de cabecera del archivo (`prevalidar.ts:1-9`) resume el orden de l
 | Fila USD sin tipo de cambio o con la conversión descuadrada | Ventas: salto de correlatividad («Falta B001-291») |
 | El mismo comprobante dos veces | `RAZON_SOCIAL_RECORTADA` (012b, sección 6) |
 
-En ventas hay además dos avisos que no bloquean: `IVAP_NO_CUADRA` (060, más abajo) y `NOTA_DE_EXCLUIDA` (059a, R-13). El segundo lo emite `prepararVentas` (`packages/domain/src/archivos/preparar.ts`) por cada nota de crédito o débito vigente cuya venta está excluida. Las notas se emparejan con `notasDeVentas` (`packages/domain/src/notas-venta/index.ts`), por tipo, serie y número normalizados. El aviso no entra en el canon de la huella ni en las sumas: lo que se genera es el mismo.
+En ventas hay además tres avisos que no bloquean: `IVAP_NO_CUADRA` y `DESCUENTO_SIN_IGV` (060, más abajo) y `NOTA_DE_EXCLUIDA` (059a, R-13). Este último lo emite `prepararVentas` (`packages/domain/src/archivos/preparar.ts`) por cada nota de crédito o débito vigente cuya venta está excluida. Las notas se emparejan con `notasDeVentas` (`packages/domain/src/notas-venta/index.ts`), por tipo, serie y número normalizados. El aviso no entra en el canon de la huella ni en las sumas: lo que se genera es el mismo.
 
 No existe un «generar de todos modos» (decisión D16 de 012): la fila se **corrige** o se **excluye**. Tampoco se arregla nada en silencio: un texto con un `|` no se limpia, se reporta (D13).
 
@@ -165,7 +165,7 @@ return await d.db.withTenant({ tenantId: t.tenantId, trabajoId: t.id }, async (t
   // (5) Formato oficial o entorno de pruebas, huella igual, apto
   if (sha256Hex(preparado.canon) !== huella) throw new ErrorArchivo("resumen_cambiado");
   if (!preparado.resultado.apto) throw new ErrorArchivo("prevalidacion_fallida");
-  // (6) TXT; si sale idéntico a la última versión, no se crea otra (P-5)
+  // (6) TXT; si sale idéntico a la última versión y con los mismos cambios, no se crea otra (P-5; 060, P-8)
   // (7) ZIP → storage → INSERT de la versión
   const paquete = empaquetar(txt.bytes, { nombreTxt: txt.nombreTxt, nombreZip: txt.nombreZip }, ahora());
   await d.storage.guardar(ruta, paquete.zip);
@@ -210,7 +210,9 @@ CREATE TRIGGER archivo_generado_inmutable BEFORE UPDATE OR DELETE …  -- nadie 
 
 Son tres capas que ya conoces: RLS por estudio (módulo 03), permisos por rol (módulo 02) y un trigger que vuelve la tabla de solo inserción, como un libro contable legalizado.
 
-**Reabrir no borra.** Si reabres el periodo, corriges y generas de nuevo, aparece la versión 2 y la versión 1 se sigue descargando con su hash original. Si generas otra vez sin cambiar nada, no se crea versión (el TXT sería idéntico; P-5).
+**Reabrir no borra.** Si reabres el periodo, corriges y generas de nuevo, aparece la versión 2 y la versión 1 se sigue descargando con su hash original. Si generas otra vez sin cambiar nada, no se crea versión (P-5).
+
+**Versión nueva con el mismo contenido (060, P-8).** Que el TXT sea idéntico no basta para reutilizar la última versión: también deben coincidir sus modificadas, excluidas y agregadas (`mismosCambios`, `generar-archivo.ts`). Ejemplo: generas la versión 1, reabres, llega una venta nueva, la excluyes y generas. El TXT tiene los mismos bytes y el mismo `sha256_txt`, pero nace la versión 2 con 1 excluida. Antes se devolvía la versión 1, con 0 excluidas, y «Aceptar propuesta» (módulo 20 de la guía) seguía adelante pese a la exclusión, porque lee los conteos de la última versión. Vale para compras y ventas. La versión 1 no se toca, y el reintento de un trabajo ya confirmado sigue devolviendo la versión que ese trabajo entregó (D6).
 
 **La ruta del ZIP** sale de `packages/storage/src/ruta.ts:22`:
 
@@ -244,7 +246,8 @@ Corregir, poner en 0.00 y volver al original no tocan `venta`: agregan una versi
 Una venta pasa de 7 a **12 componentes**: `baseGravada`, `descuentoBase`, `igv`, `descuentoIgv`, `exportacion`, `exonerada`, `inafecta`, `isc`, `baseIvap`, `ivap`, `icbper` y `otros` (`COMPONENTES_VENTA`, `packages/domain/src/ventas/columnas.ts`). Son obligatorios en los tipos: quien olvide uno no compila. Lo que cambia en este flujo:
 
 - **Cuadre exacto** sobre los doce. Un descuento positivo es error `PATRON` (campos 16 y 18): no se le cambia el signo, lo corrige el contador.
-- **IGV.** En una factura o boleta con descuento, `prevalidar` revisa el IGV de la base y el del descuento por separado.
+- **IGV.** En una factura o boleta con descuento, `prevalidar` revisa el IGV de la base y el del descuento por separado. En una nota de crédito de un periodo anterior revisa la **suma** (base más su descuento contra IGV más su descuento, ±0.01), que es lo que lleva el archivo, y da un solo error (P-6; `paresIgv`, `ventas/igv.ts`). La suma se hace sin el tope de `NUMERIC(14,2)`, así que nunca lanza.
+- **Descuento de base sin descuento de IGV.** Sale el aviso `DESCUENTO_SIN_IGV`. No bloquea (P-7). En una nota de crédito de un periodo anterior sale si el IGV y su descuento suman 0.00.
 - **IVAP.** Si no es el 4 % de su base (±0.01), sale el aviso `IVAP_NO_CUADRA`. No bloquea.
 - **Cliente.** Con exportación mayor que 0, los campos 11 a 13 son opcionales.
 - **Nota de crédito de un periodo anterior.** `formatos/valores.ts` escribe en el campo 16 la base más su descuento, en el 18 el IGV más su descuento, y 0.00 en el 15 y el 17. Una suma que no cabe en `NUMERIC(14,2)` no lanza una excepción: sale con sus dígitos y el patrón del campo la rechaza.
@@ -298,7 +301,8 @@ FROM archivo_generado ORDER BY generado_en DESC LIMIT 5;
 
 - **«No me deja generar y no veo errores.»** Mira el motivo del previo: con `formato_no_oficial` estás en producción con el formato provisional; con `SIN_FILAS`, todas las filas están excluidas.
 - **«Me sale 409 `resumen_cambiado`.»** Alguien cambió una fila después de que abriste el previo. Recarga el previo y revisa de nuevo.
-- **«Generé otra vez y no apareció una versión nueva.»** No había cambios: el TXT era idéntico y se devolvió la última versión (P-5).
+- **«Generé otra vez y no apareció una versión nueva.»** No había cambios: el TXT y los conteos eran los mismos y se devolvió la última versión (P-5).
+- **«La versión 2 tiene el mismo SHA-256 del TXT que la 1.»** Es correcto: cambiaron las modificadas, excluidas o agregadas, no las líneas (060, P-8).
 - **«Quiero quitar el `|` de la razón social desde el código.»** No: la regla es reportar, no limpiar en silencio (D13). Se corrige el dato.
 - **«Voy a importar `empaquetar` en el backend.»** El backend no puede importar `@contapp/sunat`; el ZIP lo arma siempre el worker.
 

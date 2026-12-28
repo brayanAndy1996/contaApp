@@ -352,7 +352,7 @@ Piénsalo como un asiento de ajuste: el original no se borra, se anota encima lo
 
 ### En el dominio
 
-`corregirVenta(venta, montos)` (`packages/domain/src/ventas/corregir.ts`) recibe los **12 componentes**; el total es su suma. Rechaza dólares (`venta_en_dolares`), lo que no cabe en `NUMERIC(14,2)` (`fuera_de_rango`) y `sin_cambios`. Reenviar los mismos 12 cuando el total del SIRE no cuadraba **sí** es un cambio. Avisa sin bloquear: `nota_en_positivo` (una nota de crédito 07 u 87 con algún monto positivo), `venta_en_negativo` (otro comprobante con algún monto negativo, sin contar los descuentos) e `ivap_no_cuadra`.
+`corregirVenta(venta, montos, periodo)` (`packages/domain/src/ventas/corregir.ts`) recibe los **12 componentes**; el total es su suma. Rechaza dólares (`venta_en_dolares`), lo que no cabe en `NUMERIC(14,2)` (`fuera_de_rango`) y `sin_cambios`. Reenviar los mismos 12 cuando el total del SIRE no cuadraba **sí** es un cambio. Avisa sin bloquear: `nota_en_positivo` (una nota de crédito 07 u 87 con algún monto positivo), `venta_en_negativo` (otro comprobante con algún monto negativo, sin contar los descuentos), `ivap_no_cuadra` y `descuento_sin_igv` (hay descuento de base y no de IGV). El `periodo` dice si una nota de crédito es de un periodo anterior: en ella el IGV se mira sumado a su descuento (060, P-6 y P-7).
 
 ### Las rutas
 

@@ -153,7 +153,8 @@ En las cinco que suman, una celda vacía vale 0.00. En FOB y gratuitas, una celd
 
 - **El total cuadra exacto.** Total = base gravada + dscto. base + IGV + dscto. IGV + exportación + exonerada + inafecta + ISC + base IVAP + IVAP + ICBPER + otros.
 - **Signos.** Los descuentos van en negativo en cualquier comprobante: un descuento en positivo impide generar el archivo. Una nota de crédito va toda en negativo.
-- **IGV del descuento.** En una factura o boleta, el descuento de IGV se revisa contra su descuento de base, aparte del IGV de la base. Con un descuento de base de -100.00, un descuento de IGV de -18.01 cuadra y uno de -18.02 bloquea.
+- **IGV del descuento.** En una factura o boleta, el descuento de IGV se revisa contra su descuento de base, aparte del IGV de la base. Con un descuento de base de -100.00, un descuento de IGV de -18.01 cuadra y uno de -18.02 bloquea. En una nota de crédito de un periodo anterior se revisa la suma ([abajo](#nota-de-crédito-de-un-periodo-anterior)).
+- **Descuento de base sin descuento de IGV.** Sale el aviso «Hay descuento de base y no hay descuento de IGV. Revisa si corresponde.», al corregir y en el previo del archivo. No bloquea.
 - **IVAP.** Si el IVAP no es el 4 % de su base (con 0.01 de margen), sale un aviso. No bloquea. La tasa está por confirmar con el contador.
 - **Cliente en una exportación.** Si la venta tiene exportación mayor que 0, el documento y el nombre del cliente son opcionales.
 
@@ -176,6 +177,17 @@ Es la nota que modifica un comprobante de un mes anterior (se mira la fecha del 
 | 15 y 17 (base e IGV) | 0.00 |
 
 La exportación y el IVAP van en los campos 14, 22 y 23, como siempre. Por eso da la misma línea que la nota llegue en las columnas de descuento o que la escribas a mano en base e IGV. Por ejemplo, con base -100.00 e IGV -18.00, o con esas cifras en los descuentos, el archivo lleva -100.00 en el campo 16, -18.00 en el 18 y 0.00 en el 15 y el 17. Al volver a descargar, tampoco se señala distinta si la base con su descuento suma lo mismo, y aparte el IGV con el suyo.
+
+**El IGV de esta nota se revisa sobre la suma**, porque es lo que lleva el archivo: base gravada + dscto. base contra IGV + dscto. IGV, con 0.01 de margen. No importa en qué columna esté cada monto:
+
+| Base gravada | IGV | Dscto. base | Dscto. IGV | Resultado |
+|---|---|---|---|---|
+| 0.00 | 0.00 | -100.00 | -18.00 | Cuadra |
+| -100.00 | 0.00 | 0.00 | -18.00 | Cuadra: -100.00 contra -18.00 |
+| -100.00 | -10.00 | -100.00 | -26.00 | Cuadra: -200.00 contra -36.00 |
+| -100.00 | -18.01 | -100.00 | -18.01 | No cuadra: -200.00 contra -36.02. Bloquea, con un solo error |
+
+En esta nota, el aviso de descuento sin IGV sale si hay dscto. base y el IGV más su descuento suman 0.00. Las notas del mismo periodo se revisan como una factura: la base con su IGV y el descuento con el suyo.
 
 ### Exportar el periodo a Excel
 
@@ -292,6 +304,7 @@ Al agregar una venta a mano (formulario «Agregar venta»), también ves la secc
 | «57.70 no es 18 % ni 10.5 % de 320.00» (con tus cifras) | El IGV no corresponde a ninguna tasa. Si guardas, la venta queda con la insignia «IGV no cuadra» y no podrás generar el archivo hasta arreglarlo. |
 | Otros textos en rojo, por ejemplo que falta el nombre del cliente o que un descuento quedó en positivo | Igual: puedes guardar, pero esa venta no dejará generar el archivo. |
 | «El IVAP no es el 4 % de su base. Revisa los dos montos.» | La base IVAP y el IVAP no guardan el 4 % (margen de 0.01), por ejemplo porque llenaste uno y dejaste el otro en 0.00. |
+| «Hay descuento de base y no hay descuento de IGV. Revisa si corresponde.» | Llenaste «Dscto. base» y «Dscto. IGV» quedó en 0.00. Si el descuento no lleva IGV, puedes guardar así. |
 | «Una nota de crédito va con montos negativos: en positivo suma en vez de restar.» | Sale en las notas de crédito (07 y 87) que quedan con algún monto positivo. |
 | «Un comprobante que no es nota de crédito lleva montos positivos: en negativo resta ventas e IGV.» | Sale en facturas, boletas y demás comprobantes que quedan con algún monto en negativo, sin contar los descuentos. |
 
@@ -623,6 +636,7 @@ Con el periodo bloqueado, los botones siguen visibles pero deshabilitados; al pa
 | «Al archivo le faltan columnas del archivo del SIRE. Descárgalo de nuevo del portal sin modificarlo.» | Falta una columna del encabezado del SIRE (alguien borró una columna, o es el archivo de compras). | Descárgalo de nuevo y no lo edites. |
 | «La propuesta trae comprobantes agrupados por rango (columna «Nro Final (Rango)»), que ContApp aún no maneja. No se guardó nada.» | Al descargar o importar, alguna fila trae un número final de rango. | Ese periodo hoy no se puede traer con ContApp; trabájalo en el portal. |
 | «El IVAP no es el 4 % de su base. Revisa los dos montos.» | Aviso al corregir los montos: el IVAP no corresponde a su base. No impide guardar. | Revisa la base IVAP y el IVAP. |
+| «Hay descuento de base y no hay descuento de IGV. Revisa si corresponde.» | Aviso al corregir los montos y en el previo: falta el descuento de IGV. No impide guardar ni generar. | Revisa si el descuento lleva IGV y, si lo lleva, escríbelo en «Dscto. IGV». |
 | «El archivo tiene filas que no se pueden leer. No se importó nada.» | Un monto, una fecha o una moneda ilegibles. | Descarga el archivo de nuevo. |
 | «El archivo supera el tamaño permitido.» / «La propuesta supera las 20.000 filas permitidas.» | Límites de una importación: 8 MB, 16 MiB ya descomprimido y 20.000 filas. | Divide la propuesta o descárgala por «Descargar». |
 
