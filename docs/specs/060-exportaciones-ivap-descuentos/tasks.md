@@ -18,18 +18,18 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (0
 | T12 | Ronda adversarial 1: dominio y archivo | adversario | opus · high | T3, T4 | T7 a T11 | — | ✓ | 2, 4, 5, 7 | [x] |
 | T13 | Corregir hallazgos de T12 | backend | opus · high | T9, T12 | T11 | — | — | 2, 4, 5, 7 | [x] |
 | T14 | Ronda adversarial 2: migración, API y RLS | adversario | opus · high | T13 | T11 | — | ✓ | 1, 3, 6 a 8 | [x] |
-| T15 | Corregir hallazgos de T14 | backend | opus · high | T11, T14 | — | — | — | según hallazgo | [~] |
-| T16 | ZIP sintético y pasos para el usuario | devops | haiku · max | T5, T15 | T18, T19 | — | — | 9 | [ ] |
+| T15 | Corregir hallazgos de T14 | backend | opus · high | T11, T14 | — | — | — | según hallazgo | [x] |
+| T16 | ZIP sintético y pasos para el usuario | devops | haiku · max | T5, T15 | T18, T19 | — | — | 9 | [~] |
 | T17 | Validar el ZIP en el PVSIRE | usuario | — | T16 | T18, T19 | — | — | 9 | [ ] |
-| T18 | E2E, criterios y capturas | tester | sonnet · high | T23, T25 | T16, T17, T19 | — | — | 1 a 8 | [ ] |
+| T18 | E2E, criterios y capturas | tester | sonnet · high | T23, T25 | T16, T17, T19 | — | — | 1 a 8 | [~] |
 | T19 | Guía, curso y requerimientos | devops | sonnet · high | T23 | T16 a T18 | — | — | — | [x] |
 | T20 | Revisión final contra la spec | arquitecto | opus · high | T18, T19 | T17 | — | — | 1 a 9 | [ ] |
 | T21 | Cierre | devops | haiku · max | T17, T20 | — | — | — | — | [ ] |
 | T22 | Pruebas del error de importar compras (rojo) | tester | sonnet · high | T9, T11 | T12 a T14 | ✓ | — | — | [x] |
 | T23 | Error de importar compras con su columna | backend | sonnet · high | T15, T22 | — | ✓ | — | — | [x] |
 | T24 | Pruebas de P-6, P-7 y P-8 (rojo) | tester | sonnet · high | T14 | — | ✓ | — | 2, 4 | [x] |
-| T25 | P-6, P-7 y P-8 | backend | opus · high | T24 | — | ✓ | — | 2, 4 | [~] |
-| T26 | Ronda adversarial 3: P-6 a P-8 (~10 pruebas) | adversario | opus · high | T25 | T16, T18 | — | ✓ | 2, 4 | [ ] |
+| T25 | P-6, P-7 y P-8 | backend | opus · high | T24 | — | ✓ | — | 2, 4 | [x] |
+| T26 | Ronda adversarial 3: P-6 a P-8 (~10 pruebas) | adversario | opus · high | T25 | T16, T18 | — | ✓ | 2, 4 | [~] |
 
 Con un solo tester, el orden es T1, T2, T6, T8, T10. El CI se mira con T9 y T11 hechas: antes no compila todo. T9 va con opus: mueve montos en unos diez servicios. Escalamientos: —
 

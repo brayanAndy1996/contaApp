@@ -181,6 +181,8 @@ Si SUNAT responde que faltan los no domiciliados, el estado dice «SUNAT pide co
 
 Para reabrir un periodo «Enviado a SUNAT» tienes que confirmar un aviso: «SUNAT ya tiene esa versión. Reabrir el periodo no cambia lo que SUNAT recibió: para corregirlo tendrás que generar y enviar de nuevo.». La regla se aplica también en la base de datos, no solo en la pantalla.
 
+Si al volver a generar sale una versión nueva, aunque su contenido sea el mismo, envíala antes de «Registrar preliminar en SUNAT»: el preliminar pide un envío posterior a la versión vigente.
+
 ## Qué ves en pantalla
 
 La sección «Envío a SUNAT» vive dentro del panel «Generar archivo» ([módulo 10](10-generar-archivo.md)). Si no hay envíos y no puedes enviar (o el envío está apagado), la sección no se dibuja.

@@ -170,6 +170,7 @@ bash scripts/verificar.sh
 - **Si la migración falla con `40P01`** (interbloqueo), coincidió con una generación de archivo. No queda nada a medias: vuelve a correr `bash scripts/migrar.sh`.
 - **Entre el paso 2 y el 3:** importar ventas ya funciona; descargar una propuesta con estas columnas sigue fallando con «Datos inválidos», y no se genera el archivo de un periodo con montos en ellas. Se resuelve con el paso 3.
 - **Después:** pide que **recarguen las pestañas abiertas**. Una pestaña anterior envía menos montos al corregir una venta y recibe un error.
+- **Versiones anteriores del archivo:** si antes de actualizar se reabrió un periodo para excluir algo y se volvió a generar, su versión puede decir «0 excluidas» y dejar usar «Aceptar propuesta». Reabre ese periodo y genera otra vez antes de aceptar.
 - **Vuelta atrás:** solo es segura si ninguna venta usó las columnas nuevas y ningún trabajo terminó con `rango_no_soportado`. La versión anterior escribiría 0.00 en esas columnas. Cuéntalo antes, como superusuario:
 
 ```bash
