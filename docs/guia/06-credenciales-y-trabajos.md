@@ -156,6 +156,7 @@ En el listado de clientes la columna «Credenciales» muestra «SOL: …» y «S
 | «SUNAT no responde» | SUNAT (o el simulador) no contestó; ContApp reintentó varias veces y se rindió. |
 | «Credencial inválida» | SUNAT rechazó la credencial, o el trabajo se descartó porque la credencial ya estaba «Inválida». |
 | «Datos inválidos» | SUNAT respondió que los datos pedidos no son válidos. No se reintenta. |
+| «La propuesta trae comprobantes agrupados por rango (columna «Nro Final (Rango)»), que ContApp aún no maneja. No se guardó nada.» | Al descargar ventas, alguna fila trae un número final de rango. No se reintenta ([módulo 07](07-ventas.md)). |
 | «El portal de SUNAT cambió» | La respuesta no tiene la forma esperada. |
 | «Interrumpido» | El trabajo se cortó (por ejemplo, se reinició el worker). |
 | «Acceso retirado» | El cliente se archivó, o quien lo encoló ya no tiene acceso a ese cliente. |

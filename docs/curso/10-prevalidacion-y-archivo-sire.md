@@ -47,7 +47,7 @@ El comentario de cabecera del archivo (`prevalidar.ts:1-9`) resume el orden de l
 | Fila USD sin tipo de cambio o con la conversión descuadrada | Ventas: salto de correlatividad («Falta B001-291») |
 | El mismo comprobante dos veces | `RAZON_SOCIAL_RECORTADA` (012b, sección 6) |
 
-En ventas hay además un aviso que no bloquea: `NOTA_DE_EXCLUIDA` (059a, R-13). Lo emite `prepararVentas` (`packages/domain/src/archivos/preparar.ts`) por cada nota de crédito o débito vigente cuya venta está excluida. Las notas se emparejan con `notasDeVentas` (`packages/domain/src/notas-venta/index.ts`), por tipo, serie y número normalizados. El aviso no entra en el canon de la huella ni en las sumas: lo que se genera es el mismo.
+En ventas hay además dos avisos que no bloquean: `IVAP_NO_CUADRA` (060, más abajo) y `NOTA_DE_EXCLUIDA` (059a, R-13). El segundo lo emite `prepararVentas` (`packages/domain/src/archivos/preparar.ts`) por cada nota de crédito o débito vigente cuya venta está excluida. Las notas se emparejan con `notasDeVentas` (`packages/domain/src/notas-venta/index.ts`), por tipo, serie y número normalizados. El aviso no entra en el canon de la huella ni en las sumas: lo que se genera es el mismo.
 
 No existe un «generar de todos modos» (decisión D16 de 012): la fila se **corrige** o se **excluye**. Tampoco se arregla nada en silencio: un texto con un `|` no se limpia, se reporta (D13).
 
@@ -238,6 +238,19 @@ Corregir, poner en 0.00 y volver al original no tocan `venta`: agregan una versi
 - `igvVentaCuadra` (`prevalidacion/ventas.ts`) es la misma regla del error `IGV` de `prevalidar`. La grilla la usa para la insignia «IGV no cuadra», solo en ventas corregidas. Se puede guardar con el IGV mal: lo que bloquea es generar.
 - Con una venta corregida, `modificadas` es mayor que 0: la pantalla no ofrece «Aceptar propuesta en SUNAT» y, si la última versión generada lleva cambios, el trabajo de aceptación se cancela con `hay_cambios`.
 - El archivo ya generado queda igual. Para incluir la corrección hay que reabrir y generar: nace otra versión.
+
+### Ventas: exportación, IVAP y descuentos (060)
+
+Una venta pasa de 7 a **12 componentes**: `baseGravada`, `descuentoBase`, `igv`, `descuentoIgv`, `exportacion`, `exonerada`, `inafecta`, `isc`, `baseIvap`, `ivap`, `icbper` y `otros` (`COMPONENTES_VENTA`, `packages/domain/src/ventas/columnas.ts`). Son obligatorios en los tipos: quien olvide uno no compila. Lo que cambia en este flujo:
+
+- **Cuadre exacto** sobre los doce. Un descuento positivo es error `PATRON` (campos 16 y 18): no se le cambia el signo, lo corrige el contador.
+- **IGV.** En una factura o boleta con descuento, `prevalidar` revisa el IGV de la base y el del descuento por separado.
+- **IVAP.** Si no es el 4 % de su base (±0.01), sale el aviso `IVAP_NO_CUADRA`. No bloquea.
+- **Cliente.** Con exportación mayor que 0, los campos 11 a 13 son opcionales.
+- **Nota de crédito de un periodo anterior.** `formatos/valores.ts` escribe en el campo 16 la base más su descuento, en el 18 el IGV más su descuento, y 0.00 en el 15 y el 17. Una suma que no cabe en `NUMERIC(14,2)` no lanza una excepción: sale con sus dígitos y el patrón del campo la rechaza.
+- **Huella.** `montosVenta` (`archivos/huella.ts`) usa su propia lista fija de 8 y agrega los 5 nuevos, juntos, solo si alguno no es 0.00. Así un periodo sin ellos conserva su huella y su SHA-256.
+
+El FOB embarcado y las operaciones gratuitas solo se guardan para mostrarlos (lupa y Excel): no suman, no se corrigen y no van al archivo.
 
 ### Razón social larga
 

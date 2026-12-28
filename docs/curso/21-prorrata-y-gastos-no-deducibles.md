@@ -107,7 +107,7 @@ return mes(periodo, "falta", cero, cero, cero, []);
 |---|---|---|
 | **Declarado** | PDT 621 vigente | La presentación de mayor número de orden, sea original o rectificatoria. |
 | **Manual** | El contador | Solo en meses sin declaración; con motivo, autor y versión. |
-| **SIRE** | Ventas de 013 | Exportaciones = 0 con aviso (R-2b), porque el layout de ventas no las separa. |
+| **SIRE** | Ventas de 013 | Gravadas y no gravadas, con los descuentos restados. Exportaciones = 0 con aviso (R-2b): desde la 060 la venta guarda su exportación, pero la prorrata aún no la toma. El IVAP no entra. |
 | **Falta** | Nada | Sin ningún origen: el coeficiente no se calcula. |
 
 Un mes declarado no admite manual (409 `mes_declarado`). Si una declaración llega después de que ya había un manual, gana la declarada y el manual queda en el historial con el aviso «Reemplazado por la declaración».
@@ -182,7 +182,7 @@ resultado = IGV ventas − crédito DG − crédito DGNG
 crédito DGNG = redondearSunat( IGV DGNG × porcentaje / 100 )
 ```
 
-El IGV DNG se muestra como informativo y no resta. `packages/domain/src/prorrata/igv-estimado.ts:200-211`:
+El IGV DNG se muestra como informativo y no resta. En un mes SIRE, el IGV de ventas ya resta los descuentos de IGV (`descuentoIgvVentas`); el IVAP no es IGV. `packages/domain/src/prorrata/igv-estimado.ts:200-211`:
 
 ```ts
 const creditoDgng = redondearSunat(igvDgng.por(entrada.prorrata.comoFactor()));

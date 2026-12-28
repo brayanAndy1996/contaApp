@@ -243,7 +243,7 @@ Se aprueban con la spec que los cubre. Origen: [requerimientos/2026-12-contador.
 | RF-176 | Grilla de compras: vencimiento, tipo de cambio, total en soles, glosa, estado y totales al pie. *Hecho en 058a.* | S | 058 |
 | RF-177 | Corregir fecha y tipo de cambio de una compra con su valor anterior (*hecho en 058b*); motivo obligatorio al excluir (*hecho en 058a*). Cambia RF-066. | S | 058 |
 | RF-178 | Ventas: corregir los montos en soles, ponerlos en 0.00 y volver al original, con historial (*hecho en 059b*); excluir cualquier fila con motivo y exportar a Excel (*hecho en 059a*). | S | 059 |
-| RF-179 | Aceptar ventas con exportación, IVAP y descuentos en la descarga, la grilla y el archivo oficial. | M | 060 |
+| RF-179 | Aceptar ventas con exportación, IVAP y descuentos en la descarga, la grilla y el archivo oficial (*hecho en 060a*). | M | 060 |
 | RF-180 | Estados del periodo hasta «Presentado», eliminar el preliminar y generar el registro final. | S | 061 |
 | RF-181 | Conciliar lo enviado con lo que SUNAT cargó, comprobante por comprobante. | M | 062 |
 | RF-182 | El contador decide qué ventas inafectas entran a la prorrata, con vista previa y memoria. | S | 063 |

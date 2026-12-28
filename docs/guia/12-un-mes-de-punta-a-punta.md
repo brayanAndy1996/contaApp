@@ -120,6 +120,8 @@ El detalle está en el [módulo 03](03-equipo-roles-asignaciones.md).
 | **XML reales** | La lupa y las reglas que usan el XML (R-MIX, R-ISC, R-GP, R-ICB) leen XML simulados. Con propuestas reales no coinciden. | Spec futura: la fuente XML real la entrega el equipo |
 | **Emitidos y PDT 621 reales de SOL** | «Cruzar con SOL» y «Obtener declaraciones» (prorrata) usan datos de prueba. La clave SOL tampoco se verifica contra SUNAT. | Spec futura del portal SOL real |
 | **Corregir en ventas los dólares, la fecha, el tipo de cambio o el documento del cliente** | Solo se corrigen los montos de las ventas en soles. Una venta en dólares se puede poner en 0.00 o excluir. | Sin fecha (los dólares dependen de la spec 072) |
+| **Prorrata con las exportaciones del SIRE** | La venta ya guarda su exportación, pero la prorrata aún no la toma: si el cliente exportó, ingresa ese mes a mano ([módulo 15](15-prorrata-igv.md)). | Segunda parte de la spec 060 |
+| **Comprobantes agrupados por rango** | Una propuesta de ventas con «Nro Final (Rango)» se rechaza entera. En compras pasa lo mismo, con otro mensaje ([módulo 08](08-compras.md)). | Sin fecha |
 | **Producción** | No hay despliegue ni llaves de producción: la llave de cifrado `mock` está en el repositorio. Con claves reales, solo con `KEY_PROVIDER=local` y tu propia llave. En producción el worker no arranca con adaptadores `mock`, salvo `PERMITIR_ADAPTADORES_MOCK=1`. | Spec de despliegue |
 | Saldo a favor, percepciones y retenciones en el IGV estimado; generar o presentar el PDT 621 | El «IGV estimado del mes» es solo una guía. | Sin fecha |
 | Vencimiento de la prueba | La prueba de 14 días no vence sola; los planes los cambia el super-admin. | R3 |

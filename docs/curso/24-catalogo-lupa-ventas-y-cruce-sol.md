@@ -284,12 +284,15 @@ La spec 034 (nivel C: no cambia montos ni reglas) dice en su objetivo: que el co
 
 El armazón del modal (foco atrapado, flechas ← →, Esc, devolver el foco) salió de `lupa-compra.tsx` a `apps/frontend/components/lupa/armazon-lupa.tsx` (D-6). Compras y ventas lo usan sin duplicarlo. Las pruebas `lupa-compra*.spec.tsx` siguen verdes (CA-10): la señal de que la extracción no rompió nada.
 
-Lo que cambia entre libros es lo que se **compara**. `packages/shared` define 7 columnas para ventas y el backend las arma en `compararVenta` (`apps/backend/src/modules/ventas/detalle-venta.ts`, recortado):
+Lo que cambia entre libros es lo que se **compara**. `packages/shared` define 10 columnas para ventas (eran 7 hasta la 060) y el backend las arma en `compararVenta` (`apps/backend/src/modules/ventas/detalle-venta.ts`, recortado):
 
 ```ts
   const sire: Record<ColumnaComparacionVenta, Money> = {
-    bi: m(venta.baseGravada),
-    igv: m(venta.igv),
+    bi: Money.suma([m(venta.baseGravada), m(venta.descuentoBase)], moneda),
+    igv: Money.suma([m(venta.igv), m(venta.descuentoIgv)], moneda),
+    exportacion: m(venta.exportacion),
+    baseIvap: m(venta.baseIvap),
+    ivap: m(venta.ivap),
     noGravado: Money.suma([m(venta.exonerada), m(venta.inafecta)], moneda),
     isc: m(venta.isc),
     icbper: m(venta.icbper),
@@ -299,6 +302,8 @@ Lo que cambia entre libros es lo que se **compara**. `packages/shared` define 7 
 ```
 
 El SIRE de ventas separa «exonerada» e «inafecta», pero el XML las junta en un solo total de **no gravado**. Por eso se suman antes de comparar. La pantalla lo dice: «Exonerada + inafecta (DGNG + DNG)» (`apps/frontend/lib/lupa-ventas.ts:72`).
+
+La base y el IGV van con su descuento porque el XML trae el neto. «Exportación», «Base IVAP» e «IVAP» salen con `sinComparar: true`: el lector de XML no las totaliza, así que la pantalla dice «No se compara». El valor FOB embarcado y las operaciones gratuitas van aparte, en `informativos`, y se muestran como «Otros datos del SIRE».
 
 Cada columna lleva `difiere`, calculado con `Money.igual`, no con `number`. La diferencia se resalta **con texto**, sin regla ni explicación: 011 es solo de compras.
 
