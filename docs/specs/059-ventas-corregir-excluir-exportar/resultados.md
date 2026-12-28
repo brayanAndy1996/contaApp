@@ -206,3 +206,6 @@ Suite de aislamiento sobre base nueva: 5546 verdes, 2 `expected fail` y 1 roja c
 
 **Cobertura del backend (CI del PR 41).** `correccion.service.ts`, antes: sentencias 93.02, ramas 76.47 (26/34), funciones 100, líneas 97.18. Era el único archivo bajo el umbral.
 Después (`correccion.service.spec.ts`, 20 pruebas; suites de ventas, PG 16): 100 en las cuatro (ramas 34/34). Sin razón social, la vista solo se prueba simulando la lectura: el CHECK de `cliente` lo impide en la BD.
+
+**E2E de teclado (CI del PR 41).** Fallo de la prueba, no del producto: Radix mueve el foco del menú en diferido y el bucle pulsaba otra flecha antes de ver el cambio, pasándose de la opción. Ahora espera el cambio de foco.
+Sin CPU ralentizada, antes: 5 rojas de 40 (igual con 4 que con 8 workers); después: 0 de 40 con 4 y con 8. Los menús y grillas propios de 058/058b mueven el foco al momento y no cambian. Sin probar en el CI.

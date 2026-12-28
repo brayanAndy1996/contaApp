@@ -1247,9 +1247,14 @@ test("390 y 1366 px, solo con teclado: menú, corregir, 0.00, historial y volver
     await page.keyboard.press("Enter");
     const item = opcion(page, accion);
     await expect(item).toBeVisible();
+    // Radix mueve el foco del menú en diferido: antes de decidir otra flecha, se espera a que haya cambiado.
+    const enfocada = page.locator('[role="menuitem"]:focus');
+    await expect(enfocada).toHaveCount(1);
     for (let i = 0; i < 6; i += 1) {
       if (await item.evaluate((e) => e === document.activeElement)) break;
+      const anterior = await enfocada.elementHandle();
       await page.keyboard.press("ArrowDown");
+      await page.waitForFunction((e) => document.activeElement !== e, anterior);
     }
     await expect(item).toBeFocused();
     await page.keyboard.press("Enter");
