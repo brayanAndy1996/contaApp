@@ -4,6 +4,7 @@
 // 043: campos de los formatos oficiales (Apéndice A), montos según `negativo` (D-3), CAR según `car`
 // (R-6) y NC de periodo anterior en los campos 16 y 18 del RVIE (R-5).
 import { COLUMNAS_COMPRA } from "../comprobante/index";
+import { Acumulado } from "../dinero/acumulado";
 import type { Money } from "../dinero/index";
 import { esVentaCopia, monedaDe } from "../prevalidacion/entrada";
 import type { FilaCopia, FilaTxt, FilaVentaCopia } from "../prevalidacion/entrada";
@@ -118,9 +119,25 @@ function carDe(f: FilaTxt, c: ContextoValor): string {
   return armarCar(emisorCar(tipo, f.proveedor.numero, c.cabecera.rucDeclarante), tipo, serie, numero);
 }
 
-/** R-5: en una NC de periodo anterior del RVIE, base e IGV pasan a los campos 16 y 18. */
+/** 043 R-5 y 060 R-3: en una NC de periodo anterior del RVIE, base e IGV pasan a los campos 16 y 18, sumados a sus descuentos. */
 const vaADescuento = (f: FilaVentaCopia, c: ContextoValor): boolean =>
   c.sunat && esNcDePeriodoAnterior(f.comprobante.tipo, f.datosOficiales.modificado.fecha, c.cabecera.periodo);
+
+/** Campo 15 o 17: el monto, o 0.00 si pasa a su descuento. */
+const montoPropio = (columna: "baseGravada" | "igv"): Valor => (f, c) => (vaADescuento(venta(f), c) ? CERO : monto(venta(f).montos[columna], c));
+
+/**
+ * Campo 16 o 18: el descuento, más `columna` en una NC de periodo anterior. Una suma que no cabe en NUMERIC(14,2) sale con sus dígitos: el
+ * patrón del campo la rechaza en la prevalidación, así que nunca se escribe.
+ */
+const montoDescuento =
+  (descuento: "descuentoBase" | "descuentoIgv", columna: "baseGravada" | "igv"): Valor =>
+  (f, c) => {
+    const { montos, moneda } = venta(f);
+    if (!vaADescuento(venta(f), c)) return monto(montos[descuento], c);
+    const suma = Acumulado.de(montos[columna]).mas(Acumulado.de(montos[descuento]));
+    return suma.cabe() ? monto(suma.acotado(moneda), c) : suma.toString();
+  };
 
 /** Valor de cada campo conocido; el texto va tal como llegó. */
 export const VALORES: ReadonlyMap<string, Valor> = new Map<string, Valor>([
@@ -178,8 +195,8 @@ const VALORES_COMPRAS: ReadonlyMap<string, Valor> = new Map<string, Valor>([
 
 /**
  * Valor de los campos que solo existen en una venta (012b): el documento de la contraparte y su tipo
- * (el consumidor final va sin tipo) y los cinco montos propios. 043: nombre del cliente, R-5 y los montos
- * fuera de alcance (exportación e IVAP) en 0.00.
+ * (el consumidor final va sin tipo) y los montos propios. 043: nombre del cliente y R-5. 060: descuentos,
+ * exportación e IVAP.
  */
 const VALORES_VENTAS: ReadonlyMap<string, Valor> = new Map<string, Valor>([
   // En el anexo el consumidor final («-») va sin documento y sin tipo, aunque la fila traiga un tipo (H-043-6).
@@ -198,14 +215,14 @@ const VALORES_VENTAS: ReadonlyMap<string, Valor> = new Map<string, Valor>([
     },
   ],
   ...COLUMNAS_SOLO_VENTAS.filter((columna) => columna !== "baseGravada" && columna !== "igv").map((columna): [string, Valor] => [columna, (f, c) => monto(venta(f).montos[columna], c)]),
-  ["baseGravada", (f, c) => (vaADescuento(venta(f), c) ? CERO : monto(venta(f).montos.baseGravada, c))],
-  ["igv", (f, c) => (vaADescuento(venta(f), c) ? CERO : monto(venta(f).montos.igv, c))],
-  ["descuentoBase", (f, c) => (vaADescuento(venta(f), c) ? monto(venta(f).montos.baseGravada, c) : CERO)],
-  ["descuentoIgv", (f, c) => (vaADescuento(venta(f), c) ? monto(venta(f).montos.igv, c) : CERO)],
+  ["baseGravada", montoPropio("baseGravada")],
+  ["igv", montoPropio("igv")],
+  ["descuentoBase", montoDescuento("descuentoBase", "baseGravada")],
+  ["descuentoIgv", montoDescuento("descuentoIgv", "igv")],
   ["nombreContraparte", (f) => venta(f).datosOficiales.nombreContraparte],
-  ["valorExportacion", fijoEn(venta, CERO)],
-  ["biIvap", fijoEn(venta, CERO)],
-  ["ivap", fijoEn(venta, CERO)],
+  ["valorExportacion", (f, c) => monto(venta(f).montos.exportacion, c)],
+  ["biIvap", (f, c) => monto(venta(f).montos.baseIvap, c)],
+  ["ivap", (f, c) => monto(venta(f).montos.ivap, c)],
 ]);
 
 /**

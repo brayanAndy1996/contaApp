@@ -16,6 +16,7 @@ import {
   type PropuestaFila,
 } from "./repositorio";
 import type { TxConsulta } from "./errores";
+import { MONTOS_OPCIONALES } from "../ventas/montos";
 import { fusionarDatosOficiales, type DatosOficialesDb } from "../datos-oficiales";
 
 /** Una fila recibida, validada y con sus campos normalizados. `datos` es lo que `insertar` sabe guardar. */
@@ -24,6 +25,11 @@ export interface FilaComplementable<D = unknown> {
   clave: string;
   /** Cadenas con la escala de la columna: lo que se compara contra lo guardado. */
   campos: Readonly<Record<string, string>>;
+  /**
+   * Spec 060a (R-3): fecha del documento que modifica una nota, AAAA-MM-DD. Va fuera de `campos` porque no se compara: `planificar` la usa
+   * para saber si base y descuento son equivalentes. Solo ventas.
+   */
+  modFecha?: string | null;
   datos: D;
 }
 
@@ -31,6 +37,8 @@ export interface ExistenteComplementable {
   clave: string;
   origen: "sire" | "manual";
   campos: Readonly<Record<string, string>>;
+  /** Como en `FilaComplementable`, la ya guardada. */
+  modFecha?: string | null;
 }
 
 export interface PlanComplementable {
@@ -61,7 +69,7 @@ export interface EntradaComplemento<F extends FilaComplementable, T extends TxCo
   /** `planificarComplemento` del dominio: pura, sin IO. */
   planificar(
     existentes: readonly ExistenteComplementable[],
-    recibidas: readonly { clave: string; campos: Readonly<Record<string, string>> }[],
+    recibidas: readonly { clave: string; campos: Readonly<Record<string, string>>; modFecha?: string | null }[],
   ): PlanComplementable;
   /** Inserta las filas nuevas con su propuesta. Nunca actualiza. */
   insertar(tx: T, propuestaId: string, nuevas: readonly F[]): Promise<void>;
@@ -129,7 +137,7 @@ export async function aplicarComplemento<F extends FilaComplementable, T extends
   const existentes = await e.leerExistentes(tx);
   const plan = e.planificar(
     existentes,
-    e.filas.map((f) => ({ clave: f.clave, campos: f.campos })),
+    e.filas.map((f) => ({ clave: f.clave, campos: f.campos, ...(f.modFecha === undefined ? {} : { modFecha: f.modFecha }) })),
   );
 
   // La primera aparición de cada clave nueva es la que se guarda (D18).
@@ -182,7 +190,8 @@ export interface FilaParaHash {
 /**
  * Hash del contenido recibido (`propuesta.hash`): no depende del orden de las filas ni de nada ajeno a ellas, así que el
  * mismo conjunto da siempre el mismo SHA-256, venga del SIRE o de un archivo. Cada fila entra con sus valores tal como
- * llegaron; las filas se ordenan antes de resumir.
+ * llegaron; las filas se ordenan antes de resumir. Los montos que pueden faltar en `campos` (060a) suman además su nombre: sin él, el mismo
+ * valor en descuento de base o en descuento de IGV daría el mismo hash. Sin ninguno, el hash es el de siempre (CA-7).
  */
 export function hashContenido(libro: string, periodo: string, filas: readonly FilaParaHash[]): string {
   const lineas = filas
@@ -194,6 +203,7 @@ export function hashContenido(libro: string, periodo: string, filas: readonly Fi
         ...Object.keys(f.campos)
           .sort()
           .map((k) => f.campos[k]),
+        ...MONTOS_OPCIONALES.filter((k) => Object.hasOwn(f.campos, k)),
       ]),
     )
     .sort();

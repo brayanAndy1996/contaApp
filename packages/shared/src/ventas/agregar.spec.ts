@@ -9,6 +9,8 @@ import { ventaAgregarSchema } from "./esquemas.js";
 //    inafecta, isc, icbper, otros, total) como cadenas decimales canónicas de NUMERIC(14,2) (la gramática
 //    de `Money`: signo opcional, sin ceros a la izquierda, hasta 2 decimales).
 //  - Claves desconocidas descartadas: el origen, el cliente, el estudio y la propuesta no viajan por el cuerpo.
+//  - Spec 060a (plan «HTTP»): exportacion, descuentoBase, descuentoIgv, baseIvap e ivap son opcionales (ausente = 0.00); FOB y
+//    gratuitas no se cargan a mano.
 //  - El esquema NO verifica el cuadre del total ni que la clave no esté repetida: eso lo hace el servicio
 //    (verificarCuadre -> 400 y duplicado -> 409), cubierto en las pruebas de integración.
 const base = {
@@ -35,12 +37,17 @@ const sin = (campo: string) => {
   delete resto[campo];
   return resto;
 };
+const NUEVOS = ["exportacion", "descuentoBase", "descuentoIgv", "baseIvap", "ivap"] as const;
+/** Lo leído sin los componentes de 060a que valgan 0.00: el esquema puede dejarlos ausentes o ponerlos en 0.00. */
+const sinNuevosEnCero = (d: unknown) =>
+  Object.fromEntries(Object.entries(d as Record<string, unknown>).filter(([k, v]) => !((NUEVOS as readonly string[]).includes(k) && v === "0.00")));
 
 describe("ventaAgregarSchema: cuerpo válido", () => {
   it("acepta la boleta B001-291 y la devuelve igual (cadenas, sin convertir)", () => {
     const r = ventaAgregarSchema.safeParse(base);
     expect(r.success).toBe(true);
-    expect(r.data).toEqual(base);
+    // 060a: se toleran los 5 nuevos en 0.00 (ver `sinNuevosEnCero`).
+    expect(sinNuevosEnCero(r.data)).toEqual(base);
     for (const m of MONTOS) expect(typeof (r.data as Record<string, unknown>)[m]).toBe("string");
   });
 
@@ -84,7 +91,7 @@ describe("ventaAgregarSchema: cuerpo válido", () => {
       }),
     );
     expect(r.success).toBe(true);
-    expect(r.data).toEqual(base);
+    expect(sinNuevosEnCero(r.data)).toEqual(base);
   });
 });
 
@@ -247,5 +254,32 @@ describe("ventaAgregarSchema: documento de la contraparte", () => {
     for (const tipoDocContraparte of ["", 6, null]) {
       expect(ok(con({ tipoDocContraparte })), JSON.stringify(tipoDocContraparte)).toBe(false);
     }
+  });
+});
+
+describe("ventaAgregarSchema: exportación, descuentos e IVAP (060a)", () => {
+  const cinco = { exportacion: "2000.00", descuentoBase: "-100.00", descuentoIgv: "-18.00", baseIvap: "500.00", ivap: "20.00" };
+
+  it("conserva los 5, cada uno en su clave y como cadena (el cuadre lo verifica el servicio)", () => {
+    expect(ventaAgregarSchema.safeParse(con(cinco)).data).toMatchObject(cinco);
+  });
+
+  it.each(NUEVOS)("%s es opcional: sin él vale y no queda distinto de 0.00", (campo) => {
+    const r = ventaAgregarSchema.safeParse(con(Object.fromEntries(Object.entries(cinco).filter(([k]) => k !== campo))));
+    expect(r.success).toBe(true);
+    expect((r.data as Record<string, unknown>)[campo] ?? "0.00").toBe("0.00");
+  });
+
+  it.each(NUEVOS)("%s rechaza lo que no es decimal canónico", (campo) => {
+    for (const v of [100, "100.001", "1,000.00", "", "abc", null, "1000000000000.00"]) {
+      expect(ok(con({ [campo]: v })), `${campo}=${JSON.stringify(v)}`).toBe(false);
+    }
+  });
+
+  it("FOB y gratuitas no se cargan a mano: se descartan", () => {
+    const r = ventaAgregarSchema.safeParse(con({ valorFob: "10.00", opGratuitas: "10.00" }));
+    expect(r.success).toBe(true);
+    expect(r.data).not.toHaveProperty("valorFob");
+    expect(r.data).not.toHaveProperty("opGratuitas");
   });
 });

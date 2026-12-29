@@ -181,6 +181,8 @@ describe("059b · buscar la versión vigente de cada venta no depende de las est
           recorridos(v.plan, "venta_exclusion").some((x) => (x["Actual Loops"] ?? 0) > 1),
       );
       expect(malas.map((v) => v.texto.trim().slice(0, 80))).toEqual([]);
+      // 060a: lo vigente incluye las columnas nuevas y sigue saliendo por el mismo índice.
+      expect(e.vistas.filter((v) => !/descuento_base/.test(v.texto)).map((v) => v.texto.trim().slice(0, 80))).toEqual([]);
       expect(await ajuste(tx)).toBe("on");
     });
   }, 60_000);

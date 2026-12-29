@@ -4,13 +4,12 @@ import type { NotasDeVentaDto } from "@contapp/shared";
 import { useRef, useState, type ReactNode } from "react";
 import { MENSAJES } from "../../lib/acceso";
 import {
-  COLUMNAS_MONTO,
   MENSAJES_CORREGIR_VENTA as T,
   cambiarVersionVenta,
   useVersionesVenta,
 } from "../../lib/corregir-venta";
 import { conMiles, iguales } from "../../lib/montos-compras";
-import { MENSAJES_VENTAS as M } from "../../lib/ventas";
+import { COLUMNAS_MONTO_VENTA, MENSAJES_VENTAS as M } from "../../lib/ventas";
 import { Alert, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui";
 import { Dialog, DialogContent, DialogTitle } from "../ui/dialog";
 
@@ -112,7 +111,7 @@ export function VersionVentaDialogo({
   const original = datos?.versiones[0]?.montos;
   const antes = datos?.versiones.find((v) => v.n === datos.version)?.montos;
   const despues =
-    accion === "original" ? original : antes && Object.fromEntries(COLUMNAS_MONTO.map((c) => [c, "0.00"]));
+    accion === "original" ? original : antes && Object.fromEntries(COLUMNAS_MONTO_VENTA.map((c) => [c, "0.00"]));
   const puedeConfirmar = !ocupado && !rechazado && bloqueo === null && antes !== undefined;
 
   async function confirmar(): Promise<void> {
@@ -176,7 +175,7 @@ export function VersionVentaDialogo({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {COLUMNAS_MONTO.filter(
+              {COLUMNAS_MONTO_VENTA.filter(
                 (c) => c === "total" || !iguales(antes[c], "0.00") || !iguales(despues[c]!, "0.00"),
               ).map((c) => (
                 <TableRow key={c}>

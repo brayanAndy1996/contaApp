@@ -6,6 +6,8 @@ import { type Porcentaje, esPorcentaje } from "./porcentaje";
 
 export interface EntradaIgvEstimado {
   readonly igvVentas: Money;
+  /** 060 (R-7): descuento de IGV de las ventas, en negativo; ausente = 0.00. El IVAP no es IGV: no va en ninguno de los dos. */
+  readonly descuentoIgvVentas?: Money;
   readonly igvDg: Money;
   readonly igvDgng: Money;
   readonly igvDng: Money;
@@ -16,6 +18,7 @@ export interface EntradaIgvEstimado {
 export type SituacionIgv = "a_pagar" | "saldo_a_favor" | "cero";
 
 export interface IgvEstimado {
+  /** IGV de ventas estimado: el IGV más su descuento. */
   readonly igvVentas: Money;
   readonly creditoDg: Money;
   readonly igvDgng: Money;
@@ -33,7 +36,8 @@ function soles(x: unknown): Money {
 
 export function estimarIgv(entrada: EntradaIgvEstimado): IgvEstimado {
   if (typeof entrada !== "object" || entrada === null) throw new ProrrataError("ENTRADA_INVALIDA");
-  const igvVentas = soles(entrada.igvVentas);
+  const { descuentoIgvVentas } = entrada;
+  const igvVentas = descuentoIgvVentas === undefined ? soles(entrada.igvVentas) : soles(entrada.igvVentas).sumar(soles(descuentoIgvVentas));
   const igvDg = soles(entrada.igvDg);
   const igvDgng = soles(entrada.igvDgng);
   const igvDng = soles(entrada.igvDng);

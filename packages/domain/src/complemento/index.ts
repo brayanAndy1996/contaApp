@@ -6,16 +6,33 @@ import type { Entero } from "../texto/entero";
 export type CamposComparables = Readonly<Record<string, string>>;
 export type OrigenExistente = "sire" | "manual";
 
-export interface ExistenteComplemento {
-  readonly clave: string;
-  readonly origen: OrigenExistente;
+/** Lo que se compara de un lado. */
+export interface LadoComplemento {
   readonly campos: CamposComparables;
+  /** 060 (R-3): fecha AAAA-MM-DD del documento modificado de una nota. No se compara: solo la lee la equivalencia. */
+  readonly modFecha?: string | null;
 }
 
-export interface RecibidaComplemento {
+export interface ExistenteComplemento extends LadoComplemento {
   readonly clave: string;
-  readonly campos: CamposComparables;
+  readonly origen: OrigenExistente;
 }
+
+export interface RecibidaComplemento extends LadoComplemento {
+  readonly clave: string;
+}
+
+/**
+ * 060 (R-3): de los campos que difieren, los que de verdad son distintos. Es del libro (en ventas, `notaEquivalente`); si no queda
+ * ninguno, la fila es igual.
+ */
+export type EquivalenciaComplemento = (e: {
+  readonly clave: string;
+  readonly existente: LadoComplemento;
+  readonly recibida: LadoComplemento;
+  /** En orden alfabético; nunca vacía. */
+  readonly difieren: readonly string[];
+}) => readonly string[];
 
 export interface DiferenciaComplemento {
   readonly clave: string;
@@ -73,32 +90,50 @@ function diferencia(
  * primera aparición: la primera decide si es nueva, igual o distinta frente a lo existente; las siguientes
  * se comparan con ella y cuentan como iguales o distintas (su `origenExistente` es el de la fila que
  * queda guardada: el de la existente o `sire`). Así `recibidas = nuevas + iguales + distintas`.
+ * `equivalencia` (060) solo corre si algo difiere; sin ella, cuenta todo lo que difiere.
  */
 export function planificarComplemento(
   existentes: readonly ExistenteComplemento[],
   recibidas: readonly RecibidaComplemento[],
+  equivalencia?: EquivalenciaComplemento,
 ): PlanComplemento {
   const porClave = new Map<string, ExistenteComplemento>();
   for (const e of existentes) {
     asegurarCadenas(e.campos);
     if (!porClave.has(e.clave)) porClave.set(e.clave, e);
   }
-  for (const r of recibidas) asegurarCadenas(r.campos);
+  // Fechas del modificado que trae cada clave; con más de una no se completa ninguna y no se sabe de qué periodo es la nota.
+  const fechas = new Map<string, Set<string>>();
+  for (const r of recibidas) {
+    asegurarCadenas(r.campos);
+    if (equivalencia === undefined || !r.modFecha) continue;
+    const vistas = fechas.get(r.clave);
+    if (vistas === undefined) fechas.set(r.clave, new Set([r.modFecha]));
+    else vistas.add(r.modFecha);
+  }
 
-  const primeras = new Map<string, CamposComparables>();
+  const primeras = new Map<string, RecibidaComplemento>();
   const nuevas: string[] = [];
   const distintas: DiferenciaComplemento[] = [];
   let iguales = 0;
   for (const r of recibidas) {
     const existente = porClave.get(r.clave);
     const primera = primeras.get(r.clave);
-    const base = primera ?? existente?.campos;
-    if (primera === undefined) primeras.set(r.clave, r.campos);
+    const base = primera ?? existente;
+    if (primera === undefined) primeras.set(r.clave, r);
     if (base === undefined) {
       nuevas.push(r.clave);
       continue;
     }
-    const difieren = camposQueDifieren(base, r.campos);
+    let difieren: readonly string[] = camposQueDifieren(base.campos, r.campos);
+    if (difieren.length > 0 && equivalencia !== undefined) {
+      // La fecha guardada manda también frente a una repetida, que se compara con la primera aparición. Si la guardada no tiene
+      // y lo recibido se contradice, no hay fecha en ningún lado (H-060-1).
+      const sinFecha = existente !== undefined && !existente.modFecha && (fechas.get(r.clave)?.size ?? 0) > 1;
+      const modFecha = sinFecha ? null : existente?.modFecha || base.modFecha || null;
+      const recibida = sinFecha ? { campos: r.campos, modFecha } : r;
+      difieren = equivalencia({ clave: r.clave, existente: { campos: base.campos, modFecha }, recibida, difieren });
+    }
     if (difieren.length === 0) iguales++;
     else distintas.push(diferencia(r.clave, existente?.origen ?? "sire", difieren, r.campos));
   }

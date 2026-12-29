@@ -6,7 +6,7 @@ import { Money, TOLERANCIA_CUADRE, TipoCambio, verificarCuadre } from "../dinero
 import type { Moneda } from "../dinero/index";
 import { enteroDeDigitos } from "../texto/entero";
 import type { Entero } from "../texto/entero";
-import { COLUMNAS_VENTA, COMPONENTES_VENTA } from "./columnas";
+import { COLUMNAS_OPCIONALES, COLUMNAS_VENTA, COMPONENTES_VENTA } from "./columnas";
 import type { ColumnaVenta, MontosVenta } from "./columnas";
 
 export interface ColumnaLayout {
@@ -20,6 +20,8 @@ export interface LayoutVentas {
   readonly oficial: false;
   readonly columnas: readonly ColumnaLayout[];
 }
+
+const esOpcional = (c: ColumnaVenta): boolean => (COLUMNAS_OPCIONALES as readonly string[]).includes(c);
 
 const col = (nombre: string, obligatoria: boolean): ColumnaLayout => Object.freeze({ nombre, obligatoria });
 
@@ -37,7 +39,7 @@ export const LAYOUT_VENTAS_PROVISIONAL: LayoutVentas = Object.freeze({
     col("fechaEmision", true),
     col("moneda", true),
     col("tipoCambio", false),
-    ...COLUMNAS_VENTA.map((c) => col(c, true)),
+    ...COLUMNAS_VENTA.map((c) => col(c, !esOpcional(c))),
   ]),
 });
 
@@ -91,20 +93,25 @@ function esFechaReal(s: string): boolean {
 /** Ausente, `null` o vacío: la celda no trae valor. */
 const sinValor = (v: unknown): boolean => v === undefined || v === null || v === "";
 
+const CERO: Readonly<Record<Moneda, Money>> = { PEN: Money.cero("PEN"), USD: Money.cero("USD") };
+
 /** Solo propiedades propias: un valor heredado de Object.prototype no cuenta. */
 function leer(o: object, nombre: string): unknown {
   return Object.hasOwn(o, nombre) ? (o as Record<string, unknown>)[nombre] : undefined;
 }
 
-function monto(v: unknown): Money | null {
+function monto(v: unknown, moneda: Moneda): Money | null {
   if (typeof v !== "string") return null;
   try {
-    return Money.desde(v, "PEN");
+    return Money.desde(v, moneda);
   } catch {
     // Money.desde solo lanza errores de dinero (cadena mal formada o fuera de NUMERIC(14,2)).
     return null;
   }
 }
+
+/** Un monto que `Money` aceptó, con sus dos decimales y sin ser «-0.00», ya es el texto que daría `Money.toString`. */
+const esCanonico = (v: string): boolean => v.charAt(v.length - 3) === "." && v !== "-0.00";
 
 function tipoCambioValido(v: unknown): boolean {
   if (typeof v !== "string") return false;
@@ -119,12 +126,17 @@ function tipoCambioValido(v: unknown): boolean {
 
 /**
  * El cuadre es exacto (tolerancia 0.00) en la moneda del comprobante; Σ fuera de rango es «no cuadra». Es la regla
- * pública que usan `validarFilaVenta` y la lectura de ventas (spec 013, D26). Los ocho montos deben ser cadenas
+ * pública que usan `validarFilaVenta` y la lectura de ventas (spec 013, D26). Los trece montos deben ser cadenas
  * NUMERIC(14,2) válidas (como las guarda la BD); si no lo son, lanza el error de dinero correspondiente.
  */
 export function cuadraVenta(montos: Readonly<Record<ColumnaVenta, string>>, moneda: Moneda): boolean {
   const total = Money.desde(montos.total, moneda);
   const componentes = COMPONENTES_VENTA.map((c) => Money.desde(montos[c], moneda));
+  return cuadran(total, componentes, moneda);
+}
+
+/** La regla de `cuadraVenta` con los montos ya leídos en `moneda`. */
+function cuadran(total: Money, componentes: readonly Money[], moneda: Moneda): boolean {
   try {
     return verificarCuadre({ moneda, total, componentes: () => componentes }, TOLERANCIA_CUADRE).cuadra;
   } catch {
@@ -187,16 +199,28 @@ export function validarFilaVenta(cruda: unknown): ResultadoFilaVenta {
     else falla("tipoCambio", moneda === "USD" ? "TIPO_CAMBIO_INVALIDO" : "TIPO_CAMBIO_SOLO_EN_USD");
   }
 
+  // Con la moneda ilegible el monto se valida igual (la gramática y el rango no dependen de ella) y no se llega a cuadrar.
+  const monedaMontos = moneda ?? "PEN";
   const montos = {} as Record<ColumnaVenta, string>;
+  const dinero = {} as Record<ColumnaVenta, Money>;
   for (const c of COLUMNAS_VENTA) {
     const v = leer(cruda, c);
+    // 060: los archivos anteriores no traen las cinco opcionales; ausente es 0.00. Un 0.00 ya escrito así no se vuelve a leer.
+    if (v === "0.00" || (esOpcional(c) && sinValor(v))) {
+      montos[c] = "0.00";
+      dinero[c] = CERO[monedaMontos];
+      continue;
+    }
     if (v === undefined || v === null) {
       falla(c, "CAMPO_OBLIGATORIO");
       continue;
     }
-    const m = monto(v);
+    const m = monto(v, monedaMontos);
     if (m === null) falla(c, "MONTO_INVALIDO");
-    else montos[c] = m.toString();
+    else {
+      montos[c] = esCanonico(v as string) ? (v as string) : m.toString();
+      dinero[c] = m;
+    }
   }
 
   if (errores.length > 0 || moneda === null) return { ok: false, errores };
@@ -211,5 +235,7 @@ export function validarFilaVenta(cruda: unknown): ResultadoFilaVenta {
     ...(tipoCambio === undefined ? {} : { tipoCambio }),
     ...montos,
   };
-  return { ok: true, fila, cuadra: cuadraVenta(montos, moneda) };
+  // Un componente en 0.00 no cambia la suma.
+  const sumandos = COMPONENTES_VENTA.filter((c) => montos[c] !== "0.00").map((c) => dinero[c]);
+  return { ok: true, fila, cuadra: cuadran(dinero.total, sumandos, moneda) };
 }

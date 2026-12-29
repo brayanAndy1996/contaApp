@@ -3,13 +3,12 @@
 import type { VentaDto, VersionVenta } from "@contapp/shared";
 import { etiquetaAutor } from "../../lib/autor";
 import {
-  COLUMNAS_MONTO,
   MENSAJES_CORREGIR_VENTA as T,
   useVersionesVenta,
 } from "../../lib/corregir-venta";
 import { fechaHoraLima } from "../../lib/fechas";
 import { conMiles, iguales } from "../../lib/montos-compras";
-import { MENSAJES_VENTAS as M } from "../../lib/ventas";
+import { COLUMNAS_MONTO_VENTA, MENSAJES_VENTAS as M } from "../../lib/ventas";
 import { Alert, Button } from "../ui";
 import { DialogTitle } from "../ui/dialog";
 import { DialogoVenta } from "./version-venta";
@@ -19,7 +18,7 @@ import { DialogoVenta } from "./version-venta";
 
 /** Montos de la versión 1 (los que no son cero, y el total) o las líneas «antes → después» de las demás. */
 function lineasDe(anterior: VersionVenta | undefined, ver: VersionVenta): string[] {
-  return COLUMNAS_MONTO.flatMap((c) => {
+  return COLUMNAS_MONTO_VENTA.flatMap((c) => {
     if (anterior === undefined) {
       return c === "total" || !iguales(ver.montos[c], "0.00") ? [`${M.campos[c]}: ${conMiles(ver.montos[c])}`] : [];
     }

@@ -241,7 +241,7 @@ La tercera conexión es la única que **escribe** en SUNAT: envía el archivo de
 
 - **Solo lectura.** Ninguna acción de este módulo cambia nada en SUNAT.
 - **Un periodo a la vez.** Cada «Descargar» pide un periodo de un cliente.
-- **Los montos que ContApp no sabe ubicar frenan la descarga, no se pierden en silencio.** Si una fila de **ventas** trae exportación, descuentos, IVAP, FOB o gratuitas con valor distinto de cero, o una fila de **compras** trae `IMB` con valor, la descarga falla con «Datos inválidos». Hay que ampliar el modelo en una spec aparte.
+- **Los montos que ContApp no sabe ubicar frenan la descarga, no se pierden en silencio.** En **ventas**, la exportación, los descuentos, el IVAP, el FOB y las gratuitas ya se guardan ([módulo 07](07-ventas.md#exportación-ivap-y-descuentos)); solo los comprobantes agrupados por rango («Nro Final (Rango)») frenan la descarga, con su propio motivo. En **compras**, un monto en `IMB` o un número en «Nro Final (Rango)» hace fallar la descarga con «Datos inválidos». Admitirlos pide ampliar el modelo en una spec aparte.
 - **Notas de débito sin verificar.** Las notas de crédito (negativas), los dólares con tipo de cambio y las boletas sin documento se probaron con datos reales. Las notas de débito, no.
 - ****Cada fila debe ser del cliente y del periodo.**** Si SUNAT devuelve una fila con otro RUC u otro periodo, ContApp descarta todo y falla con «Datos inválidos».
 - **Archivos protegidos.** ContApp revisa el ZIP de SUNAT (tamaño, estructura, nombres) antes de leerlo. Si algo no es normal, falla con «El portal de SUNAT cambió».
@@ -256,7 +256,8 @@ Cada fila de «Trabajos» muestra solo el motivo (por seguridad no se muestra el
 |---|---|---|
 | «Credencial inválida» | SUNAT rechazó el token (client_id, client_secret, usuario o clave SOL incorrectos), o el `client_id` no tiene el formato de SUNAT. La credencial SIRE pasa a «Inválida» y ContApp no insiste. | Corrige el dato, «Guardar» y «Verificar» ([06](06-credenciales-y-trabajos.md)). |
 | «SUNAT no responde» | SUNAT tardó, cortó la conexión, dio un error de servidor o pidió esperar. ContApp reintentó varias veces. | Espera unos minutos y pulsa «Reintentar». |
-| «Datos inválidos» | SUNAT rechazó el pedido (por ejemplo, periodo no válido), el proceso terminó con errores, o una fila no cumple lo esperado (monto con más de 2 decimales, fecha imposible, columna sin equivalente con valor). | Revisa el periodo. Si pasa en un periodo concreto, anota qué comprobante y consulta al equipo técnico. |
+| «Datos inválidos» | SUNAT rechazó el pedido (por ejemplo, periodo no válido), el proceso terminó con errores, o una fila no cumple lo esperado (monto con más de 2 decimales, fecha imposible o, en compras, columna sin equivalente con valor). | Revisa el periodo. Si pasa en un periodo concreto, anota qué comprobante y consulta al equipo técnico. |
+| «La propuesta trae comprobantes agrupados por rango (columna «Nro Final (Rango)»), que ContApp aún no maneja. No se guardó nada.» | Solo ventas: alguna fila trae un número final de rango. No se reintenta. | Ese periodo hoy no se puede traer con ContApp; trabájalo en el portal. |
 | «El portal de SUNAT cambió» | La respuesta no tiene la forma esperada: cambió el encabezado del archivo, el ZIP no es el habitual, o la respuesta vino incompleta. No se reintenta. | Avisa al equipo técnico: puede que SUNAT haya cambiado el formato. |
 | «Primero guarda la credencial.» | Falta guardar la credencial SIRE o la SOL. | Guárdalas ([06](06-credenciales-y-trabajos.md)). |
 
@@ -304,7 +305,7 @@ Con `SIRE_CLIENT=http` los fixtures de `202610` **no se usan**: lo que baja es l
 | El backend o el worker no arrancan tras pasar a `KEY_PROVIDER=local`. | Falta `KEK_ID`, `KEK_PUBLIC_KEY_PATH` o `KEK_PRIVATE_KEY_PATH`, o `KEK_ID` es `mock`. | Revisa las cuatro líneas de «Camino 2 · A». |
 | `pnpm kek:generar` dice que ya existe una llave. | Ya generaste una; el comando nunca la sobrescribe. | Úsala. Si de verdad quieres otra, muévela primero (y conserva la vieja si hay credenciales con ella). |
 | Las credenciales de antes ya no funcionan. | Se guardaron con la llave de pruebas. | Guárdalas de nuevo. |
-| «Descargar» termina en «Datos inválidos» solo en un periodo. | Una fila trae un monto sin equivalente en ContApp, o el periodo no está disponible. | Prueba con otro periodo y avisa al equipo técnico con el periodo (sin montos ni RUC). |
+| «Descargar» termina en «Datos inválidos» solo en un periodo. | Una fila trae un dato que ContApp no puede leer (en compras, también un monto en una columna sin equivalente), o el periodo no está disponible. | Prueba con otro periodo y avisa al equipo técnico con el periodo (sin montos ni RUC). |
 | «El portal de SUNAT cambió». | SUNAT cambió el formato del archivo. | Corre el Camino 1 y avisa al equipo con las líneas `[contrato-sire]` (solo formas). |
 | «Descargar» se queda «En cola» muchos minutos. | Ticket lento o el worker no está corriendo. | Mira «Trabajos» y que el worker diga `Worker iniciado` ([01](01-preparar-entorno.md)). |
 | La lupa no coincide con la propuesta real. | El XML sigue simulado. | Es esperado: ver «Qué sigue simulado». |

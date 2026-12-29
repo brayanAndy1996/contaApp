@@ -2,7 +2,7 @@
 
 > Módulo anterior: [10-prevalidacion-y-archivo-sire.md](10-prevalidacion-y-archivo-sire.md) · Siguiente: [12-compras.md](12-compras.md) · Índice: [00-indice.md](00-indice.md)
 >
-> Cubre la spec **013** (ventas RVIE: descarga, importación, grilla y correlatividad) y lo que le agregó la **059** (excluir, exportar y corregir montos). Conviene haber leído [03](03-rls-y-withtenant.md), [05](05-bullmq-y-la-cola.md) y [08](08-dinero-y-dominio.md).
+> Cubre la spec **013** (ventas RVIE: descarga, importación, grilla y correlatividad) y lo que le agregaron la **059** (excluir, exportar y corregir montos) y la **060** (exportación, IVAP y descuentos). Conviene haber leído [03](03-rls-y-withtenant.md), [05](05-bullmq-y-la-cola.md) y [08](08-dinero-y-dominio.md).
 
 ## Lo que aprenderás
 
@@ -13,6 +13,7 @@
 - Cómo se detectan los **saltos de numeración** (la boleta 291), cómo se justifican y cómo se agrega la venta faltante.
 - Cómo se excluye una venta del SIRE con motivo, por qué sigue contando en la numeración, cómo se avisa de una nota que la modifica y cómo sale el Excel del periodo (059).
 - Cómo se corrigen los montos **sin tocar la venta** (versiones), cómo se pone en 0.00 y cómo se vuelve al original (059).
+- Cómo entran la exportación, el IVAP y los descuentos sin cambiar lo que ya estaba guardado (060).
 
 ---
 
@@ -32,7 +33,7 @@ SUNAT llama **propuesta** a lo que el SIRE le ofrece al contribuyente como su re
 |---|---|---|
 | `propuesta` (migración 0028) | El **encabezado** de cada descarga o importación: cliente, periodo, `libro` (`compras` o `ventas`), `fuente` (`api` o `importacion`), hash del contenido y cuatro contadores | La carátula del legajo que te entregó el cliente, con cuántas hojas trae |
 | `propuesta_diferencia` (0029) | Los comprobantes que el SIRE trajo **distintos** de lo ya guardado: qué campos difieren y el valor del SIRE | La nota «ojo, esta factura vino con otro total» |
-| `venta` (0030) | Las filas de ventas, con sus ocho montos `NUMERIC(14,2)` | El registro de ventas propiamente dicho |
+| `venta` (0030) | Las filas de ventas, con sus montos `NUMERIC(14,2)` (ocho al principio; la 060 agregó cinco que suman y dos informativos) | El registro de ventas propiamente dicho |
 | `venta_salto_justificado` (0031) | Las justificaciones de saltos de numeración | La nota al margen «la 291 se anuló en caja» |
 
 La regla de los contadores la impone un `CHECK` en la BD: `recibidas = nuevas + iguales + distintas`, con `recibidas ≤ 20000` (`packages/db/migrations/0028_propuesta.sql:27-28`). No hay tabla de «periodo» común ni cabecera común de comprobante: cada libro tiene su propia tabla y solo comparten la propuesta, la clave normalizada y el complemento.
@@ -132,7 +133,7 @@ Una fila **legible pero descuadrada** sí se guarda, tal como llegó. No se corr
 
 Cada comprobante recibido cae en uno de tres montones: **nueva** (se inserta), **igual** (solo se cuenta) o **distinta** (se informa en `propuesta_diferencia`, nunca se aplica). D18 resuelve los repetidos dentro de la misma descarga: se guarda la primera aparición y las siguientes se comparan con ella. Así la cuenta siempre cierra.
 
-La función no sabe nada de montos: compara cadenas (`asegurarCadenas` rechaza cualquier valor que no sea texto). Cada persistidor decide qué campos comparar; ventas compara fecha, moneda, tipo de cambio, documento y los 8 montos, nunca la razón social.
+La función no sabe nada de montos: compara cadenas (`asegurarCadenas` rechaza cualquier valor que no sea texto). Cada persistidor decide qué campos comparar; ventas compara fecha, moneda, tipo de cambio, documento y los montos, nunca la razón social (los cinco que agregó la 060, solo si no son 0.00; el FOB y las gratuitas no se comparan).
 
 Lo que SUNAT dejó de traer **no se borra**. Es como un auditor que recibe una segunda copia del registro: anota lo nuevo y las discrepancias, pero no tacha lo que ya estaba archivado.
 
@@ -198,7 +199,7 @@ El formato del archivo se detecta por el contenido: si empieza con `PK` es un `.
 
 ### El layout provisional y H-013-5
 
-Las columnas del archivo son un **layout versionado** en el dominio, igual que los formatos TXT del módulo 10: `LAYOUT_VENTAS_PROVISIONAL` (`packages/domain/src/ventas/layout.ts:27`), con `id: "RVIE-IMPORTACION-PROVISIONAL"` y `oficial: false`. SUNAT no ha entregado el anexo oficial, así que no se inventa.
+Las columnas del archivo son un **layout versionado** en el dominio, igual que los formatos TXT del módulo 10: `LAYOUT_VENTAS_PROVISIONAL` (`packages/domain/src/ventas/layout.ts:27`), con `id: "RVIE-IMPORTACION-PROVISIONAL"` y `oficial: false`. SUNAT no ha entregado el anexo oficial, así que no se inventa. Las cinco columnas que agregó la 060 son opcionales en él: ausente es 0.00.
 
 `apps/backend/src/modules/ventas/importar-propuesta.service.ts:139-143`:
 
@@ -244,7 +245,7 @@ Es el mismo método de 010 D7 que viste en el módulo 08: redondear cada columna
 
 ## 6. «No cuadra»
 
-Una venta del SIRE puede llegar con el total distinto de la suma de sus siete componentes. No se corrige sola (sería alterar lo que declaró el emisor), pero tampoco se esconde (D26). El contador puede arreglarla con una versión (sección 9); la fila `venta` queda igual. El cuadre se calcula **al leer**, sin columna en la tabla, con los montos vigentes.
+Una venta del SIRE puede llegar con el total distinto de la suma de sus doce componentes. No se corrige sola (sería alterar lo que declaró el emisor), pero tampoco se esconde (D26). El contador puede arreglarla con una versión (sección 9); la fila `venta` queda igual. El cuadre se calcula **al leer**, sin columna en la tabla, con los montos vigentes.
 
 `packages/domain/src/ventas/layout.ts:125-134`:
 
@@ -345,13 +346,13 @@ La segunda parte de la 059 (una migración) añadió la corrección de montos co
 
 ## 9. Corregir, poner en 0.00 y volver al original (059)
 
-`venta` no cambia: es la **versión 1**. Corregir, poner en 0.00 y volver al original **insertan** una fila en `venta_version` (migración 0115) con los 8 montos. La **vigente** es la de mayor `n`. Sin versiones, todo sale como antes, huella incluida. «Corregida» significa que algún monto vigente difiere del original, no que «tiene versiones»: una venta devuelta al original no está corregida.
+`venta` no cambia: es la **versión 1**. Corregir, poner en 0.00 y volver al original **insertan** una fila en `venta_version` (migración 0115) con todos los montos (ocho en la 0115; trece desde la 0116). La **vigente** es la de mayor `n`. Sin versiones, todo sale como antes, huella incluida. «Corregida» significa que algún monto vigente difiere del original, no que «tiene versiones»: una venta devuelta al original no está corregida.
 
 Piénsalo como un asiento de ajuste: el original no se borra, se anota encima lo que vale ahora.
 
 ### En el dominio
 
-`corregirVenta(venta, montos)` (`packages/domain/src/ventas/corregir.ts`) recibe los **7 componentes**; el total es su suma. Rechaza dólares (`venta_en_dolares`), lo que no cabe en `NUMERIC(14,2)` (`fuera_de_rango`) y `sin_cambios`. Reenviar los mismos 7 cuando el total del SIRE no cuadraba **sí** es un cambio. Avisa sin bloquear: `nota_en_positivo` (una nota de crédito 07 u 87 con algún monto positivo) y `venta_en_negativo` (otro comprobante con algún monto negativo).
+`corregirVenta(venta, montos, periodo)` (`packages/domain/src/ventas/corregir.ts`) recibe los **12 componentes**; el total es su suma. Rechaza dólares (`venta_en_dolares`), lo que no cabe en `NUMERIC(14,2)` (`fuera_de_rango`) y `sin_cambios`. Reenviar los mismos 12 cuando el total del SIRE no cuadraba **sí** es un cambio. Avisa sin bloquear: `nota_en_positivo` (una nota de crédito 07 u 87 con algún monto positivo), `venta_en_negativo` (otro comprobante con algún monto negativo, sin contar los descuentos), `ivap_no_cuadra` y `descuento_sin_igv` (hay descuento de base y no de IGV). El `periodo` dice si una nota de crédito es de un periodo anterior: en ella el IGV se mira sumado a su descuento (060, P-6 y P-7).
 
 ### Las rutas
 
@@ -370,7 +371,7 @@ Orden de los rechazos: cuerpo (400) → cliente (404, 409 archivado) → periodo
 
 ### Lo que impone la BD (0115)
 
-- `CHECK`: `n ≥ 2`; `cero` con todo en 0.00; total igual a la suma de los 7 (salvo `original`).
+- `CHECK`: `n ≥ 2`; `cero` con todo en 0.00; total igual a la suma de los componentes (salvo `original`; son doce desde la 0116).
 - Trigger al insertar: venta del mismo cliente y periodo y sin exclusión vigente; `corregir`, solo en soles; `original`, con montos idénticos a `venta`; `n` es la última + 1.
 - Nadie hace `UPDATE` ni `TRUNCATE`. Solo se borran las versiones de una venta agregada a mano (al quitarla) y las de un cliente en eliminación (purga, módulo 26).
 - RLS forzada, y auditoría `venta.corregida` con `{ periodo, accion }`, sin montos.
@@ -383,7 +384,44 @@ Orden de los rechazos: cuerpo (400) → cliente (404, 409 archivado) → periodo
 
 `leerExistentes` (descargar e importar de nuevo) compara con los montos de `venta`: una descarga no ve tu corrección como diferencia ni la pisa (013 D16). La correlatividad, el cruce con SOL y las notas no usan montos, con una excepción: una nota con todos sus montos vigentes en 0.00 ya no avisa (`notasDeVentas`).
 
-**Ojo al desplegar:** volver a una versión anterior de la app solo es seguro si `venta_version` está vacía (cuéntala como superusuario: con RLS forzada, otro rol ve 0). Con correcciones, generaría con los montos originales sin avisar; y aunque todas hayan vuelto al original, la Auditoría y quitar ventas manuales fallarían.
+**Ojo al desplegar:** volver a una versión anterior de la app solo es seguro si `venta_version` está vacía (cuéntala como superusuario: con RLS forzada, otro rol ve 0). Con correcciones, generaría con los montos originales sin avisar; y aunque todas hayan vuelto al original, la Auditoría y quitar ventas manuales fallarían. La 060 suma dos condiciones: ninguna fila usa las cinco columnas nuevas y ningún trabajo tiene el motivo `rango_no_soportado` ([guía 21](../guia/21-desplegar-en-vps.md)).
+
+## 10. Exportación, IVAP y descuentos (060)
+
+Antes, una sola venta con exportación, IVAP o descuento hacía rechazar **toda** la descarga: el modelo no tenía dónde ponerla y sumarla a «otros» cambiaba su sentido tributario. La 060 le da a cada monto su columna:
+
+| Columna del SIRE | En el código | ¿Suma? | Anexo 3 |
+|---|---|---|---|
+| Valor Facturado Exportación | `exportacion` | Sí | 14 |
+| Dscto BI, Dscto IGV / IPM | `descuentoBase`, `descuentoIgv` | Sí, en negativo | 16, 18 |
+| BI Grav IVAP, IVAP | `baseIvap`, `ivap` | Sí | 22, 23 |
+| Valor FOB Embarcado, Valor OP Gratuitas | `valorFob`, `opGratuitas` | No | No van |
+
+- **BD (0116).** `venta` y `venta_version` reciben las cinco que suman como `NUMERIC(14,2) NOT NULL DEFAULT 0.00`. Con un valor por omisión constante, PostgreSQL no reescribe las filas. En las ya guardadas ese 0.00 es cierto: el lector rechazaba otro valor. `valor_fob` y `op_gratuitas` (solo `venta`) son anulables: `NULL` es «sin dato».
+- **Lo anterior queda idéntico.** La huella y la comparación al volver a descargar solo nombran los nuevos si alguno no es 0.00.
+- **Equivalencia.** En una nota de crédito de un periodo anterior, base y descuento que suman lo mismo no cuentan como diferencia; el IGV, aparte (`notaEquivalente`, `packages/domain/src/ventas/equivalencia.ts`).
+- **Columnas en pantalla.** La grilla y el resumen muestran una opcional solo si el periodo la usa. Se mira fila por fila, no la suma:
+
+```ts
+// packages/domain/src/ventas/en-uso.ts
+return COLUMNAS_OPCIONALES.filter((c) => filas.some((f) => !Money.desde(f[c], "PEN").esCero()));
+```
+
+Así, una exportación de +100.00 y otra de −100.00 siguen mostrando la columna.
+
+- **Rango final.** De estas columnas, es la única que sigue frenando toda la propuesta de ventas. El lector revisa primero el rango de todo el archivo, para que su motivo no lo tape otro error:
+
+```ts
+// packages/sire-archivo/src/txt/valores.ts
+export function sinRango(valor: string): void {
+  if (valor !== "" && !GRAMATICA_CERO.test(valor)) throw new ErrorDatosSire("rango_no_soportado");
+}
+```
+
+El worker lo convierte en el motivo `rango_no_soportado`, sin reintentos; al importar es un `422` del mismo código.
+
+- **HTTP.** `corregir` exige los 12 montos: si falta uno, `400` y no se escribe nada. Al agregar, los cinco opcionales ausentes valen 0.00.
+- **Prorrata e IGV estimado.** Las gravadas y el IGV restan sus descuentos. La exportación y el IVAP todavía no entran en la prorrata (módulo 21).
 
 ## Práctica
 
@@ -419,7 +457,9 @@ const plan = d.planificarComplemento(
    { clave: "03|B001|291", campos: { total: "59.00" } },
    { clave: "03|B001|293", campos: { total: "10.00" } }]);
 console.log(JSON.stringify(plan));
-const m = (o) => ({ baseGravada: "0.00", igv: "0.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", ...o });
+const cero = { baseGravada: "0.00", descuentoBase: "0.00", igv: "0.00", descuentoIgv: "0.00", exportacion: "0.00", exonerada: "0.00",
+  inafecta: "0.00", isc: "0.00", baseIvap: "0.00", ivap: "0.00", icbper: "0.00", otros: "0.00" };
+const m = (o) => ({ ...cero, ...o });
 console.log(d.cuadraVenta(m({ baseGravada: "100.00", igv: "18.00", total: "118.00" }), "PEN"),
             d.cuadraVenta(m({ baseGravada: "100.00", igv: "18.00", total: "118.01" }), "PEN"));
 const r = d.resumirVentas([
@@ -431,8 +471,8 @@ console.log(JSON.stringify({ porTipo: r.porTipo.map(t => [t.tipo, t.cantidad, t.
 console.log(d.LAYOUT_VENTAS_PROVISIONAL.id, d.LAYOUT_VENTAS_PROVISIONAL.oficial, d.LAYOUT_VENTAS_PROVISIONAL.columnas.length);'
 # {"nuevas":["03|B001|293"],"iguales":1,"distintas":[{"clave":"03|B001|290","origenExistente":"sire","campos":["total"],"valoresSire":{"total":"120.00"}}]}
 # true false
-# {"porTipo":[["01",2,"137.45","24.74","162.19"],["07",1,"-50.00","-9.00","-59.00"]],"total":"103.19","sinConvertir":[{"clave":"01|F002|6","moneda":"USD"}],"avisos":["usd_sin_tipo_cambio"]}
-# RVIE-IMPORTACION-PROVISIONAL false 16
+# {"porTipo":[["01",2,"137.45","24.74","162.19"],["07",1,"-50.00","-9.00","-59.00"]],"total":"103.19","sinConvertir":[{"clave":"01|F002|6","moneda":"USD"}],"avisos":["usd_sin_tipo_cambio","usd_sin_comprobar"]}
+# RVIE-IMPORTACION-PROVISIONAL false 21
 ```
 
 Comprueba a mano la factura USD: 10.00 × 3.745 = 37.45 y 1.80 × 3.745 = 6.741 → 6.74; total 44.19. Con la F001-10 (118.00) da 162.19 para el tipo 01. La nota de crédito resta: 162.19 − 59.00 = 103.19. La F002-6 sin tipo de cambio no suma y sale en `sinConvertir`.
@@ -445,7 +485,7 @@ pnpm --filter @contapp/domain test correlatividad
 #       Tests  63 passed (63)
 ```
 
-Incluye `boleta-291.spec.ts` (el caso real sobre el fixture), `correlatividad.adv.spec.ts` (la ronda adversarial) y `correcciones-t18.spec.ts` (H-013-7 y H-013-8). Para todo el dominio de 013: `pnpm --filter @contapp/domain test correlatividad clave-comprobante complemento ventas` (16 archivos, 251 pruebas en esta corrida).
+Incluye `boleta-291.spec.ts` (el caso real sobre el fixture), `correlatividad.adv.spec.ts` (la ronda adversarial) y `correcciones-t18.spec.ts` (H-013-7 y H-013-8). Para todo el dominio de ventas: `pnpm --filter @contapp/domain test correlatividad clave-comprobante complemento ventas` (debe terminar en verde).
 
 **D. Ver las propuestas y las ventas manuales** (con la app levantada y una descarga hecha; `psql` como `postgres`):
 
@@ -462,17 +502,21 @@ FROM venta WHERE origen = 'manual' ORDER BY creada_en DESC LIMIT 5;
 ```bash
 cd packages/domain && node -e '
 const d = require("./dist");
-const v = { tipo: "01", moneda: "PEN", baseGravada: "300.00", igv: "54.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", total: "354.00" };
-const siete = (o) => ({ baseGravada: "300.00", igv: "54.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", ...o });
-const r = d.corregirVenta(v, siete({ baseGravada: "320.00", igv: "57.60" }));
+const cero = { descuentoBase: "0.00", descuentoIgv: "0.00", exportacion: "0.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00",
+  baseIvap: "0.00", ivap: "0.00", icbper: "0.00", otros: "0.00" };
+const v = { tipo: "01", moneda: "PEN", baseGravada: "300.00", igv: "54.00", ...cero, total: "354.00" };
+const doce = (o) => ({ baseGravada: "300.00", igv: "54.00", ...cero, ...o });
+const r = d.corregirVenta(v, doce({ baseGravada: "320.00", igv: "57.60" }));
 console.log(r.ok, r.montos.total, JSON.stringify(r.avisos));
 console.log(d.igvVentaCuadra({ tipo: "01", fecha: "2026-10-05", baseGravada: "320.00", igv: "57.70" }));
-console.log(d.corregirVenta(v, siete()).rechazo, d.corregirVenta({ ...v, moneda: "USD" }, siete({ igv: "1.00" })).rechazo);
-console.log(JSON.stringify(d.corregirVenta(v, siete({ baseGravada: "-300.00", igv: "-54.00" })).avisos));'
+console.log(d.corregirVenta(v, doce()).rechazo, d.corregirVenta({ ...v, moneda: "USD" }, doce({ igv: "1.00" })).rechazo);
+console.log(JSON.stringify(d.corregirVenta(v, doce({ baseGravada: "-300.00", igv: "-54.00" })).avisos));
+console.log(JSON.stringify(d.corregirVenta(v, doce({ baseIvap: "500.00", ivap: "20.02" })).avisos));'
 # true 377.60 []
 # false
 # sin_cambios venta_en_dolares
 # ["venta_en_negativo"]
+# ["ivap_no_cuadra"]
 ```
 
 ## Impacto en ContApp
@@ -486,11 +530,12 @@ console.log(JSON.stringify(d.corregirVenta(v, siete({ baseGravada: "-300.00", ig
 ## Errores comunes
 
 - **«Importar me da 422 `layout_no_oficial` en el servidor de pruebas.»** El layout provisional solo se acepta con `NODE_ENV` exactamente `development` o `test`. `staging` o vacío fallan a propósito (D20).
-- **«Quiero corregir el total de una venta del SIRE.»** El total no se escribe: se corrigen los siete componentes y el total es su suma («Corregir montos» en la pantalla, solo en soles). Un `UPDATE` sobre `venta` lo rechaza el trigger `venta_inmutable`.
+- **«Quiero corregir el total de una venta del SIRE.»** El total no se escribe: se corrigen los doce componentes y el total es su suma («Corregir montos» en la pantalla, solo en soles). Un `UPDATE` sobre `venta` lo rechaza el trigger `venta_inmutable`.
 - **«Me sale 409 `version_obsoleta`.»** Alguien cambió la venta antes que tú. Relee `…/versiones` y repite sobre lo nuevo.
 - **«Descargué otra vez y el total de la 290 sigue igual.»** Es lo esperado: complementar no pisa lo existente. Mira las diferencias de esa propuesta (`GET …/propuestas/:propuestaId/diferencias`). Con una venta corregida, la comparación es con `venta`, no con la versión vigente.
 - **«Agregué la B001-291 y da 409 `duplicado`.»** Ya existe una fila con esa clave (quizás `b001` o `00291`). Revisa la grilla antes de agregar.
 - **«La serie empieza en la 10 y no me avisa de la 1 a la 9.»** Correcto: solo se revisa entre el menor y el mayor número del periodo (P-5).
+- **«No veo la columna «Exportación» en la grilla.»** Solo sale si alguna venta del periodo tiene un monto distinto de 0.00 en ella.
 - **«Voy a sumar el resumen en el frontend.»** No: el frontend solo muestra cadenas del servidor y no suma (regla de `number`, módulo 08).
 
 ## Ejercicios
@@ -502,6 +547,7 @@ console.log(JSON.stringify(d.corregirVenta(v, siete({ baseGravada: "-300.00", ig
 5. ¿Por qué `cuadra` se calcula al leer y no se guarda como columna en `venta`?
 6. Dos personas corrigen la misma venta a la vez, las dos desde la versión 1. ¿Qué pasa?
 7. Una venta corregida se descarga otra vez y el SIRE trae los mismos datos de antes. ¿Aparece en «difieren»?
+8. ¿Por qué una venta guardada antes de la 060 no sale como distinta al volver a descargarla, si ahora se leen más columnas?
 
 <details><summary>Soluciones</summary>
 
@@ -512,6 +558,7 @@ console.log(JSON.stringify(d.corregirVenta(v, siete({ baseGravada: "-300.00", ig
 5. Porque `venta` es inmutable: no se podría actualizar la columna si cambiara la regla de cuadre, y el dominio ya tiene una sola verdad aritmética (`verificarCuadre`). Calcularlo al leer no requirió migración (D26).
 6. Una entra como versión 2 y la otra recibe `409 version_obsoleta`: el bloqueo advisory las pone en fila y, además, la única `(tenant_id, venta_id, n)` no admite dos versiones 2.
 7. No: la descarga compara con `venta`, el original (013 D16). La corrección sigue vigente.
+8. Porque un monto nuevo en 0.00 no viaja en la comparación: ausente es 0.00. Lo guardado antes tenía 0.00 en esas columnas, o no habría entrado.
 
 </details>
 

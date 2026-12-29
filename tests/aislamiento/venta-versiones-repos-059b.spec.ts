@@ -27,7 +27,7 @@ import {
   type Montos,
   type VentaLeida,
 } from "./venta-version-soporte";
-import { claveDe, contar, EscenarioVentas, MONTOS_CERO, PERIODO, type OpcionesVenta } from "./ventas-soporte";
+import { claveDe, contar, EscenarioVentas, MONTOS_CERO, NUEVOS, PERIODO, type OpcionesVenta } from "./ventas-soporte";
 
 const RECHAZADA = ["23505", "23514"];
 
@@ -60,7 +60,7 @@ afterAll(async () => {
 const comoX = <T>(fn: (tx: Tx) => Promise<T>) => backend.withTenant({ tenantId: X, userId: ux }, fn);
 const comoY = <T>(fn: (tx: Tx) => Promise<T>) => backend.withTenant({ tenantId: Y }, fn);
 
-/** Los 8 montos a partir de los que no son 0.00. */
+/** Los 13 montos (060a) a partir de los que no son 0.00. */
 const montos = (m: Partial<Montos>): Montos => ({ ...MONTOS_CERO, ...m });
 const F10 = montos({ baseGravada: "1000.00", igv: "180.00", total: "1180.00" });
 const F11 = montos({ baseGravada: "200.00", igv: "36.00", total: "236.00" });
@@ -195,7 +195,9 @@ describe("corregir (CA-6, CA-9)", () => {
     const { c, f12 } = await periodoSpec();
     await corregir(c, f12, F12_CORREGIDA);
     const existentes = await comoX((tx) => leerExistentes(tx, c.id, PERIODO));
-    expect(existentes.find((e) => e.clave === claveDe("01", "F001", "12"))!.campos).toMatchObject(F12);
+    // 060a: en `campos` no viaja un componente nuevo en 0.00 (CA-7), así que se quitan de lo esperado.
+    const deSiempre = Object.fromEntries(Object.entries(F12).filter(([k]) => !NUEVOS.some(([api]) => api === k)));
+    expect(existentes.find((e) => e.clave === claveDe("01", "F001", "12"))!.campos).toMatchObject(deSiempre);
   });
 
   it("la prorrata suma lo vigente; una corregida y excluida no suma, y restaurada vuelve corregida", async () => {
@@ -366,7 +368,9 @@ describe("rechazos (R-11, CA-10)", () => {
 
     await aCero(c, v);
     const [t] = await comoX((tx) => leerTotalesVentasProrrata(tx, c.id, [PERIODO]));
-    expect(t!.usd).toEqual([{ baseGravada: "0.00", igv: "0.00", exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.300" }]);
+    // 060a: la prorrata devuelve además los dos descuentos, aparte.
+    const usd = { baseGravada: "0.00", igv: "0.00", exonerada: "0.00", inafecta: "0.00", descuentoBase: "0.00", descuentoIgv: "0.00" };
+    expect(t!.usd).toEqual([{ ...usd, tipoCambio: "3.300" }]);
     await volver(c, v, 2);
     expect(await leer(c, v)).toMatchObject({ ...original, version: 3, corregida: false });
   });

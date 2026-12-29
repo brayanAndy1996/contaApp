@@ -116,6 +116,8 @@ describe("/clientes/:id/ventas/importar · archivo real del SIRE (044)", () => {
     [400, { codigo: "columnas_faltantes" }, S.columnasFaltantes],
     [422, { codigo: "columna_sin_equivalente" }, S.columnaSinEquivalente],
     [422, { codigo: "filas_con_errores" }, S.filasConErrores],
+    // Spec 060a (R-9): comprobantes agrupados por rango.
+    [422, { codigo: "rango_no_soportado" }, S.rangoNoSoportado],
   ] as const;
 
   it.each(ERRORES)("vista previa %i %j: mensaje claro en un alert, sin vista previa ni confirmar", async (status, cuerpo, mensaje) => {

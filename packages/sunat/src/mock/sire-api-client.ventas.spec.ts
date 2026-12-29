@@ -41,7 +41,9 @@ const OBLIGATORIAS = [
   "total",
 ] as const;
 // Spec 043 (CA-12 b): `datosOficiales` es la columna opcional nueva de `FilaVentaSire` (nombre del cliente y documento modificado).
-const OPCIONALES = ["tipoDocContraparte", "tipoCambio", "datosOficiales"] as const;
+// Spec 060a: en el mock los 5 componentes nuevos pueden venir o no («ausente = 0.00», los JSON actuales siguen valiendo).
+const NUEVOS_060 = ["exportacion", "descuentoBase", "descuentoIgv", "baseIvap", "ivap"] as const;
+const OPCIONALES = ["tipoDocContraparte", "tipoCambio", "datosOficiales", ...NUEVOS_060] as const;
 const MONTOS = ["baseGravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros", "total"] as const;
 const COLUMNAS_DE_COMPRAS = ["rucContraparte", "biDg", "igvDg", "biDgng", "igvDgng", "biDng", "igvDng", "noGravado"];
 
@@ -51,6 +53,9 @@ async function ventas(ruc: string, periodo: string, mock = new MockSireApiClient
   return p;
 }
 const clave = (f: { tipo: string; serie: string; numero: string }) => `${f.tipo}-${f.serie}-${f.numero}`;
+
+// Spec 060a: componentes nuevos de `FilaVentaSire`. Van con spread para que compile antes y después de agregarlos al tipo.
+const NUEVOS_EN_CERO = { exportacion: "0.00", descuentoBase: "0.00", descuentoIgv: "0.00", baseIvap: "0.00", ivap: "0.00" };
 
 describe("tipos del puerto (013, D12): se verifican con typecheck", () => {
   it("FilaVentaSire lleva los 8 montos como cadenas y los dos opcionales", () => {
@@ -79,6 +84,7 @@ describe("tipos del puerto (013, D12): se verifican con typecheck", () => {
       icbper: "0.00",
       otros: "0.00",
       total: "118.00",
+      ...NUEVOS_EN_CERO,
     };
     expect(sinOpcionales.tipoCambio).toBeUndefined();
     expect(sinOpcionales.tipoDocContraparte).toBeUndefined();
@@ -101,12 +107,13 @@ describe("tipos del puerto (013, D12): se verifican con typecheck", () => {
       otros: "0.00",
       total: "118.00",
     } as const;
+    const completa = { ...base, ...NUEVOS_EN_CERO };
     // @ts-expect-error el monto es una cadena decimal, nunca `number`
-    const numerico: FilaVentaSire = { ...base, total: 118 };
+    const numerico: FilaVentaSire = { ...completa, total: 118 };
     // @ts-expect-error `biDg` es una columna de compras
-    const conCompras: FilaVentaSire = { ...base, biDg: "100.00" };
+    const conCompras: FilaVentaSire = { ...completa, biDg: "100.00" };
     // @ts-expect-error `rucContraparte` es de compras: ventas usa `docContraparte`
-    const conRuc: FilaVentaSire = { ...base, rucContraparte: "20700000011" };
+    const conRuc: FilaVentaSire = { ...completa, rucContraparte: "20700000011" };
     expect([numerico, conCompras, conRuc]).toHaveLength(3);
   });
 
@@ -166,6 +173,7 @@ describe("MockSireApiClient ventas: fixture del contribuyente de prueba (CA-1)",
         ).toContain(k);
       }
       for (const k of COLUMNAS_DE_COMPRAS) expect(claves).not.toContain(k);
+      for (const k of NUEVOS_060) expect((fila as unknown as Record<string, unknown>)[k] ?? "0.00", `${clave(fila)}.${k}`).toBe("0.00");
     }
   });
 

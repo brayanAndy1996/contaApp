@@ -132,6 +132,8 @@ describe("0030 · existe con las columnas y tipos del plan (D14b)", () => {
         "exonerada", "inafecta", "isc", "icbper", "otros", "total", "creada_por", "creada_en",
         // Spec 043 (0100): datos del formato oficial.
         "fecha_vencimiento", "mod_fecha", "mod_tipo", "mod_serie", "mod_numero", "nombre_contraparte",
+        // Spec 060a (0116): exportación, IVAP, descuentos y los dos informativos.
+        "descuento_base", "descuento_igv", "exportacion", "base_ivap", "ivap", "valor_fob", "op_gratuitas",
       ].sort(),
     );
     const por = Object.fromEntries(cols.map((c) => [c.column_name, c]));

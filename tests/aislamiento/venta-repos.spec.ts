@@ -59,6 +59,11 @@ interface VentaNueva {
   icbper: string;
   otros: string;
   total: string;
+  descuentoBase: string;
+  descuentoIgv: string;
+  exportacion: string;
+  baseIvap: string;
+  ivap: string;
 }
 type VentaFila = VentaNueva & {
   id: string;
@@ -184,6 +189,12 @@ const venta = (tipo: string, serie: string, numero: string, o: Partial<VentaNuev
   icbper: "0.00",
   otros: "0.00",
   total: "118.00",
+  // 060a: los componentes son obligatorios en `VentaNueva`.
+  descuentoBase: "0.00",
+  descuentoIgv: "0.00",
+  exportacion: "0.00",
+  baseIvap: "0.00",
+  ivap: "0.00",
   ...o,
 });
 const claves = (r: { clave: string }[]) => r.map((x) => x.clave);

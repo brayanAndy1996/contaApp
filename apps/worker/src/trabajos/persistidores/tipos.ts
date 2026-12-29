@@ -3,7 +3,7 @@
 // cada libro solo aporta lo suyo (validar sus filas, leer lo existente e insertar las nuevas). 014 agrega el de compras
 // en `index.ts` sin tocar nada común.
 import type { ContappDb, FilaComplementable, Tx } from "@contapp/db";
-import type { ExistenteComplemento } from "@contapp/domain";
+import type { EquivalenciaComplemento, ExistenteComplemento } from "@contapp/domain";
 import type { RedisEncolado } from "../encolar-xml.js";
 
 export type LibroSire = "compras" | "ventas";
@@ -59,6 +59,11 @@ export interface PersistidorLibro<D = unknown> {
     tx: TxPersistidor,
     ctx: ContextoPersistidor,
   ): Promise<ExistenteComplemento[]>;
+  /**
+   * Opcional (060a, R-3): de lo que difiere entre lo guardado y lo recibido, lo que de verdad es distinto en ese periodo. Sin ella cuenta
+   * todo lo que difiere.
+   */
+  equivalencia?(periodo: string): EquivalenciaComplemento;
   /** Inserta las filas nuevas (primera aparición de cada clave) con su propuesta. Nunca actualiza. */
   insertar(
     tx: TxPersistidor,

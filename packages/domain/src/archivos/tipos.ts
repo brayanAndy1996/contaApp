@@ -13,6 +13,7 @@ import type {
 } from "../prevalidacion/index";
 import type { ContextoReglas } from "../reglas/index";
 import type { Entero } from "../texto/entero";
+import type { MontosVenta } from "../ventas/columnas";
 
 export type CodigoAvisoArchivo =
   | "R-ISC"
@@ -22,6 +23,8 @@ export type CodigoAvisoArchivo =
   | "RAZON_SOCIAL_RECORTADA"
   | "SIN_FILAS"
   | "NOTA_DE_EXCLUIDA"
+  | "IVAP_NO_CUADRA"
+  | "DESCUENTO_SIN_IGV"
   | "FECHA_CORREGIDA"
   | "TC_CORREGIDO";
 
@@ -103,7 +106,7 @@ export interface CompraLeidaPlana {
 }
 
 /** Lo que `packages/db` entrega de cada venta, con `excluida` = tiene una exclusión vigente. */
-export interface VentaLeidaPlana {
+export interface VentaLeidaPlana extends MontosVenta {
   readonly id: string;
   readonly origen: "sire" | "manual";
   readonly tipo: string;
@@ -116,14 +119,6 @@ export interface VentaLeidaPlana {
   readonly docContraparte: string;
   readonly moneda: Moneda;
   readonly tipoCambio: string | null;
-  readonly baseGravada: string;
-  readonly igv: string;
-  readonly exonerada: string;
-  readonly inafecta: string;
-  readonly isc: string;
-  readonly icbper: string;
-  readonly otros: string;
-  readonly total: string;
   readonly excluida: boolean;
   /** Datos del formato oficial de la venta (043); ausente si no trae ninguno. */
   readonly datosOficiales?: DatosOficiales;

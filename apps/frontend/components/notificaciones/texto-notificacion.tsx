@@ -31,6 +31,8 @@ const MOTIVOS: Record<string, string> = {
   error_interno: "ocurrió un error interno",
   marcado_por_sunat: "SUNAT marcó el mensaje como leído al abrirlo; no se volverá a intentar. Revisa el buzón en SOL",
   credencial_ilegible: "no se pudo leer la credencial guardada. Vuelve a ingresarla en el cliente",
+  rango_no_soportado:
+    "la propuesta trae comprobantes agrupados por rango (columna «Nro Final (Rango)»), que ContApp aún no maneja",
 };
 
 // Spec 032 (D-23, D-24): aviso al creador cuando su envío a SUNAT llega a un estado final. Solo códigos en `params`.

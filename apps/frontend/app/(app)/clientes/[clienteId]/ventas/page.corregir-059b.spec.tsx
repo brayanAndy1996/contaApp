@@ -10,6 +10,7 @@ import type { Llamada, Manejador } from "../../../../../pruebas/soporte";
 import {
   BASE,
   CLIENTE_ID,
+  MENSAJES_VENTAS as PRUEBA,
   PERIODO,
   PERMISOS,
   TEXTOS_059B as T,
@@ -33,12 +34,15 @@ import {
 // Spec 059b · C7 (R-7, R-8, R-11, R-12; CA-6, CA-7, CA-10, CA-12): menú «Más» de la fila, insignias y el diálogo
 // «Corregir montos». El navegador no calcula ni decide: total, bloqueos y avisos salen de `POST …/corregir/vista`.
 //
+// Spec 060a (R-6): los componentes pasan de 7 a 12; el diálogo y los cuerpos de vista y guardado llevan los 12 (cambia el
+// contrato: con 7 el servidor responde 400). Lo propio de la 060a está en `page.exportacion-060.spec.tsx`.
+//
 // CONTRATO que fija para C8 (textos en `TEXTOS_059B`):
 //  - Cada fila: botón «Más» (nombre «Más acciones de B001-290») que abre un `menu` (`components/ui/dropdown-menu`).
 //    Ítems, en orden: «Corregir montos» (solo PEN), «Poner en 0.00», «Volver al original» (solo `corregida`), «Historial».
 //    Excluida o sin `sire.clasificar` o cliente archivado: solo «Historial». Periodo bloqueado: las escrituras no se
 //    pueden usar (ausentes o deshabilitadas) e «Historial» sí.
-//  - `dialog` «Corregir montos B001-290» (el nombre empieza así y lleva el comprobante): 7 campos con las etiquetas de
+//  - `dialog` «Corregir montos B001-290» (el nombre empieza así y lleva el comprobante): 12 campos (060a) con las etiquetas de
 //    `M.campos` (sin campo «Total»), el total de `despues.total`, cada `bloqueos[].explicacion`, el aviso de nota en
 //    positivo, «Guardar» y «Cancelar».
 //  - Vista: `POST …/:id/corregir/vista {montos}`, con espera. Sin cambios en una venta que cuadra no se pide; en una que
@@ -307,7 +311,7 @@ describe("059b · insignias de la grilla", () => {
 });
 
 describe("059b · «Corregir montos»", () => {
-  it("trae los 7 montos vigentes, sin campo «Total», y sin cambios no pide la vista ni deja guardar", async () => {
+  it("trae los 12 montos vigentes, sin campo «Total», y sin cambios no pide la vista ni deja guardar", async () => {
     const f = await montar({ extra: () => ({ [rutaVista(F12)]: vistaDe(F12, "590.00") }) });
     const user = userEvent.setup();
     const menu = await abrirMenu(user, "F001-12");
@@ -317,7 +321,7 @@ describe("059b · «Corregir montos»", () => {
     await act(() => vi.advanceTimersByTimeAsync(5000));
     const m = piezasDe(screen.getByRole("dialog", { name: new RegExp(`^${T.corregir}.*F001-12`) }));
     for (const [campo, valor] of Object.entries(componentesDe(montosVentaDe(F12)))) {
-      expect(m.campo(M.campos[campo as keyof typeof M.campos]).value).toBe(valor);
+      expect(m.campo(PRUEBA.campos[campo as keyof typeof PRUEBA.campos]).value).toBe(valor);
     }
     expect(m.d.queryByLabelText(M.campos.total)).toBeNull();
     expect(f.de(rutaVista(F12))).toHaveLength(0);
@@ -329,7 +333,7 @@ describe("059b · «Corregir montos»", () => {
     expect(m.guardar().disabled).toBe(true);
   });
 
-  it("espera a que se termine de escribir: una sola vista, con los 7 montos", async () => {
+  it("espera a que se termine de escribir: una sola vista, con los 12 montos", async () => {
     const f = await montar({ extra: () => ({ [rutaVista(F12)]: vistaDe(F12, "649.00") }) });
     const user = userEvent.setup();
     const m = await abrirCorregir(user, F12);
@@ -511,7 +515,7 @@ describe("059b · «Corregir montos»", () => {
     await vi.waitFor(() => expect(f.de(rutaGuardar(F12))).toHaveLength(1));
   });
 
-  it("si el total del SIRE no cuadraba, reenviar los mismos 7 montos sí es un cambio", async () => {
+  it("si el total del SIRE no cuadraba, reenviar los mismos 12 montos sí es un cambio", async () => {
     const descuadrada = ventaDe({ numero: "294", total: "118.01", cuadra: false });
     const f = await montar({
       filas: [descuadrada],

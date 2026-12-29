@@ -181,24 +181,25 @@ export function resumirCopias(originales: readonly FilaCopia[], vigentes: readon
 
 // ---------------------------------------------------------------- ventas (012b)
 /**
- * IGV de la venta en PEN, o `null` si es USD y no convierte (sin TC, TC inválido o fuera de
- * NUMERIC(14,2)). En USD, `redondearSunat(igv × tc)` por columna (010 D7), como resumirVentas (013):
- * no exige que la venta cuadre.
+ * IGV de la venta en PEN y su descuento (060, R-7; el IVAP no es IGV), o `null` si es USD y no convierte (sin TC, TC
+ * inválido o fuera de NUMERIC(14,2)). En USD, `redondearSunat(columna × tc)` por columna (010 D7), como resumirVentas
+ * (013): no exige que la venta cuadre.
  */
-function igvVentaEnPen(f: FilaVentaCopia): Money | null {
-  if (f.moneda === "PEN") return f.montos.igv;
+function igvVentaEnPen(f: FilaVentaCopia): readonly Money[] | null {
+  const partes = [f.montos.igv, f.montos.descuentoIgv];
+  if (f.moneda === "PEN") return partes;
   const tc = f.tipoCambio === null ? null : tipoCambioDe(f.tipoCambio);
   if (tc === null) return null;
   try {
     // redondearSunat conserva la moneda (USD): se reexpresa en PEN por su cadena canónica.
-    return Money.desde(redondearSunat(f.montos.igv.por(tc)).toString(), "PEN");
+    return partes.map((m) => Money.desde(redondearSunat(m.por(tc)).toString(), "PEN"));
   } catch {
     // Con un Money y un TipoCambio reales solo puede exceder NUMERIC(14,2).
     return null;
   }
 }
 
-/** 059b: lo único que se corrige de una venta son sus ocho montos. */
+/** 059b: lo único que se corrige de una venta son sus trece montos. */
 function corregida(original: FilaVentaCopia, vigente: FilaVentaCopia): boolean {
   if (original.moneda !== vigente.moneda) return true;
   return COLUMNAS_VENTA.some((c) => !original.montos[c].igual(vigente.montos[c]));
@@ -206,8 +207,8 @@ function corregida(original: FilaVentaCopia, vigente: FilaVentaCopia): boolean {
 
 /**
  * Resumen de ventas sobre copias ya leídas: `modificadas` son las corregidas (059b) y el impacto es
- * solo el total: Σ IGV de las vigentes no excluidas − Σ IGV de las originales, en PEN. Una excluida
- * resta su IGV; la USD sin TC va a `filasSinConvertir` y no suma en ningún lado.
+ * solo el total: Σ IGV de las vigentes no excluidas − Σ IGV de las originales, en PEN, con su descuento
+ * (060). Una excluida resta su IGV; la USD sin TC va a `filasSinConvertir` y no suma en ningún lado.
  */
 export function resumirCopiasVentas(
   originales: readonly FilaVentaCopia[],
@@ -220,9 +221,9 @@ export function resumirCopiasVentas(
   const igv: Money[] = [];
   const sinConvertir = new Set<string>();
   const acumular = (f: FilaVentaCopia, resta: boolean): void => {
-    const x = igvVentaEnPen(f);
-    if (x === null) sinConvertir.add(f.id);
-    else igv.push(resta ? x.negar() : x);
+    const partes = igvVentaEnPen(f);
+    if (partes === null) sinConvertir.add(f.id);
+    else igv.push(...partes.map((x) => (resta ? x.negar() : x)));
   };
   for (const { vigente } of suman) acumular(vigente, false);
   for (const f of originales) acumular(f, true);

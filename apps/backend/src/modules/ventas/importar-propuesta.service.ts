@@ -17,6 +17,7 @@ import {
 import {
   claveNormalizada,
   LAYOUT_VENTAS_PROVISIONAL,
+  notaEquivalente,
   planificarComplemento,
   validarFilaVenta,
   type ErrorFilaVenta,
@@ -48,7 +49,7 @@ import { leerCsvTabla } from "../importacion/lector-csv.js";
 import { leerXlsxTabla } from "../importacion/lector-xlsx.js";
 import { columnasDePerfil, type FilaTabla, type PerfilTabla } from "../importacion/tabla.js";
 import { ErrorArchivo, LIMITES_VENTAS } from "../importacion/tipos.js";
-import { aPropuestaDto, exigirCliente, exigirEscrituraVentas, periodoDe } from "./apoyo.js";
+import { aPropuestaDto, exigirCliente, exigirEscrituraVentas, montosDe, periodoDe } from "./apoyo.js";
 import { VentasError } from "./errores.js";
 
 /** Columnas del layout provisional de 009/013 (D6, D14b): sus nombres son los campos de `FilaVentaSire`. */
@@ -99,9 +100,15 @@ interface FilaEvaluada {
   fila?: FilaVentaValida;
   /** D22: avisos que no bloquean, en orden fijo; vacío en una fila con error (no se evalúa). */
   advertencias: MotivoAdvertenciaVenta[];
-  /** Spec 043: datos para SUNAT que trae la fila del archivo real (ya validados por el mapeo); solo en una fila válida. */
-  datosOficiales?: FilaVentaSire["datosOficiales"];
+  /** Lo del archivo real que `validarFilaVenta` no devuelve; solo en una fila válida. */
+  delSire?: DatosDelSire;
 }
+
+/**
+ * Lo que se guarda tal como lo dejó el mapeo del archivo real, ya validado por él: los datos para SUNAT (043) y FOB y gratuitas (060a,
+ * informativos: no suman ni se comparan). El layout provisional no los trae.
+ */
+type DatosDelSire = Pick<FilaVentaSire, "datosOficiales" | "valorFob" | "opGratuitas">;
 
 /** D22: `descuadre` si el total no cuadra y `tipo_cambio_requerido` si es USD sin tipo de cambio (orden fijo). */
 function advertenciasDe(fila: FilaVentaValida, cuadra: boolean): MotivoAdvertenciaVenta[] {
@@ -111,14 +118,18 @@ function advertenciasDe(fila: FilaVentaValida, cuadra: boolean): MotivoAdvertenc
   return a;
 }
 
-/** Evalúa una fila del archivo: una celda peligrosa la descarta sin más; si no, la juzga `validarFilaVenta` (dominio). */
-function evaluar(f: FilaTabla<string>, datosOficiales?: FilaVentaSire["datosOficiales"]): FilaEvaluada {
-  if (f.formulas.length > 0 || Object.values(f.valores).some(esPeligrosa)) {
-    return { n: f.n, motivos: ["celda_peligrosa"], advertencias: [] };
-  }
-  const cruda: Record<string, string> = {};
-  for (const [campo, valor] of Object.entries(f.valores)) {
-    const v = valor.trim();
+/**
+ * Evalúa una fila del archivo: una celda peligrosa la descarta sin más; si no, la juzga `validarFilaVenta` (dominio). Los montos del archivo
+ * real (`delSire`) no pasan por la revisión de celdas: el mapeo ya los dejó como decimales canónicos.
+ */
+function evaluar(f: FilaTabla<string>, delSire?: FilaVentaSire): FilaEvaluada {
+  const peligrosa: FilaEvaluada = { n: f.n, motivos: ["celda_peligrosa"], advertencias: [] };
+  if (f.formulas.length > 0) return peligrosa;
+  const cruda: Record<string, string> = delSire === undefined ? {} : { ...montosDe(delSire) };
+  for (const campo of Object.keys(f.valores)) {
+    const celda = f.valores[campo]!;
+    if (esPeligrosa(celda)) return peligrosa;
+    const v = celda.trim();
     if (v !== "") cruda[campo] = v;
   }
   // La serie se guarda en mayúsculas, como la de una venta agregada a mano, para no crear una serie aparte (D7).
@@ -130,7 +141,7 @@ function evaluar(f: FilaTabla<string>, datosOficiales?: FilaVentaSire["datosOfic
         motivos: [],
         fila: r.fila,
         advertencias: advertenciasDe(r.fila, r.cuadra),
-        ...(datosOficiales === undefined ? {} : { datosOficiales }),
+        ...(delSire === undefined ? {} : { delSire }),
       }
     : { n: f.n, motivos: motivosDe(r.errores), advertencias: [] };
 }
@@ -160,12 +171,13 @@ function errorDeSire(e: ErrorDatosSire | ErrorPortalSire): VentasError {
     if (e.detalle === "respuesta_ajena") return new VentasError("archivo_ajeno");
     if (e.detalle === "fila_invalida") return new VentasError("filas_con_errores");
     if (e.detalle === "columna_no_soportada") return new VentasError("columna_sin_equivalente");
+    if (e.detalle === "rango_no_soportado") return new VentasError("rango_no_soportado");
     return new VentasError("archivo_invalido");
   }
   return new VentasError(e.detalle === "encabezado" ? "columnas_faltantes" : "archivo_invalido");
 }
 
-/** Una fila del SIRE como las celdas de texto del layout provisional, para pasar por el mismo `validarFilaVenta`. */
+/** Las celdas de una fila del SIRE que no son montos, como las del layout provisional, para pasar por la misma revisión. */
 function aFilaTabla(f: FilaVentaSire, n: number): FilaTabla<string> {
   return {
     n,
@@ -179,14 +191,6 @@ function aFilaTabla(f: FilaVentaSire, n: number): FilaTabla<string> {
       fechaEmision: f.fechaEmision,
       moneda: f.moneda,
       tipoCambio: f.tipoCambio ?? "",
-      baseGravada: f.baseGravada,
-      igv: f.igv,
-      exonerada: f.exonerada,
-      inafecta: f.inafecta,
-      isc: f.isc,
-      icbper: f.icbper,
-      otros: f.otros,
-      total: f.total,
     },
   };
 }
@@ -197,7 +201,7 @@ function leerArchivoReal(cuerpo: Uint8Array, esperado: { ruc: string; periodo: s
     // Lo mismo que la importación de compras (R-1, R-3): ZIP con tope descomprimido de 16 MiB, otra codificación rechazada y tope de
     // filas y celdas sobre los bytes, todo en `txtParaImportar` de `sire-archivo`.
     const txt = txtParaImportar(cuerpo, LIMITES_VENTAS.maxFilas);
-    return mapearVentas(leerTxt(txt), esperado).map((f, i) => evaluar(aFilaTabla(f, i + 2), f.datosOficiales));
+    return mapearVentas(leerTxt(txt), esperado).map((f, i) => evaluar(aFilaTabla(f, i + 2), f));
   } catch (e) {
     if (e instanceof ErrorArchivoDemasiadoGrande) throw new VentasError("propuesta_demasiado_grande");
     if (e instanceof ErrorDatosSire || e instanceof ErrorPortalSire) throw errorDeSire(e);
@@ -313,8 +317,14 @@ export class ImportarPropuestaService {
       return {
         // Spec 043: el nombre del cliente, el vencimiento y el documento modificado del archivo real van solo a `datos`; la
         // comparación con lo guardado (D16) y el hash del contenido no los miran.
+        // 060a: FOB y gratuitas, también; sin dato en el archivo quedan en NULL.
         ...prepararFilaVenta(
-          e.datosOficiales === undefined ? f : { ...f, datosOficiales: e.datosOficiales },
+          {
+            ...f,
+            valorFob: e.delSire?.valorFob ?? null,
+            opGratuitas: e.delSire?.opGratuitas ?? null,
+            ...(e.delSire?.datosOficiales === undefined ? {} : { datosOficiales: e.delSire.datosOficiales }),
+          },
           claveNormalizada(f.tipo, f.serie, f.numero),
         ),
         tipo: f.tipo,
@@ -338,7 +348,8 @@ export class ImportarPropuestaService {
         trabajoId: null,
         filas,
         leerExistentes: async (x) => (await leerExistentes(x, clienteId, periodo)).map(existenteComplementable),
-        planificar: planificarComplemento,
+        // 060a (R-3): una nota de periodo anterior vale lo mismo en base que en descuentos.
+        planificar: (existentes, recibidas) => planificarComplemento(existentes, recibidas, notaEquivalente(periodo)),
         insertar: (x, propuestaId, nuevas) =>
           insertarVentas(
             x,

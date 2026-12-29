@@ -33,6 +33,8 @@ const fila = (o: Partial<ComprobanteEmitidoSol> = {}): ComprobanteEmitidoSol => 
   fuente: "portal",
   ...o,
 });
+// Spec 060a: componentes nuevos de `FilaVentaSire`. Van con spread para que compile antes y después de agregarlos al tipo.
+const NUEVOS_EN_CERO = { exportacion: "0.00", descuentoBase: "0.00", descuentoIgv: "0.00", baseIvap: "0.00", ivap: "0.00" };
 const venta = (o: Partial<FilaVentaSire> = {}): FilaVentaSire => ({
   tipo: "01",
   serie: "F001",
@@ -48,6 +50,7 @@ const venta = (o: Partial<FilaVentaSire> = {}): FilaVentaSire => ({
   icbper: "0.00",
   otros: "0.00",
   total: "118.00",
+  ...NUEVOS_EN_CERO,
   ...o,
 });
 const claveDe = (f: { tipo: string; serie: string; numero: string }) => `${f.tipo}|${f.serie.toUpperCase()}|${f.numero.replace(/^0+(?=.)/, "")}`;

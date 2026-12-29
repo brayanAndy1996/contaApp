@@ -5,7 +5,9 @@ import * as shared from "../index.js";
 // Spec 059b · C1 (rojo). Contratos HTTP de corregir ventas y ponerlas en 0.00 (plan 059b «HTTP»; R-7 a R-9, R-12). Los
 // esquemas se leen por nombre del índice del paquete para que el typecheck no dependa de que ya existan. Nombres que fija
 // esta prueba para C2 (`ventas/correccion.ts`):
-//  - corregirVentaSchema: ESTRICTO, {versionBase, montos}; montos ESTRICTO con los 7 componentes (sin total), cadenas.
+//  - corregirVentaSchema: ESTRICTO, {versionBase, montos}; montos ESTRICTO con los 12 componentes (sin total), cadenas.
+//    Spec 060a (R-6, CA-3): antes eran 7; se suman exportación, descuentos e IVAP, y si falta uno se rechaza (nunca 0.00 por omisión).
+//    Los montos de las respuestas (antes, después, historial) son 13 (12 + total), y los avisos suman `ivap_no_cuadra`.
 //  - vistaCorregirVentaSchema: ESTRICTO, {montos}.
 //  - ponerVentaEnCeroSchema y volverVentaAlOriginalSchema: ESTRICTOS, {versionBase}.
 //  - vistaCorregirVentaRespuestaSchema: {antes: 8 montos, despues: 8 montos, bloqueos: {codigo, campo: string | null,
@@ -28,16 +30,58 @@ const datos = (nombre: string, v: unknown) => {
 };
 const rechaza = (nombre: string, v: unknown) => expect(analizar(nombre, v).success).toBe(false);
 
-const componentes = { baseGravada: "550.00", igv: "99.00", exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00" };
+const componentes = {
+  baseGravada: "550.00",
+  igv: "99.00",
+  exonerada: "0.00",
+  inafecta: "0.00",
+  isc: "0.00",
+  icbper: "0.00",
+  otros: "0.00",
+  exportacion: "0.00",
+  descuentoBase: "0.00",
+  descuentoIgv: "0.00",
+  baseIvap: "0.00",
+  ivap: "0.00",
+};
+const NUEVOS = ["exportacion", "descuentoBase", "descuentoIgv", "baseIvap", "ivap"] as const;
+const sinClaves = (o: object, claves: readonly string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !claves.includes(k)));
+/** Un valor distinto por componente: ninguno puede perderse ni cambiar de clave. */
+const doce = {
+  baseGravada: "1.01",
+  igv: "2.02",
+  exonerada: "3.03",
+  inafecta: "4.04",
+  isc: "5.05",
+  icbper: "6.06",
+  otros: "7.07",
+  exportacion: "8.08",
+  descuentoBase: "-9.09",
+  descuentoIgv: "-10.10",
+  baseIvap: "11.11",
+  ivap: "0.44",
+};
 const montos = { ...componentes, total: "649.00" };
 
 describe.each([
   ["corregirVentaSchema", { versionBase: 1 }],
   ["vistaCorregirVentaSchema", {}],
 ])("%s", (nombre, base) => {
-  it("acepta los 7 componentes y no los altera", () => {
-    const cuerpo = { ...base, montos: componentes };
+  it("acepta los 12 componentes y no los altera", () => {
+    const cuerpo = { ...base, montos: doce };
     expect(datos(nombre, cuerpo)).toEqual(cuerpo);
+  });
+
+  it("con solo los 7 de antes se rechaza (CA-3: nunca se completa con 0.00)", () => {
+    rechaza(nombre, { ...base, montos: sinClaves(componentes, NUEVOS) });
+  });
+
+  it.each(NUEVOS)("rechaza %s como number, nulo o con 3 decimales", (clave) => {
+    for (const v of [5, null, "5.001", ""]) rechaza(nombre, { ...base, montos: { ...componentes, [clave]: v } });
+  });
+
+  it.each(["valorFob", "opGratuitas"])("no admite %s: no se corrige", (clave) => {
+    rechaza(nombre, { ...base, montos: { ...componentes, [clave]: "1.00" } });
   });
 
   it("acepta negativos (notas) y menos de 2 decimales", () => {
@@ -45,7 +89,7 @@ describe.each([
     expect(datos(nombre, cuerpo)).toEqual(cuerpo);
   });
 
-  it.each(Object.keys(componentes))("exige %s", (clave) => {
+  it.each(Object.keys(componentes))("exige %s (cada uno de los 12)", (clave) => {
     const resto = Object.fromEntries(Object.entries(componentes).filter(([k]) => k !== clave));
     rechaza(nombre, { ...base, montos: resto });
   });
@@ -111,6 +155,21 @@ describe("vistaCorregirVentaRespuestaSchema", () => {
     expect(datos("vistaCorregirVentaRespuestaSchema", limpia)).toEqual(limpia);
   });
 
+  it("admite el aviso `ivap_no_cuadra` (060a, P-5) sin bloqueos", () => {
+    const conIvap = { ...vista, bloqueos: [], avisos: ["ivap_no_cuadra"] };
+    expect(datos("vistaCorregirVentaRespuestaSchema", conIvap)).toEqual(conIvap);
+  });
+
+  it("admite el aviso `descuento_sin_igv` (060a, P-7) sin bloqueos", () => {
+    const sinIgv = { ...vista, bloqueos: [], avisos: ["descuento_sin_igv"] };
+    expect(datos("vistaCorregirVentaRespuestaSchema", sinIgv)).toEqual(sinIgv);
+  });
+
+  it.each(NUEVOS)("exige %s en `antes` y en `despues`", (clave) => {
+    rechaza("vistaCorregirVentaRespuestaSchema", { ...vista, antes: sinClaves(vista.antes, [clave]) });
+    rechaza("vistaCorregirVentaRespuestaSchema", { ...vista, despues: sinClaves(vista.despues, [clave]) });
+  });
+
   it("admite el aviso `venta_en_negativo` (P-10)", () => {
     const negativa = { ...vista, bloqueos: [], avisos: ["venta_en_negativo"] };
     expect(datos("vistaCorregirVentaRespuestaSchema", negativa)).toEqual(negativa);
@@ -139,6 +198,15 @@ describe("historial de versiones (R-9, CA-8)", () => {
 
   it("las acciones son corregir, cero y original", () => {
     expect([...exportado<readonly string[]>("ACCIONES_VERSION_VENTA")].sort()).toEqual(["cero", "corregir", "original"]);
+  });
+
+  it.each(NUEVOS)("una versión del historial exige %s", (clave) => {
+    rechaza("versionesVentaSchema", { version: 1, versiones: [{ ...version(1, "original"), montos: sinClaves(montos, [clave]) }] });
+  });
+
+  it("el historial conserva los 13 montos de cada versión", () => {
+    const v = { version: 1, versiones: [version(1, "original", { ...doce, total: "99.99" })] };
+    expect(datos("versionesVentaSchema", v)).toEqual(v);
   });
 
   it("acepta original, en 0.00 y vuelta: 3 versiones", () => {

@@ -24,7 +24,16 @@ export interface VentaNueva {
   isc: string;
   icbper: string;
   otros: string;
+  /** Spec 060a (0116): suman al total, cada uno con su signo; «0.00» si la venta no los usa. */
+  descuentoBase: string;
+  descuentoIgv: string;
+  exportacion: string;
+  baseIvap: string;
+  ivap: string;
   total: string;
+  /** Spec 060a: informativos del SIRE. No suman, no se corrigen ni se comparan. `null` o ausente = sin dato, nunca «0.00». */
+  valorFob?: string | null;
+  opGratuitas?: string | null;
   /**
    * Spec 043: datos para SUNAT de la venta (vencimiento, documento modificado sin `dam`, nombre del cliente). Ausente si no hay
    * ninguno (nunca `{}`); en una lectura, la propiedad no existe si todas las columnas son NULL (CA-12).
@@ -50,10 +59,22 @@ export type VentaFila = VentaNueva & {
   corregida: boolean;
 };
 
-/** Los 8 montos de una venta, como cadenas. */
+/** Los 13 montos de una venta (12 componentes y el total), como cadenas. */
 export type MontosVentaDb = Pick<
   VentaNueva,
-  "baseGravada" | "igv" | "exonerada" | "inafecta" | "isc" | "icbper" | "otros" | "total"
+  | "baseGravada"
+  | "igv"
+  | "exonerada"
+  | "inafecta"
+  | "isc"
+  | "icbper"
+  | "otros"
+  | "descuentoBase"
+  | "descuentoIgv"
+  | "exportacion"
+  | "baseIvap"
+  | "ivap"
+  | "total"
 >;
 
 // Spec 059b (R-7 a R-9): versiones de los montos. La 1 es la fila de `venta`.
@@ -93,13 +114,15 @@ export interface ContextoInsercionVentas {
 
 /**
  * Lo ya guardado de un comprobante, para `planificarComplemento` (D16). `campos` lleva fecha, moneda, tipoCambio,
- * tipoDocContraparte, docContraparte y los 8 montos como cadenas (sin razón social). Un tipo de cambio ausente se
- * representa con la cadena vacía.
+ * tipoDocContraparte, docContraparte y los montos como cadenas (sin razón social; los de la 060a, solo si no son 0.00). Un tipo de cambio
+ * ausente se representa con la cadena vacía.
  */
 export interface ExistenteVenta {
   clave: string;
   origen: OrigenVenta;
   campos: Record<string, string>;
+  /** Spec 060a (R-3): fecha del documento modificado, AAAA-MM-DD. Fuera de `campos`: no se compara, dice cómo comparar una nota. */
+  modFecha?: string;
 }
 
 export interface FiltrosVentas {

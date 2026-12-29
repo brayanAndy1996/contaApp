@@ -1,5 +1,6 @@
 <!--
 Documento del contador (2.ª versión, diciembre de 2026), copiado sin cambios desde la línea siguiente al cierre de este comentario.
+REEMPLAZADO el 2026-12-25 por 2026-12-25-contador-compras-igv.md y 2026-12-25-contador-ventas.md. Se conserva porque las specs 053 y 054 citan sus secciones.
 Fuente de los requerimientos REQ-* que usan las specs 053 a 071. Léelo por sección, no completo.
 Ojo al usarlo:
 - §0 y §1.2 dicen que falta la grilla; §1.6 y §1.7, que la exclusión y los correlativos son nuevos. Ya existen: ver la columna «Ya existe» de docs/specs/HOJA-DE-RUTA.md.

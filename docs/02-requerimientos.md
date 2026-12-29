@@ -230,7 +230,7 @@ Cada compra recibe un **puntaje de sospecha** sumando señales. Si supera un umb
 | RF-162 | Resumen diario por correo con mensajes de buzón nuevos y periodos pendientes de los clientes asignados. | C | R2 |
 
 ### M17 · Requerimientos del contador (diciembre 2026) — propuestos
-Se aprueban con la spec que los cubre. Origen: [requerimientos/2026-12-contador.md](requerimientos/2026-12-contador.md) · plan: [specs/HOJA-DE-RUTA.md](specs/HOJA-DE-RUTA.md). Los ajustes posteriores siguen en RF-140 a RF-144 (spec 066) y el cambio de plan, en RF-005 (071).
+Se aprueban con la spec que los cubre. Origen: documentos del contador del 25 de diciembre ([compras e IGV](requerimientos/2026-12-25-contador-compras-igv.md), [ventas](requerimientos/2026-12-25-contador-ventas.md)) · plan: [specs/HOJA-DE-RUTA.md](specs/HOJA-DE-RUTA.md). Los ajustes posteriores siguen en RF-140 a RF-144 (spec 066) y el cambio de plan, en RF-005 (071).
 
 | ID | Requerimiento | Prio | Spec |
 |---|---|---|---|
@@ -243,8 +243,8 @@ Se aprueban con la spec que los cubre. Origen: [requerimientos/2026-12-contador.
 | RF-176 | Grilla de compras: vencimiento, tipo de cambio, total en soles, glosa, estado y totales al pie. *Hecho en 058a.* | S | 058 |
 | RF-177 | Corregir fecha y tipo de cambio de una compra con su valor anterior (*hecho en 058b*); motivo obligatorio al excluir (*hecho en 058a*). Cambia RF-066. | S | 058 |
 | RF-178 | Ventas: corregir los montos en soles, ponerlos en 0.00 y volver al original, con historial (*hecho en 059b*); excluir cualquier fila con motivo y exportar a Excel (*hecho en 059a*). | S | 059 |
-| RF-179 | Aceptar ventas con exportación, IVAP y descuentos en la descarga, la grilla y el archivo oficial. | M | 060 |
-| RF-180 | Estados del periodo hasta «Presentado», eliminar el preliminar y generar el registro final. | S | 061 |
+| RF-179 | Aceptar ventas con exportación, IVAP y descuentos en la descarga, la grilla y el archivo oficial (*hecho en 060a*). | M | 060 |
+| RF-180 | Dejar el registro listo para generar en SOL (preliminar), eliminarlo y seguir los estados del periodo hasta «Presentado». La generación final se hace en SOL. | S | 061 |
 | RF-181 | Conciliar lo enviado con lo que SUNAT cargó, comprobante por comprobante. | M | 062 |
 | RF-182 | El contador decide qué ventas inafectas entran a la prorrata, con vista previa y memoria. | S | 063 |
 | RF-183 | Determinación mensual del IGV: saldo a favor, retenciones, percepciones, casillas del 621 y confirmación. | S | 064 |
@@ -258,6 +258,11 @@ Se aprueban con la spec que los cubre. Origen: [requerimientos/2026-12-contador.
 | RF-191 | Permisos separados por acción, auditoría con valor anterior y nuevo, y aviso de edición simultánea. | S | 070 |
 | RF-192 | Límite de cambios de un RUC por otro dentro del plan. | C | 071 |
 | RF-193 | Guardar, sumar y declarar en soles los comprobantes en moneda extranjera; la moneda y el tipo de cambio describen el documento. Corrige RF-067, RF-069, RF-093, RF-100, RF-102 y RF-134. | M | 072 |
+| RF-194 | Motivo de exclusión sugerido, no obligatorio, y recordar lo excluido en un mes anterior. Cambia RF-066 y RF-177. | S | 073 |
+| RF-195 | Avisar en vez de bloquear: el contador puede generar con errores tras un aviso claro que queda en auditoría. Cambia RF-088. | M | 073 |
+| RF-196 | Corregir fecha, tipo de venta, cliente y documento de una venta, y aceptar boletas agrupadas por rango. Amplía RF-178. | S | 073 |
+| RF-197 | Subir lo emitido (Excel, CSV, XML o ZIP) y compararlo con la propuesta de ventas: iguales, solo en un lado o con diferencias. Amplía RF-054. | M | 074 |
+| RF-198 | Avisar que falta el último comprobante de una serie, con evidencia, y los saltos entre un mes y el siguiente. Amplía RF-053. | M | 074 |
 
 ---
 

@@ -1,17 +1,25 @@
 // Totales de ventas por periodo para la prorrata (spec 026, R-2, R-5, R-7; CA-3, CA-5, CA-11). Una sola consulta agregada sobre los
 // periodos pedidos: las filas que cuentan son las de `leerFilasVentas` (013) sin exclusión vigente, de cualquier origen, con sus montos
 // vigentes (059b R-10: el mismo lateral que la grilla y el archivo). Las PEN se suman exactas en SQL (NUMERIC); las USD salen una por una
-// con su tipo de cambio (el dominio las convierte como `resumirVentas`).
+// con su tipo de cambio (el dominio las convierte como `resumirVentas`). Spec 060a (R-7): los descuentos de base y de IGV salen aparte y los
+// suma el dominio; exportación e IVAP no salen (R-2b sigue hasta la 060b).
 import type { TxConsulta } from "../compras/errores";
 import { porIndice } from "../compras/por-indice";
 import { LATERAL_VERSION_VIGENTE, montoVigente } from "../ventas/lectura";
+import type { MontoVenta } from "../ventas/montos";
 import { consultarProrrata, esUuidProrrata, exigirPeriodos, ProrrataRepoError } from "./errores";
 
-export interface FilaUsdProrrata {
+/** Los montos que cuentan para la prorrata; los descuentos, «0.00» si no hay. */
+export interface MontosVentasProrrata {
   baseGravada: string;
   igv: string;
   exonerada: string;
   inafecta: string;
+  descuentoBase: string;
+  descuentoIgv: string;
+}
+
+export interface FilaUsdProrrata extends MontosVentasProrrata {
   /** «3.750» o `null` si la fila USD no trae tipo de cambio. */
   tipoCambio: string | null;
 }
@@ -19,16 +27,11 @@ export interface FilaUsdProrrata {
 export interface TotalesVentasPeriodo {
   periodo: string;
   cargado: boolean;
-  pen: {
-    baseGravada: string;
-    igv: string;
-    exonerada: string;
-    inafecta: string;
-  };
+  pen: MontosVentasProrrata;
   usd: FilaUsdProrrata[];
 }
 
-const sumaPen = (m: "base_gravada" | "igv" | "exonerada" | "inafecta"): string =>
+const sumaPen = (m: MontoVenta): string =>
   `coalesce(sum(${montoVigente(m)}) filter (where venta.moneda = 'PEN' and x.venta_id is null), 0.00)::text as ${m}`;
 
 // Una fila por periodo pedido (en su orden). «cargado»: hay propuesta de ventas del periodo o alguna venta (también excluida). Las
@@ -40,7 +43,7 @@ const SQL_TOTALES = `with pedidos as (
   select pe.periodo::text as periodo,
     (s.filas > 0 or exists (select 1 from propuesta pr
                              where pr.cliente_id = $1 and pr.periodo = pe.periodo and pr.libro = 'ventas')) as cargado,
-    s.base_gravada, s.igv, s.exonerada, s.inafecta, s.usd
+    s.base_gravada, s.igv, s.exonerada, s.inafecta, s.descuento_base, s.descuento_igv, s.usd
   from pedidos pe
   cross join lateral (
     select count(*) as filas,
@@ -48,8 +51,11 @@ const SQL_TOTALES = `with pedidos as (
       ${sumaPen("igv")},
       ${sumaPen("exonerada")},
       ${sumaPen("inafecta")},
+      ${sumaPen("descuento_base")},
+      ${sumaPen("descuento_igv")},
       coalesce(json_agg(json_build_object('baseGravada', ${montoVigente("base_gravada")}::text, 'igv', ${montoVigente("igv")}::text,
         'exonerada', ${montoVigente("exonerada")}::text, 'inafecta', ${montoVigente("inafecta")}::text,
+        'descuentoBase', ${montoVigente("descuento_base")}::text, 'descuentoIgv', ${montoVigente("descuento_igv")}::text,
         'tipoCambio', venta.tipo_cambio::text)) filter (where venta.moneda = 'USD' and x.venta_id is null), '[]'::json) as usd
     from venta
     left join venta_exclusion x on x.tenant_id = venta.tenant_id and x.venta_id = venta.id and x.restaurada_en is null
@@ -79,6 +85,8 @@ export async function leerTotalesVentasProrrata(
         igv: f?.igv ?? "0.00",
         exonerada: f?.exonerada ?? "0.00",
         inafecta: f?.inafecta ?? "0.00",
+        descuentoBase: f?.descuento_base ?? "0.00",
+        descuentoIgv: f?.descuento_igv ?? "0.00",
       },
       usd: f?.usd ?? [],
     };

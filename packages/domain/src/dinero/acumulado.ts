@@ -50,6 +50,10 @@ export class Acumulado {
     return new Acumulado(CLAVE, this.#d.plus(o.#d));
   }
 
+  esCero(): boolean {
+    return this.#d.isZero();
+  }
+
   /** `true` si el valor cabe en NUMERIC(14,2). */
   cabe(): boolean {
     return this.#d.abs().lte(LIMITE);
@@ -59,6 +63,11 @@ export class Acumulado {
   acotado(moneda: Moneda): Money {
     if (this.cabe()) return moneyDesdeDecimal(this.#d, moneda);
     return moneyDesdeDecimal(this.#d.isNegative() ? LIMITE.negated() : LIMITE, moneda);
+  }
+
+  /** Texto canónico, como el de Money (2 decimales, nunca «-0.00»), aunque el valor no quepa. */
+  toString(): string {
+    return this.#d.toFixed(2);
   }
 }
 Object.freeze(Acumulado);

@@ -949,6 +949,7 @@ function Ventas() {
             <GrillaVentas
               key={`${pagina}|${tamano}|${JSON.stringify(filtros)}`}
               filas={datosPagina?.filas ?? []}
+              columnasEnUso={resumen?.columnasEnUso}
               resaltada={resaltada}
               bloqueo={bloqueo}
               puedeExcluir={puedeExcluirFila}

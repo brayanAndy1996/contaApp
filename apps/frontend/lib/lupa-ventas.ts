@@ -5,6 +5,7 @@ import {
 } from "@contapp/shared";
 import { falla, pedir, respuestaInvalida, type ErrorCompras, type ResultadoCompras } from "./compras";
 import { obtenerSesion } from "./sesion";
+import { MENSAJES_VENTAS } from "./ventas";
 
 // Cliente HTTP y textos de la lupa de ventas (spec 034, D-1, D-2, D-6). Mismo contrato de errores que la lupa de
 // compras (016): `pedir` valida cada respuesta con el esquema de `@contapp/shared` y `falla` entrega el código, y el
@@ -67,12 +68,23 @@ export const MENSAJES_LUPA_VENTA = {
     errorDescarga: "No se pudo descargar el XML.",
   },
 
+  /** Spec 060a: montos del SIRE que solo se muestran (no suman ni se comparan). */
+  informativos: {
+    seccion: "Otros datos del SIRE",
+    valorFob: "Valor FOB embarcado",
+    opGratuitas: "Operaciones gratuitas",
+    sinDato: "Sin dato",
+  },
+
   /** Columnas comparadas SIRE y XML en ventas (D-2): `noGravado` del XML es lo exonerado + inafecto del SIRE. */
   columnas: {
     bi: "Base gravada (DG)",
     igv: "IGV",
+    exportacion: MENSAJES_VENTAS.campos.exportacion,
     noGravado: "Exonerada + inafecta (DGNG + DNG)",
     isc: "ISC",
+    baseIvap: MENSAJES_VENTAS.campos.baseIvap,
+    ivap: MENSAJES_VENTAS.campos.ivap,
     icbper: "ICBPER",
     otrosTributos: "Otros",
     total: "Total",

@@ -276,7 +276,7 @@ export const MENSAJES_PRORRATA = {
   avisosMes: {
     usd_sin_tipo_cambio: "Hay ventas en USD sin tipo de cambio: no se incluyen en este mes.",
     sire_sin_exportaciones:
-      "El SIRE no separa exportaciones: si el cliente exportó este mes, ingrésalo a mano",
+      "La prorrata aún no toma las exportaciones del SIRE: si el cliente exportó este mes, ingrésalo a mano",
     manual_reemplazado: "Reemplazado por la declaración",
   },
 

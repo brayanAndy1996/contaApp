@@ -19,7 +19,36 @@ export const MONTOS_CERO = {
   icbper: "0.00",
   otros: "0.00",
   total: "0.00",
+  // Spec 060a (0116): 12 componentes y el total.
+  descuentoBase: "0.00",
+  descuentoIgv: "0.00",
+  exportacion: "0.00",
+  baseIvap: "0.00",
+  ivap: "0.00",
 } as const;
+
+/** Spec 060a: las 5 columnas nuevas de `venta` y `venta_version` (camelCase de la API, snake de la BD). */
+export const NUEVOS = [
+  ["descuentoBase", "descuento_base"],
+  ["descuentoIgv", "descuento_igv"],
+  ["exportacion", "exportacion"],
+  ["baseIvap", "base_ivap"],
+  ["ivap", "ivap"],
+] as const;
+
+/**
+ * Las columnas nuevas solo se nombran en el INSERT sembrado si no son 0.00 (su valor por omisión): así lo que no las usa se
+ * siembra igual antes y después de 0116.
+ */
+function extrasDe(
+  m: Record<string, string>,
+  informativos: { valorFob?: string | null; opGratuitas?: string | null } = {},
+): [string, string][] {
+  const extras: [string, string][] = NUEVOS.filter(([api]) => m[api] !== "0.00").map(([api, bd]) => [bd, m[api]!]);
+  if (informativos.valorFob != null) extras.push(["valor_fob", informativos.valorFob]);
+  if (informativos.opGratuitas != null) extras.push(["op_gratuitas", informativos.opGratuitas]);
+  return extras;
+}
 
 export interface OpcionesPropuesta {
   periodo?: string;
@@ -49,6 +78,9 @@ export interface OpcionesVenta {
   docContraparte?: string;
   clave?: string;
   montos?: Partial<Record<keyof typeof MONTOS_CERO, string>>;
+  /** Spec 060a: solo de `venta`, informativos; ausente = NULL. */
+  valorFob?: string | null;
+  opGratuitas?: string | null;
 }
 
 export const claveDe = (tipo: string, serie: string, numero: string): string =>
@@ -127,12 +159,13 @@ export class EscenarioVentas extends EscenarioTrabajos {
             nuevas: 1,
           })));
     const m = { ...MONTOS_CERO, ...(o.montos ?? {}) };
+    const extras = extrasDe(m, o);
     const r = await this.admin.query(
       `insert into venta (tenant_id, cliente_id, periodo, propuesta_id, origen, clave, tipo, serie, numero, numero_n,
                           fecha, tipo_doc_contraparte, doc_contraparte, moneda, tipo_cambio, base_gravada, igv,
-                          exonerada, inafecta, isc, icbper, otros, total, creada_por)
+                          exonerada, inafecta, isc, icbper, otros, total, creada_por${extras.map(([c]) => `, ${c}`).join("")})
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22,
-               $23, $24) returning id`,
+               $23, $24${extras.map((_, i) => `, $${25 + i}`).join("")}) returning id`,
       [
         tenantId,
         clienteId,
@@ -158,6 +191,7 @@ export class EscenarioVentas extends EscenarioTrabajos {
         m.otros,
         m.total,
         origen === "manual" ? await this.usuarioDe(tenantId) : null,
+        ...extras.map(([, v]) => v),
       ],
     );
     return r.rows[0].id as string;
@@ -181,10 +215,11 @@ export class EscenarioVentas extends EscenarioTrabajos {
   ): Promise<void> {
     this.tenants.add(tenantId);
     const m = { ...MONTOS_CERO, ...(o.montos ?? {}) };
+    const extras = extrasDe(m);
     await this.admin.query(
       `insert into venta_version (tenant_id, cliente_id, periodo, venta_id, n, base_gravada, igv, exonerada, inafecta, isc,
-                                  icbper, otros, total, accion, usuario_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+                                  icbper, otros, total, accion, usuario_id${extras.map(([c]) => `, ${c}`).join("")})
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15${extras.map((_, i) => `, $${16 + i}`).join("")})`,
       [
         tenantId,
         clienteId,
@@ -201,6 +236,7 @@ export class EscenarioVentas extends EscenarioTrabajos {
         m.total,
         o.accion ?? "corregir",
         o.usuarioId ?? (await this.usuarioDe(tenantId)),
+        ...extras.map(([, v]) => v),
       ],
     );
   }

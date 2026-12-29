@@ -244,6 +244,12 @@ export interface FilaVentaSembrada {
   igv: string;
   exonerada: string;
   inafecta: string;
+  /** Spec 060a: solo se nombran en el INSERT si se informan (su valor por omisión es 0.00). */
+  descuentoBase?: string;
+  descuentoIgv?: string;
+  exportacion?: string;
+  baseIvap?: string;
+  ivap?: string;
   /** `manual` no lleva propuesta. */
   origen?: "sire" | "manual";
   /** Excluida (exclusión vigente) o excluida y luego restaurada (vuelve a sumar). */
@@ -251,7 +257,7 @@ export interface FilaVentaSembrada {
 }
 
 export interface FilaSembrada extends Required<
-  Omit<FilaVentaSembrada, "exclusion" | "tipoCambio">
+  Omit<FilaVentaSembrada, "exclusion" | "tipoCambio" | "exportacion" | "baseIvap" | "ivap">
 > {
   id: string;
   tipoCambio: string | null;
@@ -322,11 +328,23 @@ export async function sembrarVentas(
     const total = deCentimos(
       suma > 99_999_999_999_999n || suma < -99_999_999_999_999n ? 0n : suma,
     );
+    const nuevas = (
+      [
+        ["descuento_base", f.descuentoBase],
+        ["descuento_igv", f.descuentoIgv],
+        ["exportacion", f.exportacion],
+        ["base_ivap", f.baseIvap],
+        ["ivap", f.ivap],
+      ] as const
+    ).filter((x) => x[1] !== undefined);
     await admin.query(
+      // eslint-disable-next-line sql-crudo/sin-sql-crudo -- solo los nombres fijos de columna de arriba; los valores van en $n
       `insert into venta (id, tenant_id, cliente_id, periodo, propuesta_id, origen, clave, tipo, serie, numero, fecha,
-         tipo_doc_contraparte, doc_contraparte, moneda, tipo_cambio, base_gravada, igv, exonerada, inafecta, isc, icbper, otros, total)
+         tipo_doc_contraparte, doc_contraparte, moneda, tipo_cambio, base_gravada, igv, exonerada, inafecta, isc, icbper, otros, total
+         ${nuevas.map(([col]) => `, ${col}`).join("")})
        values ($1::uuid, $2::uuid, $3::uuid, $4::char(6), $5::uuid, $6, $7, $8, 'F001', $9, ($4::text || '15')::date, '6', '20000000001', $10, $11::numeric,
-         $12::numeric, $13::numeric, $14::numeric, $15::numeric, 7.77, 0.50, 3.33, $16::numeric)`,
+         $12::numeric, $13::numeric, $14::numeric, $15::numeric, 7.77, 0.50, 3.33, $16::numeric
+         ${nuevas.map((_, i) => `, $${17 + i}::numeric`).join("")})`,
       [
         id,
         e.tenantId,
@@ -344,6 +362,7 @@ export async function sembrarVentas(
         f.exonerada,
         f.inafecta,
         total,
+        ...nuevas.map((x) => x[1]),
       ],
     );
     if (f.exclusion !== undefined) {
@@ -368,6 +387,8 @@ export async function sembrarVentas(
       igv: f.igv,
       exonerada: f.exonerada,
       inafecta: f.inafecta,
+      descuentoBase: f.descuentoBase ?? "0.00",
+      descuentoIgv: f.descuentoIgv ?? "0.00",
       origen,
       exclusion: f.exclusion ?? null,
     });
@@ -382,7 +403,7 @@ export async function versionarVenta(
   c: ClienteSembrado,
   periodo: string,
   ventaId: string,
-  montos: SumasPen | "cero",
+  montos: Omit<SumasPen, "descuentoBase" | "descuentoIgv"> | "cero",
 ): Promise<void> {
   const m = montos === "cero" ? { baseGravada: "0.00", igv: "0.00", exonerada: "0.00", inafecta: "0.00" } : montos;
   await admin.query(
@@ -434,23 +455,30 @@ export interface SumasPen {
   igv: string;
   exonerada: string;
   inafecta: string;
+  /** Spec 060a: aparte; los suma el dominio. */
+  descuentoBase: string;
+  descuentoIgv: string;
 }
 
 /** Sumas PEN exactas (céntimos) de las filas que cuentan: PEN y sin exclusión vigente. */
 export function oraculoPen(filas: readonly FilaSembrada[]): SumasPen {
-  const s = { baseGravada: 0n, igv: 0n, exonerada: 0n, inafecta: 0n };
+  const s = { baseGravada: 0n, igv: 0n, exonerada: 0n, inafecta: 0n, descuentoBase: 0n, descuentoIgv: 0n };
   for (const f of filas) {
     if (f.moneda !== "PEN" || f.exclusion === "excluida") continue;
     s.baseGravada += aCentimos(f.baseGravada);
     s.igv += aCentimos(f.igv);
     s.exonerada += aCentimos(f.exonerada);
     s.inafecta += aCentimos(f.inafecta);
+    s.descuentoBase += aCentimos(f.descuentoBase);
+    s.descuentoIgv += aCentimos(f.descuentoIgv);
   }
   return {
     baseGravada: deCentimos(s.baseGravada),
     igv: deCentimos(s.igv),
     exonerada: deCentimos(s.exonerada),
     inafecta: deCentimos(s.inafecta),
+    descuentoBase: deCentimos(s.descuentoBase),
+    descuentoIgv: deCentimos(s.descuentoIgv),
   };
 }
 
@@ -459,6 +487,8 @@ export interface FilaUsdEsperada {
   igv: string;
   exonerada: string;
   inafecta: string;
+  descuentoBase: string;
+  descuentoIgv: string;
   tipoCambio: string | null;
 }
 
@@ -471,13 +501,15 @@ export function oraculoUsd(filas: readonly FilaSembrada[]): FilaUsdEsperada[] {
       igv: f.igv,
       exonerada: f.exonerada,
       inafecta: f.inafecta,
+      descuentoBase: f.descuentoBase,
+      descuentoIgv: f.descuentoIgv,
       tipoCambio: f.tipoCambio,
     }))
     .sort(porClaveUsd);
 }
 
 export const claveUsd = (f: FilaUsdEsperada): string =>
-  [f.baseGravada, f.igv, f.exonerada, f.inafecta, f.tipoCambio ?? "null"].join(
+  [f.baseGravada, f.igv, f.exonerada, f.inafecta, f.descuentoBase, f.descuentoIgv, f.tipoCambio ?? "null"].join(
     "|",
   );
 export const porClaveUsd = (a: FilaUsdEsperada, b: FilaUsdEsperada): number =>

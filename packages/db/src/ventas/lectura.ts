@@ -1,6 +1,7 @@
 // Lectura de ventas (spec 013, D10, D16). SQL estático y parametrizado dentro de withTenant: filtros, orden y
 // paginación en el servidor; los montos del rango se comparan como NUMERIC en SQL, nunca como `number`.
 import { COLUMNAS_DATOS_VENTA, datosDeFilaVenta } from "../datos-oficiales";
+import { MONTOS_VENTA, montosComparables, montosDeFila, type MontoVenta } from "./montos";
 import { consultar, leerPorIndice, VentasRepoError, type Fila, type TxConsulta } from "./errores";
 import type {
   ExistenteVenta,
@@ -12,13 +13,10 @@ import type {
 /** «Todas» entrega como máximo 5.000 filas (D10); el resto se pide paginando. */
 export const TOPE_TODAS = 5000;
 
-/** Los 8 montos de `venta` y de `venta_version`. */
-export const MONTOS_VENTA = ["base_gravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros", "total"] as const;
-type MontoVenta = (typeof MONTOS_VENTA)[number];
-
 const columnas = (monto: (m: MontoVenta) => string): string => `id, cliente_id, periodo, propuesta_id, origen, clave, tipo, serie,
   numero, numero_n, to_char(fecha, 'YYYY-MM-DD') as fecha, tipo_doc_contraparte, doc_contraparte, moneda,
-  tipo_cambio::text as tipo_cambio, ${MONTOS_VENTA.map((m) => `${monto(m)}::text as ${m}`).join(", ")}, creada_por, creada_en,
+  tipo_cambio::text as tipo_cambio, ${MONTOS_VENTA.map((m) => `${monto(m)}::text as ${m}`).join(", ")},
+  valor_fob::text as valor_fob, op_gratuitas::text as op_gratuitas, creada_por, creada_en,
   ${COLUMNAS_DATOS_VENTA}`;
 
 /** Columnas de `venta` en la forma de `VentaFila`, con los montos ORIGINALES: montos y tipo de cambio como cadenas, fecha AAAA-MM-DD. */
@@ -56,14 +54,9 @@ export const aVenta = (f: Fila): VentaFila => ({
   docContraparte: f.doc_contraparte,
   moneda: f.moneda,
   tipoCambio: f.tipo_cambio,
-  baseGravada: f.base_gravada,
-  igv: f.igv,
-  exonerada: f.exonerada,
-  inafecta: f.inafecta,
-  isc: f.isc,
-  icbper: f.icbper,
-  otros: f.otros,
-  total: f.total,
+  ...montosDeFila(f),
+  valorFob: f.valor_fob,
+  opGratuitas: f.op_gratuitas,
   creadaPor: f.creada_por,
   creadaEn: f.creada_en,
   ...datosDeFilaVenta(f),
@@ -118,8 +111,7 @@ const SQL_POR_ID = `select ${COLUMNAS_VENTA_VIGENTE} from ${DESDE_VENTA_VIGENTE}
 // Los de `venta`, no los vigentes (059b R-10): lo que vuelve a llegar del SIRE se compara con lo que llegó la primera vez.
 const SQL_EXISTENTES = `select clave, origen, to_char(fecha, 'YYYY-MM-DD') as fecha, moneda,
     coalesce(tipo_cambio::text, '') as tipo_cambio, tipo_doc_contraparte, doc_contraparte,
-    base_gravada::text as base_gravada, igv::text as igv, exonerada::text as exonerada, inafecta::text as inafecta,
-    isc::text as isc, icbper::text as icbper, otros::text as otros, total::text as total
+    ${MONTOS_VENTA.map((m) => `${m}::text as ${m}`).join(", ")}, to_char(mod_fecha, 'YYYY-MM-DD') as mod_fecha
   from venta where cliente_id = $1 and periodo = $2 order by clave`;
 
 const DECIMAL = /^-?[0-9]{1,14}(\.[0-9]{1,6})?$/;
@@ -212,7 +204,10 @@ export async function leerFilaVenta(
   return f === undefined ? null : aVenta(f);
 }
 
-/** Lo ya guardado del periodo (sire y manual), con los montos originales, en la forma que consume `planificarComplemento` (D16). */
+/**
+ * Lo ya guardado del periodo (sire y manual), con los montos originales, en la forma que consume `planificarComplemento` (D16). FOB y
+ * gratuitas no se comparan (060a).
+ */
 export async function leerExistentes(
   tx: TxConsulta,
   clienteId: string,
@@ -228,14 +223,8 @@ export async function leerExistentes(
       tipoCambio: f.tipo_cambio,
       tipoDocContraparte: f.tipo_doc_contraparte,
       docContraparte: f.doc_contraparte,
-      baseGravada: f.base_gravada,
-      igv: f.igv,
-      exonerada: f.exonerada,
-      inafecta: f.inafecta,
-      isc: f.isc,
-      icbper: f.icbper,
-      otros: f.otros,
-      total: f.total,
+      ...montosComparables(montosDeFila(f)),
     },
+    ...(f.mod_fecha == null ? {} : { modFecha: f.mod_fecha as string }),
   }));
 }

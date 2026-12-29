@@ -1,4 +1,4 @@
-import { ErrorCredencial, ErrorTransitorio } from "@contapp/sunat";
+import { ErrorCredencial, ErrorDatosSire, ErrorTransitorio } from "@contapp/sunat";
 import type { ContappDb } from "@contapp/db";
 import type { Redis } from "ioredis";
 import {
@@ -1059,6 +1059,96 @@ describe("059b · CA-9: descargar de nuevo tras corregir compara con el original
       expect(segunda.resultado).toMatchObject({ recibidas: 2, nuevas: 0, iguales: 2, distintas: 0 });
       expect(await contarDiferencias(admin, m.c.id)).toBe(0);
       expect({ ventas: await ventasDe(admin, m.c.id), versiones: await versiones(m.c.id) }).toEqual(antes);
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+describe("060a · CA-1, CA-6 y CA-7: descargar ventas con exportación, IVAP y descuentos", () => {
+  const sin = { baseGravada: "0.00", igv: "0.00", exportacion: "0.00", descuentoBase: "0.00", descuentoIgv: "0.00", baseIvap: "0.00", ivap: "0.00" };
+  const cliente = { tipoDocContraparte: "6", docContraparte: "20700000096" };
+  const modificado = { fecha: "2026-09-15", tipo: "01", serie: "F002", numero: "5" };
+  const factura = (numero: string, extra: Partial<FilaVenta>): FilaVenta => fila("F001", numero, { tipo: "01", ...cliente, ...sin, ...extra });
+  const NOTA = {
+    ...fila("FC01", "1", { tipo: "07", ...cliente, ...sin, descuentoBase: "-100.00", descuentoIgv: "-18.00", total: "-118.00" }),
+    datosOficiales: { modificado },
+  } as FilaVenta;
+  const CA1: FilaVenta[] = [
+    factura("1", { baseGravada: "1000.00", igv: "180.00", total: "1180.00" }),
+    fila("F001", "2", { tipo: "01", ...sin, exportacion: "2000.00", total: "2000.00", valorFob: "1950.00" }),
+    factura("3", { baseIvap: "500.00", ivap: "20.00", total: "520.00" }),
+    fila("B001", "1", { ...sin, exonerada: "300.00", total: "300.00", opGratuitas: "25.50" }),
+    NOTA,
+  ];
+  const guardadas = async (clienteId: string) =>
+    (
+      await admin.pool.query(
+        `select clave, base_gravada::text as base, igv::text as igv, descuento_base::text as dscto_base,
+                descuento_igv::text as dscto_igv, exportacion::text as exportacion, exonerada::text as exonerada,
+                base_ivap::text as base_ivap, ivap::text as ivap, total::text as total, valor_fob::text as fob,
+                op_gratuitas::text as gratuitas, mod_fecha::text as mod_fecha
+           from venta where cliente_id = $1 order by clave`,
+        [clienteId],
+      )
+    ).rows;
+  const cero = { base: "0.00", igv: "0.00", dscto_base: "0.00", dscto_igv: "0.00", exportacion: "0.00", exonerada: "0.00", base_ivap: "0.00", ivap: "0.00", fob: null, gratuitas: null, mod_fecha: null };
+  const ESPERADAS = [
+    { ...cero, clave: "01|F001|1", base: "1000.00", igv: "180.00", total: "1180.00" },
+    { ...cero, clave: "01|F001|2", exportacion: "2000.00", total: "2000.00", fob: "1950.00" },
+    { ...cero, clave: "01|F001|3", base_ivap: "500.00", ivap: "20.00", total: "520.00" },
+    { ...cero, clave: "03|B001|1", exonerada: "300.00", total: "300.00", gratuitas: "25.50" },
+    { ...cero, clave: "07|FC01|1", dscto_base: "-100.00", dscto_igv: "-18.00", total: "-118.00", mod_fecha: "2026-09-15" },
+  ];
+
+  it("cada monto en su columna, FOB y gratuitas guardados; volver a descargar: 0 nuevas y 0 distintas", async () => {
+    const api = new SireApiControlado().responder(CA1);
+    await conWorker(api, async () => {
+      const m = await mundoVentas(e, backend);
+      expect((await descargar(m)).resultado).toMatchObject({ recibidas: 5, nuevas: 5, distintas: 0 });
+      expect(await guardadas(m.c.id)).toEqual(ESPERADAS);
+      expect((await descargar(m)).resultado).toMatchObject({ recibidas: 5, nuevas: 0, iguales: 5, distintas: 0 });
+      expect(await guardadas(m.c.id)).toEqual(ESPERADAS);
+      expect(await contarDiferencias(admin, m.c.id)).toBe(0);
+    });
+  });
+
+  it("R-3: una nota de periodo anterior guardada en base e IGV no sale distinta al descargarla con descuentos", async () => {
+    const enBase = { ...NOTA, baseGravada: "-100.00", igv: "-18.00", descuentoBase: "0.00", descuentoIgv: "0.00" } as FilaVenta;
+    const api = new SireApiControlado().responder([enBase]);
+    await conWorker(api, async () => {
+      const m = await mundoVentas(e, backend);
+      expect((await descargar(m)).resultado).toMatchObject({ nuevas: 1 });
+      api.responder([NOTA]);
+      expect((await descargar(m)).resultado).toMatchObject({ recibidas: 1, nuevas: 0, iguales: 1, distintas: 0 });
+      expect((await guardadas(m.c.id))[0]).toMatchObject({ base: "-100.00", igv: "-18.00", dscto_base: "0.00", dscto_igv: "0.00" });
+    });
+  });
+
+  it("del periodo en curso no hay equivalencia: distinta, con sus cuatro campos", async () => {
+    const enCurso = { modificado: { ...modificado, fecha: "2026-10-01" } };
+    const enBase = { ...NOTA, baseGravada: "-100.00", igv: "-18.00", descuentoBase: "0.00", descuentoIgv: "0.00", datosOficiales: enCurso };
+    const api = new SireApiControlado().responder([enBase as FilaVenta]);
+    await conWorker(api, async () => {
+      const m = await mundoVentas(e, backend);
+      expect((await descargar(m)).resultado).toMatchObject({ nuevas: 1 });
+      api.responder([{ ...NOTA, datosOficiales: enCurso } as FilaVenta]);
+      const r = (await descargar(m)).resultado!;
+      expect(r).toMatchObject({ distintas: 1 });
+      const [d] = await diferenciasDe(admin, r.propuestaId);
+      expect([...d!.campos].sort()).toEqual(["baseGravada", "descuentoBase", "descuentoIgv", "igv"]);
+    });
+  });
+
+  it("CA-6: con comprobantes por rango el trabajo termina `rango_no_soportado`, sin reintentos y sin propuesta", async () => {
+    const api = new SireApiControlado().responder(() => {
+      throw new ErrorDatosSire("rango_no_soportado");
+    });
+    await conWorker(api, async () => {
+      const m = await mundoVentas(e, backend);
+      const r = await descargar(m);
+      expect([r.estado, r.motivo]).toEqual(["error", "rango_no_soportado"]);
+      expect(api.llamadas).toHaveLength(1);
+      await nada(m);
     });
   });
 });

@@ -13,6 +13,9 @@ export const MENSAJES_ARCHIVO_SIRE = {
   // 422 columna_sin_equivalente: monto en exportación, IVAP, descuentos u operaciones gratuitas.
   columnaSinEquivalente:
     "El archivo trae importes en columnas que ContApp aún no maneja (exportaciones, IVAP, descuentos u operaciones gratuitas). No se importó nada.",
+  // 060a (R-9), literal de la spec: 422 rango_no_soportado y motivo del trabajo de descarga.
+  rangoNoSoportado:
+    "La propuesta trae comprobantes agrupados por rango (columna «Nro Final (Rango)»), que ContApp aún no maneja. No se guardó nada.",
   // 422 filas_con_errores desde el lector del archivo real (monto, fecha o moneda ilegibles).
   filasConErrores: "El archivo tiene filas que no se pueden leer. No se importó nada.",
 } as const;
@@ -20,6 +23,11 @@ export const MENSAJES_ARCHIVO_SIRE = {
 /** Textos de la pantalla nueva `/clientes/:id/compras/importar` y del enlace en compras. */
 export const MENSAJES_IMPORTAR_COMPRAS = {
   ...MENSAJES_ARCHIVO_SIRE,
+  // 060a (T22): compras tiene su propio texto (ventas sigue con el de arriba). Con `columna` la nombra; sin ella, no.
+  columnaSinEquivalente:
+    "El archivo trae importes o datos en una columna que ContApp aún no maneja en compras. No se importó nada.",
+  columnaSinEquivalenteDe: (columna: string) =>
+    `El archivo trae importes o datos en la columna «${columna}», que ContApp aún no maneja en compras. No se importó nada.`,
   titulo: "Importar propuesta de compras",
   enlaceImportar: "Importar propuesta",
   volverACompras: "Volver a compras",

@@ -98,3 +98,11 @@ describe("config_sistema", () => {
     expect(k.config_sistema_cola_valida).toContain("'sire'");
   });
 });
+
+// Spec 060a (T6, rojo): sin motivo propio, el rechazo por rango solo se vería como «Datos inválidos» (R-9).
+describe("060a · motivo rango_no_soportado", () => {
+  it("el CHECK declarado lo admite", () => {
+    const check = getTableConfig(jobRegistro).checks.find((k) => k.name === "job_registro_motivo_valido");
+    expect(new PgDialect().sqlToQuery(check!.value).sql).toContain("'rango_no_soportado'");
+  });
+});

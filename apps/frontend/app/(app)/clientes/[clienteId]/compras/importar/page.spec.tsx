@@ -328,4 +328,38 @@ describe("/clientes/:id/compras/importar · importar el archivo real del SIRE (0
       expect(superficieVisible()).not.toContain(CANARIO_ARCHIVO_COMPRAS);
     });
   });
+
+  // 060a (T22, decisión del 2026-12-28): el 422 `columna_sin_equivalente` trae `columna` y el texto la nombra.
+  describe("columna sin equivalente", () => {
+    async function rechazar(paso: "vista previa" | "confirmar", columna: string): Promise<string> {
+      const respuesta = { status: 422, cuerpo: { codigo: "columna_sin_equivalente", columna } };
+      await montar({
+        extra:
+          paso === "vista previa"
+            ? { [PREVIA]: respuesta }
+            : { [PREVIA]: { status: 200, cuerpo: PREVIA_VALIDA }, [CONFIRMAR]: respuesta },
+      });
+      await elegir(TXT());
+      await revisar();
+      if (paso === "confirmar") {
+        await vistaPrevia();
+        await userEvent.setup().click(botonConfirmar());
+      }
+      return (await screen.findByRole("alert")).textContent ?? "";
+    }
+
+    it.each([
+      ["vista previa", "IMB"],
+      ["vista previa", "Nro Final (Rango)"],
+      ["confirmar", "IMB"],
+      ["confirmar", "Nro Final (Rango)"],
+    ] as const)("al %s, «%s»: el mensaje nombra la columna", async (paso, columna) => {
+      expect(await rechazar(paso, columna)).toContain(M.columnaSinEquivalenteDe(columna));
+    });
+
+    it("una `columna` que no sea una de esas dos no se muestra: el mismo texto sin nombrarla", async () => {
+      expect(await rechazar("vista previa", "CANARIO-COLUMNA")).toContain(M.columnaSinEquivalente);
+      expect(superficieVisible()).not.toContain("CANARIO-COLUMNA");
+    });
+  });
 });

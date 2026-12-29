@@ -310,6 +310,8 @@ El teclado (`lupa-compra.tsx:199-234`): **← →** recorren las compras en el o
 
 El estado del XML se muestra siempre en texto: «XML simulado», «XML subido por … el …», «Pendiente», o «No disponible» con «Reintentar» y «Subir XML». Las glosas y la razón social se pintan como **texto** (sin `dangerouslySetInnerHTML`): un `<script>` en una glosa se ve como letras, no se ejecuta (CA-17).
 
+**La lupa de ventas** (módulo 24) compara además «Exportación», «Base IVAP» e «IVAP», pero las muestra como «No se compara»: el parser no totaliza esos tributos del XML (`SIN_COMPARAR` en `apps/backend/src/modules/ventas/detalle-venta.ts`). En cambio, «Base gravada» e «IGV» del SIRE se comparan con su descuento restado, porque el XML trae el importe neto.
+
 ## 10. H-016-8: el permiso que sobraba
 
 Para re-evaluar, el worker tiene que **bloquear** la fila de `compra` (`FOR UPDATE`), igual que toda escritura de 014, para que una edición y la llegada del XML no se pisen (CA-8). En PostgreSQL, `SELECT … FOR UPDATE` exige privilegio `UPDATE` sobre alguna columna. Por eso 0036 le dio al worker `GRANT UPDATE (version_vigente) ON public.compra` (`0036_compra_evaluacion.sql:55`).

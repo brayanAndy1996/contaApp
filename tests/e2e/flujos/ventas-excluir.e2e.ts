@@ -465,6 +465,7 @@ test("CA-4: el Excel con un filtro trae todo el periodo; «=1+1» es texto y la 
   const cabecera = [...(libro.filas[0]?.[0]?.values() ?? [])].map(
     (c) => c.valor,
   );
+  // Spec 060a (R-6, CA-8): el Excel suma las 5 columnas que entran al total y las 2 informativas, aunque vayan en 0.00.
   expect(cabecera).toEqual([
     "Fecha",
     "Tipo",
@@ -476,13 +477,20 @@ test("CA-4: el Excel con un filtro trae todo el periodo; «=1+1» es texto y la 
     "Moneda del comprobante",
     "Tipo de cambio",
     "Base gravada",
+    "Dscto. base",
     "IGV",
+    "Dscto. IGV",
+    "Exportación",
     "Exonerada",
     "Inafecta",
     "ISC",
+    "Base IVAP",
+    "IVAP",
     "ICBPER",
     "Otros",
     "Total",
+    "Valor FOB embarcado",
+    "Operaciones gratuitas",
     "Moneda de los montos",
     "Origen",
     "Versión", // 059b: el Excel dice cuántas veces cambiaron los montos (1, nunca).

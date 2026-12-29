@@ -61,6 +61,11 @@ const CERO = {
   isc: "0.00",
   icbper: "0.00",
   otros: "0.00",
+  exportacion: "0.00",
+  descuentoBase: "0.00",
+  descuentoIgv: "0.00",
+  baseIvap: "0.00",
+  ivap: "0.00",
   total: "0.00",
 };
 const COLUMNAS = Object.keys(CERO) as Array<keyof typeof CERO>;
@@ -117,6 +122,7 @@ describe("CA-9 · resumen por tipo con las filas del contribuyente de prueba", (
       autor: null,
       en: null,
       excluidas: 0, // 012b: cantidad de ventas excluidas (no suman)
+      columnasEnUso: [], // 060a: ninguna de las cinco opcionales
     });
     // Montos como cadenas con sus ceros, nunca number.
     expect(r.text).toContain('"total":"1784.30"');
@@ -232,6 +238,7 @@ describe("CA-9 · resumen por tipo con las filas del contribuyente de prueba", (
       autor: null,
       en: null,
       excluidas: 0,
+      columnasEnUso: [], // 060a (R-6)
     });
   });
 

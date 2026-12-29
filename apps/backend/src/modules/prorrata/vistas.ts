@@ -7,6 +7,7 @@ import {
   compararProrrata,
   estimarIgv,
   Money,
+  MontoFueraDeRangoError,
   resolverMes,
   resumirVentas,
   type FilaResumenVenta,
@@ -105,9 +106,15 @@ function armarMeses(d: DatosProrrata): {
         sire === undefined || !sire.cargado
           ? null
           : {
-              pen: { baseGravada: sire.pen.baseGravada, exonerada: sire.pen.exonerada, inafecta: sire.pen.inafecta },
+              pen: {
+                baseGravada: sire.pen.baseGravada,
+                descuentoBase: sire.pen.descuentoBase,
+                exonerada: sire.pen.exonerada,
+                inafecta: sire.pen.inafecta,
+              },
               usd: sire.usd.map((f) => ({
                 baseGravada: f.baseGravada,
+                descuentoBase: f.descuentoBase,
                 exonerada: f.exonerada,
                 inafecta: f.inafecta,
                 tipoCambio: f.tipoCambio,
@@ -164,39 +171,49 @@ function aCoeficienteVista(r: ResultadoProrrata): CoeficienteVista {
   }
 }
 
+/** Más de 12 enteros: lo que un SUM de NUMERIC(14,2) puede dar y `Money` no lee. */
+const SUMA_SIN_CABER = /^-?[1-9][0-9]{12,}(\.[0-9]{1,2})?$/;
+/**
+ * Una suma hecha en SQL, para `Money`. Si no cabe en NUMERIC(14,2) está fuera de rango (422), no mal escrita: `Money` la rechazaría con
+ * `MontoInvalidoError`, que en cualquier otro caso es un defecto y sigue siendo un 500 (H-060-4).
+ */
+function sumaEnRango(suma: string): string {
+  if (SUMA_SIN_CABER.test(suma)) throw new MontoFueraDeRangoError();
+  return suma;
+}
+
 /**
  * IGV de ventas de M con las mismas filas y la misma conversión que el resumen de 013: las sumas PEN (hechas en SQL) entran como una
  * fila PEN y cada USD con su tipo de cambio como una fila USD; `resumirVentas` convierte columna por columna y las USD sin tipo de
  * cambio no suman, y lo avisa (H-026-2-6). Sus avisos (ese y el `usd_sin_comprobar` de 072) pasan al IGV estimado con `ventas_`.
+ * 060a (R-7): el descuento de IGV sale aparte y lo resta el dominio. Solo entran esas dos columnas: una base que no cabe no impide
+ * estimar el IGV (H-060-4), y exportación e IVAP no son IGV.
  */
-function igvDeVentas(t: TotalesVentasPeriodo): { igv: Money; avisos: AvisoIgvEstimado[] } {
+function igvDeVentas(t: TotalesVentasPeriodo): { igv: Money; descuentoIgv: Money; avisos: AvisoIgvEstimado[] } {
   const cero = "0.00";
-  const base = { tipo: "00", isc: cero, icbper: cero, otros: cero, total: cero };
+  const base = {
+    tipo: "00", baseGravada: cero, descuentoBase: cero, exonerada: cero, inafecta: cero, isc: cero, icbper: cero, otros: cero,
+    exportacion: cero, baseIvap: cero, ivap: cero, total: cero,
+  };
   const filas: FilaResumenVenta[] = [
-    {
-      ...base,
-      clave: "pen",
-      moneda: "PEN",
-      baseGravada: t.pen.baseGravada,
-      igv: t.pen.igv,
-      exonerada: t.pen.exonerada,
-      inafecta: t.pen.inafecta,
-    },
+    { ...base, clave: "pen", moneda: "PEN", igv: sumaEnRango(t.pen.igv), descuentoIgv: sumaEnRango(t.pen.descuentoIgv) },
     ...t.usd.map(
       (f, i): FilaResumenVenta => ({
         ...base,
         clave: `usd-${i}`,
         moneda: "USD",
         tipoCambio: f.tipoCambio,
-        baseGravada: f.baseGravada,
         igv: f.igv,
-        exonerada: f.exonerada,
-        inafecta: f.inafecta,
+        descuentoIgv: f.descuentoIgv,
       }),
     ),
   ];
   const r = resumirVentas(filas);
-  return { igv: Money.desde(r.total.igv, "PEN"), avisos: r.avisos.map((a) => `ventas_${a}` as const) };
+  return {
+    igv: Money.desde(r.total.igv, "PEN"),
+    descuentoIgv: Money.desde(r.total.descuentoIgv, "PEN"),
+    avisos: r.avisos.map((a) => `ventas_${a}` as const),
+  };
 }
 
 /** IGV estimado de M (R-7). Con el coeficiente tiene precedencia; luego faltan las ventas, luego las compras de M. */
@@ -212,6 +229,7 @@ function aIgvVista(
   const ventas = igvDeVentas(ventasM);
   const igv = estimarIgv({
     igvVentas: ventas.igv,
+    descuentoIgvVentas: ventas.descuentoIgv,
     igvDg: Money.desde(comprasM.igvDg, "PEN"),
     igvDgng: Money.desde(comprasM.igvDgng, "PEN"),
     igvDng: Money.desde(comprasM.igvDng, "PEN"),

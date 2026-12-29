@@ -311,7 +311,9 @@ Los nombres tienen detalles reales que se respetaron: `Apellidos Nombres/ Razón
 
 ### Lo que el modelo no tiene
 
-La propuesta real trae columnas **sin equivalente**: exportación, descuentos, IVAP, FOB y operaciones gratuitas en ventas; `IMB` y rango final en compras (P-2). Hay tres opciones, y se tomó la primera: si traen un valor distinto de cero, la descarga **falla** con `ErrorDatos` `columna_no_soportada`. Sumarlas a «otros» o ignorarlas cambiaría el sentido tributario de un monto.
+La propuesta real traía columnas **sin equivalente**: exportación, descuentos, IVAP, FOB y operaciones gratuitas en ventas; `IMB` y rango final en compras (P-2). Había tres opciones, y se tomó la primera: con un valor distinto de cero, la descarga **falla** con `ErrorDatos` `columna_no_soportada`. Sumarlas a «otros» o ignorarlas cambiaría el sentido tributario de un monto.
+
+La 060 amplió el modelo de **ventas** ([módulo 11](11-ventas-y-correlatividad.md), sección 10): ahora se leen exportación, descuentos, IVAP, FOB y gratuitas. Siguen frenando todo dos casos: en ventas, el rango final (`rango_no_soportado`, con su propio motivo); en **compras**, `IMB` y el rango final (`columna_no_soportada`, y al importar la respuesta `422` dice cuál de las dos columnas es).
 
 Todo se valida **antes** de devolver filas: un error no deja filas a medias, igual que en 013.
 
@@ -467,7 +469,8 @@ head -1 fixtures/sire/http/ventas-propuesta-202610.txt | tr '|' '\n' | wc -l    
 - **«Quiero apuntar el cliente HTTP a mi servidor de pruebas con una variable.»** No existe esa variable a propósito. Se usa `urlsDePrueba` en el constructor, solo en pruebas.
 - **«El encabezado cambió y ahora el periodo sale “sin datos”.»** No: un encabezado distinto es `ErrorPortal` `encabezado`, no `sin_datos`. Mira el `detalle` del error del trabajo.
 - **«Quiero leer la columna por posición, es más rápido.»** Es más rápido hasta el día que SUNAT inserte una columna. Entonces desplaza montos sin error.
-- **«El trabajo falla con `columna_no_soportada`.»** La propuesta trae exportación, descuentos, IVAP o similares con valor. Es intencional (P-2): hace falta una spec que amplíe el modelo.
+- **«El trabajo de compras falla con `columna_no_soportada`.»** La propuesta trae `IMB` o un rango final con valor. Es intencional (P-2): hace falta una spec que amplíe el modelo.
+- **«La descarga de ventas falla con `rango_no_soportado`.»** Trae comprobantes agrupados por rango. No se reintenta: volver a descargar no cambia nada.
 
 ## Ejercicios
 
@@ -476,7 +479,7 @@ head -1 fixtures/sire/http/ventas-propuesta-202610.txt | tr '|' '\n' | wc -l    
 3. ¿Qué pasa si la lista de tickets no incluye el `numTicket` que pediste, pero sí otro distinto?
 4. Un ZIP declara 1 KiB comprimidos y 1 GiB descomprimidos. ¿Qué regla lo rechaza y antes de qué paso?
 5. ¿Por qué el ticket se guarda **justo después** de exportar y no al quedar pendiente?
-6. Una fila de ventas trae «Valor Facturado Exportación» = `120.00`. ¿Qué ocurre y por qué no se suma a «otros»?
+6. Una fila de compras trae `IMB` = `120.00`. ¿Qué ocurre y por qué no se suma a «otros»?
 
 <details><summary>Solución</summary>
 
@@ -485,7 +488,7 @@ head -1 fixtures/sire/http/ventas-propuesta-202610.txt | tr '|' '\n' | wc -l    
 3. `ErrorDatosSire("respuesta_ajena")`. No se toma «el primero de la lista» porque podría ser el ticket de otro contribuyente. Si algún registro no tiene `numTicket` legible, se lanza `respuesta_inesperada`.
 4. La razón 200:1 (1 GiB / 1 KiB es mucho más) y el tope de 64 MiB. Se rechaza al leer el directorio central, **antes** de inflar nada: ninguna memoria se reserva (`zip-seguro.ts:149-186`).
 5. Porque tras un 401, un 503 o un reset el ticket recién creado no quedaría pendiente y se perdería: el reintento exportaría otro (H-041-2-1).
-6. La descarga falla con `ErrorDatosSire("columna_no_soportada")`. Sumarla a «otros» cambiaría su sentido tributario y el modelo no sabe representarla. Hace falta una spec que lo amplíe (P-2).
+6. La descarga falla con `ErrorDatosSire("columna_no_soportada")`. Sumarlo a «otros» cambiaría su sentido tributario y el modelo de compras no sabe representarlo. Hace falta una spec que lo amplíe (P-2). En ventas, en cambio, la exportación ya tiene su columna desde la 060.
 
 </details>
 

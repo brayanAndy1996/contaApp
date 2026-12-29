@@ -20,7 +20,9 @@ export { planificarComplemento } from "./complemento/index";
 export type {
   CamposComparables,
   DiferenciaComplemento,
+  EquivalenciaComplemento,
   ExistenteComplemento,
+  LadoComplemento,
   OrigenExistente,
   PlanComplemento,
   RecibidaComplemento,

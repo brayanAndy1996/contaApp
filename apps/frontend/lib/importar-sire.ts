@@ -11,6 +11,9 @@ export const MENSAJES_ARCHIVO_SIRE = {
   // 422 columna_sin_equivalente: monto en exportación, IVAP, descuentos u operaciones gratuitas.
   columnaSinEquivalente:
     "El archivo trae importes en columnas que ContApp aún no maneja (exportaciones, IVAP, descuentos u operaciones gratuitas). No se importó nada.",
+  // 422 rango_no_soportado y motivo del trabajo de descarga (spec 060a, R-9).
+  rangoNoSoportado:
+    "La propuesta trae comprobantes agrupados por rango (columna «Nro Final (Rango)»), que ContApp aún no maneja. No se guardó nada.",
   // 422 filas_con_errores desde el lector del archivo real (monto, fecha o moneda ilegibles).
   filasConErrores: "El archivo tiene filas que no se pueden leer. No se importó nada.",
   // 400 archivo_invalido: ni TXT/ZIP del SIRE ni formato de ContApp (solo en desarrollo).
@@ -33,6 +36,7 @@ export function mensajeDeArchivoSire(status: number, datos: unknown): string | n
   if (status === 422 && codigo === "columna_sin_equivalente") {
     return MENSAJES_ARCHIVO_SIRE.columnaSinEquivalente;
   }
+  if (status === 422 && codigo === "rango_no_soportado") return MENSAJES_ARCHIVO_SIRE.rangoNoSoportado;
   if (status === 422 && codigo === "filas_con_errores") return MENSAJES_ARCHIVO_SIRE.filasConErrores;
   if (status === 400 && codigo === "archivo_invalido") return MENSAJES_ARCHIVO_SIRE.archivoInvalido;
   if (status === 422 && codigo === "layout_no_oficial") return MENSAJES_ARCHIVO_SIRE.layoutNoOficial;

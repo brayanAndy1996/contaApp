@@ -210,7 +210,8 @@ Las barras con borde marcado son meses con total negativo (más notas de crédit
 - **No se calcula con meses que faltan.** Hasta completar cada mes, no hay coeficiente ni IGV estimado. Un mes sin operaciones se ingresa en 0.
 - **Un mes declarado no se pisa a mano.** El diálogo no se ofrece. Si la fila ya es «Declarado», usa «Historial» para ver sus presentaciones. Si el PDT se obtiene después de tu mes manual, gana el PDT.
 - **«Provisional».** Mientras algún mes de la ventana sea SIRE o manual, el coeficiente se marca «Provisional».
-- **El SIRE no separa exportaciones.** Un mes SIRE toma exportaciones en 0 y muestra «El SIRE no separa exportaciones: si el cliente exportó este mes, ingrésalo a mano». Si otro mes declarado trae exportaciones, el coeficiente suma «Este cliente declaró exportaciones: revisa los meses SIRE». Para corregirlo, ingresa ese mes a mano.
+- **La prorrata aún no toma las exportaciones del SIRE.** Las ventas ya guardan su exportación ([módulo 07](07-ventas.md#exportación-ivap-y-descuentos)), pero un mes SIRE toma exportaciones en 0 y muestra «La prorrata aún no toma las exportaciones del SIRE: si el cliente exportó este mes, ingrésalo a mano». Si otro mes declarado trae exportaciones, el coeficiente suma «Este cliente declaró exportaciones: revisa los meses SIRE». Para corregirlo, ingresa ese mes a mano.
+- **Descuentos e IVAP en un mes SIRE.** Las ventas gravadas y el IGV de ventas restan sus descuentos. El IVAP no entra en las ventas de la prorrata ni se suma al IGV.
 - **Ventas en USD sin tipo de cambio.** No se suman. El mes muestra «Hay ventas en USD sin tipo de cambio: no se incluyen en este mes.» y el IGV, «Hay ventas en USD sin tipo de cambio; no se incluyeron».
 - **Ventas en dólares sin comprobar.** Si el mes tiene ventas en USD convertidas a soles con su tipo de cambio, aparece el aviso «Hay ventas en dólares sin comprobar si vienen en soles: compara las ventas del mes con tus comprobantes antes de usar el coeficiente.». En la tarjeta «IGV estimado del mes» sale «Hay ventas en dólares sin comprobar si vienen en soles: compara el IGV de ventas con tus comprobantes antes de declarar.». Es solo un aviso: no cambia el coeficiente ni el IGV.
 - **Casos límite del coeficiente:**
@@ -245,7 +246,7 @@ El simulador lee `fixtures/sol/pdt621/20700000002.json`. Trae 11 meses declarado
 
 1. **Abrir.** En la ficha del cliente, haz clic en «Prorrata» y elige `2026-10` en «Mes de cálculo». Verás «Aún no se obtuvieron declaraciones de este cliente.». Si las ventas de `202610` están cargadas, ese mes sale «SIRE». Los otros 11 salen «Falta». En «Coeficiente de prorrata» ves «Faltan meses para calcular el coeficiente…» con 11 enlaces, de «Ingresar el mes 2025-11» en adelante.
 2. **Obtener.** Haz clic en «Obtener declaraciones». Verás «Obteniendo declaraciones…» y luego «Última obtención: …» y «Sin declaración en: 2026-10». La tabla muestra 10 meses «Declarado», `2026-06` «Rectificatoria» con «N.º de orden 790000175» y «(2 presentaciones)», y `2026-10` «SIRE».
-3. **Coeficiente.** Ves «73,14 %» con «Provisional», porque `2026-10` es SIRE. También ves en ese mes «El SIRE no separa exportaciones: si el cliente exportó este mes, ingrésalo a mano».
+3. **Coeficiente.** Ves «73,14 %» con «Provisional», porque `2026-10` es SIRE. También ves en ese mes «La prorrata aún no toma las exportaciones del SIRE: si el cliente exportó este mes, ingrésalo a mano».
 4. **IGV estimado.** «IGV de ventas» marca `249.30` (el IGV total de las ventas de `202610` del [módulo 07](07-ventas.md)). Si el IGV DGNG de tus compras es 27.00, el «Crédito de compras DGNG (por la prorrata)» es 19.75 (27.00 × 73,14 %). El resultado sale «A pagar» o «Saldo a favor» según cómo hayas clasificado tus compras. Con las compras recién descargadas, sin clasificar, verás «Crédito fiscal de compras DG» `46.71`, DGNG en `0.00` y «A pagar» `202.59`.
 5. **Reclasificar.** Ve a la grilla de compras y cambia una compra de DGNG a DG. Vuelve a «Prorrata». El crédito DG sube, el DGNG baja y el resultado cambia. Deshaz el cambio y vuelve a verlo.
 6. **Historial.** En la fila `2026-06`, haz clic en «Historial». En «Declaraciones del mes» ves dos filas, la original y la rectificatoria. Cierra con «Cerrar».
@@ -274,7 +275,7 @@ El simulador lee `fixtures/sol/pdt621/20700000002.json`. Trae 11 meses declarado
 | El IGV dice «falta cargar las compras del periodo». | No hay compras de ese periodo. | Descárgalas y clasifícalas ([módulo 08](08-compras.md)). |
 | «Provisional» no se va. | Algún mes de la ventana es SIRE o manual. | Es normal mientras el PDT de ese mes no se obtenga. |
 | No aparece la alerta de diferencia. | No hay coeficiente calculado o no hay prorrata usada. | Completa los meses o ingresa la prorrata usada. |
-| El coeficiente me parece bajo en un cliente exportador. | El SIRE no separa exportaciones y el mes sale con exportaciones en 0. | Ingresa ese mes a mano con sus exportaciones. |
+| El coeficiente me parece bajo en un cliente exportador. | La prorrata aún no toma las exportaciones del SIRE y el mes sale con exportaciones en 0. | Ingresa ese mes a mano con sus exportaciones. |
 | El IGV estimado no coincide con mi PDT. | La estimación no incluye saldo anterior, percepciones ni retenciones. | Úsala como control, no como cifra final. |
 
 ## Comprueba lo aprendido
@@ -292,7 +293,7 @@ El simulador lee `fixtures/sol/pdt621/20700000002.json`. Trae 11 meses declarado
 1. De `2025-11` a `2026-10`: los 12 meses que terminan en el mes de cálculo, incluido.
 2. No puedes. El mes declarado manda: ContApp no te ofrece el diálogo para ese mes. Si el PDT llega después de un mes manual, también gana el PDT.
 3. No es un error. Significa que al menos un mes de la ventana viene del SIRE o lo ingresaste a mano, no de un PDT. Se va cuando todos los meses salen «Declarado» o «Rectificatoria».
-4. El SIRE no separa exportaciones, así que ese mes cuenta 0 y el coeficiente puede salir bajo. Ingresa ese mes a mano con sus exportaciones.
+4. La prorrata aún no toma las exportaciones del SIRE, así que ese mes cuenta 0 y el coeficiente puede salir bajo. Ingresa ese mes a mano con sus exportaciones.
 5. Cuando hay coeficiente calculado y prorrata usada, y la diferencia es de 0,01 puntos o más. Si el PDT trae la prorrata usada, se muestra «Declarada en el PDT 621» y no puedes ingresarla a mano.
 6. No. Pide `prorrata.gestionar`, que tienen Dueño, Administrador y Contador. El Asistente ve la pantalla, pero sin botones de escritura.
 

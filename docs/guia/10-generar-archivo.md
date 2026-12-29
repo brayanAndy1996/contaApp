@@ -16,6 +16,8 @@ Es el último paso del mes para cada libro: primero corriges compras y ventas, y
 
 > **El archivo ya sale en el formato oficial de SUNAT.** El RCE tiene 37 campos y el RVIE 33, con el nombre oficial (`LE…`), y fueron validados en el PVSIRE de SUNAT. Además, ContApp puede **enviarlo a SUNAT** y seguir el ticket desde este mismo panel, si el envío está encendido y tienes el permiso `sire.enviar`. Ese paso tiene su propio módulo: [20 · Enviar a SUNAT y seguir el ticket](20-enviar-a-sunat.md).
 >
+> Los montos de exportación, descuentos e IVAP (campos 14, 16, 18, 22 y 23) todavía no se validaron en el PVSIRE.
+>
 > Esa validación revisó solo la estructura. Lo que SUNAT compara al recibir el archivo (contra la propuesta, el estado de los comprobantes) se prueba recién con el envío real. Revisa el previo con cuidado antes de presentar.
 
 ## Quién puede usarlo
@@ -84,6 +86,26 @@ El formato oficial pide datos que antes no hacían falta: fecha de vencimiento o
 
 Si el periodo no tiene filas para el archivo (la propuesta está vacía o todas las filas están excluidas), ContApp **sí** deja generar y crea un TXT vacío. El panel lo avisa con «Sin operaciones: se enviará un archivo vacío». Es lo que corresponde cuando el cliente no tuvo movimiento. El nombre del archivo lleva `0` en el indicador de operaciones (ver «Nombre del archivo»).
 
+### Exportación, IVAP y descuentos (ventas)
+
+En el archivo de ventas (RVIE), cada monto va en su campo ([módulo 07](07-ventas.md#exportación-ivap-y-descuentos)):
+
+| Monto en ContApp | Campo |
+|---|---|
+| «Exportación» | 14 |
+| «Dscto. base» | 16 |
+| «Dscto. IGV» | 18 |
+| «Base IVAP» | 22 |
+| «IVAP» | 23 |
+
+El valor FOB y las operaciones gratuitas no van en el archivo.
+
+- **Nota de crédito de un periodo anterior.** El campo 16 lleva la base más su descuento, y el 18 el IGV más su descuento; los campos 15 y 17 van en 0.00.
+- **Una factura de exportación sin cliente** se genera: con exportación mayor que 0, el documento y el nombre del cliente son opcionales.
+- **Archivos de antes.** Los ya generados no cambian. Un periodo sin montos en esos cinco campos sale igual que antes, con la misma huella.
+
+> **Ojo: falta comprobarlo con SUNAT.** Los campos 14, 16, 18, 22 y 23 con montos todavía no se validaron en el PVSIRE ni con un envío real. Revisa esas líneas antes de presentar el primer archivo que las lleve.
+
 ### Corregir o excluir una venta para poder generar
 
 Cuando una venta tiene un error, el panel te lo recuerda: «Corrige los montos en la grilla (menú «Más»; solo ventas en soles) o excluye la venta con un motivo.»
@@ -147,7 +169,15 @@ Antes de entregarte el ZIP, ContApp recalcula su huella. Si no coincide con la g
 **Resultado esperado:**
 
 - Si cambiaste algo (por ejemplo, corregiste los montos de una venta), nace la **versión 2**. La versión 1 se sigue descargando con su huella original.
-- Si **no** cambiaste nada, el TXT saldría idéntico: ContApp **no crea una versión nueva**. El trabajo termina, el periodo vuelve a `generado` y la lista sigue con las mismas versiones.
+- Si **no** cambiaste nada, ContApp **no crea una versión nueva**. El trabajo termina, el periodo vuelve a `generado` y la lista sigue con las mismas versiones.
+- A veces nace una **versión nueva con el mismo contenido** que la anterior. Pasa cuando el TXT sale idéntico, pero cambió la cantidad de filas modificadas, excluidas o agregadas. Las dos versiones tienen las mismas líneas y la última lleva las cantidades de ahora.
+
+Dos ejemplos de versión nueva con el mismo contenido:
+
+- Generaste la versión 1 con 5 líneas. Reabres, una descarga trae una factura nueva y la excluyes. El archivo sigue con las mismas 5 líneas, pero ahora hay 1 excluida: nace la versión 2.
+- Una nota de crédito de un periodo anterior llegó en las columnas de descuento y la pasas a base e IGV. En el archivo da la misma línea ([módulo 07](07-ventas.md#nota-de-crédito-de-un-periodo-anterior)), pero ahora hay 1 modificada: nace otra versión.
+
+Esto importa para «Aceptar propuesta» ([módulo 20](20-enviar-a-sunat.md)), que solo se permite si la última versión tiene 0 modificadas, 0 excluidas y 0 agregadas. En los dos ejemplos ya no se puede aceptar la propuesta: hay que enviar el archivo. Vale igual para compras y ventas.
 
 Reabrir nunca borra versiones.
 
@@ -178,7 +208,7 @@ Hay dos casos en que reabrir cambia:
 
 | Código | Dónde | Qué significa | ¿Bloquea? |
 |---|---|---|---|
-| `IGV` | Compras y ventas | El IGV no corresponde a ninguna tasa vigente de la base. Ejemplo: «1.61 no es 18 % ni 10.5 % de 21.48». La tolerancia es ±0.01 en soles; en un comprobante en dólares, `0.015 × TC + 0.01` redondeado hacia arriba (±0.07 con TC 3.750), porque SUNAT convierte y redondea la base y el IGV por separado. | Sí |
+| `IGV` | Compras y ventas | El IGV no corresponde a ninguna tasa vigente de la base. Ejemplo: «1.61 no es 18 % ni 10.5 % de 21.48». La tolerancia es ±0.01 en soles; en un comprobante en dólares, `0.015 × TC + 0.01` redondeado hacia arriba (±0.07 con TC 3.750), porque SUNAT convierte y redondea la base y el IGV por separado. En una factura o boleta de venta con descuento, el descuento de IGV se revisa además contra su descuento de base (campo `descuentoIgv`). | Sí |
 | «Los montos no cuadran con el total» (`CUADRE`) | Compras y ventas | La suma de las columnas no es igual al total. | Sí |
 | «Falta el tipo de cambio de un comprobante en USD» (`USD_SIN_TC`) | Compras y ventas | Un comprobante en USD no tiene tipo de cambio. En compras, se escribe con «Corregir fecha y tipo de cambio» ([módulo 08](08-compras.md)). | Sí |
 | «Falta confirmar si los montos están en soles» (`MONTOS_POR_CONFIRMAR`) | Solo compras | Una compra agregada en dólares sigue «Por confirmar»: sus montos no están convertidos. Su ayuda: «Hay compras agregadas en dólares sin confirmar. En Compras, filtra «Montos por confirmar» y revisa cada una: si sus montos están en dólares, elige «Convertir a soles»; si ya están en soles, elige «Ya están en soles». Después vuelve a generar el archivo.» Mientras quede una, no se genera, también en lote. | Sí |
@@ -190,6 +220,8 @@ Hay dos casos en que reabrir cambia:
 | «Año de la DAM o DSI no válido» (`DAM_ANIO`) | Solo compras | Ver «Errores del formato oficial». | Sí |
 | «Falta el nombre del cliente» (`FALTA_NOMBRE_CLIENTE`) | Solo ventas | Ver «Errores del formato oficial». | Sí |
 | `R-ISC`, `R-NEW`, `R-GP` | Solo compras | Posible ISC en la base, proveedor nuevo, posible gasto no deducible. | No |
+| «IVAP que no cuadra» (`IVAP_NO_CUADRA`) | Solo ventas | «El IVAP (20.02) no es el 4 % de su base (500.00).», con tus cifras. La tasa está por confirmar con el contador. | No |
+| «Descuento sin IGV» (`DESCUENTO_SIN_IGV`) | Solo ventas | «Hay descuento de base y no hay descuento de IGV. Revisa si corresponde.». Ver [módulo 07](07-ventas.md#exportación-ivap-y-descuentos). | No |
 | «Salto en la correlatividad de los comprobantes» (`SALTO_CORRELATIVIDAD`) | Solo ventas | «Falta B001-291» o «Faltan B003-402 a B003-404». Se justifica en el [módulo 07](07-ventas.md). | No |
 | «Nota de una venta excluida» (`NOTA_DE_EXCLUIDA`) | Solo ventas | «F001-1 · Nota de una venta excluida · Modifica a F001-10, que excluiste. Revisa si también va excluida.». Una nota de crédito o débito del periodo modifica una venta que excluiste. Si la nota es a mano, dice «Revisa si también la quitas.». Ver [módulo 07](07-ventas.md). | No |
 | `RAZON_SOCIAL_RECORTADA` | Compras y ventas | La razón social tenía más de 100 caracteres y se recortó a 100. | No |
@@ -208,7 +240,8 @@ Nacen de lo que pide el formato oficial de SUNAT. Cada uno bloquea la generació
 | «Falta el documento que modifica la nota». Explicación: «El campo modFecha es obligatorio: una nota de crédito o débito debe indicar el documento que modifica». El nombre del campo cambia: `modFecha`, `modTipo`, `modSerie`, `modNumero` y, en compras, `modDam` si lo modificado es una DAM o DSI. | Notas 07, 08, 87 y 88 sin la fecha, el tipo, la serie o el número del documento modificado. | Completa los datos en «Documento que modifica». Sale un error por cada dato que falta. |
 | «Año de la DAM o DSI no válido». Explicación: «El campo damAnio debe ser el año de la DAM o DSI: mayor que 1981 y no posterior al año del periodo». | Compras tipo 50 a 54 con el año vacío o fuera de rango. | Escribe «Año de emisión de la DAM o DSI» con 4 cifras, por ejemplo `2026`. |
 | «El campo descuentoBase debe ser negativo…» o «descuentoIgv» (`PATRON`) | Ventas: una nota de crédito que modifica un comprobante de un mes anterior y quedó con base o IGV en positivo (por ejemplo, al corregirla). | Déjala en negativo: «Más» → «Corregir montos» o «Volver al original». |
-| «Falta el nombre del cliente». Explicación: «El campo nombreContraparte es obligatorio en este comprobante (facturas y boletas de 700.00 o más)». | Ventas: facturas, y boletas 03 y 12 desde S/ 700.00 (en dólares, se compara en soles con el tipo de cambio). En esas ventas también se exigen el tipo y el número de documento del cliente: `-` no vale. | Escribe «Nombre o razón social del cliente» (y el documento, si falta). |
+| «El campo descuentoBase es un descuento: debe ir en negativo» o «descuentoIgv» (`PATRON`) | Ventas: cualquier comprobante con un descuento en positivo. | Ponlo en negativo: «Más» → «Corregir montos» (solo soles). |
+| «Falta el nombre del cliente». Explicación: «El campo nombreContraparte es obligatorio en este comprobante (facturas y boletas de 700.00 o más)». | Ventas: facturas, y boletas 03 y 12 desde S/ 700.00 (en dólares, se compara en soles con el tipo de cambio). En esas ventas también se exigen el tipo y el número de documento del cliente: `-` no vale. No sale si la venta tiene exportación mayor que 0. | Escribe «Nombre o razón social del cliente» (y el documento, si falta). |
 | «El campo tipoComprobante no tiene el formato esperado» (`PATRON`) | Compras con tipo 97 o 98: el reemplazo del RCE no los admite. | Ese comprobante no puede ir en este archivo: corrige su tipo si estaba mal o exclúyelo. |
 | «El campo … tiene un carácter no permitido (U+007C) en la posición N» (`CARACTER_NO_PERMITIDO`) | Un texto (razón social, serie, nombre del cliente) con `\|`, `/` o `\`. Los códigos que verás son U+007C, U+002F y U+005C. | Quita ese carácter del texto. |
 | «El campo … no tiene el formato esperado» (`PATRON`) en un monto | Un monto con más de 12 cifras enteras. | Revisa el monto: casi seguro es un error de digitación. |
@@ -222,7 +255,7 @@ Nacen de lo que pide el formato oficial de SUNAT. Cada uno bloquea la generació
 | «Modificadas» | Filas de la propuesta en las que cambió algún dato que va en el archivo: montos, destino y, en compras, también la **fecha** o el **tipo de cambio** corregidos, aunque los montos sean los mismos. Cada fila cuenta una vez, tenga uno o varios cambios; las excluidas y las agregadas se cuentan aparte. En ventas son las que corregiste o pusiste en 0.00; la que devolviste al original no cuenta. Una agregada a mano cuenta en «Agregadas», aunque la corrijas. |
 | «Excluidas» | Filas que no irán en el archivo. |
 | «Agregadas» | Filas que agregaste a mano o desde XML. |
-| «Impacto en el IGV» | Cuánto cambia el IGV respecto de la propuesta, por DG, DGNG y DNG (los que aplican) y «Total», en soles. En ventas, contra lo que trajo el SIRE: una corrección también mueve esta cifra. |
+| «Impacto en el IGV» | Cuánto cambia el IGV respecto de la propuesta, por DG, DGNG y DNG (los que aplican) y «Total», en soles. En ventas, contra lo que trajo el SIRE: una corrección también mueve esta cifra, y cuentan el IGV y su descuento (el IVAP no es IGV). |
 | «N filas en USD no se incluyen en el impacto: falta su tipo de cambio.» | Filas en USD sin tipo de cambio: no se pueden convertir a soles. |
 
 ### Cada versión
@@ -310,7 +343,7 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 **Compras: reabrir y generar de nuevo**
 
 9. Pulsa «Reabrir» y confirma. El panel muestra «Reabierto después de la última versión».
-10. Sin cambiar nada, pulsa «Generar». Termina con «Archivo generado.», pero **no** aparece una versión 2: el archivo habría sido idéntico.
+10. Sin cambiar nada, pulsa «Generar». Termina con «Archivo generado.», pero **no** aparece una versión 2: no hubo cambios.
 11. Pulsa «Reabrir» otra vez. Excluye la compra F001-5070 (zapatilla) con un motivo, desde la grilla. El resumen debe contar 1 en «Excluidas».
 12. Pulsa «Generar». Ahora sí aparece «Versión 2» con «4 líneas». Descarga la versión 1: el archivo se guarda como `LE2070000000220261000080400021112_v1.zip` y su huella sigue siendo la original.
 
@@ -337,7 +370,8 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 | No veo el botón «Generar», solo «No tienes permiso para generar el archivo.» | Tu rol no tiene `sire.aprobar_generar` (Asistente o Lectura). | Pide a un Contador, Administrador o Dueño que genere. |
 | «Generar» está gris aunque no hay errores. | El periodo ya está `generado`, el cliente está archivado, o el previo se está recargando. | Lee el veredicto bajo el formato. Si es `generado`, reabre. |
 | Se queda en «En cola». | El worker no está corriendo o hay otros trabajos antes. | Pulsa «Ver trabajos» y revisa el worker ([módulo 06](06-credenciales-y-trabajos.md)). |
-| Generé otra vez y no salió una versión nueva. | No había cambios: el TXT habría sido idéntico. | Es lo esperado. La versión vigente es la última de la lista. |
+| Generé otra vez y no salió una versión nueva. | No había cambios: ni en el TXT ni en la cantidad de modificadas, excluidas o agregadas. | Es lo esperado. La versión vigente es la última de la lista. |
+| Salió una versión nueva con las mismas líneas que la anterior. | El TXT es idéntico, pero cambió la cantidad de modificadas, excluidas o agregadas. | Es lo esperado. Usa la última versión: sus cantidades son las de ahora. |
 | No puedo editar compras después de generar. | El periodo está `generado`. | «Reabrir». |
 | El previo dice «Falta la fecha de vencimiento o de pago», «Falta el nombre del cliente» u otro dato para SUNAT. | La propuesta no trajo el dato o el periodo se descargó antes del formato oficial. | Vuelve a descargar la propuesta o complétalo con «Editar datos para SUNAT» (módulos [07](07-ventas.md) y [08](08-compras.md)). |
 | Un dato que borré con «Editar datos para SUNAT» volvió. | Al volver a descargar, ContApp completa los datos vacíos con lo que trae SUNAT. | Vuelve a borrarlo después de la descarga, o corrígelo en origen. |
@@ -361,8 +395,8 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 <details>
 <summary>Soluciones</summary>
 
-1. Sí. Los avisos (`R-ISC`, `R-NEW`, `R-GP`, saltos de correlatividad, notas de una venta excluida, razón social recortada) no bloquean. Solo los errores bloquean.
-2. Una sola versión: no se crea una nueva si el TXT sería idéntico. El periodo vuelve a `generado`.
+1. Sí. Los avisos (`R-ISC`, `R-NEW`, `R-GP`, saltos de correlatividad, notas de una venta excluida, descuento sin IGV, razón social recortada) no bloquean. Solo los errores bloquean.
+2. Una sola versión: no se crea una nueva si no cambió nada. El periodo vuelve a `generado`.
 3. Alguien cambió una fila (o excluyó o restauró una venta) después de que abriste el previo. ContApp no genera algo distinto de lo que viste: revisa el previo recargado y vuelve a pulsar «Generar».
 4. Corregirla en el sistema de facturación (ContApp no corrige ventas en dólares, y ponerla en 0.00 no quita ese error). Para generar ahora, exclúyela con un motivo («Excluir» en su error o en la grilla). Ojo: así el IGV del archivo baja. Se puede restaurar después.
 5. Abres «Generar archivo» del periodo, en «Versiones generadas» pulsas «Descargar» en la «Versión 1» (se guarda con `_v1` si ya hay otras) y le das también el «SHA-256 del ZIP» que muestra la lista. El auditor calcula el SHA-256 del ZIP y debe coincidir.
@@ -375,6 +409,6 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 ## Para saber más
 
 - Curso técnico: [10 · Prevalidación y archivo SIRE: del periodo corregido al ZIP](../curso/10-prevalidacion-y-archivo-sire.md)
-- Specs: [`docs/specs/043-formatos-importacion-sire/spec.md`](../specs/043-formatos-importacion-sire/spec.md) · [`docs/specs/012-prevalidacion-archivos/spec.md`](../specs/012-prevalidacion-archivos/spec.md) · [`docs/specs/012b-generar-archivo/spec.md`](../specs/012b-generar-archivo/spec.md) · [`docs/specs/020-deuda-r1/spec.md`](../specs/020-deuda-r1/spec.md) (T6 y T7: panel a 1440 px, horas de Lima, versiones con autor, SHA-256 y `_vN`)
+- Specs: [`docs/specs/043-formatos-importacion-sire/spec.md`](../specs/043-formatos-importacion-sire/spec.md) · [`docs/specs/060-exportaciones-ivap-descuentos/spec.md`](../specs/060-exportaciones-ivap-descuentos/spec.md) · [`docs/specs/012-prevalidacion-archivos/spec.md`](../specs/012-prevalidacion-archivos/spec.md) · [`docs/specs/012b-generar-archivo/spec.md`](../specs/012b-generar-archivo/spec.md) · [`docs/specs/020-deuda-r1/spec.md`](../specs/020-deuda-r1/spec.md) (T6 y T7: panel a 1440 px, horas de Lima, versiones con autor, SHA-256 y `_vN`)
 - Envío a SUNAT: [20 · Enviar a SUNAT y seguir el ticket](20-enviar-a-sunat.md) · [`docs/specs/032-envio-sire-ticket/spec.md`](../specs/032-envio-sire-ticket/spec.md).
-- Requisitos: RF-071, RF-088, RF-100 a RF-103 · HU-25, HU-26.
+- Requisitos: RF-071, RF-088, RF-100 a RF-103, RF-179 · HU-25, HU-26.

@@ -138,8 +138,10 @@ En la pantalla de ventas, cada comprobante tiene su botón de lupa junto a la se
 | Navegación | «Compra anterior» y «Compra siguiente»; «Compra 2 de 5». | «Venta anterior» y «Venta siguiente»; «Venta 2 de 11». ← → igual; Enter no hace nada. |
 | XML que llega solo | Sí, al descargar la propuesta. | No. Los XML de ventas **no se piden solos**: los subes tú. Sin XML, «Sin XML» con «Subir XML». |
 | Etiqueta del XML subido | «XML subido por [nombre] el [fecha y hora]» | «XML subido el [fecha y hora]», sin el nombre |
-| Comparación | «Base imponible (DG + DGNG + DNG)», «IGV», «No gravado», «ISC», «ICBPER», «Otros tributos», «Total» | «Base gravada (DG)», «IGV», «Exonerada + inafecta (DGNG + DNG)», «ISC», «ICBPER», «Otros», «Total» |
-| Reglas, hallazgos y sugerencias | Sí (R-MIX, R-ISC…). | No. Solo ves «Coincide» o «Difiere». |
+| Comparación | «Base imponible (DG + DGNG + DNG)», «IGV», «No gravado», «ISC», «ICBPER», «Otros tributos», «Total» | «Base gravada (DG)», «IGV», «Exportación», «Exonerada + inafecta (DGNG + DNG)», «ISC», «Base IVAP», «IVAP», «ICBPER», «Otros», «Total» |
+| Columnas con descuento o sin total en el XML | No aplica. | «Base gravada» e «IGV» se comparan ya restado su descuento. «Exportación», «Base IVAP» e «IVAP» dicen «No se compara». |
+| Otros datos del SIRE | No aplica. | «Valor FOB embarcado» y «Operaciones gratuitas», o «Sin dato». |
+| Reglas, hallazgos y sugerencias | Sí (R-MIX, R-ISC…). | No. Solo ves «Coincide», «Difiere» o «No se compara». |
 | Acciones de fila, historial del proveedor | Sí. | No: excluir, restaurar y quitar se hacen en la grilla. |
 | Agregar desde el XML | Sí, con «Agregar compra». | No existe. Para una venta que falta: formulario manual o [cruce con SOL](07-ventas.md). |
 | Efecto de subir el XML | Vuelve a evaluar las reglas. | Nada: no cambia la venta ni el resumen. |

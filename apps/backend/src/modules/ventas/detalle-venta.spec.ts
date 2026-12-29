@@ -29,7 +29,14 @@ const venta = (o: Partial<VentaFila> = {}): VentaFila => ({
   isc: "0.00",
   icbper: "0.00",
   otros: "0.00",
+  exportacion: "0.00",
+  descuentoBase: "0.00",
+  descuentoIgv: "0.00",
+  baseIvap: "0.00",
+  ivap: "0.00",
   total: "118.00",
+  valorFob: null,
+  opGratuitas: null,
   creadaPor: null,
   creadaEn: new Date("2026-10-06T00:00:00Z"),
   exclusion: null,
@@ -71,7 +78,7 @@ const vigente = (detalle: DetalleXml, o: Partial<XmlVigente> = {}): XmlVigente =
 });
 
 describe("cabecera y XML de una venta sin XML (CA-1, CA-8)", () => {
-  it("B001-290: consumidor final, origen, marcas y «sin_xml» con las 7 columnas sin XML", () => {
+  it("B001-290: consumidor final, origen, marcas y «sin_xml» con las 10 columnas sin XML", () => {
     const dto = aDetalleVenta(venta(), RUC, null);
     expect(detalleVentaSchema.safeParse(dto).success).toBe(true);
     expect(dto.cabecera).toMatchObject({
@@ -84,7 +91,7 @@ describe("cabecera y XML de una venta sin XML (CA-1, CA-8)", () => {
     });
     expect(dto.xml).toEqual({ estado: "sin_xml" });
     expect(dto.items).toEqual([]);
-    expect(dto.comparacion.map((c) => c.columna)).toEqual(["bi", "igv", "noGravado", "isc", "icbper", "otrosTributos", "total"]);
+    expect(dto.comparacion.map((c) => c.columna)).toEqual(["bi", "igv", "exportacion", "noGravado", "isc", "baseIvap", "ivap", "icbper", "otrosTributos", "total"]);
     expect(dto.comparacion.every((c) => c.xml === null && !c.difiere)).toBe(true);
   });
 
@@ -116,7 +123,13 @@ describe("comparación SIRE contra XML (CA-2, CA-5)", () => {
   it("con XML igual no hay diferencias; viaja quién y cuándo lo subió y los ítems", () => {
     const dto = aDetalleVenta(venta(), RUC, vigente(detalleXml()));
     expect(dto.items).toHaveLength(1);
-    expect(dto.comparacion.every((c) => c.xml !== null && !c.difiere)).toBe(true);
+    // 060a (R-8): exportación e IVAP no las totaliza el lector de XML: van «sin comparar»; las demás sí traen su valor del XML.
+    const sinComparar = dto.comparacion.filter((c) => c.sinComparar === true);
+    expect(sinComparar.map((c) => c.columna)).toEqual(["exportacion", "baseIvap", "ivap"]);
+    expect(sinComparar.every((c) => c.xml === null && !c.difiere)).toBe(true);
+    const comparadas = dto.comparacion.filter((c) => c.sinComparar !== true);
+    expect(comparadas.map((c) => c.columna)).toEqual(["bi", "igv", "noGravado", "isc", "icbper", "otrosTributos", "total"]);
+    expect(comparadas.every((c) => c.xml !== null && !c.difiere)).toBe(true);
     expect(dto.xml).toEqual({
       estado: "disponible",
       origen: "subido",

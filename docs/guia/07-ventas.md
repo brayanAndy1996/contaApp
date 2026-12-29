@@ -2,7 +2,7 @@
 
 > Anterior: [06 · Credenciales y trabajos](06-credenciales-y-trabajos.md) · Siguiente: [08 · Compras (RCE)](08-compras.md) · Índice: [00-indice.md](00-indice.md)
 
-Al terminar este módulo vas a poder traer las ventas de un periodo (descargándolas o importándolas desde un archivo), revisar su resumen en soles, encontrar las boletas o facturas que faltan en la numeración y decidir qué hacer con cada salto. También vas a saber marcar el periodo como revisado, corregir los montos de una venta (o ponerla en 0.00 si está anulada), apartar del archivo una venta del SIRE con un motivo (y volver a incluirla después), sacar el periodo a Excel, abrir la lupa de una venta para ver su XML y cruzar el periodo con lo que tu cliente emitió en SOL para encontrar los comprobantes que el SIRE no trajo.
+Al terminar este módulo vas a poder traer las ventas de un periodo (descargándolas o importándolas desde un archivo), también las de exportación, IVAP y descuentos, revisar su resumen en soles, encontrar las boletas o facturas que faltan en la numeración y decidir qué hacer con cada salto. También vas a saber marcar el periodo como revisado, corregir los montos de una venta (o ponerla en 0.00 si está anulada), apartar del archivo una venta del SIRE con un motivo (y volver a incluirla después), sacar el periodo a Excel, abrir la lupa de una venta para ver su XML y cruzar el periodo con lo que tu cliente emitió en SOL para encontrar los comprobantes que el SIRE no trajo.
 
 ## Para qué sirve
 
@@ -11,6 +11,7 @@ El Registro de Ventas e Ingresos Electrónico (RVIE) lo arma SUNAT con lo que tu
 La pantalla **Ventas** hace esa revisión por ti, una vez por periodo, normalmente en la primera semana del mes siguiente:
 
 - **Descarga la propuesta** del periodo (o la importa desde un archivo) y la guarda tal como llegó.
+- **Acepta exportaciones, IVAP y descuentos**, cada monto en su columna ([ver](#exportación-ivap-y-descuentos)).
 - **Resume** las ventas por tipo de comprobante, todo en soles: las notas de crédito restan y las ventas en dólares se convierten con su tipo de cambio.
 - **Revisa la correlatividad**: si tienes la B001-290 y la B001-292, te avisa «Falta B001-291». Puedes justificar el salto con un comentario (por ejemplo, «boleta anulada») o agregar la venta que falta.
 - **Controla el estado del periodo** (abierto, revisado, generado), igual que en compras.
@@ -70,6 +71,8 @@ Cómo llegar: «Clientes» → el cliente → enlace «Ventas» del encabezado d
 
 Si el trabajo falla verás «La descarga falló: <motivo>» (por ejemplo «SUNAT no responde» o «Credencial inválida») y un botón «Reintentar».
 
+Si la propuesta trae comprobantes agrupados por rango, no se guarda nada y el motivo es «La propuesta trae comprobantes agrupados por rango (columna «Nro Final (Rango)»), que ContApp aún no maneja. No se guardó nada.». Reintentar no cambia el resultado.
+
 ### Volver a descargar (descarga complementaria)
 
 Volver a descargar un periodo **no borra ni pisa nada**. ContApp compara lo que trae SUNAT con lo que ya tienes, comprobante por comprobante (tipo, serie y número):
@@ -111,15 +114,16 @@ Sirve cuando tienes la propuesta en un archivo en vez de descargarla con «Desca
 
 - **Las columnas se leen por nombre.** Si el archivo trae las mismas columnas en otro orden, se acepta igual; si le falta una, se rechaza entero con «Al archivo le faltan columnas del archivo del SIRE. Descárgalo de nuevo del portal sin modificarlo.».
 - **Solo del cliente y del periodo elegidos.** Si **una sola** fila trae otro RUC u otro periodo, se rechaza todo el archivo con «El archivo no corresponde a este cliente o a este periodo. Descarga del portal SIRE el archivo del RUC y del periodo elegidos.». No se guarda nada, aunque las demás filas estén bien.
-- **Importes que ContApp aún no maneja.** Si una fila trae monto en una columna sin equivalente (exportación, IVAP, descuentos u operaciones gratuitas), se rechaza todo con «El archivo trae importes en columnas que ContApp aún no maneja (exportaciones, IVAP, descuentos u operaciones gratuitas). No se importó nada.». Sumarlos a otra columna cambiaría su sentido tributario; ampliar el modelo es otra spec. Es lo mismo que pasa en la descarga.
-- **Filas ilegibles.** Un monto, una fecha o una moneda que no se pueden leer dan «El archivo tiene filas que no se pueden leer. No se importó nada.».
+- **Exportación, IVAP y descuentos.** Se importan, cada monto en su columna ([ver](#exportación-ivap-y-descuentos)). Es lo mismo que pasa en la descarga.
+- **Comprobantes agrupados por rango.** Si alguna fila trae en «Nro Final (Rango)» algo distinto de vacío o 0, se rechaza **todo** el archivo con «La propuesta trae comprobantes agrupados por rango (columna «Nro Final (Rango)»), que ContApp aún no maneja. No se guardó nada.».
+- **Filas ilegibles.** Un monto, una fecha o una moneda que no se pueden leer, también en las columnas de exportación, IVAP, descuentos, FOB y gratuitas, dan «El archivo tiene filas que no se pueden leer. No se importó nada.».
 - **Codificación.** El TXT debe estar en UTF-8, como lo baja el portal. Si lo guardaste de nuevo en otra codificación (por ejemplo «Unicode» del Bloc de notas), ves «El archivo no es válido. Usa el TXT o el ZIP tal como lo descargaste del portal SIRE (en desarrollo también sirve el .xlsx o .csv del formato de ContApp).».
 - **Topes.** El archivo pesa como máximo **8 MB**; un ZIP no puede expandirse a más de **16 MiB** y debe traer un solo TXT; y la propuesta admite hasta **20.000 filas**. Si te pasas: «El archivo supera el tamaño permitido.» o «La propuesta supera las 20.000 filas permitidas.». Un ZIP dañado o fuera de esos topes da «El archivo no es válido…».
 - **Estado del periodo.** Con el periodo generado, o revisado sin `sire.aprobar_generar`, el botón queda deshabilitado con el motivo; el servidor lo vuelve a comprobar.
 
 **El formato provisional (solo en desarrollo).** Antes de este soporte, «Importar propuesta» solo entendía un CSV o Excel con nombres de columna inventados por ContApp. Ese formato sigue funcionando **solo en desarrollo y pruebas**, porque SUNAT no lo define y no se importan datos tributarios con un diseño inventado. En cualquier otro entorno, ese archivo recibe «Este formato solo existe para pruebas. Importa el archivo que descargaste del portal SIRE.». El archivo real del portal se acepta en todos los entornos.
 
-La primera fila del formato provisional lleva estos nombres de columna (no importan mayúsculas ni tildes): `tipo`, `serie`, `numero`, `tipoDocContraparte`, `docContraparte`, `fechaEmision`, `moneda`, `tipoCambio`, `baseGravada`, `igv`, `exonerada`, `inafecta`, `isc`, `icbper`, `otros`, `total`. Solo `tipoDocContraparte` y `tipoCambio` pueden quedar vacías. La fecha va como `AAAA-MM-DD`, la moneda `PEN` o `USD`, el documento `-` para el consumidor final, y los montos con punto decimal. En CSV o TXT separa con coma o punto y coma.
+La primera fila del formato provisional lleva estos nombres de columna (no importan mayúsculas ni tildes): `tipo`, `serie`, `numero`, `tipoDocContraparte`, `docContraparte`, `fechaEmision`, `moneda`, `tipoCambio`, `baseGravada`, `igv`, `exonerada`, `inafecta`, `isc`, `icbper`, `otros`, `total`. Solo `tipoDocContraparte` y `tipoCambio` pueden quedar vacías. Además puede llevar `exportacion`, `descuentoBase`, `descuentoIgv`, `baseIvap` e `ivap`: si faltan o quedan vacías, valen 0.00. La fecha va como `AAAA-MM-DD`, la moneda `PEN` o `USD`, el documento `-` para el consumidor final, y los montos con punto decimal. En CSV o TXT separa con coma o punto y coma.
 
 ### Leer la grilla y buscar
 
@@ -128,6 +132,62 @@ La primera fila del formato provisional lleva estos nombres de columna (no impor
 3. Abajo eliges «Filas por página» (10, 25, 50 o «todas») y te mueves con «Anterior» y «Siguiente». Verás «Página 1 · N comprobantes».
 
 **Resultado esperado:** solo las filas que cumplen el filtro. Con más de 5.000 filas, «todas» muestra las primeras 5.000 y un aviso para usar la paginación.
+
+### Exportación, IVAP y descuentos
+
+No todas las ventas son solo base e IGV. ContApp trae estas columnas del SIRE, cada monto en la suya:
+
+| Columna del SIRE | En ContApp | ¿Suma al total? | Campo del archivo RVIE |
+|---|---|---|---|
+| «Valor Facturado Exportación» | «Exportación» | Sí | 14 |
+| «Dscto BI» | «Dscto. base» | Sí, en negativo | 16 |
+| «Dscto IGV / IPM» | «Dscto. IGV» | Sí, en negativo | 18 |
+| «BI Grav IVAP» | «Base IVAP» | Sí | 22 |
+| «IVAP» | «IVAP» | Sí | 23 |
+| «Valor FOB Embarcado» | «Valor FOB embarcado», solo en la lupa y el Excel | No | No va |
+| «Valor OP Gratuitas» | «Operaciones gratuitas», solo en la lupa y el Excel | No | No va |
+
+En las cinco que suman, una celda vacía vale 0.00. En FOB y gratuitas, una celda vacía es «Sin dato»; esas dos no se corrigen ni se comparan al volver a descargar. Las ventas guardadas antes de esta mejora dicen «Sin dato» en las dos, y volver a descargar no lo completa.
+
+**Reglas:**
+
+- **El total cuadra exacto.** Total = base gravada + dscto. base + IGV + dscto. IGV + exportación + exonerada + inafecta + ISC + base IVAP + IVAP + ICBPER + otros.
+- **Signos.** Los descuentos van en negativo en cualquier comprobante: un descuento en positivo impide generar el archivo. Una nota de crédito va toda en negativo.
+- **IGV del descuento.** En una factura o boleta, el descuento de IGV se revisa contra su descuento de base, aparte del IGV de la base. Con un descuento de base de -100.00, un descuento de IGV de -18.01 cuadra y uno de -18.02 bloquea. En una nota de crédito de un periodo anterior se revisa la suma ([abajo](#nota-de-crédito-de-un-periodo-anterior)).
+- **Descuento de base sin descuento de IGV.** Sale el aviso «Hay descuento de base y no hay descuento de IGV. Revisa si corresponde.», al corregir y en el previo del archivo. No bloquea.
+- **IVAP.** Si el IVAP no es el 4 % de su base (con 0.01 de margen), sale un aviso. No bloquea. La tasa está por confirmar con el contador.
+- **Cliente en una exportación.** Si la venta tiene exportación mayor que 0, el documento y el nombre del cliente son opcionales.
+
+**Dónde las ves.** En la grilla y en el resumen, las cinco columnas que suman salen **solo si el periodo las usa** (alguna venta, también una excluida, con un monto distinto de 0.00). El Excel las lleva siempre, con las dos informativas. Al agregar y al corregir están en el grupo «Exportación, IVAP y descuentos», plegado si todo está en 0.00.
+
+**IGV y prorrata.** El IGV de ventas estimado y las ventas gravadas de la prorrata restan sus descuentos. El IVAP no se suma al IGV. **La prorrata aún no toma las exportaciones del SIRE**: si el cliente exportó, ingresa ese mes a mano ([módulo 15](15-prorrata-igv.md)).
+
+**Si antes anotaste una exportación como «Inafecta»** en una venta agregada a mano, ContApp no la mueve sola: pásala a «Exportación» con «Corregir montos» (solo en soles). Si el SIRE trae ese mismo comprobante, sale en «Diferencias de la última descarga»; no se duplica.
+
+> **Ojo: falta comprobarlo con SUNAT.** Todavía no se vio una propuesta real con estas columnas. Se supone que las notas de periodos anteriores llegan en «Dscto» y en negativo, y que el total del SIRE suma el IVAP y no las operaciones gratuitas. Si el total no viniera así, la venta saldría «No cuadra» y bloquearía el archivo. Tampoco se validaron todavía en el PVSIRE los campos 14, 16, 18, 22 y 23.
+
+#### Nota de crédito de un periodo anterior
+
+Es la nota que modifica un comprobante de un mes anterior (se mira la fecha del documento modificado). En el archivo, su base y su IGV van como descuento:
+
+| Campo | Qué lleva |
+|---|---|
+| 16 (descuento de la base) | Base gravada + dscto. base |
+| 18 (descuento del IGV) | IGV + dscto. IGV |
+| 15 y 17 (base e IGV) | 0.00 |
+
+La exportación y el IVAP van en los campos 14, 22 y 23, como siempre. Por eso da la misma línea que la nota llegue en las columnas de descuento o que la escribas a mano en base e IGV. Por ejemplo, con base -100.00 e IGV -18.00, o con esas cifras en los descuentos, el archivo lleva -100.00 en el campo 16, -18.00 en el 18 y 0.00 en el 15 y el 17. Al volver a descargar, tampoco se señala distinta si la base con su descuento suma lo mismo, y aparte el IGV con el suyo.
+
+**El IGV de esta nota se revisa sobre la suma**, porque es lo que lleva el archivo: base gravada + dscto. base contra IGV + dscto. IGV, con 0.01 de margen. No importa en qué columna esté cada monto:
+
+| Base gravada | IGV | Dscto. base | Dscto. IGV | Resultado |
+|---|---|---|---|---|
+| 0.00 | 0.00 | -100.00 | -18.00 | Cuadra |
+| -100.00 | 0.00 | 0.00 | -18.00 | Cuadra: -100.00 contra -18.00 |
+| -100.00 | -10.00 | -100.00 | -26.00 | Cuadra: -200.00 contra -36.00 |
+| -100.00 | -18.01 | -100.00 | -18.01 | No cuadra: -200.00 contra -36.02. Bloquea, con un solo error |
+
+En esta nota, el aviso de descuento sin IGV sale si hay dscto. base y el IGV más su descuento suman 0.00. Las notas del mismo periodo se revisan como una factura: la base con su IGV y el descuento con el suyo.
 
 ### Exportar el periodo a Excel
 
@@ -139,9 +199,10 @@ La primera fila del formato provisional lleva estos nombres de columna (no impor
 - **Ventas**: las ventas que van en el archivo.
 - **Excluidas**: las que excluiste, con su motivo en la última columna.
 
-Las columnas salen en este orden: Fecha, Tipo, Serie, Número, Tipo doc. cliente, N.º doc. cliente, Nombre del cliente, Moneda del comprobante, Tipo de cambio, Base gravada, IGV, Exonerada, Inafecta, ISC, ICBPER, Otros, Total, Moneda de los montos, Origen, Versión y Motivo de exclusión.
+Las columnas salen en este orden: Fecha, Tipo, Serie, Número, Tipo doc. cliente, N.º doc. cliente, Nombre del cliente, Moneda del comprobante, Tipo de cambio, Base gravada, Dscto. base, IGV, Dscto. IGV, Exportación, Exonerada, Inafecta, ISC, Base IVAP, IVAP, ICBPER, Otros, Total, Valor FOB embarcado, Operaciones gratuitas, Moneda de los montos, Origen, Versión y Motivo de exclusión.
 
 - En el consumidor final (documento `-`), las dos columnas del documento quedan vacías.
+- «Valor FOB embarcado» y «Operaciones gratuitas» sin dato quedan vacías, no en 0.00.
 - Los montos son los de ahora (los corregidos, si los cambiaste) y no se convierten. En una venta en dólares, la app no sabe si los montos son soles o dólares: por eso no hay que convertirlos.
 - «Moneda de los montos» dice «Soles» (PEN) o «Sin comprobar» (USD). Todavía no se sabe si el SIRE trae en soles las ventas en dólares.
 - «Origen» dice «SIRE» o «Manual».
@@ -171,8 +232,8 @@ Una venta que excluiste cuenta como presente: no es un salto. Su serie dice «Nu
 ### Agregar la venta que falta
 
 1. Junto al faltante, haz clic en «Agregar venta». El formulario ya trae el tipo, la serie y el primer número del salto. Para una venta sin salto, usa «Agregar venta manual» (arriba, junto al periodo).
-2. Completa «Fecha de emisión», «Moneda» (si eliges USD aparece «Tipo de cambio»), «Tipo de documento» y «Documento» (deja `-` para consumidor final) y los montos.
-3. El «Total» debe ser **exactamente** la suma de base gravada, IGV, exonerada, inafecta, ISC, ICBPER y otros. ContApp no lo calcula por ti en este formulario.
+2. Completa «Fecha de emisión», «Moneda» (si eliges USD aparece «Tipo de cambio»), «Tipo de documento» y «Documento» (deja `-` para consumidor final) y los montos. La exportación, el IVAP y los descuentos están en el grupo «Exportación, IVAP y descuentos», plegado. En el celular, los montos de una nota de crédito y los dos descuentos abren un teclado con el signo «-».
+3. El «Total» debe ser **exactamente** la suma de los doce montos: base gravada, dscto. base, IGV, dscto. IGV, exportación, exonerada, inafecta, ISC, base IVAP, IVAP, ICBPER y otros. ContApp no lo calcula por ti en este formulario.
 4. Haz clic en «Agregar».
 
 **Resultado esperado:** «Venta agregada.»; la venta aparece en la grilla con la marca «Manual», el resumen la suma y el salto desaparece. La propuesta original del SIRE no cambia.
@@ -201,7 +262,7 @@ El archivo oficial del RVIE pide datos que no son montos: el **nombre del client
 1. En la grilla, en la fila de la venta, haz clic en «Datos SUNAT».
 2. Se abre «Datos para SUNAT de B001-290» (con la serie y el número de la venta). Dice: «Los pide el formato oficial de importación del SIRE según el tipo de comprobante. Si faltan, el previo del archivo lo advierte.»
 3. Completa lo que el tipo pida:
-   - «Nombre o razón social del cliente» (hasta 200 caracteres). En facturas y en boletas de S/ 700.00 o más lleva un `*` y dice «Obligatorio en facturas y en boletas de S/ 700.00 o más.».
+   - «Nombre o razón social del cliente» (hasta 200 caracteres). En facturas y en boletas de S/ 700.00 o más, salvo en exportaciones, lleva un `*`. La ayuda dice «Obligatorio en facturas y en boletas de S/ 700.00 o más, salvo en exportaciones.».
    - «Fecha de vencimiento o pago», solo en comprobantes tipo 14.
    - «Documento que modifica»: «Fecha del documento modificado», «Tipo del documento modificado», «Serie del documento modificado» y «Número del documento modificado», solo en notas de crédito y débito (07, 08, 87, 88). Se piden los cuatro o ninguno: «Completa fecha, tipo, serie y número del documento modificado, o déjalos todos vacíos.»
 4. Haz clic en «Guardar». Si no cambiaste nada: «No hay cambios que guardar.»
@@ -225,7 +286,7 @@ Al agregar una venta a mano (formulario «Agregar venta»), también ves la secc
 Úsalo cuando un monto de la venta está mal. Sirve para ventas en **soles**, las del SIRE y las agregadas a mano. Lo que trajo SUNAT se guarda aparte y no cambia.
 
 1. En la grilla, en la fila de la venta, pulsa «Más» y luego «Corregir montos».
-2. Se abre «Corregir montos F001-11» (con la serie y el número de la venta). Tiene 7 campos: «Base gravada», «IGV», «Exonerada», «Inafecta», «ISC», «ICBPER» y «Otros». El total no se escribe: es la suma de los 7.
+2. Se abre «Corregir montos F001-11» (con la serie y el número de la venta). Tiene 7 campos a la vista: «Base gravada», «IGV», «Exonerada», «Inafecta», «ISC», «ICBPER» y «Otros». Los otros 5, «Exportación», «Dscto. base», «Dscto. IGV», «Base IVAP» e «IVAP», están en el grupo «Exportación, IVAP y descuentos», plegado si todos están en 0.00. El total no se escribe: es la suma de los 12.
 3. Escribe los montos correctos, con punto y hasta 2 decimales, sin separador de miles. Si un monto está mal escrito sale «Escribe cada monto con punto y hasta 2 decimales, por ejemplo 1234.50.».
 4. Espera un momento («Calculando cómo quedará…»). Verás «Total actual» y «Total nuevo», y los avisos que correspondan (tabla de abajo).
 5. Pulsa «Guardar». El botón se activa cuando cambiaste algo y el cálculo ya está listo. «Cancelar» o la tecla Esc cierran sin guardar. Un clic fuera del cuadro no lo cierra.
@@ -241,9 +302,11 @@ Al agregar una venta a mano (formulario «Agregar venta»), también ves la secc
 | Lo que ves | Qué significa |
 |---|---|
 | «57.70 no es 18 % ni 10.5 % de 320.00» (con tus cifras) | El IGV no corresponde a ninguna tasa. Si guardas, la venta queda con la insignia «IGV no cuadra» y no podrás generar el archivo hasta arreglarlo. |
-| Otros textos en rojo, por ejemplo que falta el nombre del cliente | Igual: puedes guardar, pero esa venta no dejará generar el archivo. |
+| Otros textos en rojo, por ejemplo que falta el nombre del cliente o que un descuento quedó en positivo | Igual: puedes guardar, pero esa venta no dejará generar el archivo. |
+| «El IVAP no es el 4 % de su base. Revisa los dos montos.» | La base IVAP y el IVAP no guardan el 4 % (margen de 0.01), por ejemplo porque llenaste uno y dejaste el otro en 0.00. |
+| «Hay descuento de base y no hay descuento de IGV. Revisa si corresponde.» | Llenaste «Dscto. base» y «Dscto. IGV» quedó en 0.00. Si el descuento no lleva IGV, puedes guardar así. |
 | «Una nota de crédito va con montos negativos: en positivo suma en vez de restar.» | Sale en las notas de crédito (07 y 87) que quedan con algún monto positivo. |
-| «Un comprobante que no es nota de crédito lleva montos positivos: en negativo resta ventas e IGV.» | Sale en facturas, boletas y demás comprobantes que quedan con algún monto en negativo. |
+| «Un comprobante que no es nota de crédito lleva montos positivos: en negativo resta ventas e IGV.» | Sale en facturas, boletas y demás comprobantes que quedan con algún monto en negativo, sin contar los descuentos. |
 
 Cosas que conviene saber:
 
@@ -310,7 +373,7 @@ Lo ve cualquiera que pueda ver las ventas, también con el rol Lectura, en venta
 | Dónde | Qué pasa |
 |---|---|
 | Grilla, filtro por monto, lupa y resumen | Muestran los montos de ahora. |
-| Prorrata e IGV estimado | Usan los montos de ahora, salvo en un mes declarado o ingresado a mano. |
+| Prorrata e IGV estimado | Usan los montos de ahora, salvo en un mes declarado o ingresado a mano. La prorrata aún no toma la exportación. |
 | «Generar archivo» | El archivo lleva los montos de ahora. Una venta del SIRE corregida cuenta en «Modificadas», con su efecto en el IGV; una agregada a mano sigue en «Agregadas». |
 | Excel | Montos de ahora y la columna «Versión». |
 | Volver a descargar o importar | Compara con lo que llegó la primera vez. No pisa tu corrección. |
@@ -330,6 +393,7 @@ Lo ve cualquiera que pueda ver las ventas, también con el rol Lectura, en venta
 | Periodo **revisado** | Solo lo hace quien tiene `sire.aprobar_generar`. Si no lo tienes, pide que lo reabran. |
 | Venta agregada a mano que vas a **quitar** | Al quitarla se borra también su historial de versiones. |
 | Fecha, tipo de cambio o documento del cliente | No se corrigen en ventas. |
+| Valor FOB embarcado y operaciones gratuitas | No se corrigen: solo se muestran. |
 
 ### Excluir y restaurar una venta del SIRE
 
@@ -406,8 +470,10 @@ La lupa de ventas **no tiene acciones de fila**: no puedes excluir, restaurar ni
 
 Antes de guardarlo, ContApp comprueba que el XML sea de **ese** comprobante: el RUC del emisor debe ser el de tu cliente, y deben coincidir tipo, serie y número. El receptor también debe coincidir, salvo en las ventas a consumidor final (documento `-`), donde no se compara.
 
-- La comparación usa estas columnas: «Base gravada (DG)», «IGV», «Exonerada + inafecta (DGNG + DNG)», «ISC», «ICBPER», «Otros» y «Total». El XML junta lo exonerado y lo inafecto en una sola cifra, por eso el SIRE se compara con la suma de las dos.
-- Cada fila dice «Coincide» o «Difiere». Las que difieren salen resaltadas. En ventas no hay reglas ni sugerencias: solo ves la diferencia.
+- La comparación usa estas columnas: «Base gravada (DG)», «IGV», «Exportación», «Exonerada + inafecta (DGNG + DNG)», «ISC», «Base IVAP», «IVAP», «ICBPER», «Otros» y «Total». El XML junta lo exonerado y lo inafecto en una sola cifra, por eso el SIRE se compara con la suma de las dos.
+- «Base gravada» e «IGV» se comparan ya restado su descuento. «Exportación», «Base IVAP» e «IVAP» dicen «No se compara»: ContApp no toma esos totales del XML.
+- Las demás filas dicen «Coincide» o «Difiere» («Sin XML» si no hay XML). Las que difieren salen resaltadas. En ventas no hay reglas ni sugerencias: solo ves la diferencia.
+- Debajo, «Otros datos del SIRE» muestra «Valor FOB embarcado» y «Operaciones gratuitas», o «Sin dato».
 - Los montos se comparan en la moneda del comprobante, sin convertir. Una nota de crédito se compara en negativo. Si el XML está en otra moneda que la venta, ves el aviso «La moneda del XML (USD) no coincide con la de la venta (PEN). Se muestran sin convertir.».
 - Subir un XML **no cambia nada** de la venta ni del resumen. Solo te deja ver y comparar.
 - «Subir XML» se puede usar en cualquier estado del periodo. Solo lo impide un cliente archivado.
@@ -457,6 +523,8 @@ El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-fa
 
 ![Pantalla de ventas con el periodo, el estado, el resumen en soles y la correlatividad](web/img/ventas.png)
 
+![Resumen de ventas con las columnas de exportación, descuentos e IVAP](web/img/ventas-exportacion.png)
+
 *La pantalla «Ventas» de un cliente: arriba, el periodo, «Importar propuesta», «Exportar a Excel» y «Agregar venta manual»; debajo, el estado del periodo, «Generar archivo», la descarga, el resumen en soles, el cruce con SOL, la correlatividad y la grilla, con «Más» en cada fila.*
 
 **Grilla «Ventas del periodo»**
@@ -469,6 +537,7 @@ El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-fa
 | Documento | Tipo y número del documento del cliente (`6 20700000011`) o `-` para consumidor final. |
 | Moneda / T. cambio | `PEN` o `USD`, y el tipo de cambio si lo trae. |
 | Base gravada, IGV, Exonerada, Inafecta, ISC, ICBPER, Otros, Total | Montos **de ahora** (los corregidos, si los cambiaste), sin convertir. En una venta en dólares, la app no sabe si son soles o dólares. |
+| Dscto. base, Dscto. IGV, Exportación, Base IVAP, IVAP | Igual. Cada una sale solo si el periodo la usa. |
 
 **Marcas de una fila**
 
@@ -487,7 +556,8 @@ El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-fa
 | «Cabecera» | «RUC del emisor» (tu cliente), «Cliente del comprobante» (documento y nombre, o «Consumidor final» si el documento es `-`), «Tipo de comprobante», «Serie y número», «Fecha de emisión», «Moneda», «Tipo de cambio», «Origen» («SIRE» o «Manual»), «Origen de la serie» («Electrónica» o «Física») y «Marcas» («Sin marcas», «No cuadra» o «Excluida»). |
 | «XML del comprobante» | «Sin XML» con «Subir XML», o la etiqueta del XML con «Descargar XML»: «XML subido el [fecha y hora]» (en ventas no se muestra el nombre de quien lo subió, solo la fecha), «XML subido», «XML simulado» o «XML real». |
 | «Ítems del XML» | Descripción, cantidad, unidad, precio unitario, valor, afectación (por ejemplo «Gravado (10)»), IGV, ISC e ICBPER de cada línea. Sin XML dice «Sin XML: no hay ítems que mostrar.». |
-| «Comparación por columna entre el SIRE y el XML» | Siete columnas con la cifra del SIRE, la del XML y «Coincide», «Difiere» o «Sin XML». En una venta corregida, la columna «SIRE» se titula «Corregida» y muestra los montos de ahora. Sin XML dice «Sin XML: no hay con qué comparar el SIRE.». |
+| «Comparación por columna entre el SIRE y el XML» | Diez columnas con la cifra del SIRE, la del XML y «Coincide», «Difiere», «Sin XML» o, en «Exportación», «Base IVAP» e «IVAP», «No se compara». En una venta corregida, la columna «SIRE» se titula «Corregida» y muestra los montos de ahora. Sin XML dice «Sin XML: no hay con qué comparar el SIRE.». |
+| «Otros datos del SIRE» | «Valor FOB embarcado» y «Operaciones gratuitas», o «Sin dato». |
 
 **Tarjeta «Cruce con SOL»**
 
@@ -501,7 +571,7 @@ El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-fa
 | «Emitidas y excluidas por ti: 1» | SOL tiene vigente esa venta y tú la excluiste del archivo. Solo informativo, sin «Agregar». No es un faltante. |
 | «Anulados en SOL» | Lo que SOL marca como anulado y no está en la propuesta. Sin «Agregar». |
 
-**Resumen** («Importes en soles»): una fila por tipo con «Cantidad», «Base gravada», «IGV», «Exonerada», «Inafecta», «ISC», «ICBPER», «Otros» y «Total», y la fila «Total». Las notas de crédito restan. Las ventas en USD se convierten columna por columna con su tipo de cambio. Una venta en USD **sin** tipo de cambio no se suma y aparece el aviso «Hay ventas en USD sin tipo de cambio: no se incluyen en el resumen.».
+**Resumen** («Importes en soles»): una fila por tipo con «Cantidad», «Base gravada», «IGV», «Exonerada», «Inafecta», «ISC», «ICBPER», «Otros» y «Total», y la fila «Total». Si el periodo las usa, salen además «Dscto. base», «Dscto. IGV», «Exportación», «Base IVAP» e «IVAP». Las notas de crédito restan. Las ventas en USD se convierten columna por columna con su tipo de cambio. Una venta en USD **sin** tipo de cambio no se suma y aparece el aviso «Hay ventas en USD sin tipo de cambio: no se incluyen en el resumen.».
 
 Si el periodo tiene ventas en dólares, el resumen muestra además este aviso: «Hay ventas en dólares y aún no está comprobado si sus montos ya vienen en soles. Antes de usar este resumen, compara esas ventas con tus comprobantes.». En ventas, por ahora nada cambia: las ventas en dólares se siguen convirtiendo con su tipo de cambio, como antes, hasta que una venta real en dólares confirme cómo las entrega SUNAT.
 
@@ -566,7 +636,9 @@ Con el periodo bloqueado, los botones siguen visibles pero deshabilitados; al pa
 | «El archivo no es válido. Usa el TXT o el ZIP tal como lo descargaste del portal SIRE (en desarrollo también sirve el .xlsx o .csv del formato de ContApp).» | El archivo no es el TXT o el ZIP del SIRE: está dañado, de otro libro, o en una codificación distinta de UTF-8. | Descárgalo de nuevo del portal y súbelo sin abrirlo ni guardarlo. |
 | «El archivo no corresponde a este cliente o a este periodo. Descarga del portal SIRE el archivo del RUC y del periodo elegidos.» | Una fila trae otro RUC u otro periodo que los elegidos. No se guarda nada. | Revisa el cliente y el periodo, y descarga el archivo correcto. |
 | «Al archivo le faltan columnas del archivo del SIRE. Descárgalo de nuevo del portal sin modificarlo.» | Falta una columna del encabezado del SIRE (alguien borró una columna, o es el archivo de compras). | Descárgalo de nuevo y no lo edites. |
-| «El archivo trae importes en columnas que ContApp aún no maneja (exportaciones, IVAP, descuentos u operaciones gratuitas). No se importó nada.» | Una fila tiene monto en una columna que ContApp no representa. | Ese periodo hoy no se puede importar con ContApp; trabájalo en el portal. |
+| «La propuesta trae comprobantes agrupados por rango (columna «Nro Final (Rango)»), que ContApp aún no maneja. No se guardó nada.» | Al descargar o importar, alguna fila trae un número final de rango. | Ese periodo hoy no se puede traer con ContApp; trabájalo en el portal. |
+| «El IVAP no es el 4 % de su base. Revisa los dos montos.» | Aviso al corregir los montos: el IVAP no corresponde a su base. No impide guardar. | Revisa la base IVAP y el IVAP. |
+| «Hay descuento de base y no hay descuento de IGV. Revisa si corresponde.» | Aviso al corregir los montos y en el previo: falta el descuento de IGV. No impide guardar ni generar. | Revisa si el descuento lleva IGV y, si lo lleva, escríbelo en «Dscto. IGV». |
 | «El archivo tiene filas que no se pueden leer. No se importó nada.» | Un monto, una fecha o una moneda ilegibles. | Descarga el archivo de nuevo. |
 | «El archivo supera el tamaño permitido.» / «La propuesta supera las 20.000 filas permitidas.» | Límites de una importación: 8 MB, 16 MiB ya descomprimido y 20.000 filas. | Divide la propuesta o descárgala por «Descargar». |
 
@@ -684,7 +756,7 @@ Usa el cliente `20700000002` con su credencial SIRE guardada (clave inventada) y
       </Invoice>
       ```
 
-      Debe salir «XML subido.», la etiqueta «XML subido el [fecha y hora]», «Descargar XML», un ítem «Venta de prueba (PRUEBA)» con «Gravado (10)» y las siete filas de la comparación en «Coincide». «Subir XML» ya no aparece: un XML subido no se reemplaza.
+      Debe salir «XML subido.», la etiqueta «XML subido el [fecha y hora]», «Descargar XML», un ítem «Venta de prueba (PRUEBA)» con «Gravado (10)» y siete filas de la comparación en «Coincide» («Exportación», «Base IVAP» e «IVAP» dicen «No se compara»). «Subir XML» ya no aparece: un XML subido no se reemplaza.
 13. **Cruce con SOL.** Entra con un usuario con `sire.descargar` (el Dueño `ua@seed.contapp.test`) y guarda la clave SOL de prueba del cliente si no la tienes (módulo 06). En la tarjeta «Cruce con SOL», haz clic en «Cruzar con SOL». Verás «Cruzando con SOL…» y, en unos segundos, «Último cruce: [fecha y hora]».
     - **Faltantes.** Debes ver, en «Emitidos en SOL que faltan en la propuesta», estos comprobantes simulados, cada uno con «Agregar»: la factura F002-3 (2026-10-10, «PRUEBA PROVEEDOR MIXTO S.A.C.», 118.00), la boleta B001-291 (2026-10-04, «—», 118.00), que el simulador trae dos veces y por eso sale también como B001-00000291, y la nota de crédito F001-5 (2026-10-08, «PRUEBA PROVEEDOR ISC S.A.C.», -59.00).    - **Anulados.** En «Anulados en SOL» debe estar la factura F001-20 (2026-10-12, 236.00), sin botón.
     - **Lo que no sale.** Las demás ventas de la propuesta (F001-10, B001-290, la 07 F001-1…) no aparecen: SOL las tiene y el SIRE también. Si excluyes una venta del archivo, tampoco aparecería como faltante.
@@ -723,6 +795,10 @@ Usa el cliente `20700000002` con su credencial SIRE guardada (clave inventada) y
 24. **Avisos sin guardar.** En la F001-1 (nota de crédito), «Corregir montos», base `50.00` e IGV `9.00`: sale «Una nota de crédito va con montos negativos: en positivo suma en vez de restar.». Pulsa «Cancelar». En la F001-11, base `-300.00` e IGV `-54.00`: sale «Un comprobante que no es nota de crédito lleva montos positivos: en negativo resta ventas e IGV.». Pulsa «Cancelar».
 25. **Dólares.** En la F002-1, el menú «Más» trae «Poner en 0.00» e «Historial», pero no «Corregir montos».
 26. **Dejarlo como estaba.** En la F001-10, «Más» → «Volver al original» → «Confirmar».
+27. **Exportación, IVAP y descuentos.** Usa `fixtures/sire/http/ventas-propuesta-202610-060.txt`, en un periodo sin ventas (como en el paso 15). Importa el archivo: «Filas válidas: 5» y «5 nuevos, 0 difieren».
+    - En «Resumen» aparecen las columnas nuevas: base gravada 1000.00 e IGV 180.00 en la fila 01, con exportación 2000.00, base IVAP 500.00 e IVAP 20.00; dscto. base -100.00 y dscto. IGV -18.00 en la fila 07. El total es 3882.00.
+    - La F001-2 es una exportación sin cliente. En su lupa, «Otros datos del SIRE» dice «1,950.00» en «Valor FOB embarcado».
+    - La FC01-1 es una nota de un periodo anterior (modifica una factura de septiembre). En el archivo generado lleva -100.00 en el campo 16, -18.00 en el 18 y 0.00 en el 15 y el 17.
 
 **Para ver los errores de descarga** (los «centinelas» del simulador, módulo 06):
 
@@ -739,7 +815,9 @@ En los tres casos no se guarda ninguna venta.
 | No veo «Descargar» ni «Importar propuesta». | Tu rol no tiene `sire.descargar`, o el cliente está archivado. | Pide el rol adecuado o reactiva el cliente. |
 | «Descargar» está gris. | El periodo es inválido, hay una descarga en curso o el periodo está revisado/generado. | Revisa el periodo; pasa el ratón para ver el motivo. |
 | La descarga se queda «En cola». | El worker no está corriendo. | Revisa que el worker esté levantado (módulo 01). |
-| Agregué una venta y el total «no cuadra». | El total debe ser la suma exacta de los siete componentes. | Suma base, IGV, exonerada, inafecta, ISC, ICBPER y otros. |
+| Agregué una venta y el total «no cuadra». | El total debe ser la suma exacta de los doce montos. | Suma base, dscto. base, IGV, dscto. IGV, exportación, exonerada, inafecta, ISC, base IVAP, IVAP, ICBPER y otros. |
+| No veo las columnas de exportación, IVAP o descuentos. | En la grilla y el resumen salen solo si alguna venta del periodo tiene un monto distinto de 0.00. | Es lo esperado. El Excel las lleva siempre. |
+| Tras una actualización, corregir montos da «Revisa los datos: la solicitud no es válida.». | La pestaña estaba abierta desde antes y envía menos montos. | Recarga la página. |
 | No veo «Excluir» en una venta. | Solo aparece en las ventas del SIRE que no están excluidas. Las agregadas a mano no se excluyen: se quitan con «Quitar». | Revisa que la venta sea del SIRE y que tu rol tenga `sire.clasificar`. |
 | El Excel no tiene los filtros que puse en la grilla. | Es lo esperado: el Excel es el periodo entero, sin filtros. | Filtra dentro de Excel si lo necesitas. |
 | Una venta USD no aparece en el resumen. | No tiene tipo de cambio. | Corrígela en origen y descarga de nuevo, o exclúyela para generar. |
@@ -753,7 +831,7 @@ En los tres casos no se guarda ninguna venta.
 | Volví a descargar y un dato para SUNAT que había borrado reapareció. | La descarga completa los datos vacíos con lo que trae SUNAT. | Vuelve a borrarlo, o corrígelo en origen. |
 | Al importar el TXT del portal sale «El archivo no corresponde a este cliente o a este periodo…». | El archivo es de otro RUC o de otro periodo que los de la pantalla (basta una fila). | Revisa el cliente y el periodo escritos y descarga del portal el archivo correcto. |
 | Importo y sale «Al archivo le faltan columnas…». | Se editó el archivo, o es el de compras. | Descárgalo de nuevo del portal y súbelo sin abrirlo. |
-| Importo y sale «El archivo trae importes en columnas que ContApp aún no maneja…». | La propuesta tiene exportaciones, IVAP, descuentos u operaciones gratuitas con monto. | Hoy no se puede importar ese periodo; el modelo aún no tiene esas columnas. |
+| Descargo o importo y sale «La propuesta trae comprobantes agrupados por rango…». | Alguna fila trae «Nro Final (Rango)». | Hoy ese periodo no se puede traer; ContApp no maneja rangos. |
 | Importo mi CSV o Excel de ContApp y sale «Este formato solo existe para pruebas…». | Ese formato solo existe en desarrollo y pruebas. | Importa el archivo del portal SIRE. |
 | Mi TXT del portal da «El archivo no es válido…». | Se guardó de nuevo en otra codificación (por ejemplo «Unicode») o el ZIP está dañado. | Descárgalo otra vez y súbelo sin guardarlo. |
 | La lupa no ofrece «Subir XML». | Ya hay un XML subido o real, el tipo no admite XML (`01`, `03`, `07` y `08` sí), no tienes `sire.clasificar` o el cliente está archivado. | Revisa el tipo y tu rol. Un XML subido no se reemplaza. |
@@ -778,6 +856,7 @@ En los tres casos no se guarda ninguna venta.
 10. Vas a excluir la F001-10, que es una venta válida, y el diálogo te avisa de una nota de crédito que la modifica. ¿El aviso bloquea algo? ¿Qué pasa con el IGV del archivo?
 11. Una factura del mes está anulada. ¿La excluyes?
 12. Corregiste una venta y vuelves a descargar. ¿Se pierde tu corrección?
+13. Una factura de exportación llega sin cliente. ¿Impide generar el archivo?
 
 <details>
 <summary>Soluciones</summary>
@@ -794,6 +873,7 @@ En los tres casos no se guarda ninguna venta.
 10. Sí baja el IGV del archivo: al excluir F001-10 salen 200.00 de base y 36.00 de IGV. El aviso no bloquea: solo te pide revisar si la nota F001-1 también debe salir. Por eso el motivo y el aviso importan.
 11. No. Debe ir en el archivo en 0.00: «Más» → «Poner en 0.00». Si una nota la modifica, el diálogo te lo avisa.
 12. No. La descarga compara con lo que llegó la primera vez y no pisa lo corregido. Si SUNAT trae otro valor, sale en «Diferencias de la última descarga».
+13. No. Con exportación mayor que 0, el documento y el nombre del cliente son opcionales. Una factura sin exportación sí los pide.
 
 </details>
 
@@ -802,6 +882,7 @@ En los tres casos no se guarda ninguna venta.
 - Curso técnico: [11 · Ventas y correlatividad](../curso/11-ventas-y-correlatividad.md) · [10 · Prevalidación y archivo SIRE](../curso/10-prevalidacion-y-archivo-sire.md)
 - Specs: [`docs/specs/013-ventas/spec.md`](../specs/013-ventas/spec.md) · [`docs/specs/012b-generar-archivo/spec.md`](../specs/012b-generar-archivo/spec.md) (estado del periodo y excluir ventas, D5 y D12) · [`docs/specs/034-lupa-ventas/spec.md`](../specs/034-lupa-ventas/spec.md) (lupa de ventas) · [`docs/specs/035-cruce-emitidos-sol/spec.md`](../specs/035-cruce-emitidos-sol/spec.md) (cruce con SOL) · [`docs/specs/044-importar-archivo-sire/spec.md`](../specs/044-importar-archivo-sire/spec.md) (importar el archivo real del SIRE)
 - Spec 059 (excluir cualquier venta, Excel, aviso de notas y corrección de montos): [`docs/specs/059-ventas-corregir-excluir-exportar/spec.md`](../specs/059-ventas-corregir-excluir-exportar/spec.md).
-- Requisitos: RF-050, RF-051, RF-052, RF-053, RF-055, RF-056, RF-071 (ventas) · RF-054 (cruce con SOL) · RF-178 (excluir cualquier venta, Excel y corregir montos) · RF-051 (formato real de SUNAT) · RF-090 a RF-093, RF-096, RF-098, RF-099 (lupa de ventas) · HU-11, HU-12, HU-13, HU-20, HU-22.
+- Spec 060 (exportación, IVAP y descuentos en ventas): [`docs/specs/060-exportaciones-ivap-descuentos/spec.md`](../specs/060-exportaciones-ivap-descuentos/spec.md).
+- Requisitos: RF-050, RF-051, RF-052, RF-053, RF-055, RF-056, RF-071 (ventas) · RF-054 (cruce con SOL) · RF-178 (excluir cualquier venta, Excel y corregir montos) · RF-179 (exportación, IVAP y descuentos) · RF-051 (formato real de SUNAT) · RF-090 a RF-093, RF-096, RF-098, RF-099 (lupa de ventas) · HU-11, HU-12, HU-13, HU-20, HU-22.
 - La lupa y el XML, con más detalle: [09 · La lupa y el XML](09-lupa-y-xml.md).
 - Siguiente paso: [08 · Compras (RCE)](08-compras.md). Para generar el archivo de ventas: [10 · Generar el archivo SIRE](10-generar-archivo.md).

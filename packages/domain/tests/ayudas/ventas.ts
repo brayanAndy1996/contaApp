@@ -15,6 +15,12 @@ export interface FilaFixtureVenta {
   readonly icbper: string;
   readonly otros: string;
   readonly total: string;
+  // 060: en el fixture, todo 0.00.
+  readonly descuentoBase: string;
+  readonly descuentoIgv: string;
+  readonly exportacion: string;
+  readonly baseIvap: string;
+  readonly ivap: string;
 }
 
 function fila(
@@ -28,6 +34,7 @@ function fila(
   return {
     tipo, serie, numero, moneda, tipoCambio,
     baseGravada: m[0], igv: m[1], exonerada: m[2], inafecta: m[3], isc: m[4], icbper: m[5], otros: m[6], total: m[7],
+    descuentoBase: "0.00", descuentoIgv: "0.00", exportacion: "0.00", baseIvap: "0.00", ivap: "0.00",
   };
 }
 

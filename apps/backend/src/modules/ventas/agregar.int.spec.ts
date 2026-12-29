@@ -77,17 +77,22 @@ const falta = async (clienteId: string) => {
 };
 const COLUMNAS_DTO = [
   "baseGravada",
+  "baseIvap", // 060a
   "corregida", // 059b
   "cuadra",
+  "descuentoBase",
+  "descuentoIgv",
   "docContraparte",
   "exclusion", // 012b: la exclusión vigente (D12) o null
   "exonerada",
+  "exportacion",
   "fechaEmision",
   "icbper",
   "id",
   "igv",
   "inafecta",
   "isc",
+  "ivap",
   "moneda",
   "numero",
   "origen",

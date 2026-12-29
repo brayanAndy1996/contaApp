@@ -30,7 +30,11 @@ type Datos = Record<string, unknown>;
 type ConDatos<T> = T & { datosOficiales?: Datos };
 
 const compras = (b: Uint8Array): ConDatos<FilaPropuestaSire>[] => mapearCompras(leerTxt(b), ESPERADO);
-const ventas = (b: Uint8Array): ConDatos<FilaVentaSire>[] => mapearVentas(leerTxt(b), ESPERADO);
+/** 060a: FOB y gratuitas «sin dato» pueden llegar como `null`; se quitan antes de comparar (ausente = sin dato). */
+const ventas = (b: Uint8Array): ConDatos<FilaVentaSire>[] =>
+  mapearVentas(leerTxt(b), ESPERADO).map(
+    (f) => Object.fromEntries(Object.entries(f).filter(([, v]) => v !== null)) as unknown as ConDatos<FilaVentaSire>,
+  );
 /** La fila sin los datos nuevos: lo que 041 y 044 devuelven hoy. */
 const sinDatos = <T extends object>(filas: readonly ConDatos<T>[]): T[] =>
   filas.map((f) => {
@@ -56,8 +60,10 @@ const COMPRAS_HOY: FilaPropuestaSire[] = [
   filaC({ serie: "F002", numero: "11", rucContraparte: "20700000096", razonSocialContraparte: "PRUEBA PROVEEDOR GENERICO S.A.C.", fechaEmision: "2026-10-15", noGravado: "80.00", total: "80.00" }),
 ];
 
+// 060a: el lector trae además exportación, descuentos e IVAP, en 0.00 en este fixture.
+const NUEVAS_060 = { exportacion: CERO, descuentoBase: CERO, descuentoIgv: CERO, baseIvap: CERO, ivap: CERO };
 function filaV(p: Partial<FilaVentaSire> & Pick<FilaVentaSire, "serie" | "numero" | "fechaEmision" | "total" | "docContraparte">): FilaVentaSire {
-  return { tipo: "01", moneda: "PEN", baseGravada: CERO, igv: CERO, exonerada: CERO, inafecta: CERO, isc: CERO, icbper: CERO, otros: CERO, ...p };
+  return { tipo: "01", moneda: "PEN", baseGravada: CERO, igv: CERO, exonerada: CERO, inafecta: CERO, isc: CERO, icbper: CERO, otros: CERO, ...NUEVAS_060, ...p };
 }
 /** Las 8 filas de ventas de HOY (copia de `mapeo-ventas.spec.ts`). */
 const VENTAS_HOY: FilaVentaSire[] = [

@@ -59,17 +59,22 @@ const u = (): string => E.titular.id;
 const MOTIVO = "Llegó descuadrada del SIRE: se corrige en facturación";
 const COLUMNAS_DTO = [
   "baseGravada",
+  "baseIvap", // 060a
   "corregida", // 059b
   "cuadra",
+  "descuentoBase",
+  "descuentoIgv",
   "docContraparte",
   "exclusion",
   "exonerada",
+  "exportacion",
   "fechaEmision",
   "icbper",
   "id",
   "igv",
   "inafecta",
   "isc",
+  "ivap",
   "moneda",
   "numero",
   "origen",

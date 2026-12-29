@@ -98,8 +98,8 @@ describe("CA-2 · subir el XML del mismo comprobante (HU-22, D-4)", () => {
     expect(detalleVentaSchema.safeParse(r.json).success, r.texto).toBe(true);
     expect(r.json.xml).toMatchObject({ estado: "disponible", origen: "subido", subidoPor: contador.id });
     expect(r.json.items).toHaveLength(2);
-    expect(r.json.comparacion).toHaveLength(7);
-    expect(r.json.comparacion.every((f: any) => f.xml !== null && f.difiere === false)).toBe(true);
+    expect(r.json.comparacion).toHaveLength(10); // 060a R-8
+    expect(r.json.comparacion.every((f: any) => (f.xml !== null || f.sinComparar === true) && f.difiere === false)).toBe(true);
     // El detalle posterior trae lo mismo, y ni la ruta de storage ni el hash salen.
     const d = await detalle(lectura, c, ids[0]!);
     expect(d.body.items).toHaveLength(2);

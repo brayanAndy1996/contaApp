@@ -163,7 +163,9 @@ describe("0100 · columnas nuevas (CA-7)", () => {
       ["bi_dg", "igv_dg", "bi_dgng", "igv_dgng", "bi_dng", "igv_dng", "no_gravado", "isc", "icbper", "otros_tributos", "total", "tipo_cambio_corregido"].sort(),
     );
     expect(await numericas("venta")).toEqual(
-      ["base_gravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros", "total", "tipo_cambio"].sort(),
+      // 060a (0116) sumó 7 columnas numeric a `venta`; 0100 sigue sin agregar montos.
+      ["base_gravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros", "total", "tipo_cambio", "descuento_base",
+        "descuento_igv", "exportacion", "base_ivap", "ivap", "valor_fob", "op_gratuitas"].sort(),
     );
   });
 });

@@ -27,9 +27,12 @@ import {
 } from "../index";
 import type { MontosVenta, ResumenCambiosVentas, VentaLeidaPlana } from "../index";
 import * as Publico from "../index";
-import { CABECERA_VENTAS, ventaLeida } from "../../tests/ayudas/filas-venta";
+import { CABECERA_VENTAS, NUEVAS_EN_CERO, ventaLeida } from "../../tests/ayudas/filas-venta";
+import type { MontosNuevos } from "../../tests/ayudas/filas-venta";
+import { SIN_DESCUENTO } from "../../tests/ayudas/prorrata";
 
-type Componentes = Record<"baseGravada" | "igv" | "exonerada" | "inafecta" | "isc" | "icbper" | "otros", string>;
+// 060 (R-6, cambia 059b): corregir exige los 12 componentes, así que `comp()` los da todos; los cinco nuevos en 0.00.
+type Componentes = Record<"baseGravada" | "igv" | "exonerada" | "inafecta" | "isc" | "icbper" | "otros", string> & Partial<MontosNuevos>;
 type Venta = MontosVenta & { readonly tipo: string; readonly moneda: "PEN" | "USD" };
 type Resultado =
   | { readonly ok: true; readonly montos: MontosVenta; readonly avisos: readonly string[] }
@@ -57,6 +60,7 @@ function bien(v: Venta, m: Componentes): Extract<Resultado, { ok: true }> {
 }
 
 const comp = (over: Partial<Componentes> = {}): Componentes => ({
+  ...NUEVAS_EN_CERO,
   baseGravada: "0.00",
   igv: "0.00",
   exonerada: "0.00",
@@ -69,8 +73,8 @@ const comp = (over: Partial<Componentes> = {}): Componentes => ({
 
 /** Venta guardada: total = suma de los componentes salvo que se dé (así se arma una que no cuadra). */
 function venta(over: Partial<VentaLeidaPlana> & Partial<Componentes> = {}): VentaLeidaPlana {
-  const montos = comp();
-  for (const c of Object.keys(montos) as (keyof Componentes)[]) montos[c] = over[c] ?? montos[c];
+  const montos = comp() as Record<string, string>;
+  for (const c of Object.keys(montos)) montos[c] = (over as Partial<Record<string, string>>)[c] ?? (montos[c] as string);
   const total = over.total ?? Money.suma(Object.values(montos).map((x) => Money.desde(x, over.moneda ?? "PEN")), over.moneda ?? "PEN").toString();
   return ventaLeida({ ...over, ...montos, total });
 }
@@ -80,11 +84,8 @@ const f11 = venta({ id: "f11", tipo: "01", serie: "F001", numero: "11", baseGrav
 const f12 = venta({ id: "f12", tipo: "01", serie: "F001", numero: "12", baseGravada: "500.00", igv: "90.00" });
 const b20 = venta({ id: "b20", tipo: "03", serie: "B001", numero: "20", exonerada: "300.00" });
 
-const aResumen = (v: VentaLeidaPlana) => ({
-  clave: v.id, tipo: v.tipo, moneda: v.moneda, tipoCambio: v.tipoCambio,
-  baseGravada: v.baseGravada, igv: v.igv, exonerada: v.exonerada, inafecta: v.inafecta,
-  isc: v.isc, icbper: v.icbper, otros: v.otros, total: v.total,
-});
+// 060: la venta entera, con sus columnas nuevas (el resumen las suma todas).
+const aResumen = (v: VentaLeidaPlana) => ({ ...v, clave: v.id });
 const resumen = (vs: VentaLeidaPlana[]) => resumirVentas(vs.map(aResumen));
 const cambios = (original: VentaLeidaPlana[], vigente: VentaLeidaPlana[]): ResumenCambiosVentas =>
   resumirCambios(original.map(ventaAFila), vigente.map(ventaAFila), CABECERA_VENTAS);
@@ -117,8 +118,8 @@ describe("CA-6: F001-12 a 550.00 + 99.00", () => {
           sire: {
             pen:
               periodo === "202610"
-                ? { baseGravada: t.baseGravada, exonerada: t.exonerada, inafecta: t.inafecta }
-                : { baseGravada: "0.00", exonerada: "0.00", inafecta: "0.00" },
+                ? { ...SIN_DESCUENTO, baseGravada: t.baseGravada, exonerada: t.exonerada, inafecta: t.inafecta }
+                : { ...SIN_DESCUENTO, baseGravada: "0.00", exonerada: "0.00", inafecta: "0.00" },
             usd: [],
           },
         }),

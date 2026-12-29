@@ -84,7 +84,9 @@ describe("H-043 · ventas viejas sin datos nuevos: «vuelve a descargar» no las
     await descargar(m, VENTAS);
     const r = await admin.pool.query(
       `select id, tipo, serie, numero, tipo_doc_contraparte, doc_contraparte, to_char(fecha, 'YYYY-MM-DD') as fecha, moneda,
-              tipo_cambio::text as tipo_cambio, base_gravada::text as bg, igv::text as igv, nombre_contraparte
+              tipo_cambio::text as tipo_cambio, base_gravada::text as bg, igv::text as igv, nombre_contraparte,
+              exportacion::text as exportacion, descuento_base::text as descuento_base, descuento_igv::text as descuento_igv,
+              base_ivap::text as base_ivap, ivap::text as ivap
          from venta where cliente_id = $1 and clave = '01|F001|10'`,
       [m.c.id],
     );
@@ -93,6 +95,8 @@ describe("H-043 · ventas viejas sin datos nuevos: «vuelve a descargar» no las
       id: v.id, origen: "sire", excluida: false, tipo: v.tipo, serie: v.serie, numero: v.numero, tipoDocContraparte: v.tipo_doc_contraparte,
       docContraparte: v.doc_contraparte, fecha: v.fecha, moneda: v.moneda, tipoCambio: v.tipo_cambio,
       baseGravada: v.bg, igv: v.igv, exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", total: "590.00",
+      // 060a: los 5 montos nuevos, tal como quedaron guardados.
+      exportacion: v.exportacion, descuentoBase: v.descuento_base, descuentoIgv: v.descuento_igv, baseIvap: v.base_ivap, ivap: v.ivap,
       ...(v.nombre_contraparte === null ? {} : { datosOficiales: { nombreContraparte: v.nombre_contraparte } }),
     } as never);
     const res = prevalidar([fila], {

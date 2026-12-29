@@ -4,11 +4,13 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Money } from "@contapp/domain";
 import { validarRuc } from "@contapp/shared";
 import { unzipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   SinteticoInvalidoError,
+  casosVentas,
   generarSintetico,
   leerArgumentos,
   raizDelRepo,
@@ -63,7 +65,8 @@ describe("generarSintetico (CA-10, R-6, R-7)", () => {
     const agregada = lp.find((l) => l.split("|")[7] === "F009") as string;
     expect(agregada.split("|")[3]).toMatch(new RegExp(`^[0-9]{11}01F0090000009001$`));
     const lr = lineasDe(rvie!.ruta);
-    expect(lr).toHaveLength(9);
+    // 060a: el RVIE suma casos (exportación, IVAP y descuentos); una línea por caso.
+    expect(lr).toHaveLength(casosVentas(PERIODO, RUC).length);
     for (const l of lr) expect(l.split("|")).toHaveLength(33);
   });
 
@@ -79,6 +82,65 @@ describe("generarSintetico (CA-10, R-6, R-7)", () => {
       if (campos[11] !== "" && campos[10] === "6") expect(validarRuc(campos[11] as string)).toBe(true);
       expect(campos[11]).not.toBe(RUC);
     }
+  });
+
+  describe("060a CA-9: campos 14, 16, 18, 22 y 23 del RVIE", () => {
+    const lineasRvie = (): string[][] => lineasDe(generarSintetico({ ruc: RUC, periodo: PERIODO, salida: tmp, raicesRepo: [] })[2]!.ruta).map((l) => l.split("|"));
+    /** Campo `n` del Anexo 3 (desde 1). */
+    const campo = (l: readonly string[], n: number): string => l[n - 1] as string;
+    const pen = (v: string): Money => Money.desde(v, "PEN");
+    const noCero = (v: string): boolean => v !== "0.00";
+
+    it.each([14, 16, 18, 22, 23])("alguna línea trae el campo %i distinto de 0.00", (n) => {
+      expect(lineasRvie().some((l) => noCero(campo(l, n)))).toBe(true);
+    });
+
+    it("una exportación sin cliente: campo 14 y los campos 11 a 13 vacíos", () => {
+      const l = lineasRvie().find((x) => noCero(campo(x, 14)) && campo(x, 12) === "");
+      expect(l, "falta la exportación sin cliente").toBeDefined();
+      expect([campo(l!, 11), campo(l!, 12), campo(l!, 13)]).toEqual(["", "", ""]);
+    });
+
+    it("el IVAP es el 4 % de su base (±0.01)", () => {
+      const conIvap = lineasRvie().filter((l) => noCero(campo(l, 22)) || noCero(campo(l, 23)));
+      expect(conIvap.length).toBeGreaterThan(0);
+      for (const l of conIvap) {
+        // Céntimos como BigInt: |100·IVAP − 4·base| <= 100 céntimos.
+        const c = (v: string): bigint => BigInt(v.replace(".", ""));
+        const dif = c(campo(l, 23)) * 100n - c(campo(l, 22)) * 4n;
+        expect(dif >= -100n && dif <= 100n, `IVAP ${campo(l, 23)} sobre ${campo(l, 22)}`).toBe(true);
+      }
+    });
+
+    it("una factura con descuento: campos 16 y 18 en negativo junto a su base e IGV", () => {
+      const l = lineasRvie().find((x) => campo(x, 7) === "01" && campo(x, 16).startsWith("-"));
+      expect(l, "falta la factura con descuento").toBeDefined();
+      expect(campo(l!, 18).startsWith("-")).toBe(true);
+      expect(noCero(campo(l!, 15)) && noCero(campo(l!, 17))).toBe(true);
+    });
+
+    it("una nota de crédito de un periodo anterior que trae descuentos (R-3)", () => {
+      const notas = casosVentas(PERIODO, RUC)
+        .map((c) => c.fila)
+        .filter((f) => f.comprobante.tipo === "07" && f.datosOficiales?.modificado !== undefined && f.datosOficiales.modificado.fecha < "2026-10-01");
+      const conDescuento = notas.filter((f) => {
+        const d = (f.montos as unknown as Record<string, Money | undefined>).descuentoBase;
+        return d !== undefined && d.esNegativo();
+      });
+      expect(conDescuento.length, "falta la nota de periodo anterior con descuentos").toBeGreaterThan(0);
+      for (const f of conDescuento) {
+        const l = lineasRvie().find((x) => campo(x, 7) === "07" && campo(x, 8) === f.comprobante.serie && campo(x, 9) === f.comprobante.numero)!;
+        expect([campo(l, 15), campo(l, 17)]).toEqual(["0.00", "0.00"]);
+        expect(campo(l, 16).startsWith("-") && campo(l, 18).startsWith("-")).toBe(true);
+      }
+    });
+
+    it("en cada línea el total (campo 26) es la suma de los campos 14 a 25 (R-1)", () => {
+      for (const l of lineasRvie()) {
+        const partes = l.slice(13, 25).map(pen);
+        expect(Money.suma(partes, "PEN").toString(), `${campo(l, 8)}-${campo(l, 9)}`).toBe(pen(campo(l, 26)).toString());
+      }
+    });
   });
 
   it("enero y diciembre arman bien los meses vecinos (anterior y siguiente)", () => {

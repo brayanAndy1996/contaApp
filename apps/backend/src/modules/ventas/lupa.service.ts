@@ -9,7 +9,7 @@ import {
   type Tx,
   type XmlVigente,
 } from "@contapp/db";
-import { compararIdentidadVenta } from "@contapp/domain";
+import { compararIdentidadVenta, MontoFueraDeRangoError } from "@contapp/domain";
 import { detalleVentaSchema, type DetalleVentaDto } from "@contapp/shared";
 import { ArchivoNoEncontradoError, type StorageProvider } from "@contapp/storage";
 import { AccesoError } from "../acceso/errores.js";
@@ -22,6 +22,7 @@ import { rutaDelCliente, type XmlDescargable } from "../compras/xml.service.js";
 import { STORAGE } from "../storage/storage.module.js";
 import { exigirCliente, idDe, periodoDe } from "./apoyo.js";
 import { aDetalleVenta, aplicaXmlVenta } from "./detalle-venta.js";
+import { VentasError } from "./errores.js";
 
 /** Solo letras, dígitos, punto y guion en el nombre del adjunto: la identidad ya viene validada, esto es el cinturón. */
 const nombreSeguro = (texto: string): string => texto.replace(/[^A-Za-z0-9._-]/g, "_");
@@ -58,11 +59,17 @@ export class LupaVentasService {
 
   /**
    * El DTO de la venta dentro de la transacción de quien llama (404 si no es de este cliente y periodo). El esquema es la última
-   * puerta: descarta toda clave que el DTO no declara aunque la lectura de `packages/db` las traiga.
+   * puerta: descarta toda clave que el DTO no declara aunque la lectura de `packages/db` las traiga. Si base, IGV o «no gravado», ya
+   * sumados, no caben en NUMERIC(14,2), 422 `resumen_fuera_de_rango` como el resumen: no hay cifra que mostrar (H-060-3).
    */
   async leer(tx: Tx, clienteId: string, periodo: string, ventaId: string): Promise<DetalleVentaDto> {
     const { venta, cliente, xml } = await this.cargar(tx, clienteId, periodo, ventaId);
-    return detalleVentaSchema.parse(aDetalleVenta(venta, cliente.ruc, xml));
+    try {
+      return detalleVentaSchema.parse(aDetalleVenta(venta, cliente.ruc, xml));
+    } catch (e) {
+      if (e instanceof MontoFueraDeRangoError) throw new VentasError("resumen_fuera_de_rango");
+      throw e;
+    }
   }
 
   private async cargar(tx: Tx, clienteId: string, periodo: string, ventaId: string) {

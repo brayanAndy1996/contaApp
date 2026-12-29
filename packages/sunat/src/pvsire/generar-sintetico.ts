@@ -1,5 +1,5 @@
 // Generador sintético para el PVSIRE (spec 043, T9; CA-10, R-6, R-7). Escribe, fuera del repo, un ZIP por libro con
-// los casos de CA-1 y una fila agregada de compras (CAR por la Tabla 7), con los formatos oficiales de 043. Solo es
+// los casos de CA-1 (ventas: también exportación, IVAP y descuentos, 060 CA-9) y una fila agregada de compras (CAR por la Tabla 7), con los formatos oficiales de 043. Solo es
 // para uso local del contador de pruebas (T10): ningún CI ni el `test` del paquete lo ejecutan, salvo su prueba
 // unitaria contra una carpeta temporal. Nada se envía a SUNAT. No hay ningún RUC escrito en este archivo: el del
 // declarante llega por argumento y los de proveedores y clientes se calculan (dígito verificador módulo 11).
@@ -20,6 +20,7 @@ import {
 import type {
   CabeceraTxt,
   ColumnaCompra,
+  ColumnaVenta,
   DatosOficiales,
   DocumentoModificado,
   FilaReemplazo,
@@ -204,7 +205,7 @@ interface CasoVenta {
   /** Sin `tipo`: consumidor final (numero «-»). */
   readonly cliente: { readonly tipo?: string; readonly numero: string };
   readonly nombre?: string;
-  readonly montos: Partial<Record<"baseGravada" | "igv" | "exonerada" | "inafecta" | "isc" | "icbper" | "otros", string>>;
+  readonly montos: Partial<Record<Exclude<ColumnaVenta, "total">, string>>;
   readonly moneda?: Moneda;
   readonly tipoCambio?: string;
   readonly vence?: string;
@@ -216,10 +217,15 @@ function filaVenta(c: CasoVenta): FilaReemplazoVenta {
   const v = (x: string | undefined): Money => Money.desde(x ?? "0.00", moneda);
   const comp = {
     baseGravada: v(c.montos.baseGravada),
+    descuentoBase: v(c.montos.descuentoBase),
     igv: v(c.montos.igv),
+    descuentoIgv: v(c.montos.descuentoIgv),
+    exportacion: v(c.montos.exportacion),
     exonerada: v(c.montos.exonerada),
     inafecta: v(c.montos.inafecta),
     isc: v(c.montos.isc),
+    baseIvap: v(c.montos.baseIvap),
+    ivap: v(c.montos.ivap),
     icbper: v(c.montos.icbper),
     otros: v(c.montos.otros),
   };
@@ -240,7 +246,7 @@ function filaVenta(c: CasoVenta): FilaReemplazoVenta {
   };
 }
 
-/** Casos del RVIE: los de CA-1 aplicables a ventas (DAM y DGNG son solo de compras). */
+/** Casos del RVIE: los de CA-1 aplicables a ventas (DAM y DGNG son solo de compras) y los de 060 (campos 14, 16, 18, 22 y 23). */
 export function casosVentas(periodo: string, rucDeclarante: string): { caso: string; fila: FilaReemplazoVenta }[] {
   const cal = calendario(periodo);
   const [r1, r3] = rucsDistintos(rucDeclarante, 2) as [string, string];
@@ -259,6 +265,10 @@ export function casosVentas(periodo: string, rucDeclarante: string): { caso: str
     { caso: "tipo 14 con fecha de vencimiento del mes siguiente", tipo: "14", serie: "0001", numero: "4455", fecha: cal.enPeriodo(10), cliente: consumidor, montos: { baseGravada: "100.00", igv: "18.00" }, vence: cal.enMesSiguiente(5) },
     { caso: "USD con tipo de cambio 3.300", tipo: "01", serie: "F002", numero: "1", fecha: cal.enPeriodo(20), cliente: c3, nombre: "CLIENTE TRES SAC", montos: { baseGravada: "200.00", igv: "36.00" }, moneda: "USD", tipoCambio: "3.3" },
     { caso: "ISC, ICBPER, exonerada, inafecta y otros", tipo: "01", serie: "F001", numero: "20", fecha: cal.enPeriodo(21), cliente: c1, nombre: "CLIENTE UNO SAC", montos: { baseGravada: "100.00", igv: "18.00", exonerada: "5.00", inafecta: "3.00", isc: "10.00", icbper: "0.50", otros: "1.00" } },
+    { caso: "exportación sin cliente (campo 14; 11 a 13 vacíos)", tipo: "01", serie: "F001", numero: "21", fecha: cal.enPeriodo(22), cliente: consumidor, montos: { exportacion: "2000.00" } },
+    { caso: "IVAP (campos 22 y 23)", tipo: "01", serie: "F001", numero: "22", fecha: cal.enPeriodo(23), cliente: c1, nombre: "CLIENTE UNO SAC", montos: { baseIvap: "500.00", ivap: "20.00" } },
+    { caso: "factura con descuento (campos 15 a 18)", tipo: "01", serie: "F001", numero: "23", fecha: cal.enPeriodo(24), cliente: c1, nombre: "CLIENTE UNO SAC", montos: { baseGravada: "1000.00", descuentoBase: "-100.00", igv: "180.00", descuentoIgv: "-18.00" } },
+    { caso: "nota de crédito 07 de un periodo anterior con descuentos (campos 16 y 18)", tipo: "07", serie: "FC01", numero: "1", fecha: cal.enPeriodo(25), cliente: c1, nombre: "CLIENTE UNO SAC", montos: { descuentoBase: "-100.00", descuentoIgv: "-18.00" }, modificado: modAnterior },
   ];
   return casos.map((c) => ({ caso: c.caso, fila: filaVenta(c) }));
 }

@@ -23,6 +23,7 @@ import {
   FALTA_NOMBRE_CLIENTE,
   FALTA_VENCIMIENTO,
   descuentoPositivo,
+  descuentoSinSigno,
   faltaDocModificado,
   fechaInvalidaEn,
   fechaPosteriorEn,
@@ -107,8 +108,15 @@ function totalDesdeUmbral(f: FilaVentaCopia): boolean {
   }
 }
 
-/** RVIE campos 11 a 13 (C-3): facturas y demás tipos no exceptuados, y boletas 03/12 desde 700.00. */
+/** Mayor que 0.00 (no basta «no negativo»). */
+const positivo = (m: Money): boolean => !m.esCero() && !m.esNegativo();
+
+/**
+ * RVIE campos 11 a 13 (C-3): facturas y demás tipos no exceptuados, y boletas 03/12 desde 700.00. Con una exportación mayor que 0 son
+ * opcionales (060, R-5).
+ */
 function cliente(f: FilaVentaCopia, agregar: Agregar): void {
+  if (positivo(f.montos.exportacion)) return;
   const tipo = f.comprobante.tipo;
   const exige = exigeClienteSiempre(tipo) || (BOLETAS.has(tipo) && totalDesdeUmbral(f));
   if (!exige) return;
@@ -123,14 +131,19 @@ function cliente(f: FilaVentaCopia, agregar: Agregar): void {
 }
 
 /**
- * R-5 (H-043-8): una NC de periodo anterior lleva la base y el IGV a los descuentos (campos 16 y 18), que son negativos. Con un monto
- * positivo no se escribe un descuento positivo ni se le cambia el signo: es un error que el contador corrige.
+ * Los campos 16 y 18 son negativos (H-043-8): un descuento positivo es un error en cualquier tipo (060, R-2) y, en una NC de periodo
+ * anterior, que lleva allí la base y el IGV (R-5), también lo es una base o un IGV positivos. No se escribe un descuento positivo ni se
+ * le cambia el signo: lo corrige el contador. Un solo error por campo.
  */
-function descuentoNc(f: FilaVentaCopia, cabecera: CabeceraTxt, agregar: Agregar): void {
-  if (!esNcDePeriodoAnterior(f.comprobante.tipo, f.datosOficiales.modificado.fecha, cabecera.periodo)) return;
-  const positivo = (m: Money): boolean => !m.esCero() && !m.esNegativo();
-  if (positivo(f.montos.baseGravada)) agregar("PATRON", "descuentoBase", descuentoPositivo("descuentoBase"));
-  if (positivo(f.montos.igv)) agregar("PATRON", "descuentoIgv", descuentoPositivo("descuentoIgv"));
+function descuentos(f: FilaVentaCopia, cabecera: CabeceraTxt, agregar: Agregar): void {
+  const m = f.montos;
+  const ncAnterior = esNcDePeriodoAnterior(f.comprobante.tipo, f.datosOficiales.modificado.fecha, cabecera.periodo);
+  const mirar = (campo: "descuentoBase" | "descuentoIgv", suyo: Money): void => {
+    if (positivo(m[campo])) agregar("PATRON", campo, descuentoSinSigno(campo));
+    else if (ncAnterior && positivo(suyo)) agregar("PATRON", campo, descuentoPositivo(campo));
+  };
+  mirar("descuentoBase", m.baseGravada);
+  mirar("descuentoIgv", m.igv);
 }
 
 /** Errores de las condicionales del formato oficial para una fila generable; [] con un formato sin `codigoLibro`. */
@@ -145,7 +158,7 @@ export function erroresOficiales(f: FilaTxt, formato: FormatoTxt, cabecera: Cabe
   anioDam(f, cabecera, agregar);
   if (esVentaCopia(f)) {
     cliente(f, agregar);
-    descuentoNc(f, cabecera, agregar);
+    descuentos(f, cabecera, agregar);
   }
   return errores;
 }

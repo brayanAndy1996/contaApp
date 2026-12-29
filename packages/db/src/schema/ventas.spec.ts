@@ -27,13 +27,16 @@ const fks = (c: Config) =>
       destino: r.foreignColumns.map((x) => x.name),
     };
   });
-const MONTOS = ["base_gravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros", "total"];
+// Spec 060a (0116): 12 componentes y el total.
+const NUEVAS = ["descuento_base", "descuento_igv", "exportacion", "base_ivap", "ivap"];
+const INFORMATIVAS = ["valor_fob", "op_gratuitas"];
+const MONTOS = ["base_gravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros", "total", ...NUEVAS];
 
 describe("esquema 013: venta", () => {
   const c = getTableConfig(venta);
   const col = (n: string) => c.columns.find((x) => x.name === n)!;
 
-  it("se llama venta y tiene las 32 columnas del plan", () => {
+  it("se llama venta y tiene las 39 columnas del plan", () => {
     expect(getTableName(venta)).toBe("venta");
     expect(c.columns.map((x) => x.name).sort()).toEqual(
       [
@@ -42,6 +45,8 @@ describe("esquema 013: venta", () => {
         "exonerada", "inafecta", "isc", "icbper", "otros", "total", "creada_por", "creada_en",
         // Spec 043 (0100): datos del formato oficial.
         "fecha_vencimiento", "mod_fecha", "mod_tipo", "mod_serie", "mod_numero", "nombre_contraparte",
+        // Spec 060a (0116).
+        ...NUEVAS, ...INFORMATIVAS,
       ].sort(),
     );
   });
@@ -53,16 +58,16 @@ describe("esquema 013: venta", () => {
         .map((x) => x.name)
         .sort(),
     ).toEqual(
-      // Spec 043: los 6 datos del formato oficial también son opcionales.
+      // Spec 043: los 6 datos del formato oficial también son opcionales. Spec 060a: FOB y gratuitas.
       [
         "creada_por", "fecha_vencimiento", "mod_fecha", "mod_numero", "mod_serie", "mod_tipo", "nombre_contraparte", "numero_n",
-        "propuesta_id", "tipo_cambio",
+        "op_gratuitas", "propuesta_id", "tipo_cambio", "valor_fob",
       ],
     );
   });
 
-  it("los ocho montos son numeric(14, 2): nunca doble precisión ni entero", () => {
-    for (const m of MONTOS) expect(col(m).getSQLType(), m).toBe("numeric(14, 2)");
+  it("los montos son numeric(14, 2): nunca doble precisión ni entero", () => {
+    for (const m of [...MONTOS, ...INFORMATIVAS]) expect(col(m)?.getSQLType(), m).toBe("numeric(14, 2)");
   });
 
   it("tipos de texto del plan: periodo char(6), tipo char(2), serie varchar(4), numero varchar(20), fecha date", () => {
@@ -170,5 +175,15 @@ describe("esquema 059b: venta_version", () => {
     expect(unicas(c)).toContainEqual(["tenant_id", "venta_id", "n"]);
     expect(fks(c)).toContainEqual({ desde: ["tenant_id", "venta_id"], hacia: "venta", destino: ["tenant_id", "id"] });
     for (const f of c.foreignKeys) expect(f.onDelete ?? "no action").toBe("no action");
+  });
+});
+
+describe("esquema 060a: los CHECK de montos de venta_version nombran los 12", () => {
+  it.each(["venta_version_cero_en_cero", "venta_version_total_es_suma"])("%s", (nombre) => {
+    const c = getTableConfig(ventas.ventaVersion);
+    const check = c.checks.find((k) => k.name === nombre);
+    expect(check, `falta ${nombre}`).toBeDefined();
+    const sql = sqlDe(check!.value);
+    for (const m of NUEVAS) expect(sql, m).toContain(`"${m}"`);
   });
 });

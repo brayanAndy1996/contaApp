@@ -38,6 +38,11 @@ function montosVenta(base: string, igv: string, total: string): MontosVenta {
     isc: m("0.00"),
     icbper: m("0.00"),
     otros: m("0.00"),
+    exportacion: m("0.00"),
+    descuentoBase: m("0.00"),
+    descuentoIgv: m("0.00"),
+    baseIvap: m("0.00"),
+    ivap: m("0.00"),
     total: m(total),
   };
 }

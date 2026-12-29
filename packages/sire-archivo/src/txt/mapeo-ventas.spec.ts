@@ -3,6 +3,7 @@ import type { FilaVentaSire } from "../filas.js";
 import { capturarSync, esperarError, fixture, sinSecretos } from "../pruebas/ayudas-http.js";
 import { aBytes, conCelda, conEncabezado, leerTabla, sinColumna } from "../pruebas/ayudas-txt.js";
 import { leerTxt } from "./leer-txt.js";
+import { mapearCompras } from "./mapeo-compras.js";
 import { mapearVentas } from "./mapeo-ventas.js";
 
 // Contrato de `txt/mapeo-ventas.ts` (plan 041, «Mapeo»; spec CA-4, CA-5, CA-6, CA-7, P-5):
@@ -19,22 +20,34 @@ import { mapearVentas } from "./mapeo-ventas.js";
 //    Otros Tributos, Total CP, y las de P-2: Valor Facturado Exportación, Dscto BI, Dscto IGV / IPM, BI Grav IVAP, IVAP, Nro Final (Rango).
 //  - `Ruc` ≠ esperado.ruc o `Periodo` ≠ esperado.periodo -> `ErrorDatosSire("respuesta_ajena")`; monto, fecha, moneda o tipo de cambio inválidos
 //    (mismas reglas que compras) -> `ErrorDatosSire("fila_invalida")`; se valida TODO antes de devolver filas.
-//  - P-2: exportación, descuentos, IVAP, rango final, `Valor FOB Embarcado` y `Valor OP Gratuitas` (también requeridas en el encabezado) con valor
-//    distinto de vacío/cero -> `ErrorDatosSire("columna_no_soportada")`; con formato de monto inválido -> `fila_invalida`.
-//    CAR y `CLU` se ignoran. Spec 043 (CA-12 b): el vencimiento, el documento modificado y el nombre del cliente YA NO se ignoran: se
+//  - Spec 060a (R-1, R-9; retira P-2 de 041 para estas columnas): `exportacion` = `Valor Facturado Exportación`, `descuentoBase` = `Dscto BI`,
+//    `descuentoIgv` = `Dscto IGV / IPM`, `baseIvap` = `BI Grav IVAP`, `ivap` = `IVAP` (siempre presentes; celda vacía = "0.00"; signo tal cual).
+//    `valorFob` = `Valor FOB Embarcado` y `opGratuitas` = `Valor OP Gratuitas`: celda vacía = sin dato (ausente o `null`). Formato inválido en
+//    cualquiera de las 7 -> `fila_invalida`. Las 7 siguen siendo requeridas en el encabezado.
+//    `Nro Final (Rango)` con algo distinto de vacío o cero (también letras o ceros a la izquierda) -> `ErrorDatosSire("rango_no_soportado")`.
+//    Compras no cambia (`columna_no_soportada`). CAR y `CLU` se ignoran. Spec 043 (CA-12 b): el vencimiento, el documento modificado y el nombre del cliente YA NO se ignoran: se
 //    leen (opcionales) en `datosOficiales`; su contrato está en `mapeo-oficial.spec.ts` y aquí solo se les agrega a las filas esperadas.
 const ESPERADO = { ruc: "20700000002", periodo: "202610" } as const;
 const BASE = fixture("ventas-propuesta-202610.txt");
 
-function mapear(bytes: Uint8Array, esperado: { ruc: string; periodo: string } = ESPERADO): FilaVentaSire[] {
-  return mapearVentas(leerTxt(bytes), esperado);
+// 060a: las columnas nuevas se declaran aquí para que el typecheck no dependa de que `FilaVentaSire` ya las tenga.
+type Nuevas060 = { exportacion: string; descuentoBase: string; descuentoIgv: string; baseIvap: string; ivap: string };
+type Informativas060 = { valorFob?: string | null; opGratuitas?: string | null };
+type FilaVenta060 = FilaVentaSire & Nuevas060 & Informativas060;
+
+/** «Sin dato» de FOB y gratuitas: ausente o `null` valen lo mismo, así que un `null` se quita antes de comparar. */
+const sinNulos = (f: FilaVenta060): FilaVenta060 =>
+  Object.fromEntries(Object.entries(f).filter(([, v]) => v !== null)) as unknown as FilaVenta060;
+
+function mapear(bytes: Uint8Array, esperado: { ruc: string; periodo: string } = ESPERADO): FilaVenta060[] {
+  return (mapearVentas(leerTxt(bytes), esperado) as FilaVenta060[]).map(sinNulos);
 }
 function falla(bytes: Uint8Array, esperado: { ruc: string; periodo: string } = ESPERADO): unknown {
   return capturarSync(() => mapear(bytes, esperado));
 }
 
 const CERO = "0.00";
-function fila(p: Partial<FilaVentaSire> & Pick<FilaVentaSire, "serie" | "numero" | "fechaEmision" | "total" | "docContraparte">): FilaVentaSire {
+function fila(p: Partial<FilaVenta060> & Pick<FilaVentaSire, "serie" | "numero" | "fechaEmision" | "total" | "docContraparte">): FilaVenta060 {
   return {
     tipo: "01",
     moneda: "PEN",
@@ -45,10 +58,15 @@ function fila(p: Partial<FilaVentaSire> & Pick<FilaVentaSire, "serie" | "numero"
     isc: CERO,
     icbper: CERO,
     otros: CERO,
+    exportacion: CERO,
+    descuentoBase: CERO,
+    descuentoIgv: CERO,
+    baseIvap: CERO,
+    ivap: CERO,
     ...p,
   };
 }
-const ESPERADAS_SIN_DATOS: FilaVentaSire[] = [
+const ESPERADAS_SIN_DATOS: FilaVenta060[] = [
   fila({ serie: "F001", numero: "10", tipoDocContraparte: "6", docContraparte: "20700000096", fechaEmision: "2026-10-02", baseGravada: "500.00", igv: "90.00", total: "590.00" }),
   fila({ serie: "F001", numero: "11", tipoDocContraparte: "6", docContraparte: "20700000045", fechaEmision: "2026-10-03", baseGravada: "1837.50", igv: "330.75", total: "2168.25" }),
   fila({ tipo: "03", serie: "B001", numero: "290", docContraparte: "-", fechaEmision: "2026-10-04", baseGravada: "100.00", igv: "18.00", total: "118.00" }),
@@ -71,9 +89,9 @@ const DATOS_NUEVOS: (NonNullable<FilaVentaSire["datosOficiales"]> | undefined)[]
   { nombreContraparte: "PRUEBA CONTRIBUYENTE HUANUCO S.A.C." },
   { nombreContraparte: "PRUEBA PROVEEDOR MIXTO S.A.C." },
 ];
-const conDatos = (filas: FilaVentaSire[], datos: typeof DATOS_NUEVOS): FilaVentaSire[] =>
+const conDatos = (filas: FilaVenta060[], datos: typeof DATOS_NUEVOS): FilaVenta060[] =>
   filas.map((f, i) => (datos[i] === undefined ? f : { ...f, datosOficiales: datos[i]! }));
-const ESPERADAS: FilaVentaSire[] = conDatos(ESPERADAS_SIN_DATOS, DATOS_NUEVOS);
+const ESPERADAS: FilaVenta060[] = conDatos(ESPERADAS_SIN_DATOS, DATOS_NUEVOS);
 
 describe("mapearVentas · fixture base con BOM (CA-4)", () => {
   it("las 8 filas esperadas, en orden: facturas, boletas, NC, USD, exonerada e inafecta", () => {
@@ -288,37 +306,129 @@ describe("mapearVentas · filas inválidas (CA-6): nunca se redondea", () => {
   });
 });
 
-describe("mapearVentas · columnas sin equivalente (CA-7, P-2)", () => {
-  it.each([
-    ["Valor Facturado Exportación", "100"],
-    ["Dscto BI", "10"],
-    ["Dscto IGV / IPM", "1.8"],
-    ["BI Grav IVAP", "100"],
-    ["IVAP", "5"],
-    ["Nro Final (Rango)", "300"],
-    ["Valor FOB Embarcado", "100"],
-    ["Valor OP Gratuitas", "25.50"],
-  ])("%s = %s -> columna_no_soportada (no se pierde en silencio)", (col, valor) => {
-    esperarError(falla(conCelda(BASE, 2, col, valor)), "ErrorDatosSire", "columna_no_soportada");
+// Spec 060a: reemplaza el `describe` «columnas sin equivalente (CA-7, P-2)» de 041. Motivo del cambio: R-1 de 060 hace que las 7 columnas
+// entren en vez de rechazar todo el archivo, y el rango pasa a tener motivo propio (R-9).
+const COLUMNAS_060 = [
+  ["Valor Facturado Exportación", "exportacion"],
+  ["Dscto BI", "descuentoBase"],
+  ["Dscto IGV / IPM", "descuentoIgv"],
+  ["BI Grav IVAP", "baseIvap"],
+  ["IVAP", "ivap"],
+  ["Valor FOB Embarcado", "valorFob"],
+  ["Valor OP Gratuitas", "opGratuitas"],
+] as const;
+const MONTOS_EN_CERO: Nuevas060 = { exportacion: CERO, descuentoBase: CERO, descuentoIgv: CERO, baseIvap: CERO, ivap: CERO };
+
+/** Fila 2 del fixture base con un valor distinto en cada una de las 7 columnas (para que un monto no pueda cambiar de campo). */
+const DISTINTOS = ["100", "-10", "-1.8", "200", "8", "95.5", "25.50"] as const;
+const conLas7 = (valores: readonly string[]): Uint8Array =>
+  COLUMNAS_060.reduce((b, [col], n) => conCelda(b, 2, col, valores[n]!), BASE);
+
+describe("mapearVentas · exportación, descuentos, IVAP, FOB y gratuitas (060a CA-1, CA-6)", () => {
+  it("cada columna va a su campo, con 2 decimales y su signo; nada más cambia en la fila", () => {
+    const r = mapear(conLas7(DISTINTOS));
+    expect(r[1]).toEqual({
+      ...ESPERADAS[1],
+      exportacion: "100.00",
+      descuentoBase: "-10.00",
+      descuentoIgv: "-1.80",
+      baseIvap: "200.00",
+      ivap: "8.00",
+      valorFob: "95.50",
+      opGratuitas: "25.50",
+    });
+    expect(r.filter((_f, n) => n !== 1)).toEqual(ESPERADAS.filter((_f, n) => n !== 1));
   });
 
-  it.each([
-    ["Valor FOB Embarcado", "1,5"],
-    ["Valor FOB Embarcado", "abc"],
-    ["Valor OP Gratuitas", "10.001"],
-    ["Valor OP Gratuitas", "5E2"],
-  ])("%s con formato inválido «%s» -> fila_invalida", (col, valor) => {
-    esperarError(falla(conCelda(BASE, 2, col, valor)), "ErrorDatosSire", "fila_invalida");
+  it.each(COLUMNAS_060)("«%s» sola entra en `%s` y el total del archivo no se toca", (col, campo) => {
+    const r = mapear(conCelda(BASE, 2, col, "77.7"));
+    expect(r[1]).toEqual({ ...ESPERADAS[1], [campo]: "77.70" });
+    expect(r[1]!.total).toBe("2168.25");
   });
 
-  it.each(["", "0", "0.00"])("las columnas de P-2 con «%s» (vacío o cero) no estorban", (valor) => {
-    let b = BASE;
-    for (const col of ["Valor Facturado Exportación", "Dscto BI", "Dscto IGV / IPM", "BI Grav IVAP", "IVAP", "Nro Final (Rango)", "Valor FOB Embarcado", "Valor OP Gratuitas"]) {
-      b = conCelda(b, 1, col, valor);
+  it("las 7 vacías (como en el SIRE sin esos montos): 0.00 en las 5 y sin dato en FOB y gratuitas", () => {
+    const r = mapear(conLas7(Array<string>(7).fill("")))[1]!;
+    expect(r).toMatchObject(MONTOS_EN_CERO);
+    expect(r.valorFob ?? null).toBeNull();
+    expect(r.opGratuitas ?? null).toBeNull();
+    expect(r).toEqual(ESPERADAS[1]);
+  });
+
+  it.each(["0", "0.00", "-0.00", "-0"])("las 7 en «%s»: 0.00 sin signo en todas (FOB y gratuitas son dato, no vacío)", (valor) => {
+    const r = mapear(conLas7(Array<string>(7).fill(valor)))[1]!;
+    expect(r).toEqual({ ...ESPERADAS[1], valorFob: CERO, opGratuitas: CERO });
+  });
+
+  it.each(COLUMNAS_060.flatMap(([col]) => ["1,5", "abc", "10.001", "5E2", "1,000.00"].map((v) => [col, v] as const)))(
+    "%s ilegible «%s» -> fila_invalida",
+    (col, valor) => {
+      const e = falla(conCelda(BASE, 2, col, valor));
+      esperarError(e, "ErrorDatosSire", "fila_invalida");
+      sinSecretos(e, ["20700000045", "PRUEBA PROVEEDOR MIXTO"]);
+    },
+  );
+});
+
+describe("mapearVentas · comprobantes por rango (060a R-9, CA-6, P-4)", () => {
+  it.each(["300", "1", "000300", "0001", "A300", "300A", "ABC"])("`Nro Final (Rango)` = «%s» -> rango_no_soportado", (valor) => {
+    const e = falla(conCelda(BASE, 2, "Nro Final (Rango)", valor));
+    esperarError(e, "ErrorDatosSire", "rango_no_soportado");
+    sinSecretos(e, ["20700000045", "PRUEBA PROVEEDOR MIXTO"]);
+  });
+
+  it("basta un rango en la última fila para rechazar todo el archivo (no se devuelve ninguna)", () => {
+    esperarError(falla(conCelda(BASE, 8, "Nro Final (Rango)", "20")), "ErrorDatosSire", "rango_no_soportado");
+  });
+
+  it.each(["", "0", "000", "0.00"])("`Nro Final (Rango)` = «%s» no es un rango", (valor) => {
+    expect(mapear(conCelda(BASE, 2, "Nro Final (Rango)", valor))).toEqual(ESPERADAS);
+  });
+
+  it("compras no cambia: su rango sigue siendo columna_no_soportada", () => {
+    const compras = conCelda(fixture("compras-propuesta-202610.txt"), 2, "Nro Final (Rango)", "300");
+    esperarError(capturarSync(() => mapearCompras(leerTxt(compras), ESPERADO)), "ErrorDatosSire", "columna_no_soportada");
+  });
+});
+
+describe("mapearVentas · propuesta de CA-1 (fixture 060)", () => {
+  const ventas = (): FilaVenta060[] => mapear(fixture("ventas-propuesta-202610-060.txt"));
+  const porClave = (): Map<string, FilaVenta060> => new Map(ventas().map((f) => [`${f.serie}-${f.numero}`, f]));
+
+  it("las cinco ventas, cada monto en su columna", () => {
+    const r = porClave();
+    expect([...r.keys()]).toEqual(["F001-1", "F001-2", "F001-3", "B001-1", "FC01-1"]);
+    expect(r.get("F001-1")).toMatchObject({ ...MONTOS_EN_CERO, baseGravada: "1000.00", igv: "180.00", total: "1180.00" });
+    expect(r.get("F001-2")).toMatchObject({ ...MONTOS_EN_CERO, baseGravada: CERO, igv: CERO, exportacion: "2000.00", total: "2000.00", valorFob: "1950.00", docContraparte: "-" });
+    expect(r.get("F001-2")).not.toHaveProperty("tipoDocContraparte");
+    expect(r.get("F001-3")).toMatchObject({ ...MONTOS_EN_CERO, baseGravada: CERO, igv: CERO, baseIvap: "500.00", ivap: "20.00", total: "520.00" });
+    expect(r.get("B001-1")).toMatchObject({ ...MONTOS_EN_CERO, exonerada: "300.00", total: "300.00", opGratuitas: "25.50" });
+    expect(r.get("FC01-1")).toMatchObject({
+      tipo: "07",
+      baseGravada: CERO,
+      igv: CERO,
+      descuentoBase: "-100.00",
+      descuentoIgv: "-18.00",
+      exportacion: CERO,
+      total: "-118.00",
+      datosOficiales: { modificado: { fecha: "2026-09-15", tipo: "01", serie: "F002", numero: "5" } },
+    });
+  });
+
+  it("los totales suman 3882.00 (FOB y gratuitas no cuentan) y cada fila cuadra con sus 12 componentes", () => {
+    // Céntimos como BigInt: sin `number` para dinero y sin añadir dependencias al lector.
+    const centimos = (v: string): bigint => BigInt(v.replace(".", ""));
+    const componentes = ["baseGravada", "descuentoBase", "igv", "descuentoIgv", "exportacion", "exonerada", "inafecta", "isc", "baseIvap", "ivap", "icbper", "otros"] as const;
+    let suma = 0n;
+    for (const f of ventas()) {
+      const partes = componentes.reduce((a, k) => a + centimos(f[k] ?? "sin dato"), 0n);
+      expect(partes, `${f.serie}-${f.numero}`).toBe(centimos(f.total));
+      suma += centimos(f.total);
     }
-    expect(mapear(b)).toEqual(ESPERADAS);
+    expect(suma).toBe(388200n);
   });
+});
 
+describe("mapearVentas · columnas ignoradas", () => {
   it("las columnas ignoradas (CAR, CLU) no cambian el resultado; el vencimiento y el documento modificado se leen (spec 043)", () => {
     let b = conCelda(BASE, 1, "CAR SUNAT", "CARPRUEBA-OTRO");
     b = conCelda(b, 2, "Fecha Vcto/Pago", "30/10/2026");

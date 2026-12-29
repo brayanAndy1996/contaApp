@@ -114,7 +114,9 @@ describe("0115 · columnas, llaves y catálogo", () => {
     const cols = await columnasDe(admin, "venta_version");
     const por = new Map(cols.map((c) => [c.column_name as string, c]));
     expect(cols.map((c) => c.column_name as string).filter((c) => c !== "id").sort(), "falta venta_version (0115)").toEqual(
-      ["tenant_id", "cliente_id", "periodo", "venta_id", "n", ...MONTOS, "accion", "usuario_id", "creada_en"].sort(),
+      // 060a (0116): suma las 5 columnas nuevas.
+      ["tenant_id", "cliente_id", "periodo", "venta_id", "n", ...MONTOS, "descuento_base", "descuento_igv", "exportacion",
+        "base_ivap", "ivap", "accion", "usuario_id", "creada_en"].sort(),
     );
     expect(cols.filter((c) => c.is_nullable === "YES").map((c) => c.column_name)).toEqual([]);
     for (const m of MONTOS) expect(por.get(m), m).toMatchObject({ data_type: "numeric", p: 14, s: 2 });
@@ -445,7 +447,8 @@ describe("0115 · migrar con datos previos no cambia ninguna venta", () => {
       const antes = await foto();
       expect(antes.ventas).toHaveLength(1);
 
-      await aplicar(c, todas.slice(i));
+      // Solo la 0115: las siguientes pueden sumar columnas a `venta` (060a, 0116) y tienen su propia prueba.
+      await aplicar(c, todas.slice(i, i + 1));
 
       expect(await foto()).toEqual(antes);
       expect((await c.query("select count(*)::int as n from venta_version")).rows[0]).toEqual({ n: 0 });

@@ -1,5 +1,6 @@
 // Spec 013 (T9): bordes de validarFilaVenta y resumirVentas que las pruebas de T3 no recorren.
 import { describe, expect, it } from "vitest";
+import { NUEVAS_EN_CERO } from "../../tests/ayudas/filas-venta";
 import { resumirVentas, validarFilaVenta } from "./index";
 
 const buena = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -67,6 +68,7 @@ describe("resumirVentas · tipo de cambio ilegible", () => {
         tipo: "01",
         moneda: "USD",
         tipoCambio: "abc",
+        ...NUEVAS_EN_CERO,
         baseGravada: "1.00",
         igv: "0.18",
         exonerada: "0.00",

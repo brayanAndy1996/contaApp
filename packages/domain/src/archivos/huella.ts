@@ -8,7 +8,7 @@ import { COLUMNAS_COMPRA } from "../comprobante/index";
 import type { CabeceraTxt } from "../formatos/tipos";
 import { compararTexto, esVentaCopia, invalida, leerCabecera, leerFilasDe, leerObjeto } from "../prevalidacion/entrada";
 import type { DatosOficialesCopia, FilaCopia, FilaTxt, FilaVentaCopia } from "../prevalidacion/entrada";
-import { COLUMNAS_VENTA } from "../ventas/columnas";
+import type { ColumnaVenta } from "../ventas/columnas";
 import type { EntradaCanonHuella } from "./tipos";
 
 const VERSION = "h2";
@@ -48,6 +48,17 @@ function filaCompra(f: FilaCopia): readonly unknown[] {
   ];
 }
 
+/** Lista propia y fija (no `COLUMNAS_VENTA`): cambiarla, o su orden, invalidaría todas las huellas anteriores. */
+const MONTOS_VENTA: readonly ColumnaVenta[] = ["baseGravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros", "total"];
+const MONTOS_VENTA_060: readonly ColumnaVenta[] = ["descuentoBase", "descuentoIgv", "exportacion", "baseIvap", "ivap"];
+
+/** 060: los cinco van juntos y solo si alguno no es 0.00, así 8 y 13 montos no colisionan y las huellas anteriores no cambian. */
+function montosVenta({ montos }: FilaVentaCopia): readonly string[] {
+  const texto = (c: ColumnaVenta): string => montos[c].toString();
+  const nuevos = MONTOS_VENTA_060.every((c) => montos[c].esCero()) ? [] : MONTOS_VENTA_060.map(texto);
+  return [...MONTOS_VENTA.map(texto), ...nuevos];
+}
+
 function filaVenta(f: FilaVentaCopia): readonly unknown[] {
   const { comprobante: c, contraparte: p } = f;
   return [
@@ -60,7 +71,7 @@ function filaVenta(f: FilaVentaCopia): readonly unknown[] {
     p.numero,
     f.fechaEmision,
     f.moneda,
-    COLUMNAS_VENTA.map((col) => f.montos[col].toString()),
+    montosVenta(f),
     f.tipoCambio,
     datos(f.datosOficiales),
   ];

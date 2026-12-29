@@ -127,7 +127,7 @@ describe("ADV-059b-11 · después del 409", () => {
     expect([excluida.bases(), leidas]).toEqual([[1, 2], 1]);
   });
 
-  it("H-059b-4 · la devuelven a un original que no cuadra y lo tecleado son justo esos 7 montos: sigue siendo un cambio y se puede guardar", async () => {
+  it("H-059b-4 · la devuelven a un original que no cuadra y lo tecleado son justo sus montos: sigue siendo un cambio y se puede guardar", async () => {
     // Original del SIRE: 100.00 + 18.00 con total 119.00. Estaba corregida (versión 2) cuando se abrió el diálogo.
     const corregida = { ...F12, version: 2, corregida: true, cuadra: true } as VentaVista;
     const original = m("100.00", "18.00", "119.00");

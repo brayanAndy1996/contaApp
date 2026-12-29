@@ -230,3 +230,57 @@ describe("0115_venta_version", () => {
     }
   });
 });
+
+// Spec 060a (T6, rojo): 0116 suma exportación, IVAP y descuentos (plan 060a, «BD»). Las reglas reales las prueban
+// tests/aislamiento/venta-exportacion-tablas-060.spec.ts.
+describe("0116_venta_exportacion_ivap", () => {
+  const TAG = "0116_venta_exportacion_ivap";
+  const nuevas = ["descuento_base", "descuento_igv", "exportacion", "base_ivap", "ivap"];
+  const anadidas = (sql: string, tabla: string): string[] =>
+    [...sql.matchAll(new RegExp(`ALTER TABLE\\s+(?:"?public"?\\.)?"?${tabla}"?\\s+ADD COLUMN\\s+(?:IF NOT EXISTS\\s+)?[^;]+`, "gi"))].map((m) => m[0]);
+
+  it("existe, está en el diario y sigue a la 0115", () => {
+    expect(existsSync(`${carpeta}/${TAG}.sql`), `falta ${TAG}.sql (T7)`).toBe(true);
+    const diario = JSON.parse(readFileSync(`${carpeta}/meta/_journal.json`, "utf8")) as {
+      entries: { idx: number; tag: string; breakpoints: boolean }[];
+    };
+    const i = diario.entries.findIndex((x) => x.tag === TAG);
+    expect(diario.entries[i]).toMatchObject({ idx: 116, breakpoints: true });
+    expect(diario.entries[i - 1]?.tag).toBe("0115_venta_version");
+  });
+
+  it("las 5 columnas en `venta` y `venta_version`: numeric(14,2) NOT NULL con 0.00 por omisión", () => {
+    const sql = sinComentarios(leer(TAG));
+    expect(sql, `falta ${TAG}.sql`).not.toBe("");
+    for (const tabla of ["venta", "venta_version"]) {
+      for (const c of nuevas) {
+        const alter = anadidas(sql, tabla).find((a) => new RegExp(`ADD COLUMN\\s+(?:IF NOT EXISTS\\s+)?"?${c}"?\\s`, "i").test(a));
+        expect(alter, `${tabla}.${c}`).toBeDefined();
+        expect(alter, `${tabla}.${c}`).toMatch(/numeric\(14,\s*2\)/i);
+        expect(alter, `${tabla}.${c}`).toMatch(/DEFAULT\s+'?0\.00'?/i);
+        expect(alter, `${tabla}.${c}`).toMatch(/NOT NULL/i);
+      }
+    }
+  });
+
+  it("FOB y gratuitas solo en `venta`, anulables y sin valor por omisión", () => {
+    const sql = sinComentarios(leer(TAG));
+    expect(sql, `falta ${TAG}.sql`).not.toBe("");
+    for (const c of ["valor_fob", "op_gratuitas"]) {
+      const alter = anadidas(sql, "venta").find((a) => new RegExp(`ADD COLUMN\\s+(?:IF NOT EXISTS\\s+)?"?${c}"?\\s`, "i").test(a));
+      expect(alter, `venta.${c}`).toMatch(/numeric\(14,\s*2\)/i);
+      expect(alter, `venta.${c}`).not.toMatch(/DEFAULT|NOT NULL/i);
+      expect(anadidas(sql, "venta_version").join(" ")).not.toMatch(new RegExp(`\\b${c}\\b`));
+    }
+  });
+
+  it("amplía el motivo de job_registro NOT VALID y no toca permisos, RLS, datos ni índices", () => {
+    const sql = sinComentarios(leer(TAG));
+    expect(sql, `falta ${TAG}.sql`).not.toBe("");
+    expect(sql).toMatch(/job_registro_motivo_valido"?\s+CHECK[^;]*'rango_no_soportado'[^;]*NOT VALID/i);
+    expect(sql).not.toMatch(/\b(GRANT|REVOKE)\b[^;]*\bON\b\s+(?:TABLE\s+)?(?:public\.)?"?venta/i);
+    expect(sql).not.toMatch(/ROW LEVEL SECURITY|CREATE POLICY|DROP POLICY|ALTER POLICY/i);
+    expect(sql).not.toMatch(/^\s*(UPDATE|DELETE\s+FROM|INSERT\s+INTO)\b/im);
+    expect(sql).not.toMatch(/CREATE\s+(UNIQUE\s+)?INDEX|VALIDATE\s+CONSTRAINT|venta_inmutable/i);
+  });
+});

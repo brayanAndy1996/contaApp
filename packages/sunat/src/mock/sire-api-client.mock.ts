@@ -61,13 +61,24 @@ function esLibro(valor: unknown): valor is LibroSire {
   return valor === "compras" || valor === "ventas";
 }
 
+const CERO = "0.00";
+
+/** Montos de la 060 que un archivo de ventas del mock puede no traer (ausente = 0.00). */
+type MontoVenta060 = "exportacion" | "descuentoBase" | "descuentoIgv" | "baseIvap" | "ivap";
+type FilaVentaArchivo = Omit<FilaVentaSire, MontoVenta060> & Partial<Pick<FilaVentaSire, MontoVenta060>>;
+
 /** Fila de cualquiera de los dos libros: el fixture del libro pedido ya trae sus columnas. */
-type FilaSire = FilaPropuestaSire | FilaVentaSire;
+type FilaSire = FilaPropuestaSire | FilaVentaArchivo;
+
+function completarVenta(fila: FilaVentaArchivo): FilaVentaSire {
+  const { exportacion = CERO, descuentoBase = CERO, descuentoIgv = CERO, baseIvap = CERO, ivap = CERO } = fila;
+  return { ...fila, exportacion, descuentoBase, descuentoIgv, baseIvap, ivap };
+}
 
 /**
  * Arma la propuesta del libro pedido. Los archivos `{ruc}-{libro}-{periodo}.json` y `generico-{libro}.json`
- * son del libro que su nombre dice, así que las filas ya tienen la forma de ese libro; aquí solo se
- * estrecha el tipo para que la unión por `libro` quede bien formada.
+ * son del libro que su nombre dice, así que las filas ya tienen la forma de ese libro; aquí se estrecha el
+ * tipo para que la unión por `libro` quede bien formada y, en ventas, se completan los montos de la 060.
  */
 function armar(
   libro: LibroSire,
@@ -75,7 +86,7 @@ function armar(
   filas: FilaSire[],
 ): PropuestaSire {
   return libro === "ventas"
-    ? { libro, periodo, filas: filas as FilaVentaSire[] }
+    ? { libro, periodo, filas: (filas as FilaVentaArchivo[]).map(completarVenta) }
     : { libro, periodo, filas: filas as FilaPropuestaSire[] };
 }
 
@@ -320,7 +331,6 @@ export class MockSireApiClient implements SireApiClient {
 const RUC_CONTRIBUYENTE_PRUEBA = "20700000002";
 const ARCHIVO_RUCS_PRUEBA = join(__dirname, "..", "..", "..", "..", "fixtures", "rucs-prueba.json");
 
-const CERO = "0.00";
 const BASES_PEN = ["100.00", "250.50", "84.75", "1200.00", "35.20", "560.00", "19.90", "3400.00"];
 const BASES_DGNG = ["40.00", "12.50"];
 const BASES_USD = ["150.00", "75.25", "1000.00"];

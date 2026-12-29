@@ -1,3 +1,4 @@
+import type { ColumnaSinEquivalente } from "@contapp/sire-archivo";
 import { HttpException, HttpStatus } from "@nestjs/common";
 
 /** Códigos de error propios de las rutas de compras (spec 014). Los de acceso (404, 400, 409 archivado) son de `AccesoError`. */
@@ -75,17 +76,19 @@ const ESTADO: Record<CodigoCompras, number> = {
   propuesta_demasiado_grande: HttpStatus.UNPROCESSABLE_ENTITY,
 };
 
-/** Lo único que un error de compras agrega a `{ codigo }`: la versión vigente, el dato pedido y los ids implicados. */
+/** Lo único que un error de compras agrega a `{ codigo }`: la versión vigente, el dato pedido, los ids y la columna implicados. */
 export interface DetalleCompras {
   versionVigente?: number;
   dato?: "gravado" | "destino";
   id?: string;
   ids?: readonly string[];
+  /** 060a: nombre fijo de la columna sin equivalente del archivo importado. */
+  columna?: ColumnaSinEquivalente;
 }
 
 /**
- * Error de compras: cuerpo `{ codigo }` más, según el código, `versionVigente`, `dato`, `id` o `ids` (nunca eco de la entrada,
- * montos ni mensajes crudos) y el estado del contrato. El filtro global responde `cuerpo` tal cual.
+ * Error de compras: cuerpo `{ codigo }` más, según el código, `versionVigente`, `dato`, `id`, `ids` o `columna` (nunca eco de la
+ * entrada, montos ni mensajes crudos) y el estado del contrato. El filtro global responde `cuerpo` tal cual.
  */
 export class ComprasError extends HttpException {
   readonly codigo: CodigoCompras;
@@ -97,6 +100,7 @@ export class ComprasError extends HttpException {
     if (detalle.dato !== undefined) cuerpo.dato = detalle.dato;
     if (detalle.id !== undefined) cuerpo.id = detalle.id;
     if (detalle.ids !== undefined) cuerpo.ids = [...detalle.ids];
+    if (detalle.columna !== undefined) cuerpo.columna = detalle.columna;
     super(cuerpo, ESTADO[codigo]);
     this.name = "ComprasError";
     this.codigo = codigo;

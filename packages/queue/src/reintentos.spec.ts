@@ -14,6 +14,7 @@ import { calcularBackoffMs, decidirTrasError } from "./reintentos.js";
 //      - transitorio con intentos >= reintentos -> { accion: "terminar", motivo: "sunat_no_responde" }
 //      - credencial / datos / portal -> { accion: "terminar", motivo: clasificacion.motivo } SIEMPRE
 //        (sin reintento, aunque queden intentos).
+//      - rango (060a R-9) -> igual, con motivo `rango_no_soportado`.
 //    Con los valores por defecto (3 reintentos, base 5 s) los retrasos son 5 s, 10 s y 20 s (CA-8).
 const MITAD = () => 0.5;
 const AHORA = new Date("2026-10-27T15:00:00.000Z");
@@ -99,6 +100,7 @@ describe("decidirTrasError", () => {
     [{ clase: "marcado", motivo: "marcado_por_sunat" }], // 046 T14-3
     [{ clase: "ilegible", motivo: "credencial_ilegible" }], // 047 CA-1
     [{ clase: "interno", motivo: "error_interno" }], // 047 CA-3
+    [{ clase: "rango", motivo: "rango_no_soportado" }], // 060a R-9: comprobantes por rango
   ] as const)("%o no se reintenta aunque queden intentos", (clasificacion) => {
     for (const intentos of [0, 1, 2]) {
       expect(decidirTrasError(clasificacion, ctx(intentos))).toEqual({

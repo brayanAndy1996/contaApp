@@ -126,7 +126,7 @@ export async function persistirPropuesta(
       trabajoId: t.id,
       filas: preparadas,
       leerExistentes: (x) => persistidor.leerExistentes(x, ctx),
-      planificar: planificarComplemento,
+      planificar: (existentes, recibidas) => planificarComplemento(existentes, recibidas, persistidor.equivalencia?.(periodo)),
       insertar: async (x, propuestaId, nuevas) => {
         const r = await persistidor.insertar(x, ctx, propuestaId, nuevas);
         if (r !== undefined) segunHistorial = r.segunHistorial;

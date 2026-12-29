@@ -110,7 +110,7 @@ export function EditarDatosSunatVenta({
         tipo={venta.tipo}
         valores={valores}
         alCambiar={poner}
-        nombreObligatorio={exigeNombreCliente(venta.tipo, venta.moneda, venta.total)}
+        nombreObligatorio={exigeNombreCliente(venta.tipo, venta.moneda, venta.total, venta.exportacion)}
         errorNombre={errorNombre}
         deshabilitado={ocupado}
       />

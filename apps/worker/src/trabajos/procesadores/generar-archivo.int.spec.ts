@@ -183,7 +183,7 @@ interface Intento {
   error?: Error;
 }
 
-type OpcionesIntento = Partial<Pick<DepsGenerarArchivo, "nodeEnv" | "logger">> & { trabajoId?: string };
+type OpcionesIntento = Partial<Pick<DepsGenerarArchivo, "nodeEnv" | "logger" | "registro">> & { trabajoId?: string };
 
 /** Encola un trabajo nuevo (o usa `trabajoId`) y corre el procesador con el rol del worker; devuelve resultado o error. */
 async function intentar(
@@ -1263,5 +1263,70 @@ describe("059b · el archivo de ventas con correcciones", () => {
     expect(puerto.llamadas).toHaveLength(0);
     expect(cola.encolados).toHaveLength(0);
     expect(JSON.stringify(r)).not.toContain(CANARIO_TOKEN);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+describe("060a · CA-2 y CA-3: el archivo oficial con exportación, IVAP y descuentos", () => {
+  const sin = { baseGravada: "0.00", igv: "0.00" };
+  const modifica = "update venta set mod_fecha = '2026-09-15', mod_tipo = '01', mod_serie = 'F002', mod_numero = '5' where id = $1";
+
+  async function ca1() {
+    const m = await mundo();
+    const prop = await sembrarPropuesta(admin, m, { filas: 4 });
+    const f2 = await sembrarVentaSire(admin, m, prop, fila("F001", "2", { tipo: "01", ...sin, exportacion: "2000.00", total: "2000.00" }));
+    await sembrarVentaSire(admin, m, prop, ventaFactura("F001", "3", { ...sin, baseIvap: "500.00", ivap: "20.00", total: "520.00" }));
+    const conDescuentos = await sembrarVentaSire(
+      admin, m, prop, ventaFactura("FC01", "1", { tipo: "07", ...sin, descuentoBase: "-100.00", descuentoIgv: "-18.00", total: "-118.00" }),
+    );
+    const aMano = await sembrarVentaSire(
+      admin, m, prop, ventaFactura("FC01", "2", { tipo: "07", baseGravada: "-100.00", igv: "-18.00", total: "-118.00" }),
+    );
+    for (const id of [conDescuentos, aMano]) await admin.pool.query(modifica, [id]);
+    await admin.pool.query("update venta set nombre_contraparte = 'PRUEBA CLIENTE S.A.C.' where cliente_id = $1 and doc_contraparte <> '-'", [m.c.id]);
+    return { m, f2 };
+  }
+  const oficial = async (m: MundoVentas): Promise<ParametrosGenerar> => ({
+    periodo: PERIODO, libro: "ventas", estadoVisto: "abierto", huella: await huellaDe(admin, m, "ventas", PERIODO, REGISTRO_FORMATOS),
+  });
+  async function lineas(m: MundoVentas, almacen: AlmacenEspia): Promise<string[][]> {
+    await generar(m, almacen, await oficial(m), { registro: REGISTRO_FORMATOS });
+    const ultima = (await versionesDe(admin, m.c.id)).at(-1)!;
+    return lineasDeTxt(leerZipUnico(await almacen.leer(ultima.ruta)).contenido).map((l) => l.split("|"));
+  }
+  /** La línea de ese comprobante (serie en el campo 8, número en el 9). Campos del anexo, desde 1. */
+  const campos = (ls: string[][], serie: string, numero: string) => {
+    const l = ls.find((x) => x[7] === serie && x[8] === numero);
+    expect(l, `${serie}-${numero}`).toBeDefined();
+    return (n: number, hasta = n) => l!.slice(n - 1, hasta);
+  };
+
+  it("CA-2: exportación en 14 y 26; IVAP en 22 y 23; la nota en 16 y 18, con 15 y 17 en 0.00, también escrita en base", async () => {
+    const { m } = await ca1();
+    const ls = await lineas(m, new AlmacenEspia());
+    expect(ls).toHaveLength(4);
+    const f2 = campos(ls, "F001", "2");
+    expect([...f2(14), ...f2(26)]).toEqual(["2000.00", "2000.00"]);
+    expect(f2(11, 13)).toEqual(["", "", ""]);
+    expect(campos(ls, "F001", "3")(22, 23)).toEqual(["500.00", "20.00"]);
+    for (const numero of ["1", "2"]) expect(campos(ls, "FC01", numero)(15, 18), numero).toEqual(["0.00", "-100.00", "0.00", "-18.00"]);
+  });
+
+  it("CA-3: corregir solo la exportación cuenta 1 modificada con impacto 0.00, va en el 14 y «Aceptar propuesta» se cancela", async () => {
+    const { m, f2 } = await ca1();
+    await sembrarVersionVenta(admin, m, f2, { montos: { exportacion: "2500.00", total: "2500.00" } });
+    const almacen = new AlmacenEspia();
+    const ls = await lineas(m, almacen);
+    expect(campos(ls, "F001", "2")(14)).toEqual(["2500.00"]);
+    const [ver] = await versionesDe(admin, m.c.id);
+    expect(ver).toMatchObject({ modificadas: 1, impacto_total: "0.00" });
+    await fijarBandera(admin, m.T, true);
+    const envioId = await sembrarEnvio(admin, m, { libro: "ventas", periodo: PERIODO, operacion: "aceptar", estado: "pendiente" });
+    const puerto = new EscrituraControlada();
+    const cola = new ColaEspia();
+    const proc = aceptarPropuesta({ db: dbWorker, storage: almacen, sireEscritura: puerto, encolar: cola.encolar });
+    const r = await proc(ctxEnvio(m, envioId, TIPO_ACEPTAR));
+    expect(r).toMatchObject({ estado: "cancelado", motivo: "hay_cambios" });
+    expect(puerto.llamadas).toHaveLength(0);
   });
 });

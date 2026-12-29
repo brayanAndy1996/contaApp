@@ -95,7 +95,7 @@ afterAll(async () => {
 });
 
 const montos = (baseGravada: string, igv: string, total: string, exonerada = "0.00") => ({ baseGravada, igv, exonerada, total });
-const CERO = { exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00" };
+const CERO = { exonerada: "0.00", inafecta: "0.00", isc: "0.00", icbper: "0.00", otros: "0.00", exportacion: "0.00", descuentoBase: "0.00", descuentoIgv: "0.00", baseIvap: "0.00", ivap: "0.00" };
 
 type Paso = "cero" | "original" | { baseGravada: string; igv: string; total: string };
 /** Corregir como el servicio del backend: advisory del libro, estado compartido, relectura e inserción. `false` si el periodo no lo admite. */

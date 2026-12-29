@@ -40,7 +40,7 @@ describe("resolverMes: entradas mal formadas", () => {
     ["presentación null", { declaraciones: [null] }],
     ["declaraciones no es arreglo", { declaraciones: {} }],
     ["manual undefined", { manual: undefined }],
-    ["SIRE sin arreglo USD", { sire: { pen: { baseGravada: "0.00", exonerada: "0.00", inafecta: "0.00" }, usd: null } }],
+    ["SIRE sin arreglo USD", { sire: { pen: { descuentoBase: "0.00", baseGravada: "0.00", exonerada: "0.00", inafecta: "0.00" }, usd: null } }],
     ["SIRE sin PEN", { sire: { usd: [] } }],
   ])("%s lanza", (_n, extra) => {
     expect(() => resolverMes(fuente(extra))).toThrow();

@@ -49,7 +49,7 @@ export class ErrorPortal extends ErrorSunat {
   }
 }
 
-export type DetalleDatosSire = "respuesta_ajena" | "fila_invalida" | "columna_no_soportada" | "ticket_con_errores" | "sin_datos";
+export type DetalleDatosSire = "respuesta_ajena" | "fila_invalida" | "columna_no_soportada" | "rango_no_soportado" | "ticket_con_errores" | "sin_datos";
 export type DetallePortalSire =
   | "encabezado"
   | "zip_invalido"
@@ -58,10 +58,21 @@ export type DetallePortalSire =
   | "estado_desconocido"
   | "nombre_archivo"
   | "solicitud_rechazada";
-/** `ErrorDatos` del SIRE con un `detalle` literal (nunca datos de la respuesta). */
+/** Columnas de compras sin equivalente en el puerto: nombres fijos de ContApp, nunca el texto del encabezado del archivo. */
+export type ColumnaSinEquivalente = "IMB" | "Nro Final (Rango)";
+/**
+ * `ErrorDatos` del SIRE con un `detalle` literal (nunca datos de la respuesta). `columna` (060a, T23): solo en
+ * `columna_no_soportada`, la columna que trae el dato.
+ */
 export class ErrorDatosSire extends ErrorDatos {
-  constructor(readonly detalle: DetalleDatosSire) {
+  declare readonly columna?: ColumnaSinEquivalente;
+
+  constructor(
+    readonly detalle: DetalleDatosSire,
+    columna?: ColumnaSinEquivalente,
+  ) {
     super();
+    if (columna !== undefined) this.columna = columna;
   }
 }
 

@@ -30,7 +30,7 @@ function errorDeSire(e: ErrorDatosSire | ErrorPortalSire): ComprasError {
       fila_invalida: "filas_con_errores",
       columna_no_soportada: "columna_sin_equivalente",
     };
-    return new ComprasError(codigo[e.detalle] ?? "archivo_invalido");
+    return new ComprasError(codigo[e.detalle] ?? "archivo_invalido", e.columna === undefined ? {} : { columna: e.columna });
   }
   return new ComprasError(e.detalle === "encabezado" ? "columnas_faltantes" : "archivo_invalido");
 }

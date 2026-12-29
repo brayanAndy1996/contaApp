@@ -1,7 +1,7 @@
 "use client";
 
 import type { DiferenciaVentasDto } from "@contapp/shared";
-import { MENSAJES_VENTAS as M } from "../../lib/ventas";
+import { COLUMNAS_MONTO_VENTA, MENSAJES_VENTAS as M } from "../../lib/ventas";
 import {
   Badge,
   Card,
@@ -24,14 +24,7 @@ const ETIQUETA_CAMPO: Readonly<Record<string, string>> = {
   tipoCambio: M.campos.tipoCambio,
   tipoDocContraparte: M.campos.tipoDoc,
   docContraparte: M.campos.documento,
-  baseGravada: M.campos.baseGravada,
-  igv: M.campos.igv,
-  exonerada: M.campos.exonerada,
-  inafecta: M.campos.inafecta,
-  isc: M.campos.isc,
-  icbper: M.campos.icbper,
-  otros: M.campos.otros,
-  total: M.campos.total,
+  ...Object.fromEntries(COLUMNAS_MONTO_VENTA.map((c) => [c, M.campos[c]])),
 };
 
 export function DiferenciasVentas({

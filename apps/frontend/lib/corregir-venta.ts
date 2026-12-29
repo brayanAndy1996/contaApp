@@ -17,18 +17,6 @@ import { pedirVentas, rutaDeVenta, type ErrorEscrituraVentas, type ResultadoVent
 /** Espera desde la última tecla antes de pedir la vista. */
 export const ESPERA_VISTA_VENTA_MS = 400;
 
-export const COLUMNAS_COMPONENTE = [
-  "baseGravada",
-  "igv",
-  "exonerada",
-  "inafecta",
-  "isc",
-  "icbper",
-  "otros",
-] as const;
-
-export const COLUMNAS_MONTO = [...COLUMNAS_COMPONENTE, "total"] as const;
-
 /** Qué se eligió en el menú «Más» de una fila. */
 export type AccionMenuVenta = "corregir" | "cero" | "original" | "historial";
 
@@ -57,6 +45,10 @@ export const MENSAJES_CORREGIR_VENTA = {
   },
   notaEnPositivo: "Una nota de crédito va con montos negativos: en positivo suma en vez de restar.",
   ventaEnNegativo: "Un comprobante que no es nota de crédito lleva montos positivos: en negativo resta ventas e IGV.",
+  /** Spec 060a (P-5). */
+  ivapNoCuadra: "El IVAP no es el 4 % de su base. Revisa los dos montos.",
+  /** Spec 060a (P-7). */
+  descuentoSinIgv: "Hay descuento de base y no hay descuento de IGV. Revisa si corresponde.",
   corregida: "Venta corregida.",
   puestaEnCero: "Venta puesta en 0.00.",
   devuelta: "Venta devuelta al original.",

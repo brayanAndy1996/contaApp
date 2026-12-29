@@ -872,7 +872,8 @@ const TIPO_CAMBIO = /^\d{1,4}\.\d{1,3}$/;
 const TIPO_CP = /^\d{2}$/;
 const MONTOS: Readonly<Record<LibroSire, readonly string[]>> = {
   compras: ["biDg", "igvDg", "biDgng", "igvDgng", "biDng", "igvDng", "noGravado", "isc", "icbper", "otros", "total"],
-  ventas: ["baseGravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros", "total"],
+  // 060a: exportación, descuentos e IVAP siempre vienen (0.00 si la celda está vacía).
+  ventas: ["baseGravada", "igv", "exonerada", "inafecta", "isc", "icbper", "otros", "exportacion", "descuentoBase", "descuentoIgv", "baseIvap", "ivap", "total"],
 };
 
 export function analizarFilas(libro: LibroSire, filas: readonly (FilaPropuestaSire | FilaVentaSire)[]): FormaFilas {

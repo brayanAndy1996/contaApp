@@ -147,6 +147,47 @@ Esta versión cambia cómo se guardan las compras en dólares. Antes y después:
 - **El primer archivo real con compras en dólares:** revísalo en el SIRE antes de presentarlo.
 - **Periodos sin compras en dólares:** no cambia nada.
 
+### Al actualizar: exportaciones, IVAP y descuentos (spec 060)
+
+Esta versión agrega columnas a las ventas (migración 0116). El orden importa: **la migración, después el backend junto con el frontend y el worker al final**. Con el worker primero, el backend anterior podría corregir una exportación y dejarla en 0.00.
+
+- **Antes:** comprueba que no haya generaciones de archivo ni descargas del SIRE en curso, de ningún cliente.
+- **Actualizar por pasos.** `actualizar.sh` reinicia todo junto y no garantiza ese orden, así que esta vez usa:
+
+```bash
+sudo -s                                         # consola de root
+export CONTAPP_VERSION=0.1.1                    # la versión nueva
+cd /opt/contapp/despliegue && source scripts/comun.sh
+
+# 1 · la base de datos; 2 · backend y frontend juntos; 3 · el worker, al final
+bash scripts/cargar-imagenes.sh /opt/contapp/contapp-imagenes.tar.gz &&
+bash scripts/respaldar.sh &&
+bash scripts/migrar.sh &&
+"${COMPOSE[@]}" up -d --wait backend frontend &&
+"${COMPOSE[@]}" up -d --wait &&
+bash scripts/verificar.sh
+```
+
+  Los `&&` detienen todo si un paso falla: sin la migración, el backend nuevo no debe arrancar.
+
+- **Si la migración falla con `40P01`** (interbloqueo), coincidió con una generación de archivo. No queda nada a medias: vuelve a correr desde `bash scripts/migrar.sh`.
+- **Entre el paso 2 y el 3:** importar ventas ya funciona; descargar una propuesta con estas columnas sigue fallando con «Datos inválidos», y no se genera el archivo de un periodo con montos en ellas. Se resuelve con el paso 3.
+- **Después:** pide que **recarguen las pestañas abiertas**. Una pestaña anterior envía menos montos al corregir una venta y recibe un error.
+- **Versiones anteriores del archivo:** si antes de actualizar se reabrió un periodo para excluir algo y se volvió a generar, su versión puede decir «0 excluidas» y dejar usar «Aceptar propuesta». Reabre ese periodo y genera otra vez antes de aceptar.
+- **Vuelta atrás:** solo es segura si ninguna venta usó las columnas nuevas y ningún trabajo terminó con `rango_no_soportado`. La versión anterior escribiría 0.00 en esas columnas. Detén antes el backend y el worker, para que nadie guarde nada entre el conteo y la vuelta atrás. Cuenta como superusuario:
+
+```bash
+cd /opt/contapp/despliegue && source scripts/comun.sh
+"${COMPOSE[@]}" stop backend worker
+"${COMPOSE[@]}" exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' <<'SQL'
+SELECT count(*) FROM venta         WHERE exportacion <> 0 OR descuento_base <> 0 OR descuento_igv <> 0 OR base_ivap <> 0 OR ivap <> 0;
+SELECT count(*) FROM venta_version WHERE exportacion <> 0 OR descuento_base <> 0 OR descuento_igv <> 0 OR base_ivap <> 0 OR ivap <> 0;
+SELECT count(*) FROM job_registro  WHERE motivo = 'rango_no_soportado';
+SQL
+```
+
+  Solo con **tres ceros** se puede volver atrás. Las columnas se quedan en la base: no se deshace la migración. Si algún número no es cero, corrige hacia adelante.
+
 ## Si algo sale mal
 
 | Situación | Qué hacer |
