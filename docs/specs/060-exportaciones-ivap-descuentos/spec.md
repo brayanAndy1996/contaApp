@@ -48,15 +48,15 @@ Hoy una venta con exportación, IVAP o descuento hace rechazar **toda** la desca
 202610: F001-1, 1000.00 + 180.00; F001-2, exportación 2000.00; F001-3, IVAP 500.00 + 20.00; B001-1, exonerada 300.00; FC01-1, nota de una factura de 202609, descuentos −100.00 y −18.00. Otros 11 meses, 0.00.
 
 **060a**
-- [ ] CA-1: descargar o importar → resumen: base 1000.00 y −100.00; IGV 180.00 y −18.00; exportación 2000.00; IVAP 500.00 y 20.00; total 3882.00. IGV de ventas estimado, 162.00.
-- [ ] CA-2: archivo: F001-2, 2000.00 en 14 y 26; F001-3, 500.00 y 20.00 en 22 y 23; FC01-1, −100.00 en 16, −18.00 en 18 y 0.00 en 15 y 17. A mano, en base e IGV, da la misma línea.
-- [ ] CA-3: corregir F001-2 a 2500.00 → 1 modificada, impacto en IGV 0.00, sin «Aceptar propuesta»; volver al original → 2000.00. Con 7 montos, 400 y nada escrito.
-- [ ] CA-4: bloquean un descuento positivo, un descuento de IGV de −18.02 (−18.01 cuadra) y un total que difiere en 0.01.
-- [ ] CA-5: F001-2 sin cliente se genera; F001-1, no. Una nota de exportación de −200.00 va en el 14, también de un periodo anterior.
-- [ ] CA-6: con rango, R-9 y nada guardado; con FOB o gratuitas, el total no cambia.
-- [ ] CA-7: tras migrar, filas, huellas y SHA-256 idénticos; descargar lo mismo, 0 nuevas y 0 distintas.
-- [ ] CA-8: Excel con las 7 columnas; otro estudio, 404; 5.000 filas en < 2 s.
-- [ ] CA-9: el PVSIRE da `válido` a un ZIP sintético con 14, 16, 18, 22 y 23.
+- [x] CA-1: descargar o importar → resumen: base 1000.00 y −100.00; IGV 180.00 y −18.00; exportación 2000.00; IVAP 500.00 y 20.00; total 3882.00. IGV de ventas estimado, 162.00.
+- [x] CA-2: archivo: F001-2, 2000.00 en 14 y 26; F001-3, 500.00 y 20.00 en 22 y 23; FC01-1, −100.00 en 16, −18.00 en 18 y 0.00 en 15 y 17. A mano, en base e IGV, da la misma línea.
+- [x] CA-3: corregir F001-2 a 2500.00 → 1 modificada, impacto en IGV 0.00, sin «Aceptar propuesta»; volver al original → 2000.00. Con 7 montos, 400 y nada escrito.
+- [x] CA-4: bloquean un descuento positivo, un descuento de IGV de −18.02 (−18.01 cuadra) y un total que difiere en 0.01.
+- [x] CA-5: F001-2 sin cliente se genera; F001-1, no. Una nota de exportación de −200.00 va en el 14, también de un periodo anterior.
+- [x] CA-6: con rango, R-9 y nada guardado; con FOB o gratuitas, el total no cambia.
+- [x] CA-7: tras migrar, filas, huellas y SHA-256 idénticos; descargar lo mismo, 0 nuevas y 0 distintas.
+- [x] CA-8: Excel con las 7 columnas; otro estudio, 404; 5.000 filas en < 2 s.
+- [x] CA-9: el PVSIRE da `válido` a un ZIP sintético con 14, 16, 18, 22 y 23.
 
 **060b**
 - [ ] CA-10: coeficiente de 202610, de 75.00 % a 78.38 % (2900.00 / 3700.00), con P-3 (c).

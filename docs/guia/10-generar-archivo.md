@@ -16,7 +16,7 @@ Es el último paso del mes para cada libro: primero corriges compras y ventas, y
 
 > **El archivo ya sale en el formato oficial de SUNAT.** El RCE tiene 37 campos y el RVIE 33, con el nombre oficial (`LE…`), y fueron validados en el PVSIRE de SUNAT. Además, ContApp puede **enviarlo a SUNAT** y seguir el ticket desde este mismo panel, si el envío está encendido y tienes el permiso `sire.enviar`. Ese paso tiene su propio módulo: [20 · Enviar a SUNAT y seguir el ticket](20-enviar-a-sunat.md).
 >
-> Los montos de exportación, descuentos e IVAP (campos 14, 16, 18, 22 y 23) todavía no se validaron en el PVSIRE.
+> Los montos de exportación, descuentos e IVAP (campos 14, 16, 18, 22 y 23) también se validaron en el PVSIRE, con datos inventados.
 >
 > Esa validación revisó solo la estructura. Lo que SUNAT compara al recibir el archivo (contra la propuesta, el estado de los comprobantes) se prueba recién con el envío real. Revisa el previo con cuidado antes de presentar.
 
@@ -104,7 +104,7 @@ El valor FOB y las operaciones gratuitas no van en el archivo.
 - **Una factura de exportación sin cliente** se genera: con exportación mayor que 0, el documento y el nombre del cliente son opcionales.
 - **Archivos de antes.** Los ya generados no cambian. Un periodo sin montos en esos cinco campos sale igual que antes, con la misma huella.
 
-> **Ojo: falta comprobarlo con SUNAT.** Los campos 14, 16, 18, 22 y 23 con montos todavía no se validaron en el PVSIRE ni con un envío real. Revisa esas líneas antes de presentar el primer archivo que las lleve.
+> **Ojo: falta comprobarlo con SUNAT.** Los campos 14, 16, 18, 22 y 23 con montos se validaron en el PVSIRE con datos inventados, pero no con un envío real. Revisa esas líneas antes de presentar el primer archivo que las lleve.
 
 ### Corregir o excluir una venta para poder generar
 

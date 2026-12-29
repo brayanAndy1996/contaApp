@@ -164,7 +164,7 @@ En las cinco que suman, una celda vacía vale 0.00. En FOB y gratuitas, una celd
 
 **Si antes anotaste una exportación como «Inafecta»** en una venta agregada a mano, ContApp no la mueve sola: pásala a «Exportación» con «Corregir montos» (solo en soles). Si el SIRE trae ese mismo comprobante, sale en «Diferencias de la última descarga»; no se duplica.
 
-> **Ojo: falta comprobarlo con SUNAT.** Todavía no se vio una propuesta real con estas columnas. Se supone que las notas de periodos anteriores llegan en «Dscto» y en negativo, y que el total del SIRE suma el IVAP y no las operaciones gratuitas. Si el total no viniera así, la venta saldría «No cuadra» y bloquearía el archivo. Tampoco se validaron todavía en el PVSIRE los campos 14, 16, 18, 22 y 23.
+> **Ojo: falta comprobarlo con SUNAT.** Todavía no se vio una propuesta real con estas columnas. Se supone que las notas de periodos anteriores llegan en «Dscto» y en negativo, y que el total del SIRE suma el IVAP y no las operaciones gratuitas. Si el total no viniera así, la venta saldría «No cuadra» y bloquearía el archivo. Los campos 14, 16, 18, 22 y 23 sí se validaron en el PVSIRE, con datos inventados.
 
 #### Nota de crédito de un periodo anterior
 
