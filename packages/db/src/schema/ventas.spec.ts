@@ -36,7 +36,7 @@ describe("esquema 013: venta", () => {
   const c = getTableConfig(venta);
   const col = (n: string) => c.columns.find((x) => x.name === n)!;
 
-  it("se llama venta y tiene las 39 columnas del plan", () => {
+  it("se llama venta y tiene las 40 columnas del plan (072: moneda_montos)", () => {
     expect(getTableName(venta)).toBe("venta");
     expect(c.columns.map((x) => x.name).sort()).toEqual(
       [
@@ -47,11 +47,13 @@ describe("esquema 013: venta", () => {
         "fecha_vencimiento", "mod_fecha", "mod_tipo", "mod_serie", "mod_numero", "nombre_contraparte",
         // Spec 060a (0116).
         ...NUEVAS, ...INFORMATIVAS,
+        // Spec 072 corte 2 (0117).
+        "moneda_montos",
       ].sort(),
     );
   });
 
-  it("solo propuesta_id, numero_n, tipo_cambio y creada_por son opcionales", () => {
+  it("solo son opcionales las columnas previstas", () => {
     expect(
       c.columns
         .filter((x) => !x.notNull)
@@ -59,9 +61,10 @@ describe("esquema 013: venta", () => {
         .sort(),
     ).toEqual(
       // Spec 043: los 6 datos del formato oficial también son opcionales. Spec 060a: FOB y gratuitas.
+      // Spec 072: la marca vacía es un valor con significado.
       [
-        "creada_por", "fecha_vencimiento", "mod_fecha", "mod_numero", "mod_serie", "mod_tipo", "nombre_contraparte", "numero_n",
-        "op_gratuitas", "propuesta_id", "tipo_cambio", "valor_fob",
+        "creada_por", "fecha_vencimiento", "mod_fecha", "mod_numero", "mod_serie", "mod_tipo", "moneda_montos", "nombre_contraparte",
+        "numero_n", "op_gratuitas", "propuesta_id", "tipo_cambio", "valor_fob",
       ],
     );
   });
@@ -160,13 +163,14 @@ describe("esquema 059b: venta_version", () => {
     return getTableConfig(t as never);
   };
 
-  it("tiene las columnas del plan (más, a lo sumo, id), todas NOT NULL y los montos en NUMERIC(14,2)", () => {
+  it("tiene las columnas del plan (más, a lo sumo, id), solo la marca es opcional y los montos en NUMERIC(14,2)", () => {
     const c = tabla();
     expect(c.name).toBe("venta_version");
     expect(c.columns.map((x) => x.name).filter((x) => x !== "id").sort()).toEqual(
-      ["tenant_id", "cliente_id", "periodo", "venta_id", "n", ...MONTOS, "accion", "usuario_id", "creada_en"].sort(),
+      // Spec 072 corte 2 (0117): `moneda_montos`.
+      ["tenant_id", "cliente_id", "periodo", "venta_id", "n", ...MONTOS, "accion", "usuario_id", "creada_en", "moneda_montos"].sort(),
     );
-    expect(c.columns.filter((x) => !x.notNull).map((x) => x.name)).toEqual([]);
+    expect(c.columns.filter((x) => !x.notNull).map((x) => x.name)).toEqual(["moneda_montos"]);
     for (const m of MONTOS) expect(c.columns.find((x) => x.name === m)!.getSQLType(), m).toBe("numeric(14, 2)");
   });
 
@@ -185,5 +189,25 @@ describe("esquema 060a: los CHECK de montos de venta_version nombran los 12", ()
     expect(check, `falta ${nombre}`).toBeDefined();
     const sql = sqlDe(check!.value);
     for (const m of NUEVAS) expect(sql, m).toContain(`"${m}"`);
+  });
+});
+
+describe("esquema 072 corte 2: la marca de la moneda de los montos (0117)", () => {
+  it.each([
+    ["venta", venta],
+    ["venta_version", ventas.ventaVersion],
+  ] as const)("%s: `moneda_montos` es text, sin valor por defecto y con CHECK de 'PEN'", (nombre, tabla) => {
+    const c = getTableConfig(tabla);
+    const col = c.columns.find((x) => x.name === "moneda_montos");
+    expect(col, `falta ${nombre}.moneda_montos (B4)`).toBeDefined();
+    expect([col!.getSQLType(), col!.notNull, col!.hasDefault]).toEqual(["text", false, false]);
+    const check = c.checks.find((k) => k.name === `${nombre}_moneda_montos_valida`);
+    expect(check, `falta ${nombre}_moneda_montos_valida`).toBeDefined();
+    expect(sqlDe(check!.value)).toContain("'PEN'");
+  });
+
+  it("venta_version: el CHECK de la acción admite convertir y confirmar", () => {
+    const check = getTableConfig(ventas.ventaVersion).checks.find((k) => k.name === "venta_version_accion_valida");
+    for (const a of ["corregir", "cero", "original", "convertir", "confirmar"]) expect(sqlDe(check!.value), a).toContain(`'${a}'`);
   });
 });

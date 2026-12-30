@@ -224,3 +224,27 @@ Nuevas: `ventas/moneda-montos.spec.ts` y `ventas-usd-072.spec.ts` (ayuda `tests/
 
 - P-1: la tabla de `monedaDeMontosVenta` la prueba; también dependen CA-10, CA-13, parte de CA-14, la propiedad y el valor por defecto de `filaVenta`.
 - La copia `FIXTURE_VENTAS_202610` (`tests/ayudas/ventas.ts`) no se tocó: actualizarla con el fixture en B6.
+
+## Entrega B · B2: pruebas de BD y contratos `shared` (rojo)
+
+| Suite | Rojas | Verdes | Motivo del rojo |
+|---|---|---|---|
+| `shared` (unitarias) | 57 | 5570 | esquemas y campos nuevos, aviso renombrado, TC obligatorio en USD |
+| `db` (unitarias) | 17 | 2794 | falta la 0117 (diario y esquema Drizzle); la prorrata no da origen ni marca |
+| aislamiento | 98 (93 de la 072) | 5631 y 2 `expected fail` | sin columnas, acciones, trigger, `convertirVentaASoles`, `confirmarVentaEnSoles` ni avisos de ventas |
+
+Las otras 5 de aislamiento no tocan estos archivos (`buzon-atencion-tablas`, `compras-indice-058r`, `credencial-r1a`, `planes`, `roles-r1b`); en una base nueva solo falla `credencial-r1a` (`MERGE … RETURNING`, 42601).
+
+Nuevas: `venta-moneda-072{,-repos,-archivos}.spec` (aislamiento; 89 rojas, 6 verdes) y `shared/…/moneda-montos-venta-072.spec` (47 rojas). Contraprueba con un B4 y B5 desechables en una copia y una base temporal (borradas): `shared` 5627 verdes; de `db` y aislamiento solo quedaron rojas ajenas o de la copia.
+
+| Expectativa vieja cambiada | Motivo |
+|---|---|
+| `agregar.spec`: USD sin TC ya no vale | R-7, CA-11 |
+| `correccion.spec`: cinco acciones y `monedaMontos` por versión; `estado-resumen`: `porConfirmar` | plan «BD» y «HTTP» |
+| `compras/moneda-montos-072`: `usd_sin_comprobar` → `usd_por_confirmar` | plan, «Entrega B · Dominio» |
+| `venta-versiones-repos-059b`: «en dólares no se corrige» → 0.59 se corrige a 0.60 | R-9, CA-14 |
+| `venta.spec`, `schema/ventas.spec`, `venta-version-tablas-059b`: columna `moneda_montos` | 0117 |
+| `prorrata/ventas.spec`, `venta-exportacion-repos-060`: filas USD con `origen` y `monedaMontos` | la moneda la decide el dominio |
+| `moneda-montos-072-archivos`: título (el libro de ventas ya avisa, por sus ventas) | plan, «Datos existentes» |
+
+Sin fijar: si el trigger deja corregir una agregada USD que entró en 0.00 y sin marca (para el dominio no está por confirmar).

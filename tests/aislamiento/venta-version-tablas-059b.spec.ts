@@ -110,15 +110,18 @@ const CERO = Object.fromEntries(MONTOS.map((m) => [m, "0.00"])) as Record<Monto,
 
 // =================================================================================================
 describe("0115 · columnas, llaves y catálogo", () => {
-  it("tiene las columnas del plan (más, a lo sumo, `id`), todas NOT NULL y los 8 montos en NUMERIC(14,2)", async () => {
+  it("tiene las columnas del plan (más, a lo sumo, `id`), solo la marca es anulable y los 8 montos en NUMERIC(14,2)", async () => {
     const cols = await columnasDe(admin, "venta_version");
     const por = new Map(cols.map((c) => [c.column_name as string, c]));
     expect(cols.map((c) => c.column_name as string).filter((c) => c !== "id").sort(), "falta venta_version (0115)").toEqual(
       // 060a (0116): suma las 5 columnas nuevas.
       ["tenant_id", "cliente_id", "periodo", "venta_id", "n", ...MONTOS, "descuento_base", "descuento_igv", "exportacion",
-        "base_ivap", "ivap", "accion", "usuario_id", "creada_en"].sort(),
+        "base_ivap", "ivap", "accion", "usuario_id", "creada_en",
+        // 072 corte 2 (0117): la marca de la moneda de los montos.
+        "moneda_montos"].sort(),
     );
-    expect(cols.filter((c) => c.is_nullable === "YES").map((c) => c.column_name)).toEqual([]);
+    // 072 corte 2 (plan «BD»): la marca no tiene valor por defecto; vacía es un valor con significado.
+    expect(cols.filter((c) => c.is_nullable === "YES").map((c) => c.column_name)).toEqual(["moneda_montos"]);
     for (const m of MONTOS) expect(por.get(m), m).toMatchObject({ data_type: "numeric", p: 14, s: 2 });
     expect(por.get("n")!.data_type).toBe("integer");
     expect(por.get("periodo")!.data_type).toBe("character");
@@ -276,7 +279,8 @@ describe("0115 · trigger de inserción", () => {
     expect(await filas(v)).toBe(1);
   });
 
-  it("«corregir» solo en soles; en dólares entran «cero» y «original»", async () => {
+  // 072 corte 2 (R-9): una venta en dólares ya se corrige, pero con la marca PEN (`venta-moneda-072.spec.ts`); sin marca, no.
+  it("«corregir» sin marca solo en soles; en dólares entran «cero» y «original»", async () => {
     const c = await ec.cliente(X);
     const v = await venta(c, { moneda: "USD", tipoCambio: "3.300" });
     expect(await insertar({ clienteId: c.id, ventaId: v })).toBe("23514");

@@ -81,6 +81,8 @@ export interface OpcionesVenta {
   /** Spec 060a: solo de `venta`, informativos; ausente = NULL. */
   valorFob?: string | null;
   opGratuitas?: string | null;
+  /** Spec 072 (0117): marca de la moneda de los montos; ausente o NULL = sin marca (la columna no se nombra). */
+  monedaMontos?: string | null;
 }
 
 export const claveDe = (tipo: string, serie: string, numero: string): string =>
@@ -160,6 +162,7 @@ export class EscenarioVentas extends EscenarioTrabajos {
           })));
     const m = { ...MONTOS_CERO, ...(o.montos ?? {}) };
     const extras = extrasDe(m, o);
+    if (o.monedaMontos != null) extras.push(["moneda_montos", o.monedaMontos]);
     const r = await this.admin.query(
       `insert into venta (tenant_id, cliente_id, periodo, propuesta_id, origen, clave, tipo, serie, numero, numero_n,
                           fecha, tipo_doc_contraparte, doc_contraparte, moneda, tipo_cambio, base_gravada, igv,
@@ -207,15 +210,19 @@ export class EscenarioVentas extends EscenarioTrabajos {
     ventaId: string,
     o: {
       n?: number;
-      accion?: "corregir" | "cero" | "original";
+      /** Spec 072 (0117): suma «convertir» y «confirmar». */
+      accion?: "corregir" | "cero" | "original" | "convertir" | "confirmar";
       periodo?: string;
       usuarioId?: string;
       montos?: Partial<Record<keyof typeof MONTOS_CERO, string>>;
+      /** Spec 072 (0117): ausente o NULL = sin marca (la columna no se nombra, como la versión anterior de la app). */
+      monedaMontos?: string | null;
     } = {},
   ): Promise<void> {
     this.tenants.add(tenantId);
     const m = { ...MONTOS_CERO, ...(o.montos ?? {}) };
     const extras = extrasDe(m);
+    if (o.monedaMontos != null) extras.push(["moneda_montos", o.monedaMontos]);
     await this.admin.query(
       `insert into venta_version (tenant_id, cliente_id, periodo, venta_id, n, base_gravada, igv, exonerada, inafecta, isc,
                                   icbper, otros, total, accion, usuario_id${extras.map(([c]) => `, ${c}`).join("")})

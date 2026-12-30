@@ -413,7 +413,10 @@ describe("prorrata: los descuentos aparte, sin exportación ni IVAP (R-7)", () =
     const PEN = { baseGravada: "1000.00", igv: "180.00", exonerada: "300.00", inafecta: "40.00", descuentoBase: "-100.00", descuentoIgv: "-18.00" };
     const antes = await totales(c);
     expect(antes.pen).toEqual(PEN);
-    expect(antes.usd).toEqual([{ ...PEN, tipoCambio: "3.750" }]);
+    // 072 corte 2: cada fila USD lleva además su origen y su marca (`moneda` es opcional: estas filas son siempre USD).
+    expect(antes.usd.map((f) => ({ ...f, moneda: undefined }))).toEqual([
+      { ...PEN, tipoCambio: "3.750", origen: "sire", monedaMontos: null },
+    ]);
 
     await comoX((tx) => corregirVenta(tx, { ...datosDe(c, doce!), montos: OTROS }));
     expect((await totales(c)).pen).toEqual({
