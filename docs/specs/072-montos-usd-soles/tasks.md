@@ -115,8 +115,5 @@ Escalamientos: —
 - **Hacer**: PR, `ESTADO.md` y nota de despliegue (backend y worker juntos, «Volver a evaluar», sin vuelta atrás). La spec sigue `en curso` por el corte 2.
 - **Hecho cuando**: CI en verde.
 
-## Corte 2 · pendiente de P-1 (sin detallar)
-- [ ] Ventas en soles: resumen, umbral de 700.00, prorrata, IGV y archivo (CA-10).
-- [ ] Alta de ventas en USD, también desde el cruce SOL, y agregadas antiguas.
-- [ ] Lupa y reglas con el XML convertido, ±0.01 por componente y con confirmación.
-- [ ] Quitar los avisos «sin comprobar»; adversarial, E2E y documentos.
+## Corte 2
+Planificado en `plan-corte2.md` y `tasks-corte2.md` (2026-12-29).

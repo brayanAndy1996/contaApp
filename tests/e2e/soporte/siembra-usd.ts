@@ -15,6 +15,10 @@ export interface CompraAntigua {
   readonly tipoCambio: string;
   /** La versión 1 y, si las hay, las ediciones posteriores (todas sin marca). */
   readonly versiones: readonly MontosSembrados[];
+  /** RUC del proveedor (por defecto, el de «redondeo USD»). */
+  readonly proveedor?: string;
+  /** Moneda del comprobante (por defecto, USD). */
+  readonly moneda?: "USD" | "PEN";
 }
 
 /** Proveedor de las compras sembradas (rol «redondeo USD» de `fixtures/rucs-prueba.json`). */
@@ -74,20 +78,21 @@ export async function sembrarComprasAntiguas(
                              doc_tipo, doc_numero, razon_social, fecha, moneda, tipo_cambio, origen,
                              version_vigente, creada_en)
          values ($1, $2, $3::text, $4, $5, '01', $6, $7, '6', $8, 'PRUEBA PROVEEDOR USD S.A.C.',
-                 to_date($3::text || '12', 'YYYYMMDD'), 'USD', $9, $10, $11, $12) returning id`,
+                 to_date($3::text || '12', 'YYYYMMDD'), $13, $9, $10, $11, $12) returning id`,
         [
           cliente.tenantId,
           cliente.id,
           periodo,
           propuestaId,
-          `01|${compra.serie}|${compra.numero}|6|${PROVEEDOR}`,
+          `01|${compra.serie}|${compra.numero}|6|${compra.proveedor ?? PROVEEDOR}`,
           compra.serie,
           String(compra.numero),
-          PROVEEDOR,
-          compra.tipoCambio,
+          compra.proveedor ?? PROVEEDOR,
+          compra.moneda === "PEN" ? null : compra.tipoCambio,
           compra.origen,
           compra.versiones.length,
           creadaEn,
+          compra.moneda ?? "USD",
         ],
       );
       for (const [i, [base, igv, total]] of compra.versiones.entries()) {
@@ -117,5 +122,27 @@ export async function envejecerArchivo(archivoId: string): Promise<Date> {
     const generado = r.rows[0]?.generado_en;
     if (generado === undefined) throw new Error("No existe el archivo.");
     return generado;
+  });
+}
+
+/**
+ * Deja la sugerencia de una compra como la guardó la versión anterior a la lupa convertida (072, entrega A): sin
+ * `conversion` en el jsonb y moviendo toda la base. `compra_hallazgo` es de solo inserción: se salta el trigger solo en esta
+ * transacción, con el superusuario de la siembra.
+ */
+export async function guardarSugerenciaAnterior(
+  cliente: Cliente,
+  comprobante: { serie: string; numero: number },
+  sugerencia: Record<string, unknown>,
+): Promise<void> {
+  await conPool(async (c) => {
+    await c.query("set local session_replication_role = replica");
+    const r = await c.query(
+      `update compra_hallazgo h set sugerencia = $4
+         from compra k
+        where k.id = h.compra_id and k.cliente_id = $1 and k.serie = $2 and k.numero = $3 and h.regla = 'R-ISC'`,
+      [cliente.id, comprobante.serie, String(comprobante.numero), JSON.stringify(sugerencia)],
+    );
+    if (r.rowCount === 0) throw new Error("No hay sugerencia R-ISC que envejecer.");
   });
 }

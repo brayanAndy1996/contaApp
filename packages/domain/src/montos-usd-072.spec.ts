@@ -171,10 +171,11 @@ describe("R-5 · lo que cuadra a ±0.01 en dólares cuadra convertido por compon
   });
 });
 
-describe("CA-4 · el XML en dólares no alimenta reglas sobre una fila en soles (R-4)", () => {
+describe("CA-4 · el XML en dólares no alimenta reglas sobre una fila en soles (R-4; corte 2: entra convertido, R-11)", () => {
   const SIN_IGV = { biDg: "1000.00", total: "1000.00" };
   const xmlIsc = detalleSanJuan({ moneda: "USD", totales: totales({ gravado: "216.67", isc: "50.00", total: "266.67" }) });
 
+  // Corte 2 (R-11): ya no es «como sin XML»: el ISC entra convertido (187.50). Los demás casos, en `compras/xml-en-soles-072.spec.ts`.
   it.each([
     ["SIRE sin marca", { origen: "sire", monedaMontos: null }],
     ["SIRE con marca", { origen: "sire", monedaMontos: "PEN" }],
@@ -182,8 +183,7 @@ describe("CA-4 · el XML en dólares no alimenta reglas sobre una fila en soles 
   ] as const)("%s: San Juan 1000.00 sin IGV y XML con ISC US$ 50.00 → nunca sugiere mover 50.00", (_n, o) => {
     const c = compra(SIN_IGV, o);
     const hs = evaluar(conXml(c, xmlIsc));
-    expect(regla(hs, "R-ISC")).toMatchObject({ sugerencia: { tipo: "mover", monto: "1000.00" }, requiereConfirmacion: true });
-    expect(hs).toEqual(evaluar(c));
+    expect(regla(hs, "R-ISC")).toMatchObject({ sugerencia: { tipo: "mover", monto: "187.50" }, requiereConfirmacion: true });
   });
 
   it("control: la agregada por confirmar (montos en dólares) sí se compara con su XML", () => {
@@ -191,13 +191,14 @@ describe("CA-4 · el XML en dólares no alimenta reglas sobre una fila en soles 
     expect(regla(evaluar(conXml(c, xmlIsc)), "R-ISC")).toMatchObject({ sugerencia: { monto: "50.00" }, requiereConfirmacion: false });
   });
 
-  it("R-ICB: el ICBPER US$ 0.50 del XML no se mueve en una fila en soles", () => {
+  // Corte 2 (R-11): antes el ICBPER en dólares no contaba; ahora cuenta convertido (0.50 × 3.750 = 1.88).
+  it("R-ICB: el ICBPER US$ 0.50 del XML nunca se mueve sin convertir en una fila en soles", () => {
     const c = compra({ biDg: "375.00", igvDg: "67.50", noGravado: "5.00", total: "447.50" });
     const d = detalleSanJuan({ moneda: "USD", totales: totales({ gravado: "100.00", igv: "18.00", noGravado: "0.83", icbper: "0.50", total: "119.33" }) });
-    expect(regla(evaluar(conXml(c, d)), "R-ICB")).toBeUndefined();
+    expect(regla(evaluar(conXml(c, d)), "R-ICB")).toMatchObject({ sugerencia: { monto: "1.88" }, requiereConfirmacion: true });
   });
 
-  it("R-MIX: el gravado del XML en dólares no sirve de exacto; aceptar usa la misma evaluación", () => {
+  it("R-MIX: con otro IGV al convertir, el gravado del XML no da el exacto; aceptar usa la misma evaluación", () => {
     const c = conXml(
       compra({ biDg: "21.48", igvDg: "1.61", total: "23.09" }),
       detalleSanJuan({ moneda: "USD", totales: totales({ gravado: "8.97", igv: "1.61", noGravado: "12.51", total: "23.09" }) }),

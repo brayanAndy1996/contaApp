@@ -349,6 +349,9 @@ export const MENSAJES_COMPRAS = {
   compraRestaurada: "Compra restaurada.",
   compraDescartada: "Compra descartada.",
   sugerenciaAceptada: "Sugerencia aceptada.",
+  /** «Volver a evaluar» solo existe con el periodo abierto (027). */
+  sugerenciaViejaPeriodoCerrado:
+    "La sugerencia quedó desactualizada y no se aplicó. Reabre el periodo, pulsa «Volver a evaluar» y revisa la sugerencia nueva.",
   confirmarSugerencia: "Esta sugerencia pide tu confirmación antes de aplicarse.",
   pedirGravado: "Monto gravado (base con IGV)",
   pedirDestino: "Destino de la compra",
@@ -376,7 +379,7 @@ export const MENSAJES_COMPRAS = {
   rechazoMasiva: {
     version_obsoleta: "Otra persona la cambió; se recargó la fila.",
     requiere_dato: "Necesita un dato: acéptala fila por fila.",
-    revisar_de_nuevo: "La sugerencia cambió: revísala.",
+    revisar_de_nuevo: "La sugerencia quedó desactualizada: usa «Volver a evaluar» y revísala.",
     fila_excluida: "Está excluida.",
     no_masiva: "Su sugerencia no se acepta en masa: acéptala fila por fila.",
     no_excluida: "No está excluida.",
@@ -528,7 +531,8 @@ export const MENSAJES_COMPRAS = {
     fila_cambiada: "Otra persona cambió estas filas: no se pudo completar.",
     nada_que_deshacer: "No hay nada que deshacer.",
     nada_que_rehacer: "No hay nada que rehacer.",
-    revisar_de_nuevo: "La sugerencia cambió. Se recargó la fila: revísala.",
+    revisar_de_nuevo:
+      "La sugerencia quedó desactualizada y no se aplicó. Cierra esta ventana, pulsa «Volver a evaluar» en la pantalla de compras y revisa la sugerencia nueva.",
     requiere_dato: "La sugerencia necesita un dato adicional.",
     requiere_confirmacion: "La sugerencia pide confirmación.",
     estado_invalido: "El estado del periodo cambió. Se recargó la pantalla.",

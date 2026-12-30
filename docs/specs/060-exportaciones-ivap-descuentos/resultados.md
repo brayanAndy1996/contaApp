@@ -73,3 +73,5 @@ Pruebas de `tests/e2e/flujos/exportacion-060.e2e.ts` (11, en verde), por importa
 - Corregido en 89c9f772: a 1366 y 1280 px, con las 13 columnas, el resumen se ve sin desplazar la tabla; a 390 px la página no se desplaza (undécima prueba del archivo).
 - Pruebas viejas al día (R-6): 12 montos en `corregir-059b` y `volumen`; columnas del Excel en `ventas-excluir`.
 - Suite E2E (antes de la undécima): 171 en verde; fallan las dos locales ajenas (`correo.e2e.ts:226`, `cuenta-segura.e2e.ts:138`).
+
+**Resultado de T17 (2026-12-29):** «válido», informado por el usuario.

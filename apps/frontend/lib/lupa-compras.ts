@@ -111,6 +111,8 @@ export const MENSAJES_LUPA = {
   // Ítems.
   items: {
     descripcion: "Descripción",
+    // Spec 072: la comparación va en soles y los ítems siguen como vienen en el XML.
+    enDolares: "Los montos de los ítems están en dólares (US$).",
     cantidad: "Cantidad",
     unidad: "Unidad",
     precioUnitario: "Precio unitario",
@@ -143,7 +145,10 @@ export const MENSAJES_LUPA = {
     noSeCompara: "No se compara: XML en dólares, compra en soles. El XML y sus ítems se muestran en dólares.",
     sinComparar: "No se compara",
     sireSoles: "SIRE (S/)",
+    xmlSoles: "XML (S/)",
     xmlDolares: "XML (US$)",
+    convertido: (tc: string) => `Convertido con el tipo de cambio ${tc}`,
+    dolares: (monto: string) => `US$ ${monto}`,
     columnas: {
       bi: "Base imponible (DG + DGNG + DNG)",
       igv: "IGV",
@@ -161,6 +166,8 @@ export const MENSAJES_LUPA = {
     aceptar: "Aceptar sugerencias",
     aceptarDeshabilitado: "Aceptar sugerencias (no disponible)",
     sugerenciaAceptada: "Sugerencia aceptada.",
+    actualizando: "Actualizando los hallazgos de esta compra.",
+    sinActualizar: "No se pudieron actualizar los hallazgos. Reintenta antes de aceptar.",
   },
 
   // Historial del proveedor (RF-094).

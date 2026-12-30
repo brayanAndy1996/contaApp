@@ -45,6 +45,12 @@ export function conTotalSumado(m: MontosComprobante): MontosComprobante {
   return sumados(m.moneda, copiarColumnas(m));
 }
 
+/** Un monto en dólares, en soles: redondearSunat(monto × tc). Uso interno de packages/domain (072). */
+export function montoEnSoles(m: Money, tc: TipoCambio): Money {
+  // redondearSunat conserva la moneda (USD): se reexpresa en PEN por su string canónico.
+  return Money.desde(redondearSunat(m.por(tc)).toString(), "PEN");
+}
+
 /**
  * Exige un MontosComprobante real (marca privada; R2a-4) en USD que cuadre con
  * TOLERANCIA_CUADRE (D2; decisión del usuario, opción A de R1b-5): si no cuadra lanza
@@ -57,10 +63,7 @@ export function convertirAPen(m: MontosComprobante, tc: TipoCambio): MontosCompr
   if (m.moneda !== "USD") throw new MonedaDistintaError();
   if (!cuadraExacto(m)) throw new ComprobanteDescuadradoError();
   const columnas = {} as Record<ColumnaCompra, Money>;
-  for (const c of COLUMNAS_COMPRA) {
-    // redondearSunat conserva la moneda (USD): se reexpresa en PEN por su string canónico.
-    columnas[c] = Money.desde(redondearSunat(origen[c].por(tc)).toString(), "PEN");
-  }
+  for (const c of COLUMNAS_COMPRA) columnas[c] = montoEnSoles(origen[c], tc);
   return sumados("PEN", columnas);
 }
 

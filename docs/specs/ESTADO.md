@@ -64,10 +64,10 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 044-importar-archivo-sire | A | hecha | — | Mergeada en `main` (6586a1e, PR #15). Paquete `sire-archivo`; importar TXT/ZIP real en ventas y compras. Migraciones 0098–0099 (siguiente libre: 0100). Detalle: `044-*/cierre.md` |
 | 053-tasas-igv | A | hecha | — | Mergeada en `main` (b38589b, PR #34). Sin migraciones. Al desplegar: backend y worker juntos y «Volver a evaluar». Pendiente del contador: inicio del 10 % (D-8). Detalle: `053-*/cierre.md` |
 | 054-xml-cpe | A | borrador | T0 | XML real por la API `consultacpe`, no documentada. Bloqueada por T0: prueba del usuario en Postman. Detalle: `054-*/spec.md` |
-| 072-montos-usd-soles | A | en curso | — | Corte 1 en `main` (58fcb93, PR #35): compras en soles. Corte 2 (ventas): P-1 decidida, en soles; va después de la 060a. Migración 0113 (siguiente libre: 0117). Detalle: `072-*/cierre.md` |
+| 072-montos-usd-soles | A | en curso | — | Corte 1 en `main` (58fcb93, PR #35): compras en soles. Corte 2 (ventas): P-1 decidida, en soles; aprobado, en curso en dos entregas (A, compras; B, ventas). B no se fusiona sin V0 «en soles» (usuario). Detalle: `072-*/plan-corte2.md`. Migración 0113 (siguiente libre: 0117). Detalle: `072-*/cierre.md` |
 | 058-grilla-compras | A | hecha | — | En `main`: 058a (3bdb267, PR #36) y 058b (725b4129, PR #40): corregir fecha y TC, migración 0114. Revisar el primer envío real con una compra corregida. Detalle: `058-*/cierre.md` |
 | 059-ventas-corregir-excluir-exportar | A | hecha | — | 059a en `main` (69104d75, PR #39). 059b en `main` (f1bf4f4e, PR #41), con migración 0115 (`venta_version`). Detalle: `059-*/cierre.md` |
-| 060-exportaciones-ivap-descuentos | A | en curso | — | Spec aprobada, P-1 a P-8 decididas. 060a: hecha, en PR; falta CA-9 (PVSIRE, usuario). Migración 0116 (siguiente libre: 0117). 060b (prorrata) espera el corte 2 de la 072. Detalle: `060-*/cierre.md` |
+| 060-exportaciones-ivap-descuentos | A | en curso | — | Spec aprobada, P-1 a P-8 decididas. 060a en `main` (ef8a79d2, PR #44). Migración 0116 (siguiente libre: 0117). 060b (prorrata) espera el corte 2 de la 072. Detalle: `060-*/cierre.md` |
 | 073-correcciones-contador | A | pendiente | — | Ficha en la hoja de ruta. Va después de la 060b |
 | 074-comparar-emitido | A | pendiente | — | Ficha en la hoja de ruta. Depende de la 055 |
 | 055 a 057 y 061 a 071 | — | pendiente | — | Requerimientos del contador, con orden y ficha por spec: [HOJA-DE-RUTA.md](HOJA-DE-RUTA.md) |
@@ -78,6 +78,9 @@ Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 
 - [prorrata] posible 500 si el IGV de compras del mes pasa de 12 enteros (`compras/resumen.service.ts`, `igvVigente`). Visto en el código, sin reproducir.
 - [060] A-3 · a la espera de una propuesta real — un «-» en «Nro Final (Rango)» se rechaza como rango (antes también se rechazaba).
+- [072] H-A4-1 · media · corregido (7d6f0143) — `reglas/r-icb.ts:24,66`: con XML en USD convertido, si «otros tributos» trae el ICBPER un céntimo por debajo (1.87 frente a 1.88), R-ICB lo saca de otra columna y queda dos veces. A5.
+- [072] H-A4-2 · baja · corregido (7d6f0143) — `reglas/r-isc.ts:44`: con el ISC convertido un céntimo por encima de la base, R-ISC queda sin sugerencia. A5.
+- [072] H-A6-1 · media-alta · corregido (e5563aeb) — `components/compras/lupa-compra.tsx`: tras subir el XML sin cerrar la lupa, la confirmación mostraba la sugerencia anterior. A6.
 - [037] H-5 · baja · aceptado — `packages/storage/src/local.ts`: la purga no es atómica entre comprobar el padre y el `rename`. Límite aceptado por el usuario: requisito de despliegue en `037-*/spec.md` («Límites aceptados»). Caracterización R2-S1: `packages/storage/src/purga-r2.adv.spec.ts`.
 
 ## Decisiones pendientes del usuario

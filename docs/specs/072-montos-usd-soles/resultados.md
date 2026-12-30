@@ -185,3 +185,22 @@ No verificado: PostgreSQL 17 y el correo por Mailpit (quedan para el CI); una ve
 - **CA-6, confirmado `[x]`.**
 - **Límite aceptado:** si después de «Ya están en soles» se cambian los montos, el archivo viejo vuelve a avisar. El TXT ya no coincide con los datos: hay que generar otro, que nace sin aviso. Es un aviso de más en una versión superada, nunca uno de menos.
 - **Tiempo aceptado:** 109 ms en el extremo de 50 versiones × 2.000 compras en dólares; solo se paga con archivos anteriores a la 072.
+
+## Entrega A · A6: E2E y criterios (corte 2, compras)
+
+E2E nuevos en `tests/e2e/flujos/montos-usd.e2e.ts` (E-18b, 5 pruebas, con backend y worker reales); datos inventados.
+
+| Criterio | Cumple | Evidencia |
+|---|---|---|
+| CA-15 (compras) | Sí | E-18b «CA-15» (375.11 y 375.12 no difieren; con 375.13 solo difiere la base); `xml-en-soles-072.int`, `ubl/en-soles.spec`, `lupa-xml-convertido-072.spec`. Ventas: entrega B |
+| CA-16 | Sí | E-18b «CA-16» (R-ISC mueve 187.50 confirmando, nunca 50.00; la compra en soles no se convierte); `xml-en-soles-072.int` (tampoco en lote), `xml-en-soles-guardado-072.spec` |
+| Sugerencia guardada antes del cambio | Sí | E-18b «sugerencia guardada…»: 409 con el aviso, «Volver a evaluar», aceptada con 812.50 + 187.50 |
+| Guía 09, paso 11 y guía 08 «Volver a evaluar» | Sí | E-18b «guía 09» (0.50 / 0.10 / 0.60 con US$ 0.15 / 0.03 / 0.18; botón sobre la grilla y «Compras evaluadas de nuevo.»). La guía coincide: sin cambios |
+
+Capturas a 1366 y 390 px revisadas. A 390 px la tabla de comparación se desplaza de lado dentro de la lupa; la página no. Las imágenes de `docs/guia/web/img` son de compras en soles y no cambian.
+
+**H-A6-1 (media-alta), corregido en e5563aeb; anterior a la entrega A y agravado por ella:** «Subir XML» en la lupa recarga el detalle pero no la fila de la grilla, de donde sale «Aceptar sugerencias». Con una sugerencia previa, el diálogo pide confirmar el texto viejo («Base gravada 1000.00 con IGV 0: posible ISC») y el servidor aplica la nueva (mueve 187.50). Sin sugerencia previa, el botón no aparece. Al cerrar y reabrir la lupa quedaba bien. Ahora el botón, el menú y el diálogo usan los hallazgos vigentes del detalle y se deshabilitan mientras se relee o si falla: `lupa.hallazgos-vigentes-072.spec.tsx`; CA-16 acepta sin cerrar la lupa. Tras el arreglo: frontend 2892 verdes y E-18b 5 de 5; el resto de la suite E2E no se repitió en local.
+
+Suite E2E: 177 verdes y 2 rojas locales conocidas (`correo.e2e.ts:226`, `cuenta-segura.e2e.ts:138`).
+
+Coberturas del PR, umbrales cumplidos en las seis (sentencias / ramas): dominio 98.9 / 97.4, backend 99.0 / 97.2 (`detalle.ts` 100 / 98.6), worker 99.1 / 97.3, reglas, aprendizaje y gastos sobre 92 %. Backend: 15022 verdes y 1 roja local ajena (`roles-r1b.adv`, BD con datos acumulados); con ella vitest omite el informe, así que se repitió con `--coverage.reportOnFailure=true`. No se añadieron pruebas de cobertura.

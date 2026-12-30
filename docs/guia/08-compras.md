@@ -126,18 +126,18 @@ Cada fila con hallazgos muestra «⚠ Con alerta: R-…» en la columna «Compro
 | R-STD | «DNG por perfil» | El cliente es de la Amazonía, vende exonerado y no tiene ventas mixtas, y la compra tiene base en DG o DGNG de un proveedor sin regla aprendida. Solo en esos clientes ([módulo 13](13-reglas-aprendidas.md)). | Pasar la compra a DNG. No pide dato ni confirmación. |
 | R-GP | «Glosa de gasto personal» | Posible gasto no deducible: la compra suma puntos por señales como una palabra de consumo personal en la descripción del XML (zapatilla, polo, casaca…), un rubro del proveedor ajeno al giro del cliente o una fecha feriada. Si llega al umbral, la grilla muestra el chip «Posible gasto no deducible · N puntos». Es un indicio, no una prueba ([módulo 16](16-gastos-no-deducibles.md)). | Excluir la compra del registro. Si aceptas la sugerencia, el motivo queda como «Gasto personal (R-GP): zapatilla», con la palabra que la disparó. |
 
-Las reglas que miran el XML (R-MIX exacta, R-ISC con el ISC del XML, R-GP) dependen de que el XML haya llegado. En tu entorno de prueba, el XML simulado entra en las reglas solo si `XML_SIMULADO_EN_REGLAS=1` (así viene en `.env.example`). Ver [09 · La lupa y el XML](09-lupa-y-xml.md).
+Las reglas que miran el XML (R-MIX exacta, R-ISC con el ISC del XML, R-GP) dependen de que el XML haya llegado. En tu entorno de prueba, el XML simulado entra en las reglas solo si `XML_SIMULADO_EN_REGLAS=1` (así viene en `.env.example`). Con un XML en dólares, sus importes se usan en soles, convertidos con el tipo de cambio de la compra, y la sugerencia siempre pide confirmación. Ver [09 · La lupa y el XML](09-lupa-y-xml.md).
 
 ### Aplicar una sugerencia
 
 1. En la fila, «Acciones» → «Aceptar sugerencias».
 2. El diálogo lista cada hallazgo («R-MIX · Compra mixta») con su explicación y un botón «Aceptar».
 3. Según la regla, pasa una de tres cosas:
-   - Se aplica directo (sugerencia exacta respaldada por el XML).
+   - Se aplica directo (sugerencia exacta respaldada por el XML). Nunca si el XML está en dólares: en ese caso siempre te pide confirmar.
    - Te pide confirmar: «Esta sugerencia pide tu confirmación antes de aplicarse.» seguido de la explicación. Haz clic en «Confirmar».
    - Te pide un dato: «Monto gravado (base con IGV)» (R-MIX sin XML) o «Destino de la compra» (R-NEW). Complétalo y haz clic en «Aceptar sugerencia».
 
-**Resultado esperado:** «Sugerencia aceptada.», la fila con los montos nuevos y el resumen actualizado. Si otra persona cambió la fila o la sugerencia ya no corresponde, verás «La sugerencia cambió. Se recargó la fila: revísala.».
+**Resultado esperado:** «Sugerencia aceptada.», la fila con los montos nuevos y el resumen actualizado. Si otra persona cambió la compra, verás «Otra persona cambió esta compra. Se recargó la fila: revisa y repite.». Si la sugerencia quedó desactualizada, verás «La sugerencia quedó desactualizada y no se aplicó. Cierra esta ventana, pulsa «Volver a evaluar» en la pantalla de compras y revisa la sugerencia nueva.»; con el periodo cerrado, el aviso pide reabrirlo antes. Ver «Volver a evaluar el periodo», más abajo.
 
 ### Aplicar en bloque
 
@@ -146,6 +146,17 @@ Las reglas que miran el XML (R-MIX exacta, R-ISC con el ISC del XML, R-GP) depen
 3. Elige la acción. Para «Excluir», escribe el «Motivo» una sola vez: es obligatorio y vale para todas las seleccionadas (ver «Excluir y restaurar una compra»).
 
 **Resultado esperado:** el diálogo «Resultado de la acción masiva» con «N aplicadas» y, si hubo, «N rechazadas» y la tabla «Compras rechazadas» (comprobante y motivo, por ejemplo «Otra persona la cambió; se recargó la fila.»). Cierra con «Cerrar». En bloque **solo** se acepta R-RED, y solo la que no pide confirmación; las demás sugerencias se aceptan fila por fila. Para «aplicar a todas las del proveedor», busca su RUC y usa «Seleccionar las N del filtro». Si todas las filas que clasificaste en bloque son del mismo proveedor, aparece también el aviso «¿Recordar para este proveedor en este cliente?» ([módulo 13](13-reglas-aprendidas.md)).
+
+### Volver a evaluar el periodo
+
+«Volver a evaluar» revisa de nuevo las compras del periodo con las reglas de hoy. No cambia montos ni crea versiones: solo actualiza los hallazgos y las sugerencias donde cambian.
+
+1. Con el periodo **abierto**, ve a la pantalla de compras y pulsa **«Volver a evaluar»**.
+2. Mientras trabaja verás «Volviendo a evaluar las compras del periodo…».
+
+**Resultado esperado:** «Compras evaluadas de nuevo.». Si falla: «No se pudo volver a evaluar el periodo. Inténtalo de nuevo.». El botón lo ven quienes tienen el permiso `sire.clasificar`, y solo con el periodo abierto: en un periodo generado o revisado, reábrelo antes.
+
+**Cuándo hacerlo.** Después de una actualización de ContApp, en cada periodo abierto con compras en dólares. Una sugerencia guardada antes de la actualización no se aplica sin revisarla: al aceptarla, si ya no vale, ContApp no la aplica y pide este paso.
 
 ### Excluir y restaurar una compra
 
@@ -444,7 +455,8 @@ Usa el cliente `20700000002`, su credencial SIRE guardada y el periodo `202610`.
 | Enter no abre la celda. | Estás en una celda que no es de monto, la fila está excluida, el periodo está bloqueado o no tienes `sire.clasificar`. | Revisa el aviso de solo lectura de arriba. |
 | Ctrl+Z no hace nada. | No hiciste ninguna operación en esta pantalla, o el foco está dentro de un campo. | Usa el botón «Deshacer» (pide confirmar) o saca el foco del campo. |
 | R-MIX me pide el monto gravado y yo esperaba 8.97 automático. | El XML aún no llegó o el XML simulado no entra en las reglas. | Escribe 8.97, o espera, recarga y vuelve a intentar. |
-| «La sugerencia cambió. Se recargó la fila: revísala.» | Llegó el XML o alguien cambió la fila después de que la abriste. | Vuelve a abrir «Aceptar sugerencias». |
+| «La sugerencia quedó desactualizada y no se aplicó. Cierra esta ventana, pulsa «Volver a evaluar» en la pantalla de compras y revisa la sugerencia nueva.» | La evaluación cambió desde que se guardó la sugerencia: llegó el XML, cambió la fila o se actualizó ContApp. | Pulsa «Volver a evaluar» con el periodo abierto y vuelve a abrir «Aceptar sugerencias». Ver «Volver a evaluar el periodo». |
+| La lupa dice «No se compara: XML en dólares, compra en soles.» | ContApp no pudo convertir el XML a soles: la compra no tiene un tipo de cambio que se pueda usar, o el XML mezcla monedas. | Escribe el tipo de cambio en «Acciones» → «Corregir fecha y tipo de cambio». Ver [módulo 09](09-lupa-y-xml.md). |
 | No aparece R-GP en la zapatilla. | R-GP necesita la glosa del XML. | Ver módulo 09, o excluye a mano. |
 | El resumen no cambia al filtrar. | Es del periodo entero, a propósito. | Usa los filtros solo para la grilla. |
 | La grilla se ve cortada. | Pantalla angosta. | Desplázate hacia la derecha dentro de la grilla. Para trabajar cómodo, usa al menos 1366 px. |

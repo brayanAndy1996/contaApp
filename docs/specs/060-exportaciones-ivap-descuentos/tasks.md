@@ -20,11 +20,11 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (0
 | T14 | Ronda adversarial 2: migración, API y RLS | adversario | opus · high | T13 | T11 | — | ✓ | 1, 3, 6 a 8 | [x] |
 | T15 | Corregir hallazgos de T14 | backend | opus · high | T11, T14 | — | — | — | según hallazgo | [x] |
 | T16 | ZIP sintético y pasos para el usuario | devops | haiku · max | T5, T15 | T18, T19 | — | — | 9 | [x] |
-| T17 | Validar el ZIP en el PVSIRE | usuario | — | T16 | T18, T19 | — | — | 9 | [ ] |
+| T17 | Validar el ZIP en el PVSIRE | usuario | — | T16 | T18, T19 | — | — | 9 | [x] |
 | T18 | E2E, criterios y capturas | tester | sonnet · high | T23, T25 | T16, T17, T19 | — | — | 1 a 8 | [x] |
 | T19 | Guía, curso y requerimientos | devops | sonnet · high | T23 | T16 a T18 | — | — | — | [x] |
 | T20 | Revisión final contra la spec | arquitecto | opus · high | T18, T19 | T17 | — | — | 1 a 9 | [x] |
-| T21 | Cierre | devops | haiku · max | T17, T20 | — | — | — | — | [~] |
+| T21 | Cierre | devops | haiku · max | T17, T20 | — | — | — | — | [x] |
 | T22 | Pruebas del error de importar compras (rojo) | tester | sonnet · high | T9, T11 | T12 a T14 | ✓ | — | — | [x] |
 | T23 | Error de importar compras con su columna | backend | sonnet · high | T15, T22 | — | ✓ | — | — | [x] |
 | T24 | Pruebas de P-6, P-7 y P-8 (rojo) | tester | sonnet · high | T14 | — | ✓ | — | 2, 4 | [x] |

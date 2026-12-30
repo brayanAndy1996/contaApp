@@ -31,7 +31,8 @@ import { Badge, Button, Input, Label, Select, cifra, panelDialogo } from "../ui"
 //  - Si el hallazgo pide confirmación y no pide dato (R-ISC, R-GP), se confirma antes de enviar.
 //  - 422 `requiere_dato` abre el campo del gravado (R-MIX) o del destino (R-NEW) y reenvía con `dato`.
 //  - 422 `requiere_confirmacion` abre la confirmación y reenvía con `confirmar`.
-//  - 409 `revisar_de_nuevo` / `version_obsoleta`: recarga la fila y avisa; el usuario revisa y repite.
+//  - 409 `revisar_de_nuevo` / `version_obsoleta`: recarga la fila y avisa; el usuario revisa y repite. Con
+//    `revisar_de_nuevo` el aviso dice que use «Volver a evaluar» (072).
 // Los montos del dato pasan por `validarMonto`; nunca se calcula nada aquí: el servidor mueve los montos.
 
 type Paso =
@@ -39,9 +40,19 @@ type Paso =
   | { tipo: "confirmar"; hallazgo: HallazgoVista }
   | { tipo: "dato"; hallazgo: HallazgoVista; dato: "gravado" | "destino" };
 
+/**
+ * Spec 072 (H-A6-1): los hallazgos que manda quien abre, si sabe más que la fila (la lupa usa los de su detalle).
+ * `espera` dice por qué todavía no se puede aceptar: se están releyendo o no se pudo.
+ */
+export interface HallazgosVigentes {
+  hallazgos: readonly HallazgoVista[];
+  espera: string | null;
+}
+
 export function AceptarSugerencias({
   contexto,
   fila,
+  vigentes,
   alTerminar,
   alCancelar,
   alAvisar,
@@ -49,6 +60,7 @@ export function AceptarSugerencias({
 }: {
   contexto: ContextoCompras;
   fila: FilaCompraVista;
+  vigentes?: HallazgosVigentes;
   /** Tras aceptar bien, para que quien lo abrió lo cierre. */
   alTerminar: () => void;
   alCancelar: () => void;
@@ -63,6 +75,16 @@ export function AceptarSugerencias({
   const { avisarError, rolDe } = useErrorAnunciado(alAvisar);
   const [ocupado, setOcupado] = useState(false);
   const comprobante = comprobanteDe(fila);
+  const hallazgos = vigentes?.hallazgos ?? fila.hallazgos;
+  const espera = vigentes?.espera ?? null;
+  // Un paso abierto sobre una sugerencia que cambió, o que se está releyendo, no se confirma: se vuelve a la lista.
+  // Con el envío en curso se deja como está.
+  const pasoVisible: Paso =
+    paso.tipo === "lista" ||
+    ocupado ||
+    (espera === null && hallazgos.some((h) => JSON.stringify(h) === JSON.stringify(paso.hallazgo)))
+      ? paso
+      : { tipo: "lista" };
 
   const volver = () => {
     setPaso({ tipo: "lista" });
@@ -110,8 +132,12 @@ export function AceptarSugerencias({
       } else {
         await recargarTrasError(contexto, fila.id, r);
         setPaso({ tipo: "lista" });
-        setError(r.mensaje);
-        avisarError(r.mensaje);
+        const mensaje =
+          r.codigo === "revisar_de_nuevo" && contexto.estado !== "abierto"
+            ? M.sugerenciaViejaPeriodoCerrado
+            : r.mensaje;
+        setError(mensaje);
+        avisarError(mensaje);
       }
     } catch {
       setError(MENSAJES.errorGeneral);
@@ -132,16 +158,16 @@ export function AceptarSugerencias({
 
   function enviarDato(evento: FormEvent<HTMLFormElement>): void {
     evento.preventDefault();
-    if (paso.tipo !== "dato") return;
-    if (paso.dato === "gravado") {
+    if (pasoVisible.tipo !== "dato") return;
+    if (pasoVisible.dato === "gravado") {
       const v = validarMonto(gravado);
       if (!v.ok) {
         setError(v.motivo);
         return;
       }
-      void enviar(paso.hallazgo, { confirmar: true, dato: { gravado: v.valor } });
+      void enviar(pasoVisible.hallazgo, { confirmar: true, dato: { gravado: v.valor } });
     } else {
-      void enviar(paso.hallazgo, { confirmar: true, dato: { destino } });
+      void enviar(pasoVisible.hallazgo, { confirmar: true, dato: { destino } });
     }
   }
 
@@ -157,12 +183,18 @@ export function AceptarSugerencias({
     >
       <h3 className="font-titulo text-lg font-semibold text-tinta">{`${M.aceptarSugerencias} · ${comprobante}`}</h3>
 
-      {paso.tipo === "lista" &&
-        (fila.hallazgos.length === 0 ? (
+      {espera !== null && !ocupado && (
+        <p role="status" className="text-sm text-tinta-media">
+          {espera}
+        </p>
+      )}
+
+      {pasoVisible.tipo === "lista" &&
+        (hallazgos.length === 0 ? (
           <p className="text-sm text-tinta-media">{M.sinHallazgos}</p>
         ) : (
           <ul className="flex flex-col gap-2">
-            {fila.hallazgos.map((h, i) => (
+            {hallazgos.map((h, i) => (
               <li
                 key={h.regla}
                 className="flex flex-col items-start gap-2 rounded-control border border-linea p-3 text-sm text-tinta-media"
@@ -175,7 +207,7 @@ export function AceptarSugerencias({
                   size="sm"
                   aria-label={`${M.aceptar} ${h.regla}`}
                   autoFocus={i === 0}
-                  disabled={ocupado}
+                  disabled={ocupado || espera !== null}
                   onClick={() => aceptar(h)}
                   className="max-lg:h-11"
                 >
@@ -186,23 +218,25 @@ export function AceptarSugerencias({
           </ul>
         ))}
 
-      {paso.tipo === "confirmar" && (
+      {pasoVisible.tipo === "confirmar" && (
         <ConfirmarAccion
-          mensaje={`${M.confirmarSugerencia} ${paso.hallazgo.explicacion}`}
+          mensaje={`${M.confirmarSugerencia} ${pasoVisible.hallazgo.explicacion}`}
           ocupado={ocupado}
-          alConfirmar={() => void enviar(paso.hallazgo, { confirmar: true })}
+          alConfirmar={() => void enviar(pasoVisible.hallazgo, { confirmar: true })}
           alCancelar={volver}
         />
       )}
 
-      {paso.tipo === "dato" && (
+      {pasoVisible.tipo === "dato" && (
         <form
-          aria-label={`${paso.hallazgo.regla} · ${paso.dato === "gravado" ? M.pedirGravado : M.pedirDestino}`}
+          aria-label={`${pasoVisible.hallazgo.regla} · ${pasoVisible.dato === "gravado" ? M.pedirGravado : M.pedirDestino}`}
           onSubmit={enviarDato}
           noValidate
           className="flex flex-col gap-2"
         >
-          {paso.dato === "gravado" ? (
+          {/* 072: con el XML convertido, aquí están los dólares, el tipo de cambio y los soles que se confirman. */}
+          <p className="text-sm text-tinta-media">{pasoVisible.hallazgo.explicacion}</p>
+          {pasoVisible.dato === "gravado" ? (
             <Label>
               {M.pedirGravado}
               <Input
@@ -248,7 +282,7 @@ export function AceptarSugerencias({
           {error}
         </p>
       )}
-      {paso.tipo === "lista" && (
+      {pasoVisible.tipo === "lista" && (
         <Button
           variant="secundario"
           size="sm"

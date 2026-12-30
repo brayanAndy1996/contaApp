@@ -22,9 +22,9 @@ import {
   RecordarTrasClasificar,
   destinoRecordable,
 } from "../reglas/recordar-tras-clasificar";
-import { comprobanteDe, type AlAvisar } from "./accion-compras";
+import { comprobanteDe, recargarTrasExito, type AlAvisar } from "./accion-compras";
 import { AccionesFilaCompras } from "./acciones-fila-compras";
-import { AceptarSugerencias } from "./aceptar-sugerencia";
+import { AceptarSugerencias, type HallazgosVigentes } from "./aceptar-sugerencia";
 import { CabeceraLupaCompra } from "./cabecera-lupa";
 import { ArmazonLupa } from "../lupa/armazon-lupa";
 import { ComparacionXml } from "../lupa/comparacion-xml";
@@ -70,6 +70,8 @@ interface EstadoDetalle {
   id: string;
   datos: DetalleLupa | null;
   error: string | null;
+  /** La petición (fila y recarga) que respondió bien con `datos`; `null` si la última falló. */
+  al: string | null;
 }
 
 export function LupaCompra({
@@ -85,7 +87,7 @@ export function LupaCompra({
   subir,
 }: {
   contexto: ContextoCompras;
-  /** Las compras cargadas: de aquí salen la versión y los hallazgos vigentes que usan las acciones. */
+  /** Las compras cargadas: de aquí sale la versión que usan las acciones; los hallazgos, del detalle (072). */
   filas: readonly FilaCompraVista[];
   /** Ids en el orden en que la grilla los mostraba al abrir la lupa. */
   orden: readonly string[];
@@ -113,7 +115,10 @@ export function LupaCompra({
   const version = fila?.version;
   const raiz = useRef<HTMLDivElement>(null);
 
-  const [detalle, setDetalle] = useState<EstadoDetalle>({ id: compraId, datos: null, error: null });
+  // Cambia cuando se relee la fila con otra versión u otros hallazgos: el detalle no puede quedar por detrás de ella.
+  const marcaFila = fila === null ? "" : `${fila.version}|${JSON.stringify(fila.hallazgos)}`;
+
+  const [detalle, setDetalle] = useState<EstadoDetalle>({ id: compraId, datos: null, error: null, al: null });
   const [recarga, setRecarga] = useState(0);
   const recargar = useCallback(() => setRecarga((n) => n + 1), []);
   const [panel, setPanel] = useState(false);
@@ -123,26 +128,28 @@ export function LupaCompra({
   // ofrece por su cuenta (lo monta `AccionesFilaCompras`).
   const [recordando, setRecordando] = useState(false);
 
-  // Cambia la compra, su versión (una acción la cambió) o se pide recargar: se vuelve a pedir el detalle. La
+  // Cambia la compra, su fila (una acción la cambió) o se pide recargar: se vuelve a pedir el detalle. La
   // respuesta que llega tarde (de otra compra o de una carga vieja) se descarta.
   useEffect(() => {
     let vigente = true;
+    const pedido = `${marcaFila}|${recarga}`;
     void obtenerDetalleLupa(clienteId, periodo, compraId).then((r) => {
       if (!vigente) return;
       setDetalle((previo) =>
         r.ok
-          ? { id: compraId, datos: r.datos, error: null }
+          ? { id: compraId, datos: r.datos, error: null, al: pedido }
           : {
               id: compraId,
               datos: previo.id === compraId ? previo.datos : null,
               error: r.status === 401 ? null : r.mensaje,
+              al: null,
             },
       );
     });
     return () => {
       vigente = false;
     };
-  }, [clienteId, periodo, compraId, version, recarga]);
+  }, [clienteId, periodo, compraId, marcaFila, recarga]);
 
   useEffect(() => {
     setPanel(false);
@@ -151,7 +158,8 @@ export function LupaCompra({
     setRecordando(false);
   }, [compraId]);
 
-  const actual = detalle.id === compraId ? detalle : { id: compraId, datos: null, error: null };
+  const actual: EstadoDetalle =
+    detalle.id === compraId ? detalle : { id: compraId, datos: null, error: null, al: null };
   const datos = actual.datos;
   const comprobante = fila
     ? comprobanteDe(fila)
@@ -159,12 +167,24 @@ export function LupaCompra({
       ? `${datos.cabecera.serie}-${datos.cabecera.numero}`
       : "";
 
+  // 072 (H-A6-1): se acepta lo que el servidor tiene guardado. Sale del detalle y solo vale si está al día: subir u
+  // obtener el XML cambia los hallazgos sin cambiar la versión.
+  const vigentes: HallazgosVigentes = {
+    hallazgos: datos?.hallazgos ?? [],
+    espera:
+      actual.al === `${marcaFila}|${recarga}`
+        ? null
+        : actual.error !== null
+          ? L.hallazgos.sinActualizar
+          : L.hallazgos.actualizando,
+  };
   const puedeAceptar =
     fila !== null &&
     contexto.permisos.clasificar &&
     !fila.excluida &&
-    fila.hallazgos.length > 0;
+    vigentes.hallazgos.length > 0;
   const bloqueo = contexto.soloLectura;
+  const bloqueoAceptar = bloqueo ?? vigentes.espera;
   const destinoVigente = fila !== null ? destinoRecordable(fila) : null;
   const reglasCliente = contexto.reglas;
   const ofrecerRecordar =
@@ -217,7 +237,15 @@ export function LupaCompra({
   }
 
   function abrirAceptacion(): void {
-    if (puedeAceptar && bloqueo === null) setPanel(true);
+    if (puedeAceptar && bloqueoAceptar === null) setPanel(true);
+  }
+
+  /** El XML cambió (subido u obtenido): se releen el detalle y, para la grilla de detrás, la fila y el resumen. */
+  function alCambiarXml(): void {
+    recargar();
+    void recargarTrasExito(contexto, compraId).catch(() => {
+      // La grilla se refresca en la próxima carga; la lupa usa su propio detalle.
+    });
   }
 
   const avisar: AlAvisar = (texto, tipo) => {
@@ -250,6 +278,7 @@ export function LupaCompra({
             <AceptarSugerencias
               contexto={contexto}
               fila={fila}
+              vigentes={vigentes}
               alAvisar={avisar}
               alTerminar={() => {
                 setPanel(false);
@@ -292,21 +321,30 @@ export function LupaCompra({
               contexto={contexto}
               compraId={compraId}
               xml={datos.xml}
-              alRecargar={recargar}
+              alRecargar={alCambiarXml}
               recuperarFoco={recuperarFoco}
               subir={
-                subir?.(recargar) ?? (
+                subir?.(alCambiarXml) ?? (
                   <SubirXml
                     contexto={contexto}
                     compraId={compraId}
                     bloqueo={bloqueoDeXml(contexto)}
-                    alSubido={recargar}
+                    alSubido={alCambiarXml}
                   />
                 )
               }
             />
-            <ItemsXml items={datos.items} hayXml={hayXml} />
-            <ComparacionXml filas={datos.comparacion} hayXml={hayXml} comparable={datos.comparable} />
+            <ItemsXml
+              items={datos.items}
+              hayXml={hayXml}
+              enDolares={datos.comparacion.some((f) => f.xmlOriginal !== undefined)}
+            />
+            <ComparacionXml
+              filas={datos.comparacion}
+              hayXml={hayXml}
+              comparable={datos.comparable}
+              tipoCambio={datos.cabecera.tipoCambio}
+            />
 
             <section aria-label={L.secciones.hallazgos} className="flex flex-col gap-2">
               <h3 className="text-sm font-semibold text-tinta">{L.secciones.hallazgos}</h3>
@@ -364,7 +402,7 @@ export function LupaCompra({
         <section aria-label={L.secciones.acciones} className="flex flex-col gap-2 border-t border-linea pt-4">
           <div className="flex flex-wrap items-center gap-2">
             {fila !== null && (
-              <AccionesFilaCompras contexto={contexto} fila={fila} alAvisar={avisar} />
+              <AccionesFilaCompras contexto={contexto} fila={fila} alAvisar={avisar} vigentes={vigentes} />
             )}
             {puedeEditar && (
               <Button
@@ -383,8 +421,8 @@ export function LupaCompra({
                 variant="secundario"
                 size="sm"
                 onClick={abrirAceptacion}
-                disabled={bloqueo !== null}
-                title={bloqueo ?? undefined}
+                disabled={bloqueoAceptar !== null}
+                title={bloqueoAceptar ?? undefined}
                 className="max-lg:h-11"
               >
                 {L.hallazgos.aceptar}

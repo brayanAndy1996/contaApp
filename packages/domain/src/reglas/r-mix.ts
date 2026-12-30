@@ -5,19 +5,20 @@ import type { ColumnaCompra } from "../comprobante/index";
 import { TASA_IGV_18 } from "../dinero/index";
 import type { Money, Tolerancia, VigenciaTasa } from "../dinero/index";
 import { holguraRango } from "../dinero/tasas-igv";
-import { PARES_DESTINO, crearHallazgo } from "./entrada";
+import { PARES_DESTINO, conversionDe, crearHallazgo, difiereDeFila } from "./entrada";
 import type { FilaInterna, XmlInterno } from "./entrada";
 import {
   SUFIJO_MIX_RANGO_VACIO,
-  SUFIJO_MIX_VARIOS_DESTINOS,
   mix,
   sufijoMixExacto,
   sufijoMixGravadoFuera,
   sufijoMixIgvDistinto,
+  sufijoMixVariosDestinos,
 } from "./explicaciones";
 import { enRango, rangoGravado } from "./rango";
+import { difiereDelXml } from "../ubl/en-soles";
 import type { DestinoEvaluado } from "./r-isc";
-import type { Hallazgo, MontosParciales } from "./tipos";
+import type { ConversionXml, Hallazgo, MontosParciales } from "./tipos";
 
 /** El gravado del XML es exacto si cae en el rango de cualquiera de las tasas vigentes (D-7; 053, R-5). */
 function gravadoExacto(
@@ -32,19 +33,25 @@ function gravadoExacto(
   });
 }
 
-/** Exacto (o null) y sufijo de la explicación según el XML. */
+/** Exacto (o null) y sufijo de la explicación según el XML; `conversion`, la cifra que nombra el sufijo si el XML se convirtió (072). */
 function conXml(
   d: DestinoEvaluado,
   xml: XmlInterno | null,
   tasas: readonly VigenciaTasa[],
   holgura: Tolerancia,
-): { exacto: Money | null; sufijo: string } {
+): { exacto: Money | null; sufijo: string; conversion?: ConversionXml | undefined } {
   if (xml === null) return { exacto: null, sufijo: "" };
+  const conversion = conversionDe(xml, "gravado");
   // Con varios destinos con BI ≠ 0 el gravado y el IGV del XML (totales) no se asignan a ninguno.
-  if (!d.unicoConBi) return { exacto: null, sufijo: SUFIJO_MIX_VARIOS_DESTINOS };
-  if (!xml.igv.igual(d.igv)) return { exacto: null, sufijo: sufijoMixIgvDistinto(xml.igv) };
-  if (gravadoExacto(d, xml, tasas, holgura)) return { exacto: xml.gravado, sufijo: sufijoMixExacto(xml.gravado) };
-  return { exacto: null, sufijo: sufijoMixGravadoFuera(xml.gravado) };
+  if (!d.unicoConBi) return { exacto: null, sufijo: sufijoMixVariosDestinos(xml.gravado, conversion), conversion };
+  if (difiereDeFila(xml, d.igv, xml.igv)) {
+    const igv = conversionDe(xml, "igv");
+    return { exacto: null, sufijo: sufijoMixIgvDistinto(xml.igv, igv), conversion: igv };
+  }
+  if (gravadoExacto(d, xml, tasas, holgura)) {
+    return { exacto: xml.gravado, sufijo: sufijoMixExacto(xml.gravado, conversion), conversion };
+  }
+  return { exacto: null, sufijo: sufijoMixGravadoFuera(xml.gravado, conversion), conversion };
 }
 
 /**
@@ -61,7 +68,7 @@ function lecturas(fila: FilaInterna, d: DestinoEvaluado): MontosParciales {
 
 /**
  * Destino con IGV ≠ 0 que `igvAceptable` rechaza. Sin base o con signo contrario no hay rango (`rangoGravado` null): solo aviso,
- * sin sugerencia (H-053-1).
+ * sin sugerencia (H-053-1). Tampoco la hay si el gravado convertido del XML es toda la BI salvo un céntimo: es redondeo (072, R-11).
  */
 export function evaluarMix(fila: FilaInterna, d: DestinoEvaluado): Hallazgo {
   const base = {
@@ -74,7 +81,9 @@ export function evaluarMix(fila: FilaInterna, d: DestinoEvaluado): Hallazgo {
   // La misma tolerancia con la que `igvAceptable` decidió marcar la fila (H-072-2).
   const holgura = holguraRango(fila.tolerancia);
   const r18 = rangoGravado(d.bi, d.igv, TASA_IGV_18, holgura);
-  if (r18 === null) {
+  const { exacto, sufijo, conversion } = conXml(d, fila.xml, fila.tasas, holgura);
+  const soloRedondeo = exacto !== null && conversion !== undefined && !difiereDelXml(d.bi, exacto, 1);
+  if (r18 === null || soloRedondeo) {
     return crearHallazgo({
       ...base,
       explicacion: texto + SUFIJO_MIX_RANGO_VACIO,
@@ -83,7 +92,6 @@ export function evaluarMix(fila: FilaInterna, d: DestinoEvaluado): Hallazgo {
       dato: null,
     });
   }
-  const { exacto, sufijo } = conXml(d, fila.xml, fila.tasas, holgura);
   return crearHallazgo({
     ...base,
     explicacion: texto + sufijo,
@@ -94,8 +102,9 @@ export function evaluarMix(fila: FilaInterna, d: DestinoEvaluado): Hallazgo {
       max: r18.max,
       estimado: r18.estimado,
       exacto,
+      ...(conversion === undefined ? {} : { conversion }),
     },
-    requiereConfirmacion: exacto === null,
+    requiereConfirmacion: exacto === null || conversion !== undefined,
     dato: exacto === null ? "gravado" : null,
   });
 }

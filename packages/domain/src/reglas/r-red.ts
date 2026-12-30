@@ -11,10 +11,10 @@ import {
   TOLERANCIA_CUADRE,
   verificarCuadre,
 } from "../dinero/index";
-import type { ResultadoCuadre, TipoCambio } from "../dinero/index";
+import type { ResultadoCuadre } from "../dinero/index";
 import { crearHallazgo } from "./entrada";
 import type { FilaInterna, XmlInterno } from "./entrada";
-import { RED_FUERA_DE_RANGO, SUFIJO_RED_XML, red, redUsd } from "./explicaciones";
+import { RED_FUERA_DE_RANGO, SUFIJO_RED_XML, red, redUsd, textoTc } from "./explicaciones";
 import type { Hallazgo, MontosParciales, OrigenUsd } from "./tipos";
 
 /** Grupo comparable con el XML: monto del XML ↔ columnas del SIRE. */
@@ -55,12 +55,6 @@ function hallazgo(
     dato: null,
     lecturas: lecturasDe(fila.montos),
   });
-}
-
-/** TC con tres decimales ("3.750"): el texto exacto de 1.00 × tc, completado con ceros. */
-function textoTc(tc: TipoCambio): string {
-  const [entero, decimales = ""] = Money.desde("1.00", "USD").por(tc).toString().split(".");
-  return `${entero}.${decimales.padEnd(3, "0")}`;
 }
 
 /** El origen USD no cuadra: se explica su propio descuadre (en su moneda), sin sugerencia. */
@@ -150,7 +144,8 @@ export function evaluarRed(fila: FilaInterna): Hallazgo | null {
   }
   if (c.cuadra) return null;
   const base = red(c.sumaComponentes, c.total);
-  if (fila.xml === null) return hallazgo(fila, base, valoresPorUmbral(m, c), false);
+  // 072 (R-11): un XML convertido no dice en qué columna está un céntimo de redondeo; se decide por umbral, como sin XML.
+  if (fila.xml === null || fila.xml.convertido !== null) return hallazgo(fila, base, valoresPorUmbral(m, c), false);
   let valores: MontosParciales | null;
   try {
     valores = valoresPorXml(m, fila.xml, c);

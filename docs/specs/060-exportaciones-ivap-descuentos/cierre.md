@@ -1,5 +1,7 @@
 # Cierre 060a · Exportaciones, IVAP y descuentos en ventas
 
+En `main` (ef8a79d2, PR #44), con el CI en verde.
+
 ## Qué quedó (2026-12-28)
 - Descargar o importar ventas con exportación, IVAP y descuentos: cada monto entra en su columna y llega a su campo del archivo (14, 16, 18, 22 y 23).
 - FOB y gratuitas solo se ven en la lupa y el Excel. Una propuesta con rango se sigue rechazando, con su motivo (P-4).
@@ -12,7 +14,7 @@
 
 ## Criterios
 - CA-1 a CA-8: cumplidos (`resultados.md`).
-- CA-9 (PVSIRE): **pendiente**, lo corre el usuario (T17).
+- CA-9: cumplido. El usuario validó el ZIP sintético en el PVSIRE: «válido» (2026-12-29).
 - CA-10 y CA-11: 060b.
 
 ## Hallazgos
