@@ -84,7 +84,7 @@ Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 - [072] H-B9-1 · media-baja · corregido (a05e0a9c) — `packages/db/src/ventas/lectura.ts:107`: una convertida y luego corregida a los mismos números de sus dólares sale sin «corregida». B10.
 - [072] H-B9-2 · baja · corregido (a05e0a9c) — `ventas/exportar.service.ts:56`: el Excel supone P-1 fuera de `monedaDeMontosVenta`. B10. Si V0 dice «en dólares», revisar también `estadoMontos` y el rótulo de la grilla.
 - [072] H-B9-3 · baja · corregido (a05e0a9c) — `ventas/correccion.service.ts:155`: «Ya están en soles» en una agregada con total descuadrado da 500. B10.
-- [035] H-B11-1 · media-baja · abierto — `components/ventas/cruce-sol.tsx:226`: la lista de faltantes repite filas tras agregar o quitar (clave repetida); se arregla al recargar. Anterior a la 072, se corrige en su PR.
+- [035] H-B11-1 · media-baja · corregido (638b8d1a) — `components/ventas/cruce-sol.tsx:226`: la lista de faltantes repite filas tras agregar o quitar (clave repetida); se arregla al recargar. Anterior a la 072. Queda: un comprobante que SOL trae por dos fuentes cuenta y se lista dos veces en faltantes y anulados (`cruce-ventas/cruce.ts` solo unifica las excluidas); decidir aparte.
 - [035] H-B11-2 · baja · abierto — «Agregar» desde el cruce SOL no rellena el nombre del cliente; sin él, una factura bloquea el archivo hasta completarlo en «Datos SUNAT». Fuera de la 072.
 - [037] H-5 · baja · aceptado — `packages/storage/src/local.ts`: la purga no es atómica entre comprobar el padre y el `rename`. Límite aceptado por el usuario: requisito de despliegue en `037-*/spec.md` («Límites aceptados»). Caracterización R2-S1: `packages/storage/src/purga-r2.adv.spec.ts`.
 
