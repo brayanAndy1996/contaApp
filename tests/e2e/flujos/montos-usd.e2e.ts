@@ -41,10 +41,16 @@ import {
   totalDelResumen,
 } from "../soporte/selectores/compras.js";
 import { enviarConfirmando, modalEnvio, seccionEnvio } from "../soporte/selectores/envios.js";
-import { abrirLupaConEnter, esperarXmlDescargados } from "../soporte/selectores/lupa.js";
+import {
+  COLUMNAS,
+  abrirLupaConEnter,
+  comprobarComparacion,
+  esperarXmlDescargados,
+  filaComparacion,
+} from "../soporte/selectores/lupa.js";
 import { dialogoAprender } from "../soporte/selectores/gastos.js";
 import { regionResumen, rutaVentas } from "../soporte/selectores/ventas.js";
-import { envejecerArchivo, sembrarComprasAntiguas, type CompraAntigua } from "../soporte/siembra-usd.js";
+import { envejecerArchivo, guardarSugerenciaAnterior, sembrarComprasAntiguas, type CompraAntigua } from "../soporte/siembra-usd.js";
 import type { Siembra } from "../soporte/siembra.js";
 import { lineasDe, primeraEntradaZip } from "../soporte/zip.js";
 
@@ -596,5 +602,271 @@ test.describe("E-18 · compras en dólares con los montos en soles", () => {
     await alta.getByRole("region", { name: "Se guardará en soles" }).scrollIntoViewIfNeeded();
     await sinDesborde();
     await capturar(page, "390-alta");
+  });
+});
+
+// Corte 2 · entrega A (CA-15 compras y CA-16): el XML en dólares comparado y aplicado en soles.
+const TABLA = "Comparación por columna entre el SIRE y el XML";
+const AVISO_VIEJA =
+  "La sugerencia quedó desactualizada y no se aplicó. Cierra esta ventana, pulsa «Volver a evaluar» en la pantalla de compras y revisa la sugerencia nueva.";
+
+/** F001-4063 como en la guía 09 (paso 10): solo cambia el número del XML de fixture. */
+const xmlDeLaGuia = (): string =>
+  readFileSync(`${RAIZ}/fixtures/xml/20700000061-01-F001-4062.xml`, "utf8").replaceAll("F001-4062", "F001-4063");
+
+/** El XML de San Juan en dólares, con ISC de US$ 50.00 (CA-4 / CA-16). */
+const xmlIscEnDolares = (numero: string): string =>
+  readFileSync(`${RAIZ}/fixtures/xml/20700000011-01-F001-1040.xml`, "utf8")
+    .replaceAll("F001-1040", `F001-${numero}`)
+    .replaceAll('currencyID="PEN"', 'currencyID="USD"')
+    .replace(">PEN</cbc:DocumentCurrencyCode>", ">USD</cbc:DocumentCurrencyCode>")
+    .replaceAll(">770.00<", ">50.00<");
+
+/** La fila de CA-4: del SIRE, en soles (1000.00 con IGV 0.00), de un comprobante en dólares con TC 3.750. */
+const SAN_JUAN_USD: CompraAntigua = {
+  origen: "sire",
+  serie: "F001",
+  numero: 1040,
+  tipoCambio: "3.750",
+  proveedor: "20700000011",
+  versiones: [["1000.00", "0.00", "1000.00"]],
+};
+
+async function agregarDesdeXml(page: Page, xml: string, tipoCambio: string, soles: [string, string, string]): Promise<void> {
+  await page.getByRole("button", { name: "Agregar compra" }).click();
+  const alta = page.getByRole("dialog", { name: "Agregar compra" });
+  await alta
+    .getByLabel("Subir XML")
+    .setInputFiles({ name: "usd.xml", mimeType: "application/xml", buffer: Buffer.from(xml) });
+  const desdeXml = page.getByRole("dialog", { name: "Agregar desde XML" });
+  await desdeXml.getByLabel("Destino de la base imponible y el IGV").selectOption("DG");
+  await desdeXml.getByLabel("Tipo de cambio").fill(tipoCambio);
+  await esperarVistaSoles(desdeXml, ...soles);
+  await desdeXml.getByRole("button", { name: "Agregar compra" }).click();
+  await expect(estado(page, "Compra agregada desde el XML.")).toHaveCount(1);
+}
+
+/** Abre la lupa de una compra y sube su XML. */
+async function subirXml(page: Page, comprobante: string, xml: string): Promise<Locator> {
+  const lupa = await abrirLupaConEnter(page, comprobante);
+  await lupa
+    .getByLabel("Subir XML")
+    .setInputFiles({ name: "usd.xml", mimeType: "text/xml", buffer: Buffer.from(xml) });
+  await expect(lupa.getByText(/^XML subido por /)).toBeVisible();
+  return lupa;
+}
+
+async function cerrarLupa(page: Page, lupa: Locator): Promise<void> {
+  await page.keyboard.press("Escape");
+  await expect(lupa).toBeHidden();
+}
+
+/** Acepta R-ISC desde la lupa, pasando por la confirmación. */
+async function aceptarIsc(page: Page, lupa: Locator, comprobante: string): Promise<Locator> {
+  await lupa.getByRole("button", { name: "Aceptar sugerencias" }).click();
+  const dialogo = page.getByRole("dialog", { name: `Aceptar sugerencias ${comprobante}` });
+  await dialogo.getByRole("button", { name: "Aceptar R-ISC" }).click();
+  const confirmacion = page.getByRole("alertdialog");
+  await expect(confirmacion).toContainText("Esta sugerencia pide tu confirmación antes de aplicarse.");
+  await confirmacion.getByRole("button", { name: "Confirmar" }).click();
+  return dialogo;
+}
+
+/** Las compras con IGV 0.00 solo salen con el filtro «Sin IGV». */
+const verSinIgv = (page: Page): Promise<void> => page.getByRole("radio", { name: "Sin IGV" }).check();
+
+const sinDesborde = async (page: Page, ancho: number): Promise<void> => {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
+};
+
+test.describe("E-18b · lupa y sugerencias con el XML en dólares", () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  test("guía 09, paso 11: F001-4063 se compara en soles y «Volver a evaluar» está sobre la grilla", async ({
+    siembra,
+    sesiones,
+    api,
+  }) => {
+    const preparado = await preparar(siembra, sesiones, api, { descargado: true });
+    const page = await abrirCompras(sesiones, preparado);
+    await agregarDesdeXml(page, xmlDeLaGuia(), "3.300", ["0.50", "0.10", "0.60"]);
+    await esperarFila(page, "F001-4063", ["0.50", "0.10", "0.60"]);
+    await expect(celda(page, "F001-4063", "moneda")).toContainText("TC 3.300");
+    await expect(celda(page, "F001-4063", "moneda")).toContainText("en soles");
+
+    const lupa = await abrirLupaConEnter(page, "F001-4063");
+    await expect(lupa.getByText("Convertido con el tipo de cambio 3.300")).toBeVisible();
+    const tabla = lupa.getByRole("table", { name: TABLA });
+    await expect(tabla.getByRole("columnheader")).toHaveText(["Columna", "SIRE (S/)", "XML (S/)", "Resultado"]);
+    await comprobarComparacion(lupa, COLUMNAS.bi, "0.50", "0.50US$ 0.15", "Coincide");
+    await comprobarComparacion(lupa, COLUMNAS.igv, "0.10", "0.10US$ 0.03", "Coincide");
+    await comprobarComparacion(lupa, COLUMNAS.total, "0.60", "0.60US$ 0.18", "Coincide");
+    await expect(tabla.getByText("Coincide", { exact: true })).toHaveCount(7);
+    await expect(lupa.getByText("Los montos de los ítems están en dólares (US$).")).toBeVisible();
+    await capturar(page, "1366-guia-paso11");
+    await cerrarLupa(page, lupa);
+
+    // El botón de la guía 08: en la pantalla de compras, sobre la grilla y bajo el periodo.
+    const boton = page.getByRole("button", { name: "Volver a evaluar", exact: true });
+    await expect(boton).toBeVisible();
+    const cajaBoton = (await boton.boundingBox())!;
+    const cajaGrilla = (await page.getByRole("grid", { name: "Compras del periodo" }).boundingBox())!;
+    expect(cajaBoton.y + cajaBoton.height).toBeLessThanOrEqual(cajaGrilla.y);
+    await capturar(page, "1366-volver-a-evaluar");
+    await boton.click();
+    await expect(estado(page, "Compras evaluadas de nuevo.")).toHaveCount(1);
+  });
+
+  test("CA-15: 375.11 + 67.54 contra US$ 100.03 + 18.01 no difiere; con 375.12 tampoco; con 375.13 difiere la base", async ({
+    siembra,
+    sesiones,
+    api,
+  }) => {
+    const preparado = await preparar(siembra, sesiones, api);
+    const page = await abrirCompras(sesiones, preparado);
+    await agregarDesdeXml(page, xmlEnDolares(), "3.750", ["375.11", "67.54", "442.65"]);
+
+    const revisar = async (base: string, total: string, resultado: "Coincide" | "Difiere"): Promise<void> => {
+      const lupa = await abrirLupaConEnter(page, "F001-4063");
+      await expect(lupa.getByText("Convertido con el tipo de cambio 3.750")).toBeVisible();
+      await comprobarComparacion(lupa, COLUMNAS.bi, base, "375.11US$ 100.03", resultado);
+      await comprobarComparacion(lupa, COLUMNAS.igv, "67.54", "67.54US$ 18.01", "Coincide");
+      await comprobarComparacion(lupa, COLUMNAS.total, total, "442.65US$ 118.04", "Coincide");
+      await expect(lupa.getByRole("table", { name: TABLA }).getByText("Difiere", { exact: true })).toHaveCount(
+        resultado === "Difiere" ? 1 : 0,
+      );
+      await capturar(page, `1366-ca15-${base}`);
+      await cerrarLupa(page, lupa);
+    };
+    const editarBase = async (biDg: string): Promise<void> => {
+      const { id, version } = await compraPorComprobante(preparado.llamadas, preparado.cliente.id, PERIODO, "F001-4063");
+      await preparado.llamadas.exigir("POST", `${apiCompras(preparado.cliente.id, PERIODO)}/${id}/editar`, {
+        versionBase: version,
+        cambios: { biDg },
+      });
+      await page.reload();
+      await expect(page.getByRole("grid", { name: "Compras del periodo" })).toBeVisible();
+    };
+
+    await revisar("375.11", "442.65", "Coincide");
+    await editarBase("375.12");
+    await revisar("375.12", "442.66", "Coincide");
+    await editarBase("375.13");
+    await revisar("375.13", "442.67", "Difiere");
+  });
+
+  test("CA-16: R-ISC sugiere mover 187.50 (nunca 50.00) con confirmación; una compra en soles no cambia", async ({
+    siembra,
+    sesiones,
+    api,
+  }) => {
+    const preparado = await preparar(siembra, sesiones, api);
+    await sembrarComprasAntiguas(preparado.cliente, PERIODO, [
+      SAN_JUAN_USD,
+      { ...SAN_JUAN_USD, numero: 1041, moneda: "PEN" },
+    ]);
+    const page = await abrirCompras(sesiones, preparado);
+    await verSinIgv(page);
+
+    let lupa = await subirXml(page, "F001-1040", xmlIscEnDolares("1040"));
+    await comprobarComparacion(lupa, COLUMNAS.isc, "0.00", "187.50US$ 50.00", "Difiere");
+    await expect(filaComparacion(lupa, COLUMNAS.isc)).toContainText("R-ISC");
+    const hallazgos = lupa.getByRole("region", { name: "Hallazgos y sugerencia" });
+    await expect(hallazgos).toContainText("US$ 50.00");
+    await expect(hallazgos).toContainText("3.750");
+    await expect(hallazgos).toContainText("187.50");
+    await capturar(page, "1366-ca16-sugerencia");
+
+    // Subir el XML solo recarga el detalle: la fila de la grilla (de donde sale «Aceptar sugerencias») se relee al cerrar.
+    await cerrarLupa(page, lupa);
+    lupa = await abrirLupaConEnter(page, "F001-1040");
+    await aceptarIsc(page, lupa, "F001-1040");
+    await expect(estado(page, "Sugerencia aceptada.")).toHaveCount(1);
+    await comprobarComparacion(lupa, COLUMNAS.isc, "187.50", "187.50US$ 50.00", "Coincide");
+    await cerrarLupa(page, lupa);
+    const d = await detalleDe(preparado, "F001-1040");
+    expect(d.vigente.montos).toMatchObject({ biDg: "812.50", isc: "187.50", total: "1000.00" });
+    expect(d.vigente.estadoMontos).toBe("en_soles");
+
+    // Compra en soles con el mismo XML en dólares: ni se convierte ni se mueven 50.00.
+    const enSoles = await subirXml(page, "F001-1041", xmlIscEnDolares("1041"));
+    await expect(enSoles.getByText(/Convertido con el tipo de cambio/)).toHaveCount(0);
+    const propios = enSoles.getByRole("region", { name: "Hallazgos y sugerencia" });
+    await expect(propios).not.toContainText("US$");
+    await expect(propios).not.toContainText("187.50");
+    await expect(propios).not.toContainText("50.00");
+    await capturar(page, "1366-ca16-en-soles");
+    await cerrarLupa(page, enSoles);
+    expect((await detalleDe(preparado, "F001-1041")).versiones).toHaveLength(1);
+  });
+
+  test("sugerencia guardada antes del cambio: no se aplica; con «Volver a evaluar» se acepta en soles", async ({
+    siembra,
+    sesiones,
+    api,
+    vigilancia,
+  }) => {
+    vigilancia.permitirError(/409/);
+    const preparado = await preparar(siembra, sesiones, api);
+    await sembrarComprasAntiguas(preparado.cliente, PERIODO, [SAN_JUAN_USD]);
+    const page = await abrirCompras(sesiones, preparado);
+    await verSinIgv(page);
+    await cerrarLupa(page, await subirXml(page, "F001-1040", xmlIscEnDolares("1040")));
+    // Como la guardaba la versión anterior: toda la base, sin `conversion`.
+    await guardarSugerenciaAnterior(
+      preparado.cliente,
+      { serie: "F001", numero: 1040 },
+      { tipo: "mover", origen: "biDg", destino: "isc", monto: "1000.00" },
+    );
+    await page.reload();
+    await verSinIgv(page);
+
+    let lupa = await abrirLupaConEnter(page, "F001-1040");
+    const hallazgos = () => lupa.getByRole("region", { name: "Hallazgos y sugerencia" });
+    await expect(hallazgos()).toContainText("Base gravada 1000.00 con IGV 0: posible ISC");
+    const dialogo = await aceptarIsc(page, lupa, "F001-1040");
+    await expect(dialogo.getByText(AVISO_VIEJA)).toBeVisible();
+    await capturar(page, "1366-sugerencia-vieja");
+    expect((await detalleDe(preparado, "F001-1040")).versiones).toHaveLength(1);
+    await page.keyboard.press("Escape");
+    await expect(dialogo).toBeHidden();
+    await cerrarLupa(page, lupa);
+
+    await page.getByRole("button", { name: "Volver a evaluar", exact: true }).click();
+    await expect(estado(page, "Compras evaluadas de nuevo.")).toHaveCount(1);
+
+    lupa = await abrirLupaConEnter(page, "F001-1040");
+    await expect(hallazgos()).toContainText("US$ 50.00");
+    await expect(hallazgos()).toContainText("187.50");
+    await aceptarIsc(page, lupa, "F001-1040");
+    await expect(estado(page, "Sugerencia aceptada.")).toHaveCount(1);
+    await cerrarLupa(page, lupa);
+    expect((await detalleDe(preparado, "F001-1040")).vigente.montos).toMatchObject({
+      biDg: "812.50",
+      isc: "187.50",
+      total: "1000.00",
+    });
+  });
+
+  test("a 390 px la lupa convertida, con diferencias, se lee sin desbordar la página", async ({
+    siembra,
+    sesiones,
+    api,
+  }) => {
+    const preparado = await preparar(siembra, sesiones, api);
+    await sembrarComprasAntiguas(preparado.cliente, PERIODO, [SAN_JUAN_USD]);
+    const page = await abrirCompras(sesiones, preparado, MOVIL);
+    await verSinIgv(page);
+    const lupa = await subirXml(page, "F001-1040", xmlIscEnDolares("1040"));
+    await expect(lupa.getByText("Convertido con el tipo de cambio 3.750")).toBeVisible();
+    await expect(filaComparacion(lupa, COLUMNAS.isc)).toContainText("US$ 50.00");
+    await filaComparacion(lupa, COLUMNAS.isc).scrollIntoViewIfNeeded();
+    await sinDesborde(page, MOVIL.width);
+    const caja = (await lupa.boundingBox())!;
+    expect(caja.x).toBeGreaterThanOrEqual(0);
+    expect(caja.x + caja.width).toBeLessThanOrEqual(MOVIL.width);
+    await capturar(page, "390-lupa-comparacion");
+    await lupa.getByRole("region", { name: "Hallazgos y sugerencia" }).scrollIntoViewIfNeeded();
+    await capturar(page, "390-lupa-hallazgos");
   });
 });
