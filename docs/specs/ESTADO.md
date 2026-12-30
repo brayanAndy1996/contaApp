@@ -78,8 +78,8 @@ Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 
 - [prorrata] posible 500 si el IGV de compras del mes pasa de 12 enteros (`compras/resumen.service.ts`, `igvVigente`). Visto en el código, sin reproducir.
 - [060] A-3 · a la espera de una propuesta real — un «-» en «Nro Final (Rango)» se rechaza como rango (antes también se rechazaba).
-- [072] H-A4-1 · media · abierto — `reglas/r-icb.ts:24,66`: con XML en USD convertido, si «otros tributos» trae el ICBPER un céntimo por debajo (1.87 frente a 1.88), R-ICB lo saca de otra columna y queda dos veces. A5.
-- [072] H-A4-2 · baja · abierto — `reglas/r-isc.ts:44`: con el ISC convertido un céntimo por encima de la base, R-ISC queda sin sugerencia. A5.
+- [072] H-A4-1 · media · corregido (7d6f0143) — `reglas/r-icb.ts:24,66`: con XML en USD convertido, si «otros tributos» trae el ICBPER un céntimo por debajo (1.87 frente a 1.88), R-ICB lo saca de otra columna y queda dos veces. A5.
+- [072] H-A4-2 · baja · corregido (7d6f0143) — `reglas/r-isc.ts:44`: con el ISC convertido un céntimo por encima de la base, R-ISC queda sin sugerencia. A5.
 - [037] H-5 · baja · aceptado — `packages/storage/src/local.ts`: la purga no es atómica entre comprobar el padre y el `rename`. Límite aceptado por el usuario: requisito de despliegue en `037-*/spec.md` («Límites aceptados»). Caracterización R2-S1: `packages/storage/src/purga-r2.adv.spec.ts`.
 
 ## Decisiones pendientes del usuario
