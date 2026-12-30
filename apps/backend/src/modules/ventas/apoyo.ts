@@ -12,7 +12,17 @@ import {
   type Tx,
   type VentaFila,
 } from "@contapp/db";
-import { cuadraVenta, igvVentaCuadra, puedeEscribir, type MontosVenta } from "@contapp/domain";
+import {
+  cuadraVenta,
+  DineroError,
+  igvVentaCuadra,
+  monedaDeMontosVenta,
+  puedeEscribir,
+  ventaEnSoles,
+  ventaPorConfirmar,
+  type DocumentoMoneda,
+  type MontosVenta,
+} from "@contapp/domain";
 import { motivoLegible, type PropuestaVentasDto, type VentaDto } from "@contapp/shared";
 import { AccesoError } from "../acceso/errores.js";
 import type { PeticionAcceso } from "../acceso/guards/decoradores.js";
@@ -147,6 +157,26 @@ export const montosDe = (v: MontosVenta): MontosVenta => ({
 });
 
 /**
+ * 072 (R-2, R-7): los trece montos de un documento, en soles. Es la única conversión del backend: el alta (también desde el cruce SOL), su
+ * vista previa y «Convertir a soles»; en un documento en soles vuelven igual. Un tipo de cambio ausente o inválido, o unos soles que no caben
+ * en NUMERIC(14,2), son un 400 sin montos en el error.
+ */
+export function montosEnSoles(m: MontosVenta, d: DocumentoMoneda): MontosVenta {
+  try {
+    return montosDe(ventaEnSoles(m, d));
+  } catch (e) {
+    if (e instanceof DineroError) throw new AccesoError("solicitud_invalida");
+    throw e;
+  }
+}
+
+/** 072 (R-8): por confirmar. La moneda se mira antes solo para no leer los montos de miles de ventas que ya están en soles. */
+export const porConfirmar = (f: VentaFila): boolean => monedaDeMontosVenta(f) === "USD" && ventaPorConfirmar(f);
+
+/** 072 (R-8): hay montos o marca originales a los que volver, también tras convertir o confirmar, que no dejan la venta «corregida». */
+export const puedeVolver = (f: VentaFila): boolean => f.puedeVolverAlOriginal ?? f.corregida;
+
+/**
  * Fila de la BD → `VentaDto`: ni la clave interna, ni la propuesta, ni el usuario, ni el estudio. `cuadra` se calcula
  * aquí con el dominio (D26): no hay columna; la fila se devuelve tal cual llegó aunque no cuadre (D3).
  */
@@ -163,10 +193,13 @@ export function aVentaDto(f: VentaFila): VentaDto {
     moneda: f.moneda,
     tipoCambio: f.tipoCambio,
     ...montosDe(f),
-    cuadra: cuadraVenta(f, f.moneda),
+    cuadra: cuadraVenta(f, monedaDeMontosVenta(f)),
+    // 072: siempre viaja (ausente se leería «en soles»).
+    estadoMontos: porConfirmar(f) ? "por_confirmar" : "en_soles",
     // 059b: la versión vigente; el IGV solo se señala en las corregidas, con la misma regla del previo.
     version: f.version,
     corregida: f.corregida,
+    puedeVolverAlOriginal: puedeVolver(f),
     ...(f.corregida && !igvVentaCuadra(f, f.periodo) ? { igvNoCuadra: true as const } : {}),
     // 012b D12: la exclusión vigente (motivo, quién y cuándo) o null.
     exclusion:

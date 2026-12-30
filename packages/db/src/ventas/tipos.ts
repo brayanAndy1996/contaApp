@@ -62,8 +62,16 @@ export type VentaFila = VentaNueva & {
   exclusion: ExclusionLeida | null;
   /** Spec 059b: la versión de los montos de esta fila: la mayor `n` de `venta_version`, o 1 (los de `venta`) si no tiene ninguna. */
   version: number;
-  /** Spec 059b (R-10): algún monto vigente difiere del original. No es «tiene versiones»: al volver al original es `false`. */
+  /**
+   * Spec 059b (R-10): algún monto vigente difiere del original. No es «tiene versiones»: al volver al original es `false`. Tampoco lo es una
+   * convertida a soles (072): como en compras, cambió la moneda de los montos, no la venta.
+   */
   corregida: boolean;
+  /**
+   * Spec 072 (R-8): los montos vigentes o, en una venta en dólares, su marca difieren de los de `venta`: hay a qué volver, también tras
+   * convertir o confirmar. En soles la marca no dice nada y no cuenta. Toda lectura la trae; ausente vale `corregida`.
+   */
+  puedeVolverAlOriginal?: boolean;
 };
 
 /** Los 13 montos de una venta (12 componentes y el total), como cadenas. */

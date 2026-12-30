@@ -23,7 +23,9 @@ export type CodigoVentas =
   | "ya_excluida"
   | "no_excluida"
   | "venta_excluida"
-  | "venta_en_dolares"
+  | "montos_sin_confirmar"
+  | "montos_ya_confirmados"
+  | "venta_sin_tipo_cambio"
   | "version_obsoleta"
   | "sin_cambios";
 
@@ -64,11 +66,15 @@ const ESTADO: Record<CodigoVentas, number> = {
   no_excluible: HttpStatus.CONFLICT,
   ya_excluida: HttpStatus.CONFLICT,
   no_excluida: HttpStatus.CONFLICT,
-  // 059b R-12: primero se restaura; en dólares todavía no se corrige (R-11); alguien cambió la venta antes.
+  // 059b R-12: primero se restaura; alguien cambió la venta antes.
   venta_excluida: HttpStatus.CONFLICT,
-  venta_en_dolares: HttpStatus.CONFLICT,
   version_obsoleta: HttpStatus.CONFLICT,
-  // 059b: los mismos montos, 0.00 sobre 0.00 o volver al original sin estar corregida.
+  // 072 R-8, R-9: una por confirmar no se corrige; lo que no está por confirmar no se convierte ni se confirma otra vez; en dólares y sin
+  // tipo de cambio no se corrige ni se convierte.
+  montos_sin_confirmar: HttpStatus.CONFLICT,
+  montos_ya_confirmados: HttpStatus.CONFLICT,
+  venta_sin_tipo_cambio: HttpStatus.CONFLICT,
+  // 059b: los mismos montos, 0.00 sobre 0.00 o volver al original sin nada que deshacer.
   sin_cambios: HttpStatus.BAD_REQUEST,
 };
 

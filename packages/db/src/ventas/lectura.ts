@@ -86,7 +86,11 @@ export const aVenta = (f: Fila): VentaFila => ({
   // Igual con la versión: sin su lateral, la fila es la de `venta`, o sea, la versión 1.
   version: f.version ?? 1,
   corregida: f.corregida === true,
+  puedeVolverAlOriginal: f.puede_volver === true,
 });
+
+/** Algún monto de la última versión difiere del de `venta`; sin versión no se compara nada. */
+const MONTOS_DISTINTOS = `(${MONTOS_VENTA.map((m) => `vigente_${m}`).join(", ")}) <> (${MONTOS_VENTA.map((m) => `venta.${m}`).join(", ")})`;
 
 /**
  * Una venta tal como vale hoy: con sus montos vigentes (059b) y su exclusión vigente (012b D12: `exclusion_motivo`, `exclusion_por`,
@@ -100,8 +104,9 @@ export const DESDE_VENTA_VIGENTE = `venta left join lateral (
   ${LATERAL_VERSION_VIGENTE}`;
 export const COLUMNAS_VENTA_VIGENTE = `${columnas(montoVigente, MARCA_VIGENTE)}, exclusion_motivo, exclusion_por, exclusion_en,
   coalesce(vigente_n, 1) as version,
-  (vigente_n is not null and (${MONTOS_VENTA.map((m) => `vigente_${m}`).join(", ")})
-    <> (${MONTOS_VENTA.map((m) => `venta.${m}`).join(", ")})) as corregida`;
+  (vigente_n is not null and vigente_accion <> 'convertir' and ${MONTOS_DISTINTOS}) as corregida,
+  (vigente_n is not null and ((venta.moneda <> 'PEN' and (${MARCA_VIGENTE}) is distinct from venta.moneda_montos)
+    or ${MONTOS_DISTINTOS})) as puede_volver`;
 
 // Filtros opcionales: un parámetro nulo desactiva su condición. `q` ya llega con %, _ y \ escapados (escape '\').
 const donde = (total: string): string => `cliente_id = $1 and periodo = $2
