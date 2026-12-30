@@ -13,8 +13,8 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (c
 | A4 | Ronda adversarial de A | adversario | opus | A2 | — | ✓ | 15, 16 | [x] |
 | A5 | Corregir hallazgos de A4 | backend | opus | A4 | — | — | — | [x] |
 | A6 | E2E y criterios de A | tester | sonnet | A3, A5 | — | — | 15, 16 | [x] |
-| A7 | Guía, curso y PR de A | devops | haiku | A6 | — | — | — | [~] |
-| B1 | Pruebas de dominio (rojo) | tester | sonnet | A2 | ✓ | — | 10 a 14 | [ ] |
+| A7 | Guía, curso y PR de A | devops | haiku | A6 | — | — | — | [x] |
+| B1 | Pruebas de dominio (rojo) | tester | sonnet | A2 | ✓ | — | 10 a 14 | [~] |
 | B2 | Pruebas de BD y contratos (rojo) ∥ B3 | tester | sonnet | B1 | ✓ | — | 11 a 13, 17 | [ ] |
 | B3 | Dominio ∥ B2 | backend | opus | B1 | ✓ | — | 10 a 14 | [ ] |
 | B4 | Migración 0117 y `packages/db` ∥ B3, B5 | backend | opus | B2 | ✓ | — | 12, 13, 17 | [ ] |
