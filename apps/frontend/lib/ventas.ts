@@ -295,6 +295,7 @@ export const MENSAJES_VENTAS = {
     // Spec 059b: rechazos al cambiar los montos.
     venta_excluida: "Restaura la venta antes de cambiar sus montos.",
     montos_sin_confirmar: "Primero confirma si los montos están en dólares o en soles.",
+    montos_ya_confirmados: MENSAJES_COMPRAS.rechazoMasiva.montos_ya_confirmados,
     venta_sin_tipo_cambio:
       "La venta está en dólares y no tiene tipo de cambio: no se puede corregir. Exclúyela o corrígela en el origen.",
     version_obsoleta: "Otra persona cambió esta venta. Revisa los montos y vuelve a intentarlo.",

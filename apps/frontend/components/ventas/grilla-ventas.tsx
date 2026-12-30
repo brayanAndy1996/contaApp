@@ -109,7 +109,8 @@ function MenuVenta({
         {conEscrituras && porConfirmar && item("ya_en_soles", M.montosSoles.yaEnSoles)}
         {conEscrituras && corregible && item("corregir", COR.corregir)}
         {conEscrituras && item("cero", COR.cero)}
-        {conEscrituras && v.corregida && item("original", COR.volver)}
+        {/* 072: convertida o confirmada no es «Corregida», pero tiene a qué volver. */}
+        {conEscrituras && (v.puedeVolverAlOriginal ?? v.corregida) && item("original", COR.volver)}
         {item("historial", COR.historial)}
       </DropdownMenuContent>
     </DropdownMenu>

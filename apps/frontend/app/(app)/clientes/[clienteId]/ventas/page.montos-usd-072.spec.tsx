@@ -273,8 +273,85 @@ describe("072 · «Convertir a soles» y «Ya están en soles»", () => {
   });
 });
 
+describe("072 · rechazo por montos ya confirmados", () => {
+  it("409 `montos_ya_confirmados`: lo dice, no deja repetir y recarga la fila", async () => {
+    const f = await montar({
+      extra: {
+        [rutaVersiones(POR_CONFIRMAR)]: ok(versionesVentaDe([versionUsd(1, "original")])),
+        [VISTA]: ok({ montos: EN_SOLES }),
+        [rutaMoneda(POR_CONFIRMAR)]: { status: 409, cuerpo: { codigo: "montos_ya_confirmados" } },
+      },
+    });
+    const user = userEvent.setup();
+    await elegir(user, "F001-7", T.convertir);
+    const dialogo = await screen.findByRole("alertdialog", { name: T.convertir });
+    await within(dialogo).findByRole("table");
+    const lecturas = f.lecturas().length;
+    const confirmar = within(dialogo).getByRole<HTMLButtonElement>("button", { name: T.confirmarConvertir });
+    await user.click(confirmar);
+    expect(await within(dialogo).findByText(M.errores.montos_ya_confirmados!)).toBeTruthy();
+    expect(confirmar.disabled).toBe(true);
+    await vi.waitFor(() => expect(f.lecturas().length).toBeGreaterThan(lecturas));
+    expect(screen.queryByText(T.convertida)).toBeNull();
+  });
+});
+
 describe("072 · historial, volver al original y corrección", () => {
-  const convertida = ventaDe({ ...COMO_AGREGADA, numero: "11", ...EN_SOLES, estadoMontos: "en_soles", version: 2, corregida: true });
+  // Como en compras: convertir o confirmar no deja la venta «Corregida», pero hay a qué volver.
+  const convertida = ventaDe({
+    ...COMO_AGREGADA,
+    numero: "11",
+    ...EN_SOLES,
+    estadoMontos: "en_soles",
+    version: 2,
+    puedeVolverAlOriginal: true,
+  });
+  const confirmadaEnSoles = ventaDe({
+    ...COMO_AGREGADA,
+    numero: "12",
+    estadoMontos: "en_soles",
+    version: 2,
+    puedeVolverAlOriginal: true,
+  });
+
+  it.each([
+    ["convertida", convertida, "F001-11"],
+    ["«Ya están en soles»", confirmadaEnSoles, "F001-12"],
+  ])("%s: ofrece «Volver al original» sin decir «Corregida»; sin permiso de escritura, no", async (_caso, venta, clave) => {
+    await montar({ filas: [venta] });
+    const user = userEvent.setup();
+    expect(textos(await itemsDe(user, clave))).toEqual([COR.corregir, COR.cero, COR.volver, COR.historial]);
+    expect(within(fila(venta)).queryByText(COR.insigniaCorregida)).toBeNull();
+    cleanup();
+    await montar({ filas: [venta], permisos: PERMISOS.lectura });
+    expect(textos(await itemsDe(user, clave))).toEqual([COR.historial]);
+  });
+
+  it("si el servidor dice que no hay a qué volver, no se ofrece", async () => {
+    await montar({ filas: [{ ...convertida, puedeVolverAlOriginal: false }] });
+    expect(textos(await itemsDe(userEvent.setup(), "F001-11"))).not.toContain(COR.volver);
+  });
+
+  it("«Ya están en soles»: volver al original muestra los dólares y avisa que quedará por confirmar", async () => {
+    const confirmada = versionesVentaDe([versionUsd(1, "original"), versionVentaDe(2, "confirmar", EN_DOLARES)]);
+    const f = await montar({
+      filas: [confirmadaEnSoles],
+      extra: {
+        [rutaVersiones(confirmadaEnSoles)]: ok(confirmada),
+        [`POST ${BASE}/${confirmadaEnSoles.id}/original`]: ok({ ...confirmadaEnSoles, version: 3 }),
+      },
+    });
+    const user = userEvent.setup();
+    await elegir(user, "F001-12", COR.volver);
+    const dialogo = await screen.findByRole("alertdialog", { name: `${COR.volver} F001-12` });
+    await within(dialogo).findByRole("table");
+    expect(within(dialogo).getByText("S/ 118.00")).toBeTruthy();
+    expect(within(dialogo).getByText("US$ 118.00")).toBeTruthy();
+    expect(within(dialogo).getByText(`${COR.volveraADolares} ${COR.volveraPorConfirmar}`)).toBeTruthy();
+    await user.click(within(dialogo).getByRole("button", { name: M.confirmar }));
+    expect(await screen.findByText(COR.devuelta)).toBeTruthy();
+    expect(f.de(`POST ${BASE}/${confirmadaEnSoles.id}/original`)[0]!.body).toEqual({ versionBase: 2 });
+  });
   const versiones = versionesVentaDe([versionUsd(1, "original"), versionVentaDe(2, "convertir", EN_SOLES)]);
 
   it("el historial dice la moneda de cada versión y el nombre de la acción", async () => {

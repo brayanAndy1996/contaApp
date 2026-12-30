@@ -365,6 +365,8 @@ export interface VentaVista {
   igvNoCuadra?: true;
   /** 072: un servidor anterior no lo envía (en soles). */
   estadoMontos?: "en_soles" | "por_confirmar";
+  /** 072: hay a qué volver; un servidor anterior no lo envía (vale `corregida`). */
+  puedeVolverAlOriginal?: boolean;
 }
 
 let contadorVentas = 0;
