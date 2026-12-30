@@ -122,7 +122,7 @@ describe("060 adv 2 · una sola cifra en todas partes", () => {
       factura(3, { baseIvap: "500.00", ivap: "20.00", total: "520.00" }),
       factura(4, { baseGravada: "50.00", igv: "9.00", isc: "3.00", icbper: "0.50", otros: "2.00", exonerada: "30.00", inafecta: "7.00", total: "101.50" }),
       factura(5, nota, { tipo: "07", serie: "FC01" }),
-      factura(6, { baseGravada: "100.00", igv: "18.00", descuentoBase: "-10.00", descuentoIgv: "-1.80", exportacion: "40.00", total: "146.20" }, { moneda: "USD", tipoCambio: "3.750" }),
+      factura(6, { baseGravada: "375.00", igv: "67.50", descuentoBase: "-37.50", descuentoIgv: "-6.75", exportacion: "150.00", total: "548.25" }, { moneda: "USD", tipoCambio: "3.750" }),
       factura(7, { exportacion: "900.00", descuentoIgv: "-5.00", total: "895.00" }),
     ], { usuarioId: E.titular.id })) as string[];
     await v.b.sql("update venta set mod_fecha = '2026-09-15', mod_tipo = '01', mod_serie = 'F002', mod_numero = '5' where id = $1", [nc]);
@@ -134,7 +134,7 @@ describe("060 adv 2 · una sola cifra en todas partes", () => {
     await ok(post(c, `/${f1}/corregir`, { versionBase: 1, montos: componentes({ baseGravada: "1000.00", igv: "180.00", descuentoBase: "-300.00", descuentoIgv: "-54.00" }) }));
     await ok(post(c, `/${fuera}/excluir`, { motivo: "Emitida por error" }));
 
-    // En soles; la USD × 3.75: 375.00, 67.50, -37.50, -6.75, 150.00 = 548.25.
+    // 072 (R-6): la USD del SIRE ya viene en soles (US$ × 3.75): 375.00, 67.50, -37.50, -6.75, 150.00 = 548.25.
     const esperado = trece({
       baseGravada: "1425.00", descuentoBase: "-437.50", igv: "256.50", descuentoIgv: "-78.75", exportacion: "2661.00", exonerada: "30.00",
       inafecta: "7.00", isc: "3.00", icbper: "0.50", otros: "2.00", total: "3868.75",
@@ -155,7 +155,8 @@ describe("060 adv 2 · una sola cifra en todas partes", () => {
       const i = hoja!.filas[0]!.findIndex((x) => x?.valor === titulo);
       const enExcel = hoja!.filas.slice(1).reduce((s, f) => s + centimosDeCelda(f[i]!.valor), 0n);
       expect(enExcel, titulo).toBe(cuentan.reduce((s, f) => s + centavos(f[k]), 0n));
-      const enSoles = cuentan.reduce((s, f) => s + (f.moneda === "USD" ? (centavos(f[k]) * 375n) / 100n : centavos(f[k])), 0n);
+      // 072 (corte 2): la grilla ya trae la USD en soles; no se multiplica por el tipo de cambio.
+      const enSoles = cuentan.reduce((s, f) => s + centavos(f[k]), 0n);
       expect(enTexto(enSoles), `grilla ${k}`).toBe((esperado as Record<string, string>)[k]);
     }
     // Original del SIRE: 144 + 9 − 18 + 60.75 − 5 = 190.75; vigente 256.50 − 78.75 = 177.75.

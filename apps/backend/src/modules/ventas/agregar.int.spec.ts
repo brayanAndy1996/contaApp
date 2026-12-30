@@ -201,10 +201,15 @@ describe("CA-8 · agregar la 291", () => {
       }),
     );
     expect(r.status, r.text).toBe(201);
+    // 072 (corte 2, R-7): lo guardado son los soles (cada columna × 3.300; 1.25 → 4.13), no los dólares.
     expect(r.body).toMatchObject({
       moneda: "USD",
       tipoCambio: "3.300",
-      total: "136.75",
+      baseGravada: "330.00",
+      igv: "59.40",
+      otros: "4.13",
+      total: "451.28",
+      estadoMontos: "en_soles",
       tipoDocContraparte: "6",
       docContraparte: "20700000011",
     });

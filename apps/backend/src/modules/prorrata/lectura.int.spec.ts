@@ -370,12 +370,13 @@ describe("R-5, R-2b y CA-3 · origen por mes, rectificatorias y avisos", () => {
     expect(mesDe(r.body, "202512")).toMatchObject({ origen: "sire", gravadas: "0.00", manual: null, versionManual: 2, sireCargado: true });
   });
 
-  it("SIRE (R-2): suma PEN, convierte cada USD fila a fila con redondearSunat, las notas de crédito restan, las agregadas cuentan y la USD sin tipo de cambio no suma (avisa)", async () => {
+  // 072 (corte 2, R-6): la USD del SIRE con tipo de cambio ya viene en soles (100.00 + 18.00 + 10.00 a 3.700) y no se convierte.
+  it("SIRE (R-2): suma PEN y las USD en soles, las notas de crédito restan, las agregadas cuentan y la USD sin tipo de cambio no suma (avisa)", async () => {
     const c = await nuevoCliente();
     const filas = [
       facturaVenta("F001", 1, "1000.00", "180.00"),
       ventaNoGravada("F001", 2, { exonerada: "200.00", inafecta: "50.00" }),
-      facturaVenta("F001", 3, "100.00", "18.00", { moneda: "USD", tipoCambio: "3.700", exonerada: "10.00", total: "128.00" }),
+      facturaVenta("F001", 3, "370.00", "66.60", { moneda: "USD", tipoCambio: "3.700", exonerada: "37.00", total: "473.60" }),
       fila("F001", 4, { tipo: "07", baseGravada: "-100.00", igv: "-18.00", total: "-118.00" }), // nota de crédito: monto negativo, resta
       facturaVenta("F001", 5, "500.00", "90.00", { moneda: "USD", total: "590.00" }), // USD sin tipo de cambio: fuera, con aviso
     ];
@@ -385,11 +386,11 @@ describe("R-5, R-2b y CA-3 · origen por mes, rectificatorias y avisos", () => {
     const r = await ver(contador, c, M);
     expect(r.status, r.text).toBe(200);
     const m = mesDe(r.body, "202601");
-    // gravadas = 1000.00 + (100.00 × 3.700 = 370.00) − 100.00 + 30.00 = 1300.00; exportaciones 0.00 (R-2b);
-    // no gravadas = 200.00 + 50.00 + (10.00 × 3.700 = 37.00) = 287.00; total = 1587.00.
+    // gravadas = 1000.00 + 370.00 − 100.00 + 30.00 = 1300.00; exportaciones 0.00 (R-2b);
+    // no gravadas = 200.00 + 50.00 + 37.00 = 287.00; total = 1587.00.
     expect(m).toMatchObject({ origen: "sire", gravadas: "1300.00", exportaciones: "0.00", noGravadas: "287.00", total: "1587.00", sireCargado: true });
-    // 072 (corte 1): la USD que sí se convierte va «sin comprobar»; los montos no cambian.
-    expect([...m.avisos].sort()).toEqual(["sire_sin_exportaciones", "usd_sin_comprobar", "usd_sin_tipo_cambio"]);
+    // 072 (corte 2): la USD del SIRE ya no avisa.
+    expect([...m.avisos].sort()).toEqual(["sire_sin_exportaciones", "usd_sin_tipo_cambio"]);
     // Y es la misma cifra que el resumen de 013 para ese mes (mismas filas: igual `igv` y gravadas del resumen).
     const res = await v.http(contador, "GET", `${rutaVentasPeriodo(c.id, "202601")}/resumen`);
     expect(res.status, res.text).toBe(200);

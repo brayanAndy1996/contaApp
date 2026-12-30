@@ -879,12 +879,13 @@ describe("CA-5 · factura en USD con tipo de cambio de 3 decimales", () => {
     });
     expect(typeof f.tipoCambio).toBe("string");
 
+    // 072 (corte 2, R-7): se envían los dólares del emitido y se guardan los soles.
     const r = await agregar(contador, c, b.ventaDesde(f));
     expect(r.status, r.text).toBe(201);
     expect(r.body).toMatchObject({
       moneda: "USD",
       tipoCambio: "3.752",
-      total: "1180.00",
+      total: "4427.36",
       tipoDocContraparte: "6",
       docContraparte: "20700000011",
     });
@@ -892,9 +893,9 @@ describe("CA-5 · factura en USD con tipo de cambio de 3 decimales", () => {
     expect(guardada).toMatchObject({
       moneda: "USD",
       tipo_cambio: "3.752",
-      base_gravada: "1000.00",
-      igv: "180.00",
-      total: "1180.00",
+      base_gravada: "3752.00",
+      igv: "675.36",
+      total: "4427.36",
     });
     expect((await leer(contador, c)).body.faltantes).toEqual([]);
   });

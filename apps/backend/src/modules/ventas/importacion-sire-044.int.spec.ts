@@ -198,7 +198,8 @@ describe("CA-1 · confirmar el archivo real: se guarda como importacion, igual q
     const ventas = await v.ventas(c.id);
     const por = (clave: string) => ventas.find((x) => x.clave === clave);
     expect(por("07|F001|1")).toMatchObject({ total: "-59.00", base_gravada: "-50.00", igv: "-9.00" });
-    expect(por("01|F002|1")).toMatchObject({ moneda: "USD", total: "236.00" });
+    // 072 (corte 2): el SIRE trae la F002-1 en soles (US$ 236.00 a 3.300).
+    expect(por("01|F002|1")).toMatchObject({ moneda: "USD", total: "778.80" });
     expect(sinCeros(por("01|F002|1")!.tipo_cambio)).toBe("3.3");
     expect(por("03|B001|290")).toMatchObject({ doc_contraparte: "-", tipo_doc_contraparte: "0", total: "118.00" });
     expect(por("03|B001|292")).toBeDefined();

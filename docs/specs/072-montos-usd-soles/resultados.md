@@ -248,3 +248,38 @@ Nuevas: `venta-moneda-072{,-repos,-archivos}.spec` (aislamiento; 89 rojas, 6 ver
 | `moneda-montos-072-archivos`: título (el libro de ventas ya avisa, por sus ventas) | plan, «Datos existentes» |
 
 Sin fijar: si el trigger deja corregir una agregada USD que entró en 0.00 y sin marca (para el dominio no está por confirmar).
+
+## Entrega B · B6: fixtures y pruebas de backend y worker (rojo)
+
+F002-1 del SIRE mock en 660.00 + 118.80 (JSON, TXT y copia del dominio); SOL sigue en dólares. Nuevas: `ventas-usd-072.int` (49; 41 rojas), lupa en `detalle-venta.spec` (8; 7 rojas), worker `moneda-montos-072.int` (+5), `hu40` (2 rutas) y 1 en `sunat`.
+
+| Suite | Rojas | Verdes | Motivo del rojo |
+|---|---|---|---|
+| backend unitarias | 7 | 1950 | lupa sin `xmlOriginal` ni `comparable` |
+| backend integración | 66 | 6294 | 41 nuevas, 9 `hu40`, 14 viejas cambiadas y 2 de rendimiento |
+| worker unitarias / integración | 0 / 3 | 1021 / 1120 | el archivo de ventas no queda `montos_en_soles` |
+| `sunat` | 15 | 1517 | `pvsire/generar-sintetico.ts` no da `moneda` (producción, B7) |
+| `domain`, `sire-archivo` | 0 | 5575 y 547 | — |
+
+Rendimiento: `prorrata.rendimiento` sola pasa; `importacion-060.rendimiento` («volver a importar», 1,3 × la base) falla también sola y ya fallaba antes de B6. No se repitieron aislamiento, `db`, `shared` ni E2E.
+
+| Expectativa vieja cambiada | Motivo |
+|---|---|
+| `resumen`, `prorrata/{lectura,r2,exportacion-060}`, `excluir-exportar-059.adv`, `ronda2-060.adv`, `corregir-059b.adv`, `exportacion-060.int` | R-6: la USD del SIRE se siembra en soles; sin `usd_sin_comprobar`; `porConfirmar` |
+| `corregir.int`: `venta_en_dolares` → se corrige | R-9 |
+| `agregar.int`, `cruce-sol` CA-5: se guardan soles | R-7 |
+| `exportar.int`, `correccion-efectos`: «Sin comprobar» → «Soles» | plan, «Consumidores» |
+| `lupa-lectura`: el XML en USD se compara en soles | R-11 |
+| `importacion-sire-044`, `sire-archivo/mapeo-{ventas,oficial}`, `resumen.spec` (dominio) | fixture F002-1 |
+| worker: H-072-7, `montos_en_soles` vacío → `true` | corte 2: las ventas ya van en soles |
+
+Pruebas viejas cambiadas por B8: responden a la spec y no relajan nada (10 archivos, 227 verdes).
+
+Supuestos que las pruebas fijan para B7:
+- «corregida» es `false` tras convertir o confirmar (como en compras), pero `…/original` debe funcionar en ambas; hoy exige `corregida`.
+- `monedaMontos` por versión es `monedaDeMontosVenta`; `estadoMontos` y `porConfirmar` van siempre.
+- Excel: «Soles», «Por confirmar» o «Dólares (sin tipo de cambio)». Desbordes: 400 `solicitud_invalida`.
+
+Sin fijar:
+- Código al decidir sobre algo que no está por confirmar (se acepta 400 o 409; compras usa `montos_ya_confirmados`, que ventas no traduce).
+- **Pantalla:** la grilla ofrece «Volver al original» solo si `corregida`. Tras «Ya están en soles» no lo ofrece (R-8, CA-12) y, con la regla de arriba, tampoco tras «Convertir»; la ficción de `page.montos-usd-072` supone `corregida: true`. Falta otra señal.

@@ -232,12 +232,10 @@ describe("resumirVentas · USD sin tipo de cambio (P-10, CA-9)", () => {
 });
 
 describe("resumirVentas · fixture del contribuyente de prueba (CA-9)", () => {
-  // 072 (corte 2, R-6): el fixture es la propuesta del SIRE, que trae la F002-1 (US$ 200.00 + 36.00 a 3.300) ya en soles; así la
-  // entregará el mock (plan 072, F002-1 en 660.00 + 118.80). Los totales del periodo no cambian, pero ya no se convierte.
-  const EN_SOLES = { baseGravada: "660.00", igv: "118.80", total: "778.80" };
+  // 072 (corte 2, R-6): el fixture es la propuesta del SIRE, que trae la F002-1 (US$ 200.00 + 36.00 a 3.300) ya en soles
+  // (660.00 + 118.80). Los totales del periodo no cambian, pero ya no se convierte.
   const filas: Fila[] = FIXTURE_VENTAS_202610.map(({ serie, numero, ...resto }) => ({
     ...resto,
-    ...(serie === "F002" && numero === "1" ? EN_SOLES : {}),
     origen: "sire",
     monedaMontos: null,
     clave: `${resto.tipo}|${serie}|${numero}`,

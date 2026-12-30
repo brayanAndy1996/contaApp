@@ -56,7 +56,7 @@ La razón social del contribuyente (columna 2) **varía por fila** a propósito 
 | 03 B001-290 | Boleta a consumidor final: tipo y número de documento vacíos (P-5) |
 | 03 B001-292 | Boleta con ICBPER `0.5`, total `59.5` |
 | 07 F001-1 | Nota de crédito negativa (`-50`, `-9`, `-59`) con documento modificado |
-| 01 F002-1 | USD, TC 3.300: `200` / `36` / `236` |
+| 01 F002-1 | USD, TC 3.300, montos en soles (072): `660` / `118.8` / `778.8` |
 | 01 F001-12 | Exonerada `150` (cliente `20700000100`) |
 | 01 F001-13 | Inafecta `80` |
 
@@ -120,7 +120,7 @@ Sin XML. Montos en la moneda del comprobante. Cada (tipo, serie) se evalúa por 
 | Boleta 291 | 03 B001-290 (118.00) y 03 B001-292 (59.00) | Falta B001-291 (CA-6, CA-8, CA-11) |
 | Serie completa | 01 F001-10, F001-11 y F001-12 | «Numeración completa»; empieza en 10, así que no genera faltantes anteriores |
 | Nota de crédito | 07 F001-1: base -50.00, IGV -9.00, total -59.00 | La NC resta (CA-9) |
-| USD con tipo de cambio | 01 F002-1: base 200.00, IGV 36.00, total 236.00 USD, TC 3.300 (778.80 PEN) | Conversión a soles (CA-9) |
+| USD con tipo de cambio | 01 F002-1: USD, TC 3.300; el SIRE trae los montos en soles (072, R-6): base 660.00, IGV 118.80, total 778.80 (US$ 236.00, que es lo que lista SOL) | No se convierte otra vez |
 | USD sin tipo de cambio | 01 F002-2: total 118.00 USD, sin `tipoCambio` | `sinConvertir` y `usd_sin_tipo_cambio` (CA-9) |
 | Salto de varios números | 03 B003-400, B003-401 y B003-405 | Faltan B003-402 a B003-404 (un rango) |
 | Base exonerada | 01 F001-12: exonerada 150.00, total 150.00 | Columna `exonerada` |

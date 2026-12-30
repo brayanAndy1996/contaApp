@@ -9,6 +9,7 @@ import type {
   TokenSire,
 } from "../puertos.js";
 import { MockSireApiClient } from "./sire-api-client.mock.js";
+import { MockSolEmitidos } from "./sol-emitidos.mock.js";
 
 // Spec 013 (D2, D12, D14b; CA-1, CA-2). Contrato fijado por estas pruebas (plan: Contratos, Puertos):
 //  - `FilaVentaSire { tipo, serie, numero, tipoDocContraparte?, docContraparte, fechaEmision, moneda,
@@ -201,6 +202,16 @@ describe("MockSireApiClient ventas: fixture del contribuyente de prueba (CA-1)",
     expect(usd.some((f) => f.tipoCambio !== undefined)).toBe(true);
     expect(usd.some((f) => f.tipoCambio === undefined)).toBe(true);
     expect(p.filas.some((f) => f.exonerada !== "0.00")).toBe(true);
+  });
+
+  // Spec 072 (corte 2, R-6): el SIRE entrega la F002-1 (US$ 200.00 + 36.00 a 3.300) ya en soles; SOL la lista en dólares.
+  it("072: la F002-1 en dólares llega en soles (660.00 + 118.80) y los emitidos de SOL siguen en dólares", async () => {
+    const usd = (await ventas(RUC, "202610")).filas.find((f) => f.serie === "F002" && f.numero === "1");
+    expect(usd).toMatchObject({ moneda: "USD", tipoCambio: "3.300", baseGravada: "660.00", igv: "118.80", total: "778.80" });
+    const emitidos = await new MockSolEmitidos().listarComprobantesEmitidos({ ruc: RUC, usuarioSol: "PRUEBA", claveSol: "prueba" }, { periodo: "202610" });
+    expect(emitidos.find((f) => f.serie === "F002" && f.numero === "1")).toMatchObject({
+      moneda: "USD", tipoCambio: "3.300", baseGravada: "200.00", igv: "36.00", total: "236.00",
+    });
   });
 
   it("el documento de la contraparte es `-` en boletas de consumidor final y un RUC con tipo 6 en facturas", async () => {
