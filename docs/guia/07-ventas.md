@@ -324,7 +324,7 @@ Cosas que conviene saber:
 - Escribes los montos **en soles**, como los declara el archivo. El diálogo lo dice: «Escribe los montos en soles (S/), como los declara el archivo. El comprobante está en dólares, tipo de cambio 3.750: la moneda y el tipo de cambio no cambian.». La moneda y el tipo de cambio de la venta no cambian.
 - Hace falta que la venta tenga tipo de cambio y que sus montos ya estén confirmados. Si está «Por confirmar», el menú «Más» ofrece «Convertir a soles» o «Ya están en soles» en lugar de «Corregir montos»: confírmala primero.
 - Sin tipo de cambio, el menú no ofrece «Corregir montos». Si aun así llegas a guardar, el servidor responde «La venta está en dólares y no tiene tipo de cambio: no se puede corregir. Exclúyela o corrígela en el origen.».
-- Ejemplo con las cifras de la spec: una venta de US$ 100.00 + 18.00 con tipo de cambio 3.750 está guardada como 375.00 + 67.50. Si el archivo dice 370.00 + 66.60, escribes esas cifras en soles: la venta queda en 436.60, en USD y con tipo de cambio 3.750, y el IGV baja de 67.50 a 66.60.
+- Ejemplo: una venta de US$ 100.00 + 18.00 con tipo de cambio 3.750 está guardada como 375.00 + 67.50. Si el archivo dice 370.00 + 66.60, escribes esas cifras en soles: la venta queda en 436.60, en USD y con tipo de cambio 3.750, y el IGV baja de 67.50 a 66.60.
 
 ### Poner en 0.00 una venta anulada o de baja
 
@@ -397,7 +397,7 @@ Lo ve cualquiera que pueda ver las ventas, también con el rol Lectura, en venta
 
 | Caso | Qué hacer |
 |---|---|
-| Venta en **dólares** «Por confirmar» | Confírmala primero con «Convertir a soles» o «Ya están en soles». Mientras tanto puedes ponerla en 0.00, ver el historial y excluirla. |
+| Venta en **dólares** «Por confirmar» | Confírmala primero con «Convertir a soles» o «Ya están en soles». Mientras tanto puedes ponerla en 0.00, ver el historial y quitarla. |
 | Venta en **dólares** sin tipo de cambio | No se corrige en ContApp. Ponla en 0.00 si está anulada, o exclúyela con un motivo. La corrección de fondo va en tu sistema de facturación. |
 | Venta **excluida** | Restáurala primero. En su menú «Más» solo sale «Historial». |
 | Periodo **generado** o **enviado a SUNAT** | Reábrelo primero. Las opciones del menú salen apagadas, salvo «Historial». |
