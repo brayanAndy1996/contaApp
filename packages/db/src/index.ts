@@ -291,7 +291,15 @@ export type {
 export { propuesta, propuestaDiferencia } from "./schema/propuestas";
 export { venta, ventaExclusion, ventaPeriodo, ventaSaltoJustificado, ventaVersion } from "./schema/ventas";
 // Spec 059b: versiones de los montos de una venta (la 1 es `venta`). Las escrituras rechazan con VentasRepoError; 23505 = versión obsoleta.
-export { corregirVenta, leerVersionesVenta, ponerVentaEnCero, volverVentaAlOriginal } from "./ventas/versiones";
+// 072: `convertirVentaASoles` y `confirmarVentaEnSoles` sacan de «por confirmar» a una agregada en dólares.
+export {
+  confirmarVentaEnSoles,
+  convertirVentaASoles,
+  corregirVenta,
+  leerVersionesVenta,
+  ponerVentaEnCero,
+  volverVentaAlOriginal,
+} from "./ventas/versiones";
 // Spec 012b: estado del periodo de ventas, exclusión de ventas del SIRE (desde 059a, con o sin error) y las listas del previo y del worker.
 export { fijarEstadoPeriodoVentas, leerEstadoPeriodoVentas } from "./ventas/periodo";
 export { exclusionVigente, excluirVenta, restaurarVenta } from "./ventas/exclusion";

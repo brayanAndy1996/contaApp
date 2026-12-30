@@ -13,27 +13,44 @@ import type {
 /** «Todas» entrega como máximo 5.000 filas (D10); el resto se pide paginando. */
 export const TOPE_TODAS = 5000;
 
-const columnas = (monto: (m: MontoVenta) => string): string => `id, cliente_id, periodo, propuesta_id, origen, clave, tipo, serie,
+const columnas = (monto: (m: MontoVenta) => string, marca: string): string => `id, cliente_id, periodo, propuesta_id, origen, clave, tipo, serie,
   numero, numero_n, to_char(fecha, 'YYYY-MM-DD') as fecha, tipo_doc_contraparte, doc_contraparte, moneda,
   tipo_cambio::text as tipo_cambio, ${MONTOS_VENTA.map((m) => `${monto(m)}::text as ${m}`).join(", ")},
-  valor_fob::text as valor_fob, op_gratuitas::text as op_gratuitas, creada_por, creada_en,
+  ${marca} as moneda_montos, valor_fob::text as valor_fob, op_gratuitas::text as op_gratuitas, creada_por, creada_en,
   ${COLUMNAS_DATOS_VENTA}`;
 
-/** Columnas de `venta` en la forma de `VentaFila`, con los montos ORIGINALES: montos y tipo de cambio como cadenas, fecha AAAA-MM-DD. */
-export const COLUMNAS_VENTA = columnas((m) => m);
+/** Columnas de `venta` en la forma de `VentaFila`, con los montos ORIGINALES y su marca: montos y tipo de cambio como cadenas, fecha AAAA-MM-DD. */
+export const COLUMNAS_VENTA = columnas((m) => m, "moneda_montos");
+
+/**
+ * Spec 072 (0117): la marca de una fila de `venta_version`. Una versión «cero» sin marca vale PEN: así la escribe la versión anterior de la
+ * app, y 0.00 no tiene nada que confirmar.
+ */
+const marcaDeVersion = (accion: string, marca: string): string => `case ${accion} when 'cero' then 'PEN' else ${marca} end`;
+export const MARCA_DE_VERSION = marcaDeVersion("accion", "moneda_montos");
 
 /**
  * Spec 059b (R-10): la última versión de los montos de cada `venta` (columnas `vigente_*`, nulas si no tiene ninguna). Es el único sitio que
  * dice cuál es la vigente: grilla, resumen, archivo y prorrata lo comparten. Búsqueda por la única (tenant_id, venta_id, n) recorrida al
- * revés; toda lectura que lo use va dentro de `leerPorIndice` (o `porIndice` con su error).
+ * revés; toda lectura que lo use va dentro de `leerPorIndice` (o `porIndice` con su error). Quien recorre muchas ventas y usa pocos montos
+ * pide solo esos.
  */
-export const LATERAL_VERSION_VIGENTE = `left join lateral (
-    select y.n as vigente_n, ${MONTOS_VENTA.map((m) => `y.${m} as vigente_${m}`).join(", ")}
+export const lateralVersionVigente = (montos: readonly MontoVenta[]): string => `left join lateral (
+    select y.n as vigente_n, y.accion as vigente_accion, y.moneda_montos as vigente_moneda_montos,
+        ${montos.map((m) => `y.${m} as vigente_${m}`).join(", ")}
       from venta_version y where y.tenant_id = venta.tenant_id and y.venta_id = venta.id order by y.n desc limit 1
   ) vv on true`;
+export const LATERAL_VERSION_VIGENTE = lateralVersionVigente(MONTOS_VENTA);
 
-/** El monto vigente de `venta` en una consulta que une `LATERAL_VERSION_VIGENTE`. */
+/** El monto vigente de `venta` en una consulta que une `lateralVersionVigente`. */
 export const montoVigente = (m: MontoVenta): string => `coalesce(vigente_${m}, venta.${m})`;
+
+/**
+ * La marca de los montos vigentes, igual que `montoVigente`. No es un `coalesce`: la vigente puede estar sin marca. Se resuelve fuera del
+ * lateral para que solo la pague quien la lee (la prorrata, solo en las ventas en dólares).
+ */
+export const MARCA_VIGENTE = `case when vigente_n is null then venta.moneda_montos
+    else ${marcaDeVersion("vigente_accion", "vigente_moneda_montos")} end`;
 
 // Orden de la grilla (D10): tipo, serie, número numérico y, al final de la serie, los no evaluables por su texto.
 const ORDEN = `order by tipo, serie, numero_n nulls last, numero, id`;
@@ -55,6 +72,7 @@ export const aVenta = (f: Fila): VentaFila => ({
   moneda: f.moneda,
   tipoCambio: f.tipo_cambio,
   ...montosDeFila(f),
+  monedaMontos: f.moneda_montos,
   valorFob: f.valor_fob,
   opGratuitas: f.op_gratuitas,
   creadaPor: f.creada_por,
@@ -80,7 +98,7 @@ export const DESDE_VENTA_VIGENTE = `venta left join lateral (
       from venta_exclusion x where x.tenant_id = venta.tenant_id and x.venta_id = venta.id and x.restaurada_en is null
   ) ex on true
   ${LATERAL_VERSION_VIGENTE}`;
-export const COLUMNAS_VENTA_VIGENTE = `${columnas(montoVigente)}, exclusion_motivo, exclusion_por, exclusion_en,
+export const COLUMNAS_VENTA_VIGENTE = `${columnas(montoVigente, MARCA_VIGENTE)}, exclusion_motivo, exclusion_por, exclusion_en,
   coalesce(vigente_n, 1) as version,
   (vigente_n is not null and (${MONTOS_VENTA.map((m) => `vigente_${m}`).join(", ")})
     <> (${MONTOS_VENTA.map((m) => `venta.${m}`).join(", ")})) as corregida`;
