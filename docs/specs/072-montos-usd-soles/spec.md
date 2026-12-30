@@ -1,6 +1,6 @@
 # Spec 072 · Montos en soles para comprobantes en dólares
 
-Estado: corte 1 hecho (2026-12-24, PR #35); corte 2 planificado (2026-12-29), **por aprobar**: P-7 a P-9 (spec aprobada por el usuario, 2026-12-23)
+Estado: corte 1 hecho (2026-12-24, PR #35); corte 2 aprobado (2026-12-30): P-7 (a) y P-8 (a); P-9 sin responder, no bloquea (spec aprobada por el usuario, 2026-12-23)
 Nivel de riesgo: **A** — (1) sí: infla el crédito fiscal; (3) sí: nada lo señala; (4) sí: origen, tipo de cambio (TC), XML y datos guardados.
 Cubre: RF-193 (nuevo, M17); corrige RF-067, RF-069, RF-093, RF-100, RF-102 y RF-134 · HU-18, HU-25, HU-36
 
@@ -94,7 +94,7 @@ Corte 2: 013 D9 y D11 · 026 R-2 · 034 D-2 y D-5 · 043 punto [B] 6 (umbral en 
 ## Pregunta abierta (no bloquea)
 - **P-5 · ¿Ya se envió a SUNAT un archivo con compras USD agregadas? (usuario, 2026-12-24):** no se envió ninguno; no hay periodos que corregir.
 
-## Preguntas abiertas del corte 2
+## Preguntas del corte 2 (P-7 y P-8 decididas: (a); P-9, abierta)
 - **P-7 · ¿Se publica la parte de compras sin esperar la comparación?** La lupa y las reglas con XML en dólares no dependen de P-1.
   - (a) Dos entregas: primero compras; ventas, cuando la comparación diga «en soles». Si sale mal, solo se detiene ventas.
   - (b) Todo junto: un solo despliegue, pero compras espera también.

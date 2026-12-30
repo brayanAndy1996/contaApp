@@ -7,7 +7,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (c
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | CA | Estado |
 |---|---|---|---|---|---|---|---|---|
 | V0 | Comparar una venta USD real con su PDF ∥ todo | usuario | — | — | — | — | 18 | [ ] |
-| A1 | Pruebas del XML convertido (rojo) | tester | sonnet | P-7 | ✓ | — | 15, 16 | [ ] |
+| A1 | Pruebas del XML convertido (rojo) | tester | sonnet | P-7 | ✓ | — | 15, 16 | [~] |
 | A2 | Reglas y lupa de compras | backend | opus | A1 | ✓ | — | 15, 16 | [ ] |
 | A3 | Pantalla de la lupa de compras ∥ A4 | frontend | sonnet | A2 | — | — | 15 | [ ] |
 | A4 | Ronda adversarial de A | adversario | opus | A2 | — | ✓ | 15, 16 | [ ] |
