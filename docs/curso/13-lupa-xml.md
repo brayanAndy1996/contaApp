@@ -262,6 +262,8 @@ La solución es `compra_evaluacion`: cada versión puede tener varias evaluacion
 
 Al llegar o subirse un XML se re-evalúan **todas** las compras vivas del mismo comprobante, en cualquier periodo (`reevaluarComprobante`, H-016-11). Y al **aceptar** una sugerencia, en la lupa o en bloque, se vuelve a evaluar con el XML vigente: si el resultado ya no es el que se mostró, `409 revisar_de_nuevo` (H-016-10).
 
+**Con XML en dólares (072, R-11).** Si el documento es en dólares y sus montos están en soles, `convertirXml` (`packages/domain/src/reglas/entrada.ts`) convierte el XML con el TC de la fila antes de las reglas. R-ISC, R-ICB y R-MIX sugieren con `requiereConfirmacion = true`, y `sugerenciaEsMasiva` (`packages/domain/src/compras/masivas.ts`) las deja fuera del lote. Si lo que falta está a un céntimo de la columna de origen, `montoAMover` (mismo archivo) mueve la columna entera, y `sufijoColumnaEntera` (`packages/domain/src/reglas/explicaciones.ts`) lo dice en la explicación. R-RED con XML convertido se decide por umbral, como sin XML. Al aceptar, `sigueVigente` (`apps/backend/src/modules/compras/transformar.ts`) vuelve a evaluar la sugerencia, igual que con cualquier XML.
+
 ### La bandera `XML_SIMULADO_EN_REGLAS` (P-4)
 
 El mock entrega XML **simulados**: sirven para ver la lupa, pero no son la factura real. `packages/domain/src/compras/evaluar.ts:122-125` (fragmento):
@@ -306,7 +308,7 @@ El teclado (`lupa-compra.tsx:199-234`): **← →** recorren las compras en el o
 
 **«Editar»** (decisión del usuario (b)): la lupa no tiene un formulario propio. El botón recarga la fila, cierra la lupa y abre esa compra en edición en la grilla de 015, con sus mismas rutas y sus mismos 409 y 422 (`lupa-compra.tsx:177-188`). Una sola forma de editar, un solo lugar donde corregir errores.
 
-**Compra en dólares con XML en dólares (072, corte 1).** Los montos del SIRE están en soles (R-1) y los del XML, en dólares: compararlos marcaría todo como distinto. El servidor marca la comparación como no comparable (`comparable = false` en `detalleLupaSchema`, calculado en `esComparable`, `apps/backend/src/modules/compras/detalle.ts`). La tabla muestra «No se compara» en cada fila, las cabeceras «SIRE (S/)» y «XML (US$)», y la nota «No se compara: XML en dólares, compra en soles. El XML y sus ítems se muestran en dólares.». Si el documento es en soles y el XML en dólares, sale el aviso «La moneda del XML (USD) no coincide con la de la fila (PEN). Se muestran sin convertir.». Además (R-4), el XML en dólares no alimenta las reglas de una fila en soles; R-GP sí lee la glosa.
+**Compra en dólares con XML en dólares (072, R-11).** Los montos de la fila están en soles (R-1) y los del XML, en dólares: compararlos en crudo marcaría todo como distinto. `totalesEnSoles` (`packages/domain/src/ubl/en-soles.ts`) convierte el XML con el TC de la compra, cifra por cifra, y `comparar`, llamada desde `aDetalleLupa` (`apps/backend/src/modules/compras/detalle.ts`), manda `xml` en soles y `xmlOriginal` en dólares. La tabla muestra «Convertido con el tipo de cambio …» y cada cifra con sus dólares debajo. Si la conversión falla (TC inválido o ausente, importes en dos monedas o una cifra fuera de NUMERIC(14,2)), el backend marca `comparable = false`: la tabla muestra «No se compara» en cada fila, las cabeceras «SIRE (S/)» y «XML (US$)», y la nota «No se compara: XML en dólares, compra en soles. El XML y sus ítems se muestran en dólares.»; nada «difiere». La diferencia la decide `difiereDelXml`: un céntimo por cada columna de la fila con monto, y al menos uno. Si el documento es en soles y el XML en dólares, sale el aviso «La moneda del XML (USD) no coincide con la de la fila (PEN). Se muestran sin convertir.».
 
 El estado del XML se muestra siempre en texto: «XML simulado», «XML subido por … el …», «Pendiente», o «No disponible» con «Reintentar» y «Subir XML». Las glosas y la razón social se pintan como **texto** (sin `dangerouslySetInnerHTML`): un `<script>` en una glosa se ve como letras, no se ejecuta (CA-17).
 
@@ -408,6 +410,7 @@ FROM documento_xml ORDER BY creada_en DESC LIMIT 5;
 - **«Me sale `409 xml_existente`.»** Ya hay un XML `real` o `subido`. Solo se reemplaza un `simulado` (P-6).
 - **«El XML llegó pero las sugerencias siguen siendo estimadas.»** Si es `simulado`, revisa `XML_SIMULADO_EN_REGLAS`. Apagada (lo normal fuera de desarrollo), el simulado solo se muestra.
 - **«Agregar desde XML en dólares me da 400.»** Falta el tipo de cambio (o sobra en soles). El XML no lo trae y no se toma de `PaymentExchangeRate` (P-9).
+- **«En una compra en dólares la lupa dice «No se compara».»** `totalesEnSoles` no pudo convertir el XML (`comparable = false`). Lo normal es que la compra no tenga un tipo de cambio válido; si el XML mezcla monedas, no hay conversión posible. Se corrige con el TC en «Corregir fecha y tipo de cambio».
 - **«Voy a darle `UPDATE` al worker para que bloquee más fácil.»** No: eso es exactamente H-016-8. Se usa `bloquear_compras_reevaluar`.
 
 ## Ejercicios

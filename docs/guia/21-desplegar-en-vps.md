@@ -140,12 +140,18 @@ Esta versión cambia cómo se guardan las compras en dólares. Antes y después:
 - **Durante:** `actualizar.sh` migra la base con la versión anterior en marcha y luego reinicia todo. Lo guardado en ese rato: solo las compras **agregadas** en dólares quedan «Por confirmar»; las que vienen del SIRE valen como soles. Revisa las agregadas después.
 - **Después, en cada periodo con compras en dólares:**
   - Si había un previo abierto o una generación en cola y el periodo tiene compras en dólares, el previo cambió: la generación responde «El periodo cambió desde que viste el previo.». Revisa el previo y genera de nuevo.
-  - Las sugerencias guardadas se vuelven a evaluar solas: las que ya no valen se rechazan. Luego pulsa «Volver a evaluar» en Compras, con el periodo abierto.
+  - Pulsa «Volver a evaluar» en Compras, con el periodo abierto (ver la sección siguiente). Las sugerencias guardadas no se aplican sin revisarlas: al aceptar una que ya no vale, ContApp no la aplica y lo dice.
   - Resuelve las «Por confirmar» con «Convertir a soles» o «Ya están en soles». Mientras quede alguna, no se puede generar el archivo.
   - Revisa las «Por revisar» del SIRE: comprueba sus montos en soles y marca «Ya están en soles», o edítalos.
   - Si ya enviaste a SUNAT un archivo con compras en dólares agregadas, el aviso dice «Si ya lo subiste a SUNAT, revisa ese periodo.»: revisa ese periodo antes de declarar.
 - **El primer archivo real con compras en dólares:** revísalo en el SIRE antes de presentarlo.
 - **Periodos sin compras en dólares:** no cambia nada.
+
+### Al actualizar: lupa y sugerencias con XML en dólares (spec 072)
+
+- En cada periodo **abierto** con compras en dólares, pulsa **«Volver a evaluar»** en Compras. El botón lo ve quien puede clasificar. Un periodo generado o revisado no lo tiene: reábrelo antes.
+- Las sugerencias guardadas antes de la actualización piden ese paso: al aceptar una que ya no vale, verán «La sugerencia quedó desactualizada y no se aplicó.» y deben pulsar «Volver a evaluar» otra vez.
+- Con la versión nueva, la lupa compara el XML en dólares en soles (ver [módulo 09](09-lupa-y-xml.md)). Un periodo sin compras en dólares no necesita nada.
 
 ### Al actualizar: exportaciones, IVAP y descuentos (spec 060)
 

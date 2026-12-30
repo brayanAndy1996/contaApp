@@ -198,9 +198,47 @@ Si te equivocaste de archivo, «Quitar el XML» te devuelve al formulario manual
 | «IGV» | La suma de los tres IGV contra el IGV del XML. |
 | «No gravado», «ISC», «ICBPER», «Otros tributos», «Total» | Columna contra columna. |
 
-Cada fila dice «Coincide», «Difiere» (resaltada, con la regla y su explicación si una regla la cubre) o «Sin XML». Sin XML verás «Sin XML: no hay con qué comparar el SIRE.». Los montos se comparan en la moneda en que están guardados, sin convertir.
+Cada fila dice «Coincide», «Difiere» (resaltada, con la regla y su explicación si una regla la cubre) o «Sin XML». Sin XML verás «Sin XML: no hay con qué comparar el SIRE.». Los montos se comparan en la moneda en que están guardados. La excepción es el XML en dólares de una compra en dólares cuyos montos ya están en soles: ese XML se convierte a soles (ver «XML en dólares», más abajo).
 
-**Compra en dólares con XML en dólares.** El SIRE trae los montos de una compra en dólares **en soles** y el XML **en dólares**, así que la lupa no los compara: cada fila dice «No se compara», las cabeceras dicen «SIRE (S/)» y «XML (US$)», y aparece la nota «No se compara: XML en dólares, compra en soles. El XML y sus ítems se muestran en dólares.». No aparece «Difiere», y las reglas no usan esos montos del XML (R-GP sí lee la glosa). Por ahora la lupa no convierte el XML para compararlo.
+### XML en dólares
+
+Una compra en dólares tiene sus montos **en soles** en la fila (el SIRE ya los trae así), pero su XML viene **en dólares**. Para compararlos, ContApp convierte el XML a soles con el tipo de cambio de la compra. Así lo verás:
+
+- Las cabeceras dicen «SIRE (S/)» y «XML (S/)».
+- Cada cifra del XML va en soles, con sus dólares debajo: por ejemplo, «375.11» y, abajo, «US$ 100.03». En las filas en cero también sale «US$ 0.00».
+- Encima de la tabla aparece «Convertido con el tipo de cambio 3.750».
+- Los ítems siguen en dólares, y la lupa lo dice: «Los montos de los ítems están en dólares (US$).».
+
+Cada cifra se convierte por separado, con el redondeo de SUNAT. El total en soles es la suma de las cifras convertidas si el XML cuadra en dólares; si no cuadra, es el total en dólares multiplicado por el tipo de cambio.
+
+**Diferencias.** La comparación en soles admite un céntimo de diferencia por cada columna de la fila que tiene monto y forma la cifra, y como mínimo un céntimo. Así, la base con un solo destino admite 0.01, y la base con dos destinos con monto, 0.02. Con un solo destino, un XML de US$ 100.03 + 18.01 y tipo de cambio 3.750 (375.11 + 67.54 en soles) deja pasar una base del SIRE de 375.12 como «Coincide», y una de 375.13 sale «Difiere».
+
+**Cuándo no se puede comparar.** Si ContApp no puede convertir el XML, no lo compara y lo dice:
+
+- La nota «No se compara: XML en dólares, compra en soles. El XML y sus ítems se muestran en dólares.».
+- Las cabeceras dicen «SIRE (S/)» y «XML (US$)», y cada fila dice «No se compara».
+- No aparece «Difiere», y las reglas no usan los montos de ese XML (R-GP sí lee la glosa).
+
+Pasa en tres casos:
+
+- La compra no tiene un tipo de cambio que se pueda usar. Por ejemplo, confirmaste sus montos como «Ya están en soles» y no tiene tipo de cambio.
+- El XML trae importes en soles y en dólares mezclados.
+- Una cifra convertida no cabe en el rango de montos.
+
+Para corregirlo, escribe el tipo de cambio en «Acciones» → «Corregir fecha y tipo de cambio» y sigue lo que pregunte el diálogo. Si el XML mezcla monedas, revísalo con quien lo emitió o con su fuente.
+
+**Sugerencias.** Las sugerencias que salen de un XML en dólares:
+
+- Siempre piden confirmación. Ves «Esta sugerencia pide tu confirmación antes de aplicarse.», la explicación y el botón «Confirmar». No entran en el bloque «Aceptar R-RED»: se aceptan una por una.
+- La sugerencia mueve siempre soles: en el ejemplo de R-ISC, 187.50 y nunca los 50.00 dólares.
+- Su explicación muestra los dólares, el tipo de cambio y los soles. Ejemplos del texto:
+  - R-ISC: «Base gravada con IGV 0: el XML indica ISC 187.50, de US$ 50.00 con TC 3.750».
+  - R-ICB: «El XML indica ICBPER 1.88, de US$ 0.50 con TC 3.750: 1.88 no está en su columna».
+  - R-MIX: «67.54 no es 18 % de 375.11; el gravado del XML (300.00, de US$ 80.00 con TC 3.750) no produce ese IGV: confirma el monto».
+- Un céntimo no mueve un céntimo suelto:
+  - Si la diferencia cabe en la tolerancia de arriba, el XML no da ninguna sugerencia y la fila dice «Coincide».
+  - Si lo que falta está a un céntimo de toda la columna de origen, la sugerencia mueve la columna entera, y la explicación lo dice: «; se mueve todo lo de «Base DG» (375.11): el céntimo es redondeo».
+  - En R-MIX, si el gravado del XML está a un céntimo de la base, no hay sugerencia, y la explicación dice «y no se puede separar: revisar».
 
 ### Ítems del XML
 
@@ -265,7 +303,8 @@ Usa el cliente `20700000002`, periodo `202610`, con la propuesta de compras ya d
 8. **Probar un XML no disponible.** Agrega a mano una compra cuyo número termine en **8** (por ejemplo F001-108, proveedor `20700000045`; cómo agregar está en el [módulo 08](08-compras.md)). Ábrela en la lupa: si dice «aún no se solicitó», pulsa «Obtener XML». Al terminar verás «XML no disponible» con «SUNAT no entregó el XML de este comprobante.», más «Reintentar» y «Subir XML». Con un número que termine en **9** verás la causa de credencial, y con **7** la falla pasajera. Son los «centinelas» de la simulación.
 9. **Agregar desde XML (duplicado).** Pulsa «Agregar compra» → «Subir XML» → elige `20700000061-01-F001-4062.xml`. Como F001-4062 ya está en la propuesta, verás «Este comprobante ya está en la propuesta.» con «Ubicar la compra existente».
 10. **Agregar desde XML (nuevo, en USD).** Haz una copia de `20700000061-01-F001-4062.xml` en otra carpeta y, con un editor de texto, cambia `<cbc:ID>F001-4062</cbc:ID>` por `<cbc:ID>F001-4063</cbc:ID>`. Súbela en «Agregar compra». Debe pedirte el tipo de cambio: escribe `3.300`, elige DG y revisa «Se guardará en soles»: el XML trae base 0.15, IGV 0.03 y total 0.18 en dólares, y los soles son base 0.50, IGV 0.10 y total 0.60 (cada monto se convierte y el total es la suma). Pulsa «Agregar compra»: verás «Compra agregada desde el XML.» y la nueva fila con «TC 3.300» y «en soles».
-11. **La lupa de una venta.** Ve a «Ventas» del mismo cliente, periodo `202610`, con la propuesta descargada, y abre la lupa de la B001-290. Debe decir «Comprobante de venta B001-290», «Consumidor final» y «Sin XML» con «Subir XML», pero **sin** «Obtener XML». Sube `fixtures/xml/20700000045-01-F001-2056.xml`: sale «El XML no corresponde a este comprobante: no coincide el RUC del emisor, el tipo de comprobante, la serie y el número.». El recorrido completo, con un XML de prueba que sí corresponde a la B001-290, está en el [módulo 07](07-ventas.md).
+11. **Ver la comparación en soles.** Abre la lupa de F001-4063, la compra del paso 10. Debe decir «Convertido con el tipo de cambio 3.300» y tener las cabeceras «SIRE (S/)» y «XML (S/)». La base dice 0.50 con «US$ 0.15» debajo; el IGV, 0.10 con «US$ 0.03»; y el total, 0.60 con «US$ 0.18». Todas las filas dicen «Coincide».
+12. **La lupa de una venta.** Ve a «Ventas» del mismo cliente, periodo `202610`, con la propuesta descargada, y abre la lupa de la B001-290. Debe decir «Comprobante de venta B001-290», «Consumidor final» y «Sin XML» con «Subir XML», pero **sin** «Obtener XML». Sube `fixtures/xml/20700000045-01-F001-2056.xml`: sale «El XML no corresponde a este comprobante: no coincide el RUC del emisor, el tipo de comprobante, la serie y el número.». El recorrido completo, con un XML de prueba que sí corresponde a la B001-290, está en el [módulo 07](07-ventas.md).
 
 ## Problemas frecuentes
 
@@ -278,6 +317,8 @@ Usa el cliente `20700000002`, periodo `202610`, con la propuesta de compras ya d
 | No aparece «Subir XML». | Ya hay un XML subido, o no tienes `sire.clasificar`, o eres de rol Lectura. | Si ya hay XML subido, no se reemplaza. Si no, pide el permiso. |
 | Enter no abre la aceptación. | El foco está en un botón o campo, o la fila no tiene sugerencia, o el periodo no te deja modificar. | Haz clic en un espacio vacío de la ventana y vuelve a presionar Enter. |
 | «Este comprobante ya está en la propuesta.» al agregar desde XML. | La compra ya existe. | «Ubicar la compra existente» y sube el XML desde su lupa. |
+| La lupa dice «No se compara: XML en dólares, compra en soles.» | ContApp no pudo convertir el XML a soles: la compra no tiene un tipo de cambio que se pueda usar, o el XML mezcla monedas. | Escribe el tipo de cambio en «Acciones» → «Corregir fecha y tipo de cambio». Si el XML mezcla monedas, revísalo con su fuente. |
+| «La sugerencia quedó desactualizada y no se aplicó. Cierra esta ventana, pulsa «Volver a evaluar» en la pantalla de compras y revisa la sugerencia nueva.» | La evaluación cambió desde que se guardó la sugerencia: llegó otro XML, cambió la fila o se actualizó ContApp. | Pulsa «Volver a evaluar» con el periodo abierto (permiso `sire.clasificar`) y vuelve a abrir «Aceptar sugerencias». Ver [módulo 08](08-compras.md). |
 
 ## Comprueba lo aprendido
 
