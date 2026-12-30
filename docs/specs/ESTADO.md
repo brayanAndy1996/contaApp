@@ -81,6 +81,9 @@ Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 - [072] H-A4-1 · media · corregido (7d6f0143) — `reglas/r-icb.ts:24,66`: con XML en USD convertido, si «otros tributos» trae el ICBPER un céntimo por debajo (1.87 frente a 1.88), R-ICB lo saca de otra columna y queda dos veces. A5.
 - [072] H-A4-2 · baja · corregido (7d6f0143) — `reglas/r-isc.ts:44`: con el ISC convertido un céntimo por encima de la base, R-ISC queda sin sugerencia. A5.
 - [072] H-A6-1 · media-alta · corregido (e5563aeb) — `components/compras/lupa-compra.tsx`: tras subir el XML sin cerrar la lupa, la confirmación mostraba la sugerencia anterior. A6.
+- [072] H-B9-1 · media-baja · abierto — `packages/db/src/ventas/lectura.ts:107`: una convertida y luego corregida a los mismos números de sus dólares sale sin «corregida». B10.
+- [072] H-B9-2 · baja · abierto — `ventas/exportar.service.ts:56`: el Excel supone P-1 fuera de `monedaDeMontosVenta`. B10. Si V0 dice «en dólares», revisar también `estadoMontos` y el rótulo de la grilla.
+- [072] H-B9-3 · baja · abierto — `ventas/correccion.service.ts:155`: «Ya están en soles» en una agregada con total descuadrado da 500. B10.
 - [037] H-5 · baja · aceptado — `packages/storage/src/local.ts`: la purga no es atómica entre comprobar el padre y el `rename`. Límite aceptado por el usuario: requisito de despliegue en `037-*/spec.md` («Límites aceptados»). Caracterización R2-S1: `packages/storage/src/purga-r2.adv.spec.ts`.
 
 ## Decisiones pendientes del usuario
