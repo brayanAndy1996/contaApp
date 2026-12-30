@@ -506,3 +506,21 @@ describe("detalleLupaSchema · xml.autor (017)", () => {
     expect(xml({ ...subido, autor: subidoPor }).success).toBe(false);
   });
 });
+
+// Spec 072 · corte 2 (A1, rojo): con el XML en dólares convertido, `xml` va en soles y `xmlOriginal` trae sus dólares.
+describe("comparacion[].xmlOriginal", () => {
+  const convertida = { columna: "bi", sire: "375.11", xml: "375.11", xmlOriginal: "100.03", difiere: false };
+  const leer = (f: Record<string, unknown>) => detalleLupaSchema.parse(detalle({ comparacion: [f] })).comparacion[0];
+
+  it("se conserva junto a xml", () => {
+    expect(leer(convertida)).toEqual(convertida);
+  });
+
+  it("es opcional: sin convertir no aparece", () => {
+    expect(leer(comparacionFila)).toEqual(comparacionFila);
+  });
+
+  it.each([100.03, "100.031", "abc"])("rechaza xmlOriginal = %j", (xmlOriginal) => {
+    expect(ok(detalleLupaSchema, detalle({ comparacion: [{ ...convertida, xmlOriginal }] }))).toBe(false);
+  });
+});

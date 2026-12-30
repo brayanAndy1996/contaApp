@@ -239,11 +239,10 @@ test.describe("E-18 · compras en dólares con los montos en soles", () => {
     await expect(page.getByRole("region", { name: "Editando F002-1003" })).toContainText("Montos en soles");
     await page.keyboard.press("Escape");
 
-    // 4. La lupa no compara un XML en dólares con la fila en soles.
+    // 4. Corte 2 (R-11): la lupa compara el XML en dólares convertido a soles; aquí coincide con la fila.
     const lupa = await abrirLupaConEnter(page, "F001-4062");
-    await expect(
-      lupa.getByText("No se compara: XML en dólares, compra en soles. El XML y sus ítems se muestran en dólares."),
-    ).toBeVisible();
+    await expect(lupa.getByRole("table", { name: "Comparación por columna entre el SIRE y el XML" })).toBeVisible();
+    await expect(lupa.getByText(/No se compara/)).toHaveCount(0);
     await expect(
       lupa.getByRole("table", { name: "Comparación por columna entre el SIRE y el XML" }),
     ).not.toContainText("Difiere");

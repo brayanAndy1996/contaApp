@@ -402,17 +402,17 @@ describe("CA-14 · la lupa de F001-2056 con XML (caso mixta 21.48 / 1.61 → 8.9
 });
 
 describe("CA-9 · monedas (D-6)", () => {
-  // 072 (corte 1): la fila está en soles y el XML en dólares; se muestra sin convertir, `comparable: false` y nada «difiere».
-  it("compra USD del SIRE con XML USD (F001-4062): no se compara y no hay aviso de moneda", async () => {
+  // 072 (corte 2, R-11): la fila está en soles y el XML en dólares; se compara convertido (antes `comparable: false`).
+  it("compra USD del SIRE con XML USD (F001-4062): compara en soles, nada difiere y no hay aviso de moneda", async () => {
     const { c, ids } = await escenario();
     await conXml(c, ids["F001-4062"]!, xmlDe("4062", c.ruc));
     const r = await detalle(contador, c, ids["F001-4062"]!);
     expect(r.status, r.text).toBe(200);
     expect(r.body.cabecera).toMatchObject({ moneda: "USD", tipoCambio: "3.300" });
-    expect(r.body.comparable).toBe(false);
-    expect(columna(r.body, "bi")).toMatchObject({ sire: "0.50", xml: "0.15", difiere: false });
-    expect(columna(r.body, "igv")).toMatchObject({ sire: "0.10", xml: "0.03", difiere: false });
-    expect(columna(r.body, "total")).toMatchObject({ sire: "0.60", xml: "0.18", difiere: false });
+    expect(r.body.comparable).toBe(true);
+    expect(columna(r.body, "bi")).toMatchObject({ sire: "0.50", xml: "0.50", xmlOriginal: "0.15", difiere: false });
+    expect(columna(r.body, "igv")).toMatchObject({ sire: "0.10", xml: "0.10", xmlOriginal: "0.03", difiere: false });
+    expect(columna(r.body, "total")).toMatchObject({ sire: "0.60", xml: "0.60", xmlOriginal: "0.18", difiere: false });
     expect((r.body.comparacion as any[]).filter((x) => x.difiere)).toEqual([]);
     expect(r.body.xml).toMatchObject({ estado: "disponible", origen: "subido" });
     expect(r.body.xml).not.toHaveProperty("avisoMoneda");

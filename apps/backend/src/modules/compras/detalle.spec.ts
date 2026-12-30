@@ -109,19 +109,123 @@ describe("aDetalleLupa", () => {
     expect([de("E001"), de("f001"), de("B001")]).toEqual(["E", "F", null]);
   });
 
-  // 072 (R-4, corte 1): `comparable` es `false` solo con los montos en soles y el comprobante y el XML en dólares.
+  // 072 (R-11, corte 2): el XML en dólares se convierte si la fila está en soles; en el corte 1 esas dos primeras filas eran `false`.
   it.each([
-    ["SIRE en dólares (en soles) con XML en dólares", { moneda: "USD" as const, tipoCambio: "3.300" }, "USD", false],
-    ["agregada en dólares ya marcada `PEN`", { origen: "agregada" as const, moneda: "USD" as const, tipoCambio: "3.300", monedaMontos: "PEN" as const }, "USD", false],
-    ["agregada en dólares por confirmar (montos en dólares)", { origen: "agregada" as const, moneda: "USD" as const, tipoCambio: "3.300" }, "USD", true],
-    ["comprobante en soles con XML en dólares", {}, "USD", true],
-    ["comprobante en dólares con XML en soles", { moneda: "USD" as const, tipoCambio: "3.300" }, "PEN", true],
-  ])("072 · %s: comparable = %s", (_n, compra, monedaXml, comparable) => {
+    ["SIRE en dólares (en soles) con XML en dólares", { moneda: "USD" as const, tipoCambio: "3.300" }, "USD"],
+    ["agregada en dólares ya marcada `PEN`", { origen: "agregada" as const, moneda: "USD" as const, tipoCambio: "3.300", monedaMontos: "PEN" as const }, "USD"],
+    ["agregada en dólares por confirmar (montos en dólares)", { origen: "agregada" as const, moneda: "USD" as const, tipoCambio: "3.300" }, "USD"],
+    ["comprobante en soles con XML en dólares", {}, "USD"],
+    ["comprobante en dólares con XML en soles", { moneda: "USD" as const, tipoCambio: "3.300" }, "PEN"],
+  ])("072 · %s: comparable", (_n, compra, monedaXml) => {
     const detalle = { ...DETALLE_XML, moneda: monedaXml } as DetalleXml;
     const dto = aDetalleLupa(leido({ compra, xml: { detalle } }), []);
-    expect(dto.comparable).toBe(comparable);
-    // La BI y el no gravado de la fila difieren del XML: con `comparable: false` no se marca ninguna.
-    expect(dto.comparacion.some((x) => x.difiere)).toBe(comparable);
+    expect(dto.comparable).toBe(true);
+    expect(dto.comparacion.some((x) => x.difiere)).toBe(true);
+  });
+});
+
+// Spec 072 · corte 2 (A1, rojo): CA-15. `xml` en soles, `xmlOriginal` en dólares, ±0.01 por cada columna distinta de 0.00 que
+// forma la cifra. Cifras inventadas.
+describe("072 · lupa con el XML en dólares convertido (CA-15)", () => {
+  const ceros = DETALLE_XML.totales;
+  const usd = (t: Partial<DetalleXml["totales"]>, o: Partial<DetalleXml> = {}): DetalleXml => ({
+    ...DETALLE_XML,
+    moneda: "USD",
+    totales: { ...ceros, gravado: "0.00", igv: "0.00", noGravado: "0.00", total: "0.00", ...t },
+    ...o,
+  });
+  const XML = usd({ gravado: "100.03", igv: "18.01", total: "118.04" });
+  const lupa = (montos: Partial<typeof CERO>, o: Partial<DetalleXmlLeido["compra"]> = {}, detalle: DetalleXml = XML) =>
+    aDetalleLupa(leido({ compra: { moneda: "USD", tipoCambio: "3.750", montos: { ...CERO, ...montos }, ...o }, xml: { detalle } }), []);
+  const difieren = (dto: ReturnType<typeof lupa>): string[] => dto.comparacion.filter((x) => x.difiere).map((x) => x.columna);
+  const de = (dto: ReturnType<typeof lupa>, columna: string) => dto.comparacion.find((x) => x.columna === columna)!;
+  const FILA = { biDg: "375.11", igvDg: "67.54", total: "442.65" };
+
+  it("375.11 + 67.54 = 442.65 y US$ 100.03 + 18.01: nada difiere; muestra soles y dólares", () => {
+    const dto = lupa(FILA);
+    expect(dto.comparable).toBe(true);
+    expect(difieren(dto)).toEqual([]);
+    expect(de(dto, "bi")).toEqual({ columna: "bi", sire: "375.11", xml: "375.11", xmlOriginal: "100.03", difiere: false });
+    expect(de(dto, "igv")).toEqual({ columna: "igv", sire: "67.54", xml: "67.54", xmlOriginal: "18.01", difiere: false });
+    expect(de(dto, "total")).toEqual({ columna: "total", sire: "442.65", xml: "442.65", xmlOriginal: "118.04", difiere: false });
+    expect(de(dto, "isc")).toMatchObject({ xml: "0.00", xmlOriginal: "0.00" });
+  });
+
+  it("el esquema de la respuesta conserva xmlOriginal", () => {
+    const dto = detalleLupaSchema.parse(lupa(FILA));
+    expect(dto.comparacion[0]).toMatchObject({ xml: "375.11", xmlOriginal: "100.03" });
+  });
+
+  it.each([
+    ["375.12", "442.66", []],
+    ["375.10", "442.64", []],
+    ["375.13", "442.67", ["bi"]],
+    ["375.14", "442.68", ["bi", "total"]],
+  ])("base %s, total %s → difieren %j (una columna en la base, dos en el total)", (biDg, total, columnas) => {
+    expect(difieren(lupa({ biDg, igvDg: "67.54", total }))).toEqual(columnas);
+  });
+
+  it.each([
+    ["125.06", []],
+    ["125.07", ["bi"]],
+  ])("base repartida en tres destinos (±0.03), la tercera %s → difieren %j", (biDng, columnas) => {
+    // Σ BI = 125.04 + 125.04 + biDng contra 375.11; el total del XML sigue en 442.65 y admite ±0.04.
+    const total = biDng === "125.06" ? "442.68" : "442.69";
+    expect(difieren(lupa({ biDg: "125.04", biDgng: "125.04", biDng, igvDg: "67.54", total }))).toEqual(columnas);
+  });
+
+  it("una columna en 0.00 en la fila y con monto en el XML difiere, ya en soles", () => {
+    const dto = lupa({ biDg: "1000.00", total: "1000.00" }, {}, usd({ gravado: "216.67", isc: "50.00", total: "266.67" }));
+    expect(de(dto, "isc")).toMatchObject({ sire: "0.00", xml: "187.50", xmlOriginal: "50.00", difiere: true });
+  });
+
+  it("caso real redondeo USD (F001-4062, TC 3.300): 0.50 + 0.10 = 0.60 no difiere", () => {
+    const dto = lupa({ biDg: "0.50", igvDg: "0.10", total: "0.60" }, { tipoCambio: "3.300" }, usd({ gravado: "0.15", igv: "0.03", total: "0.18" }));
+    expect(dto.comparable).toBe(true);
+    expect(difieren(dto)).toEqual([]);
+    expect(de(dto, "total")).toMatchObject({ sire: "0.60", xml: "0.60", xmlOriginal: "0.18" });
+  });
+
+  it("nota de crédito: negativos, nada difiere", () => {
+    const nota = usd({ gravado: "-100.03", igv: "-18.01", total: "-118.04" });
+    expect(difieren(lupa({ biDg: "-375.11", igvDg: "-67.54", total: "-442.65" }, { tipoDoc: "07" }, nota))).toEqual([]);
+  });
+
+  it("si el XML no cuadra, su total es total × TC y difiere", () => {
+    const dto = lupa(FILA, {}, usd({ gravado: "100.03", igv: "18.01", total: "120.00" }));
+    expect(de(dto, "total")).toMatchObject({ xml: "450.00", xmlOriginal: "120.00", difiere: true });
+    expect(difieren(dto)).toEqual(["total"]);
+  });
+
+  it("TC corregido (058b): usa el TC vigente de la fila, no el original", () => {
+    const dto = lupa(FILA, { tipoCambio: "3.800", tipoCambioOriginal: "3.750" });
+    expect(de(dto, "bi")).toMatchObject({ xml: "380.11", difiere: true });
+  });
+
+  it.each([
+    ["agregada por confirmar: los dos en dólares", { biDg: "100.03", igvDg: "18.01", total: "118.04" }, { origen: "agregada" as const }, XML],
+    ["SIRE sin tipo de cambio: los montos siguen en dólares", { biDg: "100.03", igvDg: "18.01", total: "118.04" }, { tipoCambio: null }, XML],
+    ["compra en soles con XML en dólares (sin cambios)", { biDg: "100.03", igvDg: "18.01", total: "118.04" }, { moneda: "PEN" as const, tipoCambio: null }, XML],
+  ])("sin convertir · %s", (_n, montos, o, detalle) => {
+    const dto = lupa(montos, o, detalle);
+    expect(dto.comparable).toBe(true);
+    expect(de(dto, "bi").xml).toBe("100.03");
+    expect(dto.comparacion.every((x) => !("xmlOriginal" in x))).toBe(true);
+  });
+
+  it("sin convertir la comparación sigue siendo exacta: un céntimo difiere", () => {
+    const dto = lupa({ biDg: "100.04", igvDg: "18.01", total: "118.05" }, { moneda: "PEN", tipoCambio: null }, XML);
+    expect(difieren(dto)).toEqual(["bi", "total"]);
+  });
+
+  it.each([
+    ["monedas mezcladas", usd({ gravado: "100.03", igv: "18.01", total: "118.04" }, { monedaUnica: false }), "3.750"],
+    ["la conversión desborda NUMERIC(14,2)", usd({ gravado: "999999999.99", total: "999999999.99" }), "9999.999"],
+  ])("no convertible · %s: comparable = false, sin diferencias y sin lanzar", (_n, detalle, tipoCambio) => {
+    const dto = lupa(FILA, { tipoCambio }, detalle);
+    expect(dto.comparable).toBe(false);
+    expect(difieren(dto)).toEqual([]);
+    expect(dto.comparacion.every((x) => !("xmlOriginal" in x))).toBe(true);
   });
 });
 
