@@ -16,6 +16,7 @@ import {
 } from "@contapp/db";
 import {
   corregirVenta,
+  cuadraVenta,
   erroresDeFilaVenta,
   monedaDeMontosVenta,
   ventaAFila,
@@ -82,9 +83,9 @@ type Escritura = (tx: Tx, venta: VentaFila, datos: DatosVersionVenta) => Promise
  * Corregir los montos de una venta, ponerla en 0.00, volver al original e historial (spec 059b, R-7 a R-12) y decidir en qué moneda están
  * los de una agregada en dólares (072, R-8). Orden: 400 (periodo y cuerpo) -> guards (permiso, cliente) -> 409 `cliente_archivado` ->
  * advisory del libro y estado del periodo (409 `periodo_generado`, 403 `periodo_revisado`) -> 404 de la venta -> 409 `venta_excluida`,
- * `version_obsoleta` -> 409 `montos_sin_confirmar` (corregir), `montos_ya_confirmados` (decidir) y `venta_sin_tipo_cambio` -> 400
- * `sin_cambios`. Nada leído antes del bloqueo decide. La auditoría la escribe el trigger de 0115 (`venta.corregida` con la acción, también
- * «convertir» y «confirmar»). Ningún monto va a errores ni logs.
+ * `version_obsoleta` -> 409 `montos_sin_confirmar` (corregir) o `montos_ya_confirmados` (decidir) -> 409 `venta_sin_tipo_cambio` (corregir
+ * y convertir) -> por último, los 400 de los montos: `sin_cambios` y `solicitud_invalida`. Nada leído antes del bloqueo decide. La auditoría
+ * la escribe el trigger de 0115 (`venta.corregida` con la acción, también «convertir» y «confirmar»). Ningún monto va a errores ni logs.
  */
 @Injectable()
 export class CorreccionVentasService {
@@ -134,7 +135,8 @@ export class CorreccionVentasService {
 
   /**
    * 072 (R-8): «Convertir a soles» (los montos × el tipo de cambio de la venta) o «Ya están en soles» (los mismos montos), en una versión
-   * nueva con la marca `PEN`. Solo una agregada por confirmar: así nada se convierte dos veces.
+   * nueva con la marca `PEN`. Solo una agregada por confirmar: así nada se convierte dos veces. Una cuyo total no es la suma no se puede
+   * confirmar tal cual: 400 `solicitud_invalida`, sin escribir nada.
    */
   async monedaMontos(
     sesion: SesionResuelta,
@@ -152,7 +154,11 @@ export class CorreccionVentasService {
     return this.escribir(sesion, alcance, permisos, clienteId, periodo, ventaCruda, versionBase, async (tx, venta, datos) => {
       exigirVersion(venta, versionBase);
       if (!porConfirmar(venta)) throw new VentasError("montos_ya_confirmados");
-      if (decision === "ya_en_soles") return guardar(confirmarVentaEnSoles(tx, datos));
+      if (decision === "ya_en_soles") {
+        // Confirmar no cambia ningún monto y la BD no guarda un total que no es la suma: se convierte (el total se rehace) o se quita.
+        if (!cuadraVenta(venta, "PEN")) throw new AccesoError("solicitud_invalida");
+        return guardar(confirmarVentaEnSoles(tx, datos));
+      }
       if (venta.tipoCambio === null) throw new VentasError("venta_sin_tipo_cambio");
       return guardar(convertirVentaASoles(tx, { ...datos, montos: montosEnSoles(venta, venta) }));
     });

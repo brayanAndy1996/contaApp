@@ -50,10 +50,15 @@ const monto = (valor: string | null | undefined, moneda: Moneda): CeldaXlsx =>
   valor == null ? null : { tipo: "monto", valor: Money.desde(valor, moneda).toString() };
 const texto = (valor: string | null): CeldaXlsx => (valor === null ? null : { tipo: "texto", valor });
 
-/** 072 (R-6, R-8). En 0.00 y con tipo de cambio no hay nada en dólares. */
-function monedaDeLosMontos(f: VentaFila): string {
+/**
+ * 072 (R-6, R-8). La moneda la decide solo `monedaDeMontosVenta`; aquí no se supone nada del SIRE (P-1). Una agregada a mano que no está por
+ * confirmar está en 0.00: con tipo de cambio, no hay nada en dólares.
+ */
+function monedaDeLosMontos(f: VentaFila, moneda: Moneda): string {
+  if (moneda === "PEN") return "Soles";
   if (porConfirmar(f)) return "Por confirmar";
-  return monedaDeMontosVenta(f) === "PEN" || f.tipoCambio !== null ? "Soles" : "Dólares (sin tipo de cambio)";
+  if (f.tipoCambio === null) return "Dólares (sin tipo de cambio)";
+  return f.origen === "manual" ? "Soles" : "Dólares";
 }
 
 /**
@@ -74,7 +79,7 @@ function filaExcel(f: VentaFila): CeldaXlsx[] {
     texto(f.moneda),
     texto(f.tipoCambio),
     ...MONTOS.map(([k]) => monto(f[k], moneda)),
-    texto(monedaDeLosMontos(f)),
+    texto(monedaDeLosMontos(f, moneda)),
     texto(f.origen === "manual" ? "Manual" : "SIRE"),
     { tipo: "entero", valor: f.version },
     texto(f.exclusion === null ? null : motivoLegible(f.exclusion.motivo)),

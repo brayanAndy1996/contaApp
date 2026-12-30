@@ -89,8 +89,31 @@ export const aVenta = (f: Fila): VentaFila => ({
   puedeVolverAlOriginal: f.puede_volver === true,
 });
 
+const montosDe = (prefijo: string): string => `(${MONTOS_VENTA.map((m) => `${prefijo}${m}`).join(", ")})`;
 /** Algún monto de la última versión difiere del de `venta`; sin versión no se compara nada. */
-const MONTOS_DISTINTOS = `(${MONTOS_VENTA.map((m) => `vigente_${m}`).join(", ")}) <> (${MONTOS_VENTA.map((m) => `venta.${m}`).join(", ")})`;
+const MONTOS_DISTINTOS = `${montosDe("vigente_")} <> ${montosDe("venta.")}`;
+
+/**
+ * 072 (R-8): los montos de `venta` son dólares por confirmar: lo mismo que mira el trigger de 0117 (`venta_version_valida`). No supone nada
+ * de las del SIRE (P-1): eso es del dominio.
+ */
+const ORIGINAL_POR_CONFIRMAR = `(venta.moneda <> 'PEN' and venta.origen = 'manual' and venta.moneda_montos is null
+    and 0 <> any (array[${MONTOS_VENTA.map((m) => `venta.${m}`).join(", ")}]))`;
+
+/**
+ * 072 (H-B9-1): los montos vigentes son los que dejó la última decisión sobre la moneda («convertir» o «confirmar»), si no se deshizo después.
+ * Nulo si no hay ninguna.
+ */
+const COMO_SE_DECIDIO = `(select d.moneda_montos = 'PEN' and ${montosDe("d.")} = ${montosDe("vigente_")}
+      from venta_version d where d.tenant_id = venta.tenant_id and d.venta_id = venta.id and d.accion in ('convertir', 'confirmar', 'original')
+      order by d.n desc limit 1)`;
+
+/**
+ * Los montos vigentes no son los originales. Unos soles no se comparan con los dólares de una agregada por confirmar, aunque los números
+ * coincidan, sino con lo que dejó la decisión: convertir o confirmar, por sí solos, no corrigen. `case` para no buscarla en las demás ventas.
+ */
+const CORREGIDA = `(vigente_n is not null and vigente_accion in ('corregir', 'cero')
+    and case when ${ORIGINAL_POR_CONFIRMAR} then ${COMO_SE_DECIDIO} is not true else ${MONTOS_DISTINTOS} end)`;
 
 /**
  * Una venta tal como vale hoy: con sus montos vigentes (059b) y su exclusión vigente (012b D12: `exclusion_motivo`, `exclusion_por`,
@@ -104,7 +127,7 @@ export const DESDE_VENTA_VIGENTE = `venta left join lateral (
   ${LATERAL_VERSION_VIGENTE}`;
 export const COLUMNAS_VENTA_VIGENTE = `${columnas(montoVigente, MARCA_VIGENTE)}, exclusion_motivo, exclusion_por, exclusion_en,
   coalesce(vigente_n, 1) as version,
-  (vigente_n is not null and vigente_accion <> 'convertir' and ${MONTOS_DISTINTOS}) as corregida,
+  ${CORREGIDA} as corregida,
   (vigente_n is not null and ((venta.moneda <> 'PEN' and (${MARCA_VIGENTE}) is distinct from venta.moneda_montos)
     or ${MONTOS_DISTINTOS})) as puede_volver`;
 
