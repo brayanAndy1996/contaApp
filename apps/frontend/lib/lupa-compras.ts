@@ -166,6 +166,8 @@ export const MENSAJES_LUPA = {
     aceptar: "Aceptar sugerencias",
     aceptarDeshabilitado: "Aceptar sugerencias (no disponible)",
     sugerenciaAceptada: "Sugerencia aceptada.",
+    actualizando: "Actualizando los hallazgos de esta compra.",
+    sinActualizar: "No se pudieron actualizar los hallazgos. Reintenta antes de aceptar.",
   },
 
   // Historial del proveedor (RF-094).

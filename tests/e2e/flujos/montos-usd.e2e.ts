@@ -661,14 +661,22 @@ async function cerrarLupa(page: Page, lupa: Locator): Promise<void> {
   await expect(lupa).toBeHidden();
 }
 
-/** Acepta R-ISC desde la lupa, pasando por la confirmación. */
-async function aceptarIsc(page: Page, lupa: Locator, comprobante: string): Promise<Locator> {
+/** Abre desde la lupa la confirmación de R-ISC. */
+async function abrirAceptarIsc(page: Page, lupa: Locator, comprobante: string): Promise<Locator> {
   await lupa.getByRole("button", { name: "Aceptar sugerencias" }).click();
   const dialogo = page.getByRole("dialog", { name: `Aceptar sugerencias ${comprobante}` });
   await dialogo.getByRole("button", { name: "Aceptar R-ISC" }).click();
-  const confirmacion = page.getByRole("alertdialog");
-  await expect(confirmacion).toContainText("Esta sugerencia pide tu confirmación antes de aplicarse.");
-  await confirmacion.getByRole("button", { name: "Confirmar" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("Esta sugerencia pide tu confirmación antes de aplicarse.");
+  return dialogo;
+}
+
+const confirmarIsc = (page: Page): Promise<void> =>
+  page.getByRole("alertdialog").getByRole("button", { name: "Confirmar" }).click();
+
+/** Acepta R-ISC desde la lupa, pasando por la confirmación. */
+async function aceptarIsc(page: Page, lupa: Locator, comprobante: string): Promise<Locator> {
+  const dialogo = await abrirAceptarIsc(page, lupa, comprobante);
+  await confirmarIsc(page);
   return dialogo;
 }
 
@@ -768,7 +776,7 @@ test.describe("E-18b · lupa y sugerencias con el XML en dólares", () => {
     const page = await abrirCompras(sesiones, preparado);
     await verSinIgv(page);
 
-    let lupa = await subirXml(page, "F001-1040", xmlIscEnDolares("1040"));
+    const lupa = await subirXml(page, "F001-1040", xmlIscEnDolares("1040"));
     await comprobarComparacion(lupa, COLUMNAS.isc, "0.00", "187.50US$ 50.00", "Difiere");
     await expect(filaComparacion(lupa, COLUMNAS.isc)).toContainText("R-ISC");
     const hallazgos = lupa.getByRole("region", { name: "Hallazgos y sugerencia" });
@@ -777,10 +785,13 @@ test.describe("E-18b · lupa y sugerencias con el XML en dólares", () => {
     await expect(hallazgos).toContainText("187.50");
     await capturar(page, "1366-ca16-sugerencia");
 
-    // Subir el XML solo recarga el detalle: la fila de la grilla (de donde sale «Aceptar sugerencias») se relee al cerrar.
-    await cerrarLupa(page, lupa);
-    lupa = await abrirLupaConEnter(page, "F001-1040");
-    await aceptarIsc(page, lupa, "F001-1040");
+    // Sin cerrar la lupa: antes de subir no había hallazgos, el botón aparece, la grilla de detrás ya los muestra y se
+    // confirma la sugerencia vigente.
+    await expect(fila(page, "F001-1040")).toContainText("R-ISC");
+    const dialogo = await abrirAceptarIsc(page, lupa, "F001-1040");
+    await expect(page.getByRole("alertdialog")).toContainText("187.50");
+    await confirmarIsc(page);
+    await expect(dialogo).toBeHidden();
     await expect(estado(page, "Sugerencia aceptada.")).toHaveCount(1);
     await comprobarComparacion(lupa, COLUMNAS.isc, "187.50", "187.50US$ 50.00", "Coincide");
     await cerrarLupa(page, lupa);

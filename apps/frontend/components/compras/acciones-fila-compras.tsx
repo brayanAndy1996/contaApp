@@ -37,7 +37,7 @@ import {
   type AlAvisar,
 } from "./accion-compras";
 import { useErrorAnunciado } from "./aviso-unico";
-import { AceptarSugerencias } from "./aceptar-sugerencia";
+import { AceptarSugerencias, type HallazgosVigentes } from "./aceptar-sugerencia";
 import { MENSAJES_DATOS_SUNAT } from "../../lib/datos-sunat";
 import { ConfirmarMontos } from "./confirmar-montos";
 import { MENSAJES_CORREGIR } from "../../lib/corregir-compra";
@@ -96,10 +96,13 @@ export function AccionesFilaCompras({
   contexto,
   fila,
   alAvisar,
+  vigentes,
 }: {
   contexto: ContextoCompras;
   fila: FilaCompraVista;
   alAvisar?: AlAvisar;
+  /** Spec 072: la lupa manda los hallazgos de su detalle, que pueden ser más nuevos que los de la fila. */
+  vigentes?: HallazgosVigentes;
 }) {
   const [abierto, setAbierto] = useState(false);
   const [posicion, setPosicion] = useState<PosicionMenu>({ left: 0 });
@@ -325,7 +328,7 @@ export function AccionesFilaCompras({
               {DESTINOS_COMPRA.filter((d) => d !== destinoActual).map((d) =>
                 item(M.clasificarComo(M.destinos[d]), () => clasificar(d)),
               )}
-              {fila.hallazgos.length > 0 &&
+              {(vigentes?.hallazgos ?? fila.hallazgos).length > 0 &&
                 item(M.aceptarSugerencias, () => abrirPanel("aceptar"))}
               {item(MENSAJES_DATOS_SUNAT.editarDatos, () => abrirPanel("datos"))}
               {item(
@@ -382,6 +385,7 @@ export function AccionesFilaCompras({
           <AceptarSugerencias
             contexto={contexto}
             fila={fila}
+            vigentes={vigentes}
             alAvisar={alAvisar}
             alAceptar={(h) => {
               // Spec 025 (CA-10): R-STD sugiere DNG por perfil; «Recordar» lo vuelve regla del proveedor.

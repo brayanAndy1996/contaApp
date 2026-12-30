@@ -157,3 +157,29 @@ describe("AceptarSugerencias · 409", () => {
     expect(screen.queryByRole("button", { name: new RegExp(M.aceptar) })).toBeNull();
   });
 });
+
+describe("AceptarSugerencias · hallazgos que manda la lupa (072, H-A6-1)", () => {
+  const vista = (vigentes?: Parameters<typeof AceptarSugerencias>[0]["vigentes"]) => (
+    <AceptarSugerencias
+      contexto={contextoDe()}
+      fila={C_1040_ISC}
+      vigentes={vigentes}
+      alTerminar={vi.fn()}
+      alCancelar={vi.fn()}
+    />
+  );
+
+  it("error: si la sugerencia cambia con la confirmación abierta, no se puede confirmar la vieja", async () => {
+    const antes = C_1040_ISC.hallazgos[0]!;
+    const despues = { ...antes, explicacion: "El XML indica ISC 187.50" };
+    const { rerender } = render(vista({ hallazgos: [antes], espera: null }));
+    await userEvent.setup().click(screen.getByRole("button", { name: `${M.aceptar} R-ISC` }));
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+
+    rerender(vista({ hallazgos: [despues], espera: null }));
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByText(despues.explicacion)).toBeTruthy();
+    expect(screen.queryByText(antes.explicacion)).toBeNull();
+  });
+});
