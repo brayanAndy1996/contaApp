@@ -19,14 +19,17 @@ import {
   type VentaAgregarInput,
   type VentaDto,
   type VistaPreviaVentas,
+  type MonedaMontosVenta,
   type MotivoFilaVenta,
   type MotivoAdvertenciaVenta,
   type NotasDeVentaDto,
 } from "@contapp/shared";
 import { MENSAJES } from "./acceso";
 import { api, type RespuestaApi } from "./api";
+import { MENSAJES_COMPRAS } from "./compras";
 import { descargarExcel, type ArchivoExcel } from "./exportar-excel";
 import { MENSAJES_ARCHIVO_SIRE, mensajeDeArchivoSire } from "./importar-sire";
+import { iguales } from "./montos-compras";
 
 // Cliente HTTP y textos de la pantalla de ventas (spec 013, D14). Solo envía y recibe lo del contrato de
 // `@contapp/shared`. Los montos son SIEMPRE cadenas del servidor: aquí no se convierten, suman ni comparan.
@@ -82,9 +85,31 @@ export const MENSAJES_VENTAS = {
   importesEnSoles: "Importes en soles",
   avisoUsdSinTipoCambio:
     "Hay ventas en USD sin tipo de cambio: no se incluyen en el resumen.",
-  // Spec 072: hasta el corte 2 no se sabe si las ventas en dólares del SIRE ya vienen en soles.
-  avisoUsdSinComprobar:
-    "Hay ventas en dólares y aún no está comprobado si sus montos ya vienen en soles. Antes de usar este resumen, compara esas ventas con tus comprobantes.",
+  /** Spec 072 (R-8): agregadas en dólares cuyos montos faltan confirmar; `n` es el `porConfirmar` del servidor. */
+  avisoUsdPorConfirmar: (n: number) =>
+    `${
+      n === 1
+        ? "1 venta en dólares tiene"
+        : n > 1
+          ? `${n} ventas en dólares tienen`
+          : "Hay ventas en dólares que tienen"
+    } los montos por confirmar. Mientras tanto, el resumen los convierte con el tipo de cambio y no podrás generar el archivo. ` +
+    "Búscalas por la marca «Por confirmar» y elige en «Más» «Convertir a soles» o «Ya están en soles».",
+  /** Spec 072: textos de las ventas en dólares; los rótulos son los mismos de compras. */
+  montosSoles: {
+    ...MENSAJES_COMPRAS.montosSoles,
+    notaLista: "Los montos están en soles (S/), también en las ventas en dólares.",
+    ayudaPorConfirmar:
+      "Venta agregada con los montos en dólares. Conviértela a soles o indica que ya están en soles.",
+    explicacionConvertir:
+      "Los montos guardados están en dólares. Se convierten a soles con el tipo de cambio de la venta.",
+    sePuedeDeshacer: "Puedes revertirlo con «Volver al original».",
+    yaConfirmada: "Esta venta ya no está por confirmar: sus montos ya cuentan en soles.",
+    sinTipoCambio: "La venta no tiene tipo de cambio: no se puede convertir.",
+  },
+  /** Spec 072 (R-6): la vista previa no sabe en qué moneda venía el archivo. */
+  avisoImportacionEnSoles:
+    "Los montos del archivo se toman en soles, también en las ventas en dólares (así los entrega el SIRE). Si tu archivo las trae en dólares, no lo importes.",
   faltaUno: (clave: string) => `Falta ${clave}`,
   faltaRango: (desde: string, hasta: string) => `Faltan ${desde} a ${hasta}`,
   numeracionCompleta: "Numeración completa",
@@ -136,6 +161,7 @@ export const MENSAJES_VENTAS = {
   grupoOpcionales: "Exportación, IVAP y descuentos",
   ventaAgregada: "Venta agregada.",
   datosInvalidos: "Revisa los datos de la venta.",
+  tipoCambioObligatorio: "Ingresa el tipo de cambio: es obligatorio en una venta en USD.",
   ventaDuplicada:
     "Ya existe una venta con ese tipo, serie y número en el periodo.",
   tituloDiferencias: "Diferencias de la última descarga",
@@ -268,7 +294,9 @@ export const MENSAJES_VENTAS = {
     no_excluida: "La venta no está excluida.",
     // Spec 059b: rechazos al cambiar los montos.
     venta_excluida: "Restaura la venta antes de cambiar sus montos.",
-    venta_en_dolares: "Las ventas en dólares todavía no se corrigen.",
+    montos_sin_confirmar: "Primero confirma si los montos están en dólares o en soles.",
+    venta_sin_tipo_cambio:
+      "La venta está en dólares y no tiene tipo de cambio: no se puede corregir. Exclúyela o corrígela en el origen.",
     version_obsoleta: "Otra persona cambió esta venta. Revisa los montos y vuelve a intentarlo.",
     sin_cambios: "La venta ya tiene esos montos: no hay nada que cambiar.",
     solicitud_invalida: "Revisa los datos: la solicitud no es válida.",
@@ -322,6 +350,13 @@ export const COMPONENTES_FIJOS_VENTA = COMPONENTES_VENTA.filter((c) => !esOpcion
 /** Columnas de grilla y resumen: una opcional sale solo si el servidor dice que el periodo la usa. */
 export const columnasVisiblesVenta = (enUso: readonly ColumnaVentaOpcional[] = []): ColumnaMontoVenta[] =>
   COLUMNAS_MONTO_VENTA.filter((c) => !esOpcional(c) || enUso.includes(c));
+
+/**
+ * Spec 072 (R-8): agregada con montos en dólares que hay que confirmar. Sin `estadoMontos` (servidor anterior) cuenta como en
+ * soles; en 0.00 no hay nada que confirmar.
+ */
+export const estaPorConfirmar = (v: Pick<VentaDto, "estadoMontos" | ColumnaMontoVenta>): boolean =>
+  v.estadoMontos === "por_confirmar" && !COLUMNAS_MONTO_VENTA.every((c) => iguales(v[c], "0.00"));
 
 const codigoDe = (datos: unknown): string =>
   (datos as { codigo?: string } | null)?.codigo ?? "";
@@ -590,6 +625,21 @@ export async function pedirVentas<T>(
   }
   return { ok: true, status: r.status, datos: analizado.data };
 }
+
+/**
+ * `POST …/ventas/:ventaId/moneda-montos` (spec 072, `sire.clasificar`): «Convertir a soles» o «Ya están en soles». Responde la
+ * venta; la pantalla recarga la grilla.
+ */
+export const cambiarMonedaMontosVenta = (
+  clienteId: string,
+  periodo: string,
+  ventaId: string,
+  datos: MonedaMontosVenta,
+): Promise<ResultadoVentas<VentaDto>> =>
+  pedirVentas(`${base(clienteId, periodo)}/${encodeURIComponent(ventaId)}/moneda-montos`, esquemaVentaDto, {
+    method: "POST",
+    body: datos,
+  });
 
 /** `POST …/ventas/estado/revisar` (`sire.clasificar`). */
 export const revisarPeriodoVentas = (

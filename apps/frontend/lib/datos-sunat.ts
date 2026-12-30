@@ -126,7 +126,8 @@ export function valoresDesde(datos: DatosOficialesCompra | DatosOficialesVenta |
 
 /**
  * Ventas: ¿falta el nombre del cliente que el formato exige? Facturas (01) y boletas 03/12 de S/ 700.00 o más; con exportación mayor
- * que 0 no se exige (spec 060a, R-5). En USD no se convierte: lo decide la prevalidación del servidor (CA-5), que dirá
+ * que 0 no se exige (spec 060a, R-5). El umbral se mira sobre el total en soles: `moneda` es la de los montos que se pasan
+ * (spec 072). Con montos aún en dólares no se marca: lo decide la prevalidación del servidor (CA-5), que dirá
  * `FALTA_NOMBRE_CLIENTE` en el previo.
  */
 export function exigeNombreCliente(tipo: string, moneda: string, total: string, exportacion = "0.00"): boolean {

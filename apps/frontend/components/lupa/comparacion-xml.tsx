@@ -25,6 +25,7 @@ export function ComparacionXml({
   comparable = true,
   tituloSire,
   tipoCambio,
+  textoNoSeCompara = L.comparacion.noSeCompara,
 }: {
   filas: readonly FilaComparacion[];
   hayXml: boolean;
@@ -36,6 +37,8 @@ export function ComparacionXml({
   tituloSire?: string;
   /** Spec 072 (R-11): el de la fila; se dice cuando el XML en dólares llega convertido a soles (`xmlOriginal`). */
   tipoCambio?: string | null;
+  /** Aviso cuando `comparable` es `false` (ventas dice «venta», no «compra»). */
+  textoNoSeCompara?: string;
 }) {
   const T = L.comparacion;
   const convertido = filas.some((f) => f.xmlOriginal !== undefined);
@@ -47,7 +50,7 @@ export function ComparacionXml({
       {!hayXml && <p className="text-sm text-tinta-media">{T.sinXmlNota}</p>}
       {!comparable && (
         <Alert tono="aviso" role="note">
-          {T.noSeCompara}
+          {textoNoSeCompara}
         </Alert>
       )}
       {convertido && tipoCambio != null && (

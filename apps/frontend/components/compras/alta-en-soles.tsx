@@ -1,6 +1,5 @@
 "use client";
 
-import type { ColumnaMontoCompra } from "@contapp/shared";
 import { CircleAlert } from "lucide-react";
 import { MENSAJES_ALTA_SOLES as A, type EstadoVistaSoles } from "../../lib/alta-soles";
 import { conMiles } from "../../lib/montos-compras";
@@ -10,13 +9,14 @@ import { Alert, AlertDescription, Button, cifra } from "../ui";
 // «Se guardará en soles» del alta en dólares (spec 072, T11; P-3). Solo muestra lo que convirtió el servidor: cadenas con
 // formato. Las columnas en cero no se listan; el total, siempre.
 
-export function AltaEnSoles({
+export function AltaEnSoles<C extends string>({
   vista,
   columnas,
   alReintentar,
 }: {
-  vista: EstadoVistaSoles;
-  columnas: ReadonlyArray<readonly [ColumnaMontoCompra, string]>;
+  vista: EstadoVistaSoles<Record<C | "total", string>>;
+  /** Columnas de compra o de venta, en el orden en que se listan (sin el total). */
+  columnas: ReadonlyArray<readonly [C, string]>;
   alReintentar: () => void;
 }) {
   const monto = (nombre: string, valor: string, destacado = false) => (

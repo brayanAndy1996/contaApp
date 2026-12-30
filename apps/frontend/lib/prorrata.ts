@@ -91,8 +91,8 @@ export const MENSAJES_PRORRATA = {
     usd_sin_tipo_cambio: "Hay ventas en USD sin tipo de cambio: no se incluyen en este mes.",
     sire_sin_exportaciones: "La prorrata aún no toma las exportaciones del SIRE: si el cliente exportó este mes, ingrésalo a mano",
     manual_reemplazado: "Reemplazado por la declaración",
-    usd_sin_comprobar:
-      "Hay ventas en dólares sin comprobar si vienen en soles: compara las ventas del mes con tus comprobantes antes de usar el coeficiente.",
+    usd_por_confirmar:
+      "Hay ventas en dólares con los montos por confirmar: se muestran convertidas. Confírmalas en Ventas antes de usar el coeficiente.",
   },
 
   // Gráfico (D-8)
@@ -138,8 +138,8 @@ export const MENSAJES_PRORRATA = {
   notaEstimado: "Estimado: no incluye saldo a favor anterior, percepciones ni retenciones",
   avisosIgv: {
     ventas_usd_sin_tipo_cambio: "Hay ventas en USD sin tipo de cambio; no se incluyeron",
-    ventas_usd_sin_comprobar:
-      "Hay ventas en dólares sin comprobar si vienen en soles: compara el IGV de ventas con tus comprobantes antes de declarar.",
+    ventas_usd_por_confirmar:
+      "Hay ventas en dólares con los montos por confirmar: se incluyen convertidas. Confírmalas en Ventas antes de declarar.",
   },
   noEstimable: {
     coeficiente: "No se puede estimar el IGV: primero hay que determinar el coeficiente de prorrata.",

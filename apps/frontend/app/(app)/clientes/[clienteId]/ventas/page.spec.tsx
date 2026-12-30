@@ -44,6 +44,7 @@ import {
   V_USD_SIN_TC,
   consultaDe,
   instalarFetchVentas,
+  montosVentaDe,
   paginaDe,
   propuestaDe,
   trabajoDescarga,
@@ -850,9 +851,16 @@ describe("/clientes/:id/ventas · pantalla de ventas (013)", () => {
       expect(f.de(POST_AGREGAR)).toHaveLength(0);
     });
 
+    // 072 (B8): en USD no se guarda sin ver los soles que da el servidor (`vista-soles`).
     it("en USD pide el tipo de cambio y lo envía como cadena; sin él no llama", async () => {
       const f = await montar({
-        extra: { [POST_AGREGAR]: { status: 201, cuerpo: V_MANUAL } },
+        extra: {
+          [POST_AGREGAR]: { status: 201, cuerpo: V_MANUAL },
+          [`POST ${BASE}/vista-soles`]: {
+            status: 200,
+            cuerpo: { montos: montosVentaDe({ baseGravada: "375.60", igv: "67.61", total: "443.21" }) },
+          },
+        },
       });
       const { user, form } = await abrir();
       await llenarValida(user, form);
@@ -864,6 +872,7 @@ describe("/clientes/:id/ventas · pantalla de ventas (013)", () => {
       expect(f.de(POST_AGREGAR)).toHaveLength(0);
 
       await escribir(user, form, M.campos.tipoCambio, "3.756");
+      await screen.findByText("S/ 443.21");
       await enviar(form);
       await vi.waitFor(() => expect(f.de(POST_AGREGAR)).toHaveLength(1));
       expect(f.de(POST_AGREGAR)[0]!.body).toMatchObject({

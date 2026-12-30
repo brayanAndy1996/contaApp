@@ -63,21 +63,22 @@ describe("Previo del archivo (072)", () => {
   });
 });
 
-describe("Ventas y prorrata sin comprobar (072)", () => {
+// 072, corte 2 (B8): el contrato cambió «sin comprobar» por «por confirmar» (`usd_por_confirmar`, `ventas_usd_por_confirmar`).
+describe("Ventas y prorrata por confirmar (072)", () => {
   it("resumen de ventas", () => {
-    const resumen = resumenDe([], {}, { avisos: ["usd_sin_comprobar"] as unknown as [] });
-    render(<ResumenVentas resumen={resumen as unknown as ResumenVentasConEstado} />);
-    expect(screen.getByText(V.avisoUsdSinComprobar)).toBeTruthy();
+    const resumen = resumenDe([], {}, { avisos: ["usd_por_confirmar"] });
+    render(<ResumenVentas resumen={{ ...resumen, porConfirmar: 2 } as unknown as ResumenVentasConEstado} />);
+    expect(screen.getByText(V.avisoUsdPorConfirmar(2))).toBeTruthy();
   });
 
   it("mes de la prorrata", () => {
-    const mes = mesDe("202610", { avisos: ["usd_sin_comprobar" as "usd_sin_tipo_cambio"] });
+    const mes = mesDe("202610", { avisos: ["usd_por_confirmar" as "usd_sin_tipo_cambio"] });
     render(<TablaMeses meses={[mes]} puedeGestionar={false} alIngresar={vi.fn()} alHistorial={vi.fn()} />);
-    expect(within(screen.getByRole("table")).getByText(P.avisosMes.usd_sin_comprobar)).toBeTruthy();
+    expect(within(screen.getByRole("table")).getByText(P.avisosMes.usd_por_confirmar)).toBeTruthy();
   });
 
   it("IGV estimado", () => {
-    render(<IgvEstimado igv={igvDe({ avisos: ["ventas_usd_sin_comprobar"] })} />);
-    expect(screen.getByText(P.avisosIgv.ventas_usd_sin_comprobar)).toBeTruthy();
+    render(<IgvEstimado igv={igvDe({ avisos: ["ventas_usd_por_confirmar"] })} />);
+    expect(screen.getByText(P.avisosIgv.ventas_usd_por_confirmar)).toBeTruthy();
   });
 });

@@ -4,11 +4,12 @@ import type { VentaDto, VersionVenta } from "@contapp/shared";
 import { etiquetaAutor } from "../../lib/autor";
 import {
   MENSAJES_CORREGIR_VENTA as T,
+  importeDeVersion,
   useVersionesVenta,
 } from "../../lib/corregir-venta";
 import { fechaHoraLima } from "../../lib/fechas";
 import { conMiles, iguales } from "../../lib/montos-compras";
-import { COLUMNAS_MONTO_VENTA, MENSAJES_VENTAS as M } from "../../lib/ventas";
+import { COLUMNAS_MONTO_VENTA, MENSAJES_VENTAS as M, type ColumnaMontoVenta } from "../../lib/ventas";
 import { Alert, Button } from "../ui";
 import { DialogTitle } from "../ui/dialog";
 import { DialogoVenta } from "./version-venta";
@@ -16,15 +17,21 @@ import { DialogoVenta } from "./version-venta";
 // «Historial» de una venta (spec 059b, R-10). Solo lectura, desde `GET …/:ventaId/versiones`: en orden, quién, cuándo y
 // lo que cada versión cambió respecto de la anterior. La versión 1 es la venta guardada y muestra sus montos.
 
-/** Montos de la versión 1 (los que no son cero, y el total) o las líneas «antes → después» de las demás. */
-function lineasDe(anterior: VersionVenta | undefined, ver: VersionVenta): string[] {
+/**
+ * Montos de la versión 1 (los que no son cero, y el total) o las líneas «antes → después» de las demás. Con `conSigno`
+ * (072: hay alguna versión en dólares) cada cifra dice su moneda, y cambiar de moneda cuenta como cambio aunque la cifra
+ * sea la misma («Ya están en soles»).
+ */
+function lineasDe(anterior: VersionVenta | undefined, ver: VersionVenta, conSigno: boolean): string[] {
+  const importe = (v: VersionVenta, c: ColumnaMontoVenta) =>
+    conSigno ? importeDeVersion(v.montos[c], v.monedaMontos) : conMiles(v.montos[c]);
   return COLUMNAS_MONTO_VENTA.flatMap((c) => {
     if (anterior === undefined) {
-      return c === "total" || !iguales(ver.montos[c], "0.00") ? [`${M.campos[c]}: ${conMiles(ver.montos[c])}`] : [];
+      return c === "total" || !iguales(ver.montos[c], "0.00") ? [`${M.campos[c]}: ${importe(ver, c)}`] : [];
     }
-    return iguales(anterior.montos[c], ver.montos[c])
-      ? []
-      : [`${M.campos[c]}: ${conMiles(anterior.montos[c])} → ${conMiles(ver.montos[c])}`];
+    const enCero = iguales(anterior.montos[c], "0.00") && iguales(ver.montos[c], "0.00");
+    const igual = iguales(anterior.montos[c], ver.montos[c]) && (anterior.monedaMontos === ver.monedaMontos || enCero);
+    return igual ? [] : [`${M.campos[c]}: ${importe(anterior, c)} → ${importe(ver, c)}`];
   });
 }
 
@@ -47,6 +54,7 @@ export function HistorialVenta({
   alRechazo: (status: number) => void;
 }) {
   const { datos, error } = useVersionesVenta(clienteId, periodo, ventaId, alRechazo);
+  const conSigno = datos?.versiones.some((v) => v.monedaMontos === "USD") ?? false;
   return (
     <DialogoVenta alCerrar={alCerrar}>
       <DialogTitle className="text-lg">{T.historialDe(clave)}</DialogTitle>
@@ -69,7 +77,7 @@ export function HistorialVenta({
                 </span>{" "}
                 · <span>{fechaHoraLima(ver.en)}</span>
               </p>
-              {lineasDe(datos.versiones[i - 1], ver).map((linea) => (
+              {lineasDe(datos.versiones[i - 1], ver, conSigno).map((linea) => (
                 <p key={linea} className="cifras m-0">
                   {linea}
                 </p>

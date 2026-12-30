@@ -241,7 +241,6 @@ export const TEXTOS_059B = {
   avisoCero:
     "La venta sigue en el archivo, con todos sus montos en 0.00. Úsalo si está anulada o de baja. Puedes volver al original.",
   ventaExcluida: "Restaura la venta antes de cambiar sus montos.",
-  ventaEnDolares: "Las ventas en dólares todavía no se corrigen.",
   versionObsoleta: "Otra persona cambió esta venta. Revisa los montos y vuelve a intentarlo.",
   notaPrevio:
     "Corrige los montos en la grilla (menú «Más»; solo ventas en soles) o excluye la venta con un motivo.",
@@ -363,6 +362,8 @@ export interface VentaVista {
   corregida: boolean;
   /** 059b: solo en una corregida cuyo IGV no cuadra con su base. */
   igvNoCuadra?: true;
+  /** 072: un servidor anterior no lo envía (en soles). */
+  estadoMontos?: "en_soles" | "por_confirmar";
 }
 
 let contadorVentas = 0;
