@@ -27,7 +27,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (c
 | B11 | E2E, datos antiguos y criterios | tester | sonnet | B8, B10 | — | — | 10 a 17 | [x] |
 | B12 | Guía y curso ∥ B11 | devops | haiku | B8, B10 | — | — | — | [x] |
 | B13 | Revisión final contra la spec | arquitecto | opus | A7, B11, B12 | — | — | 10 a 18 | [x] |
-| B14 | Cierre y publicación | devops | haiku | **V0**, P-8, B13 | — | — | 18 | [ ] |
+| B14 | Cierre y publicación | devops | haiku | **V0**, P-8, B13 | — | — | 18 | [~] |
 
 La 060b espera a B14. Escalamientos: —
 
