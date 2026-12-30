@@ -33,6 +33,19 @@ type Estado =
   | { fase: "error"; http: boolean }
   | { fase: "listo"; cruce: CruceVentasDto };
 
+/**
+ * SOL puede listar dos veces un comprobante (misma `clave`: el número con y sin ceros a la izquierda) y se muestran todos:
+ * la llave de React lleva además la aparición. Con llaves repetidas las filas se duplicaban al releer (H-B11-1).
+ */
+function conLlave(emitidos: readonly EmitidoDto[]): { e: EmitidoDto; llave: string }[] {
+  const apariciones = new Map<string, number>();
+  return emitidos.map((e) => {
+    const n = apariciones.get(e.clave) ?? 0;
+    apariciones.set(e.clave, n + 1);
+    return { e, llave: `${e.clave}#${n}` };
+  });
+}
+
 function FilaEmitido({ e, accion }: { e: EmitidoDto; accion?: ReactNode }) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-linea py-2 text-sm last:border-b-0">
@@ -221,9 +234,9 @@ export function CruceSol({
                 aria-labelledby={idFaltantes}
                 className="m-0 flex list-none flex-col p-0"
               >
-                {cruce.faltantes.map((e) => (
+                {conLlave(cruce.faltantes).map(({ e, llave }) => (
                   <FilaEmitido
-                    key={e.clave}
+                    key={llave}
                     e={e}
                     accion={
                       puedeAgregar ? (
@@ -253,8 +266,8 @@ export function CruceSol({
                 aria-labelledby={idExcluidas}
                 className="m-0 flex list-none flex-col p-0 text-tinta-suave"
               >
-                {cruce.excluidas.map((e) => (
-                  <FilaEmitido key={e.clave} e={e} />
+                {conLlave(cruce.excluidas).map(({ e, llave }) => (
+                  <FilaEmitido key={llave} e={e} />
                 ))}
               </ul>
             </div>
@@ -271,8 +284,8 @@ export function CruceSol({
                 aria-labelledby={idAnulados}
                 className="m-0 flex list-none flex-col p-0 text-tinta-suave"
               >
-                {cruce.anulados.map((e) => (
-                  <FilaEmitido key={e.clave} e={e} />
+                {conLlave(cruce.anulados).map(({ e, llave }) => (
+                  <FilaEmitido key={llave} e={e} />
                 ))}
               </ul>
             </div>
@@ -282,7 +295,8 @@ export function CruceSol({
 
       {puedeAgregar && agregando && (
         <AgregarVenta
-          key={agregando.clave}
+          // Dos con la misma clave pueden diferir: al pasar de uno a otro el formulario empieza de nuevo.
+          key={JSON.stringify(agregando)}
           clienteId={clienteId}
           periodo={periodo}
           salto={null}
