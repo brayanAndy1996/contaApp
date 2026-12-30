@@ -12,12 +12,12 @@ La pantalla **Ventas** hace esa revisión por ti, una vez por periodo, normalmen
 
 - **Descarga la propuesta** del periodo (o la importa desde un archivo) y la guarda tal como llegó.
 - **Acepta exportaciones, IVAP y descuentos**, cada monto en su columna ([ver](#exportación-ivap-y-descuentos)).
-- **Resume** las ventas por tipo de comprobante, todo en soles: las notas de crédito restan y las ventas en dólares se convierten con su tipo de cambio.
+- **Resume** las ventas por tipo de comprobante, todo en soles: las notas de crédito restan. Las ventas en dólares que agregaste a mano y aún no confirmaste se convierten con su tipo de cambio; las del SIRE con tipo de cambio ya vienen en soles.
 - **Revisa la correlatividad**: si tienes la B001-290 y la B001-292, te avisa «Falta B001-291». Puedes justificar el salto con un comentario (por ejemplo, «boleta anulada») o agregar la venta que falta.
 - **Controla el estado del periodo** (abierto, revisado, generado), igual que en compras.
 - **Abre la lupa** de cada venta: la cabecera del comprobante, su XML (si lo subes) y la comparación con lo que dice el SIRE ([módulo 09](09-lupa-y-xml.md)).
 - **Cruza con SOL** (tarjeta «Cruce con SOL»): lista los comprobantes que tu cliente emitió y que el SIRE no trajo, para que los agregues con un botón. Anota aparte los que están anulados.
-- **Corrige** los montos de una venta en soles y guarda lo que llegó del SIRE. Puedes volver al original y ver el historial.
+- **Corrige** los montos de una venta y guarda lo que llegó del SIRE. En una venta en dólares escribes los montos en soles. Puedes volver al original y ver el historial.
 - **Pone en 0.00** una venta anulada o de baja, que sigue en el archivo.
 - **Excluye** una venta del SIRE del archivo, con un motivo, si necesitas generar. Ojo: excluir una venta válida declara menos IGV.
 - **Exporta a Excel** el periodo entero, con las ventas que van en el archivo y las excluidas en otra hoja.
@@ -115,6 +115,7 @@ Sirve cuando tienes la propuesta en un archivo en vez de descargarla con «Desca
 - **Las columnas se leen por nombre.** Si el archivo trae las mismas columnas en otro orden, se acepta igual; si le falta una, se rechaza entero con «Al archivo le faltan columnas del archivo del SIRE. Descárgalo de nuevo del portal sin modificarlo.».
 - **Solo del cliente y del periodo elegidos.** Si **una sola** fila trae otro RUC u otro periodo, se rechaza todo el archivo con «El archivo no corresponde a este cliente o a este periodo. Descarga del portal SIRE el archivo del RUC y del periodo elegidos.». No se guarda nada, aunque las demás filas estén bien.
 - **Exportación, IVAP y descuentos.** Se importan, cada monto en su columna ([ver](#exportación-ivap-y-descuentos)). Es lo mismo que pasa en la descarga.
+- **Montos en dólares.** Una fila en USD con tipo de cambio se guarda con sus montos en soles: ContApp no los convierte. La vista previa lo avisa: «Los montos del archivo se toman en soles, también en las ventas en dólares (así los entrega el SIRE). Si tu archivo las trae en dólares, no lo importes.»
 - **Comprobantes agrupados por rango.** Si alguna fila trae en «Nro Final (Rango)» algo distinto de vacío o 0, se rechaza **todo** el archivo con «La propuesta trae comprobantes agrupados por rango (columna «Nro Final (Rango)»), que ContApp aún no maneja. No se guardó nada.».
 - **Filas ilegibles.** Un monto, una fecha o una moneda que no se pueden leer, también en las columnas de exportación, IVAP, descuentos, FOB y gratuitas, dan «El archivo tiene filas que no se pueden leer. No se importó nada.».
 - **Codificación.** El TXT debe estar en UTF-8, como lo baja el portal. Si lo guardaste de nuevo en otra codificación (por ejemplo «Unicode» del Bloc de notas), ves «El archivo no es válido. Usa el TXT o el ZIP tal como lo descargaste del portal SIRE (en desarrollo también sirve el .xlsx o .csv del formato de ContApp).».
@@ -162,7 +163,7 @@ En las cinco que suman, una celda vacía vale 0.00. En FOB y gratuitas, una celd
 
 **IGV y prorrata.** El IGV de ventas estimado y las ventas gravadas de la prorrata restan sus descuentos. El IVAP no se suma al IGV. **La prorrata aún no toma las exportaciones del SIRE**: si el cliente exportó, ingresa ese mes a mano ([módulo 15](15-prorrata-igv.md)).
 
-**Si antes anotaste una exportación como «Inafecta»** en una venta agregada a mano, ContApp no la mueve sola: pásala a «Exportación» con «Corregir montos» (solo en soles). Si el SIRE trae ese mismo comprobante, sale en «Diferencias de la última descarga»; no se duplica.
+**Si antes anotaste una exportación como «Inafecta»** en una venta agregada a mano, ContApp no la mueve sola: pásala a «Exportación» con «Corregir montos». Si el SIRE trae ese mismo comprobante, sale en «Diferencias de la última descarga»; no se duplica.
 
 > **Ojo: falta comprobarlo con SUNAT.** Todavía no se vio una propuesta real con estas columnas. Se supone que las notas de periodos anteriores llegan en «Dscto» y en negativo, y que el total del SIRE suma el IVAP y no las operaciones gratuitas. Si el total no viniera así, la venta saldría «No cuadra» y bloquearía el archivo. Los campos 14, 16, 18, 22 y 23 sí se validaron en el PVSIRE, con datos inventados.
 
@@ -203,8 +204,8 @@ Las columnas salen en este orden: Fecha, Tipo, Serie, Número, Tipo doc. cliente
 
 - En el consumidor final (documento `-`), las dos columnas del documento quedan vacías.
 - «Valor FOB embarcado» y «Operaciones gratuitas» sin dato quedan vacías, no en 0.00.
-- Los montos son los de ahora (los corregidos, si los cambiaste) y no se convierten. En una venta en dólares, la app no sabe si los montos son soles o dólares: por eso no hay que convertirlos.
-- «Moneda de los montos» dice «Soles» (PEN) o «Sin comprobar» (USD). Todavía no se sabe si el SIRE trae en soles las ventas en dólares.
+- Los montos son los de ahora (los corregidos, si los cambiaste) y no se convierten en el Excel.
+- «Moneda de los montos» dice «Soles»; «Por confirmar», si es una agregada en dólares que aún no confirmaste (sus montos están en dólares); o «Dólares (sin tipo de cambio)», si es una venta en dólares sin tipo de cambio (sus montos están en dólares y no se suman).
 - «Origen» dice «SIRE» o «Manual».
 - «Versión» es 1 si nunca cambiaste sus montos. Cada corrección, «Poner en 0.00» o «Volver al original» le suma 1. Por eso una venta puede estar en la versión 3 y volver a sus montos originales.
 - Un texto que empieza con `=` se ve como texto, no como fórmula.
@@ -235,6 +236,8 @@ Una venta que excluiste cuenta como presente: no es un salto. Su serie dice «Nu
 2. Completa «Fecha de emisión», «Moneda» (si eliges USD aparece «Tipo de cambio»), «Tipo de documento» y «Documento» (deja `-` para consumidor final) y los montos. La exportación, el IVAP y los descuentos están en el grupo «Exportación, IVAP y descuentos», plegado. En el celular, los montos de una nota de crédito y los dos descuentos abren un teclado con el signo «-».
 3. El «Total» debe ser **exactamente** la suma de los doce montos: base gravada, dscto. base, IGV, dscto. IGV, exportación, exonerada, inafecta, ISC, base IVAP, IVAP, ICBPER y otros. ContApp no lo calcula por ti en este formulario.
 4. Haz clic en «Agregar».
+
+**Venta en dólares.** Escribe los montos en dólares, tal como figuran en el comprobante, y pon el tipo de cambio: es obligatorio. Antes de guardar, la pantalla muestra «Se guardará en soles» con cada monto convertido y el total. Revisa estos montos: si no coinciden, corrige el tipo de cambio o los montos en dólares. Mientras se calcula, «Agregar» no guarda. Por ejemplo, US$ 100.00 de base y 18.00 de IGV con tipo de cambio 3.750 se guardan como 375.00 y 67.50, con total 442.50.
 
 **Resultado esperado:** «Venta agregada.»; la venta aparece en la grilla con la marca «Manual», el resumen la suma y el salto desaparece. La propuesta original del SIRE no cambia.
 
@@ -283,7 +286,7 @@ Al agregar una venta a mano (formulario «Agregar venta»), también ves la secc
 
 ### Corregir los montos de una venta
 
-Úsalo cuando un monto de la venta está mal. Sirve para ventas en **soles**, las del SIRE y las agregadas a mano. Lo que trajo SUNAT se guarda aparte y no cambia.
+Úsalo cuando un monto de la venta está mal. Sirve para las ventas del SIRE y las agregadas a mano, también en dólares si tienen tipo de cambio y sus montos ya están confirmados (ver [Corregir una venta en dólares](#corregir-una-venta-en-dólares)). Lo que trajo SUNAT se guarda aparte y no cambia.
 
 1. En la grilla, en la fila de la venta, pulsa «Más» y luego «Corregir montos».
 2. Se abre «Corregir montos F001-11» (con la serie y el número de la venta). Tiene 7 campos a la vista: «Base gravada», «IGV», «Exonerada», «Inafecta», «ISC», «ICBPER» y «Otros». Los otros 5, «Exportación», «Dscto. base», «Dscto. IGV», «Base IVAP» e «IVAP», están en el grupo «Exportación, IVAP y descuentos», plegado si todos están en 0.00. El total no se escribe: es la suma de los 12.
@@ -313,8 +316,15 @@ Cosas que conviene saber:
 - **IGV.** Cuadra si es el de una tasa vigente en la fecha de la venta (en una nota, también en la del comprobante que modifica), con 0.01 de margen. En 2026: 18 % o 10.5 %. También se acepta IGV 0.00.
 - **Nota de crédito de un periodo anterior.** Si la nota modifica un comprobante de un mes anterior y queda con base o IGV en positivo, además no podrás generar el archivo.
 - **Venta en soles con «No cuadra».** Aunque no cambies ningún monto, puedes pulsar «Guardar»: el total pasa a ser la suma y la marca «No cuadra» desaparece.
-- **Boleta que llega a 700.00.** Desde ese monto, la boleta pide el nombre y el documento del cliente para generar. El nombre se escribe con «Datos SUNAT», pero el documento no se puede cambiar en ContApp: si la boleta del SIRE no lo trae, vuelve al original o exclúyela. Si la agregaste a mano, quítala y agrégala de nuevo con el documento.
+- **Boleta que llega a 700.00.** Desde ese monto, la boleta pide el nombre y el documento del cliente para generar. En una boleta en dólares, el umbral se mira en soles, con su tipo de cambio. El nombre se escribe con «Datos SUNAT», pero el documento no se puede cambiar en ContApp: si la boleta del SIRE no lo trae, vuelve al original o exclúyela. Si la agregaste a mano, quítala y agrégala de nuevo con el documento.
 - **Otra persona la cambió mientras escribías.** Sale «Otra persona cambió esta venta. Revisa los montos y vuelve a intentarlo.». Lo que escribiste se queda. Revisa y pulsa «Guardar» otra vez.
+
+#### Corregir una venta en dólares
+
+- Escribes los montos **en soles**, como los declara el archivo. El diálogo lo dice: «Escribe los montos en soles (S/), como los declara el archivo. El comprobante está en dólares, tipo de cambio 3.750: la moneda y el tipo de cambio no cambian.». La moneda y el tipo de cambio de la venta no cambian.
+- Hace falta que la venta tenga tipo de cambio y que sus montos ya estén confirmados. Si está «Por confirmar», el menú «Más» ofrece «Convertir a soles» o «Ya están en soles» en lugar de «Corregir montos»: confírmala primero.
+- Sin tipo de cambio, el menú no ofrece «Corregir montos». Si aun así llegas a guardar, el servidor responde «La venta está en dólares y no tiene tipo de cambio: no se puede corregir. Exclúyela o corrígela en el origen.».
+- Ejemplo con las cifras de la spec: una venta de US$ 100.00 + 18.00 con tipo de cambio 3.750 está guardada como 375.00 + 67.50. Si el archivo dice 370.00 + 66.60, escribes esas cifras en soles: la venta queda en 436.60, en USD y con tipo de cambio 3.750, y el IGV baja de 67.50 a 66.60.
 
 ### Poner en 0.00 una venta anulada o de baja
 
@@ -352,14 +362,14 @@ Una venta anulada o de baja debe ir en el archivo con importe 0.00, **no excluid
 1. En una venta con la insignia «Corregida», pulsa «Más» y luego «Volver al original».
 2. Mira la tabla «Antes» y «Después» y pulsa «Confirmar».
 
-**Resultado esperado:** «Venta devuelta al original.». Vuelven exactamente los montos que llegaron, también si su total no cuadraba. Se quita la insignia «Corregida» y el historial se conserva. En una venta agregada a mano, el original son los montos que escribiste al agregarla.
+**Resultado esperado:** «Venta devuelta al original.». Vuelven exactamente los montos que llegaron, también si su total no cuadraba. Se quita la insignia «Corregida» y el historial se conserva. En una venta agregada a mano, el original son los montos con que se guardó al agregarla: en soles, si la agregaste en dólares con su tipo de cambio. Si era una agregada en dólares que aún no confirmaste, vuelve a «Por confirmar» y no podrás generar el archivo hasta confirmarla.
 
 ### Ver el historial de una venta
 
 1. En la fila de la venta, pulsa «Más» y luego «Historial».
 2. Se abre «Historial de F001-11». Cada línea es una versión:
    - «Versión 1» · «Original»: los montos que llegaron. Si vino del SIRE dice «SIRE»; si la agregaste a mano, el nombre de quien la agregó. Al lado salen la fecha y la hora en que se guardó.
-   - Las siguientes dicen «Corrección», «Puesta en 0.00» o «Vuelta al original», con la persona, la fecha y la hora, y cada monto que cambió: por ejemplo «Base gravada: 300.00 → 320.00».
+   - Las siguientes dicen «Corrección», «Puesta en 0.00», «Vuelta al original», «Convertida a soles» o «Confirmada en soles», con la persona, la fecha y la hora, y cada monto que cambió: por ejemplo «Base gravada: 300.00 → 320.00». En una venta en dólares, cada cifra lleva «US$» o «S/», según su versión.
 3. Pulsa «Cerrar».
 
 Lo ve cualquiera que pueda ver las ventas, también con el rol Lectura, en ventas excluidas y con el periodo cerrado.
@@ -387,7 +397,8 @@ Lo ve cualquiera que pueda ver las ventas, también con el rol Lectura, en venta
 
 | Caso | Qué hacer |
 |---|---|
-| Venta en **dólares** | No se corrigen sus montos. Sí puedes ponerla en 0.00, volver al original, ver el historial y excluirla. |
+| Venta en **dólares** «Por confirmar» | Confírmala primero con «Convertir a soles» o «Ya están en soles». Mientras tanto puedes ponerla en 0.00, ver el historial y excluirla. |
+| Venta en **dólares** sin tipo de cambio | No se corrige en ContApp. Ponla en 0.00 si está anulada, o exclúyela con un motivo. La corrección de fondo va en tu sistema de facturación. |
 | Venta **excluida** | Restáurala primero. En su menú «Más» solo sale «Historial». |
 | Periodo **generado** o **enviado a SUNAT** | Reábrelo primero. Las opciones del menú salen apagadas, salvo «Historial». |
 | Periodo **revisado** | Solo lo hace quien tiene `sire.aprobar_generar`. Si no lo tienes, pide que lo reabran. |
@@ -474,7 +485,8 @@ Antes de guardarlo, ContApp comprueba que el XML sea de **ese** comprobante: el 
 - «Base gravada» e «IGV» se comparan ya restado su descuento. «Exportación», «Base IVAP» e «IVAP» dicen «No se compara»: ContApp no toma esos totales del XML.
 - Las demás filas dicen «Coincide» o «Difiere» («Sin XML» si no hay XML). Las que difieren salen resaltadas. En ventas no hay reglas ni sugerencias: solo ves la diferencia.
 - Debajo, «Otros datos del SIRE» muestra «Valor FOB embarcado» y «Operaciones gratuitas», o «Sin dato».
-- Los montos se comparan en la moneda del comprobante, sin convertir. Una nota de crédito se compara en negativo. Si el XML está en otra moneda que la venta, ves el aviso «La moneda del XML (USD) no coincide con la de la venta (PEN). Se muestran sin convertir.».
+- Una nota de crédito se compara en negativo. Si el comprobante y su XML están en dólares y la venta ya está en soles (el SIRE con tipo de cambio, o una agregada que ya confirmaste), ContApp convierte el XML con el tipo de cambio de la venta y compara en soles. La columna del XML sale como «XML (S/)», con sus dólares debajo («US$ …»), y arriba dice «Convertido con el tipo de cambio 3.750». Los ítems siguen en dólares, con la nota «Los montos de los ítems están en dólares (US$).». Si la venta está «Por confirmar», la comparación es en dólares, como están sus montos. Solo si el tipo de cambio no sirve o el cálculo se sale de rango, sale «No se compara: XML en dólares, venta en soles. El XML y sus ítems se muestran en dólares.».
+- Si el XML está en otra moneda que la venta, ves el aviso «La moneda del XML (USD) no coincide con la de la venta (PEN). Se muestran sin convertir.».
 - Subir un XML **no cambia nada** de la venta ni del resumen. Solo te deja ver y comparar.
 - «Subir XML» se puede usar en cualquier estado del periodo. Solo lo impide un cliente archivado.
 - Un XML ya subido no se reemplaza. El archivo se puede bajar con «Descargar XML».
@@ -509,7 +521,7 @@ Cómo decide ContApp que un comprobante «falta»:
 ### Agregar un comprobante que el cruce encontró
 
 1. En la fila del faltante, haz clic en «Agregar». Se abre el mismo formulario «Agregar venta» de siempre, **ya lleno** con lo que dio SOL: tipo, serie, número, fecha, moneda, tipo de cambio (en USD), documento y montos.
-2. Revisa los datos. Lo que SOL no informa queda en `0.00` para que lo completes. En una nota de crédito los montos ya vienen en negativo.
+2. Revisa los datos. Lo que SOL no informa queda en `0.00` para que lo completes. En una nota de crédito los montos ya vienen en negativo. Si el comprobante es en dólares, los montos que trae SOL están en dólares: antes de agregar, mira la vista «Se guardará en soles».
 3. Recuerda la regla de siempre: el «Total» debe ser exactamente la suma de los componentes.
 4. Haz clic en «Agregar».
 
@@ -532,11 +544,11 @@ El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-fa
 | Columna | Qué muestra |
 |---|---|
 | Tipo | Código del comprobante: `01` factura, `03` boleta, `07` nota de crédito, `08` nota de débito (el nombre aparece al pasar el ratón). |
-| Comprobante | Serie-número, el botón de la lupa («Ver comprobante B001-290») y sus marcas: «Manual», «No cuadra», «Corregida», «IGV no cuadra», «Excluida» con su motivo. Botones: «Quitar» en las manuales, «Datos SUNAT», «Excluir» en cada venta del SIRE que no está excluida, «Restaurar» en las excluidas y «Más» (corregir, 0.00, volver al original e historial). |
+| Comprobante | Serie-número, el botón de la lupa («Ver comprobante B001-290») y sus marcas: «Manual», «Por confirmar» (una agregada en dólares que falta confirmar), «No cuadra», «Corregida», «IGV no cuadra», «Excluida» con su motivo. Botones: «Quitar» en las manuales, «Datos SUNAT», «Excluir» en cada venta del SIRE que no está excluida, «Restaurar» en las excluidas y «Más» (corregir, 0.00, volver al original e historial; en una «Por confirmar», además «Convertir a soles» y «Ya están en soles»). |
 | Fecha | Fecha de emisión. |
 | Documento | Tipo y número del documento del cliente (`6 20700000011`) o `-` para consumidor final. |
-| Moneda / T. cambio | `PEN` o `USD`, y el tipo de cambio si lo trae. |
-| Base gravada, IGV, Exonerada, Inafecta, ISC, ICBPER, Otros, Total | Montos **de ahora** (los corregidos, si los cambiaste), sin convertir. En una venta en dólares, la app no sabe si son soles o dólares. |
+| Moneda / T. cambio | `PEN` o `USD`, y el tipo de cambio si lo trae. En una venta en dólares con tipo de cambio, bajo cada monto dice «en soles» o, si está «Por confirmar», «en dólares»; el total dice «en US$» mientras esté por confirmar. |
+| Base gravada, IGV, Exonerada, Inafecta, ISC, ICBPER, Otros, Total | Montos **de ahora** (los corregidos, si los cambiaste). Están en soles, salvo en una venta en dólares: si está «Por confirmar» o no tiene tipo de cambio, sale con sus dólares. La grilla no convierte nada. |
 | Dscto. base, Dscto. IGV, Exportación, Base IVAP, IVAP | Igual. Cada una sale solo si el periodo la usa. |
 
 **Marcas de una fila**
@@ -545,7 +557,7 @@ El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-fa
 |---|---|
 | «Manual» | La agregaste tú. Se puede quitar. |
 | «No cuadra» | Llegó del SIRE con un total distinto de la suma de sus componentes. ContApp no lo arregla solo: en una venta en soles, usa «Corregir montos» (el total pasa a ser la suma). |
-| «Corregida» | Algún monto es distinto del que llegó. También la que pusiste en 0.00. Se quita con «Volver al original». |
+| «Corregida» | Algún monto es distinto del que llegó. También la que pusiste en 0.00. Se quita con «Volver al original». Convertir a soles o confirmar una agregada en dólares no la marca como «Corregida», aunque sí tiene «Volver al original». |
 | «IGV no cuadra» | Solo en una venta corregida: su IGV no corresponde a ninguna tasa. No podrás generar el archivo hasta arreglarlo. |
 | «Excluida» + «Motivo: …» | No irá en el archivo. Se puede restaurar. Si una exclusión vieja no tiene texto visible en el motivo, dice «Motivo: Sin motivo registrado». |
 
@@ -553,10 +565,10 @@ El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-fa
 
 | Sección | Qué muestra |
 |---|---|
-| «Cabecera» | «RUC del emisor» (tu cliente), «Cliente del comprobante» (documento y nombre, o «Consumidor final» si el documento es `-`), «Tipo de comprobante», «Serie y número», «Fecha de emisión», «Moneda», «Tipo de cambio», «Origen» («SIRE» o «Manual»), «Origen de la serie» («Electrónica» o «Física») y «Marcas» («Sin marcas», «No cuadra» o «Excluida»). |
+| «Cabecera» | «RUC del emisor» (tu cliente), «Cliente del comprobante» (documento y nombre, o «Consumidor final» si el documento es `-`), «Tipo de comprobante», «Serie y número», «Fecha de emisión», «Moneda» (en una venta en dólares con tipo de cambio, debajo dice «Montos en soles» o «Montos en dólares, por confirmar»), «Tipo de cambio», «Origen» («SIRE» o «Manual»), «Origen de la serie» («Electrónica» o «Física») y «Marcas» («Sin marcas», «No cuadra» o «Excluida»). |
 | «XML del comprobante» | «Sin XML» con «Subir XML», o la etiqueta del XML con «Descargar XML»: «XML subido el [fecha y hora]» (en ventas no se muestra el nombre de quien lo subió, solo la fecha), «XML subido», «XML simulado» o «XML real». |
 | «Ítems del XML» | Descripción, cantidad, unidad, precio unitario, valor, afectación (por ejemplo «Gravado (10)»), IGV, ISC e ICBPER de cada línea. Sin XML dice «Sin XML: no hay ítems que mostrar.». |
-| «Comparación por columna entre el SIRE y el XML» | Diez columnas con la cifra del SIRE, la del XML y «Coincide», «Difiere», «Sin XML» o, en «Exportación», «Base IVAP» e «IVAP», «No se compara». En una venta corregida, la columna «SIRE» se titula «Corregida» y muestra los montos de ahora. Sin XML dice «Sin XML: no hay con qué comparar el SIRE.». |
+| «Comparación por columna entre el SIRE y el XML» | Diez columnas con la cifra del SIRE, la del XML y «Coincide», «Difiere», «Sin XML» o, en «Exportación», «Base IVAP» e «IVAP», «No se compara». En una venta corregida, la columna «SIRE» se titula «Corregida» y muestra los montos de ahora; si el XML se convirtió a soles, «Corregida (S/)». Sin XML dice «Sin XML: no hay con qué comparar el SIRE.». |
 | «Otros datos del SIRE» | «Valor FOB embarcado» y «Operaciones gratuitas», o «Sin dato». |
 
 **Tarjeta «Cruce con SOL»**
@@ -571,9 +583,9 @@ El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-fa
 | «Emitidas y excluidas por ti: 1» | SOL tiene vigente esa venta y tú la excluiste del archivo. Solo informativo, sin «Agregar». No es un faltante. |
 | «Anulados en SOL» | Lo que SOL marca como anulado y no está en la propuesta. Sin «Agregar». |
 
-**Resumen** («Importes en soles»): una fila por tipo con «Cantidad», «Base gravada», «IGV», «Exonerada», «Inafecta», «ISC», «ICBPER», «Otros» y «Total», y la fila «Total». Si el periodo las usa, salen además «Dscto. base», «Dscto. IGV», «Exportación», «Base IVAP» e «IVAP». Las notas de crédito restan. Las ventas en USD se convierten columna por columna con su tipo de cambio. Una venta en USD **sin** tipo de cambio no se suma y aparece el aviso «Hay ventas en USD sin tipo de cambio: no se incluyen en el resumen.».
+**Resumen** («Importes en soles»): una fila por tipo con «Cantidad», «Base gravada», «IGV», «Exonerada», «Inafecta», «ISC», «ICBPER», «Otros» y «Total», y la fila «Total». Si el periodo las usa, salen además «Dscto. base», «Dscto. IGV», «Exportación», «Base IVAP» e «IVAP». Las notas de crédito restan. Las ventas en dólares «Por confirmar» se convierten columna por columna con su tipo de cambio. Las del SIRE con tipo de cambio y las que ya confirmaste están en soles y no se convierten. Una venta en dólares **sin** tipo de cambio no se suma y aparece el aviso «Hay ventas en USD sin tipo de cambio: no se incluyen en el resumen.».
 
-Si el periodo tiene ventas en dólares, el resumen muestra además este aviso: «Hay ventas en dólares y aún no está comprobado si sus montos ya vienen en soles. Antes de usar este resumen, compara esas ventas con tus comprobantes.». En ventas, por ahora nada cambia: las ventas en dólares se siguen convirtiendo con su tipo de cambio, como antes, hasta que una venta real en dólares confirme cómo las entrega SUNAT.
+Si hay agregadas en dólares que aún no confirmaste, el resumen muestra además este aviso: «1 venta en dólares tiene los montos por confirmar. Mientras tanto, el resumen los convierte con el tipo de cambio y no podrás generar el archivo. Búscalas por la marca «Por confirmar» y elige en «Más» «Convertir a soles» o «Ya están en soles».». Con varias, dice «N ventas en dólares tienen los montos por confirmar.» y el resto es igual. Cuando las confirmes, el aviso desaparece.
 
 **Correlatividad**
 
@@ -614,7 +626,8 @@ Con el periodo bloqueado, los botones siguen visibles pero deshabilitados; al pa
 | «La venta ya está excluida.» | Otra persona la excluyó antes. | Recarga la pantalla. |
 | «Escribe cada monto con punto y hasta 2 decimales, por ejemplo 1234.50.» | En «Corregir montos» hay un monto vacío o mal escrito. | Usa punto decimal, sin separador de miles. |
 | «Restaura la venta antes de cambiar sus montos.» | La venta está excluida. | «Restaurar» y vuelve a intentarlo. |
-| «Las ventas en dólares todavía no se corrigen.» | Intentaste corregir los montos de una venta en dólares. | Ponla en 0.00 si está anulada, o exclúyela. |
+| «La venta está en dólares y no tiene tipo de cambio: no se puede corregir. Exclúyela o corrígela en el origen.» | Intentaste corregir una venta en dólares sin tipo de cambio. | Ponla en 0.00 si está anulada, o exclúyela con un motivo. |
+| «Primero confirma si los montos están en dólares o en soles.» | Intentaste corregir una venta «Por confirmar». | En «Más», elige «Convertir a soles» o «Ya están en soles»; luego corrígela. |
 | «Otra persona cambió esta venta. Revisa los montos y vuelve a intentarlo.» | Alguien la cambió mientras la tenías abierta. | Revisa los montos nuevos y repite. |
 | «La venta ya tiene esos montos: no hay nada que cambiar.» | Por ejemplo, pusiste en 0.00 una venta que ya estaba en 0.00. | Nada que hacer. |
 | «El periodo ya se envió a SUNAT: reábrelo para modificar las ventas.» | El periodo está «Enviado a SUNAT». | Reábrelo (pide confirmar el aviso de que SUNAT ya tiene esa versión). |
@@ -642,7 +655,7 @@ Con el periodo bloqueado, los botones siguen visibles pero deshabilitados; al pa
 | «El archivo tiene filas que no se pueden leer. No se importó nada.» | Un monto, una fecha o una moneda ilegibles. | Descarga el archivo de nuevo. |
 | «El archivo supera el tamaño permitido.» / «La propuesta supera las 20.000 filas permitidas.» | Límites de una importación: 8 MB, 16 MiB ya descomprimido y 20.000 filas. | Divide la propuesta o descárgala por «Descargar». |
 
-Otros límites: una descarga o importación admite hasta 20.000 filas; «todas» muestra como máximo 5.000. En una venta en soles puedes corregir sus montos; en una en dólares, no. La fecha, el tipo de cambio y el documento del cliente no se corrigen. En una venta del SIRE también puedes completar sus «Datos para SUNAT» y excluirla con un motivo.
+Otros límites: una descarga o importación admite hasta 20.000 filas; «todas» muestra como máximo 5.000. Puedes corregir los montos de una venta en dólares si tiene tipo de cambio y ya confirmaste sus montos; los escribes en soles. La fecha, el tipo de cambio y el documento del cliente no se corrigen. En una venta del SIRE también puedes completar sus «Datos para SUNAT» y excluirla con un motivo.
 
 Sobre la lupa y el cruce:
 
@@ -656,7 +669,7 @@ Sobre la lupa y el cruce:
 Usa el cliente `20700000002` con su credencial SIRE guardada (clave inventada) y el periodo `202610`. La propuesta de prueba es `fixtures/sire/20700000002-ventas-202610.json`.
 
 1. **Descarga.** Escribe `202610` y haz clic en «Descargar». Debes ver «11 nuevos, 0 difieren» y «Página 1 · 11 comprobantes».
-2. **Grilla.** Verás las facturas F001-10, F001-11 y F001-12 (esta con 150.00 en «Exonerada»), las F002-1 y F002-2 en USD (la primera con «T. cambio» 3.300, la segunda sin él), las boletas B001-290 y B001-292, las B003-400, B003-401 y B003-405, y la nota de crédito `07` F001-1 con montos negativos (-50.00, -9.00, -59.00). Ninguna sale «No cuadra».
+2. **Grilla.** Verás las facturas F001-10, F001-11 y F001-12 (esta con 150.00 en «Exonerada»), las F002-1 y F002-2 en USD (la primera con «T. cambio» 3.300 y sus montos «en soles»; la segunda sin «T. cambio»), las boletas B001-290 y B001-292, las B003-400, B003-401 y B003-405, y la nota de crédito `07` F001-1 con montos negativos (-50.00, -9.00, -59.00). Ninguna sale «No cuadra».
 3. **Resumen.** Debe decir:
 
    | Tipo | Cantidad | Base gravada | IGV | Exonerada | Total |
@@ -666,7 +679,7 @@ Usa el cliente `20700000002` con su credencial SIRE guardada (clave inventada) y
    | 07 | 1 | -50.00 | -9.00 | 0.00 | -59.00 |
    | Total | 10 | 1385.00 | 249.30 | 150.00 | 1784.30 |
 
-   Son 10 y no 11 porque la F002-2 (USD sin tipo de cambio) no se suma: arriba aparece «Hay ventas en USD sin tipo de cambio: no se incluyen en el resumen.». La F002-1 entra convertida: 200.00 × 3.300 = 660.00 de base, 118.80 de IGV y 778.80 de total. La nota de crédito resta.
+   Son 10 y no 11 porque la F002-2 (USD sin tipo de cambio) no se suma: arriba aparece «Hay ventas en USD sin tipo de cambio: no se incluyen en el resumen.». La F002-1 entra en soles, como la trae el SIRE: 660.00 de base, 118.80 de IGV y 778.80 de total, sin convertir. La nota de crédito resta.
 4. **Correlatividad.** «Saltos por revisar: 2». Tipo 01 · serie F001, Tipo 01 · serie F002 y Tipo 07 · serie F001 dicen «Numeración completa». Tipo 03 · serie B001 dice «Falta B001-291». Tipo 03 · serie B003 dice «Faltan B003-402 a B003-404» (un solo rango, no tres líneas).
 5. **Agregar la boleta 291.** En «Falta B001-291» haz clic en «Agregar venta». Pon fecha 2026-10-04, base gravada `100.00`, IGV `18.00` y total `118.00`, y haz clic en «Agregar». Verás «Venta agregada.», la B001-291 con «Manual», «Saltos por revisar: 1», y en el resumen la fila 03 pasa a cantidad 6, base 375.00, IGV 67.50, total 442.50 (total general: 11 ventas, 1902.30).
 6. **Probar el error de duplicado.** Vuelve a «Agregar venta manual» con tipo `03`, serie `B001`, número `290`, montos que cuadren y «Agregar»: debe salir «Ya existe una venta con ese tipo, serie y número en el periodo.». Y si pones total `119.00` en vez de `118.00`, «Revisa los datos de la venta.».
@@ -762,7 +775,7 @@ Usa el cliente `20700000002` con su credencial SIRE guardada (clave inventada) y
     - **Lo que no sale.** Las demás ventas de la propuesta (F001-10, B001-290, la 07 F001-1…) no aparecen: SOL las tiene y el SIRE también. Si excluyes una venta del archivo, tampoco aparecería como faltante.
     - **Agregar la boleta.** En la B001-291, «Agregar». El formulario viene con tipo `03`, serie `B001`, número `291`, fecha 2026-10-04, moneda PEN, base gravada `100.00`, IGV `18.00` y total `118.00`. Haz clic en «Agregar»: «Venta agregada.», la B001-291 con «Manual», «Saltos por revisar: 1», la serie B001 en «Numeración completa», y la boleta fuera de la lista de faltantes **sin volver a cruzar**.
     - **La nota de crédito.** En la F001-5, «Agregar»: los tres montos ya vienen en negativo (-50.00, -9.00, -59.00). Al guardar, la venta entra en negativo y resta en el resumen.
-    - **La factura en USD.** En la F002-3, «Agregar»: moneda USD y tipo de cambio `3.752`, base `100.00`, IGV `18.00`, total `118.00`. Se guarda sin perder decimales.
+    - **La factura en USD.** En la F002-3, «Agregar»: moneda USD y tipo de cambio `3.752`, base `100.00`, IGV `18.00`, total `118.00`. Antes de guardar, la vista «Se guardará en soles» muestra 375.20 de base, 67.54 de IGV y 442.74 de total. Se guarda así, en soles, sin perder decimales.
     - **Sin permiso.** Entra con un usuario de rol Lectura asignado al cliente: ves la tarjeta y el último cruce, pero no «Cruzar con SOL» ni «Agregar».
     - **Clave rechazada.** Con la clave SOL guardada como `clave-errada`, «Cruzar con SOL» termina en «No se pudo cruzar con SOL. Inténtalo de nuevo.» y no cambia nada. <!-- VERIFICAR: el mensaje exacto que ve el usuario cuando SOL rechaza la clave (el trabajo falla, y 409 credencial_invalida solo aplica si la credencial ya estaba marcada inválida) -->
     - Para repetir, quita las ventas «Manual» que agregaste («Quitar») y vuelve a cruzar: las ventas quitadas reaparecen como faltantes.
@@ -775,11 +788,11 @@ Usa el cliente `20700000002` con su credencial SIRE guardada (clave inventada) y
     01,F002,3,6,20700000096,2026-10-23,USD,,100.00,18.00,0.00,0.00,0.00,0.00,0.00,118.00
     ```
 
-    En «Importar propuesta» elige el archivo y «Revisar archivo». Debes ver «Filas válidas: 3», «Filas con error: 0» y «Filas con advertencia: 2»: la fila 3 dice «El total no cuadra con la suma de los componentes; se guardará tal cual.» y la fila 4 «Falta el tipo de cambio de la venta en USD; no se incluirá en el resumen.». «Confirmar importación» da «3 nuevos, 0 difieren». En la grilla, la B001-294 sale «No cuadra». Si importas el mismo archivo otra vez: «0 nuevos, 0 difieren».
+    En «Importar propuesta» elige el archivo y «Revisar archivo». Debes ver «Filas válidas: 3», «Filas con error: 0» y «Filas con advertencia: 2»: la fila 3 dice «El total no cuadra con la suma de los componentes; se guardará tal cual.» y la fila 4 «Falta el tipo de cambio de la venta en USD; no se incluirá en el resumen.». «Confirmar importación» da «3 nuevos, 0 difieren». La vista previa muestra además el aviso de que los montos del archivo se toman en soles. En la grilla, la B001-294 sale «No cuadra». Si importas el mismo archivo otra vez: «0 nuevos, 0 difieren».
 
 15. **Importar el archivo real del SIRE.** Usa `fixtures/sire/http/ventas-propuesta-202610.txt`, un TXT con el formato del portal (40 columnas separadas por `|`) del contribuyente de prueba, periodo `202610`. A diferencia del paso 14, este formato funciona **en cualquier entorno**. Hazlo en un periodo sin ventas (por ejemplo antes del paso 1); si ya hay ventas, rige la regla complementaria y verás «difieren» en lo que no coincida.
     - En «Importar propuesta», elige el archivo y «Revisar archivo»: «Filas válidas: 8» y «Filas con error: 0». «Confirmar importación» da «8 nuevos, 0 difieren».
-    - En la grilla verás las boletas B001-290 y B001-292 (y «Falta B001-291» en la correlatividad), las facturas F001-10, F001-11, F001-12 y F001-13, la F002-1 en USD con «T. cambio» 3.300 y la nota de crédito `07` F001-1 con montos negativos.
+    - En la grilla verás las boletas B001-290 y B001-292 (y «Falta B001-291» en la correlatividad), las facturas F001-10, F001-11, F001-12 y F001-13, la F002-1 en USD con «T. cambio» 3.300 y sus montos en soles, y la nota de crédito `07` F001-1 con montos negativos.
     - **El mismo archivo en ZIP.** Comprime el TXT en un `.zip` y súbelo: debe dar las mismas 8 filas; si ya importaste el TXT, «0 nuevos, 0 difieren».
     - **Otro orden de columnas.** `fixtures/sire/http/ventas-propuesta-202610-permutado.txt` trae las mismas columnas en otro orden y da lo mismo.
     - **Rechazos.** `ventas-propuesta-202610-ruc-ajeno.txt` y `ventas-propuesta-202610-periodo-ajeno.txt` muestran «El archivo no corresponde a este cliente o a este periodo…» y no dejan guardar nada; `ventas-propuesta-202610-columna-faltante.txt` muestra «Al archivo le faltan columnas del archivo del SIRE…».
@@ -793,7 +806,7 @@ Usa el cliente `20700000002` con su credencial SIRE guardada (clave inventada) y
 22. **El previo y el Excel.** Abre «Generar archivo»: en «Resumen de cambios del archivo», «Modificadas» dice 1 (la F001-10; la F001-11 ya volvió al original). En el Excel, la columna «Versión» dice 2 en la F001-10, 3 en la F001-11 y 1 en las demás de la descarga.
 23. **Volver a descargar.** Pulsa «Descargar»: «0 nuevos, 0 difieren». La F001-10 sigue en 0.00.
 24. **Avisos sin guardar.** En la F001-1 (nota de crédito), «Corregir montos», base `50.00` e IGV `9.00`: sale «Una nota de crédito va con montos negativos: en positivo suma en vez de restar.». Pulsa «Cancelar». En la F001-11, base `-300.00` e IGV `-54.00`: sale «Un comprobante que no es nota de crédito lleva montos positivos: en negativo resta ventas e IGV.». Pulsa «Cancelar».
-25. **Dólares.** En la F002-1, el menú «Más» trae «Poner en 0.00» e «Historial», pero no «Corregir montos».
+25. **Dólares.** En la F002-1, el menú «Más» trae «Corregir montos», «Poner en 0.00» e «Historial». Abre «Corregir montos»: dice «Escribe los montos en soles (S/), como los declara el archivo. El comprobante está en dólares, tipo de cambio 3.300: la moneda y el tipo de cambio no cambian.». Pulsa «Cancelar». En la F002-2, sin tipo de cambio, no sale «Corregir montos».
 26. **Dejarlo como estaba.** En la F001-10, «Más» → «Volver al original» → «Confirmar».
 27. **Exportación, IVAP y descuentos.** Usa `fixtures/sire/http/ventas-propuesta-202610-060.txt`, en un periodo sin ventas (como en el paso 15). Importa el archivo: «Filas válidas: 5» y «5 nuevos, 0 difieren».
     - En «Resumen» aparecen las columnas nuevas: base gravada 1000.00 e IGV 180.00 en la fila 01, con exportación 2000.00, base IVAP 500.00 e IVAP 20.00; dscto. base -100.00 y dscto. IGV -18.00 en la fila 07. El total es 3882.00.
@@ -821,8 +834,9 @@ En los tres casos no se guarda ninguna venta.
 | No veo «Excluir» en una venta. | Solo aparece en las ventas del SIRE que no están excluidas. Las agregadas a mano no se excluyen: se quitan con «Quitar». | Revisa que la venta sea del SIRE y que tu rol tenga `sire.clasificar`. |
 | El Excel no tiene los filtros que puse en la grilla. | Es lo esperado: el Excel es el periodo entero, sin filtros. | Filtra dentro de Excel si lo necesitas. |
 | Una venta USD no aparece en el resumen. | No tiene tipo de cambio. | Corrígela en origen y descarga de nuevo, o exclúyela para generar. |
-| Volví a descargar y una venta sigue con el valor viejo. | La descarga complementaria nunca pisa lo existente. | Revisa «Diferencias de la última descarga» y decide. Si el valor nuevo es el correcto, usa «Más» → «Corregir montos» (solo soles). |
-| En «Más» no veo «Corregir montos». | La venta es en dólares o está excluida, tu rol no tiene `sire.clasificar` o el cliente está archivado. | Ver «Lo que no se puede corregir». |
+| «Generar archivo» dice «Falta confirmar si los montos están en soles». | Hay una venta agregada en dólares que aún no confirmaste. | En la grilla, busca la marca «Por confirmar», abre «Más» y elige «Convertir a soles» o «Ya están en soles». Después vuelve a generar. |
+| Volví a descargar y una venta sigue con el valor viejo. | La descarga complementaria nunca pisa lo existente. | Revisa «Diferencias de la última descarga» y decide. Si el valor nuevo es el correcto, usa «Más» → «Corregir montos» (en una venta en dólares, escribe los montos en soles). |
+| En «Más» no veo «Corregir montos». | La venta está excluida, está «Por confirmar» (en su lugar sale «Convertir a soles»), es en dólares sin tipo de cambio, tu rol no tiene `sire.clasificar` o el cliente está archivado. | Ver «Lo que no se puede corregir». |
 | Las opciones de «Más» están apagadas. | El periodo está generado, enviado a SUNAT, o revisado y no tienes `sire.aprobar_generar`. | Lee el aviso amarillo y reabre el periodo si corresponde. «Historial» sí funciona. |
 | «Guardar» está apagado en «Corregir montos». | No cambiaste ningún monto, hay un monto mal escrito o todavía está calculando. | Cambia el monto, corrígelo o espera un momento. |
 | Aparece «Corregida» y yo no escribí montos. | La venta se puso en 0.00. | «Más» → «Historial» dice quién y cuándo. «Volver al original» la deja como llegó. |
@@ -864,7 +878,7 @@ En los tres casos no se guarda ninguna venta.
 1. No cambia. La descarga la cuenta en «difieren» y la lista en «Diferencias de la última descarga» con el «Valor del SIRE». Tú decides qué hacer.
 2. En «Falta B001-291», «Justificar» con un comentario como «Boleta anulada». Queda «Justificado» y deja de contar en «Saltos por revisar».
 3. Los botones están deshabilitados y ve «El periodo está revisado: solo quien puede aprobar y generar modifica las ventas.». Puede hacerlo quien tiene `sire.aprobar_generar` (Contador, Administrador o Dueño), o se reabre el periodo.
-4. No: las ventas en dólares todavía no se corrigen, y ponerla en 0.00 no quita el error del tipo de cambio. La corrección de fondo se hace en el sistema de facturación. Para generar ya, puedes excluirla con un motivo y restaurarla después.
+4. No: sin tipo de cambio no se corrige aquí, y ponerla en 0.00 no quita el error del tipo de cambio. La corrección de fondo se hace en el sistema de facturación. Para generar ya, puedes excluirla con un motivo y restaurarla después.
 5. Porque la F002-2 está en USD sin tipo de cambio: no se puede convertir a soles, así que no se suma y aparece el aviso.
 6. No se guarda. ContApp responde «El XML no corresponde a este comprobante…» y nombra el campo que no coincide, aquí el número. Solo acepta el XML con el mismo emisor, tipo, serie y número.
 7. La F001-5 tiene «Agregar»: abre el formulario prellenado, con los montos en negativo, y se guarda como venta «Manual». La F001-20 es solo informativa: SOL la marca como anulada y no se puede agregar.
@@ -883,6 +897,7 @@ En los tres casos no se guarda ninguna venta.
 - Specs: [`docs/specs/013-ventas/spec.md`](../specs/013-ventas/spec.md) · [`docs/specs/012b-generar-archivo/spec.md`](../specs/012b-generar-archivo/spec.md) (estado del periodo y excluir ventas, D5 y D12) · [`docs/specs/034-lupa-ventas/spec.md`](../specs/034-lupa-ventas/spec.md) (lupa de ventas) · [`docs/specs/035-cruce-emitidos-sol/spec.md`](../specs/035-cruce-emitidos-sol/spec.md) (cruce con SOL) · [`docs/specs/044-importar-archivo-sire/spec.md`](../specs/044-importar-archivo-sire/spec.md) (importar el archivo real del SIRE)
 - Spec 059 (excluir cualquier venta, Excel, aviso de notas y corrección de montos): [`docs/specs/059-ventas-corregir-excluir-exportar/spec.md`](../specs/059-ventas-corregir-excluir-exportar/spec.md).
 - Spec 060 (exportación, IVAP y descuentos en ventas): [`docs/specs/060-exportaciones-ivap-descuentos/spec.md`](../specs/060-exportaciones-ivap-descuentos/spec.md).
+- Spec 072 (montos en soles de las ventas en dólares): [`docs/specs/072-montos-usd-soles/spec.md`](../specs/072-montos-usd-soles/spec.md).
 - Requisitos: RF-050, RF-051, RF-052, RF-053, RF-055, RF-056, RF-071 (ventas) · RF-054 (cruce con SOL) · RF-178 (excluir cualquier venta, Excel y corregir montos) · RF-179 (exportación, IVAP y descuentos) · RF-051 (formato real de SUNAT) · RF-090 a RF-093, RF-096, RF-098, RF-099 (lupa de ventas) · HU-11, HU-12, HU-13, HU-20, HU-22.
 - La lupa y el XML, con más detalle: [09 · La lupa y el XML](09-lupa-y-xml.md).
 - Siguiente paso: [08 · Compras (RCE)](08-compras.md). Para generar el archivo de ventas: [10 · Generar el archivo SIRE](10-generar-archivo.md).

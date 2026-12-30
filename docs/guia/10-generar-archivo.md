@@ -108,9 +108,9 @@ El valor FOB y las operaciones gratuitas no van en el archivo.
 
 ### Corregir o excluir una venta para poder generar
 
-Cuando una venta tiene un error, el panel te lo recuerda: «Corrige los montos en la grilla (menú «Más»; solo ventas en soles) o excluye la venta con un motivo.»
+Cuando una venta tiene un error, el panel te lo recuerda: «Corrige los montos en la grilla (menú «Más») o excluye la venta con un motivo. Una venta en USD se corrige escribiendo los montos en soles y necesita tipo de cambio; si está «Por confirmar», confírmala primero.»
 
-**Corregir.** Si el error es de los montos (IGV o «Los montos no cuadran con el total») y la venta es en soles, abre su fila en la grilla: «Más» → «Corregir montos» ([módulo 07](07-ventas.md)). La venta sigue en el archivo y cuenta en «Modificadas». Lo que no son montos se arregla de otra forma: el nombre del cliente, con «Datos SUNAT». Las ventas en dólares todavía no se corrigen. Si la venta está anulada o de baja, no la excluyas: usa «Poner en 0.00».
+**Corregir.** Si el error es de los montos (IGV o «Los montos no cuadran con el total»), abre su fila en la grilla: «Más» → «Corregir montos» ([módulo 07](07-ventas.md)). En una venta en dólares escribes los montos en soles, y hace falta su tipo de cambio. Si está «Por confirmar», primero elige «Convertir a soles» o «Ya están en soles». La venta sigue en el archivo y cuenta en «Modificadas». Lo que no son montos se arregla de otra forma: el nombre del cliente, con «Datos SUNAT». Una venta en dólares sin tipo de cambio no se corrige aquí: exclúyela con un motivo o corrígela en tu sistema de facturación. Si la venta está anulada o de baja, no la excluyas: usa «Poner en 0.00».
 
 **Excluir.** Es el último recurso: la venta no irá en el archivo.
 
@@ -210,8 +210,8 @@ Hay dos casos en que reabrir cambia:
 |---|---|---|---|
 | `IGV` | Compras y ventas | El IGV no corresponde a ninguna tasa vigente de la base. Ejemplo: «1.61 no es 18 % ni 10.5 % de 21.48». La tolerancia es ±0.01 en soles; en un comprobante en dólares, `0.015 × TC + 0.01` redondeado hacia arriba (±0.07 con TC 3.750), porque SUNAT convierte y redondea la base y el IGV por separado. En una factura o boleta de venta con descuento, el descuento de IGV se revisa además contra su descuento de base (campo `descuentoIgv`). | Sí |
 | «Los montos no cuadran con el total» (`CUADRE`) | Compras y ventas | La suma de las columnas no es igual al total. | Sí |
-| «Falta el tipo de cambio de un comprobante en USD» (`USD_SIN_TC`) | Compras y ventas | Un comprobante en USD no tiene tipo de cambio. En compras, se escribe con «Corregir fecha y tipo de cambio» ([módulo 08](08-compras.md)). | Sí |
-| «Falta confirmar si los montos están en soles» (`MONTOS_POR_CONFIRMAR`) | Solo compras | Una compra agregada en dólares sigue «Por confirmar»: sus montos no están convertidos. Su ayuda: «Hay compras agregadas en dólares sin confirmar. En Compras, filtra «Montos por confirmar» y revisa cada una: si sus montos están en dólares, elige «Convertir a soles»; si ya están en soles, elige «Ya están en soles». Después vuelve a generar el archivo.» Mientras quede una, no se genera, también en lote. | Sí |
+| «Falta el tipo de cambio de un comprobante en USD» (`USD_SIN_TC`) | Compras y ventas | Un comprobante en USD no tiene tipo de cambio. En compras, se escribe con «Corregir fecha y tipo de cambio» ([módulo 08](08-compras.md)). En ventas no se escribe aquí: exclúyela con un motivo o corrígela en origen. | Sí |
+| «Falta confirmar si los montos están en soles» (`MONTOS_POR_CONFIRMAR`) | Compras y ventas | Una compra o una venta agregada en dólares sigue «Por confirmar»: sus montos no están convertidos. En compras, su ayuda: «Hay compras agregadas en dólares sin confirmar. En Compras, filtra «Montos por confirmar» y revisa cada una: si sus montos están en dólares, elige «Convertir a soles»; si ya están en soles, elige «Ya están en soles». Después vuelve a generar el archivo.». En ventas: «Hay ventas agregadas en dólares sin confirmar. En Ventas, busca las marcadas «Por confirmar» y abre «Más» en cada una: si sus montos están en dólares, elige «Convertir a soles»; si ya están en soles, elige «Ya están en soles». Después vuelve a generar el archivo.». Mientras quede una, no se genera (en compras, tampoco en lote). | Sí |
 | «Los montos están en dólares y deben ir en soles» (`MONTOS_EN_DOLARES`) | Solo compras | Una compra que no es agregada tiene sus montos en dólares y el archivo los declararía como soles. Con datos normales no sale. Si sale, revisa su «Historial» antes de generar. | Sí |
 | `DUPLICADO`, `FECHA_INVALIDA`, `FECHA_POSTERIOR_AL_PERIODO`, `TC_INVALIDO` | Compras y ventas | Comprobante repetido, fecha mal escrita o posterior al periodo, tipo de cambio inválido. En compras, la fecha y el tipo de cambio se corrigen con «Corregir fecha y tipo de cambio» ([módulo 08](08-compras.md)). | Sí |
 | «Sin operaciones» (`SIN_FILAS`) | Compras y ventas | «Sin operaciones: se enviará un archivo vacío». El periodo no tiene filas para el archivo. | No: se genera un TXT vacío |
@@ -240,7 +240,7 @@ Nacen de lo que pide el formato oficial de SUNAT. Cada uno bloquea la generació
 | «Falta el documento que modifica la nota». Explicación: «El campo modFecha es obligatorio: una nota de crédito o débito debe indicar el documento que modifica». El nombre del campo cambia: `modFecha`, `modTipo`, `modSerie`, `modNumero` y, en compras, `modDam` si lo modificado es una DAM o DSI. | Notas 07, 08, 87 y 88 sin la fecha, el tipo, la serie o el número del documento modificado. | Completa los datos en «Documento que modifica». Sale un error por cada dato que falta. |
 | «Año de la DAM o DSI no válido». Explicación: «El campo damAnio debe ser el año de la DAM o DSI: mayor que 1981 y no posterior al año del periodo». | Compras tipo 50 a 54 con el año vacío o fuera de rango. | Escribe «Año de emisión de la DAM o DSI» con 4 cifras, por ejemplo `2026`. |
 | «El campo descuentoBase debe ser negativo…» o «descuentoIgv» (`PATRON`) | Ventas: una nota de crédito que modifica un comprobante de un mes anterior y quedó con base o IGV en positivo (por ejemplo, al corregirla). | Déjala en negativo: «Más» → «Corregir montos» o «Volver al original». |
-| «El campo descuentoBase es un descuento: debe ir en negativo» o «descuentoIgv» (`PATRON`) | Ventas: cualquier comprobante con un descuento en positivo. | Ponlo en negativo: «Más» → «Corregir montos» (solo soles). |
+| «El campo descuentoBase es un descuento: debe ir en negativo» o «descuentoIgv» (`PATRON`) | Ventas: cualquier comprobante con un descuento en positivo. | Ponlo en negativo: «Más» → «Corregir montos». |
 | «Falta el nombre del cliente». Explicación: «El campo nombreContraparte es obligatorio en este comprobante (facturas y boletas de 700.00 o más)». | Ventas: facturas, y boletas 03 y 12 desde S/ 700.00 (en dólares, se compara en soles con el tipo de cambio). En esas ventas también se exigen el tipo y el número de documento del cliente: `-` no vale. No sale si la venta tiene exportación mayor que 0. | Escribe «Nombre o razón social del cliente» (y el documento, si falta). |
 | «El campo tipoComprobante no tiene el formato esperado» (`PATRON`) | Compras con tipo 97 o 98: el reemplazo del RCE no los admite. | Ese comprobante no puede ir en este archivo: corrige su tipo si estaba mal o exclúyelo. |
 | «El campo … tiene un carácter no permitido (U+007C) en la posición N» (`CARACTER_NO_PERMITIDO`) | Un texto (razón social, serie, nombre del cliente) con `\|`, `/` o `\`. Los códigos que verás son U+007C, U+002F y U+005C. | Quita ese carácter del texto. |
@@ -269,7 +269,7 @@ Nacen de lo que pide el formato oficial de SUNAT. Cada uno bloquea la generació
 
 ### Avisos en versiones de antes del cambio de montos
 
-Una versión generada antes de guardar los montos en soles puede llevar compras que agregaste en dólares sin pasar a soles, o un impacto en el IGV calculado mal. Los archivos ya generados no cambian: ContApp solo lo avisa, en la versión y en su envío.
+Una versión generada antes de guardar los montos en soles puede llevar compras o ventas que agregaste en dólares sin pasar a soles, o un impacto en el IGV calculado mal. Los archivos ya generados no cambian: ContApp solo lo avisa, en la versión y en su envío. Con compras, los avisos son estos:
 
 | Dónde sale | Texto |
 |---|---|
@@ -277,6 +277,15 @@ Una versión generada antes de guardar los montos en soles puede llevar compras 
 | En la versión, si el IGV puede estar mal | «El impacto en el IGV calculado con este archivo puede estar mal por las compras en dólares. Antes de declarar, revisa el IGV en el resumen de Compras.» |
 | Antes de enviar | «Antes de enviar: este archivo puede llevar compras que agregaste en dólares sin pasar a soles. Cancela, confirma los montos en Compras y genera el archivo de nuevo.» |
 | En un envío ya hecho | «El archivo de este envío puede llevar compras que agregaste en dólares sin pasar a soles. Confirma los montos en Compras; si estaban mal, genera y envía el archivo de nuevo.» |
+
+Con ventas, los mismos avisos dicen:
+
+| Dónde sale | Texto |
+|---|---|
+| En la versión | «Este archivo puede llevar ventas que agregaste en dólares sin pasar a soles. Confirma los montos en Ventas y genera el archivo de nuevo. Si ya lo subiste a SUNAT, revisa ese periodo.» |
+| En la versión, si el IGV puede estar mal | «El impacto en el IGV calculado con este archivo puede estar mal por las ventas en dólares. Antes de declarar, revisa el IGV en el resumen de Ventas.» |
+| Antes de enviar | «Antes de enviar: este archivo puede llevar ventas que agregaste en dólares sin pasar a soles. Cancela, confirma los montos en Ventas y genera el archivo de nuevo.» |
+| En un envío ya hecho | «El archivo de este envío puede llevar ventas que agregaste en dólares sin pasar a soles. Confirma los montos en Ventas; si estaban mal, genera y envía el archivo de nuevo.» |
 
 ## Reglas y límites
 
@@ -354,7 +363,7 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 **Ventas: excluir para poder generar**
 
 14. Ve a las ventas del mismo periodo y abre «Generar archivo».
-15. En «Errores» debe estar F002-2 con «Falta el tipo de cambio de un comprobante en USD» y, arriba de la lista, «Corrige los montos en la grilla (menú «Más»; solo ventas en soles) o excluye la venta con un motivo.» (esta es en dólares: no se corrige). En «Avisos», «Falta B001-291» y «Faltan B003-402 a B003-404».
+15. En «Errores» debe estar F002-2 con «Falta el tipo de cambio de un comprobante en USD» y, arriba de la lista, «Corrige los montos en la grilla (menú «Más») o excluye la venta con un motivo. Una venta en USD se corrige escribiendo los montos en soles y necesita tipo de cambio; si está «Por confirmar», confírmala primero.» (esta no tiene tipo de cambio: no se corrige). En «Avisos», «Falta B001-291» y «Faltan B003-402 a B003-404».
 16. Pulsa «Excluir» en F002-2, escribe un motivo (por ejemplo «Sin tipo de cambio: se corrige en facturación») y «Confirmar».
 17. El previo queda listo para generarse, con F002-2 en «Ventas excluidas» y 1 en «Excluidas». Pulsa «Generar»: nace la «Versión 1» del RVIE, con `LE2070000000220261000140400021112.zip`.
 
@@ -379,7 +388,7 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 | Quiero enviar el archivo a SUNAT desde ContApp y no veo «Enviar a SUNAT». | Falta el permiso `sire.enviar`, o el envío está apagado en el servidor o en tu estudio, o la versión es provisional. | Mira [módulo 20](20-enviar-a-sunat.md), «Cómo se enciende el envío». Mientras tanto, descarga el ZIP y preséntalo tú. |
 | No puedo reabrir ni generar, y dice que hay un envío en curso. | Hay un envío a SUNAT que aún no terminó. | Espera a que termine, o verifícalo si quedó incierto ([módulo 20](20-enviar-a-sunat.md)). |
 | En producción dice que el formato no es el oficial. | Solo ocurre con una configuración errónea del servidor. | Avisa al administrador del sistema. |
-| No encuentro cómo corregir una venta con error. | La corrección está en la grilla, no en este panel, y solo en ventas en soles. | En la fila: «Más» → «Corregir montos» ([módulo 07](07-ventas.md)). Si es en dólares, exclúyela con motivo. |
+| No encuentro cómo corregir una venta con error. | La corrección está en la grilla, no en este panel. Una venta en dólares sin tipo de cambio no se corrige aquí. | En la fila: «Más» → «Corregir montos» ([módulo 07](07-ventas.md)). Si no tiene tipo de cambio, exclúyela con motivo. |
 
 ## Comprueba lo aprendido
 
@@ -398,7 +407,7 @@ Usa el cliente `20700000002`, periodo `202610`, con un usuario que tenga `sire.a
 1. Sí. Los avisos (`R-ISC`, `R-NEW`, `R-GP`, saltos de correlatividad, notas de una venta excluida, descuento sin IGV, razón social recortada) no bloquean. Solo los errores bloquean.
 2. Una sola versión: no se crea una nueva si no cambió nada. El periodo vuelve a `generado`.
 3. Alguien cambió una fila (o excluyó o restauró una venta) después de que abriste el previo. ContApp no genera algo distinto de lo que viste: revisa el previo recargado y vuelve a pulsar «Generar».
-4. Corregirla en el sistema de facturación (ContApp no corrige ventas en dólares, y ponerla en 0.00 no quita ese error). Para generar ahora, exclúyela con un motivo («Excluir» en su error o en la grilla). Ojo: así el IGV del archivo baja. Se puede restaurar después.
+4. Corregirla en el sistema de facturación (ContApp no corrige una venta en dólares sin tipo de cambio, y ponerla en 0.00 no quita ese error). Para generar ahora, exclúyela con un motivo («Excluir» en su error o en la grilla). Ojo: así el IGV del archivo baja. Se puede restaurar después.
 5. Abres «Generar archivo» del periodo, en «Versiones generadas» pulsas «Descargar» en la «Versión 1» (se guarda con `_v1` si ya hay otras) y le das también el «SHA-256 del ZIP» que muestra la lista. El auditor calcula el SHA-256 del ZIP y debe coincidir.
 6. En ventas, abre «Datos SUNAT» en la fila de la factura y escribe el «Nombre o razón social del cliente». Si el periodo se descargó antes del formato oficial, también puedes volver a descargar la propuesta: ContApp completa los datos vacíos con lo que trae SUNAT.
 7. Sí. Con 0 filas, ContApp genera un TXT vacío y avisa «Sin operaciones: se enviará un archivo vacío». El nombre es `LE{RUC}{AAAAMM}00140400021012.zip`: lleva `0` en el indicador de operaciones.

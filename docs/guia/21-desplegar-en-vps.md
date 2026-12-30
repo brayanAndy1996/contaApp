@@ -153,6 +153,24 @@ Esta versión cambia cómo se guardan las compras en dólares. Antes y después:
 - Las sugerencias guardadas antes de la actualización piden ese paso: al aceptar una que ya no vale, verán «La sugerencia quedó desactualizada y no se aplicó.» y deben pulsar «Volver a evaluar» otra vez.
 - Con la versión nueva, la lupa compara el XML en dólares en soles (ver [módulo 09](09-lupa-y-xml.md)). Un periodo sin compras en dólares no necesita nada.
 
+### Al actualizar: ventas en dólares (spec 072)
+
+Esta versión cambia cómo se guardan las ventas en dólares. La migración 0117 agrega una marca a cada venta: no cambia ningún monto ni convierte nada.
+
+- **Antes:**
+  - Comprueba que no haya descargas del SIRE ni generaciones de archivo en curso, de ningún cliente.
+  - Confirma que la comparación de una venta en dólares real con su PDF dio «en soles» (tarea V0 de `docs/specs/072-montos-usd-soles/tasks-corte2.md`). Si dio «en dólares», no publiques esta versión.
+  - Backend y worker se actualizan juntos, con el mismo `actualizar.sh`.
+  - Descarga un respaldo de la base con WinSCP (sección 10). El script también respalda, pero **no hay vuelta atrás simple** (ver abajo).
+- **Durante:** `actualizar.sh` migra la base con la versión anterior en marcha y luego reinicia todo. Lo guardado en ese rato: las ventas agregadas en dólares quedan «Por confirmar»; las del SIRE con tipo de cambio valen como soles. Revisa las agregadas después.
+- **Después, en cada periodo con ventas en dólares:**
+  - Si había un previo abierto o una generación en cola, el previo cambió: la generación responde «El periodo cambió desde que viste el previo.». Revisa el previo y genera de nuevo.
+  - Resuelve las «Por confirmar» en Ventas, en el menú «Más»: «Convertir a soles» o «Ya están en soles». Mientras quede alguna, no se puede generar el archivo.
+  - Revisa el coeficiente de prorrata de los meses con ventas en dólares ([módulo 15](15-prorrata-igv.md)). Sus ventas del SIRE ya no se convierten, así que el coeficiente puede cambiar: compáralo con tu declaración.
+  - Si ya enviaste a SUNAT un archivo con ventas en dólares agregadas, el aviso dice «Si ya lo subiste a SUNAT, revisa ese periodo.»: revisa ese periodo antes de declarar.
+- **No vuelvas a la versión anterior.** Convertiría otra vez las ventas que ya están en soles (las marcadas `PEN`) y los totales quedarían mal. Si algo sale mal, se corrige hacia adelante.
+- **Periodos sin ventas en dólares:** no cambia nada. Los archivos ya generados no cambian: si pueden llevar ventas en dólares agregadas o un IGV mal calculado, la versión y su envío lo avisan.
+
 ### Al actualizar: exportaciones, IVAP y descuentos (spec 060)
 
 Esta versión agrega columnas a las ventas (migración 0116). El orden importa: **la migración, después el backend junto con el frontend y el worker al final**. Con el worker primero, el backend anterior podría corregir una exportación y dejarla en 0.00.
