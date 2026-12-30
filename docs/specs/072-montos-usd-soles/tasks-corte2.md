@@ -8,9 +8,9 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (c
 |---|---|---|---|---|---|---|---|---|
 | V0 | Comparar una venta USD real con su PDF ∥ todo | usuario | — | — | — | — | 18 | [ ] |
 | A1 | Pruebas del XML convertido (rojo) | tester | sonnet | P-7 | ✓ | — | 15, 16 | [x] |
-| A2 | Reglas y lupa de compras | backend | opus | A1 | ✓ | — | 15, 16 | [~] |
-| A3 | Pantalla de la lupa de compras ∥ A4 | frontend | sonnet | A2 | — | — | 15 | [ ] |
-| A4 | Ronda adversarial de A | adversario | opus | A2 | — | ✓ | 15, 16 | [ ] |
+| A2 | Reglas y lupa de compras | backend | opus | A1 | ✓ | — | 15, 16 | [x] |
+| A3 | Pantalla de la lupa de compras ∥ A4 | frontend | sonnet | A2 | — | — | 15 | [~] |
+| A4 | Ronda adversarial de A | adversario | opus | A2 | — | ✓ | 15, 16 | [~] |
 | A5 | Corregir hallazgos de A4 | backend | opus | A4 | — | — | — | [ ] |
 | A6 | E2E y criterios de A | tester | sonnet | A3, A5 | — | — | 15, 16 | [ ] |
 | A7 | Guía, curso y PR de A | devops | haiku | A6 | — | — | — | [ ] |
