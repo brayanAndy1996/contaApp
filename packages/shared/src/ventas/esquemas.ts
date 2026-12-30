@@ -225,6 +225,11 @@ export interface VentaDto extends MontosVentaDto {
   estadoMontos?: EstadoMontosVenta;
   /** 059b: algún monto vigente difiere del original. */
   corregida: boolean;
+  /**
+   * Spec 072 (R-8): los montos o la marca de moneda vigentes difieren de los originales, así que hay a qué volver (una convertida o
+   * confirmada no es `corregida`). Un servidor anterior no lo envía → vale `corregida`.
+   */
+  puedeVolverAlOriginal?: boolean;
   /** 059b: el IGV de una venta corregida no cuadra con su base; solo existe en ese caso. */
   igvNoCuadra?: true;
   /** Spec 043: datos para SUNAT de la venta; la propiedad no existe si no tiene ninguno. */
