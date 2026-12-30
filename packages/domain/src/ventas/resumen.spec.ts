@@ -22,6 +22,9 @@ interface Fila {
   tipo: string;
   moneda: "PEN" | "USD";
   tipoCambio?: string | null;
+  // 072 (corte 2, R-6/R-8): solo una agregada sin marca tiene montos en dólares y se convierte.
+  origen: "sire" | "manual";
+  monedaMontos: "PEN" | null;
   baseGravada: string;
   igv: string;
   exonerada: string;
@@ -44,6 +47,8 @@ const fila = (tipo: string, serie: string, numero: string, montos: Partial<Fila>
   tipo,
   moneda: "PEN",
   tipoCambio: null,
+  origen: "manual",
+  monedaMontos: null,
   baseGravada: "0.00",
   igv: "0.00",
   exonerada: "0.00",
@@ -153,8 +158,8 @@ describe("resumirVentas · USD convertida por columna (D11, CA-9; 010 D7)", () =
     const r = resumirVentas([fila("01", "F002", "1", { moneda: "USD", tipoCambio: "3.300", baseGravada: "200.00", igv: "36.00", total: "236.00" })]);
     expect(r.porTipo).toEqual([{ tipo: "01", cantidad: 1, ...CERO, baseGravada: "660.00", igv: "118.80", total: "778.80" }]);
     expect(r.sinConvertir).toEqual([]);
-    // 072 (corte 1): una venta USD convertida avisa que no se sabe si ya venía en soles.
-    expect(r.avisos).toEqual(["usd_sin_comprobar"]);
+    // 072 (corte 2, R-8): solo se convierte la agregada sin confirmar, y lo avisa (antes `usd_sin_comprobar`).
+    expect(r.avisos).toEqual(["usd_por_confirmar"]);
   });
 
   it("redondeo USD (caso real): 0.15 y 0.03 a 3.300 dan 0.50 y 0.10 y el total es 0.60, no 0.59 (0.18 × 3.300 = 0.594)", () => {
@@ -227,7 +232,16 @@ describe("resumirVentas · USD sin tipo de cambio (P-10, CA-9)", () => {
 });
 
 describe("resumirVentas · fixture del contribuyente de prueba (CA-9)", () => {
-  const filas: Fila[] = FIXTURE_VENTAS_202610.map(({ serie, numero, ...resto }) => ({ ...resto, clave: `${resto.tipo}|${serie}|${numero}` }));
+  // 072 (corte 2, R-6): el fixture es la propuesta del SIRE, que trae la F002-1 (US$ 200.00 + 36.00 a 3.300) ya en soles; así la
+  // entregará el mock (plan 072, F002-1 en 660.00 + 118.80). Los totales del periodo no cambian, pero ya no se convierte.
+  const EN_SOLES = { baseGravada: "660.00", igv: "118.80", total: "778.80" };
+  const filas: Fila[] = FIXTURE_VENTAS_202610.map(({ serie, numero, ...resto }) => ({
+    ...resto,
+    ...(serie === "F002" && numero === "1" ? EN_SOLES : {}),
+    origen: "sire",
+    monedaMontos: null,
+    clave: `${resto.tipo}|${serie}|${numero}`,
+  }));
   const r = resumirVentas(filas);
 
   it("por tipo: 01 (4 filas, con la USD a 3.300), 03 (5 filas) y 07 (la nota de crédito resta)", () => {
@@ -241,8 +255,8 @@ describe("resumirVentas · fixture del contribuyente de prueba (CA-9)", () => {
   it("total general en soles y la F002-2 (USD sin tipo de cambio) aparte, con el aviso", () => {
     expect(r.total).toEqual({ cantidad: 10, ...CERO, baseGravada: "1385.00", igv: "249.30", exonerada: "150.00", total: "1784.30" });
     expect(r.sinConvertir).toEqual([{ clave: "01|F002|2", moneda: "USD" }]);
-    // 072 (corte 1): además, la F002-1 (USD a 3.300) va «sin comprobar».
-    expect([...r.avisos].sort()).toEqual(["usd_sin_comprobar", "usd_sin_tipo_cambio"]);
+    // 072 (corte 2): la F002-1 del SIRE ya no se convierte ni avisa (antes `usd_sin_comprobar`).
+    expect(r.avisos).toEqual(["usd_sin_tipo_cambio"]);
   });
 });
 

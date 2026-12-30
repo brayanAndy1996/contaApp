@@ -4,12 +4,14 @@
 import { describe, expect, it } from "vitest";
 import { resolverMes } from "./meses";
 import type { MesFuente } from "./meses";
+import { AGREGADA_USD } from "../../tests/ayudas/prorrata";
 
 const CERO = { baseGravada: "0.00", descuentoBase: "0.00", exonerada: "0.00", inafecta: "0.00" };
 const mes = (pen: Record<string, string>, usd: Record<string, string | null>[] = []) =>
   resolverMes({ periodo: "202610", declaraciones: [], manual: null, sire: { pen: { ...CERO, ...pen }, usd } } as unknown as MesFuente);
 const montos = (m: ReturnType<typeof resolverMes>) => [m.gravadas, m.exportaciones, m.noGravadas, m.total].map(String);
-const usd = (over: Record<string, string | null>) => ({ ...CERO, tipoCambio: "3.305", ...over });
+// 072 (corte 2): filas agregadas sin confirmar, las únicas que la prorrata convierte.
+const usd = (over: Record<string, string | null>) => ({ ...CERO, ...AGREGADA_USD, tipoCambio: "3.305", ...over });
 
 describe("060 · prorrata de un mes SIRE", () => {
   it("CA-1: gravadas 1000.00 - 100.00 = 900.00; exonerada 300.00; sin exportaciones ni IVAP, con su aviso", () => {

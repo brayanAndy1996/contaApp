@@ -12,7 +12,7 @@ import { Money } from "../dinero/index";
 import { resumirVentas } from "../ventas/index";
 import { NUM_RUNS, SEMILLA } from "../../tests/ayudas/comprobante";
 import { NUEVAS_EN_CERO } from "../../tests/ayudas/filas-venta";
-import { PEN_CERO, SIN_DESCUENTO, aCentimos, aTexto, presentacion } from "../../tests/ayudas/prorrata";
+import { AGREGADA_USD, PEN_CERO, SIN_DESCUENTO, aCentimos, aTexto, presentacion } from "../../tests/ayudas/prorrata";
 import { resolverMes } from "./meses";
 
 const P = "202604";
@@ -161,7 +161,7 @@ describe("resolverMes: SIRE (ventas de 013)", () => {
   });
 
   it("convierte cada fila USD como `resumirVentas` de 013: redondearSunat(columna × tc) fila a fila, no sobre la suma", () => {
-    const fila = { ...SIN_DESCUENTO, baseGravada: "0.15", exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.305" };
+    const fila = { ...SIN_DESCUENTO, ...AGREGADA_USD, baseGravada: "0.15", exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.305" };
     // 0.15 × 3.305 = 0.49575 → 0.50 por fila (dos filas = 1.00; sumadas antes darían 0.30 × 3.305 = 0.9915 → 0.99)
     const m = resolverMes(fuente({ sire: { pen: PEN_CERO, usd: [fila, fila] } }));
     expect(String(m.gravadas)).toBe("1.00");
@@ -175,8 +175,8 @@ describe("resolverMes: SIRE (ventas de 013)", () => {
         sire: {
           pen: PEN_CERO,
           usd: [
-            { ...SIN_DESCUENTO, baseGravada: "100.00", exonerada: "10.00", inafecta: "0.00", tipoCambio: "3.305" },
-            { ...SIN_DESCUENTO, baseGravada: "-0.15", exonerada: "0.15", inafecta: "0.15", tipoCambio: "3.305" },
+            { ...SIN_DESCUENTO, ...AGREGADA_USD, baseGravada: "100.00", exonerada: "10.00", inafecta: "0.00", tipoCambio: "3.305" },
+            { ...SIN_DESCUENTO, ...AGREGADA_USD, baseGravada: "-0.15", exonerada: "0.15", inafecta: "0.15", tipoCambio: "3.305" },
           ],
         },
       }),
@@ -198,15 +198,15 @@ describe("resolverMes: SIRE (ventas de 013)", () => {
         sire: {
           pen: { ...PEN_CERO, baseGravada: "10.00" },
           usd: [
-            { ...SIN_DESCUENTO, baseGravada: "999.00", exonerada: "999.00", inafecta: "999.00", tipoCambio },
-            { ...SIN_DESCUENTO, baseGravada: "100.00", exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.000" },
+            { ...SIN_DESCUENTO, ...AGREGADA_USD, baseGravada: "999.00", exonerada: "999.00", inafecta: "999.00", tipoCambio },
+            { ...SIN_DESCUENTO, ...AGREGADA_USD, baseGravada: "100.00", exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.000" },
           ],
         },
       }),
     );
     expect(montos(m)).toEqual(["310.00", "0.00", "0.00", "310.00"]);
-    // 072 (corte 1): la otra fila, USD a 3.000, se convierte y va «sin comprobar».
-    expect(avisos(m)).toEqual(["sire_sin_exportaciones", "usd_sin_comprobar", "usd_sin_tipo_cambio"]);
+    // 072 (corte 2): la otra fila, agregada en USD a 3.000 sin confirmar, se convierte y lo avisa (antes `usd_sin_comprobar`).
+    expect(avisos(m)).toEqual(["sire_sin_exportaciones", "usd_por_confirmar", "usd_sin_tipo_cambio"]);
   });
 
   it("propiedad: gravadas y no gravadas coinciden con `resumirVentas` de 013 para cualquier mezcla PEN/USD, y el aviso USD con sinConvertir", () => {
@@ -233,6 +233,8 @@ describe("resolverMes: SIRE (ventas de 013)", () => {
           icbper: "0.00",
           otros: "0.00",
           total: "0.00",
+          origen: "manual" as const,
+          monedaMontos: null,
           ...NUEVAS_EN_CERO,
         }));
         const esperado = resumirVentas(completas);
@@ -244,7 +246,7 @@ describe("resolverMes: SIRE (ventas de 013)", () => {
               pen: { ...SIN_DESCUENTO, baseGravada: sumaPen("baseGravada"), exonerada: sumaPen("exonerada"), inafecta: sumaPen("inafecta") },
               usd: filas
                 .filter((f) => f.moneda === "USD")
-                .map((f) => ({ ...SIN_DESCUENTO, baseGravada: f.baseGravada, exonerada: f.exonerada, inafecta: f.inafecta, tipoCambio: f.tipoCambio })),
+                .map((f) => ({ ...SIN_DESCUENTO, ...AGREGADA_USD, baseGravada: f.baseGravada, exonerada: f.exonerada, inafecta: f.inafecta, tipoCambio: f.tipoCambio })),
             },
           }),
         );
@@ -280,7 +282,7 @@ describe("resolverMes: falta y entradas inválidas", () => {
       fuente({
         declaraciones: [presentacion({ numeroOrden: "2" }), presentacion({ numeroOrden: "1" })],
         manual: { gravadas: "1.00", exportaciones: "0.00", noGravadas: "0.00" },
-        sire: { pen: PEN_CERO, usd: [{ ...SIN_DESCUENTO, baseGravada: "1.00", exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.3" }] },
+        sire: { pen: PEN_CERO, usd: [{ ...SIN_DESCUENTO, ...AGREGADA_USD, baseGravada: "1.00", exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.3" }] },
       }),
     );
     expect(() => resolverMes(f)).not.toThrow();
@@ -300,7 +302,7 @@ describe("resolverMes: falta y entradas inválidas", () => {
     ["presentación con `number`", { declaraciones: [presentacion({ ventasGravadasBase: 100 as never })] }],
     ["presentación con 3 decimales", { declaraciones: [presentacion({ exportaciones: "1.234" })] }],
     ["SIRE con `number`", { sire: { pen: { ...PEN_CERO, baseGravada: 5 }, usd: [] } }],
-    ["SIRE USD con `number` como monto", { sire: { pen: PEN_CERO, usd: [{ ...SIN_DESCUENTO, baseGravada: 5, exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.3" }] } }],
+    ["SIRE USD con `number` como monto", { sire: { pen: PEN_CERO, usd: [{ ...SIN_DESCUENTO, ...AGREGADA_USD, baseGravada: 5, exonerada: "0.00", inafecta: "0.00", tipoCambio: "3.3" }] } }],
   ])("monto inválido (%s) lanza: ningún monto entra como `number`", (_n, extra) => {
     expect(() => resolverMes(fuente(extra))).toThrow();
   });

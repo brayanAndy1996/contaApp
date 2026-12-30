@@ -204,3 +204,23 @@ Capturas a 1366 y 390 px revisadas. A 390 px la tabla de comparación se desplaz
 Suite E2E: 177 verdes y 2 rojas locales conocidas (`correo.e2e.ts:226`, `cuenta-segura.e2e.ts:138`).
 
 Coberturas del PR, umbrales cumplidos en las seis (sentencias / ramas): dominio 98.9 / 97.4, backend 99.0 / 97.2 (`detalle.ts` 100 / 98.6), worker 99.1 / 97.3, reglas, aprendizaje y gastos sobre 92 %. Backend: 15022 verdes y 1 roja local ajena (`roles-r1b.adv`, BD con datos acumulados); con ella vitest omite el informe, así que se repitió con `--coverage.reportOnFailure=true`. No se añadieron pruebas de cobertura.
+
+## Entrega B · B1: pruebas de dominio (rojo)
+
+Nuevas: `ventas/moneda-montos.spec.ts` y `ventas-usd-072.spec.ts` (ayuda `tests/ayudas/ventas-usd.ts`): 89 pruebas, 66 rojas y 23 verdes (lo que no cambia). Suite de dominio: 5223 verdes, 352 rojas y 3 `todo` (antes 5488 verdes). `tsc` y `eslint` en verde.
+
+- De las 352 rojas, 286 son anteriores. Casi todas porque la ayuda `filaVenta` ya da `moneda` y la lectura estricta aún la rechaza.
+- Contraprueba con un B3 desechable fuera del repositorio: 5574 verdes y 1 roja, R2b-1 (B3 añade `monedaDeMontosVenta`, `ventaPorConfirmar` y `ventaEnSoles` a la lista).
+
+| Expectativa vieja cambiada (dominio) | Motivo |
+|---|---|
+| `corregir` y `venta-060`: la USD ya no da `venta_en_dolares` | R-9: solo se rechaza por confirmar o sin TC |
+| `resumen`, `meses`: aviso `usd_sin_comprobar` → `usd_por_confirmar` | plan, «Entrega B · Dominio» |
+| `resumen`, `venta-060`, `robustez`, `meses`, `meses-060`, `rango-t20`, `ventas-060`: la USD que se convierte es una agregada sin marca | R-6, R-8 |
+| `resumen` (fixture), `ventas-resumen`, `ventas-corregidas`: la del SIRE entra en soles (660.00 + 118.80) | R-6 |
+| `oficial-043-r2`: umbral 700.00 sobre el total guardado, sin × TC | R-6 |
+| `adaptadores`, `ventas`: montos de la USD del SIRE en `PEN` | R-1 |
+| `huella-congelada-060`: la huella se congela sin la venta USD (el SHA-256 del TXT no cambia) | la USD en soles lleva `["USD","PEN"]` |
+
+- P-1: la tabla de `monedaDeMontosVenta` la prueba; también dependen CA-10, CA-13, parte de CA-14, la propiedad y el valor por defecto de `filaVenta`.
+- La copia `FIXTURE_VENTAS_202610` (`tests/ayudas/ventas.ts`) no se tocó: actualizarla con el fixture en B6.
