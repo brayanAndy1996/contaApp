@@ -83,6 +83,7 @@ export const ventaAgregarSchema = z
     numero: z.string().regex(NUMERO),
     fechaEmision: z.string().refine(esFechaReal),
     moneda: z.enum(MONEDAS),
+    /** Spec 072 (R-7): obligatorio en USD y prohibido en PEN. Los montos de un alta en USD son los dólares del documento. */
     tipoCambio: z.string().refine(esTipoCambioPositivo).optional(),
     tipoDocContraparte: z.string().min(1).max(2).optional(),
     docContraparte: z.string().min(1).max(20),
@@ -103,9 +104,12 @@ export const ventaAgregarSchema = z
     /** Spec 043: vencimiento, documento modificado y nombre del cliente (todos opcionales; sin `car`, `damAnio` ni `modificado.dam`). */
     datosOficiales: datosOficialesVentaSchema.optional(),
   })
-  .refine((v) => v.tipoCambio === undefined || v.moneda === "USD", {
-    path: ["tipoCambio"],
-    message: "El tipo de cambio solo aplica a USD",
+  .superRefine((v, ctx) => {
+    if (v.moneda === "PEN") {
+      if (v.tipoCambio !== undefined) ctx.addIssue({ code: "custom", path: ["tipoCambio"], message: "El tipo de cambio solo aplica a USD" });
+    } else if (v.tipoCambio === undefined) {
+      ctx.addIssue({ code: "custom", path: ["tipoCambio"], message: "tipoCambio es obligatorio en USD" });
+    }
   });
 export type VentaAgregarInput = z.infer<typeof ventaAgregarSchema>;
 
@@ -180,6 +184,10 @@ export type VistaPreviaVentas = z.infer<typeof vistaPreviaVentasSchema>;
 
 export type OrigenVenta = "sire" | "manual";
 
+/** Spec 072: en qué estado están los montos de una venta. `por_confirmar`: agregada con montos en dólares antes de la 072. */
+export const ESTADOS_MONTOS_VENTA = ["en_soles", "por_confirmar"] as const;
+export type EstadoMontosVenta = (typeof ESTADOS_MONTOS_VENTA)[number];
+
 export interface MontosVentaDto {
   baseGravada: string;
   igv: string;
@@ -213,6 +221,8 @@ export interface VentaDto extends MontosVentaDto {
   exclusion: ExclusionVenta | null;
   /** 059b: `n` de la versión vigente; la 1 es la venta guardada. */
   version: number;
+  /** Spec 072: un servidor anterior no lo envía → `en_soles` (como en compras). */
+  estadoMontos?: EstadoMontosVenta;
   /** 059b: algún monto vigente difiere del original. */
   corregida: boolean;
   /** 059b: el IGV de una venta corregida no cuadra con su base; solo existe en ese caso. */
@@ -241,6 +251,8 @@ export interface ResumenVentasDto {
   total: MontosVentaDto & { cantidad: number };
   sinConvertir: { clave: string; moneda: string }[];
   avisos: AvisoResumenVentas[];
+  /** Spec 072: cuántas ventas en dólares están por confirmar. */
+  porConfirmar: number;
   columnasEnUso: ColumnaVentaOpcional[];
 }
 

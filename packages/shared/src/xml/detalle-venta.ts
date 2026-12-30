@@ -58,6 +58,8 @@ export const comparacionVentaFilaSchema = z.object({
   sire: montoDecimalSchema,
   /** `null` cuando el comprobante no tiene XML. */
   xml: montoDecimalSchema.nullable(),
+  /** Spec 072 (R-11): los dólares del XML si `xml` se convirtió a soles con el TC de la fila; si no, no viene. */
+  xmlOriginal: montoDecimalSchema.optional(),
   difiere: z.boolean(),
   /** 060a: solo en las filas que no se comparan (`xml` null y `difiere` false). */
   sinComparar: z.boolean().optional(),
@@ -92,6 +94,8 @@ export const detalleVentaSchema = z.object({
   /** Un servidor anterior no lo envía → sin dato. */
   informativos: informativosVentaSchema.default(() => ({ valorFob: null, opGratuitas: null })),
   xml: xmlVentaSchema,
+  /** Spec 072: `false` si los montos están en soles y el XML en dólares no se pudo convertir; entonces ninguna fila «difiere». */
+  comparable: z.boolean().default(true),
 });
 export type DetalleVentaDto = z.infer<typeof detalleVentaSchema>;
 
