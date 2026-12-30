@@ -44,6 +44,7 @@ const COLUMNAS_DTO = [
   "descuentoBase",
   "descuentoIgv",
   "docContraparte",
+  "estadoMontos", // 072: viaja siempre
   "exclusion", // 012b: la exclusión vigente (D12) o null
   "exonerada",
   "exportacion",
@@ -58,6 +59,7 @@ const COLUMNAS_DTO = [
   "numero",
   "origen",
   "otros",
+  "puedeVolverAlOriginal", // 072 (R-8): viaja siempre
   "serie",
   "tipo",
   "tipoCambio",
@@ -175,8 +177,13 @@ describe("forma de la respuesta y paginación (RF-052)", () => {
       avisos: [],
     });
     expect(r.body.filas).toHaveLength(25);
-    for (const f of r.body.filas)
+    for (const f of r.body.filas) {
       expect(Object.keys(f).sort(), f.serie).toEqual(COLUMNAS_DTO);
+      expect(f, f.serie).toMatchObject({
+        estadoMontos: "en_soles",
+        puedeVolverAlOriginal: false,
+      });
+    }
   });
 
   it.each([10, 25, 50])(

@@ -83,6 +83,7 @@ const COLUMNAS_DTO = [
   "descuentoBase",
   "descuentoIgv",
   "docContraparte",
+  "estadoMontos", // 072: viaja siempre
   "exclusion", // 012b: la exclusión vigente (D12) o null
   "exonerada",
   "exportacion",
@@ -97,6 +98,7 @@ const COLUMNAS_DTO = [
   "numero",
   "origen",
   "otros",
+  "puedeVolverAlOriginal", // 072 (R-8): viaja siempre
   "serie",
   "tipo",
   "tipoCambio",
@@ -138,6 +140,8 @@ describe("CA-8 · agregar la 291", () => {
       igv: "1.89",
       exonerada: "0.00",
       total: "12.39",
+      estadoMontos: "en_soles",
+      puedeVolverAlOriginal: false,
     });
     expect(r.body.id).toMatch(/^[0-9a-f-]{36}$/);
 

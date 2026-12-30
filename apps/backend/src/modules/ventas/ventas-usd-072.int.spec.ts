@@ -528,7 +528,7 @@ describe("`POST …/ventas/:id/moneda-montos`: rechazos (nada escrito)", () => {
 
   it("cliente archivado: 409 cliente_archivado", async () => {
     const { c, id } = await conAntigua();
-    await v.b.sql("update cliente set archivado_en = now() where id = $1", [c.id]);
+    await v.b.sql("update cliente set archivado_at = now() where id = $1", [c.id]);
     const r = await moneda(c, id, 1, "convertir");
     expect([r.status, r.body]).toEqual([409, { codigo: "cliente_archivado" }]);
   });

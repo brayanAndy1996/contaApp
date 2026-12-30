@@ -283,3 +283,5 @@ Supuestos que las pruebas fijan para B7:
 Sin fijar:
 - Código al decidir sobre algo que no está por confirmar (se acepta 400 o 409; compras usa `montos_ya_confirmados`, que ventas no traduce).
 - **Pantalla:** la grilla ofrece «Volver al original» solo si `corregida`. Tras «Ya están en soles» no lo ofrece (R-8, CA-12) y, con la regla de arriba, tampoco tras «Convertir»; la ficción de `page.montos-usd-072` supone `corregida: true`. Falta otra señal.
+
+Cierre tras B7: los 7 rojos eran de las pruebas (`archivado_en` por `archivado_at`; faltaban `estadoMontos` y `puedeVolverAlOriginal` en las listas de claves, que siguen exactas y ahora afirman su valor). `ventas` y `prorrata` del backend: unitarias 156/156 (sin `*.adv`), integración 1239/1240, typecheck y lint limpios; queda `importacion-060.rendimiento` («volver a importar»), el fallo ya anotado arriba.
