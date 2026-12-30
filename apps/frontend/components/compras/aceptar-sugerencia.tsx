@@ -31,7 +31,8 @@ import { Badge, Button, Input, Label, Select, cifra, panelDialogo } from "../ui"
 //  - Si el hallazgo pide confirmación y no pide dato (R-ISC, R-GP), se confirma antes de enviar.
 //  - 422 `requiere_dato` abre el campo del gravado (R-MIX) o del destino (R-NEW) y reenvía con `dato`.
 //  - 422 `requiere_confirmacion` abre la confirmación y reenvía con `confirmar`.
-//  - 409 `revisar_de_nuevo` / `version_obsoleta`: recarga la fila y avisa; el usuario revisa y repite.
+//  - 409 `revisar_de_nuevo` / `version_obsoleta`: recarga la fila y avisa; el usuario revisa y repite. Con
+//    `revisar_de_nuevo` el aviso dice que use «Volver a evaluar» (072).
 // Los montos del dato pasan por `validarMonto`; nunca se calcula nada aquí: el servidor mueve los montos.
 
 type Paso =
@@ -110,8 +111,12 @@ export function AceptarSugerencias({
       } else {
         await recargarTrasError(contexto, fila.id, r);
         setPaso({ tipo: "lista" });
-        setError(r.mensaje);
-        avisarError(r.mensaje);
+        const mensaje =
+          r.codigo === "revisar_de_nuevo" && contexto.estado !== "abierto"
+            ? M.sugerenciaViejaPeriodoCerrado
+            : r.mensaje;
+        setError(mensaje);
+        avisarError(mensaje);
       }
     } catch {
       setError(MENSAJES.errorGeneral);
@@ -202,6 +207,8 @@ export function AceptarSugerencias({
           noValidate
           className="flex flex-col gap-2"
         >
+          {/* 072: con el XML convertido, aquí están los dólares, el tipo de cambio y los soles que se confirman. */}
+          <p className="text-sm text-tinta-media">{paso.hallazgo.explicacion}</p>
           {paso.dato === "gravado" ? (
             <Label>
               {M.pedirGravado}

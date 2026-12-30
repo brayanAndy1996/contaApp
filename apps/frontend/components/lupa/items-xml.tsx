@@ -12,14 +12,18 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 export function ItemsXml({
   items,
   hayXml,
+  enDolares = false,
 }: {
   items: readonly ItemXml[];
   hayXml: boolean;
+  /** Spec 072: la comparación se muestra en soles pero estos montos siguen en dólares. */
+  enDolares?: boolean;
 }) {
   const T = L.items;
   return (
     <section aria-label={L.secciones.items} className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold text-tinta">{L.secciones.items}</h3>
+      {enDolares && items.length > 0 && <p className="text-sm text-tinta-media">{T.enDolares}</p>}
       {!hayXml ? (
         <p className="text-sm text-tinta-media">{T.sinXml}</p>
       ) : items.length === 0 ? (

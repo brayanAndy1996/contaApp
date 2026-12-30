@@ -305,8 +305,17 @@ export function LupaCompra({
                 )
               }
             />
-            <ItemsXml items={datos.items} hayXml={hayXml} />
-            <ComparacionXml filas={datos.comparacion} hayXml={hayXml} comparable={datos.comparable} />
+            <ItemsXml
+              items={datos.items}
+              hayXml={hayXml}
+              enDolares={datos.comparacion.some((f) => f.xmlOriginal !== undefined)}
+            />
+            <ComparacionXml
+              filas={datos.comparacion}
+              hayXml={hayXml}
+              comparable={datos.comparable}
+              tipoCambio={datos.cabecera.tipoCambio}
+            />
 
             <section aria-label={L.secciones.hallazgos} className="flex flex-col gap-2">
               <h3 className="text-sm font-semibold text-tinta">{L.secciones.hallazgos}</h3>
