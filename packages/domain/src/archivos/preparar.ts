@@ -4,6 +4,7 @@
 import { analizarCorrelatividad } from "../correlatividad/index";
 import type { Faltante, Justificado } from "../correlatividad/index";
 import { ivapCuadra } from "../dinero/ivap";
+import { toleranciaIgv } from "../dinero/tasas-igv";
 import { seleccionarFormato } from "../formatos/registro";
 import type { RegistroFormatos } from "../formatos/registro";
 import type { CabeceraTxt } from "../formatos/tipos";
@@ -75,7 +76,7 @@ function avisosDeNotas(vigente: readonly FilaVentaCopia[]): AvisoArchivo[] {
 /** Un aviso IVAP_NO_CUADRA por venta no excluida cuyo IVAP no es el 4 % de su base, en el orden de las filas. Nunca bloquea. */
 function avisosDeIvap(vigente: readonly FilaVentaCopia[]): AvisoArchivo[] {
   return vigente
-    .filter((f) => f.estado !== "excluida" && !ivapCuadra(f.montos.baseIvap, f.montos.ivap))
+    .filter((f) => f.estado !== "excluida" && !ivapCuadra(f.montos.baseIvap, f.montos.ivap, toleranciaIgv(f.montos.total.moneda, f)))
     .map(({ id, montos }) => {
       const explicacion = `El IVAP (${montos.ivap.toString()}) no es el 4 % de su base (${montos.baseIvap.toString()}).`;
       return Object.freeze({ codigo: "IVAP_NO_CUADRA", filaId: id, explicacion });

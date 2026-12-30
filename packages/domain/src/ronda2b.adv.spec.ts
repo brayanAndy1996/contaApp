@@ -90,6 +90,8 @@ describe("T13b · ronda adversarial 2b", () => {
       "altaEnSoles", "monedaDeMontos", "montosPorConfirmar",
       // 072 (corte 2, plan «Entrega A · Contratos»): XML en dólares convertido a soles (ubl/en-soles).
       "difiereDelXml", "totalesEnSoles",
+      // 072 (corte 2, plan «Entrega B · Dominio»): montos de una venta en soles (ventas/moneda-montos).
+      "monedaDeMontosVenta", "ventaEnSoles", "ventaPorConfirmar",
       // 014 (T15, T16): vista de hallazgos, aceptar lo guardado y evaluar una compra (compras/hallazgo-vista, aceptar, evaluar).
       "EXPLICACION_GENERICA", "aceptarSugerenciaGuardada", "crearEvaluarCompras", "detallarHallazgo",
       // 013 (T3): clave-comprobante/, correlatividad/, complemento/ y ventas/ (plan, Contratos: Dominio).

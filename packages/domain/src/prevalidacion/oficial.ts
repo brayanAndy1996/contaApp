@@ -91,12 +91,12 @@ function anioDam(f: FilaTxt, cabecera: CabeceraTxt, agregar: Agregar): void {
 }
 
 /**
- * Total de la venta en soles ≥ 700.00. En USD se convierte con su TC (punto [B] 6 del apéndice: el umbral en
- * USD se confirma con el PVSIRE); sin TC válido no se exige (la fila ya tiene su error de TC).
+ * Total de la venta en soles ≥ 700.00, tal como está guardado (072, R-6). Solo si los montos siguen en dólares se convierte con su TC;
+ * sin TC válido no se exige (la fila ya tiene su error de TC).
  */
 function totalDesdeUmbral(f: FilaVentaCopia): boolean {
   const total = f.montos.total;
-  if (f.moneda === "PEN") return total.comparar(Money.desde(UMBRAL_CLIENTE, "PEN")) >= 0;
+  if (total.moneda === "PEN") return total.comparar(Money.desde(UMBRAL_CLIENTE, "PEN")) >= 0;
   const tc = f.tipoCambio === null ? null : tipoCambioDe(f.tipoCambio);
   if (tc === null) return false;
   try {

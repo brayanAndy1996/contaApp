@@ -14,6 +14,7 @@ import type {
 import type { ContextoReglas } from "../reglas/index";
 import type { Entero } from "../texto/entero";
 import type { MontosVenta } from "../ventas/columnas";
+import type { MontosVentaGuardados } from "../ventas/moneda-montos";
 
 export type CodigoAvisoArchivo =
   | "R-ISC"
@@ -106,9 +107,8 @@ export interface CompraLeidaPlana {
 }
 
 /** Lo que `packages/db` entrega de cada venta, con `excluida` = tiene una exclusión vigente. */
-export interface VentaLeidaPlana extends MontosVenta {
+export interface VentaLeidaPlana extends MontosVenta, MontosVentaGuardados {
   readonly id: string;
-  readonly origen: "sire" | "manual";
   readonly tipo: string;
   readonly serie: string;
   readonly numero: string;
@@ -117,8 +117,6 @@ export interface VentaLeidaPlana extends MontosVenta {
   /** Vacío en el consumidor final. */
   readonly tipoDocContraparte: string;
   readonly docContraparte: string;
-  readonly moneda: Moneda;
-  readonly tipoCambio: string | null;
   readonly excluida: boolean;
   /** Datos del formato oficial de la venta (043); ausente si no trae ninguno. */
   readonly datosOficiales?: DatosOficiales;
