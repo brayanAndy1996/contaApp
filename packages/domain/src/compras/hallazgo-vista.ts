@@ -4,7 +4,8 @@
 // Puro, sin IO. Sin XML en la fila (016 lo traerá) la explicación es la de la regla sin respaldo; nunca lleva texto externo
 // (027: la de R-GP es fija).
 import type { ColumnaCompra, Destino } from "../comprobante/index";
-import { Money, tasasIgvDe } from "../dinero/index";
+import { montoEnSoles } from "../comprobante/convertir";
+import { Money, TipoCambio, tasasIgvDe } from "../dinero/index";
 import type { FechasTasa } from "../dinero/index";
 import {
   ICBPER_XML_NO_CABE,
@@ -15,14 +16,21 @@ import {
   PROVEEDOR_NUEVO,
   GASTO_NO_DEDUCIBLE,
   SUFIJO_MIX_RANGO_VACIO,
+  icbperXmlConvertido,
   icbperXmlExacto,
   iscSinXml,
+  iscXmlExacto,
+  marcaIscConXml,
   mix,
   red,
   sufijoMixExacto,
+  sufijoMixGravadoFuera,
+  sufijoMixIgvDistinto,
+  sufijoMixVariosDestinos,
 } from "../reglas/explicaciones";
 import { sugerenciaEsMasiva } from "./masivas";
-import type { Hallazgo } from "../reglas/index";
+import { SugerenciaObsoletaError } from "../reglas/index";
+import type { CifraConvertida, ConversionXml, Hallazgo } from "../reglas/index";
 
 /** Un hallazgo tal como lo guarda `compra_hallazgo`: montos como cadenas decimales. */
 export interface HallazgoGuardado {
@@ -58,12 +66,36 @@ const registro = (v: unknown): Readonly<Record<string, unknown>> | null =>
 
 const monto = (lecturas: Readonly<Record<string, string>>, k: string): Money => Money.desde(lecturas[k] ?? "0.00", "PEN");
 
+const CIFRAS: readonly unknown[] = ["gravado", "igv", "isc", "icbper"];
+
+/**
+ * 072 (R-11): la conversión guardada en la sugerencia; `undefined` si no la hay (XML sin convertir, o guardada antes). Ilegible: lanza
+ * (la explicación queda genérica y la sugerencia, obsoleta). Uso interno de compras/.
+ */
+export function conversionGuardada(s: Readonly<Record<string, unknown>>): ConversionXml | undefined {
+  if (s.conversion === undefined) return undefined;
+  const c = registro(s.conversion);
+  if (c === null || !CIFRAS.includes(c.cifra) || typeof c.dolares !== "string" || typeof c.tipoCambio !== "string") {
+    throw new SugerenciaObsoletaError();
+  }
+  return { cifra: c.cifra as CifraConvertida, dolares: Money.desde(c.dolares, "USD"), tipoCambio: c.tipoCambio };
+}
+
+/** Los soles de una cifra convertida: el mismo cálculo que al evaluar. */
+const enSoles = (c: ConversionXml): Money => montoEnSoles(c.dolares, TipoCambio.desde(c.tipoCambio));
+
 function detalleIsc(h: HallazgoGuardado, s: Readonly<Record<string, unknown>> | null): DetalleHallazgo {
   const origen = s !== null && s.tipo === "mover" && typeof s.origen === "string" ? s.origen : null;
   const par = origen === null ? undefined : PAR_DE_BI[origen];
   const masiva = esMasiva(h, null);
   if (par === undefined || origen === null) return { destino: null, explicacion: MARCA_ISC_SIN_XML, dato: null, masiva };
   const bi = monto(h.lecturas, origen);
+  const c = s === null ? undefined : conversionGuardada(s);
+  if (c !== undefined) {
+    // Con IGV en la base, el hallazgo nació de la marca «emisor de ISC» del proveedor.
+    const explicacion = monto(h.lecturas, par.igv).esCero() ? iscXmlExacto(enSoles(c), c) : marcaIscConXml(enSoles(c), c);
+    return { destino: par.destino, explicacion, dato: null, masiva };
+  }
   return {
     destino: par.destino,
     explicacion: h.requiereConfirmacion ? iscSinXml(bi) : ISC_XML_EXACTO,
@@ -74,8 +106,8 @@ function detalleIsc(h: HallazgoGuardado, s: Readonly<Record<string, unknown>> | 
 
 /**
  * R-ICB (033): con sugerencia, el destino es el de la BI de origen (si lo es) y la explicación dice el monto a mover; sin ella,
- * el aviso de la marca (solo lee `icbper`) o el ICBPER del XML que no cabe (lee además las columnas candidatas). Siempre masiva
- * si hay sugerencia: la respalda el XML.
+ * el aviso de la marca (solo lee `icbper`) o el ICBPER del XML que no cabe (lee además las columnas candidatas). Masiva si hay
+ * sugerencia y el XML no se convirtió (072).
  */
 function detalleIcb(h: HallazgoGuardado, s: Readonly<Record<string, unknown>> | null): DetalleHallazgo {
   const masiva = esMasiva(h, null);
@@ -83,7 +115,19 @@ function detalleIcb(h: HallazgoGuardado, s: Readonly<Record<string, unknown>> | 
     const noCabe = "otrosTributos" in h.lecturas;
     return { destino: null, explicacion: noCabe ? ICBPER_XML_NO_CABE : MARCA_ICBPER_SIN_XML, dato: null, masiva };
   }
-  return { destino: PAR_DE_BI[s.origen]?.destino ?? null, explicacion: icbperXmlExacto(Money.desde(s.monto, "PEN")), dato: null, masiva };
+  const dif = Money.desde(s.monto, "PEN");
+  const c = conversionGuardada(s);
+  const explicacion = c === undefined ? icbperXmlExacto(dif) : icbperXmlConvertido(enSoles(c), dif, c);
+  return { destino: PAR_DE_BI[s.origen]?.destino ?? null, explicacion, dato: null, masiva };
+}
+
+/** El mismo sufijo que R-MIX: lo dicen el exacto, la cifra convertida y si la fila tiene base en otros destinos. */
+function sufijoConvertido(h: HallazgoGuardado, bi: string, exacto: Money | null, c: ConversionXml): string {
+  const soles = enSoles(c);
+  if (exacto !== null) return sufijoMixExacto(exacto, c);
+  if (c.cifra === "igv") return sufijoMixIgvDistinto(soles, c);
+  const varios = BIS.some((otra) => otra !== bi && !monto(h.lecturas, otra).esCero());
+  return varios ? sufijoMixVariosDestinos(soles, c) : sufijoMixGravadoFuera(soles, c);
 }
 
 function detalleMix(
@@ -99,7 +143,10 @@ function detalleMix(
   if (bi === undefined || par === undefined) return { destino: null, explicacion: EXPLICACION_GENERICA, dato: null, masiva: false };
   const exacto = separar && typeof s.exacto === "string" ? Money.desde(s.exacto, "PEN") : null;
   const base = mix(monto(h.lecturas, par.igv), monto(h.lecturas, bi), tasasIgvDe(fechas));
-  const explicacion = !separar ? base + SUFIJO_MIX_RANGO_VACIO : exacto === null ? base : base + sufijoMixExacto(exacto);
+  const c = separar ? conversionGuardada(s) : undefined;
+  const conXml = exacto === null ? base : base + sufijoMixExacto(exacto);
+  const conSugerencia = c === undefined ? conXml : base + sufijoConvertido(h, bi, exacto, c);
+  const explicacion = separar ? conSugerencia : base + SUFIJO_MIX_RANGO_VACIO;
   const dato = separar && exacto === null ? "gravado" : null;
   return { destino: par.destino, explicacion, dato, masiva: esMasiva(h, dato) };
 }

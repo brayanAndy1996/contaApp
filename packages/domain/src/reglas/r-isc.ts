@@ -2,12 +2,12 @@
 import type { ColumnaCompra } from "../comprobante/index";
 import { MontoFueraDeRangoError } from "../dinero/index";
 import type { Money } from "../dinero/index";
-import { PARES_DESTINO, crearHallazgo } from "./entrada";
-import type { FilaInterna, ParDestino } from "./entrada";
+import { PARES_DESTINO, conversionDe, crearHallazgo, difiereDeFila } from "./entrada";
+import type { FilaInterna, ParDestino, XmlInterno } from "./entrada";
 import {
-  ISC_XML_EXACTO,
   MARCA_ISC_SIN_XML,
   iscSinXml,
+  iscXmlExacto,
   iscXmlNoCabe,
   iscXmlSinIsc,
   marcaIscConXml,
@@ -26,18 +26,20 @@ export interface DestinoEvaluado {
  * Monto a mover según el XML: `xml.isc − isc` de la fila, desde la BI del único destino con
  * BI ≠ 0, del mismo signo que la BI y con |monto| ≤ |BI|; si no cabe, null. Si `xml.isc − isc`
  * excede NUMERIC(14,2) tampoco cabe (la BI sí está en rango): null, sin lanzar (012, H-012-20).
+ * Con el XML convertido, una diferencia de hasta 0.01 no se mueve (072, R-11).
  */
-function iscDelXml(fila: FilaInterna, d: DestinoEvaluado, iscXml: Money): Money | null {
+function iscDelXml(fila: FilaInterna, d: DestinoEvaluado, xml: XmlInterno): Money | null {
+  const isc = fila.montos.obtener("isc");
   let monto: Money;
   try {
-    monto = iscXml.restar(fila.montos.obtener("isc"));
+    monto = xml.isc.restar(isc);
   } catch (e) {
     if (e instanceof MontoFueraDeRangoError) return null;
     throw e;
   }
   const cabe =
     d.unicoConBi &&
-    !monto.esCero() &&
+    difiereDeFila(xml, isc, xml.isc) &&
     monto.esNegativo() === d.bi.esNegativo() &&
     monto.abs().comparar(d.bi.abs()) <= 0;
   return cabe ? monto : null;
@@ -63,8 +65,11 @@ function hallazgo(
   monto: Money | null,
   respaldaXml: boolean,
 ): Hallazgo {
+  const conversion = fila.xml === null ? undefined : conversionDe(fila.xml, "isc");
   const sugerencia: Sugerencia | null =
-    monto === null ? null : { tipo: "mover", origen: d.par.bi, destino: "isc", monto };
+    monto === null
+      ? null
+      : { tipo: "mover", origen: d.par.bi, destino: "isc", monto, ...(conversion === undefined ? {} : { conversion }) };
   const leeIscXml = fila.xml !== null && !fila.xml.isc.esCero();
   return crearHallazgo({
     filaId: fila.id,
@@ -72,7 +77,7 @@ function hallazgo(
     destino: d.par.destino,
     explicacion,
     sugerencia,
-    requiereConfirmacion: !(respaldaXml && sugerencia !== null),
+    requiereConfirmacion: !(respaldaXml && sugerencia !== null) || conversion !== undefined,
     dato: null,
     lecturas: lecturas(fila, d, leeIscXml),
   });
@@ -83,9 +88,10 @@ export function evaluarIscIgvCero(fila: FilaInterna, d: DestinoEvaluado): Hallaz
   const xml = fila.xml;
   if (xml === null) return hallazgo(fila, d, iscSinXml(d.bi), d.bi, false);
   if (xml.isc.esCero()) return hallazgo(fila, d, iscXmlSinIsc(d.bi), null, true);
-  const monto = iscDelXml(fila, d, xml.isc);
-  if (monto === null) return hallazgo(fila, d, iscXmlNoCabe(d.bi, xml.isc), null, true);
-  return hallazgo(fila, d, ISC_XML_EXACTO, monto, true);
+  const conversion = conversionDe(xml, "isc");
+  const monto = iscDelXml(fila, d, xml);
+  if (monto === null) return hallazgo(fila, d, iscXmlNoCabe(d.bi, xml.isc, conversion), null, true);
+  return hallazgo(fila, d, iscXmlExacto(xml.isc, conversion), monto, true);
 }
 
 /**
@@ -96,5 +102,5 @@ export function evaluarIscMarcado(fila: FilaInterna, d: DestinoEvaluado): Hallaz
   const xml = fila.xml;
   if (xml === null) return hallazgo(fila, d, MARCA_ISC_SIN_XML, null, false);
   if (xml.isc.esCero()) return hallazgo(fila, d, marcaIscConXml(xml.isc), null, true);
-  return hallazgo(fila, d, marcaIscConXml(xml.isc), iscDelXml(fila, d, xml.isc), true);
+  return hallazgo(fila, d, marcaIscConXml(xml.isc, conversionDe(xml, "isc")), iscDelXml(fila, d, xml), true);
 }

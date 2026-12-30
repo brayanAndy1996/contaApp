@@ -116,11 +116,27 @@ export interface EntornoEvaluacion {
 /** Columnas (y total) con su monto: lecturas de un hallazgo y valores de `ajustar`. */
 export type MontosParciales = Readonly<Partial<Record<ColumnaCompra | "total", Money>>>;
 
+/** Cifras del XML que una regla puede nombrar o mover. */
+export type CifraConvertida = "gravado" | "igv" | "isc" | "icbper";
+
+/**
+ * 072 (R-11): la cifra del XML en dólares, convertida a soles con el TC de la fila, que respalda la sugerencia. Va en la sugerencia para
+ * que la explicación se reconstruya de lo guardado y para que otro TC u otro XML la deje obsoleta. Ausente si el XML no se convirtió.
+ */
+export interface ConversionXml {
+  readonly cifra: CifraConvertida;
+  /** En USD. */
+  readonly dolares: Money;
+  /** Con tres decimales («3.750»). */
+  readonly tipoCambio: string;
+}
+
 export interface SugerenciaMover {
   tipo: "mover";
   origen: ColumnaCompra;
   destino: ColumnaCompra;
   monto: Money;
+  conversion?: ConversionXml;
 }
 /** R-MIX: gravado en `columnaBi`; el resto va a noGravado. Siempre min ≤ max numéricamente. */
 export interface SugerenciaSeparar {
@@ -130,6 +146,7 @@ export interface SugerenciaSeparar {
   max: Money;
   estimado: Money;
   exacto: Money | null;
+  conversion?: ConversionXml;
 }
 export interface SugerenciaAjustar {
   tipo: "ajustar";
@@ -167,7 +184,7 @@ export interface Hallazgo {
   readonly explicacion: string;
   /** null = solo aviso (rango vacío, descuadre grande, XML sin ISC…). */
   readonly sugerencia: Sugerencia | null;
-  /** false solo si la sugerencia la respalda el XML. */
+  /** false solo si la sugerencia la respalda el XML sin convertir (072, R-11: convertido, siempre true). */
   readonly requiereConfirmacion: boolean;
   /** Lo que aplicar necesita del contador. */
   readonly dato: DatoRequerido | null;

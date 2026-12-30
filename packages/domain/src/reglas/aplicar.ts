@@ -24,9 +24,11 @@ import {
 } from "./errores";
 import { ORDEN_REGLAS } from "./tipos";
 import type {
+  CifraConvertida,
   CodigoRegla,
   Confirmacion,
   ContextoReglas,
+  ConversionXml,
   DatoRequerido,
   EntornoEvaluacion,
   EntradaMasiva,
@@ -85,8 +87,16 @@ function leerParciales(o: unknown): Map<string, Money> {
 }
 
 type SugerenciaLeida =
-  | { tipo: "mover"; origen: ColumnaCompra; destino: ColumnaCompra; monto: Money }
-  | { tipo: "separar"; columnaBi: ColumnaCompra; min: Money; max: Money; estimado: Money; exacto: Money | null }
+  | { tipo: "mover"; origen: ColumnaCompra; destino: ColumnaCompra; monto: Money; conversion: ConversionXml | null }
+  | {
+      tipo: "separar";
+      columnaBi: ColumnaCompra;
+      min: Money;
+      max: Money;
+      estimado: Money;
+      exacto: Money | null;
+      conversion: ConversionXml | null;
+    }
   | { tipo: "ajustar"; valores: Map<string, Money> }
   | { tipo: "clasificar" }
   | { tipo: "excluir"; palabra: string | null; categoria: string | null; puntaje: Entero | null; senales: SenalLeida[] | null };
@@ -143,6 +153,18 @@ function leerExcluir(o: unknown): SugerenciaLeida {
   };
 }
 
+const CIFRAS_CONVERSION: readonly string[] = ["gravado", "igv", "isc", "icbper"];
+
+/** 072 (R-11): ausente si el XML no se convirtió. La re-evaluación compara la cifra, los dólares y el TC. */
+function leerConversion(o: unknown): ConversionXml | null {
+  if (o === undefined) return null;
+  const v = leerObjeto(o, ["cifra", "dolares", "tipoCambio"]);
+  const cifra = v.get("cifra");
+  const tipoCambio = v.get("tipoCambio");
+  if (typeof cifra !== "string" || !CIFRAS_CONVERSION.includes(cifra) || typeof tipoCambio !== "string") return invalida();
+  return { cifra: cifra as CifraConvertida, dolares: moneyReal(v.get("dolares")), tipoCambio };
+}
+
 interface HallazgoLeido {
   readonly filaId: string;
   readonly regla: CodigoRegla;
@@ -160,21 +182,25 @@ function leerSugerencia(o: unknown, regla: CodigoRegla): SugerenciaLeida {
   if (tipo !== TIPO_DE_REGLA.get(regla)) invalida();
   switch (tipo) {
     case "mover": {
-      const v = leerObjeto(o, ["tipo", "origen", "destino", "monto"]);
+      const claves = ["tipo", "origen", "destino", "monto"];
+      const v = leerObjeto(o, [...claves, "conversion"], claves);
       return {
         tipo,
         origen: columna(v.get("origen"), COLUMNAS_COMPRA),
         destino: columna(v.get("destino"), COLUMNAS_COMPRA),
         monto: moneyReal(v.get("monto")),
+        conversion: leerConversion(v.get("conversion")),
       };
     }
     case "separar": {
-      const v = leerObjeto(o, ["tipo", "columnaBi", "min", "max", "estimado", "exacto"]);
+      const claves = ["tipo", "columnaBi", "min", "max", "estimado", "exacto"];
+      const v = leerObjeto(o, [...claves, "conversion"], claves);
       const min = moneyReal(v.get("min"));
       const max = moneyReal(v.get("max"));
       const estimado = moneyReal(v.get("estimado"));
       const exacto = v.get("exacto") === null ? null : moneyReal(v.get("exacto"));
-      return { tipo, columnaBi: columna(v.get("columnaBi"), COLUMNAS_BI), min, max, estimado, exacto };
+      const conversion = leerConversion(v.get("conversion"));
+      return { tipo, columnaBi: columna(v.get("columnaBi"), COLUMNAS_BI), min, max, estimado, exacto, conversion };
     }
     case "ajustar": {
       const valores = leerParciales(leerObjeto(o, ["tipo", "valores"]).get("valores"));

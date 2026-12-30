@@ -64,6 +64,8 @@ export const comparacionFilaSchema = z.object({
   sire: montoDecimalSchema,
   /** `null` cuando el comprobante no tiene XML. */
   xml: montoDecimalSchema.nullable(),
+  /** Spec 072 (R-11): los dólares del XML si `xml` se convirtió a soles con el TC de la fila; si no, no viene. */
+  xmlOriginal: montoDecimalSchema.optional(),
   difiere: z.boolean(),
   regla: reglaCompraSchema.optional(),
   explicacion: z.string().optional(),
@@ -110,7 +112,7 @@ export const detalleLupaSchema = z.object({
   hallazgos: z.array(hallazgoVistaSchema),
   historialProveedor: z.array(historialProveedorFilaSchema).max(HISTORIAL_PROVEEDOR_MAX),
   xml: estadoXmlSchema,
-  /** Spec 072: `false` si los montos están en soles y el XML en dólares; entonces ninguna fila «difiere». */
+  /** Spec 072: `false` si los montos están en soles y el XML en dólares no se pudo convertir; entonces ninguna fila «difiere». */
   comparable: z.boolean().default(true),
 });
 export type DetalleLupa = z.infer<typeof detalleLupaSchema>;

@@ -13,7 +13,7 @@ import type { ColumnaCompra, Destino } from "../comprobante/index";
 import { DineroError, Money } from "../dinero/index";
 import type { Moneda } from "../dinero/index";
 import { ConfirmacionInvalidaError, ReglasError, SugerenciaObsoletaError, aplicarSugerencia } from "../reglas/index";
-import type { CodigoRegla, CodigoReglaMotor, Confirmacion, Hallazgo, MontosParciales, Sugerencia } from "../reglas/index";
+import type { CodigoRegla, CodigoReglaMotor, Confirmacion, ConversionXml, Hallazgo, MontosParciales, Sugerencia } from "../reglas/index";
 import type { ContextoGastos } from "../gastos/contexto";
 import type { Senal } from "../gastos/puntaje";
 import { DICCIONARIO_GLOSAS_BASE } from "../texto/index";
@@ -21,7 +21,7 @@ import { esEntero } from "../texto/entero";
 import { fechasDeCompra, filaDeCompra, proveedoresValidos, resumenXml } from "./evaluar";
 import type { CompraEvaluable } from "./evaluar";
 import { monedaDeMontos, montosGuardados } from "./moneda-montos";
-import { detallarHallazgo } from "./hallazgo-vista";
+import { conversionGuardada, detallarHallazgo } from "./hallazgo-vista";
 import type { DetalleHallazgo, HallazgoGuardado } from "./hallazgo-vista";
 
 export type DatoAceptar = { readonly gravado: string } | { readonly destino: Destino };
@@ -120,13 +120,18 @@ function parciales(v: unknown, moneda: Moneda): Record<string, Money> {
   return salida;
 }
 
+function conversion(o: Readonly<Record<string, unknown>>): { conversion?: ConversionXml } {
+  const c = conversionGuardada(o);
+  return c === undefined ? {} : { conversion: c };
+}
+
 /** JSON guardado → `Sugerencia` de 011 (la inversa de `sugerenciaJson`). */
 function aSugerencia(j: unknown, moneda: Moneda, regla: string): Sugerencia {
   const o = registro(j);
   if (o === null || o.tipo !== TIPO_DE_REGLA[regla]) return ilegible();
   switch (o.tipo) {
     case "mover":
-      return { tipo: "mover", origen: columna(o.origen), destino: columna(o.destino), monto: dinero(o.monto, moneda) };
+      return { tipo: "mover", origen: columna(o.origen), destino: columna(o.destino), monto: dinero(o.monto, moneda), ...conversion(o) };
     case "separar":
       return {
         tipo: "separar",
@@ -135,6 +140,7 @@ function aSugerencia(j: unknown, moneda: Moneda, regla: string): Sugerencia {
         max: dinero(o.max, moneda),
         estimado: dinero(o.estimado, moneda),
         exacto: o.exacto === null ? null : dinero(o.exacto, moneda),
+        ...conversion(o),
       };
     case "ajustar":
       return { tipo: "ajustar", valores: parciales(o.valores, moneda) as MontosParciales };
@@ -219,6 +225,15 @@ function marcaIscVencida(e: EntradaAceptar, h: HallazgoGuardado, s: Sugerencia, 
   return igv !== undefined && !montos.obtener(igv).esCero() && !estaMarcado(e.compra, e.proveedoresIsc);
 }
 
+/**
+ * 072 (R-11): un XML en dólares nunca respalda sin confirmación los montos de una fila en soles. Si lo guardado lo dice, es anterior a la
+ * 072: tomó los dólares del XML por soles.
+ */
+function respaldoEnDolares(c: CompraEvaluable, s: Sugerencia): boolean {
+  const mueveMontos = s.tipo === "mover" || s.tipo === "separar" || s.tipo === "ajustar";
+  return mueveMontos && c.moneda === "USD" && monedaDeMontos(c) === "PEN" && c.xml?.detalle.moneda === "USD";
+}
+
 function respaldada(e: EntradaAceptar, h: HallazgoGuardado, d: DetalleHallazgo): ResultadoAceptar {
   const c = e.compra;
   // Sin re-evaluación (no hay con qué), la regla apagada se contrasta aquí: el estudio ya no la quiere aplicar (H-T25-1).
@@ -231,7 +246,7 @@ function respaldada(e: EntradaAceptar, h: HallazgoGuardado, d: DetalleHallazgo):
     if (!actual.igual(leida)) return rechazo("revisar_de_nuevo");
   }
   const s = aSugerencia(h.sugerencia, moneda, h.regla);
-  if (marcaIscVencida(e, h, s, montos)) return rechazo("revisar_de_nuevo");
+  if (marcaIscVencida(e, h, s, montos) || respaldoEnDolares(c, s)) return rechazo("revisar_de_nuevo");
   switch (s.tipo) {
     case "mover":
       return salida(moverMonto(montos, s.origen, s.destino, s.monto), false, false);

@@ -1,24 +1,28 @@
 // Validación estricta de la entrada de evaluarReglas (plan 011, Decisiones: "Entrada estricta" y
 // "Contexto estricto"). Lee cada propiedad una sola vez y devuelve copias internas: lo recibido no
 // se muta ni se congela. Las marcas de 010 se comprueban solo con su API pública.
+import { montoEnSoles } from "../comprobante/convertir";
 import { MontosComprobante } from "../comprobante/index";
 import type { ColumnaCompra, Destino } from "../comprobante/index";
-import { Money, TipoCambio, tasasIgvDe } from "../dinero/index";
+import { DineroError, Money, TipoCambio, tasasIgvDe } from "../dinero/index";
 import type { DocumentoMoneda, Moneda, Tolerancia, VigenciaTasa } from "../dinero/index";
 import { toleranciaIgv } from "../dinero/tasas-igv";
 import { DiccionarioGlosas } from "../texto/index";
 import { contextoGastosInterno, contextoGastosMinimo } from "../gastos/contexto";
 import type { ContextoGastosInterno } from "../gastos/contexto";
 import { esFechaIso } from "../gastos/feriados";
+import { difiereDelXml } from "../ubl/en-soles";
 import { invalida, leerArreglo, leerObjeto } from "./estricto";
-import { AVISO_XML_AJENO, AVISO_XML_MONEDA } from "./explicaciones";
+import { AVISO_XML_AJENO, AVISO_XML_MONEDA, textoTc } from "./explicaciones";
 import { ORDEN_REGLAS } from "./tipos";
 import type {
   Aviso,
+  CifraConvertida,
   CodigoAviso,
   CodigoRegla,
   CodigoReglaMotor,
   ContextoReglas,
+  ConversionXml,
   DatoRequerido,
   FilaEvaluable,
   Hallazgo,
@@ -46,6 +50,14 @@ export interface XmlInterno {
   readonly glosas: readonly string[];
   /** 027 (S4): fecha de emisión AAAA-MM-DD válida; null si falta o no es una fecha (el XML no es confiable). */
   readonly fechaEmision: string | null;
+  /** 072 (R-11): de dónde salen los montos si el XML está en dólares y se convirtió a soles; null si están tal como vienen. */
+  readonly convertido: XmlConvertido | null;
+}
+
+/** Los dólares del XML y el TC de la fila con que se convirtieron. */
+interface XmlConvertido {
+  readonly dolares: Readonly<Record<CifraConvertida, Money>>;
+  readonly tipoCambio: string;
 }
 
 export interface FilaInterna {
@@ -57,7 +69,7 @@ export interface FilaInterna {
   readonly tolerancia: Tolerancia;
   readonly montos: MontosComprobante;
   readonly origenUsd: OrigenUsd | null;
-  /** XML válido (misma identidad y moneda que los montos); si no, null. */
+  /** XML válido: misma identidad y moneda que los montos, o en dólares y convertido (072, R-11); si no, null. */
   readonly xml: XmlInterno | null;
   /**
    * Glosas y fecha del XML propio en la moneda de los montos o en la del documento (072, R-4): un XML en dólares no respalda montos
@@ -304,8 +316,39 @@ function leerXml(o: unknown): XmlLeido {
       total: m("total"),
       glosas: Object.freeze(glosas),
       fechaEmision,
+      convertido: null,
     }),
   };
+}
+
+/**
+ * El XML en dólares de un documento en dólares con montos en soles, convertido con el TC de la fila (072, R-11), como
+ * `totalesEnSoles`: cada cifra por separado y total = suma. `ResumenXml` no trae los otros tributos: son lo que falta para el total.
+ * `null` si no hay TC válido o algo se sale de NUMERIC(14,2).
+ */
+function convertirXml(x: XmlInterno, tc: string | null): XmlInterno | null {
+  try {
+    const cambio = TipoCambio.desde(tc ?? "");
+    const otros = x.total.restar(Money.suma([x.gravado, x.igv, x.noGravado, x.isc, x.icbper], x.moneda));
+    const soles = {
+      gravado: montoEnSoles(x.gravado, cambio),
+      igv: montoEnSoles(x.igv, cambio),
+      noGravado: montoEnSoles(x.noGravado, cambio),
+      isc: montoEnSoles(x.isc, cambio),
+      icbper: montoEnSoles(x.icbper, cambio),
+    };
+    const { gravado, igv, isc, icbper } = x;
+    return Object.freeze({
+      ...x,
+      ...soles,
+      moneda: "PEN",
+      total: Money.suma([...Object.values(soles), montoEnSoles(otros, cambio)], "PEN"),
+      convertido: Object.freeze({ dolares: Object.freeze({ gravado, igv, isc, icbper }), tipoCambio: textoTc(cambio) }),
+    });
+  } catch (e) {
+    if (e instanceof DineroError) return null;
+    throw e;
+  }
 }
 
 function aviso(filaId: string, codigo: CodigoAviso, explicacion: string): Aviso {
@@ -337,8 +380,12 @@ function leerFila(o: unknown): FilaInterna {
     if (leido.proveedor !== proveedor.clave || leido.comprobante !== comprobante.clave) {
       av = aviso(id, "XML_AJENO", AVISO_XML_AJENO);
     } else if (!leido.monedaUnica || leido.datos.moneda !== montos.moneda) {
-      av = aviso(id, "XML_MONEDA", AVISO_XML_MONEDA);
-      if (leido.monedaUnica && leido.datos.moneda === documento.moneda) glosasXml = leido.datos;
+      if (leido.monedaUnica && leido.datos.moneda === documento.moneda) {
+        glosasXml = leido.datos;
+        // Montos en soles de un documento en dólares: el XML entra convertido.
+        if (montos.moneda === "PEN") xml = convertirXml(leido.datos, documento.tipoCambio);
+      }
+      if (xml === null) av = aviso(id, "XML_MONEDA", AVISO_XML_MONEDA);
     } else {
       xml = leido.datos;
       glosasXml = xml;
@@ -421,6 +468,17 @@ export const PARES_DESTINO: readonly ParDestino[] = Object.freeze([
   Object.freeze({ destino: "DGNG", bi: "biDgng", igv: "igvDgng" }),
   Object.freeze({ destino: "DNG", bi: "biDng", igv: "igvDng" }),
 ] as const);
+
+/** La cifra del XML no es la de la fila; si se convirtió, un céntimo es redondeo y no cuenta (072, R-11). */
+export function difiereDeFila(xml: XmlInterno, fila: Money, delXml: Money): boolean {
+  return xml.convertido === null ? !fila.igual(delXml) : difiereDelXml(fila, delXml, 1);
+}
+
+/** De dónde sale una cifra del XML, para la explicación y la sugerencia; `undefined` si no se convirtió. */
+export function conversionDe(xml: XmlInterno, cifra: CifraConvertida): ConversionXml | undefined {
+  const c = xml.convertido;
+  return c === null ? undefined : Object.freeze({ cifra, dolares: c.dolares[cifra], tipoCambio: c.tipoCambio });
+}
 
 /** Hallazgo nuevo y congelado (también su sugerencia y sus lecturas). */
 export function crearHallazgo(h: {

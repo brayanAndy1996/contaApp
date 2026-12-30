@@ -15,6 +15,7 @@ import { crearEvaluadorReglas } from "../reglas/motor";
 import type {
   CodigoReglaMotor,
   ContextoReglas,
+  ConversionXml,
   DocProveedor,
   FilaEvaluable,
   Hallazgo,
@@ -108,11 +109,15 @@ export function proveedoresValidos(conocidos: readonly { tipo: string; numero: s
   return salida;
 }
 
+/** 072: la conversión solo aparece si la hay; lo que sale de un XML sin convertir se guarda igual que antes. */
+const conversionJson = (c: ConversionXml | undefined): { conversion?: Record<string, string> } =>
+  c === undefined ? {} : { conversion: { cifra: c.cifra, dolares: c.dolares.toString(), tipoCambio: c.tipoCambio } };
+
 function sugerenciaJson(s: Sugerencia | null): unknown {
   if (s === null) return null;
   switch (s.tipo) {
     case "mover":
-      return { tipo: "mover", origen: s.origen, destino: s.destino, monto: s.monto.toString() };
+      return { tipo: "mover", origen: s.origen, destino: s.destino, monto: s.monto.toString(), ...conversionJson(s.conversion) };
     case "separar":
       return {
         tipo: "separar",
@@ -121,6 +126,7 @@ function sugerenciaJson(s: Sugerencia | null): unknown {
         max: s.max.toString(),
         estimado: s.estimado.toString(),
         exacto: s.exacto === null ? null : s.exacto.toString(),
+        ...conversionJson(s.conversion),
       };
     case "ajustar":
       return {
@@ -203,7 +209,7 @@ export function filaDeCompra(c: CompraEvaluable, montos: MontosComprobante, xml:
  * el primero, en el orden del dominio (DG, DGNG, DNG). Un R-NEW resuelto (la fila ya está `clasificada`) no reaparece (D-4).
  * Con XML (016): la fila lleva `xml: aResumenXml(detalle)` si el origen no es `simulado` o `xmlSimuladoEnReglas` está activa;
  * un XML ajeno o en otra moneda que los montos no respalda nada (011 lo deja como aviso; 072: R-GP sí lee sus glosas si está en la
- * moneda del documento). 021: `reglasApagadas` no se evalúan y
+ * moneda del documento, y en dólares sobre montos en soles entra convertido con el TC de la fila, R-11). 021: `reglasApagadas` no se evalúan y
  * `proveedoresConRegla` cuentan como conocidos (sin R-NEW). 033: `proveedoresIsc` y `proveedoresIcbper` son las marcas del catálogo global (R-ISC marcado y el aviso de R-ICB). 025: con `perfil` que cumple U-4, R-STD sugiere DNG a los
  * proveedores sin regla y se omite en filas clasificadas.
  */
