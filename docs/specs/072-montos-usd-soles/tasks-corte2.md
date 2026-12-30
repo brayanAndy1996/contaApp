@@ -21,7 +21,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (c
 | B5 | Contratos en `shared` ∥ B3, B4 | backend | sonnet | B2 | ✓ | — | 11 a 13 | [x] |
 | B6 | Fixtures y pruebas de backend y worker (rojo) | tester | sonnet | B3, B4, B5 | ✓ | — | 10 a 15, 17 | [ ] |
 | B7 | Backend, worker y mock | backend | opus | B6 | ✓ | — | 10 a 15, 17 | [ ] |
-| B8 | Pantallas de ventas y prorrata ∥ B6, B7 | frontend | sonnet | B5 | — | — | 10 a 15 | [~] |
+| B8 | Pantallas de ventas y prorrata ∥ B6, B7 | frontend | sonnet | B5 | — | — | 10 a 15 | [x] |
 | B9 | Ronda adversarial de B | adversario | opus | B7 | — | ✓ | 10 a 17 | [ ] |
 | B10 | Corregir hallazgos de B9 | backend | opus | B9 | — | — | — | [ ] |
 | B11 | E2E, datos antiguos y criterios | tester | sonnet | B8, B10 | — | — | 10 a 17 | [ ] |
