@@ -285,3 +285,43 @@ Sin fijar:
 - **Pantalla:** la grilla ofrece «Volver al original» solo si `corregida`. Tras «Ya están en soles» no lo ofrece (R-8, CA-12) y, con la regla de arriba, tampoco tras «Convertir»; la ficción de `page.montos-usd-072` supone `corregida: true`. Falta otra señal.
 
 Cierre tras B7: los 7 rojos eran de las pruebas (`archivado_en` por `archivado_at`; faltaban `estadoMontos` y `puedeVolverAlOriginal` en las listas de claves, que siguen exactas y ahora afirman su valor). `ventas` y `prorrata` del backend: unitarias 156/156 (sin `*.adv`), integración 1239/1240, typecheck y lint limpios; queda `importacion-060.rendimiento` («volver a importar»), el fallo ya anotado arriba.
+
+## Entrega B · B11: E2E, datos antiguos y criterios (ventas)
+
+E2E nuevos en `tests/e2e/flujos/ventas-usd.e2e.ts` (E-18c, 11 pruebas, backend y worker reales; datos inventados; las ventas antiguas se siembran sin marca con `sembrarVentasAntiguas`, en `soporte/siembra-usd.ts`).
+
+| Criterio | Cumple | Evidencia (E-18c salvo que se diga otra) |
+|---|---|---|
+| CA-10 | Sí | «CA-10: la venta del SIRE suma en soles» (375.00 / 67.50 / 442.50, 75,00 %, IGV 67.50, impacto −67.50, misma línea); «CA-10: boletas» (442.50 y 699.99 sin cliente, 700.00 con); `ventas-usd-072.spec` |
+| CA-11 | Sí | «CA-11» (cruce SOL y a mano: 375.11 / 67.54 / 442.65, 1999.99, −75.00 / −13.50, sin TC 400; resumen y TXT) |
+| CA-12 | Sí | «CA-12» (previo bloqueado, convertir, volver, «Ya están en soles», volver, historial de 6 versiones, TXT; la de 0.00 no bloquea; Excel y lupa «por confirmar») |
+| CA-13 | Sí | «CA-13 y CA-14» (436.60, `USD`, `3.750`, 1 modificada, impacto −0.90, volver; 409 `montos_sin_confirmar` y `venta_sin_tipo_cambio` sin escribir) |
+| CA-14 | Sí | «CA-14: IGV de 67.45 a 67.59» (67.44 y 67.60 con error; 0.59 → 0.60); PEN ±0.01 en `ventas-usd-072.spec` |
+| CA-15 (ventas) | Sí | «CA-15» (375.11 y 375.12 no difieren, 375.13 difiere la base; corregidas y releídas sin recargar) |
+| CA-16 | Sí (entrega A) | E-18b «CA-16»; no se repite en ventas |
+| CA-17 | Sí | `aislamiento/venta-moneda-072.spec` (idénticos al migrar); `ventas-usd-072.int` (mes declarado y 5.000 ventas < 2 s); E-18c «guía 07» (volver a descargar: 0 y 0) |
+| CA-18 | **Pendiente** | Depende del usuario (V0) |
+| Redondeo USD | Sí | «CA-14»; `corregir-059b.e2e` (0.57 / 0.10 / 0.67 sin reconvertir) |
+| Boleta 291 | Sí | `cruce-sol.e2e`, `ventas-excluir.e2e` y `corregir-059b.e2e` («boleta 291») |
+
+Además: prorrata e IGV avisan «por confirmar» y dejan de avisar al confirmar en Ventas sin recargar; F002-1 con 660.00 + 118.80 en resumen, grilla, Excel y archivo; avisos de archivo y envío de ventas; aviso de la importación; solo lectura.
+
+| Expectativa vieja cambiada (E2E) | Motivo |
+|---|---|
+| `corregir-059b`, paso 25 de la guía: la F002-1 ahora ofrece «Corregir montos» | R-9 |
+| `corregir-059b` CA-10: ya no hay `venta_en_dolares`; se corrige en soles y el rechazo es la venta sin TC | R-9, CA-13 |
+| `ventas-excluir` CA-4: «Sin comprobar» → «Soles» | R-6 |
+| `montos-usd`: el resumen ya no avisa «sin comprobar»; afirma las cifras de la guía 07 | R-6 |
+| `prorrata`: solo comentarios | R-6 |
+
+Guías 07, 10 y 15: las cifras y los textos de ventas en dólares coinciden con la app (F002-1; F002-3 → 375.20 / 67.54 / 442.74; paso 14). Sin cambios.
+
+Pantallas revisadas a 1366 y 390 px (ventas, previo, diálogos, lupa, prorrata, IGV, avisos de archivo y envío, importación). A 390 px las tablas se desplazan dentro de su caja; la página no.
+
+Defectos anteriores a la 072, sin corregir:
+- **H-B11-1 (media-baja):** la lista de faltantes del cruce con SOL duplica filas. Pasos: cliente `20700000002`, `202610`, «Descargar», «Cruzar con SOL», «Agregar» la F002-3: `B001-00000291` sale dos veces; al «Quitar» la venta, tres; crece en cada ciclo y se arregla al recargar. Causa probable: `key={e.clave}` en `components/ventas/cruce-sol.tsx`, con dos emitidos de la misma clave (con y sin ceros).
+- **H-B11-2 (baja, 035):** «Agregar» desde el cruce no rellena el nombre del cliente aunque la lista lo muestra; una factura guardada sin escribirlo bloquea el archivo.
+
+Suite E2E completa (sin `@volumen`, `--trace off`): 188 verdes y 2 rojas locales conocidas (`correo.e2e.ts:226`, `cuenta-segura.e2e.ts:138`). Repetidas en verde: dominio 438, backend de integración 72, worker 9 y aislamiento 126 (las pruebas 072 de ventas y sus vecinas). `rucs:control`, typecheck y lint de E2E en verde.
+
+No verificado: PostgreSQL 17 y Mailpit (CI), `@volumen`, una venta USD real (V0) y el archivo aceptado por SUNAT.

@@ -181,7 +181,7 @@ test("obtener → mes faltante a mano → coeficiente → IGV estimado → alert
     await expect(filaMes(page, "202606")).toContainText(
       "N.º de orden 790000175, presentada el 28/7/2026 (2 presentaciones)",
     );
-    // 2026-10 viene de las ventas de 013: 1.385,00 gravadas (USD con tipo de cambio convertidas; la USD sin tipo queda fuera).
+    // 2026-10 viene de las ventas de 013: 1.385,00 gravadas (la USD con tipo de cambio ya viene en soles; la USD sin tipo queda fuera).
     await expect(filaMes(page, "202610")).toContainText("1,385.00");
     await expect(filaMes(page, "202610")).toContainText("150.00");
     await expect(filaMes(page, "202610")).toContainText("1,535.00");
@@ -201,7 +201,7 @@ test("obtener → mes faltante a mano → coeficiente → IGV estimado → alert
   });
 
   await test.step("IGV estimado con cada componente y «A pagar» (CA-5)", async () => {
-    // Ventas: IGV 249,30 (18 + 9 + 36 + 54 − 9 + 36 × 3,300 + 4,50 + 7,20 + 10,80; la USD sin tipo de cambio no suma).
+    // Ventas: IGV 249,30 (18 + 9 + 36 + 54 − 9 + 118,80 de la F002-1, que el SIRE ya trae en soles (072) + 4,50 + 7,20 + 10,80; la USD sin tipo de cambio no suma).
     // Compras: DG 1,61 (mixta) + 0,10 (USD 0,03 × 3,300 = 0,099); DGNG 27,00 (zapatilla); DNG 18,00 (bolsas, sin crédito).
     // Crédito DGNG = 27,00 × 73,14 % = 19,7478 → 19,75. Resultado = 249,30 − 1,71 − 19,75 = 227,84.
     await expect(valorIgv(page, "IGV de ventas")).toHaveText("249.30");

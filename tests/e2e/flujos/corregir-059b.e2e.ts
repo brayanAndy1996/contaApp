@@ -557,11 +557,24 @@ test("guía 07, pasos 18 a 26, con la descarga de prueba: corregir, historial, v
     await montos(page, "F001-1", simple("-50.00", "-9.00", "-59.00"));
   });
 
-  await test.step("25: en dólares no hay «Corregir montos»", async () => {
+  // Spec 072 (corte 2, R-9 y guía 07, paso 25): antes la venta en dólares no se corregía; ahora se corrige en soles. La que no
+  // tiene tipo de cambio sigue sin «Corregir montos».
+  await test.step("25: en dólares se corrige en soles; sin tipo de cambio no", async () => {
     expect(await opciones(page, "F002-1")).toEqual([
+      "Corregir montos",
       "Poner en 0.00",
       "Historial",
     ]);
+    await elegir(page, "F002-1", "Corregir montos");
+    const usd = dialogoCorregir(page, "F002-1");
+    await expect(usd).toContainText(
+      "Escribe los montos en soles (S/), como los declara el archivo. El comprobante está en dólares, tipo de cambio 3.300: la moneda y el tipo de cambio no cambian.",
+    );
+    await expect(campo(usd, "Base gravada")).toHaveValue("660.00");
+    await expect(campo(usd, "IGV")).toHaveValue("118.80");
+    await usd.getByRole("button", { name: "Cancelar" }).click();
+    await expect(usd).toHaveCount(0);
+    expect(await opciones(page, "F002-2")).not.toContain("Corregir montos");
   });
 
   await test.step("26: dejarlo como estaba", async () => {
@@ -806,6 +819,8 @@ test("CA-7 y CA-12: tolerancia del IGV en las dos fechas, «IGV no cuadra» bloq
   });
 });
 
+// Spec 072 (corte 2): el paso de dólares esperaba 409 `venta_en_dolares`, que ya no existe (R-9). Ahora la venta del SIRE en
+// dólares con tipo de cambio se corrige en soles (CA-13, CA-14) y el rechazo que no escribe es el de la que no tiene tipo de cambio.
 test("CA-10, excluida, dólares (redondeo) y rol Lectura: un rechazo no escribe nada", async ({
   siembra,
   sesiones,
@@ -828,6 +843,7 @@ test("CA-10, excluida, dólares (redondeo) y rol Lectura: un rechazo no escribe 
       moneda: "USD",
       tipoCambio: "3.752",
     },
+    { ...factura(63, "100.00", "18.00", "118.00"), moneda: "USD" },
   ]);
   const { page, sesion } = await sesiones.paginaDe(estudio.dueno);
   const dueno = api(sesion);
@@ -897,31 +913,42 @@ test("CA-10, excluida, dólares (redondeo) y rol Lectura: un rechazo no escribe 
     }
   });
 
-  await test.step("redondeo USD: no se corrige; 0.00 y volver dejan 0.56 + 0.11 = 0.67", async () => {
+  await test.step("redondeo USD: se corrige en soles sin reconvertir; 0.00 y volver dejan 0.56 + 0.11 = 0.67", async () => {
     const original = simple("0.56", "0.11", "0.67");
     await montos(page, "F001-62", original);
     expect(await opciones(page, "F001-62")).toEqual([
+      "Corregir montos",
       "Poner en 0.00",
       "Historial",
     ]);
-    const v = await venta(dueno, cliente, "F001-62");
-    for (const [ruta, cuerpo] of [
-      ["corregir", { versionBase: 1, montos: componentes("0.57", "0.10") }],
-      ["corregir/vista", { montos: componentes("0.57", "0.10") }],
-    ] as const) {
-      const r = await dueno.pedir(
-        "POST",
-        `${base(cliente)}/${v.id}/${ruta}`,
-        cuerpo,
-      );
-      expect(r.status, ruta).toBe(409);
-      expect(r.cuerpo).toMatchObject({ codigo: "venta_en_dolares" });
-    }
+    // 0.57 × 18 % = 0.1026: con IGV 0.10 cuadra; las cifras escritas son las que quedan (no se multiplican por 3.752).
+    await elegir(page, "F001-62", "Corregir montos");
+    const d = dialogoCorregir(page, "F001-62");
+    await escribir(d, { "Base gravada": "0.57", IGV: "0.10" });
+    await expect(totalNuevo(d)).toHaveText("0.67");
+    await guardar(d).click();
+    await expect(d).toHaveCount(0);
+    await montos(page, "F001-62", simple("0.57", "0.10", "0.67"));
+    await expect(corregida(page, "F001-62")).toHaveCount(1);
     await ponerEnCero(page, "F001-62");
     await montos(page, "F001-62", CERO);
     await volver(page, "F001-62");
     await montos(page, "F001-62", original);
     await expect(corregida(page, "F001-62")).toHaveCount(0);
+  });
+
+  await test.step("USD sin tipo de cambio: 409 `venta_sin_tipo_cambio` y nada escrito", async () => {
+    expect(await opciones(page, "F001-63")).not.toContain("Corregir montos");
+    const v = await venta(dueno, cliente, "F001-63");
+    for (const [ruta, cuerpo] of [
+      ["corregir", { versionBase: v.version, montos: componentes("90.00", "16.20") }],
+      ["corregir/vista", { montos: componentes("90.00", "16.20") }],
+    ] as const) {
+      const r = await dueno.pedir("POST", `${base(cliente)}/${v.id}/${ruta}`, cuerpo);
+      expect(r.status, ruta).toBe(409);
+      expect(r.cuerpo).toMatchObject({ codigo: "venta_sin_tipo_cambio" });
+    }
+    expect((await venta(dueno, cliente, "F001-63")).version).toBe(v.version);
   });
 
   await test.step("rol Lectura: ve el historial y no escribe (403)", async () => {
