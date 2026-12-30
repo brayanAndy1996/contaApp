@@ -199,7 +199,7 @@ E2E nuevos en `tests/e2e/flujos/montos-usd.e2e.ts` (E-18b, 5 pruebas, con backen
 
 Capturas a 1366 y 390 px revisadas. A 390 px la tabla de comparación se desplaza de lado dentro de la lupa; la página no. Las imágenes de `docs/guia/web/img` son de compras en soles y no cambian.
 
-**Defecto abierto (media-alta), anterior a la entrega A y agravado por ella:** «Subir XML» en la lupa recarga el detalle pero no la fila de la grilla, de donde sale «Aceptar sugerencias». Con una sugerencia previa, el diálogo pide confirmar el texto viejo («Base gravada 1000.00 con IGV 0: posible ISC») y el servidor aplica la nueva (mueve 187.50). Sin sugerencia previa, el botón no aparece. Al cerrar y reabrir la lupa queda bien (así lo hace la prueba CA-16).
+**H-A6-1 (media-alta), corregido en e5563aeb; anterior a la entrega A y agravado por ella:** «Subir XML» en la lupa recarga el detalle pero no la fila de la grilla, de donde sale «Aceptar sugerencias». Con una sugerencia previa, el diálogo pide confirmar el texto viejo («Base gravada 1000.00 con IGV 0: posible ISC») y el servidor aplica la nueva (mueve 187.50). Sin sugerencia previa, el botón no aparece. Al cerrar y reabrir la lupa quedaba bien. Ahora el botón, el menú y el diálogo usan los hallazgos vigentes del detalle y se deshabilitan mientras se relee o si falla: `lupa.hallazgos-vigentes-072.spec.tsx`; CA-16 acepta sin cerrar la lupa. Tras el arreglo: frontend 2892 verdes y E-18b 5 de 5; el resto de la suite E2E no se repitió en local.
 
 Suite E2E: 177 verdes y 2 rojas locales conocidas (`correo.e2e.ts:226`, `cuenta-segura.e2e.ts:138`).
 
