@@ -7,8 +7,8 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (c
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | CA | Estado |
 |---|---|---|---|---|---|---|---|---|
 | V0 | Comparar una venta USD real con su PDF ∥ todo | usuario | — | — | — | — | 18 | [ ] |
-| A1 | Pruebas del XML convertido (rojo) | tester | sonnet | P-7 | ✓ | — | 15, 16 | [~] |
-| A2 | Reglas y lupa de compras | backend | opus | A1 | ✓ | — | 15, 16 | [ ] |
+| A1 | Pruebas del XML convertido (rojo) | tester | sonnet | P-7 | ✓ | — | 15, 16 | [x] |
+| A2 | Reglas y lupa de compras | backend | opus | A1 | ✓ | — | 15, 16 | [~] |
 | A3 | Pantalla de la lupa de compras ∥ A4 | frontend | sonnet | A2 | — | — | 15 | [ ] |
 | A4 | Ronda adversarial de A | adversario | opus | A2 | — | ✓ | 15, 16 | [ ] |
 | A5 | Corregir hallazgos de A4 | backend | opus | A4 | — | — | — | [ ] |
@@ -45,8 +45,8 @@ La 060b espera a B14. Escalamientos: —
 
 ## A2 · Reglas y lupa de compras
 - **Contexto**: `packages/domain/src/reglas/{entrada,r-isc,r-icb,r-mix,r-red,explicaciones}.ts`, `packages/domain/src/ubl/{index,tipos,resumen}.ts`, `packages/domain/src/compras/{evaluar,aceptar}.ts`, `apps/backend/src/modules/compras/detalle.ts`, `packages/shared/src/xml/detalle.ts`
-- **Hacer**: «Entrega A · Contratos». La explicación dice los dólares, el TC y los soles.
-- **Dueño de**: esas rutas.
+- **Hacer**: «Entrega A · Contratos». La explicación dice los dólares, el TC y los soles. Un XML en PEN no se convierte (`null`). En R-MIX, una diferencia de hasta 0.01 tampoco se mueve.
+- **Dueño de**: esas rutas, `compras/hallazgo-vista.ts` y `reglas/aplicar.ts`.
 - **Hecho cuando**: A1, typecheck, lint y `pnpm cobertura:dominio` en verde.
 
 ## A3 · Pantalla de la lupa de compras
