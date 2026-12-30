@@ -474,6 +474,14 @@ export function difiereDeFila(xml: XmlInterno, fila: Money, delXml: Money): bool
   return xml.convertido === null ? !fila.igual(delXml) : difiereDelXml(fila, delXml, 1);
 }
 
+/**
+ * Lo que se mueve desde `columna` si según el XML faltan `dif`: con el XML convertido, una columna a un céntimo de `dif` es ese mismo
+ * monto y se mueve entera, sin dejar ni inventar el céntimo (072, R-11). Si no, `dif`.
+ */
+export function montoAMover(xml: XmlInterno, columna: Money, dif: Money): Money {
+  return difiereDeFila(xml, columna, dif) ? dif : columna;
+}
+
 /** De dónde sale una cifra del XML, para la explicación y la sugerencia; `undefined` si no se convirtió. */
 export function conversionDe(xml: XmlInterno, cifra: CifraConvertida): ConversionXml | undefined {
   const c = xml.convertido;

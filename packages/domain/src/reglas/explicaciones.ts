@@ -1,6 +1,7 @@
 // Catálogo fijo de explicaciones (plan 011, Decisiones: "Ratificación de contratos").
 // Las cifras son el toString() canónico de Money, con signo. Nunca texto del XML (027: la de R-GP es fija).
 import type { Acumulado } from "../dinero/acumulado";
+import type { ColumnaCompra } from "../comprobante/index";
 import { Money } from "../dinero/index";
 import type { TipoCambio, VigenciaTasa } from "../dinero/index";
 import type { ConversionXml } from "./tipos";
@@ -16,6 +17,24 @@ export function textoTc(tc: TipoCambio): string {
 /** Cifra del XML en la moneda de la fila; si se convirtió (072, R-11), con sus dólares y el TC. */
 const delXml = (m: Money, c: ConversionXml | undefined): string =>
   c === undefined ? t(m) : `${t(m)}, de US$ ${t(c.dolares)} con TC ${c.tipoCambio}`;
+
+/** Los nombres de las columnas en la grilla de compras. */
+const NOMBRE_COLUMNA: Readonly<Record<ColumnaCompra, string>> = {
+  biDg: "Base DG",
+  igvDg: "IGV DG",
+  biDgng: "Base DGNG",
+  igvDgng: "IGV DGNG",
+  biDng: "Base DNG",
+  igvDng: "IGV DNG",
+  noGravado: "No gravado",
+  isc: "ISC",
+  icbper: "ICBPER",
+  otrosTributos: "Otros tributos",
+};
+
+/** 072 (R-11): va al final si se mueve la columna entera (`monto`) en vez de lo que falta según el XML (`dif`), a un céntimo. */
+export const sufijoColumnaEntera = (origen: ColumnaCompra, monto: Money, dif: Money): string =>
+  monto.igual(dif) ? "" : `; se mueve todo lo de «${NOMBRE_COLUMNA[origen]}» (${t(monto)}): el céntimo es redondeo`;
 
 // ---------------------------------------------------------------- R-ISC
 export const iscSinXml = (bi: Money): string => `Base gravada ${t(bi)} con IGV 0: posible ISC`;

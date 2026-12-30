@@ -2,9 +2,9 @@
 import type { ColumnaCompra, Destino } from "../comprobante/index";
 import { MontoFueraDeRangoError } from "../dinero/index";
 import type { Money } from "../dinero/index";
-import { PARES_DESTINO, conversionDe, crearHallazgo, difiereDeFila } from "./entrada";
+import { PARES_DESTINO, conversionDe, crearHallazgo, difiereDeFila, montoAMover } from "./entrada";
 import type { ContextoInterno, FilaInterna, XmlInterno } from "./entrada";
-import { ICBPER_XML_NO_CABE, MARCA_ICBPER_SIN_XML, icbperXmlConvertido, icbperXmlExacto } from "./explicaciones";
+import { ICBPER_XML_NO_CABE, MARCA_ICBPER_SIN_XML, icbperXmlConvertido, icbperXmlExacto, sufijoColumnaEntera } from "./explicaciones";
 import type { Hallazgo, MontosParciales } from "./tipos";
 
 /** Columnas desde las que puede salir el ICBPER, en orden de preferencia; la tercera es la BI del único destino con BI ≠ 0. */
@@ -20,9 +20,10 @@ function diferencia(fila: FilaInterna, icbperXml: Money): Money | null {
   }
 }
 
-/** La columna cabe como origen: no es 0, tiene el signo de `dif` y |monto| ≥ |dif|. */
-function cabe(monto: Money, dif: Money): boolean {
-  return !monto.esCero() && monto.esNegativo() === dif.esNegativo() && monto.abs().comparar(dif.abs()) >= 0;
+/** La columna cabe como origen: no es 0, tiene el signo de `dif` y |monto| ≥ |lo que se movería| (`montoAMover`). */
+function cabe(xml: XmlInterno, monto: Money, dif: Money): boolean {
+  const mueve = montoAMover(xml, monto, dif);
+  return !monto.esCero() && monto.esNegativo() === dif.esNegativo() && monto.abs().comparar(mueve.abs()) >= 0;
 }
 
 /** BI del único destino con BI ≠ 0 (como R-ISC); null si hay varios o ninguno. */
@@ -56,19 +57,19 @@ function minimoDeBi(fila: FilaInterna, xml: XmlInterno): Money | null {
  * céntimo por debajo es redondeo (072, R-11).
  */
 function biRetieneGravado(xml: XmlInterno, bi: Money, dif: Money, minimo: Money): boolean {
-  const resto = bi.restar(dif);
+  const resto = bi.restar(montoAMover(xml, bi, dif));
   const alcanza = resto.abs().comparar(minimo.abs()) >= 0 || !difiereDeFila(xml, resto, minimo);
   return alcanza && (minimo.esCero() || resto.esNegativo() === minimo.esNegativo());
 }
 
 /** Primera columna que cabe: otros tributos, no gravado y la BI del único destino con BI ≠ 0 (si conserva gravado + ISC del XML). */
 function origenDe(fila: FilaInterna, dif: Money, xml: XmlInterno): ColumnaCompra | null {
-  const otra = ORIGENES_OTRAS.find((c) => cabe(fila.montos.obtener(c), dif));
+  const otra = ORIGENES_OTRAS.find((c) => cabe(xml, fila.montos.obtener(c), dif));
   if (otra !== undefined) return otra;
   const bi = biUnica(fila);
   if (bi === null) return null;
   const monto = fila.montos.obtener(bi);
-  if (!cabe(monto, dif)) return null;
+  if (!cabe(xml, monto, dif)) return null;
   const minimo = minimoDeBi(fila, xml);
   return minimo !== null && biRetieneGravado(xml, monto, dif, minimo) ? bi : null;
 }
@@ -98,8 +99,8 @@ function destinoDe(origen: ColumnaCompra): Destino | null {
 /**
  * R-ICB de una fila. Con XML que respalda (misma identidad y moneda): `dif = xml.icbper − icbper ≠ 0` se mueve a ICBPER desde la
  * primera columna que quepa, sin confirmación (con ella si el XML se convirtió, y entonces una diferencia de hasta 0.01 no
- * se mueve: 072, R-11); si ninguna cabe, hallazgo sin sugerencia. Sin XML solo avisa el proveedor marcado como emisor de ICBPER con
- * ICBPER = 0.
+ * se mueve, y una columna a 0.01 de `dif` se mueve entera: 072, R-11); si ninguna cabe, hallazgo sin sugerencia. Sin XML solo avisa
+ * el proveedor marcado como emisor de ICBPER con ICBPER = 0.
  */
 export function evaluarIcbper(fila: FilaInterna, ctx: ContextoInterno): Hallazgo | null {
   const xml = fila.xml;
@@ -132,12 +133,16 @@ export function evaluarIcbper(fila: FilaInterna, ctx: ContextoInterno): Hallazgo
     });
   }
   const conversion = conversionDe(xml, "icbper");
+  const monto = montoAMover(xml, fila.montos.obtener(origen), dif);
   return crearHallazgo({
     filaId: fila.id,
     regla: "R-ICB",
     destino: destinoDe(origen),
-    explicacion: conversion === undefined ? icbperXmlExacto(dif) : icbperXmlConvertido(xml.icbper, dif, conversion),
-    sugerencia: { tipo: "mover", origen, destino: "icbper", monto: dif, ...(conversion === undefined ? {} : { conversion }) },
+    explicacion:
+      conversion === undefined
+        ? icbperXmlExacto(dif)
+        : icbperXmlConvertido(xml.icbper, dif, conversion) + sufijoColumnaEntera(origen, monto, dif),
+    sugerencia: { tipo: "mover", origen, destino: "icbper", monto, ...(conversion === undefined ? {} : { conversion }) },
     requiereConfirmacion: conversion !== undefined,
     dato: null,
     lecturas: lecturasMover(fila, origen),

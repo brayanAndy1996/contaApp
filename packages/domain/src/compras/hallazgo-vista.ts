@@ -23,6 +23,7 @@ import {
   marcaIscConXml,
   mix,
   red,
+  sufijoColumnaEntera,
   sufijoMixExacto,
   sufijoMixGravadoFuera,
   sufijoMixIgvDistinto,
@@ -84,6 +85,10 @@ export function conversionGuardada(s: Readonly<Record<string, unknown>>): Conver
 /** Los soles de una cifra convertida: el mismo cálculo que al evaluar. */
 const enSoles = (c: ConversionXml): Money => montoEnSoles(c.dolares, TipoCambio.desde(c.tipoCambio));
 
+/** 072: lo que faltaba en la columna según el XML convertido; si lo guardado mueve otro monto, es el de la columna de origen entera. */
+const falta = (h: HallazgoGuardado, columna: "isc" | "icbper", c: ConversionXml): Money =>
+  enSoles(c).restar(monto(h.lecturas, columna));
+
 function detalleIsc(h: HallazgoGuardado, s: Readonly<Record<string, unknown>> | null): DetalleHallazgo {
   const origen = s !== null && s.tipo === "mover" && typeof s.origen === "string" ? s.origen : null;
   const par = origen === null ? undefined : PAR_DE_BI[origen];
@@ -91,10 +96,11 @@ function detalleIsc(h: HallazgoGuardado, s: Readonly<Record<string, unknown>> | 
   if (par === undefined || origen === null) return { destino: null, explicacion: MARCA_ISC_SIN_XML, dato: null, masiva };
   const bi = monto(h.lecturas, origen);
   const c = s === null ? undefined : conversionGuardada(s);
-  if (c !== undefined) {
+  if (s !== null && c !== undefined) {
     // Con IGV en la base, el hallazgo nació de la marca «emisor de ISC» del proveedor.
-    const explicacion = monto(h.lecturas, par.igv).esCero() ? iscXmlExacto(enSoles(c), c) : marcaIscConXml(enSoles(c), c);
-    return { destino: par.destino, explicacion, dato: null, masiva };
+    const base = monto(h.lecturas, par.igv).esCero() ? iscXmlExacto(enSoles(c), c) : marcaIscConXml(enSoles(c), c);
+    const sufijo = sufijoColumnaEntera(origen as ColumnaCompra, Money.desde(s.monto as string, "PEN"), falta(h, "isc", c));
+    return { destino: par.destino, explicacion: base + sufijo, dato: null, masiva };
   }
   return {
     destino: par.destino,
@@ -115,10 +121,13 @@ function detalleIcb(h: HallazgoGuardado, s: Readonly<Record<string, unknown>> | 
     const noCabe = "otrosTributos" in h.lecturas;
     return { destino: null, explicacion: noCabe ? ICBPER_XML_NO_CABE : MARCA_ICBPER_SIN_XML, dato: null, masiva };
   }
-  const dif = Money.desde(s.monto, "PEN");
+  const destino = PAR_DE_BI[s.origen]?.destino ?? null;
+  const mueve = Money.desde(s.monto, "PEN");
   const c = conversionGuardada(s);
-  const explicacion = c === undefined ? icbperXmlExacto(dif) : icbperXmlConvertido(enSoles(c), dif, c);
-  return { destino: PAR_DE_BI[s.origen]?.destino ?? null, explicacion, dato: null, masiva };
+  if (c === undefined) return { destino, explicacion: icbperXmlExacto(mueve), dato: null, masiva };
+  const dif = falta(h, "icbper", c);
+  const explicacion = icbperXmlConvertido(enSoles(c), dif, c) + sufijoColumnaEntera(s.origen as ColumnaCompra, mueve, dif);
+  return { destino, explicacion, dato: null, masiva };
 }
 
 /** El mismo sufijo que R-MIX: lo dicen el exacto, la cifra convertida y si la fila tiene base en otros destinos. */
