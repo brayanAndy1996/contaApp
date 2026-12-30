@@ -27,12 +27,15 @@ const porConfirmar = {
   excluible: false,
 };
 
-const versiones = (avisosMoneda?: { agregadasEnDolares: boolean; impactoInexacto: boolean }) =>
+const versiones = (
+  avisosMoneda?: { agregadasEnDolares: boolean; impactoInexacto: boolean },
+  libro: "compras" | "ventas" = "compras",
+) =>
   render(
     <VersionesArchivo
       clienteId="c-1"
       periodo="202610"
-      libro="compras"
+      libro={libro}
       versiones={[{ ...versionDe(1), ...(avisosMoneda ? { avisosMoneda } : {}) }]}
       reabiertoTrasUltima={false}
     />,
@@ -43,6 +46,14 @@ describe("Versiones de archivo (072)", () => {
     versiones({ agregadasEnDolares: true, impactoInexacto: true });
     expect(screen.getByText(M.avisosMoneda.version.agregadasEnDolares)).toBeTruthy();
     expect(screen.getByText(M.avisosMoneda.version.impactoInexacto)).toBeTruthy();
+  });
+
+  it("en ventas los avisos hablan de ventas", () => {
+    versiones({ agregadasEnDolares: true, impactoInexacto: true }, "ventas");
+    expect(screen.getByText(M.avisosMonedaVentas.version.agregadasEnDolares)).toBeTruthy();
+    expect(screen.getByText(M.avisosMonedaVentas.version.impactoInexacto)).toBeTruthy();
+    expect(screen.queryByText(M.avisosMoneda.version.agregadasEnDolares)).toBeNull();
+    expect(screen.queryByText(M.avisosMoneda.version.impactoInexacto)).toBeNull();
   });
 
   it.each([
@@ -60,6 +71,16 @@ describe("Previo del archivo (072)", () => {
     expect(screen.getByText(M.codigosPrevio.MONTOS_POR_CONFIRMAR!)).toBeTruthy();
     expect(screen.getByText(M.ayudaMontosPorConfirmar)).toBeTruthy();
     expect(screen.queryByText("MONTOS_POR_CONFIRMAR")).toBeNull();
+    // La ayuda de errores de ventas no sale en compras.
+    expect(screen.queryByText(M.erroresVentasAyuda)).toBeNull();
+  });
+
+  it("ventas por confirmar: la ayuda habla de Ventas y la de errores ya no dice «solo ventas en soles»", () => {
+    render(<PrevioArchivo libro="ventas" previo={previoDe({ generable: false, errores: [porConfirmar] })} />);
+    expect(screen.getByText(M.ayudaMontosPorConfirmarVentas)).toBeTruthy();
+    expect(screen.queryByText(M.ayudaMontosPorConfirmar)).toBeNull();
+    expect(screen.getByText(M.erroresVentasAyuda)).toBeTruthy();
+    expect(M.erroresVentasAyuda).not.toContain("solo ventas en soles");
   });
 });
 

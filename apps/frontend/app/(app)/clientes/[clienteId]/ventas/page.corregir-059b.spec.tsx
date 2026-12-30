@@ -39,7 +39,7 @@ import {
 //
 // CONTRATO que fija para C8 (textos en `TEXTOS_059B`):
 //  - Cada fila: botón «Más» (nombre «Más acciones de B001-290») que abre un `menu` (`components/ui/dropdown-menu`).
-//    Ítems, en orden: «Corregir montos» (solo PEN), «Poner en 0.00», «Volver al original» (solo `corregida`), «Historial».
+//    Ítems, en orden: «Corregir montos» (PEN, o USD con TC y sin estar «Por confirmar», 072), «Poner en 0.00», «Volver al original» (solo `corregida`), «Historial».
 //    Excluida o sin `sire.clasificar` o cliente archivado: solo «Historial». Periodo bloqueado: las escrituras no se
 //    pueden usar (ausentes o deshabilitadas) e «Historial» sí.
 //  - `dialog` «Corregir montos B001-290» (el nombre empieza así y lleva el comprobante): 12 campos (060a) con las etiquetas de
