@@ -547,7 +547,7 @@ El formulario es el de [«Agregar la venta que falta»](#agregar-la-venta-que-fa
 | Comprobante | Serie-número, el botón de la lupa («Ver comprobante B001-290») y sus marcas: «Manual», «Por confirmar» (una agregada en dólares que falta confirmar), «No cuadra», «Corregida», «IGV no cuadra», «Excluida» con su motivo. Botones: «Quitar» en las manuales, «Datos SUNAT», «Excluir» en cada venta del SIRE que no está excluida, «Restaurar» en las excluidas y «Más» (corregir, 0.00, volver al original e historial; en una «Por confirmar», además «Convertir a soles» y «Ya están en soles»). |
 | Fecha | Fecha de emisión. |
 | Documento | Tipo y número del documento del cliente (`6 20700000011`) o `-` para consumidor final. |
-| Moneda / T. cambio | `PEN` o `USD`, y el tipo de cambio si lo trae. En una venta en dólares con tipo de cambio, bajo cada monto dice «en soles» o, si está «Por confirmar», «en dólares»; el total dice «en US$» mientras esté por confirmar. |
+| Moneda / T. cambio | `PEN` o `USD`, y el tipo de cambio si lo trae. En una venta en dólares con tipo de cambio, bajo «USD» dice «en soles» o, si está «Por confirmar», «en dólares». Bajo el total de una venta por confirmar dice «en US$». |
 | Base gravada, IGV, Exonerada, Inafecta, ISC, ICBPER, Otros, Total | Montos **de ahora** (los corregidos, si los cambiaste). Están en soles, salvo en una venta en dólares: si está «Por confirmar» o no tiene tipo de cambio, sale con sus dólares. La grilla no convierte nada. |
 | Dscto. base, Dscto. IGV, Exportación, Base IVAP, IVAP | Igual. Cada una sale solo si el periodo la usa. |
 
