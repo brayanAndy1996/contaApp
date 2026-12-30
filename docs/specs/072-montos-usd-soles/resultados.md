@@ -331,4 +331,4 @@ No verificado: PostgreSQL 17 y Mailpit (CI), `@volumen`, una venta USD real (V0)
 Veredicto: **apta con condiciones** (V0 «en soles» y CI en verde). CA-10 a CA-17 cumplen; la 0117, el despliegue y las desviaciones decididas durante la entrega son correctos (R-8 precisada en la spec).
 
 - P-1 se calcula solo en `monedaDeMontosVenta`, pero otros sitios también dependen de él: `plan-corte2.md`, paso 4 de «Despliegue».
-- Consulta de prorrata al límite de CA-11 (150 ms): se optimiza antes del PR, sin índice ni migración.
+- Consulta de prorrata al límite de CA-11 (150 ms). La variante con dos CTE unidas por `venta_id` se midió y **se descartó**: 167 → 85 ms en el caso de la prueba, pero sin `ANALYZE` 12.000 ventas × 20 versiones pasan de 70 ms a más de 15 s, y con todas corregidas, de 216 a 501 ms. Se conserva la consulta actual (217 ms en su peor caso medido); si CA-11 falla en el CI, hará falta un índice en `venta_version` y medirlo.
