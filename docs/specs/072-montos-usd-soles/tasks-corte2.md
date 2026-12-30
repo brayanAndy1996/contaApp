@@ -14,9 +14,9 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (c
 | A5 | Corregir hallazgos de A4 | backend | opus | A4 | — | — | — | [x] |
 | A6 | E2E y criterios de A | tester | sonnet | A3, A5 | — | — | 15, 16 | [x] |
 | A7 | Guía, curso y PR de A | devops | haiku | A6 | — | — | — | [x] |
-| B1 | Pruebas de dominio (rojo) | tester | sonnet | A2 | ✓ | — | 10 a 14 | [~] |
-| B2 | Pruebas de BD y contratos (rojo) ∥ B3 | tester | sonnet | B1 | ✓ | — | 11 a 13, 17 | [ ] |
-| B3 | Dominio ∥ B2 | backend | opus | B1 | ✓ | — | 10 a 14 | [ ] |
+| B1 | Pruebas de dominio (rojo) | tester | sonnet | A2 | ✓ | — | 10 a 14 | [x] |
+| B2 | Pruebas de BD y contratos (rojo) ∥ B3 | tester | sonnet | B1 | ✓ | — | 11 a 13, 17 | [~] |
+| B3 | Dominio ∥ B2 | backend | opus | B1 | ✓ | — | 10 a 14 | [~] |
 | B4 | Migración 0117 y `packages/db` ∥ B3, B5 | backend | opus | B2 | ✓ | — | 12, 13, 17 | [ ] |
 | B5 | Contratos en `shared` ∥ B3, B4 | backend | sonnet | B2 | ✓ | — | 11 a 13 | [ ] |
 | B6 | Fixtures y pruebas de backend y worker (rojo) | tester | sonnet | B3, B4, B5 | ✓ | — | 10 a 15, 17 | [ ] |
