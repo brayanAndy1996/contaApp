@@ -144,7 +144,7 @@ describe("CA-13: 12 periodos × 5.000 compras", () => {
       prefijo,
       sireApi: api,
     } as Parameters<typeof arrancar007b>[0]);
-    api.contarTx = () => p.dbEstado.abiertas;
+    api.contarTx = () => p.dbEstado.envolventes;
     let ms: number;
     let importacionId: string;
     let fila: Awaited<ReturnType<typeof esperarTerminal>>;

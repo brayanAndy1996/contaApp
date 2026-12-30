@@ -154,7 +154,7 @@ export interface OpcionesPortal {
 /**
  * Doble de `SolPortal` con las mismas observables que `MockSolPortal` (`llamadasListar`, `llamadasObtener`, `leidosMarcados`),
  * paginación por desplazamiento, fallos programables (`fallar`), pausa dentro de la llamada y lo que recibió (credenciales,
- * topes, transacciones abiertas del worker en cada llamada). `obtenerMensaje` marca leído (`marcaLeido: true`) por omisión.
+ * topes, transacciones que envuelven cada llamada). `obtenerMensaje` marca leído (`marcaLeido: true`) por omisión.
  */
 export class PortalControlado implements SolPortal {
   private readonly buzones = new Map<string, MsgPrueba[]>();
@@ -171,7 +171,7 @@ export class PortalControlado implements SolPortal {
   readonly credenciales: CredencialSol[] = [];
   readonly topes: { maxBytesAdjunto: number; maxBytesMensaje: number }[] = [];
   readonly marcados: { ruc: string; idSunat: string }[] = [];
-  /** Transacciones del worker abiertas en el instante de cada llamada (se conecta con `ProcesoWorker.dbEstado`). */
+  /** Transacciones que envuelven cada llamada (se conecta con `ProcesoWorker.dbEstado.envolventes`). */
   readonly txEnLlamada: number[] = [];
   contarTx: () => number = () => 0;
   /** Mensajes entregados en llamadas a `listarMensajes` que NO fallaron. */

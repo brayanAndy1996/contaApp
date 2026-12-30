@@ -80,7 +80,7 @@ async function segundaDescargaCon(libro: Libro, estado: "abierto" | "revisado" |
   const L = LIBROS[libro];
   const api = new SireApiControlado().responder([L.fila("1")] as FilaVenta[]);
   const w = await arrancar007b({ prefijo, sireApi: api } as Parameters<typeof arrancar007b>[0]);
-  api.contarTx = () => w.dbEstado.abiertas;
+  api.contarTx = () => w.dbEstado.envolventes;
   try {
     const m = await mundoVentas(e, backend);
     const descargar = async () => esperarTerminal(e, await encolarDescarga(backend, redis, prefijo, m, { libro, periodo: PERIODO }), 30_000);

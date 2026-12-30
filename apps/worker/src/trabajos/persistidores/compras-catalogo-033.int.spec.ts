@@ -148,7 +148,7 @@ async function conWorker<T>(
   extra: Record<string, unknown> = {},
 ): Promise<T> {
   const w = await arrancarXml(prefijo, p, { simuladoEnReglas, sireApi: api, ...extra });
-  api.contarTx = () => w.dbEstado.abiertas;
+  api.contarTx = () => w.dbEstado.envolventes;
   try {
     return await fn(w);
   } finally {

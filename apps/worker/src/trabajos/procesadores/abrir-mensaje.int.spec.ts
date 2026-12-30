@@ -195,7 +195,7 @@ async function conWorker<T>(
     ...(p.almacen === undefined ? {} : { storage: p.almacen }),
     ...extra,
   } as Parameters<typeof arrancar007b>[0]);
-  p.portal.contarTx = () => w.dbEstado.abiertas;
+  p.portal.contarTx = () => w.dbEstado.envolventes;
   try {
     return await fn(w);
   } finally {
@@ -664,6 +664,7 @@ describe("«Abrir»: fallos del portal y mensajes ajenos", () => {
       },
       { storage: p.almacen },
     );
+    expect(p.portal.txEnLlamada, "ninguna llamada dentro de una transacción").toEqual([0]);
   });
 });
 

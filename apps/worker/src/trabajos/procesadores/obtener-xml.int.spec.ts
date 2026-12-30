@@ -915,5 +915,6 @@ describe("aislamiento y procesos (008 D6)", () => {
       p.xml.abrir();
       expect((await esperarTerminal(e, j)).estado).toBe("completado");
     });
+    expect(p.xml.llamadas.map((l) => l.en), "ninguna llamada dentro de una transacción").toEqual([0]);
   });
 });

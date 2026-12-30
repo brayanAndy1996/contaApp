@@ -120,7 +120,7 @@ async function conWorker<T>(
     simuladoEnReglas: simulado,
     ...(api === undefined ? {} : { sireApi: api }),
   });
-  if (api !== undefined) api.contarTx = () => w.dbEstado.abiertas;
+  if (api !== undefined) api.contarTx = () => w.dbEstado.envolventes;
   try {
     return await fn();
   } finally {

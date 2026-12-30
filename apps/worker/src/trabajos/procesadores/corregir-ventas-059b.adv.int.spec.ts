@@ -146,7 +146,7 @@ const centimos = (s: string): bigint => BigInt(s.replace(".", ""));
 /** Descargas reales por la cola, con lo que responda el SIRE simulado. */
 async function conWorker<T>(api: SireApiControlado, fn: () => Promise<T>): Promise<T> {
   const w = await arrancar007b({ prefijo, sireApi: api } as Parameters<typeof arrancar007b>[0]);
-  api.contarTx = () => w.dbEstado.abiertas;
+  api.contarTx = () => w.dbEstado.envolventes;
   try {
     return await fn();
   } finally {
