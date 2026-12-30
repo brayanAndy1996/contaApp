@@ -325,3 +325,10 @@ Defectos anteriores a la 072, sin corregir:
 Suite E2E completa (sin `@volumen`, `--trace off`): 188 verdes y 2 rojas locales conocidas (`correo.e2e.ts:226`, `cuenta-segura.e2e.ts:138`). Repetidas en verde: dominio 438, backend de integración 72, worker 9 y aislamiento 126 (las pruebas 072 de ventas y sus vecinas). `rucs:control`, typecheck y lint de E2E en verde.
 
 No verificado: PostgreSQL 17 y Mailpit (CI), `@volumen`, una venta USD real (V0) y el archivo aceptado por SUNAT.
+
+## Entrega B · B13: revisión final
+
+Veredicto: **apta con condiciones** (V0 «en soles» y CI en verde). CA-10 a CA-17 cumplen; la 0117, el despliegue y las desviaciones decididas durante la entrega son correctos (R-8 precisada en la spec).
+
+- P-1 se calcula solo en `monedaDeMontosVenta`, pero otros sitios también dependen de él: `plan-corte2.md`, paso 4 de «Despliegue».
+- Consulta de prorrata al límite de CA-11 (150 ms): se optimiza antes del PR, sin índice ni migración.
