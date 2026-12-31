@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("@contapp/db", async (original) => ({
   ...(await original<typeof import("@contapp/db")>()),
+  leerLecturaCompleta: vi.fn(async () => ({ activa: false, activadaPor: null, activadaEn: null })), // 075: sin autorización
   leerMensajeBuzon: vi.fn(async () => h.mensaje),
   leerIdSunatBuzon: vi.fn(async () => h.idSunat),
   estadoCredenciales: vi.fn(async () => (h.tieneCredencial ? [{ id: "cred-1", tipo: "sol" }] : [])),
