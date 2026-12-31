@@ -36,7 +36,7 @@ Verificado sobre el diff `origin/main...HEAD` y las pruebas 075 de `sunat-sol` (
 - RLS: todo dentro de `withTenant`; la casilla solo la cambia `contapp_backend` (guarda 0117 + 0118).
 
 ### Observaciones (no bloquean el código)
-- **O-1 · Guía 14 desfasada respecto de T14/T14 r2** (la guía se escribió en T12, antes de las rondas). Corregir antes de T17:
+- **O-1 (corregida: guía 14 alineada con el enfriamiento de 24 h, los errores de cuenta y desactivar en archivados) · Guía 14 desfasada respecto de T14/T14 r2** (la guía se escribió en T12, antes de las rondas). Corregir antes de T17:
   - `docs/guia/14-buzones-sol.md:353`: dice «ContApp no la reintenta sola»; el comportamiento final es un enfriamiento de 24 h (vuelve
     después, detrás de los nunca fallidos).
   - No explica que un error de cuenta (clave rechazada, captcha, doble factor, perfil sin buzón, puerta cerrada) no marca el mensaje y se

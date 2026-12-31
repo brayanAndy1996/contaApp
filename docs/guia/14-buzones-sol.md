@@ -207,9 +207,10 @@ La casilla **«Activar buzón»** está en la ficha del cliente, en la pantalla 
 - **Confirmación.** Al marcarla, ContApp pide confirmar este texto: «ContApp abrirá en SUNAT todos los mensajes de este cliente, también los no leídos. SUNAT los marcará como leídos y eso no se deshace. Confirmo que el titular autoriza esta lectura.». Si no confirmas, la casilla no se activa.
 - **Qué hace.** Después de cada revisión (la automática o la que pides con «Revisar buzón ahora»), ContApp trae el contenido de los mensajes del cliente que todavía no lo tienen, **leídos y no leídos**, de los más recientes a los más antiguos. Como máximo **10 por revisión**, en un solo ingreso a SOL: la revisión entra una vez y sale con «Salir». Lo que quede pasa a las revisiones siguientes, de 10 en 10. Los mensajes que abre quedan con su contenido, y los no leídos pasan a «Leído en SUNAT».
 - **Los críticos también.** Un mensaje crítico se abre solo igual que los demás, y sigue saliendo el aviso de crítico en la campana.
+- **Si una apertura falla.** Ese mensaje espera 24 horas y luego vuelve a intentarse, detrás de los que nunca fallaron; así un mensaje que falla no frena a los demás. Mientras espera puedes traerlo con «Abrir en SUNAT». Si el problema es de la cuenta (clave rechazada, captcha, doble factor, perfil sin buzón o servicio no disponible), no se marca ningún mensaje: la revisión se corta y la siguiente lo vuelve a intentar.
 - **«Abrir en SUNAT».** Con la casilla activa, también abre un no leído, con la misma confirmación y el permiso `buzon.marcar_leido`.
 - **Qué queda registrado.** Cada apertura automática queda en «Auditoría». Activar y desactivar la casilla también queda ahí, con quién y cuándo, y el valor antes y después.
-- **Cómo desactivarla.** Desmárcala. Vuelve la regla de siempre: ContApp no abre los no leídos. Desactivarla no deshace lo que SUNAT ya marcó como leído.
+- **Cómo desactivarla.** Desmárcala. Vuelve la regla de siempre: ContApp no abre los no leídos. Desactivarla no deshace lo que SUNAT ya marcó como leído. Se puede desactivar siempre, también en un cliente archivado; activarla en un archivado no se puede.
 - **Sin la casilla.** Todo queda como en «Abrir en SUNAT y los no leídos».
 
 ## Qué ves en pantalla
@@ -278,7 +279,7 @@ Los nombres raros o peligrosos se limpian antes de mostrarse. El contenido del m
 - **Primera revisión:** solo se avisan los críticos de los últimos 30 días. Los más antiguos quedan como críticos «Histórico», sin aviso. Una coactiva vieja que llegue así solo se ve en «Históricos» o «Todos»: revísalos al dar de alta un cliente.
 - **Un aviso por mensaje.** Revisar de nuevo el mismo buzón no repite avisos.
 - **Clave rechazada:** la clave SOL pasa a «Inválida», te llega el aviso de credencial y la revisión se detiene sin reintentar. Lo que ya se guardó se conserva y la siguiente revisión, con la clave corregida, continúa donde quedó. Tras corregirla puedes pedir «Revisar buzón ahora» enseguida.
-- **Cliente archivado:** no se revisa, no se abre ni se atiende («El cliente está archivado y es de solo lectura.»), pero sus mensajes y su historial se siguen viendo.
+- **Cliente archivado:** no se revisa, no se abre ni se atiende («El cliente está archivado y es de solo lectura.»), pero sus mensajes y su historial se siguen viendo. La casilla «Activar buzón» sí se puede desactivar en un archivado.
 - **Solo lectura del buzón.** ContApp no responde ni sube documentos a SUNAT.
 - **El número de documento sale del asunto.** ContApp lo toma si va pegado a un marcador como «N°», «Nro.» o «número», con 6 a 30 dígitos y guiones. Si no lo reconoce, queda «—» y el mensaje se sigue viendo y atendiendo igual. El filtro busca el número exacto.
 - **Con el buzón real y sin la casilla «Activar buzón», no leído significa no abrir.** Ver «Abrir en SUNAT y los no leídos» y «Activar buzón».
@@ -350,7 +351,7 @@ Qué mensajes salen en «Pendientes» y cuáles como «Histórico» depende del 
 | El trabajo «Revisión de buzón SOL» se queda «En cola». | El worker no está corriendo. | Levántalo ([módulo 01](01-preparar-entorno.md)). |
 | «Abrir en SUNAT» termina diciendo «Este mensaje aún no está leído en SUNAT…». | Buzón real, sin la casilla «Activar buzón», y el mensaje es no leído. | Ábrelo en SOL; en la revisión siguiente se podrá abrir desde ContApp. Si quieres que ContApp los abra solos, quien tenga `buzon.autorizar_lectura` puede activar la casilla. |
 | La casilla «Activar buzón» sale deshabilitada. | Tu rol no tiene `buzon.autorizar_lectura`. Por omisión solo lo tienen el Dueño y el Administrador. | Pide a un Dueño o Administrador que la active. |
-| Con la casilla activa, un mensaje sigue sin contenido tras varias revisiones. | La revisión trae hasta 10 por vez, los más recientes primero; o la apertura automática de ese mensaje falló y ContApp no la reintenta sola. | Espera las revisiones siguientes o ábrelo en SOL. |
+| Con la casilla activa, un mensaje sigue sin contenido tras varias revisiones. | La revisión trae hasta 10 por vez, los más recientes primero; o la apertura automática de ese mensaje falló y está esperando 24 horas para reintentarse. | Espera las revisiones siguientes o tráelo ya con «Abrir en SUNAT». |
 | Un adjunto dice «No descargable desde ContApp: ábrelo en SOL». | Buzón real: los adjuntos solo se ven como nombre y tamaño. | Descárgalo desde el portal SOL. |
 | El buzón real no trae mensajes y «Trabajos» muestra un error. | La puerta de producción está cerrada, o el usuario SOL no tiene perfil de buzón. | Consulta con el equipo técnico; ver «El buzón real». |
 | No encuentro un mensaje por su número. | El filtro busca el número exacto y ContApp no lo reconoció en el asunto («—» en la columna). | Escribe el número completo, con sus guiones, o búscalo por asunto y fecha. |
