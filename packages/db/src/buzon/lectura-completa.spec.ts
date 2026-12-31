@@ -421,6 +421,24 @@ describe("0117 · candidatosAperturaBuzon", () => {
     expect((e as BuzonRepoError).codigo).toBe("22023");
   });
 
+  it("T14 r2: rechaza un enfriamiento que no sea un entero de 1 a 720 horas", async () => {
+    const c = await nuevoCliente(A);
+    for (const horas of [0, -1, 1.5, 721]) {
+      const e = await comoWorker(A, (tx) => candidatosAperturaBuzon(tx, c, 10, horas)).catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(BuzonRepoError);
+      expect((e as BuzonRepoError).codigo).toBe("22023");
+    }
+  });
+
+  it("T14 r2: con un enfriamiento de 1 h, el marcado hace 2 h vuelve (detrás de los nunca marcados)", async () => {
+    const c = await nuevoCliente(A);
+    const viejo = await mensaje(A, c, { fecha: dia(2) });
+    const marcado = await mensaje(A, c, { fecha: dia(3) });
+    await admin.query("update buzon_mensaje set apertura_auto_fallida_en = now() - interval '2 hours' where id = $1", [marcado]);
+    expect((await comoWorker(A, (tx) => candidatosAperturaBuzon(tx, c, 10, 1))).map((m) => m.id)).toEqual([viejo, marcado]);
+    expect(await ids(A, c)).toEqual([viejo]);
+  });
+
   it("solo el estudio del contexto: desde otro estudio no hay candidatos", async () => {
     const c = await nuevoCliente(A);
     const m = await mensaje(A, c, { fecha: dia(3) });

@@ -120,6 +120,8 @@ describe("T13b · ronda adversarial 2b", () => {
       "MAX_PAGINAS_LECTURA",
       // 075 (T9, plan Archivos: domain): tope y tiempo de las aperturas automáticas de la revisión del buzón.
       "MS_APERTURAS_REVISION", "TOPE_APERTURAS_REVISION",
+      // 075 (T14 r2, plan D-5 enmendado): enfriamiento de una apertura automática fallida.
+      "HORAS_ENFRIAMIENTO_APERTURA",
       // 026 (T1, plan Contratos: domain): prorrata/ (ventana, porcentaje, meses, coeficiente, IGV estimado, diferencia).
       "calcularProrrata", "compararProrrata", "estimarIgv", "porcentajeProrrata", "resolverMes", "ventanaProrrata",
       // 027 (T1, plan Contratos: domain): gastos/ (categorías, CIIU, matriz, feriados, contexto, puntaje y términos de la R-GP completa).

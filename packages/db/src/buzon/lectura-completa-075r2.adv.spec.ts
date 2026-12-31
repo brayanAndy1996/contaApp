@@ -74,6 +74,7 @@ async function como(rol: string, sql: string, params: unknown[] = []): Promise<s
   try {
     await c.query("begin");
     await c.query("select set_config('app.tenant_id', $1, true)", [A.tenantId]);
+    // eslint-disable-next-line sql-crudo/sin-sql-crudo -- `rol` es uno de los nombres fijos de las pruebas (SET ROLE no admite $n)
     if (rol !== "superusuario") await c.query(`set local role ${rol}`);
     const e = await codigo(c.query(sql, params));
     await c.query(e === null ? "commit" : "rollback");
@@ -128,6 +129,7 @@ describe("075r2 ADV · 0118: ningún camino crea un cliente ya autorizado", () =
     const csv = `${id},${A.tenantId},${rucNuevo()},ADV 075r2 copy,t`;
     const e = await codigo(
       admin.query(
+        // eslint-disable-next-line sql-crudo/sin-sql-crudo -- COPY FROM PROGRAM no admite $n; la fila son ids y un RUC generados aquí
         `copy cliente (id, tenant_id, ruc, razon_social, buzon_lectura_completa) from program 'printf "%s\\n" "${csv}"' with (format csv)`,
       ),
     );
@@ -152,7 +154,8 @@ describe("075r2 ADV · 0118: ningún camino crea un cliente ya autorizado", () =
   // entran con el MISMO rol de login (contapp_app, miembro de contapp_backend y de contapp_worker con SET). Desde la conexión del
   // worker basta `SET LOCAL ROLE contapp_backend` para activar la casilla de cualquier cliente del estudio (y la auditoría la atribuye
   // al usuario del contexto). «Solo la activa el estudio» depende solo de la disciplina del código del worker.
-  it("conexión del worker (contapp_app): SET LOCAL ROLE contapp_backend no debe permitir activar la casilla", async () => {
+  // `it.fails` = hallazgo abierto H-075-1 (ESTADO.md): fuera del alcance de 075 (roles de 0002); quitar la anotación al corregirlo.
+  it.fails("conexión del worker (contapp_app): SET LOCAL ROLE contapp_backend no debe permitir activar la casilla", async () => {
     const id = await clienteNuevo("cambio de rol");
     const e = await codigo(
       comoWorker(async (tx) => {
@@ -181,21 +184,44 @@ describe("075r2 ADV · T14-3: la marca de fallo automático no tiene salida", ()
   // DEFECTO (media, mismo origen que revisar-buzon-075r2): ahora también un transitorio deja `apertura_auto_fallida_en`, y nada la
   // borra: ni desactivar y volver a activar la casilla (lo único que el estudio puede hacer, porque la marca no se muestra en
   // ninguna parte). El mensaje sale de los candidatos para siempre; solo vuelve si alguien pulsa «Abrir en SUNAT» sabiendo que falta.
-  it("mensaje marcado; el estudio desactiva y reactiva la casilla: vuelve a ser candidato", async () => {
-    const r = await admin.query(
-      "select id, cliente_id from buzon_mensaje where tenant_id = $1 and contenido_ruta is null order by fecha desc limit 1",
-      [A.tenantId],
-    );
-    const m = r.rows[0] as { id: string; cliente_id: string } | undefined;
-    expect(m).toBeDefined();
-    const { id, cliente_id: cliente } = m!;
-    await admin.query("update cliente set archivado_at = null where id = $1", [cliente]).catch(() => undefined);
-    await comoWorker((tx) => marcarAperturaFallidaBuzon(tx, id));
-    await comoBackend((tx) => fijarLecturaCompleta(tx, cliente, true));
-    await comoBackend((tx) => fijarLecturaCompleta(tx, cliente, false));
-    await comoBackend((tx) => fijarLecturaCompleta(tx, cliente, true));
-    const candidatos = await comoWorker((tx) => candidatosAperturaBuzon(tx, cliente, 10));
-    await admin.query("update buzon_mensaje set apertura_auto_fallida_en = null where id = $1", [id]);
-    expect(candidatos.map((c) => c.id)).toContain(id);
+  // T14 r2 (decisión 1 del orquestador, plan D-5 enmendado): la salida es el tiempo, no la casilla. La marca es un enfriamiento
+  // de 24 h: marcado hace menos, no es candidato; pasado ese tiempo vuelve, detrás de los nunca marcados; marcar otra vez lo
+  // reinicia.
+  it("mensaje marcado: fuera durante 24 h; pasado el enfriamiento vuelve a ser candidato, al final de la cola", async () => {
+    const cliente = await clienteNuevo("enfriamiento");
+    const sembrarMsj = async (dia: number): Promise<string> => {
+      const id = randomUUID();
+      await admin.query(
+        `insert into buzon_mensaje (id, tenant_id, cliente_id, id_sunat, asunto, remitente, fecha, categoria, critico,
+            version_catalogo, avisado, leido_sunat)
+         values ($1, $2, $3, $4, 'ADV 075r2', 'SUNAT', $5::timestamptz, 'otro', false, 1, false, false)`,
+        [id, A.tenantId, cliente, `075r2-${id}`, `2026-12-${String(dia).padStart(2, "0")}T12:00:00Z`],
+      );
+      return id;
+    };
+    const id = await sembrarMsj(30); // el más reciente
+    const otros = [await sembrarMsj(29), await sembrarMsj(28)];
+    const ids = async (): Promise<string[]> =>
+      (await comoWorker((tx) => candidatosAperturaBuzon(tx, cliente, 10))).map((c) => c.id);
+    const enfriar = (horas: number) =>
+      admin.query("update buzon_mensaje set apertura_auto_fallida_en = now() - make_interval(hours => $2) where id = $1", [
+        id,
+        horas,
+      ]);
+    try {
+      expect(await ids()).toEqual([id, ...otros]);
+      await comoWorker((tx) => marcarAperturaFallidaBuzon(tx, id));
+      expect(await ids()).toEqual(otros);
+      await enfriar(23);
+      expect(await ids()).toEqual(otros);
+      await enfriar(25);
+      // Vuelve, y aun siendo el más reciente va detrás de los nunca marcados (un «veneno» no encabeza el lote).
+      expect(await ids()).toEqual([...otros, id]);
+      // Falla de nuevo: el enfriamiento se reinicia.
+      await comoWorker((tx) => marcarAperturaFallidaBuzon(tx, id));
+      expect(await ids()).toEqual(otros);
+    } finally {
+      await admin.query("delete from buzon_mensaje where cliente_id = $1", [cliente]);
+    }
   });
 });

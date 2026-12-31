@@ -8,3 +8,10 @@ export const TOPE_APERTURAS_REVISION = 10;
  * tiempo el lote se corta y lo restante queda para la revisión siguiente.
  */
 export const MS_APERTURAS_REVISION = 10 * 60 * 1000;
+
+/**
+ * Enfriamiento (horas) de un mensaje cuya apertura automática falló (D-5, enmienda T14 r2): no vuelve a ser candidato hasta
+ * pasado este tiempo; después vuelve, detrás de los nunca fallidos. Un transitorio se reintenta así al día siguiente y un
+ * mensaje «veneno» no bloquea a los demás.
+ */
+export const HORAS_ENFRIAMIENTO_APERTURA = 24;

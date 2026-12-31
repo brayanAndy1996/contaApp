@@ -6,6 +6,12 @@
  */
 export function lecturaCompletaPropia(opciones: unknown): boolean {
   if (typeof opciones !== "object" || opciones === null) return false;
-  if (!Object.hasOwn(opciones, "lecturaCompleta")) return false;
-  return (opciones as { lecturaCompleta?: unknown }).lecturaCompleta === true;
+  try {
+    // Solo una propiedad PROPIA de datos: un accessor (getter) no autoriza ni se ejecuta. Un Proxy o un getter hostil que
+    // lanzan dan `false` (T14 r2).
+    const d = Object.getOwnPropertyDescriptor(opciones, "lecturaCompleta");
+    return d !== undefined && Object.hasOwn(d, "value") && d.value === true;
+  } catch {
+    return false;
+  }
 }

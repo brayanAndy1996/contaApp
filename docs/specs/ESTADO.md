@@ -77,6 +77,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 
 Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 
+- [075] H-075-1 · baja · abierto — backend y worker comparten el login `contapp_app`, miembro de `contapp_backend` y `contapp_worker` con SET: el worker podría `SET LOCAL ROLE contapp_backend` y activar la casilla «Activar buzón» (la guarda de 0117/0118 confía en `current_user`). Requiere separar los logins (arquitectura de roles de 0002). Prueba `it.fails` en `packages/db/src/buzon/lectura-completa-075r2.adv.spec.ts`. → `075-*/cierre.md`
 - [prorrata] posible 500 si el IGV de compras del mes pasa de 12 enteros (`compras/resumen.service.ts`, `igvVigente`). Visto en el código, sin reproducir.
 - [060] A-3 · a la espera de una propuesta real — un «-» en «Nro Final (Rango)» se rechaza como rango (antes también se rechazaba).
 - [072] H-A4-1 · media · corregido (7d6f0143) — `reglas/r-icb.ts:24,66`: con XML en USD convertido, si «otros tributos» trae el ICBPER un céntimo por debajo (1.87 frente a 1.88), R-ICB lo saca de otra columna y queda dos veces. A5.

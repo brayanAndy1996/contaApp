@@ -3,11 +3,19 @@
 //   leer   backend y worker. El nombre de quien la activó solo lo ve el backend (el worker no tiene SELECT en `usuario`).
 //   fijar  solo backend (la guarda de 0117 rechaza a cualquier otro rol con 42501); quién = app.user_id, cuándo = now(). Sin cambio
 //          no escribe (ni audita) y conserva quién y cuándo. Cliente inexistente o de otro estudio: BuzonRepoError P0002.
-//   candidatos / marca de fallo  worker.
+//   candidatos / marca de fallo  worker. La marca es un ENFRIAMIENTO (D-5, enmienda T14 r2): el mensaje marcado hace menos de
+//          HORAS_ENFRIAMIENTO_APERTURA_BD no es candidato; pasado ese tiempo vuelve, detrás de los nunca marcados (así un mensaje
+//          «veneno» no encabeza el lote). Marcar de nuevo reinicia el enfriamiento.
 import { BuzonRepoError, consultar, type TxConsulta } from "./errores";
 
 /** Tope de aperturas automáticas por revisión (= TOPE_APERTURAS_REVISION del dominio). */
 export const TOPE_APERTURAS_REVISION_BD = 10;
+
+/** Horas que un mensaje con apertura automática fallida deja de ser candidato (= HORAS_ENFRIAMIENTO_APERTURA del dominio). */
+export const HORAS_ENFRIAMIENTO_APERTURA_BD = 24;
+
+/** Tope del enfriamiento que admite el repositorio (30 días). */
+const MAX_HORAS_ENFRIAMIENTO = 720;
 
 export interface LecturaCompletaBuzon {
   activa: boolean;
@@ -33,12 +41,12 @@ const SQL_EXISTE = "select 1 from public.cliente where id = $1";
 
 const SQL_CANDIDATOS = `select m.id
   from public.buzon_mensaje m
- where m.cliente_id = $1 and m.contenido_ruta is null and m.apertura_auto_fallida_en is null
- order by m.fecha desc, m.id desc
+ where m.cliente_id = $1 and m.contenido_ruta is null
+   and (m.apertura_auto_fallida_en is null or m.apertura_auto_fallida_en <= now() - make_interval(hours => $3::int))
+ order by (m.apertura_auto_fallida_en is not null), m.fecha desc, m.id desc
  limit $2`;
 
-const SQL_MARCAR = `update public.buzon_mensaje set apertura_auto_fallida_en = now()
- where id = $1 and apertura_auto_fallida_en is null`;
+const SQL_MARCAR = "update public.buzon_mensaje set apertura_auto_fallida_en = now() where id = $1";
 
 /** Autorización vigente del cliente; null si no existe o es de otro estudio. */
 export async function leerLecturaCompleta(
@@ -72,24 +80,31 @@ export async function fijarLecturaCompleta(
   if (e.rowCount === 0) throw new BuzonRepoError("P0002");
 }
 
-/** Mensajes del cliente sin contenido ni fallo determinista previo, los más recientes primero (worker). */
+/**
+ * Mensajes del cliente sin contenido y fuera del enfriamiento de una apertura automática fallida (worker): primero los nunca
+ * marcados, luego los que salieron del enfriamiento; en cada grupo, los más recientes primero.
+ */
 export async function candidatosAperturaBuzon(
   tx: TxConsulta,
   clienteId: string,
   tope: number,
+  horasEnfriamiento: number = HORAS_ENFRIAMIENTO_APERTURA_BD,
 ): Promise<Array<{ id: string }>> {
   if (
     !Number.isInteger(tope) ||
     tope < 1 ||
-    tope > TOPE_APERTURAS_REVISION_BD
+    tope > TOPE_APERTURAS_REVISION_BD ||
+    !Number.isInteger(horasEnfriamiento) ||
+    horasEnfriamiento < 1 ||
+    horasEnfriamiento > MAX_HORAS_ENFRIAMIENTO
   ) {
     throw new BuzonRepoError("22023");
   }
-  const { rows } = await consultar(tx, SQL_CANDIDATOS, [clienteId, tope]);
+  const { rows } = await consultar(tx, SQL_CANDIDATOS, [clienteId, tope, horasEnfriamiento]);
   return rows.map((f) => ({ id: f.id as string }));
 }
 
-/** Marca el fallo determinista de una apertura automática: el mensaje deja de ser candidato (worker). */
+/** Marca el fallo de una apertura automática: el mensaje no es candidato durante el enfriamiento (worker). */
 export async function marcarAperturaFallidaBuzon(
   tx: TxConsulta,
   mensajeId: string,

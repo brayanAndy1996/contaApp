@@ -23,10 +23,12 @@
 //      recientes primero. Antes de cada uno vuelve a leer la autorización (si se apagó, el lote termina). Fallo limpio del
 //      adaptador (`ErrorDatos`, `no_leido`: la sesión sigue) o de storage/BD propio ⇒ sigue con el siguiente; otro error del
 //      adaptador cerró su sesión (otra llamada sería otro login) ⇒ el lote se detiene. Todo fallo del adaptador salvo los de
-//      credencial o cuenta (afectan a todos los mensajes) deja el mensaje marcado (`apertura_auto_fallida_en`): no se reintenta
-//      solo (queda el botón) y un mensaje «veneno» no encabeza todas las revisiones (T14-3); de storage/BD, solo el determinista.
-//      También cortan MS_APERTURAS_REVISION y una pausa del portal que pase su inactividad (MS_INACTIVIDAD_SESION_SOL: la
-//      sesión se habría cerrado sola y la apertura sería otro login, T14-b). Nunca tumba la revisión.
+//      credencial o cuenta (afectan a todos los mensajes) deja el mensaje marcado (`apertura_auto_fallida_en`): un ENFRIAMIENTO
+//      de HORAS_ENFRIAMIENTO_APERTURA (D-5, enmienda T14 r2): no es candidato hasta entonces y después vuelve detrás de los
+//      nunca fallidos, así un transitorio se reintenta al día siguiente y un mensaje «veneno» no encabeza todas las revisiones
+//      (T14-3); de storage/BD, solo el determinista. También cortan MS_APERTURAS_REVISION y una pausa del portal que pase su
+//      inactividad (MS_INACTIVIDAD_SESION_SOL: la sesión se habría cerrado sola y la apertura sería otro login, T14-b), ambos
+//      con reloj monótono (`performance.now()`). Nunca tumba la revisión.
 // `resultado` = {nuevos, criticos, avisados, actualizados, pendientes, aperturas, aperturasFallidas}: solo conteos (D-10).
 import {
   actualizarConocidosBuzon,
@@ -244,8 +246,8 @@ export function revisarBuzon(d: DepsRevisarBuzon): Procesador {
       // Sin sincronizar, o con un relleno pendiente, una muerte a mitad ya deja la captura siguiente en relleno.
       let marcado = cursorPendiente !== null || sincronizadoEn === null;
       let fin: { cursorPendiente: string | null; sincronizado: boolean };
-      /** Fin de la última llamada al portal (la sesión SOL cuenta su inactividad desde ahí). */
-      let ultimaLlamadaPortal = Date.now();
+      /** Fin de la última llamada al portal, en reloj monótono (la sesión SOL cuenta su inactividad desde ahí). */
+      let ultimaLlamadaPortal = monotono();
       try {
         for (;;) {
           // (3) Sin transacción abierta.
@@ -256,7 +258,7 @@ export function revisarBuzon(d: DepsRevisarBuzon): Procesador {
               ...(autorizada ? { lecturaCompleta: true } : {}),
             }),
           );
-          ultimaLlamadaPortal = Date.now();
+          ultimaLlamadaPortal = monotono();
           const conocidos = await d.db.withTenant(ctx, (tx) =>
             conocidosBuzon(
               tx,
@@ -353,6 +355,12 @@ export function revisarBuzon(d: DepsRevisarBuzon): Procesador {
   };
 }
 
+/**
+ * Reloj monótono del worker (T14 r2): el adaptador cierra su sesión con `setTimeout`, que no sigue al reloj de pared; un ajuste
+ * de NTP no debe hacer creer que pasó menos tiempo.
+ */
+const monotono = (): number => performance.now();
+
 /** 075 D-5: por qué terminó el lote de aperturas (solo para el log). */
 type CorteLote = "sin_candidatos" | "completo" | "desautorizada" | "tiempo" | "inactividad" | "sesion" | "candidatos";
 
@@ -411,7 +419,7 @@ async function abrirPendientes(
 ): Promise<{ aperturas: number; fallidas: number }> {
   const ctx = { tenantId: t.tenantId, trabajoId: t.id };
   const cuenta = { aperturas: 0, fallidas: 0 };
-  const inicio = Date.now();
+  const inicio = monotono();
   const registrarFallo = (e: unknown, fase: "portal" | "guardado", marcado: boolean): void => {
     if (d.logger === undefined) return;
     const detalle = fase === "portal" ? detallePortal(e) : null;
@@ -428,6 +436,7 @@ async function abrirPendientes(
   let candidatos: { id: string }[];
   try {
     candidatos = await d.db.withTenant(ctx, (tx) =>
+      // Enfriamiento por omisión del repositorio: HORAS_ENFRIAMIENTO_APERTURA_BD (= HORAS_ENFRIAMIENTO_APERTURA del dominio).
       candidatosAperturaBuzon(tx, t.clienteId, TOPE_APERTURAS_REVISION),
     );
   } catch (e) {
@@ -438,7 +447,7 @@ async function abrirPendientes(
   if (candidatos.length === 0 && corte === "completo") corte = "sin_candidatos";
 
   for (const { id: mensajeId } of candidatos) {
-    if (Date.now() - inicio > MS_APERTURAS_REVISION) {
+    if (monotono() - inicio > MS_APERTURAS_REVISION) {
       corte = "tiempo";
       break;
     }
@@ -464,7 +473,7 @@ async function abrirPendientes(
     }
     if (actual.idSunat === null) continue; // ya obtenido por el botón, o ya no existe
     // T14-b: la sesión del adaptador se cierra sola tras MS_INACTIVIDAD_SESION_SOL sin uso; otra llamada sería otro login.
-    if (Date.now() - ultimaLlamadaPortal >= MS_INACTIVIDAD_SESION_SOL - MARGEN_INACTIVIDAD_MS) {
+    if (monotono() - ultimaLlamadaPortal >= MS_INACTIVIDAD_SESION_SOL - MARGEN_INACTIVIDAD_MS) {
       corte = "inactividad";
       break;
     }
@@ -478,12 +487,16 @@ async function abrirPendientes(
         { mensajeId, idSunat: actual.idSunat },
         { lecturaCompleta: true, seguimiento },
       );
-      ultimaLlamadaPortal = seguimiento.respondioEn ?? Date.now();
+      ultimaLlamadaPortal = seguimiento.respondioEn ?? monotono();
       cuenta.aperturas += 1;
     } catch (e) {
-      ultimaLlamadaPortal = seguimiento.respondioEn ?? Date.now();
       cuenta.fallidas += 1;
       const fase = seguimiento.portalRespondio ? "guardado" : "portal";
+      // T14 r2: el reloj se reinicia solo si el adaptador seguro usó la sesión: respondió (fallo propio después) o `no_leido`
+      // (lo decide dentro de la sesión). Un `ErrorDatos` puede ser previo a la sesión (`idSunat` no canónico, topes): no
+      // reinicia (si fue dentro, cortar antes es lo prudente). Otro error cerró la sesión y corta el lote.
+      if (seguimiento.respondioEn !== undefined) ultimaLlamadaPortal = seguimiento.respondioEn;
+      else if (detallePortal(e) === "no_leido") ultimaLlamadaPortal = monotono();
       const marcar = debeMarcar(e, fase);
       let marcado = false;
       if (marcar)

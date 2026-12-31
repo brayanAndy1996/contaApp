@@ -2,7 +2,10 @@
 // T14-b: corte del lote por inactividad de la sesión SOL). BD, portal y storage son dobles. El portal imita la sesión del adaptador
 // real: una por objeto credencial, se cierra sola tras MS_INACTIVIDAD_SESION_SOL sin uso (contado desde el FIN de la última llamada
 // que entró en la sesión), un error no limpio la cierra, y un `idSunat` no canónico se rechaza con `ErrorDatos` ANTES de entrar en la
-// sesión (`sol-portal.playwright.ts`: `esCodigoCanonico` va antes de `enSesion`). El reloj (`Date`) lo mueven los dobles.
+// sesión (`sol-portal.playwright.ts`: `esCodigoCanonico` va antes de `enSesion`). El reloj (`Date` y `performance`, monótono) lo
+// mueven los dobles.
+// T14 r2 (decisiones 1 y 2 del orquestador): la marca `apertura_auto_fallida_en` es un ENFRIAMIENTO de 24 h (el doble de
+// `candidatosAperturaBuzon` lo imita) y el corte por inactividad usa reloj monótono (los dobles avanzan `Date` y `performance`).
 import { ErrorCredencial, ErrorDatos } from "@contapp/sunat";
 import { ErrorMarcadoSol, ErrorPortalSol, ErrorTransitorioSol, MS_INACTIVIDAD_SESION_SOL } from "@contapp/sunat-sol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,8 +16,12 @@ interface Msg {
   fecha: number;
   leido: boolean;
   contenidoRuta: string | null;
-  fallida: boolean;
+  /** `Date.now()` de la marca de apertura automática fallida (enfriamiento de 24 h); null sin marca. */
+  fallidaEn: number | null;
 }
+
+/** Enfriamiento de la marca (= HORAS_ENFRIAMIENTO_APERTURA, plan D-5 enmendado). */
+const MS_ENFRIAMIENTO = 24 * 60 * 60 * 1000;
 
 const h = vi.hoisted(() => ({
   mensajes: [] as unknown[],
@@ -24,7 +31,7 @@ const h = vi.hoisted(() => ({
   msMarcar: 0,
   /** ms que «tarda» guardar estado de la captura (entre el listado y las aperturas). */
   msEstado: 0,
-  avanzar: (_ms: number): void => undefined,
+  avanzar: ((): void => undefined) as (ms: number) => void,
 }));
 const lista = (): Msg[] => h.mensajes as Msg[];
 
@@ -47,15 +54,15 @@ vi.mock("@contapp/db", async (original) => ({
   }),
   candidatosAperturaBuzon: vi.fn(async (_tx: unknown, _c: string, tope: number) =>
     (h.mensajes as Msg[])
-      .filter((m) => m.contenidoRuta === null && !m.fallida)
-      .sort((a, b) => b.fecha - a.fecha)
+      .filter((m) => m.contenidoRuta === null && (m.fallidaEn === null || Date.now() - m.fallidaEn >= 24 * 60 * 60 * 1000))
+      .sort((a, b) => Number(a.fallidaEn !== null) - Number(b.fallidaEn !== null) || b.fecha - a.fecha)
       .slice(0, tope)
       .map((m) => ({ id: m.id })),
   ),
   marcarAperturaFallidaBuzon: vi.fn(async (_tx: unknown, id: string) => {
     h.avanzar(h.msMarcar);
     const m = (h.mensajes as Msg[]).find((x) => x.id === id);
-    if (m) m.fallida = true;
+    if (m) m.fallidaEn = Date.now();
   }),
   guardarContenidoBuzon: vi.fn(async (_tx: unknown, p: { mensajeId: string; contenidoRuta: string; marcoLeido: boolean }) => {
     const m = (h.mensajes as Msg[]).find((x) => x.id === p.mensajeId)!;
@@ -98,7 +105,7 @@ function sembrar(n: number): void {
     fecha: Date.UTC(2026, 11, 30) - k * 60_000,
     leido: false,
     contenidoRuta: null,
-    fallida: false,
+    fallidaEn: null,
   }));
 }
 
@@ -106,7 +113,7 @@ function sembrar(n: number): void {
 const canonico = (v: string): boolean => /^[1-9][0-9]{0,19}$/.test(v);
 
 function armar(o: { falla?: (id: string, intento: number) => Error | undefined; relojSesion?: () => number } = {}) {
-  const ahora = o.relojSesion ?? (() => Date.now());
+  const ahora = o.relojSesion ?? (() => performance.now());
   /** Sesión abierta por objeto credencial: fin de su último uso (reloj monótono de la sesión, como su setTimeout). */
   const sesiones = new Map<unknown, number>();
   const cuenta = { logins: 0, intentos: new Map<string, number>() };
@@ -175,10 +182,10 @@ const leerLectura = async () =>
 
 beforeEach(async () => {
   (await leerLectura()).mockImplementation(lecturaPorOmision);
-  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.useFakeTimers({ toFake: ["Date", "performance"] });
   vi.setSystemTime(Date.UTC(2026, 11, 31, 15, 0, 0));
   h.avanzar = (ms: number) => {
-    if (ms > 0) vi.setSystemTime(Date.now() + ms);
+    if (ms > 0) vi.advanceTimersByTime(ms); // tiempo real: pared y monótono
   };
   h.mensajes = [];
   h.msLecturaAutorizacion = 0;
@@ -197,20 +204,27 @@ describe("075r2 ADV · T14-3: un fallo PASAJERO del portal no debe dejar el mens
   // se borra nunca (ni al recuperarse SUNAT, ni al desactivar/activar la casilla) y no llega a ninguna respuesta ni pantalla: el
   // mensaje queda «sin contenido» igual que uno que aún espera su turno. A-4 («el resto en las revisiones siguientes») y plan D-5
   // («Transitorio o credencial ⇒ sin marca», sin enmendar) se incumplen. Con SUNAT intermitente se pierde un mensaje por revisión.
+  // T14 r2 (decisión 1): la marca pasa a ser un enfriamiento de 24 h. La revisión inmediata trae los demás (el marcado no encabeza
+  // el lote) y, pasado el enfriamiento, una revisión trae también el que falló: nunca queda sin contenido para siempre.
   it.each([
     ["timeout", () => new ErrorTransitorioSol("timeout")],
     ["red", () => new ErrorTransitorioSol("red")],
     ["navegador (renderer caído, T14-a)", () => new ErrorTransitorioSol("navegador")],
     ["retorno_oauth (re-login de la cuenta, no del mensaje)", () => new ErrorTransitorioSol("retorno_oauth")],
-  ])("falla UNA vez con %s y SUNAT se recupera: la revisión siguiente trae los 3 mensajes", async (_n, error) => {
+  ])("falla UNA vez con %s y SUNAT se recupera: las revisiones siguientes traen los 3 mensajes", async (_n, error) => {
     sembrar(3);
     await armar({ falla: (id, n) => (id === idSunat(1) && n === 1 ? error() : undefined) }).correr();
-    await armar().correr(); // SUNAT ya responde
+    await armar().correr(); // SUNAT ya responde; el 1 está en enfriamiento y no bloquea a los demás
+    expect(conContenido().sort()).toEqual([2, 3].map(idSunat));
+    vi.setSystemTime(Date.now() + MS_ENFRIAMIENTO);
+    await armar().correr();
     expect(conContenido().sort()).toEqual([1, 2, 3].map(idSunat));
   });
 
   // DEFECTO (media, mismo origen): SUNAT lento a ratos (cada revisión la primera apertura agota su plazo) y luego normal. Tras 3
   // revisiones malas, 3 mensajes quedan marcados y ninguna revisión posterior los trae.
+  // T14 r2 (decisión 1): con el enfriamiento, la revisión normal trae el no marcado y, pasadas 24 h, la siguiente trae los 3
+  // marcados (la marca que queda en un mensaje ya con contenido no lo excluye de nada: deja de ser candidato por el contenido).
   it("3 revisiones con el primer mensaje en timeout y luego SUNAT normal: al final los 4 tienen contenido", async () => {
     sembrar(4);
     let malas = 3;
@@ -228,7 +242,11 @@ describe("075r2 ADV · T14-3: un fallo PASAJERO del portal no debe dejar el mens
       malas -= 1;
     }
     await armar().correr();
-    expect(lista().filter((m) => m.fallida).length).toBe(0);
+    expect(lista().filter((m) => m.fallidaEn !== null).length).toBe(3);
+    expect(conContenido()).toEqual([idSunat(4)]);
+    vi.setSystemTime(Date.now() + MS_ENFRIAMIENTO);
+    await armar().correr();
+    expect(lista().filter((m) => m.contenidoRuta === null).length).toBe(0);
     expect(conContenido().length).toBe(4);
   });
 
@@ -241,7 +259,7 @@ describe("075r2 ADV · T14-3: un fallo PASAJERO del portal no debe dejar el mens
   ])("(control) fallo de cuenta %s: no marca y la revisión siguiente lo trae", async (_n, error) => {
     sembrar(2);
     await armar({ falla: (id, n) => (id === idSunat(1) && n === 1 ? error() : undefined) }).correr();
-    expect(lista().some((m) => m.fallida)).toBe(false);
+    expect(lista().some((m) => m.fallidaEn !== null)).toBe(false);
     await armar().correr();
     expect(conContenido().sort()).toEqual([1, 2].map(idSunat));
   });
@@ -250,7 +268,7 @@ describe("075r2 ADV · T14-3: un fallo PASAJERO del portal no debe dejar el mens
     sembrar(3);
     const a = armar({ falla: (id) => (id === idSunat(1) ? new ErrorMarcadoSol() : undefined) });
     await a.correr();
-    expect(lista().find((m) => m.idSunat === idSunat(1))?.fallida).toBe(true);
+    expect(lista().find((m) => m.idSunat === idSunat(1))?.fallidaEn).not.toBeNull();
     expect(a.cuenta.logins).toBe(1);
   });
 });
@@ -278,24 +296,20 @@ describe("075r2 ADV · T14-b: el corte por inactividad no debe poder saltarse", 
   // DEFECTO (baja): el corte compara `Date.now()` (reloj de pared) mientras el adaptador cierra con `setTimeout` (monótono). Si el
   // reloj se corrige hacia atrás (NTP) durante una pausa, el worker cree que pasó menos tiempo del real. Pausa de 70 s reales con el
   // reloj de pared corregido 20 s: el worker ve 50 s (< 55) y llama con la sesión ya cerrada.
+  // T14 r2 (decisión 2): el tiempo real lo da el reloj monótono falso (`performance`, que `setSystemTime` no mueve); la sesión del
+  // doble cuenta con él, como el `setTimeout` del adaptador.
   it("reloj de pared corregido hacia atrás durante una pausa: no hay segundo login", async () => {
     sembrar(2);
-    let mono = 0;
-    const base = h.avanzar;
-    h.avanzar = (ms: number) => {
-      mono += ms;
-      base(ms);
-    };
     let n = 0;
     (await leerLectura()).mockImplementation(async () => {
       n += 1;
       if (n === 2) {
-        mono += 70_000; // tiempo real
-        vi.setSystemTime(Date.now() + 50_000); // pared: 70 s − 20 s de corrección
+        vi.advanceTimersByTime(70_000); // tiempo real
+        vi.setSystemTime(Date.now() - 20_000); // pared: 70 s − 20 s de corrección
       }
       return { activa: true, activadaPor: null, activadaEn: new Date() };
     });
-    const a = armar({ relojSesion: () => mono });
+    const a = armar({ relojSesion: () => performance.now() });
     await a.correr();
     expect(a.cuenta.logins).toBe(1);
   });
@@ -307,7 +321,7 @@ describe("075r2 ADV · T14-b: el corte por inactividad no debe poder saltarse", 
     const r = await a.correr();
     expect(a.solPortal.obtenerMensaje).not.toHaveBeenCalled();
     expect(r.aperturas).toBe(0);
-    expect(lista().some((m) => m.fallida)).toBe(false);
+    expect(lista().some((m) => m.fallidaEn !== null)).toBe(false);
     expect(a.cuenta.logins).toBe(1);
   });
 

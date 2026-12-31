@@ -46,7 +46,7 @@ export class SolPortalSoloAutorizados implements SolPortal {
     opciones: { cursor: string | null; limite: number; lecturaCompleta?: boolean },
   ): Promise<PaginaMensajesSol> {
     if (!autorizada(opciones)) return noDisponible();
-    return this.real.listarMensajes(credencial, opciones);
+    return delegar(() => this.real.listarMensajes(credencial, opciones));
   }
 
   obtenerMensaje(
@@ -55,7 +55,7 @@ export class SolPortalSoloAutorizados implements SolPortal {
     opciones: { maxBytesAdjunto: number; maxBytesMensaje: number; lecturaCompleta?: boolean },
   ): Promise<MensajeSol> {
     if (!autorizada(opciones)) return noDisponible();
-    return this.real.obtenerMensaje(credencial, idSunat, opciones);
+    return delegar(() => this.real.obtenerMensaje(credencial, idSunat, opciones));
   }
 
   obtenerDeclaraciones621(): Promise<Declaracion621[]> {
@@ -69,3 +69,12 @@ export class SolPortalSoloAutorizados implements SolPortal {
 
 /** Solo el booleano `true` propio de las opciones autoriza (ni `"true"` ni `1`, ni heredado: T14-4). Nunca lanza. */
 const autorizada = (opciones: unknown): boolean => lecturaCompletaPropia(opciones);
+
+/** La puerta siempre responde con una promesa: un fallo síncrono del real llega como rechazo, nunca como `throw` (T14 r2). */
+function delegar<T>(f: () => Promise<T>): Promise<T> {
+  try {
+    return Promise.resolve(f());
+  } catch (e) {
+    return Promise.reject(e instanceof Error ? e : new ErrorPortalSol("no_disponible"));
+  }
+}
