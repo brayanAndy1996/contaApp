@@ -11,6 +11,7 @@ vi.mock("@contapp/db", async (original) => ({
   leerClienteDto: vi.fn(),
   listarClientesFiltrado: vi.fn(),
   indicadorBuzon: vi.fn(),
+  leerLecturaCompleta: vi.fn(async () => null),
   asignar: vi.fn(),
 }));
 

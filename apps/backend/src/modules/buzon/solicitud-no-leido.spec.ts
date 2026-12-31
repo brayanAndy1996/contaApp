@@ -8,6 +8,8 @@ vi.mock("@contapp/db", async (original) => ({
   ...(await original<typeof import("@contapp/db")>()),
   leerMensajeBuzon: vi.fn(async () => h.mensaje),
   auditarBuzon: vi.fn(async () => undefined),
+  // 075: sin la casilla «Activar buzón».
+  leerLecturaCompleta: vi.fn(async () => ({ activa: false, activadaPor: null, activadaEn: null })),
 }));
 vi.mock("./apoyo.js", async (original) => ({
   ...(await original<typeof import("./apoyo.js")>()),

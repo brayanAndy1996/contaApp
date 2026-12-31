@@ -160,7 +160,7 @@ describe("075 · PUT lectura-completa: permiso buzon.autorizar_lectura (CA-2)", 
     expect(h.fijar).not.toHaveBeenCalled();
   });
 
-  it.each(["dueno", "administrador"])("rol %s: 200", async (rol) => {
+  it.each(["dueno", "admin"])("rol %s: 200", async (rol) => {
     h.rol = rol;
     const r = await fijar({ activa: true, confirmo: true });
     expect(r.status).toBe(200);

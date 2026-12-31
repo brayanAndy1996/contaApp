@@ -4,6 +4,7 @@ import {
   bloquearEstadoBuzon,
   fallaPorCredencialBuzon,
   elevarPrioridadBuzon,
+  leerLecturaCompleta,
   leerMensajeBuzon,
   marcarSolicitudBuzon,
   trabajoVivoPorClave,
@@ -104,7 +105,11 @@ export class SolicitudBuzonService {
           if (mensaje.contenidoRuta !== null) throw new ContenidoYaObtenido();
           // 046 (RF-126): con el portal real un mensaje no leído en SUNAT no se abre (abrirlo lo marcaría): 409 sin encolar. El estado es el
           // del último listado. Con `mock` (por omisión) sigue el comportamiento de 023: abrir un no leído es posible y `marcaLeido` es honesto.
-          if (soloLeidos() && !mensaje.leidoEnSunat) throw new BuzonError("no_leido");
+          // 075 (A-5): salvo que el cliente tenga activada la lectura completa. Es solo de interfaz: la autorización no viaja en el trabajo,
+          // el worker la vuelve a leer al ejecutar (CA-5).
+          if (soloLeidos() && !mensaje.leidoEnSunat && (await leerLecturaCompleta(tx, clienteId))?.activa !== true) {
+            throw new BuzonError("no_leido");
+          }
           await exigirCredencialSol(tx, clienteId);
         },
         async (tx, resultado) => {
