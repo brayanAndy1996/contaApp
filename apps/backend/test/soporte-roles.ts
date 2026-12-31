@@ -39,7 +39,7 @@ const esDeCliente = (p: string): boolean =>
 export function requisitos(p: Permiso): Permiso[] {
   const r: Permiso[] = [];
   if (p === "usuarios.gestionar" || p === "roles.gestionar") r.push("usuarios.ver");
-  if (p === "buzon.marcar_leido" || p === "buzon.atender") r.push("buzon.ver");
+  if (p === "buzon.marcar_leido" || p === "buzon.atender" || p === "buzon.autorizar_lectura") r.push("buzon.ver");
   if (p === "reglas.gestionar") r.push("reglas.ver");
   if (p === "prorrata.gestionar") r.push("prorrata.ver");
   if (esDeCliente(p)) r.push("clientes.ver");

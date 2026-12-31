@@ -72,6 +72,7 @@ const SONDAS: Partial<Record<Permiso, Sonda>> = {
   "buzon.ver": { pedir: () => ({ metodo: "GET", ruta: "/buzon/mensajes" }) },
   "buzon.marcar_leido": { pedir: () => ({ metodo: "POST", ruta: `/clientes/${cliente}/buzon/mensajes/${uuidInexistente()}/abrir`, cuerpo: {} }) },
   "buzon.atender": { pedir: () => ({ metodo: "POST", ruta: "/buzon/atencion", cuerpo: {} }) },
+  "buzon.autorizar_lectura": { pedir: () => ({ metodo: "PUT", ruta: `/clientes/${cliente}/buzon/lectura-completa`, cuerpo: {} }) },
   "reglas.ver": { pedir: () => ({ metodo: "GET", ruta: `/clientes/${cliente}/reglas` }) },
   "reglas.gestionar": { pedir: () => ({ metodo: "DELETE", ruta: `/clientes/${cliente}/reglas/${uuidInexistente()}` }) },
   "prorrata.ver": { pedir: () => ({ metodo: "GET", ruta: `/clientes/${cliente}/prorrata` }) },

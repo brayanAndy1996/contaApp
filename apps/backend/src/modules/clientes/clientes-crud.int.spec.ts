@@ -125,7 +125,8 @@ describe("CA-1 · alta correcta, razón social provisional y lectura posterior",
     expect(lista.body.find((x: any) => x.id === r.body.id)).toEqual({ ...r.body, buzon: { nuevos: 0, criticosNuevos: 0 } });
     const detalle = await llamar(E.titular, "GET", `/clientes/${r.body.id}`);
     expect(detalle.status).toBe(200);
-    expect(detalle.body).toEqual(r.body);
+    // 075: la ficha agrega la casilla «Activar buzón», apagada por omisión.
+    expect(detalle.body).toEqual({ ...r.body, lecturaBuzon: { activa: false, activadaPor: null, activadaEn: null } });
     expect((await c.fila(r.body.id)).tenant_id).toBe(E.tenantId);
   });
 
