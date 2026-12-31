@@ -21,10 +21,10 @@ describe("acciones de auditoría de 023", () => {
   it.each(NUEVAS)("accionAuditoriaSchema acepta %s", (a) => {
     expect(accionAuditoriaSchema.safeParse(a).success).toBe(true);
   });
-  it("suma cinco acciones con prefijo buzon. (024 suma dos más)", () => {
-    expect(ACCIONES_AUDITORIA.filter((a) => a.startsWith("buzon."))).toHaveLength(7); // 5 de 023 + buzon.atendido y buzon.atencion_deshecha (024)
+  it("suma cinco acciones con prefijo buzon. (024 suma dos más y 075 otras dos)", () => {
+    expect(ACCIONES_AUDITORIA.filter((a) => a.startsWith("buzon."))).toHaveLength(9); // 5 de 023 + buzon.atendido y buzon.atencion_deshecha (024) + buzon.lectura_* (075)
     expect(ACCIONES_AUDITORIA.filter((a) => a.startsWith("buzon.")).sort()).toEqual(
-      [...NUEVAS, "buzon.atendido", "buzon.atencion_deshecha"].sort(),
+      [...NUEVAS, "buzon.atendido", "buzon.atencion_deshecha", "buzon.lectura_activada", "buzon.lectura_desactivada"].sort(),
     );
   });
   it("no repite acciones y todas tienen forma entidad.hecho", () => {

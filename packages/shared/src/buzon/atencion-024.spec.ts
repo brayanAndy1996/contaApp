@@ -315,7 +315,7 @@ describe("acciones de auditoría de 024 (D-8)", () => {
   it.each(NUEVAS)("accionAuditoriaSchema acepta %s", (a) => {
     expect(accionAuditoriaSchema.safeParse(a).success).toBe(true);
   });
-  it("las acciones buzon.* son las 5 de 023 más estas 2", () => {
+  it("las acciones buzon.* son las 5 de 023 más estas 2 (y las 2 de 075)", () => {
     expect(ACCIONES_AUDITORIA.filter((a) => a.startsWith("buzon.")).sort()).toEqual(
       [
         "buzon.contenido_obtenido",
@@ -324,6 +324,8 @@ describe("acciones de auditoría de 024 (D-8)", () => {
         "buzon.contenido_visto",
         "buzon.adjunto_descargado",
         ...NUEVAS,
+        "buzon.lectura_activada",
+        "buzon.lectura_desactivada",
       ].sort(),
     );
   });

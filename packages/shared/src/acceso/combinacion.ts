@@ -11,7 +11,7 @@ export const PERMISOS_ROL_PROPIO: readonly Permiso[] = PERMISOS.filter(
 const CLIENTES: readonly Permiso[] = ["clientes.ver"];
 
 /**
- * U3: requisitos de cada permiso (24 reglas). Toda acción exige el `.ver` de su módulo y todo permiso de cliente,
+ * U3: requisitos de cada permiso (26 reglas). Toda acción exige el `.ver` de su módulo y todo permiso de cliente,
  * `clientes.ver`. Los permisos ausentes no tienen requisitos.
  */
 export const REQUISITOS_PERMISO: Readonly<
@@ -33,6 +33,7 @@ export const REQUISITOS_PERMISO: Readonly<
   "buzon.ver": CLIENTES,
   "buzon.marcar_leido": ["buzon.ver", "clientes.ver"],
   "buzon.atender": ["buzon.ver", "clientes.ver"],
+  "buzon.autorizar_lectura": ["buzon.ver", "clientes.ver"],
   "reglas.ver": CLIENTES,
   "reglas.gestionar": ["reglas.ver", "clientes.ver"],
   "prorrata.ver": CLIENTES,

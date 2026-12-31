@@ -23,10 +23,10 @@ const ENVIAR = "sire.enviar";
 const tiene = (rol: Rol, p: string) => tienePermiso(rol, p as never);
 
 describe("permiso sire.enviar", () => {
-  it("está en el catálogo, sin repetir, y el catálogo pasa a 25", () => {
+  it("está en el catálogo, sin repetir, y el catálogo pasa a 26", () => {
     expect(PERMISOS as readonly string[]).toContain(ENVIAR);
     expect(new Set(PERMISOS).size).toBe(PERMISOS.length);
-    expect(PERMISOS).toHaveLength(25);
+    expect(PERMISOS).toHaveLength(26);
   });
   it("tiene la forma modulo.accion del resto del catálogo", () => {
     expect(PERMISOS as readonly string[]).toContain(ENVIAR);
@@ -81,12 +81,12 @@ describe("sire.enviar frente a los roles propios (P-5: asignable; U3 de 030)", (
 });
 
 describe("el resto de la matriz de roles no cambia", () => {
-  it("contador 14, asistente 8 y lectura 4 permisos; dueno 25 y admin 24", () => {
+  it("contador 14, asistente 8 y lectura 4 permisos; dueno 26 y admin 25", () => {
     expect(PERMISOS_POR_ROL.contador.size).toBe(14);
     expect(PERMISOS_POR_ROL.asistente.size).toBe(8);
     expect(PERMISOS_POR_ROL.lectura.size).toBe(4);
-    expect(PERMISOS_POR_ROL.dueno.size).toBe(25);
-    expect(PERMISOS_POR_ROL.admin.size).toBe(24);
+    expect(PERMISOS_POR_ROL.dueno.size).toBe(26);
+    expect(PERMISOS_POR_ROL.admin.size).toBe(25);
   });
   it("admin tiene todo menos plan.gestionar", () => {
     expect([...PERMISOS_POR_ROL.admin].sort()).toEqual(PERMISOS.filter((p) => p !== "plan.gestionar").sort());

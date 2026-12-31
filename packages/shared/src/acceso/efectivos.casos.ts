@@ -26,21 +26,22 @@ export interface CasoEfectivo {
   exigeFactor: boolean;
 }
 
-/** U3: cada par (permiso, requisito). 24 reglas: 6 de módulo (`.ver`) y 18 de `clientes.ver` (032 suma `sire.enviar`). */
+/** U3: cada par (permiso, requisito). 26 reglas: 7 de módulo (`.ver`) y 19 de `clientes.ver` (032 suma `sire.enviar`; 075, `buzon.autorizar_lectura`). */
 export interface ReglaU3 {
   permiso: Permiso;
   requiere: Permiso;
 }
 
 export const REGLAS_U3: readonly ReglaU3[] = [
-  // Toda acción exige el `.ver` de su módulo (6).
+  // Toda acción exige el `.ver` de su módulo (7).
   { permiso: "usuarios.gestionar", requiere: "usuarios.ver" },
   { permiso: "roles.gestionar", requiere: "usuarios.ver" },
   { permiso: "buzon.marcar_leido", requiere: "buzon.ver" },
   { permiso: "buzon.atender", requiere: "buzon.ver" },
+  { permiso: "buzon.autorizar_lectura", requiere: "buzon.ver" },
   { permiso: "reglas.gestionar", requiere: "reglas.ver" },
   { permiso: "prorrata.gestionar", requiere: "prorrata.ver" },
-  // Todo permiso de cliente exige `clientes.ver` (18).
+  // Todo permiso de cliente exige `clientes.ver` (19).
   { permiso: "clientes.crear", requiere: "clientes.ver" },
   { permiso: "clientes.editar", requiere: "clientes.ver" },
   { permiso: "clientes.archivar", requiere: "clientes.ver" },
@@ -55,13 +56,14 @@ export const REGLAS_U3: readonly ReglaU3[] = [
   { permiso: "buzon.ver", requiere: "clientes.ver" },
   { permiso: "buzon.marcar_leido", requiere: "clientes.ver" },
   { permiso: "buzon.atender", requiere: "clientes.ver" },
+  { permiso: "buzon.autorizar_lectura", requiere: "clientes.ver" },
   { permiso: "reglas.ver", requiere: "clientes.ver" },
   { permiso: "reglas.gestionar", requiere: "clientes.ver" },
   { permiso: "prorrata.ver", requiere: "clientes.ver" },
   { permiso: "prorrata.gestionar", requiere: "clientes.ver" },
 ];
 
-/** Los 24 permisos que un rol propio puede tener (el catálogo menos `plan.gestionar`), en el orden del catálogo. */
+/** Los 25 permisos que un rol propio puede tener (el catálogo menos `plan.gestionar`), en el orden del catálogo. */
 export const PERMISOS_ASIGNABLES: readonly Permiso[] = [
   "estudio.configurar",
   "usuarios.ver",
@@ -82,6 +84,7 @@ export const PERMISOS_ASIGNABLES: readonly Permiso[] = [
   "buzon.ver",
   "buzon.marcar_leido",
   "buzon.atender",
+  "buzon.autorizar_lectura",
   "reglas.ver",
   "reglas.gestionar",
   "prorrata.ver",
@@ -124,7 +127,7 @@ function propio(
 
 const SISTEMA: readonly CasoEfectivo[] = [
   {
-    nombre: "sistema: Dueño (25 permisos, global)",
+    nombre: "sistema: Dueño (26 permisos, global)",
     rolSistema: "dueno",
     propio: null,
     permisos: [
@@ -148,6 +151,7 @@ const SISTEMA: readonly CasoEfectivo[] = [
       "buzon.ver",
       "buzon.marcar_leido",
       "buzon.atender",
+      "buzon.autorizar_lectura",
       "reglas.ver",
       "reglas.gestionar",
       "prorrata.ver",
@@ -159,7 +163,7 @@ const SISTEMA: readonly CasoEfectivo[] = [
     exigeFactor: true,
   },
   {
-    nombre: "sistema: Administrador (24 permisos, sin plan.gestionar, global)",
+    nombre: "sistema: Administrador (25 permisos, sin plan.gestionar, global)",
     rolSistema: "admin",
     propio: null,
     permisos: PERMISOS_ASIGNABLES,
@@ -238,8 +242,8 @@ const PROPIOS: readonly CasoEfectivo[] = [
     "reglas.ver",
     "prorrata.ver",
   ]),
-  propio("propio asignado con los 24 permisos asignables", "asignado", PERMISOS_ASIGNABLES),
-  propio("propio global con los 24 permisos asignables (nunca es Dueño: sin plan.gestionar)", "global", PERMISOS_ASIGNABLES),
+  propio("propio asignado con los 25 permisos asignables", "asignado", PERMISOS_ASIGNABLES),
+  propio("propio global con los 25 permisos asignables (nunca es Dueño: sin plan.gestionar)", "global", PERMISOS_ASIGNABLES),
   propio("propio global con los tres sensibles y sus requisitos", "global", [
     "usuarios.ver",
     "usuarios.gestionar",
