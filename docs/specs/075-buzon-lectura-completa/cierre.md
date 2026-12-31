@@ -60,3 +60,6 @@ Verificado sobre el diff `origin/main...HEAD` y las pruebas 075 de `sunat-sol` (
 2. **Prueba manual del usuario** con un cliente autorizado contra SUNAT real: pasos en `verificacion.md` («Queda para la prueba manual»).
    Sin comprobar todavía: varias aperturas seguidas en una sesión, la duración de la revisión y el valor real de `updateLeido`.
 3. T17: tras el acta, PR y tablero.
+
+## Prueba manual del usuario (T17)
+El usuario la corrió contra SUNAT real en su máquina (desarrollo, `SOL_PORTAL=playwright`) siguiendo `verificacion.md`: constancia legible, casilla apagada rechaza el no leído, activar con confirmación, revisiones de hasta 10 en un solo ingreso, «Abrir en SUNAT» con la casilla activa, desactivar y auditoría. Resultado informado: **todo funcionó**.

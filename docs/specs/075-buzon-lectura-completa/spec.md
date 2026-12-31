@@ -1,6 +1,6 @@
 # Spec 075 · Buzón SOL: lectura completa autorizada por cliente y constancias legibles
 
-Estado: aprobada (usuario, 2026-12-31)
+Estado: hecha (aprobada por el usuario 2026-12-31; prueba manual favorable)
 Nivel de riesgo: A — con la autorización, ContApp abre en SUNAT mensajes no leídos y SUNAT los marca como leídos (no se
 deshace). Cambia la regla «solo se abre lo ya leído» de 046 para los clientes autorizados.
 Cubre: buzón SOL (023, 024, 046) · pedido del usuario 2026-12-31 · RF-126 (se reemplaza su regla para clientes autorizados)

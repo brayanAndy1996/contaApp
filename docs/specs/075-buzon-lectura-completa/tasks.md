@@ -20,7 +20,7 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | T14 | Corregir hallazgos | backend | opus | T13 | — | — | [x] |
 | T15 | Verificar criterios CA-1..CA-10 | tester | sonnet | T14, T12 | — | — | [x] |
 | T16 | Revisión final contra la spec | arquitecto | opus | T15 | — | — | [x] |
-| T17 | Cerrar: commit, PR y estado (tras la prueba manual del usuario) | devops | haiku | T16 | — | — | [ ] |
+| T17 | Cerrar: commit, PR y estado (tras la prueba manual del usuario) | devops | haiku | T16 | — | — | [x] |
 
 Escalamientos: ninguno previsto. T7, T8, T9 y T14 en opus: SQL SECURITY DEFINER y la regla que marca leído en SUNAT (no se deshace).
 
