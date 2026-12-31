@@ -1,6 +1,6 @@
 # Spec 075 · Buzón SOL: lectura completa autorizada por cliente y constancias legibles
 
-Estado: borrador
+Estado: aprobada (usuario, 2026-12-31)
 Nivel de riesgo: A — con la autorización, ContApp abre en SUNAT mensajes no leídos y SUNAT los marca como leídos (no se
 deshace). Cambia la regla «solo se abre lo ya leído» de 046 para los clientes autorizados.
 Cubre: buzón SOL (023, 024, 046) · pedido del usuario 2026-12-31 · RF-126 (se reemplaza su regla para clientes autorizados)
@@ -68,10 +68,9 @@ de notificación se ven como texto legible.
 - Externas: prueba manual del usuario con un cliente autorizado.
 
 ## Preguntas abiertas
-- P-1: ¿Mostrar «Destinatario: razón social (RUC)» de la constancia? Propuesta: sí.
-- P-2: En producción, ¿la puerta `SOL_PUERTA_BUZON` sigue siendo obligatoria para los clientes autorizados? Con la casilla
-  activa, que se marque leído ya está autorizado, así que la puerta protegería solo a los no autorizados. Propuesta: la
-  puerta sigue siendo obligatoria para el **listado** de clientes no autorizados; los autorizados funcionan sin ella.
-- P-3: Tope de aperturas automáticas por revisión y cliente. Propuesta: 10 (la primera vez, un buzón de 74 mensajes se
-  completa en unas 8 revisiones; luego solo llegan los nuevos).
-- P-4: ¿También se abren solos los mensajes críticos (coactivas)? Propuesta: sí, todos; el aviso de crítico de 024 sigue saliendo.
+Resueltas por el usuario (2026-12-31), todas según la propuesta:
+- P-1: sí, «Destinatario: razón social (RUC)».
+- P-2: en producción, los clientes autorizados funcionan sin `SOL_PUERTA_BUZON`; la puerta sigue obligatoria para el
+  listado de los no autorizados.
+- P-3: tope de 10 aperturas automáticas por revisión y cliente.
+- P-4: los críticos también se abren solos; el aviso de crítico de 024 sigue saliendo.
