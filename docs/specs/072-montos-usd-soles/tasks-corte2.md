@@ -6,7 +6,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (c
 
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | CA | Estado |
 |---|---|---|---|---|---|---|---|---|
-| V0 | Comparar una venta USD real con su PDF ∥ todo | usuario | — | — | — | — | 18 | [ ] |
+| V0 | Comparar una venta USD real con su PDF ∥ todo | usuario | — | — | — | — | 18 | [x] |
 | A1 | Pruebas del XML convertido (rojo) | tester | sonnet | P-7 | ✓ | — | 15, 16 | [x] |
 | A2 | Reglas y lupa de compras | backend | opus | A1 | ✓ | — | 15, 16 | [x] |
 | A3 | Pantalla de la lupa de compras ∥ A4 | frontend | sonnet | A2 | — | — | 15 | [x] |
@@ -27,7 +27,7 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (c
 | B11 | E2E, datos antiguos y criterios | tester | sonnet | B8, B10 | — | — | 10 a 17 | [x] |
 | B12 | Guía y curso ∥ B11 | devops | haiku | B8, B10 | — | — | — | [x] |
 | B13 | Revisión final contra la spec | arquitecto | opus | A7, B11, B12 | — | — | 10 a 18 | [x] |
-| B14 | Cierre y publicación | devops | haiku | **V0**, P-8, B13 | — | — | 18 | [~] |
+| B14 | Cierre y publicación | devops | haiku | **V0**, P-8, B13 | — | — | 18 | [x] |
 
 La 060b espera a B14. Escalamientos: —
 

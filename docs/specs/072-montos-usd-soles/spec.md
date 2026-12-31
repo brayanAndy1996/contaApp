@@ -1,6 +1,6 @@
 # Spec 072 · Montos en soles para comprobantes en dólares
 
-Estado: corte 1 hecho (2026-12-24, PR #35); corte 2 aprobado (2026-12-30): P-7 (a) y P-8 (a); P-9 sin responder, no bloquea (spec aprobada por el usuario, 2026-12-23)
+Estado: corte 1 hecho (2026-12-24, PR #35); corte 2 hecho (2026-12-31, PR #45 y #46): P-7 (a), P-8 (a), P-1 comprobada «en soles»; P-9 sin responder, no bloquea (spec aprobada por el usuario, 2026-12-23)
 Nivel de riesgo: **A** — (1) sí: infla el crédito fiscal; (3) sí: nada lo señala; (4) sí: origen, tipo de cambio (TC), XML y datos guardados.
 Cubre: RF-193 (nuevo, M17); corrige RF-067, RF-069, RF-093, RF-100, RF-102 y RF-134 · HU-18, HU-25, HU-36
 
@@ -64,15 +64,15 @@ Nada se convierte solo ni se pisa (RNF-052).
 - [x] CA-7: volver a descargar lo mismo → 0 nuevas y 0 distintas.
 - [x] CA-8 (propiedad): el TC de una fila del SIRE no altera ningún total.
 - [x] CA-9: el mock entrega el SIRE en soles y su XML en dólares; grilla, edición y Excel dicen «en soles».
-- [ ] CA-10 (corte 2): venta del SIRE en USD de 375.00 + 67.50, TC 3.750, y una exonerada de 125.00; los otros 11 meses en 0.00 → la venta USD suma en el resumen 375.00, 67.50 y 442.50 (hoy 1406.25, 253.13 y 1659.38); IGV de ventas 67.50; coeficiente 75.00 % (hoy 91.84 %); excluirla da impacto −67.50 (hoy −253.13); su línea del archivo no cambia. Una boleta USD de 442.50 o 699.99 no exige cliente; una de 700.00, sí.
-- [ ] CA-11 (alta): US$ 100.03 + 18.01 con TC 3.750, a mano y desde el cruce SOL → se ven, guardan y escriben 375.11, 67.54 y 442.65, `USD`, `3.750`. Exportación de US$ 533.33 → 1999.99. Nota de −20.00 − 3.60 → −75.00 − 13.50. Sin TC, 400.
-- [ ] CA-12 (antiguas): una agregada de 100.00 + 18.00 con TC 3.750 → «por confirmar» y previo no apto; «Convertir», 375.00 + 67.50; «Ya están en soles», 100.00 + 18.00; volver al original la marca de nuevo. En 0.00 no bloquea.
-- [ ] CA-13 (corregir): la de 375.00 + 67.50 a 370.00 + 66.60 → 436.60, `USD`, `3.750`, 1 modificada, impacto −0.90; volver al original → 375.00 + 67.50. «Por confirmar» o sin TC, 409 y nada escrito.
-- [ ] CA-14 (redondeo): venta USD de 375.11 con IGV de 67.45 a 67.59 → sin error `IGV`; con 67.44 o 67.60, error. En PEN sigue ±0.01. Una venta de 0.50 + 0.10 con total 0.59 no cuadra; corregirla con los mismos montos la deja en 0.60.
-- [ ] CA-15 (lupa, compras y ventas): 375.11 + 67.54 = 442.65 y XML de US$ 100.03 + 18.01, TC 3.750 → nada difiere; con base 375.12, tampoco; con 375.13, difiere la base.
-- [ ] CA-16 (reglas): fila de CA-4 con TC 3.750 → R-ISC sugiere mover 187.50, con confirmación; nunca 50.00. Compra PEN con XML USD: sin cambios.
-- [ ] CA-17 (datos): tras migrar, ventas, versiones y SHA-256 de archivos son idénticos; descargar lo mismo, 0 nuevas y 0 distintas; un mes declarado y la prorrata usada no cambian; 5.000 ventas en < 2 s.
-- [ ] CA-18 (publicación): el PR de ventas no se fusiona sin la respuesta «en soles» de la comparación con el PDF (tarea V0 de `tasks-corte2.md`).
+- [x] CA-10 (corte 2): venta del SIRE en USD de 375.00 + 67.50, TC 3.750, y una exonerada de 125.00; los otros 11 meses en 0.00 → la venta USD suma en el resumen 375.00, 67.50 y 442.50 (hoy 1406.25, 253.13 y 1659.38); IGV de ventas 67.50; coeficiente 75.00 % (hoy 91.84 %); excluirla da impacto −67.50 (hoy −253.13); su línea del archivo no cambia. Una boleta USD de 442.50 o 699.99 no exige cliente; una de 700.00, sí.
+- [x] CA-11 (alta): US$ 100.03 + 18.01 con TC 3.750, a mano y desde el cruce SOL → se ven, guardan y escriben 375.11, 67.54 y 442.65, `USD`, `3.750`. Exportación de US$ 533.33 → 1999.99. Nota de −20.00 − 3.60 → −75.00 − 13.50. Sin TC, 400.
+- [x] CA-12 (antiguas): una agregada de 100.00 + 18.00 con TC 3.750 → «por confirmar» y previo no apto; «Convertir», 375.00 + 67.50; «Ya están en soles», 100.00 + 18.00; volver al original la marca de nuevo. En 0.00 no bloquea.
+- [x] CA-13 (corregir): la de 375.00 + 67.50 a 370.00 + 66.60 → 436.60, `USD`, `3.750`, 1 modificada, impacto −0.90; volver al original → 375.00 + 67.50. «Por confirmar» o sin TC, 409 y nada escrito.
+- [x] CA-14 (redondeo): venta USD de 375.11 con IGV de 67.45 a 67.59 → sin error `IGV`; con 67.44 o 67.60, error. En PEN sigue ±0.01. Una venta de 0.50 + 0.10 con total 0.59 no cuadra; corregirla con los mismos montos la deja en 0.60.
+- [x] CA-15 (lupa, compras y ventas): 375.11 + 67.54 = 442.65 y XML de US$ 100.03 + 18.01, TC 3.750 → nada difiere; con base 375.12, tampoco; con 375.13, difiere la base.
+- [x] CA-16 (reglas): fila de CA-4 con TC 3.750 → R-ISC sugiere mover 187.50, con confirmación; nunca 50.00. Compra PEN con XML USD: sin cambios.
+- [x] CA-17 (datos): tras migrar, ventas, versiones y SHA-256 de archivos son idénticos; descargar lo mismo, 0 nuevas y 0 distintas; un mes declarado y la prorrata usada no cambian; 5.000 ventas en < 2 s.
+- [x] CA-18 (publicación): el PR de ventas no se fusiona sin la respuesta «en soles» de la comparación con el PDF (tarea V0 de `tasks-corte2.md`).
 - [x] Casos reales: redondeo USD (cifras inventadas), San Juan ISC, mixta 21.48/1.61 y zapatilla.
 
 ## Decisiones cerradas que cambia

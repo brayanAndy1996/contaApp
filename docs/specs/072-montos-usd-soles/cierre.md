@@ -11,7 +11,7 @@
 
 ## Criterios
 - CA-1 a CA-9: cumplidos, con evidencia en `resultados.md` (T14 y T16c). Casos reales: cumplidos.
-- CA-10: pendiente, corte 2 (P-1).
+- CA-10 a CA-18: cumplidos en el corte 2 (abajo).
 
 ## Hallazgos
 - H-072-1 a 5 corregidos en T13; H-072-6 y 7 en T16. Ninguno abierto (`HALLAZGOS.md`).
@@ -39,9 +39,27 @@
 5. Sin vuelta atrás simple: la versión anterior volvería a convertir las altas nuevas. Se corrige hacia adelante.
 
 ## Pendiente
-- Corte 2 (espera P-1): ventas en soles (CA-10); alta de ventas en USD y agregadas antiguas; lupa y reglas con el XML convertido; quitar los avisos «sin comprobar»; adversarial, E2E y documentos. Lista en `tasks.md`.
 - 058 (`058-grilla-compras`): revisar R-1, R-2, R-7, CA-1 y CA-6 (ESTADO; la spec 072 nombra R-7, CA-1 y CA-6). Riesgos:
   - Poner TC a una fila del SIRE USD que no lo tenía: sin TC, SUNAT dejó los montos en dólares, y `monedaDeMontos` toma una fila del SIRE con TC como soles. Los dólares pasarían sin convertir. La R-6 de la 058 (TC solo en USD) no lo impide.
   - Corregir el TC: la CA-6 de la 058 espera soles nuevos; en una fila del SIRE con TC los soles vienen del SIRE y no deben cambiar (CA-8 de la 072). Decidir en la 058.
 - Descarga del SIRE: una compra en otra moneda, o en USD sin tipo de cambio, hace fallar toda la descarga. Se mantiene (spec 072, «Fuera de alcance»).
 - Texto preexistente «Se deshizo la operación (1 compras).» (`apps/frontend/lib/compras.ts`): el plural no concuerda con 1. No lo toca la 072.
+
+# Corte 2 (2026-12-31)
+
+## Qué quedó
+- **Entrega A, compras** (PR #45, 69fd87de): el XML en dólares se compara y mueve montos convertido a soles; confirmación obligatoria. Sugerencias viejas: «Volver a evaluar».
+- **Entrega B, ventas** (PR #46, 5119d4d9): las del SIRE con tipo de cambio se toman en soles; el alta guarda soles; las agregadas antiguas quedan «Por confirmar» y bloquean generar; una venta en dólares se corrige en soles. Migración 0117 (`moneda_montos` en `venta` y `venta_version`).
+- P-1 comprobada por el usuario con una venta real y su PDF: **«en soles»** (V0, 2026-12-31). Se calcula solo en `monedaDeMontosVenta`.
+
+## Criterios y verificación
+- CA-10 a CA-18 cumplidos (`resultados.md`). CI de los dos PR en verde (PostgreSQL 17, E2E incluida).
+- Hallazgos H-A4-1 y 2, H-A6-1, H-B9-1 a 3 y H-B11-1 (035), corregidos.
+
+## Al desplegar
+Respaldo → 0117 → backend y worker juntos. Después, resolver las «Por confirmar» y comparar el coeficiente de prorrata de los meses con ventas en dólares. **Sin vuelta a la versión anterior.** Guía 21.
+
+## Abierto
+- P-9: si se envió a SUNAT un archivo con ventas en dólares agregadas (el usuario no ha contestado). V0: falta también si los montos suman el total.
+- Consulta de prorrata cerca de su límite de 150 ms (`resultados.md`, B13). H-B11-2 y comprobantes repetidos del cruce SOL: `ESTADO.md`.
+- Caso conocido, sin cambiar: proveedor marcado ISC con IGV distinto de 0 y base igual al ISC: la sugerencia mueve toda la base y ese IGV queda sin base; pide confirmación.

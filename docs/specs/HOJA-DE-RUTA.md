@@ -16,11 +16,11 @@ Lee docs/prompt-orquestador.md y actúa como ese ORQUESTADOR, con estas precisio
 ```
 
 ## Orden
-Hechas: 053, 058, 059, 060a y el corte 1 de la 072. El contador pide la prorrata y el IGV **antes** que el envío.
+Hechas: 053, 058, 059, 060a y 072. El contador pide la prorrata y el IGV **antes** que el envío.
 
 | Etapa | Specs | Por qué ahí |
 |---|---|---|
-| 1 · En curso | 060a (hecha) → **072 corte 2** → 060b | La 060b cambia: el IVAP cuenta como no gravado (D-12) |
+| 1 · En curso | 060a y 072 (hechas) → **060b** | La 060b cambia: el IVAP cuenta como no gravado (D-12) |
 | 2 · Correcciones | **073** | Cambia decisiones ya construidas en 012, 058, 059 y 060 |
 | 3 · Ventas | 055 → **074** | La 074 reutiliza la lectura de varios XML o un ZIP de la 055 |
 | 4 · IGV | 063 → 064 | Hasta que exista la 062, el IGV se muestra «basado en datos no verificados» (§1.8.7) |
