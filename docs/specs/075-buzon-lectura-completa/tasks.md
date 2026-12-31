@@ -4,22 +4,22 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 |---|---|---|---|---|---|---|---|
-| T1 | Pruebas shared: permiso, esquemas de la casilla, `presentarContenidoBuzon` (rojo) | tester | sonnet | — | ✓ | — | [ ] |
-| T2 | Pruebas BD 0117: columnas, guarda, auditoría, permiso, candidatos y marca de fallo (rojo) | tester | sonnet | — ∥ | ✓ | — | [ ] |
-| T3 | Pruebas adaptador con SOL falso: apertura autorizada, varias aperturas en una sesión, `SolPortalSoloAutorizados` (rojo) | tester | sonnet | — ∥ | ✓ | — | [ ] |
-| T4 | Pruebas worker: botón abrir, aperturas dentro de la revisión (un login), puerta (rojo) | tester | sonnet | — ∥ | ✓ | — | [ ] |
-| T5 | Pruebas backend: endpoint de la casilla y 409 condicionado (rojo) | tester | sonnet | — ∥ | ✓ | — | [ ] |
-| T6 | Implementar shared | backend | sonnet | T1 | ✓ | — | [ ] |
-| T7 | Implementar migración 0117 y repositorio | backend | opus | T2, T6 | ✓ | — | [ ] |
-| T8 | Implementar puerto y adaptador | backend | opus | T3 ∥ T7 | ✓ | — | [ ] |
-| T9 | Implementar worker (extraer `obtenerYGuardarMensaje`, aperturas en la revisión) | backend | opus | T4, T7, T8 | ✓ | — | [ ] |
-| T10 | Implementar backend | backend | sonnet | T5, T7 ∥ T9 | ✓ | — | [ ] |
-| T11 | Pantallas: casilla en la ficha y constancia legible | frontend | sonnet | T6 ∥ T7–T10 | — | — | [ ] |
-| T12 | Guía 14 | devops | haiku | — ∥ | — | — | [ ] |
-| T13 | Ronda adversarial (1 ronda; 2.ª solo con hallazgos media/alta) | adversario | opus | T9, T10, T11 | — | ✓ | [ ] |
-| T14 | Corregir hallazgos | backend | opus | T13 | — | — | [ ] |
-| T15 | Verificar criterios CA-1..CA-10 | tester | sonnet | T14, T12 | — | — | [ ] |
-| T16 | Revisión final contra la spec | arquitecto | opus | T15 | — | — | [ ] |
+| T1 | Pruebas shared: permiso, esquemas de la casilla, `presentarContenidoBuzon` (rojo) | tester | sonnet | — | ✓ | — | [x] |
+| T2 | Pruebas BD 0117: columnas, guarda, auditoría, permiso, candidatos y marca de fallo (rojo) | tester | sonnet | — ∥ | ✓ | — | [x] |
+| T3 | Pruebas adaptador con SOL falso: apertura autorizada, varias aperturas en una sesión, `SolPortalSoloAutorizados` (rojo) | tester | sonnet | — ∥ | ✓ | — | [x] |
+| T4 | Pruebas worker: botón abrir, aperturas dentro de la revisión (un login), puerta (rojo) | tester | sonnet | — ∥ | ✓ | — | [x] |
+| T5 | Pruebas backend: endpoint de la casilla y 409 condicionado (rojo) | tester | sonnet | — ∥ | ✓ | — | [x] |
+| T6 | Implementar shared | backend | sonnet | T1 | ✓ | — | [x] |
+| T7 | Implementar migración 0117 y repositorio | backend | opus | T2, T6 | ✓ | — | [x] |
+| T8 | Implementar puerto y adaptador | backend | opus | T3 ∥ T7 | ✓ | — | [x] |
+| T9 | Implementar worker (extraer `obtenerYGuardarMensaje`, aperturas en la revisión) | backend | opus | T4, T7, T8 | ✓ | — | [x] |
+| T10 | Implementar backend | backend | sonnet | T5, T7 ∥ T9 | ✓ | — | [x] |
+| T11 | Pantallas: casilla en la ficha y constancia legible | frontend | sonnet | T6 ∥ T7–T10 | — | — | [x] |
+| T12 | Guía 14 | devops | haiku | — ∥ | — | — | [x] |
+| T13 | Ronda adversarial (1 ronda; 2.ª solo con hallazgos media/alta) | adversario | opus | T9, T10, T11 | — | ✓ | [x] |
+| T14 | Corregir hallazgos | backend | opus | T13 | — | — | [x] |
+| T15 | Verificar criterios CA-1..CA-10 | tester | sonnet | T14, T12 | — | — | [x] |
+| T16 | Revisión final contra la spec | arquitecto | opus | T15 | — | — | [x] |
 | T17 | Cerrar: commit, PR y estado (tras la prueba manual del usuario) | devops | haiku | T16 | — | — | [ ] |
 
 Escalamientos: ninguno previsto. T7, T8, T9 y T14 en opus: SQL SECURITY DEFINER y la regla que marca leído en SUNAT (no se deshace).
