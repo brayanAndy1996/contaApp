@@ -193,11 +193,16 @@ describe("historial de versiones (R-9, CA-8)", () => {
     montos: m,
     autor: n === 1 ? null : { id: randomUUID(), nombre: "Usuario de prueba", activo: true },
     en: "2026-12-27T10:00:00.000Z",
+    // 072 corte 2: en qué moneda están los montos de la versión.
+    monedaMontos: "PEN",
   });
   const cero = { ...componentes, baseGravada: "0.00", igv: "0.00", total: "0.00" };
 
-  it("las acciones son corregir, cero y original", () => {
-    expect([...exportado<readonly string[]>("ACCIONES_VERSION_VENTA")].sort()).toEqual(["cero", "corregir", "original"]);
+  // 072 corte 2 (plan «BD»): «convertir» y «confirmar».
+  it("las acciones son corregir, cero, original, convertir y confirmar", () => {
+    expect([...exportado<readonly string[]>("ACCIONES_VERSION_VENTA")].sort()).toEqual([
+      "cero", "confirmar", "convertir", "corregir", "original",
+    ]);
   });
 
   it.each(NUEVOS)("una versión del historial exige %s", (clave) => {

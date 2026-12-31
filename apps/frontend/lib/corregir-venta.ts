@@ -2,12 +2,15 @@ import {
   versionesVentaSchema,
   vistaCorregirVentaRespuestaSchema,
   type CorregirVenta,
+  type DecisionMonedaMontos,
   type NotasDeVentaDto,
   type VersionesVenta,
   type VistaCorregirVenta,
   type VistaCorregirVentaRespuesta,
 } from "@contapp/shared";
 import { useEffect, useRef, useState } from "react";
+import { MENSAJES_COMPRAS } from "./compras";
+import { conMiles } from "./montos-compras";
 import { pedirVentas, rutaDeVenta, type ErrorEscrituraVentas, type ResultadoVentas } from "./ventas";
 
 // «Corregir montos», «Poner en 0.00», «Volver al original» e «Historial» de una venta (spec 059b, C8; R-7 a R-10). El
@@ -18,7 +21,7 @@ import { pedirVentas, rutaDeVenta, type ErrorEscrituraVentas, type ResultadoVent
 export const ESPERA_VISTA_VENTA_MS = 400;
 
 /** Qué se eligió en el menú «Más» de una fila. */
-export type AccionMenuVenta = "corregir" | "cero" | "original" | "historial";
+export type AccionMenuVenta = "corregir" | "cero" | "original" | "historial" | DecisionMonedaMontos;
 
 export const MENSAJES_CORREGIR_VENTA = {
   masCorto: "Más",
@@ -67,7 +70,15 @@ export const MENSAJES_CORREGIR_VENTA = {
     corregir: "Corrección",
     cero: "Puesta en 0.00",
     original: "Vuelta al original",
+    // Spec 072: los mismos nombres que en compras.
+    convertir: MENSAJES_COMPRAS.accionesVersion.convertir_soles,
+    confirmar: MENSAJES_COMPRAS.accionesVersion.confirmar_soles,
   },
+  /** Spec 072 (R-9): corregir una venta en dólares. */
+  enSoles: (tipoCambio: string) =>
+    `Escribe los montos en soles (S/), como los declara el archivo. El comprobante está en dólares, tipo de cambio ${tipoCambio}: la moneda y el tipo de cambio no cambian.`,
+  volveraADolares: "El original tiene los montos en dólares: la venta vuelve a esos montos.",
+  volveraPorConfirmar: "Quedará «Por confirmar» y no podrás generar el archivo hasta confirmarla.",
   autorSire: "SIRE",
   autorManual: "Agregada a mano",
   cerrar: "Cerrar",
@@ -112,6 +123,10 @@ export function useVistaCorregirVenta(
   if (respuesta === null || respuesta.clave !== clave) return { estado: "calculando" };
   return respuesta.r.ok ? { estado: "lista", vista: respuesta.r.datos } : { estado: "error", error: respuesta.r };
 }
+
+/** Spec 072: monto de una versión con el signo de la moneda en que está; solo se usa si alguna versión está en dólares. */
+export const importeDeVersion = (monto: string, moneda: "PEN" | "USD"): string =>
+  `${moneda === "USD" ? "US$" : "S/"} ${conMiles(monto)}`;
 
 export const leerVersionesVenta = (clienteId: string, periodo: string, ventaId: string) =>
   pedirVentas(`${rutaDeVenta(clienteId, periodo, ventaId)}/versiones`, versionesVentaSchema);

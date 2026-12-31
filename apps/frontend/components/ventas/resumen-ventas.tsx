@@ -40,9 +40,9 @@ export function ResumenVentas({ resumen }: { resumen: ResumenVentasConEstado | n
           {M.avisoUsdSinTipoCambio}
         </Alert>
       )}
-      {resumen && resumen.avisos.includes("usd_sin_comprobar") && (
+      {resumen && resumen.avisos.includes("usd_por_confirmar") && (
         <Alert tono="aviso" role="status">
-          {M.avisoUsdSinComprobar}
+          {M.avisoUsdPorConfirmar(resumen.porConfirmar ?? 0)}
         </Alert>
       )}
       {resumen && (resumen.excluidas ?? 0) > 0 && (

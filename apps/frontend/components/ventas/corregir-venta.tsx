@@ -20,6 +20,7 @@ import {
   COMPONENTES_FIJOS_VENTA,
   COMPONENTES_VENTA,
   MENSAJES_VENTAS as M,
+  estaPorConfirmar,
   type ColumnaMontoVenta,
   type ComponenteVenta,
 } from "../../lib/ventas";
@@ -35,7 +36,7 @@ import { DialogoVenta } from "./version-venta";
 // Tras un 409 de versión se releen `/versiones` (la fila puede haber salido de la página filtrada). Lo tecleado se
 // conserva; no se vuelve a guardar hasta tener una versión posterior a la rechazada.
 
-type Vigente = Pick<VentaDto, "version" | "cuadra" | ColumnaMontoVenta>;
+type Vigente = Pick<VentaDto, "version" | "cuadra" | "estadoMontos" | ColumnaMontoVenta>;
 
 export function CorregirVentaDialogo({
   clienteId,
@@ -83,7 +84,13 @@ export function CorregirVentaDialogo({
   // «500» y «500.00» son el mismo monto.
   const hayCambios = !venta.cuadra || COMPONENTES_VENTA.some((c) => !iguales(montos[c], venta[c]));
   const excluida = (venta.exclusion ?? null) !== null;
-  const motivoDeBloqueo = excluida ? M.errores.venta_excluida! : bloqueo;
+  // 072 (R-9): una por confirmar o una en USD sin tipo de cambio no se corrige; puede pasar con el diálogo abierto.
+  const sinCorregir = estaPorConfirmar(venta)
+    ? M.errores.montos_sin_confirmar!
+    : venta.moneda === "USD" && venta.tipoCambio === null
+      ? M.errores.venta_sin_tipo_cambio!
+      : null;
+  const motivoDeBloqueo = excluida ? M.errores.venta_excluida! : (sinCorregir ?? bloqueo);
   const cuerpo = armado.success && hayCambios && motivoDeBloqueo === null ? armado.data : null;
 
   const vista = useVistaCorregirVenta(clienteId, periodo, venta, cuerpo);
@@ -114,7 +121,9 @@ export function CorregirVentaDialogo({
     }
     // `/versiones` no trae `cuadra`: es el de lo releído (D26, Σ de los doce = total, exacto), no el de la fila vieja.
     const cuadra = iguales(sumar(COMPONENTES_VENTA.map((c) => ultima.montos[c])), ultima.montos.total);
-    setReleida({ ...ultima.montos, version: ultima.n, cuadra });
+    // 072: otra persona pudo volver al original: una agregada en dólares queda otra vez por confirmar.
+    const estadoMontos = ultima.monedaMontos === "USD" && fila.moneda === "USD" ? "por_confirmar" : "en_soles";
+    setReleida({ ...ultima.montos, version: ultima.n, cuadra, estadoMontos });
   }
 
   async function reintentar(): Promise<void> {
@@ -187,6 +196,9 @@ export function CorregirVentaDialogo({
     >
       <DialogTitle className="text-lg">{titulo}</DialogTitle>
       <form onSubmit={(e) => void enviar(e)} noValidate className="flex flex-col gap-3">
+        {venta.moneda === "USD" && venta.tipoCambio !== null && sinCorregir === null && (
+          <p className="m-0 text-sm text-tinta-media">{T.enSoles(venta.tipoCambio)}</p>
+        )}
         <div className="grid grid-cols-2 gap-3">{COMPONENTES_FIJOS_VENTA.map((c) => campo(c))}</div>
         <GrupoOpcionales abierto={grupoAbierto} alAlternar={() => setGrupo(!grupoAbierto)}>
           <div className="grid grid-cols-2 gap-3">

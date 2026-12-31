@@ -18,8 +18,8 @@ export type ExclusionVenta = z.infer<typeof exclusionVigenteSchema>;
 /** Lo que lleva `VentaDto.exclusion`: la exclusión vigente o null. */
 export const exclusionVentaSchema = exclusionVigenteSchema.nullable();
 
-/** Spec 072: `usd_sin_comprobar` avisa que hay ventas en dólares cuyos montos no se sabe si ya vienen en soles. */
-export const AVISOS_RESUMEN_VENTAS = ["usd_sin_tipo_cambio", "usd_sin_comprobar"] as const;
+/** Spec 072: `usd_por_confirmar` avisa que hay ventas en dólares agregadas cuyos montos faltan confirmar. */
+export const AVISOS_RESUMEN_VENTAS = ["usd_sin_tipo_cambio", "usd_por_confirmar"] as const;
 export type AvisoResumenVentas = (typeof AVISOS_RESUMEN_VENTAS)[number];
 
 /** 060a: componentes que un periodo puede no usar; la grilla y el resumen los muestran solo si están en `columnasEnUso`. */
@@ -55,6 +55,8 @@ export const resumenVentasSchema = z.object({
   avisos: z.array(z.enum(AVISOS_RESUMEN_VENTAS)),
   ...estadoPeriodoRespuestaSchema.shape,
   excluidas: cantidad,
+  /** Spec 072: ventas en dólares por confirmar; un servidor anterior no lo envía → 0. */
+  porConfirmar: cantidad.default(0),
   /** 060a: columnas con algún monto distinto de 0.00 en el periodo entero, excluidas incluidas. */
   columnasEnUso: z.array(z.enum(COLUMNAS_VENTA_OPCIONALES)),
 });

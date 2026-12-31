@@ -97,8 +97,7 @@ export function igvCuadraConAlguna(
  * R-4: única decisión de si un IGV cuadra con su base; la usan R-MIX, la prevalidación de compras y ventas y la edición de
  * celdas. Aceptable: exactamente 0.00 (012 D18; en compras lo mira R-ISC), o con base distinta de cero, del mismo signo que la
  * base y a alguna de `tasas`. La tolerancia no salva un IGV sin base ni uno de signo contrario (H-012-1, H-053-1). `tol` es
- * obligatoria: compras pasa `toleranciaIgv` (072, R-5) y ventas `TOLERANCIA_IGV`. Uso interno de packages/domain (no se exporta
- * en dinero/index).
+ * obligatoria: la de `toleranciaIgv` (072, R-5). Uso interno de packages/domain (no se exporta en dinero/index).
  */
 export function igvAceptable(
   bi: Money,
@@ -112,13 +111,14 @@ export function igvAceptable(
 }
 
 /**
- * 060 (P-6): la misma decisión que `igvAceptable`, con ±0.01, sobre sumas que pueden no caber en NUMERIC(14,2). Exacta: nunca lanza por
+ * 060 (P-6): la misma decisión que `igvAceptable`, también con `tol` obligatoria, sobre sumas que pueden no caber en NUMERIC(14,2). Exacta: nunca lanza por
  * rango. Uso interno de packages/domain.
  */
 export function igvAceptableSuma(
   bi: Acumulado,
   igv: Acumulado,
   tasas: readonly VigenciaTasa[],
+  tol: Tolerancia,
 ): boolean {
   const base = new D(bi.toString());
   const suIgv = new D(igv.toString());
@@ -126,7 +126,7 @@ export function igvAceptableSuma(
   if (base.isZero() || base.isNegative() !== suIgv.isNegative()) return false;
   const exacta = exactoDesdeDecimal(base, "PEN");
   return tasas.some((v) =>
-    dentroDeTolerancia(suIgv.minus(centimosDeExacto(exacta.por(v.tasa))), TOLERANCIA_IGV),
+    dentroDeTolerancia(suIgv.minus(centimosDeExacto(exacta.por(v.tasa))), tol),
   );
 }
 

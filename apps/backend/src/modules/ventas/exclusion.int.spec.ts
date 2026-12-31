@@ -65,6 +65,7 @@ const COLUMNAS_DTO = [
   "descuentoBase",
   "descuentoIgv",
   "docContraparte",
+  "estadoMontos", // 072: viaja siempre
   "exclusion",
   "exonerada",
   "exportacion",
@@ -79,6 +80,7 @@ const COLUMNAS_DTO = [
   "numero",
   "origen",
   "otros",
+  "puedeVolverAlOriginal", // 072 (R-8): viaja siempre
   "serie",
   "tipo",
   "tipoCambio",
@@ -123,7 +125,7 @@ describe("CA-15 · excluir una venta del SIRE con error", () => {
     const r = await excluir(asistente, c, ids[2]!, { motivo: `  ${MOTIVO}  ` });
     expect(r.status, r.text).toBe(200);
     expect(Object.keys(r.body).sort()).toEqual(COLUMNAS_DTO);
-    expect(r.body).toMatchObject({ id: ids[2], origen: "sire", serie: "D001", numero: "1", total: "119.00", cuadra: false });
+    expect(r.body).toMatchObject({ id: ids[2], origen: "sire", serie: "D001", numero: "1", total: "119.00", cuadra: false, estadoMontos: "en_soles", puedeVolverAlOriginal: false });
     expect(r.body.exclusion).toEqual({ motivo: MOTIVO, por: asistente.id, en: expect.any(String) });
     expect(Number.isNaN(Date.parse(r.body.exclusion.en))).toBe(false);
     expect(r.headers["cache-control"]).toMatch(/no-store/);
@@ -234,7 +236,10 @@ describe("CA-15 · excluir una venta del SIRE con error", () => {
     expect(por[ids[2]!].exclusion).toEqual({ motivo: MOTIVO, por: asistente.id, en: expect.any(String) });
     expect(por[ids[0]!].exclusion).toBeNull();
     expect(por[ids[1]!].exclusion).toBeNull();
-    for (const f of r.body.filas) expect(Object.keys(f).sort()).toEqual(COLUMNAS_DTO);
+    for (const f of r.body.filas) {
+      expect(Object.keys(f).sort()).toEqual(COLUMNAS_DTO);
+      expect(f).toMatchObject({ estadoMontos: "en_soles", puedeVolverAlOriginal: false });
+    }
   });
 
   it("una excluida sigue contando como presente en la correlatividad (013 D7): sin faltantes y sin aviso de salto", async () => {
@@ -282,7 +287,7 @@ describe("CA-15 · restaurar la devuelve; el registro conserva quién excluyó y
     const r = await restaurar(contador, c, ids[2]!);
     expect(r.status, r.text).toBe(200);
     expect(Object.keys(r.body).sort()).toEqual(COLUMNAS_DTO);
-    expect(r.body).toMatchObject({ id: ids[2], total: "119.00" });
+    expect(r.body).toMatchObject({ id: ids[2], total: "119.00", estadoMontos: "en_soles", puedeVolverAlOriginal: false });
     expect(r.body.exclusion).toBeNull();
     const p = await previoOk(contador, c);
     expect(p.body).toMatchObject({ apto: false, generable: false, motivo: "prevalidacion_fallida", excluidas: [] });

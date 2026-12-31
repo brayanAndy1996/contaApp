@@ -15,7 +15,7 @@ de notificación se ven como texto legible.
 
 ### A · Casilla «Activar buzón» (autorización por cliente)
 1. Columna nueva en `cliente`: autorización de lectura completa (por omisión **desactivada**), con quién y cuándo se
-   activó (migración **0117**). Toda consulta dentro de `withTenant()`.
+   activó (migración **0118**). Toda consulta dentro de `withTenant()`.
 2. Permiso nuevo `buzon.autorizar_lectura`: por omisión lo tienen **Dueño** y **Administrador** (roles personalizados de
    030 pueden recibirlo). Sin el permiso, la casilla se ve deshabilitada.
 3. En la pantalla de Clientes (ficha del cliente) una casilla **«Activar buzón»**. Al marcarla, confirmación obligatoria:

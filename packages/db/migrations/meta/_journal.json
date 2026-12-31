@@ -824,15 +824,22 @@
     {
       "idx": 117,
       "version": "7",
-      "when": 1798733650095,
-      "tag": "0117_buzon_lectura_completa",
+      "when": 1798646136131,
+      "tag": "0117_venta_moneda_montos",
       "breakpoints": true
     },
     {
       "idx": 118,
       "version": "7",
-      "when": 1798736026937,
-      "tag": "0118_buzon_lectura_nace_desactivada",
+      "when": 1798760313660,
+      "tag": "0118_buzon_lectura_completa",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1798760331290,
+      "tag": "0119_buzon_lectura_nace_desactivada",
       "breakpoints": true
     }
   ]

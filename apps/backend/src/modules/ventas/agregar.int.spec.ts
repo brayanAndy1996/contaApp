@@ -83,6 +83,7 @@ const COLUMNAS_DTO = [
   "descuentoBase",
   "descuentoIgv",
   "docContraparte",
+  "estadoMontos", // 072: viaja siempre
   "exclusion", // 012b: la exclusión vigente (D12) o null
   "exonerada",
   "exportacion",
@@ -97,6 +98,7 @@ const COLUMNAS_DTO = [
   "numero",
   "origen",
   "otros",
+  "puedeVolverAlOriginal", // 072 (R-8): viaja siempre
   "serie",
   "tipo",
   "tipoCambio",
@@ -138,6 +140,8 @@ describe("CA-8 · agregar la 291", () => {
       igv: "1.89",
       exonerada: "0.00",
       total: "12.39",
+      estadoMontos: "en_soles",
+      puedeVolverAlOriginal: false,
     });
     expect(r.body.id).toMatch(/^[0-9a-f-]{36}$/);
 
@@ -201,10 +205,15 @@ describe("CA-8 · agregar la 291", () => {
       }),
     );
     expect(r.status, r.text).toBe(201);
+    // 072 (corte 2, R-7): lo guardado son los soles (cada columna × 3.300; 1.25 → 4.13), no los dólares.
     expect(r.body).toMatchObject({
       moneda: "USD",
       tipoCambio: "3.300",
-      total: "136.75",
+      baseGravada: "330.00",
+      igv: "59.40",
+      otros: "4.13",
+      total: "451.28",
+      estadoMontos: "en_soles",
       tipoDocContraparte: "6",
       docContraparte: "20700000011",
     });

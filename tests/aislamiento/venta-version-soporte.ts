@@ -14,6 +14,18 @@
 //       `n` ascendente e INCLUYE la 1 (los montos de `venta`, accion «original», usuarioId = `creada_por`: nulo en una del
 //       SIRE). Venta inexistente, o de otro estudio, cliente o periodo: [].
 //   schema/ventas.ts: `ventaVersion`.
+//
+// Spec 072, corte 2 (B2; migración 0117; plan-corte2 «BD»; lo implementa B4):
+//   VentaFila y VersionVenta suman `monedaMontos: "PEN" | null`, la marca de la versión (la de `VentaFila`, la de la vigente; en
+//     `original` de `leerFilasReemplazoVentas`, la de `venta`). Una versión «cero» sin marca se lee "PEN". La base NO deriva el estado
+//     «por confirmar»: eso lo decide el dominio.
+//   crearVentaManual, corregirVenta y ponerVentaEnCero escriben "PEN"; insertarVentas (SIRE e importación), sin marca;
+//   volverVentaAlOriginal copia la marca de `venta`.
+//   ventas/versiones.ts
+//     convertirVentaASoles(tx, { clienteId, periodo, ventaId, versionBase, usuarioId, montos }): Promise<void>   acción «convertir»
+//     confirmarVentaEnSoles(tx, { clienteId, periodo, ventaId, versionBase, usuarioId }): Promise<void>          acción «confirmar»
+//       Las dos marcan "PEN"; «confirmar» copia los montos vigentes. Rechazos: los de `corregirVenta`, y 23514 si la venta no es
+//       una agregada a mano por confirmar.
 import { exportado } from "./auth-soporte";
 import type { Tx } from "./soporte";
 import type { MONTOS_CERO } from "./ventas-soporte";
@@ -30,14 +42,16 @@ export interface VentaLeida extends Montos {
   version: number;
   corregida: boolean;
   exclusion: { motivo: string } | null;
+  monedaMontos: "PEN" | null;
 }
 
 export interface VersionVenta {
   n: number;
-  accion: "corregir" | "cero" | "original";
+  accion: "corregir" | "cero" | "original" | "convertir" | "confirmar";
   montos: Montos;
   usuarioId: string | null;
   creadaEn: Date;
+  monedaMontos: "PEN" | null;
 }
 
 export interface DatosVersionVenta {
@@ -57,6 +71,8 @@ const de =
 export const corregirVenta = de<[DatosVersionVenta & { montos: Montos }], void>("corregirVenta");
 export const ponerVentaEnCero = de<[DatosVersionVenta], void>("ponerVentaEnCero");
 export const volverVentaAlOriginal = de<[DatosVersionVenta], void>("volverVentaAlOriginal");
+export const convertirVentaASoles = de<[DatosVersionVenta & { montos: Montos }], void>("convertirVentaASoles");
+export const confirmarVentaEnSoles = de<[DatosVersionVenta], void>("confirmarVentaEnSoles");
 export const leerVersionesVenta = de<[string, string, string], VersionVenta[]>("leerVersionesVenta");
 
 export const listarVentas = de<[string, string, Record<string, unknown>], { filas: VentaLeida[]; total: number }>("listarVentas");
@@ -71,6 +87,7 @@ export const leerTotalesVentasProrrata = de<
   [string, string[]],
   { periodo: string; pen: Record<string, string>; usd: Record<string, string | null>[] }[]
 >("leerTotalesVentasProrrata");
+export const insertarVentas = de<[Record<string, unknown>, Record<string, unknown>[]], void>("insertarVentas");
 export const quitarVentaManual = de<[string], boolean>("quitarVentaManual");
 export const crearVentaManual = de<[Record<string, unknown>], VentaLeida>("crearVentaManual");
 export const excluirVenta = de<[Record<string, unknown>], { id: string } | null>("excluirVenta");

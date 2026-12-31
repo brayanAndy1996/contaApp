@@ -6,6 +6,7 @@ import { MENSAJES } from "../../lib/acceso";
 import {
   MENSAJES_CORREGIR_VENTA as T,
   cambiarVersionVenta,
+  importeDeVersion,
   useVersionesVenta,
 } from "../../lib/corregir-venta";
 import { conMiles, iguales } from "../../lib/montos-compras";
@@ -108,10 +109,17 @@ export function VersionVentaDialogo({
   const cancelar = useRef<HTMLButtonElement>(null);
   const titulo = `${accion === "cero" ? T.cero : T.volver} ${clave}`;
 
-  const original = datos?.versiones[0]?.montos;
-  const antes = datos?.versiones.find((v) => v.n === datos.version)?.montos;
+  const original = datos?.versiones[0];
+  const vigente = datos?.versiones.find((v) => v.n === datos.version);
+  const antes = vigente?.montos;
   const despues =
-    accion === "original" ? original : antes && Object.fromEntries(COLUMNAS_MONTO_VENTA.map((c) => [c, "0.00"]));
+    accion === "original" ? original?.montos : antes && Object.fromEntries(COLUMNAS_MONTO_VENTA.map((c) => [c, "0.00"]));
+  // 072: si alguna versión está en dólares, cada cifra dice en qué moneda está.
+  const conSigno = datos?.versiones.some((v) => v.monedaMontos === "USD") ?? false;
+  const monedaDespues = (accion === "original" ? original?.monedaMontos : vigente?.monedaMontos) ?? "PEN";
+  const importe = (monto: string, moneda: "PEN" | "USD") => (conSigno ? importeDeVersion(monto, moneda) : conMiles(monto));
+  const volveraADolares =
+    accion === "original" && vigente?.monedaMontos === "PEN" && original?.monedaMontos === "USD";
   const puedeConfirmar = !ocupado && !rechazado && bloqueo === null && antes !== undefined;
 
   async function confirmar(): Promise<void> {
@@ -158,6 +166,13 @@ export function VersionVentaDialogo({
           {T.notasCero(notas)}
         </p>
       )}
+      {volveraADolares && (
+        <p className="m-0 rounded-control border border-aviso-borde bg-aviso-fondo px-3.5 py-3 text-sm text-aviso">
+          {T.volveraADolares}
+          {/* Sin autor, la versión 1 vino del SIRE: esa no queda por confirmar. */}
+          {original!.autor !== null && ` ${T.volveraPorConfirmar}`}
+        </p>
+      )}
       {datos === null && errorDeLectura === null && (
         <p role="status" className="m-0 text-sm text-tinta-suave">
           {T.cargandoVersiones}
@@ -182,8 +197,8 @@ export function VersionVentaDialogo({
                   <TableHead scope="row" className="border-b-0 px-2 py-1.5 text-sm font-normal text-tinta">
                     {M.campos[c]}
                   </TableHead>
-                  <TableCell numerico className="px-2 py-1.5">{conMiles(antes[c])}</TableCell>
-                  <TableCell numerico className="px-2 py-1.5 font-semibold">{conMiles(despues[c]!)}</TableCell>
+                  <TableCell numerico className="px-2 py-1.5">{importe(antes[c], vigente!.monedaMontos)}</TableCell>
+                  <TableCell numerico className="px-2 py-1.5 font-semibold">{importe(despues[c]!, monedaDespues)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

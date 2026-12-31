@@ -213,8 +213,8 @@ interface CasoVenta {
 }
 
 function filaVenta(c: CasoVenta): FilaReemplazoVenta {
-  const moneda = c.moneda ?? "PEN";
-  const v = (x: string | undefined): Money => Money.desde(x ?? "0.00", moneda);
+  // 072 (R-1): los montos van en soles; `moneda` y el tipo de cambio son los del documento.
+  const v = (x: string | undefined): Money => Money.desde(x ?? "0.00", "PEN");
   const comp = {
     baseGravada: v(c.montos.baseGravada),
     descuentoBase: v(c.montos.descuentoBase),
@@ -240,7 +240,8 @@ function filaVenta(c: CasoVenta): FilaReemplazoVenta {
     comprobante: { tipo: c.tipo, serie: c.serie, numero: c.numero },
     contraparte: c.cliente,
     fechaEmision: c.fecha,
-    montos: { ...comp, total: Money.suma(Object.values(comp), moneda) },
+    montos: { ...comp, total: Money.suma(Object.values(comp), "PEN") },
+    moneda: c.moneda ?? "PEN",
     tipoCambio: c.tipoCambio ?? null,
     datosOficiales: datos,
   };
@@ -263,7 +264,7 @@ export function casosVentas(periodo: string, rucDeclarante: string): { caso: str
     { caso: "nota de crédito 07 de un periodo anterior (campos 16 y 18)", tipo: "07", serie: "F001", numero: "2", fecha: cal.enPeriodo(15), cliente: c1, nombre: "CLIENTE UNO SAC", montos: { baseGravada: "-30.00", igv: "-5.40" }, modificado: modAnterior },
     { caso: "nota de débito 08 de un periodo anterior (campos 15 y 17)", tipo: "08", serie: "F001", numero: "3", fecha: cal.enPeriodo(18), cliente: c1, nombre: "CLIENTE UNO SAC", montos: { baseGravada: "20.00", igv: "3.60" }, modificado: modAnterior },
     { caso: "tipo 14 con fecha de vencimiento del mes siguiente", tipo: "14", serie: "0001", numero: "4455", fecha: cal.enPeriodo(10), cliente: consumidor, montos: { baseGravada: "100.00", igv: "18.00" }, vence: cal.enMesSiguiente(5) },
-    { caso: "USD con tipo de cambio 3.300", tipo: "01", serie: "F002", numero: "1", fecha: cal.enPeriodo(20), cliente: c3, nombre: "CLIENTE TRES SAC", montos: { baseGravada: "200.00", igv: "36.00" }, moneda: "USD", tipoCambio: "3.3" },
+    { caso: "USD con tipo de cambio 3.300", tipo: "01", serie: "F002", numero: "1", fecha: cal.enPeriodo(20), cliente: c3, nombre: "CLIENTE TRES SAC", montos: { baseGravada: "660.00", igv: "118.80" }, moneda: "USD", tipoCambio: "3.3" },
     { caso: "ISC, ICBPER, exonerada, inafecta y otros", tipo: "01", serie: "F001", numero: "20", fecha: cal.enPeriodo(21), cliente: c1, nombre: "CLIENTE UNO SAC", montos: { baseGravada: "100.00", igv: "18.00", exonerada: "5.00", inafecta: "3.00", isc: "10.00", icbper: "0.50", otros: "1.00" } },
     { caso: "exportación sin cliente (campo 14; 11 a 13 vacíos)", tipo: "01", serie: "F001", numero: "21", fecha: cal.enPeriodo(22), cliente: consumidor, montos: { exportacion: "2000.00" } },
     { caso: "IVAP (campos 22 y 23)", tipo: "01", serie: "F001", numero: "22", fecha: cal.enPeriodo(23), cliente: c1, nombre: "CLIENTE UNO SAC", montos: { baseIvap: "500.00", ivap: "20.00" } },

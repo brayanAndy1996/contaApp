@@ -28,6 +28,7 @@ import {
   resumirVentas,
   validarFilaVenta,
   ventaAFila,
+  type MontosVenta,
 } from "@contapp/domain";
 import {
   COLUMNAS_VENTA_OPCIONALES,
@@ -35,6 +36,7 @@ import {
   saltoJustificarSchema,
   ventaAgregarSchema,
   ventaDatosSunatSchema,
+  vistaSolesVentaSchema,
   type CorrelatividadVentasDto,
   type DatosOficialesVenta,
   type DiferenciaVentasDto,
@@ -44,13 +46,14 @@ import {
   type ResumenVentasVista,
   type SaltoJustificadoDto,
   type VentaDto,
+  type VistaSolesVentaRespuesta,
 } from "@contapp/shared";
 import { AccesoError } from "../acceso/errores.js";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
 import { contextoDe } from "../clientes/contexto.js";
 import { Encolador } from "../trabajos/encolador.js";
-import { aPropuestaDto, aVentaDto, exigirCliente, exigirEscrituraVentas, idDe, montosDe, periodoDe } from "./apoyo.js";
+import { aPropuestaDto, aVentaDto, exigirCliente, exigirEscrituraVentas, idDe, montosEnSoles, periodoDe, porConfirmar } from "./apoyo.js";
 import { aRespuestaEstado } from "./estado.service.js";
 import { VentasError } from "./errores.js";
 
@@ -61,6 +64,23 @@ const TAMANO_POR_OMISION = 25;
 const MAXIMO_EXCLUIDAS_NOMBRADAS = 10;
 /** Cuántas notas se nombran por venta modificada; el resto solo cuenta en `total` (059a R-13). */
 const MAXIMO_NOTAS_NOMBRADAS = 10;
+
+/** 072: los montos que la vista en soles no recibe valen 0.00; el total no se lee: es la suma. */
+const EN_CERO: MontosVenta = Object.freeze({
+  baseGravada: "0.00",
+  descuentoBase: "0.00",
+  igv: "0.00",
+  descuentoIgv: "0.00",
+  exportacion: "0.00",
+  exonerada: "0.00",
+  inafecta: "0.00",
+  isc: "0.00",
+  baseIvap: "0.00",
+  ivap: "0.00",
+  icbper: "0.00",
+  otros: "0.00",
+  total: "0.00",
+});
 
 /** Orden numérico de dos números ya sin ceros a la izquierda: el más corto es menor. */
 const porNumero = (a: string, b: string): number => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
@@ -220,6 +240,7 @@ export class VentasService {
         total: { ...r.total },
         sinConvertir: r.sinConvertir.map((s) => ({ clave: s.clave, moneda: s.moneda })),
         avisos: [...r.avisos],
+        porConfirmar: filas.filter(porConfirmar).length,
         ...bloqueEstado,
         excluidas: todas.length - filas.length,
         // 060a (R-6): del periodo entero, también las excluidas: la grilla las muestra.
@@ -326,7 +347,23 @@ export class VentasService {
     }));
   }
 
-  /** D9: agrega una venta a mano. Cuadre exacto (0.00) y clave única en el periodo, también contra el SIRE. */
+  /** 072 (R-7): lo que guardaría el alta en dólares, antes de guardar. Solo calcula: no escribe ni mira el estado del periodo. */
+  async vistaSoles(
+    sesion: SesionResuelta,
+    alcance: Alcance,
+    clienteId: string,
+    periodoCrudo: string,
+    cuerpo: unknown,
+  ): Promise<VistaSolesVentaRespuesta> {
+    periodoDe(periodoCrudo);
+    const valor = vistaSolesVentaSchema.safeParse(cuerpo);
+    if (!valor.success) throw new AccesoError("solicitud_invalida");
+    const { moneda, tipoCambio, montos } = valor.data;
+    await this.db.withTenant(contextoDe(sesion), (tx) => exigirCliente(tx, clienteId, alcance, false));
+    return { montos: montosEnSoles({ ...EN_CERO, ...(montos as Partial<MontosVenta>) }, { moneda, tipoCambio }) };
+  }
+
+  /** D9: agrega una venta a mano. Cuadre exacto (0.00) en la moneda del documento y clave única en el periodo, también contra el SIRE. */
   async agregar(
     sesion: SesionResuelta,
     alcance: Alcance,
@@ -342,6 +379,8 @@ export class VentasService {
     if (!validada.ok) throw new AccesoError("solicitud_invalida");
     if (!validada.cuadra) throw new VentasError("venta_descuadrada");
     const f = validada.fila;
+    const tipoCambio = f.tipoCambio ?? null;
+    const montos = montosEnSoles(f, { moneda: f.moneda, tipoCambio });
     const ctx = contextoDe(sesion);
     // La serie se guarda en mayúsculas (la clave ya las normaliza) para que no cree una serie aparte en la correlatividad.
     const serie = f.serie.toUpperCase();
@@ -362,9 +401,10 @@ export class VentasService {
           tipoDocContraparte: f.tipoDocContraparte ?? TIPO_DOC_AUSENTE,
           docContraparte: f.docContraparte,
           moneda: f.moneda,
-          tipoCambio: f.tipoCambio ?? null,
+          tipoCambio,
+          // 072 (R-7): se escriben en la moneda del documento y se guardan en soles; `crearVentaManual` los marca `PEN`.
           // 060a: las cinco que el cuerpo no trae ya valen 0.00. FOB y gratuitas no se agregan a mano: quedan sin dato.
-          ...montosDe(f),
+          ...montos,
           // Spec 043: vencimiento, documento modificado y nombre del cliente (ya validados por `ventaAgregarSchema`).
           ...(valor.data.datosOficiales === undefined ? {} : { datosOficiales: valor.data.datosOficiales }),
         });

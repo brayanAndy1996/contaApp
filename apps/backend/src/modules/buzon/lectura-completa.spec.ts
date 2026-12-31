@@ -1,6 +1,6 @@
 // Spec 075 · T5 (rojo): casilla «activar buzón» (PUT), `lecturaBuzon` en GET /clientes/:id y el 409 `no_leido` condicionado (B-5).
 // Sin BD: el `BuzonModule` real y las guardas reales de permiso y alcance por HTTP; BD, `Encolador` y repositorios son dobles.
-// La auditoría `buzon.lectura_*` la escribe el trigger de 0117 (la cubre T2): aquí solo se exige que la escritura vaya en un
+// La auditoría `buzon.lectura_*` la escribe el trigger de 0118 (la cubre T2): aquí solo se exige que la escritura vaya en un
 // `withTenant` con el estudio y el usuario de la sesión, que es de donde el trigger toma el actor.
 // Contrato supuesto del repositorio (`@contapp/db`, T7):
 //   leerLecturaCompleta(tx, clienteId) -> { activa, activadaPor: string | null (nombre), activadaEn: Date | null }

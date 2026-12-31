@@ -11,7 +11,7 @@ import {
   VENTA_CREADA,
   instalarFetchCruce,
 } from "../../pruebas/cruce-ventas";
-import { MENSAJES_VENTAS as M } from "../../pruebas/ventas";
+import { BASE, MENSAJES_VENTAS as M, montosVentaDe } from "../../pruebas/ventas";
 import { AgregarVenta } from "./agregar-venta";
 
 // Spec 035 · T6 (rojo; CA-1, CA-2, CA-5, CA-6, D-7). `AgregarVenta` (013, D9) gana la prop opcional `prellenado`.
@@ -70,7 +70,16 @@ function montar(
   respuesta: { status: number; cuerpo?: unknown } = { status: 201, cuerpo: VENTA_CREADA },
   salto: { tipo: string; serie: string; desde: number; hasta: number } | null = null,
 ) {
-  const f = instalarFetchCruce({ extra: { [RUTA_AGREGAR]: respuesta } });
+  // 072 (B8): el alta en USD pide la vista en soles; las cifras son inventadas y las da el servidor.
+  const f = instalarFetchCruce({
+    extra: {
+      [RUTA_AGREGAR]: respuesta,
+      [`POST ${BASE}/vista-soles`]: {
+        status: 200,
+        cuerpo: { montos: montosVentaDe({ baseGravada: "3752.00", igv: "675.36", total: "4427.36" }) },
+      },
+    },
+  });
   const alAgregar = vi.fn();
   const alCancelar = vi.fn();
   render(
@@ -159,8 +168,10 @@ describe("<AgregarVenta prellenado /> · envío a 013 (cadenas, sin perder decim
     expect(typeof cuerpo.total).toBe("string");
   });
 
+  // 072 (B8): no se guarda sin ver los soles; se espera la vista antes de pulsar «Agregar».
   it("CA-5: la factura USD viaja con tipoCambio «3.752» exacto", async () => {
     const { f, usuario } = montar(FACTURA_USD);
+    await screen.findByText("S/ 4,427.36");
     await usuario.click(within(form()).getByRole("button", { name: M.agregar }));
     await vi.waitFor(() => expect(f.de(RUTA_AGREGAR)).toHaveLength(1));
     const cuerpo = f.de(RUTA_AGREGAR)[0]!.body as Record<string, unknown>;

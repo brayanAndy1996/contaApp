@@ -42,7 +42,7 @@ Inventarios de pruebas actualizados (sin cambiar su intención; ningún cambio d
 (solo con `KEY_PROVIDER=local`).
 
 ## Queda para la prueba manual del usuario (SUNAT real, con un cliente autorizado)
-Antes: `pnpm db:migrate` (0117 y 0118), build, y `SOL_PORTAL=playwright` igual en backend y worker (en desarrollo, el RUC en `SOL_RUCS_PERMITIDOS`).
+Antes: `pnpm db:migrate` (0118 y 0119), build, y `SOL_PORTAL=playwright` igual en backend y worker (en desarrollo, el RUC en `SOL_RUCS_PERMITIDOS`).
 
 1. Casilla apagada: abrir un no leído responde «no leído» y en SOL sigue no leído.
 2. Activar la casilla (ver el texto de confirmación, «Activado por X el ...» y la auditoría) y revisar el buzón: como mucho 10 mensajes, los

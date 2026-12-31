@@ -134,6 +134,8 @@ describe("0030 · existe con las columnas y tipos del plan (D14b)", () => {
         "fecha_vencimiento", "mod_fecha", "mod_tipo", "mod_serie", "mod_numero", "nombre_contraparte",
         // Spec 060a (0116): exportación, IVAP, descuentos y los dos informativos.
         "descuento_base", "descuento_igv", "exportacion", "base_ivap", "ivap", "valor_fob", "op_gratuitas",
+        // Spec 072 corte 2 (0117): la marca de la moneda de los montos.
+        "moneda_montos",
       ].sort(),
     );
     const por = Object.fromEntries(cols.map((c) => [c.column_name, c]));

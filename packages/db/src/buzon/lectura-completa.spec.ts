@@ -1,4 +1,4 @@
-// Spec 075 (T2, rojo): migración 0117 y repositorio de la lectura completa del buzón, contra la BD real. Necesita DATABASE_URL y
+// Spec 075 (T2, rojo): migración 0118 y repositorio de la lectura completa del buzón, contra la BD real. Necesita DATABASE_URL y
 // MIGRATIONS_DATABASE_URL: si faltan, FALLA (no se salta).
 //
 // CONTRATO que fijan estas pruebas (lo implementa T7 en `lectura-completa.ts`; todo con la `tx` de withTenant):
@@ -137,7 +137,7 @@ const dia = (n: number): string =>
   `2026-12-${String(n).padStart(2, "0")}T12:00:00.000000Z`;
 
 // ---- Columnas -----------------------------------------------------------------------------------------------------------------
-describe("0117 · columnas de la casilla en cliente", () => {
+describe("0118 · columnas de la casilla en cliente", () => {
   it("por omisión: desactivada, sin quién ni cuándo", async () => {
     const c = await nuevoCliente(A);
     expect(await columnas(c)).toEqual({ completa: false, por: null, en: null });
@@ -210,7 +210,7 @@ describe("0117 · columnas de la casilla en cliente", () => {
 });
 
 // ---- Guarda -------------------------------------------------------------------------------------------------------------------
-describe("0117 · solo contapp_backend cambia la casilla", () => {
+describe("0118 · solo contapp_backend cambia la casilla", () => {
   it.each([
     [
       "activar",
@@ -257,7 +257,7 @@ describe("0117 · solo contapp_backend cambia la casilla", () => {
 });
 
 // ---- Auditoría ----------------------------------------------------------------------------------------------------------------
-describe("0117 · auditoría de la casilla (CA-3)", () => {
+describe("0118 · auditoría de la casilla (CA-3)", () => {
   it("las dos acciones están en el catálogo de la BD", () => {
     expect(ACCIONES_AUDITORIA_BD).toContain("buzon.lectura_activada");
     expect(ACCIONES_AUDITORIA_BD).toContain("buzon.lectura_desactivada");
@@ -305,7 +305,7 @@ describe("0117 · auditoría de la casilla (CA-3)", () => {
 });
 
 // ---- RLS ----------------------------------------------------------------------------------------------------------------------
-describe("0117 · otro estudio no la lee ni la cambia (CA-2)", () => {
+describe("0118 · otro estudio no la lee ni la cambia (CA-2)", () => {
   it("leer devuelve null, fijar y UPDATE directo no cambian nada ni auditan", async () => {
     const c = await nuevoCliente(A);
     await fijar(A, c, true);
@@ -326,7 +326,7 @@ describe("0117 · otro estudio no la lee ni la cambia (CA-2)", () => {
 });
 
 // ---- Permiso ------------------------------------------------------------------------------------------------------------------
-describe("0117 · permiso buzon.autorizar_lectura", () => {
+describe("0118 · permiso buzon.autorizar_lectura", () => {
   const P = "buzon.autorizar_lectura";
   const texto = async (sql: string, v: unknown[] = []): Promise<string[]> =>
     (await admin.query(sql, v)).rows[0].p;
@@ -384,7 +384,7 @@ describe("0117 · permiso buzon.autorizar_lectura", () => {
 });
 
 // ---- Candidatos ---------------------------------------------------------------------------------------------------------------
-describe("0117 · candidatosAperturaBuzon", () => {
+describe("0118 · candidatosAperturaBuzon", () => {
   const ids = async (e: Estudio, c: string, tope = 10): Promise<string[]> =>
     (await comoWorker(e, (tx) => candidatosAperturaBuzon(tx, c, tope))).map(
       (m) => m.id,
@@ -448,7 +448,7 @@ describe("0117 · candidatosAperturaBuzon", () => {
 });
 
 // ---- Marca de fallo -----------------------------------------------------------------------------------------------------------
-describe("0117 · marca de apertura automática fallida", () => {
+describe("0118 · marca de apertura automática fallida", () => {
   const fila = async (id: string): Promise<Record<string, unknown>> =>
     (
       await admin.query(

@@ -188,9 +188,10 @@ describe("CA-5 · moneda sin convertir y nota de crédito en negativo", () => {
     ...o,
   });
 
-  it("USD con XML USD se compara sin convertir y sin aviso (redondeo USD)", async () => {
+  // 072 (corte 2, R-11): la venta está en soles (0.52 + 0.10 = 0.62) y el XML en dólares se convierte con su tipo de cambio.
+  it("USD con XML USD se compara en soles y sin aviso (redondeo USD)", async () => {
     const { c, ids } = await escenario([
-      fila("F001", 4062, { tipo: "01", tipoDocContraparte: "6", docContraparte: "20700000099", moneda: "USD", tipoCambio: "3.456", baseGravada: "0.15", igv: "0.03", total: "0.18" }),
+      fila("F001", 4062, { tipo: "01", tipoDocContraparte: "6", docContraparte: "20700000099", moneda: "USD", tipoCambio: "3.456", baseGravada: "0.52", igv: "0.10", total: "0.62" }),
     ]);
     await sembrarXml(c, { tipo: "01", serie: "F001", numero: "4062" }, detalleBase({}, {}));
     const r = await detalle(contador, c, ids[0]!);
@@ -198,6 +199,7 @@ describe("CA-5 · moneda sin convertir y nota de crédito en negativo", () => {
     expect(r.body.cabecera).toMatchObject({ moneda: "USD", tipoCambio: "3.456" });
     expect(r.body.xml).not.toHaveProperty("avisoMoneda");
     expect(r.body.comparacion.some((f: any) => f.difiere)).toBe(false);
+    expect(r.body.comparacion.find((f: any) => f.columna === "total")).toMatchObject({ xml: "0.62", xmlOriginal: "0.18" });
   });
 
   it("PEN con XML USD muestra el aviso y compara los números tal cual", async () => {

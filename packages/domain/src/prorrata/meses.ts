@@ -4,6 +4,8 @@
 import { Acumulado } from "../dinero/acumulado";
 import { Money } from "../dinero/index";
 import { tipoCambioUtil } from "../ventas/conversion";
+import { monedaDeMontosVenta, montosVentaPorConfirmar } from "../ventas/moneda-montos";
+import type { MontosVentaGuardados } from "../ventas/moneda-montos";
 import { ProrrataError } from "./errores";
 import { asegurarPeriodo } from "./ventana";
 
@@ -36,10 +38,8 @@ export interface TotalesSirePen {
   readonly inafecta: string;
 }
 
-/** Fila USD del SIRE: se convierte columna por columna como `resumirVentas` de 013. */
-export interface FilaUsdSire extends TotalesSirePen {
-  readonly tipoCambio: string | null;
-}
+/** Venta con documento en USD: suma en soles o, si sus montos siguen en dólares, se convierte columna por columna (como `resumirVentas`). */
+export interface FilaUsdSire extends TotalesSirePen, MontosVentaGuardados {}
 
 /** Totales de ventas SIRE del periodo: sumas PEN (SQL) y filas USD individuales. */
 export interface TotalesSire {
@@ -56,7 +56,7 @@ export interface MesFuente {
 }
 
 export type OrigenMes = "declarado" | "manual" | "sire" | "falta";
-export type AvisoMes = "usd_sin_tipo_cambio" | "sire_sin_exportaciones" | "manual_reemplazado" | "usd_sin_comprobar";
+export type AvisoMes = "usd_sin_tipo_cambio" | "sire_sin_exportaciones" | "manual_reemplazado" | "usd_por_confirmar";
 
 export interface MesProrrata {
   readonly periodo: string;
@@ -96,11 +96,6 @@ function objeto(o: unknown): Record<string, unknown> {
 /** Cadena canónica de Money en soles (lanza MontoInvalidoError o MontoFueraDeRangoError). */
 function soles(valor: unknown): Money {
   return Money.desde(valor as string, "PEN");
-}
-
-/** Cadena canónica de Money en dólares (columna de una fila USD del SIRE). */
-function dolares(valor: unknown): Money {
-  return Money.desde(valor as string, "USD");
 }
 
 /** Número de orden sin ceros a la izquierda, para compararlo como número (10 > 9). */
@@ -170,27 +165,32 @@ function desdeSire(periodo: string, sire: Record<string, unknown>): MesProrrata 
   const noGravadas: Acumulado[] = [Acumulado.desdeSuma(pen.exonerada), Acumulado.desdeSuma(pen.inafecta)];
   const avisos: AvisoMes[] = ["sire_sin_exportaciones"];
   let sinTipoCambio = false;
-  // 072 (corte 1): no se sabe si los montos de una USD convertida ya venían en soles; solo se avisa.
-  let usdConvertida = false;
+  let porConfirmar = false;
   for (const f of sire.usd as readonly unknown[]) {
-    const fila = objeto(f);
+    const fila = objeto(f) as unknown as FilaUsdSire;
+    const moneda = monedaDeMontosVenta(fila);
     // Montos validados aunque la fila no se convierta (ninguno entra como `number`).
-    const base = dolares(fila.baseGravada);
-    const descuento = dolares(fila.descuentoBase);
-    const exonerada = dolares(fila.exonerada);
-    const inafecta = dolares(fila.inafecta);
+    const base = Money.desde(fila.baseGravada, moneda);
+    const descuento = Money.desde(fila.descuentoBase, moneda);
+    const exonerada = Money.desde(fila.exonerada, moneda);
+    const inafecta = Money.desde(fila.inafecta, moneda);
+    if (moneda === "PEN") {
+      gravadas.push(Acumulado.de(base), Acumulado.de(descuento));
+      noGravadas.push(Acumulado.de(exonerada), Acumulado.de(inafecta));
+      continue;
+    }
     const tc = tipoCambioUtil(fila.tipoCambio);
     if (tc === null) {
       sinTipoCambio = true;
       continue;
     }
     // Columna por columna con el redondeo SUNAT, como `columnaUsdEnSoles` de 013, pero sin tope (la columna × tc puede no caber).
-    usdConvertida = true;
+    porConfirmar ||= montosVentaPorConfirmar(fila, [base, descuento, exonerada, inafecta]);
     gravadas.push(Acumulado.convertido(base, tc), Acumulado.convertido(descuento, tc));
     noGravadas.push(Acumulado.convertido(exonerada, tc), Acumulado.convertido(inafecta, tc));
   }
   if (sinTipoCambio) avisos.push("usd_sin_tipo_cambio");
-  if (usdConvertida) avisos.push("usd_sin_comprobar");
+  if (porConfirmar) avisos.push("usd_por_confirmar");
   return mes(periodo, "sire", sumar(gravadas), Acumulado.cero(), sumar(noGravadas), avisos);
 }
 

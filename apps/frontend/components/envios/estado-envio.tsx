@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EnvioDetalleDto, TrabajoVista } from "@contapp/shared";
 import { MENSAJES } from "../../lib/acceso";
-import { MENSAJES_ARCHIVO } from "../../lib/archivos";
+import { avisosMonedaDe } from "../../lib/archivos";
 import {
   MENSAJES_ENVIO as M,
   TIPOS_TRABAJO_ENVIO,
@@ -178,7 +178,7 @@ export function EstadoEnvio({
         {e.numTicket !== null && <span className="text-sm text-tinta-media">{M.ticket(e.numTicket)}</span>}
       </div>
 
-      <AvisosMoneda avisos={e.avisosMoneda} textos={MENSAJES_ARCHIVO.avisosMoneda.envio} />
+      <AvisosMoneda avisos={e.avisosMoneda} textos={avisosMonedaDe(libro).envio} />
 
       {puedeEnviar && sinVerificar && !ambiguo && <p className="m-0 text-sm text-tinta-suave">{M.verificarAntesDeReenviar}</p>}
       {puedeEnviar && sinCoincidencia && <p className="m-0 text-sm text-tinta-suave">{M.sinCoincidencia}</p>}

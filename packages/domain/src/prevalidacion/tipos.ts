@@ -66,9 +66,9 @@ export type CodigoError =
   | "USD_SIN_TC"
   | "TC_INVALIDO"
   | "CONVERSION_USD"
-  // 072 (P-2): agregada con los montos en dólares, sin confirmar.
+  // 072 (P-2; en ventas, R-8): agregada con los montos en dólares, sin confirmar.
   | "MONTOS_POR_CONFIRMAR"
-  // 072 (H-072-3): montos en dólares en una fila que debe llevarlos en soles.
+  // 072 (H-072-3): montos en dólares en una compra que debe llevarlos en soles.
   | "MONTOS_EN_DOLARES"
   | "DUPLICADO"
   | "SIN_FILAS"
@@ -126,7 +126,7 @@ export interface ResumenCambios {
 // ---------------------------------------------------------------- ventas (spec 012b, D12; plan, Contratos: Dominio)
 export type EstadoFilaVenta = "original" | "agregada" | "excluida";
 
-/** Fila de ventas del periodo a generar. La moneda es la de sus `montos` (las trece columnas, todas en la misma). */
+/** Fila de ventas del periodo a generar. `moneda` y TC son los del documento; `montos` lleva la moneda en que están (072, R-1), la misma en las trece columnas. */
 export interface FilaReemplazoVenta {
   /** ^[A-Za-z0-9_-]{1,64}$, único en la llamada. */
   readonly id: string;
@@ -137,7 +137,9 @@ export interface FilaReemplazoVenta {
   /** AAAA-MM-DD. */
   readonly fechaEmision: string;
   readonly montos: Readonly<Record<ColumnaVenta, Money>>;
-  /** Obligatorio si la fila es USD; `null` si es PEN. */
+  /** La del documento (la que va al TXT). Obligatoria: sin ella un documento en USD pasaría por uno en soles (072). */
+  readonly moneda: Moneda;
+  /** Obligatorio si el documento es USD; `null` si es PEN. */
   readonly tipoCambio: string | null;
   /** Datos del formato oficial (043): vencimiento, documento modificado y nombre del cliente. */
   readonly datosOficiales?: DatosOficiales;

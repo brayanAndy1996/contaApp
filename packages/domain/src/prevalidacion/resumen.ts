@@ -181,13 +181,13 @@ export function resumirCopias(originales: readonly FilaCopia[], vigentes: readon
 
 // ---------------------------------------------------------------- ventas (012b)
 /**
- * IGV de la venta en PEN y su descuento (060, R-7; el IVAP no es IGV), o `null` si es USD y no convierte (sin TC, TC
- * inválido o fuera de NUMERIC(14,2)). En USD, `redondearSunat(columna × tc)` por columna (010 D7), como resumirVentas
+ * IGV de la venta en PEN y su descuento (060, R-7; el IVAP no es IGV), o `null` si está en dólares y no convierte (sin TC, TC
+ * inválido o fuera de NUMERIC(14,2)). Solo si los montos están en dólares (072), `redondearSunat(columna × tc)` por columna (010 D7), como resumirVentas
  * (013): no exige que la venta cuadre.
  */
 function igvVentaEnPen(f: FilaVentaCopia): readonly Money[] | null {
   const partes = [f.montos.igv, f.montos.descuentoIgv];
-  if (f.moneda === "PEN") return partes;
+  if (f.montos.igv.moneda === "PEN") return partes;
   const tc = f.tipoCambio === null ? null : tipoCambioDe(f.tipoCambio);
   if (tc === null) return null;
   try {
@@ -201,14 +201,14 @@ function igvVentaEnPen(f: FilaVentaCopia): readonly Money[] | null {
 
 /** 059b: lo único que se corrige de una venta son sus trece montos. */
 function corregida(original: FilaVentaCopia, vigente: FilaVentaCopia): boolean {
-  if (original.moneda !== vigente.moneda) return true;
+  if (original.montos.total.moneda !== vigente.montos.total.moneda) return true;
   return COLUMNAS_VENTA.some((c) => !original.montos[c].igual(vigente.montos[c]));
 }
 
 /**
  * Resumen de ventas sobre copias ya leídas: `modificadas` son las corregidas (059b) y el impacto es
  * solo el total: Σ IGV de las vigentes no excluidas − Σ IGV de las originales, en PEN, con su descuento
- * (060). Una excluida resta su IGV; la USD sin TC va a `filasSinConvertir` y no suma en ningún lado.
+ * (060). Una excluida resta su IGV; la que está en dólares sin TC va a `filasSinConvertir` y no suma en ningún lado.
  */
 export function resumirCopiasVentas(
   originales: readonly FilaVentaCopia[],

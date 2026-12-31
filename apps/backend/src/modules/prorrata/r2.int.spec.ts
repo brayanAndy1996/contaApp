@@ -197,15 +197,29 @@ describe("H-026-2-6 · ventas USD de M sin tipo de cambio: el IGV estimado lo av
     expect(r.body.igvEstimado.avisos).toEqual(["ventas_usd_sin_tipo_cambio"]);
   });
 
-  it("control: una venta USD CON tipo de cambio se incluye y solo avisa que no está comprobada (072)", async () => {
-    const c = await conVentasM([facturaVenta("F002", 1, "100.00", "18.00", { moneda: "USD", tipoCambio: "3.700", total: "118.00" })]);
+  // 072 (corte 2, R-6): la del SIRE con tipo de cambio trae el IGV en soles: suma tal cual y sin aviso.
+  it("control: una venta USD del SIRE con tipo de cambio se incluye con sus soles y sin aviso", async () => {
+    const c = await conVentasM([facturaVenta("F002", 1, "370.00", "66.60", { moneda: "USD", tipoCambio: "3.700", total: "436.60" })]);
     const r = await ver(c);
     expect(r.status, r.text).toBe(200);
     const rv = await v.http(contador, "GET", `${rutaVentasPeriodo(c.id, M)}/resumen`);
+    expect(r.body.igvEstimado.igvVentas).toBe("1866.60");
     expect(r.body.igvEstimado.igvVentas).toBe(rv.body.total.igv);
-    expect(r.body.igvEstimado.igvVentas).not.toBe("1800.00");
-    expect(r.body.igvEstimado.avisos).toEqual(["ventas_usd_sin_comprobar"]);
-    expect(rv.body.avisos).toEqual(["usd_sin_comprobar"]);
+    expect(r.body.igvEstimado.avisos).toEqual([]);
+    expect(rv.body.avisos).toEqual([]);
+    cumpleContrato(r.body);
+  });
+
+  it("control: una agregada en dólares por confirmar se convierte y avisa", async () => {
+    const c = await conVentasM([]);
+    await v.sembrarVentas(E.tenantId, c.id, [facturaVenta("F002", 1, "100.00", "18.00", { moneda: "USD", tipoCambio: "3.700", total: "118.00" })], {
+      usuarioId: u(), periodo: M, origen: "manual",
+    });
+    const r = await ver(c);
+    expect(r.status, r.text).toBe(200);
+    expect(r.body.igvEstimado).toMatchObject({ igvVentas: "1866.60", avisos: ["ventas_usd_por_confirmar"] });
+    const rv = await v.http(contador, "GET", `${rutaVentasPeriodo(c.id, M)}/resumen`);
+    expect(rv.body.avisos).toEqual(["usd_por_confirmar"]);
     cumpleContrato(r.body);
   });
 

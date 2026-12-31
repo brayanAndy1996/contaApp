@@ -181,8 +181,13 @@ describe("ventaAFila · mapeo", () => {
     expect(compraLeidaAFila(compraLeida()).fila).not.toHaveProperty("datosOficiales");
   });
 
-  it("una venta USD conserva el tipo de cambio y sus montos en USD; en PEN va null", () => {
-    const usd = ventaAFila(ventaLeida({ moneda: "USD", tipoCambio: "3.300" }));
+  // 072 (R-6, R-8): en dólares solo quedan los montos de una agregada sin confirmar; los del SIRE con TC ya están en soles.
+  it("una venta USD lleva la moneda del documento, el TC y la moneda en que están sus montos; en PEN el TC va null", () => {
+    const sire = ventaAFila(ventaLeida({ moneda: "USD", tipoCambio: "3.300" })) as ReturnType<typeof ventaAFila> & { moneda?: string };
+    expect([sire.moneda, sire.tipoCambio, sire.montos.total.moneda]).toEqual(["USD", "3.300", "PEN"]);
+    const marcada = ventaAFila(ventaLeida({ origen: "manual", monedaMontos: "PEN", moneda: "USD", tipoCambio: "3.300" }));
+    expect(marcada.montos.total.moneda).toBe("PEN");
+    const usd = ventaAFila(ventaLeida({ origen: "manual", moneda: "USD", tipoCambio: "3.300" }));
     expect(usd.tipoCambio).toBe("3.300");
     expect(usd.montos.total.moneda).toBe("USD");
     expect(ventaAFila(ventaLeida({ moneda: "PEN", tipoCambio: "3.300" })).tipoCambio).toBeNull();

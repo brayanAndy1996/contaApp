@@ -510,7 +510,8 @@ test("CA-4: el Excel con un filtro trae todo el periodo; «=1+1» es texto y la 
     "Base gravada": "100.00",
     IGV: "18.00",
     Total: "118.00",
-    "Moneda de los montos": "Sin comprobar",
+    // Spec 072 (corte 2, R-6): decía «Sin comprobar»; la del SIRE con tipo de cambio ya consta en soles.
+    "Moneda de los montos": "Soles",
     "Tipo doc. cliente": "",
     "N.º doc. cliente": "",
   });

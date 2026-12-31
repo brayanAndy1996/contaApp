@@ -231,7 +231,8 @@ describe("ventas · entrada imposible lanza (no es un dato corregible)", () => {
     expect(() => prev([filaVenta(), filaVenta()])).toThrow(EntradaPrevalidacionInvalidaError);
     expect(() => prev([{ ...filaVenta(), estado: "modificada" } as never])).toThrow(EntradaPrevalidacionInvalidaError);
     const mezcla = filaVenta();
-    const usd = filaVenta({ moneda: "USD", tipoCambio: "3.300" });
+    // 072 (R-1): con TC, una venta USD del SIRE trae los montos en soles; la mezcla se arma con montos en dólares.
+    const usd = filaVenta({ moneda: "USD", tipoCambio: "3.300", montosEn: "USD" });
     expect(() => prev([{ ...mezcla, montos: { ...mezcla.montos, igv: usd.montos.igv } }])).toThrow(EntradaPrevalidacionInvalidaError);
   });
 

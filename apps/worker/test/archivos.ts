@@ -327,7 +327,7 @@ const SELECT_VENTA = `select v.id, v.origen, v.tipo, v.serie, v.numero, v.fecha:
             v.exportacion::text as exportacion, v.descuento_base::text as descuento_base,
             v.descuento_igv::text as descuento_igv, v.base_ivap::text as base_ivap, v.ivap::text as ivap,
             v.fecha_vencimiento::text as fecha_vencimiento, v.mod_fecha::text as mod_fecha, rtrim(v.mod_tipo) as mod_tipo, v.mod_serie,
-            v.mod_numero, v.nombre_contraparte`;
+            v.mod_numero, v.nombre_contraparte, v.moneda_montos`;
 const SQL_VENTAS: Record<"original" | "vigente", string> = {
   original: `${SELECT_VENTA}, false as excluida
        from venta v
@@ -347,7 +347,9 @@ async function versionesVigentes(admin: ContappDb, clienteId: string, periodo: s
   const hay = await admin.pool.query("select to_regclass('public.venta_version') is not null as hay");
   if (hay.rows[0].hay !== true) return new Map();
   const r = await admin.pool.query(
-    `select distinct on (venta_id) venta_id, base_gravada::text as base_gravada, igv::text as igv, exonerada::text as exonerada,
+    // 072: la marca de la versión vigente; una «cero» sin marca vale PEN, como la lee `packages/db`.
+    `select distinct on (venta_id) venta_id, case accion when 'cero' then 'PEN' else moneda_montos end as moneda_montos,
+            base_gravada::text as base_gravada, igv::text as igv, exonerada::text as exonerada,
             inafecta::text as inafecta, isc::text as isc, icbper::text as icbper, otros::text as otros, total::text as total,
             exportacion::text as exportacion, descuento_base::text as descuento_base, descuento_igv::text as descuento_igv,
             base_ivap::text as base_ivap, ivap::text as ivap
@@ -390,6 +392,7 @@ export async function ventasPlanas(
     ivap: f.ivap as string,
     total: f.total as string,
     excluida: f.excluida as boolean,
+    monedaMontos: f.moneda_montos as "PEN" | null,
     ...datosDeFila(f, false),
   }));
 }

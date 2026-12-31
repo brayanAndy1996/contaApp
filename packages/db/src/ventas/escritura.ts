@@ -9,6 +9,7 @@ import type { ContextoInsercionVentas, VentaFila, VentaNueva } from "./tipos";
 // El lote viaja como un solo json de cadenas: el texto SQL no depende de la cantidad de filas ni de los datos, y el
 // destino aplica las conversiones y los límites de columna (serie varchar(4), NUMERIC(14,2), fecha) con error, no con
 // truncamiento. json y no jsonb: se recorre una sola vez y armar el binario costaba un 10 % de la inserción (060a).
+// No nombra `moneda_montos` (072): lo del SIRE se guarda sin marca, y el dominio decide en qué moneda está.
 // 20.000 filas no caben en un solo INSERT parametrizado (65.535 parámetros): se parte en lotes.
 const SQL_INSERTAR = `insert into venta (cliente_id, periodo, propuesta_id, origen, clave, tipo, serie, numero, numero_n,
     fecha, tipo_doc_contraparte, doc_contraparte, moneda, tipo_cambio, ${MONTOS_VENTA.join(", ")}, valor_fob, op_gratuitas,
@@ -23,13 +24,14 @@ const SQL_INSERTAR = `insert into venta (cliente_id, periodo, propuesta_id, orig
       ${MONTOS_VENTA.map((m) => `${m} text`).join(", ")}, valor_fob text, op_gratuitas text, fecha_vencimiento text, mod_fecha text,
       mod_tipo text, mod_serie text, mod_numero text, nombre_contraparte text)`;
 
+// `moneda_montos` siempre 'PEN' (072, R-1): quien agrega ya convirtió los montos a soles.
 // numero_n se deriva igual que en el lote: entero si `numero` tiene de 1 a 8 dígitos (D7).
 const SQL_CREAR_MANUAL = `insert into venta (cliente_id, periodo, propuesta_id, origen, clave, tipo, serie, numero,
     numero_n, fecha, tipo_doc_contraparte, doc_contraparte, moneda, tipo_cambio, creada_por, fecha_vencimiento, mod_fecha, mod_tipo,
-    mod_serie, mod_numero, nombre_contraparte, valor_fob, op_gratuitas, ${MONTOS_VENTA.join(", ")})
+    mod_serie, mod_numero, nombre_contraparte, valor_fob, op_gratuitas, moneda_montos, ${MONTOS_VENTA.join(", ")})
   values ($1, $2, null, 'manual', $3, $4, $5, $6::text,
     case when $6::text ~ '^[0-9]{1,8}$' then $6::text::integer end,
-    $7, $8, $9, $10, $11, $12, $13::date, $14::date, $15, $16, $17, $18, $19, $20,
+    $7, $8, $9, $10, $11, $12, $13::date, $14::date, $15, $16, $17, $18, $19, $20, 'PEN',
     ${MONTOS_VENTA.map((_, i) => `$${i + 21}`).join(", ")})
   returning ${COLUMNAS_VENTA}`;
 
@@ -71,7 +73,10 @@ export async function insertarVentas(
   }
 }
 
-/** Agrega una venta a mano (origen `manual`, sin propuesta). Una clave repetida, también contra el SIRE, lanza `23505`. */
+/**
+ * Agrega una venta a mano (origen `manual`, sin propuesta), con la marca PEN: los montos de `nueva` YA están en soles, también en una en
+ * dólares (`ventaEnSoles` del dominio). Una clave repetida, también contra el SIRE, lanza `23505`.
+ */
 export async function crearVentaManual(
   tx: TxConsulta,
   nueva: VentaNueva & { clienteId: string; periodo: string; creadaPor: string },

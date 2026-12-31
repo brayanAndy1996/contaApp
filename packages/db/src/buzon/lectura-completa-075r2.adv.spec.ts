@@ -1,4 +1,4 @@
-// 075 · T13 ronda 2 · ataques a 0118 (la casilla nace desactivada, T14-1), a desactivar en archivados (T14-2) y a la marca
+// 075 · T13 ronda 2 · ataques a 0119 (la casilla nace desactivada, T14-1), a desactivar en archivados (T14-2) y a la marca
 // `apertura_auto_fallida_en` (T14-3) contra la BD real. Necesita DATABASE_URL y MIGRATIONS_DATABASE_URL (superusuario).
 // Caminos de alta que la ronda 1 no probó: COPY, INSERT … SELECT que copia un cliente autorizado, el dueño de la tabla y el
 // superusuario, y el rol de login común (contapp_app) que el worker puede cambiar por contapp_backend.
@@ -84,7 +84,7 @@ async function como(rol: string, sql: string, params: unknown[] = []): Promise<s
   }
 }
 
-describe("075r2 ADV · 0118: ningún camino crea un cliente ya autorizado", () => {
+describe("075r2 ADV · 0119: ningún camino crea un cliente ya autorizado", () => {
   it("worker: INSERT … SELECT que copia las columnas de un cliente autorizado (otro RUC): 42501", async () => {
     const origen = await clienteNuevo("origen");
     await comoBackend((tx) => fijarLecturaCompleta(tx, origen, true));
@@ -150,7 +150,7 @@ describe("075r2 ADV · 0118: ningún camino crea un cliente ya autorizado", () =
     expect(await auditoriaLectura(id)).toEqual(["buzon.lectura_activada"]);
   });
 
-  // DEFECTO (baja, defensa en profundidad): la guarda de 0117/0118 confía en `current_user = 'contapp_backend'`, pero backend y worker
+  // DEFECTO (baja, defensa en profundidad): la guarda de 0118/0119 confía en `current_user = 'contapp_backend'`, pero backend y worker
   // entran con el MISMO rol de login (contapp_app, miembro de contapp_backend y de contapp_worker con SET). Desde la conexión del
   // worker basta `SET LOCAL ROLE contapp_backend` para activar la casilla de cualquier cliente del estudio (y la auditoría la atribuye
   // al usuario del contexto). «Solo la activa el estudio» depende solo de la disciplina del código del worker.

@@ -42,7 +42,7 @@ export interface VersionArchivo {
 
 /** Lo que inserta el worker: la versión y el id los da quien llama (el id es también el nombre del ZIP en el storage). */
 export type NuevaVersionArchivo = Omit<VersionArchivo, "generadoEn"> & {
-  /** Spec 072: `true` en compras (todos los montos en soles). `null` en ventas: sus dólares están sin comprobar (P-1). */
+  /** Spec 072: `true` en los dos libros (todos los montos en soles); `null` en lo generado antes de que lo fueran. */
   montosEnSoles: boolean | null;
 };
 

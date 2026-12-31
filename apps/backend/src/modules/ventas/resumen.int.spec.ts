@@ -71,7 +71,8 @@ const CERO = {
 const COLUMNAS = Object.keys(CERO) as Array<keyof typeof CERO>;
 
 describe("CA-9 · resumen por tipo con las filas del contribuyente de prueba", () => {
-  it("cantidad y sumas exactas en soles por tipo: la NC resta, la USD se convierte y la USD sin tipo de cambio queda aparte", async () => {
+  // 072 (corte 2, R-6): la F002-1 del SIRE ya trae los montos en soles (el fixture pasa a 660.00 + 118.80): mismas cifras, sin convertir.
+  it("cantidad y sumas exactas en soles por tipo: la NC resta, la USD ya viene en soles y la USD sin tipo de cambio queda aparte", async () => {
     const c = await nuevo();
     await v.sembrarVentas(E.tenantId, c.id, filasFixtureVentas(), {
       usuarioId: E.titular.id,
@@ -84,10 +85,10 @@ describe("CA-9 · resumen por tipo con las filas del contribuyente de prueba", (
           tipo: "01",
           cantidad: 4,
           ...CERO,
-          baseGravada: "1160.00", // 200 + 300 + 0 + (200 × 3.300 = 660.00)
-          igv: "208.80", // 36 + 54 + 0 + (36 × 3.300 = 118.80)
+          baseGravada: "1160.00", // 200 + 300 + 0 + 660.00
+          igv: "208.80", // 36 + 54 + 0 + 118.80
           exonerada: "150.00",
-          total: "1518.80", // 236 + 354 + 150 + 778.80 (Σ de las columnas convertidas)
+          total: "1518.80", // 236 + 354 + 150 + 778.80
         },
         {
           tipo: "03",
@@ -115,8 +116,9 @@ describe("CA-9 · resumen por tipo con las filas del contribuyente de prueba", (
         total: "1784.30",
       },
       sinConvertir: [{ clave: "01|F002|2", moneda: "USD" }],
-      // 072 (corte 1): la USD convertida va además «sin comprobar».
-      avisos: expect.arrayContaining(["usd_sin_tipo_cambio", "usd_sin_comprobar"]),
+      // 072 (corte 2): la USD del SIRE ya no avisa; no hay agregadas por confirmar.
+      avisos: ["usd_sin_tipo_cambio"],
+      porConfirmar: 0,
       estado: "abierto", // 012b: estado del periodo de ventas
       por: null, // 017 P-1: quién y cuándo marcó el periodo (nadie todavía)
       autor: null,
@@ -173,6 +175,7 @@ describe("CA-9 · resumen por tipo con las filas del contribuyente de prueba", (
     );
   });
 
+  // 072 (corte 2): solo se convierte al leer una agregada por confirmar; una del SIRE ya viene en soles.
   it("el redondeo de la USD es por columna (half-up): 0.15 y 0.03 a 3.300 dan 0.50 y 0.10 y el total es 0.60, no 0.59", async () => {
     const c = await nuevo();
     await v.sembrarVentas(
@@ -188,7 +191,7 @@ describe("CA-9 · resumen por tipo con las filas del contribuyente de prueba", (
           total: "0.18",
         }),
       ],
-      { usuarioId: E.titular.id },
+      { usuarioId: E.titular.id, origen: "manual" },
     );
     const r = await resumen(contador, c.id);
     expect(r.body.porTipo).toEqual([
@@ -202,8 +205,7 @@ describe("CA-9 · resumen por tipo con las filas del contribuyente de prueba", (
       },
     ]);
     expect(r.body.sinConvertir).toEqual([]);
-    // 072 (corte 1): los montos de ventas no cambian; solo se avisa que la USD no está comprobada.
-    expect(r.body.avisos).toEqual(["usd_sin_comprobar"]);
+    expect(r.body.avisos).toEqual(["usd_por_confirmar"]);
   });
 
   it("solo ventas USD sin tipo de cambio: no se suman, salen todas en sinConvertir y la respuesta trae el aviso", async () => {
@@ -233,6 +235,7 @@ describe("CA-9 · resumen por tipo con las filas del contribuyente de prueba", (
       total: { cantidad: 0, ...CERO },
       sinConvertir: [],
       avisos: [],
+      porConfirmar: 0, // 072
       estado: "abierto",
       por: null,
       autor: null,

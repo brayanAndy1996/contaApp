@@ -110,7 +110,13 @@ export function EditarDatosSunatVenta({
         tipo={venta.tipo}
         valores={valores}
         alCambiar={poner}
-        nombreObligatorio={exigeNombreCliente(venta.tipo, venta.moneda, venta.total, venta.exportacion)}
+        // 072: el umbral es en soles; solo quedan en dólares una por confirmar o una sin tipo de cambio.
+        nombreObligatorio={exigeNombreCliente(
+          venta.tipo,
+          venta.moneda === "USD" && (venta.tipoCambio === null || venta.estadoMontos === "por_confirmar") ? "USD" : "PEN",
+          venta.total,
+          venta.exportacion,
+        )}
         errorNombre={errorNombre}
         deshabilitado={ocupado}
       />

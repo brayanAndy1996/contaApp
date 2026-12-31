@@ -12,7 +12,7 @@ import { aLecturaBuzonDto } from "./mapeo.js";
 /**
  * Casilla «Activar buzón» del cliente (spec 075, A-2, A-3): autorización para que ContApp abra también los mensajes no leídos. Solo
  * guarda la decisión; no encola nada ni llama a SUNAT. Quién y cuándo los pone la BD con el usuario del `withTenant`, y la auditoría
- * (antes y después) el trigger de 0117.
+ * (antes y después) el trigger de 0118.
  */
 @Injectable()
 export class AutorizacionBuzonService {

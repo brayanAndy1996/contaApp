@@ -1,5 +1,5 @@
 {
-  "id": "77a38a86-e301-43f0-8fbc-41a94ad7df0f",
+  "id": "85d4e616-a190-4b26-b440-b11ac686a6df",
   "prevId": "2b58b71c-b4cf-4ae0-bc86-a82d29d287d7",
   "version": "7",
   "dialect": "postgresql",
@@ -235,25 +235,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "buzon_lectura_completa": {
-          "name": "buzon_lectura_completa",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "buzon_lectura_por": {
-          "name": "buzon_lectura_por",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "buzon_lectura_en": {
-          "name": "buzon_lectura_en",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -299,19 +280,6 @@
             "id"
           ],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "cliente_buzon_lectura_por_usuario_id_fk": {
-          "name": "cliente_buzon_lectura_por_usuario_id_fk",
-          "tableFrom": "cliente",
-          "tableTo": "usuario",
-          "columnsFrom": [
-            "buzon_lectura_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -363,10 +331,6 @@
         "cliente_moneda_habitual_valida": {
           "name": "cliente_moneda_habitual_valida",
           "value": "\"cliente\".\"moneda_habitual\" in ('PEN','USD')"
-        },
-        "cliente_buzon_lectura_coherente": {
-          "name": "cliente_buzon_lectura_coherente",
-          "value": "\"cliente\".\"buzon_lectura_completa\" = (\"cliente\".\"buzon_lectura_en\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -913,7 +877,7 @@
       "checkConstraints": {
         "rol_permiso_catalogo": {
           "name": "rol_permiso_catalogo",
-          "value": "\"rol_permiso\".\"permiso\" IN ('estudio.configurar', 'usuarios.ver', 'usuarios.gestionar', 'roles.gestionar', 'clientes.ver', 'clientes.crear', 'clientes.editar', 'clientes.archivar', 'clientes.asignar', 'credenciales.editar', 'sire.descargar', 'sire.clasificar', 'sire.aprobar_generar', 'sire.enviar', 'ajustes.crear', 'ajustes.generar', 'buzon.ver', 'buzon.marcar_leido', 'buzon.atender', 'buzon.autorizar_lectura', 'reglas.ver', 'reglas.gestionar', 'prorrata.ver', 'prorrata.gestionar', 'auditoria.ver')"
+          "value": "\"rol_permiso\".\"permiso\" IN ('estudio.configurar', 'usuarios.ver', 'usuarios.gestionar', 'roles.gestionar', 'clientes.ver', 'clientes.crear', 'clientes.editar', 'clientes.archivar', 'clientes.asignar', 'credenciales.editar', 'sire.descargar', 'sire.clasificar', 'sire.aprobar_generar', 'sire.enviar', 'ajustes.crear', 'ajustes.generar', 'buzon.ver', 'buzon.marcar_leido', 'buzon.atender', 'reglas.ver', 'reglas.gestionar', 'prorrata.ver', 'prorrata.gestionar', 'auditoria.ver')"
         }
       },
       "isRLSEnabled": false
@@ -2683,6 +2647,12 @@
           "type": "numeric(14, 2)",
           "primaryKey": false,
           "notNull": false
+        },
+        "moneda_montos": {
+          "name": "moneda_montos",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2833,6 +2803,10 @@
         "venta_moneda_valida": {
           "name": "venta_moneda_valida",
           "value": "\"venta\".\"moneda\" IN ('PEN', 'USD')"
+        },
+        "venta_moneda_montos_valida": {
+          "name": "venta_moneda_montos_valida",
+          "value": "\"venta\".\"moneda_montos\" IS NULL OR \"venta\".\"moneda_montos\" = 'PEN'"
         },
         "venta_propuesta_segun_origen": {
           "name": "venta_propuesta_segun_origen",
@@ -3902,6 +3876,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'0.00'"
+        },
+        "moneda_montos": {
+          "name": "moneda_montos",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -3989,7 +3969,11 @@
         },
         "venta_version_accion_valida": {
           "name": "venta_version_accion_valida",
-          "value": "\"venta_version\".\"accion\" IN ('corregir', 'cero', 'original')"
+          "value": "\"venta_version\".\"accion\" IN ('corregir', 'cero', 'original', 'convertir', 'confirmar')"
+        },
+        "venta_version_moneda_montos_valida": {
+          "name": "venta_version_moneda_montos_valida",
+          "value": "\"venta_version\".\"moneda_montos\" IS NULL OR \"venta_version\".\"moneda_montos\" = 'PEN'"
         },
         "venta_version_cero_en_cero": {
           "name": "venta_version_cero_en_cero",
@@ -6026,7 +6010,7 @@
         },
         "auditoria_accion_valida": {
           "name": "auditoria_accion_valida",
-          "value": "\"auditoria\".\"accion\" IN ('sesion.ingreso', 'invitacion.creada', 'invitacion.revocada', 'invitacion.modificada', 'miembro.alta', 'miembro.rol_cambiado', 'miembro.desactivado', 'miembro.reactivado', 'miembro.eliminado', 'asignacion.agregada', 'asignacion.quitada', 'asignacion.tipo_cambiado', 'cliente.creado', 'cliente.editado', 'cliente.archivado', 'cliente.reactivado', 'cliente.eliminado', 'credencial.guardada', 'credencial.verificada', 'credencial.invalidada', 'credencial.descifrada', 'propuesta.cargada', 'compra.operacion', 'venta.agregada', 'venta.excluida', 'venta.restaurada', 'venta.salto_justificado', 'xml.subido', 'periodo.estado_cambiado', 'archivo.generado', 'sunat.envio', 'regla.creada', 'regla.editada', 'regla.activada', 'regla.desactivada', 'regla.eliminada', 'estudio.regla_motor', 'estudio.aporte_catalogo', 'compra.historial', 'buzon.captura_solicitada', 'buzon.apertura_solicitada', 'buzon.contenido_visto', 'buzon.adjunto_descargado', 'buzon.contenido_obtenido', 'buzon.atendido', 'buzon.atencion_deshecha', 'regla.historial_importado', 'regla.candidata_descartada', 'prorrata.declaraciones_obtenidas', 'prorrata.mes_manual_guardado', 'prorrata.mes_manual_eliminado', 'prorrata.usada_guardada', 'gnd.palabra_agregada', 'gnd.palabra_desactivada', 'gnd.palabra_reactivada', 'gnd.palabra_aprendida', 'gnd.global_desactivada', 'gnd.global_reactivada', 'gnd.umbral_cambiado', 'gnd.categorias_cliente', 'correo.preferencia_cambiada', 'rol.creado', 'rol.editado', 'rol.eliminado', 'ventas.cruce_solicitado', 'ventas.cruce_ejecutado', 'plataforma.suscripcion_asignada', 'plataforma.plan_editado', 'cliente.eliminacion_solicitada', 'cliente.eliminacion_cancelada', 'compras.propuesta_importada', 'venta.datos_sunat_editados', 'envio.preparado', 'envio.confirmado', 'envio.ticket_recibido', 'envio.finalizado', 'envio.incierto', 'envio.verificado', 'envio.propuesta_aceptada', 'envio.preliminar_registrado', 'plataforma.escritura_cambiada', 'venta.corregida', 'buzon.lectura_activada', 'buzon.lectura_desactivada')"
+          "value": "\"auditoria\".\"accion\" IN ('sesion.ingreso', 'invitacion.creada', 'invitacion.revocada', 'invitacion.modificada', 'miembro.alta', 'miembro.rol_cambiado', 'miembro.desactivado', 'miembro.reactivado', 'miembro.eliminado', 'asignacion.agregada', 'asignacion.quitada', 'asignacion.tipo_cambiado', 'cliente.creado', 'cliente.editado', 'cliente.archivado', 'cliente.reactivado', 'cliente.eliminado', 'credencial.guardada', 'credencial.verificada', 'credencial.invalidada', 'credencial.descifrada', 'propuesta.cargada', 'compra.operacion', 'venta.agregada', 'venta.excluida', 'venta.restaurada', 'venta.salto_justificado', 'xml.subido', 'periodo.estado_cambiado', 'archivo.generado', 'sunat.envio', 'regla.creada', 'regla.editada', 'regla.activada', 'regla.desactivada', 'regla.eliminada', 'estudio.regla_motor', 'estudio.aporte_catalogo', 'compra.historial', 'buzon.captura_solicitada', 'buzon.apertura_solicitada', 'buzon.contenido_visto', 'buzon.adjunto_descargado', 'buzon.contenido_obtenido', 'buzon.atendido', 'buzon.atencion_deshecha', 'regla.historial_importado', 'regla.candidata_descartada', 'prorrata.declaraciones_obtenidas', 'prorrata.mes_manual_guardado', 'prorrata.mes_manual_eliminado', 'prorrata.usada_guardada', 'gnd.palabra_agregada', 'gnd.palabra_desactivada', 'gnd.palabra_reactivada', 'gnd.palabra_aprendida', 'gnd.global_desactivada', 'gnd.global_reactivada', 'gnd.umbral_cambiado', 'gnd.categorias_cliente', 'correo.preferencia_cambiada', 'rol.creado', 'rol.editado', 'rol.eliminado', 'ventas.cruce_solicitado', 'ventas.cruce_ejecutado', 'plataforma.suscripcion_asignada', 'plataforma.plan_editado', 'cliente.eliminacion_solicitada', 'cliente.eliminacion_cancelada', 'compras.propuesta_importada', 'venta.datos_sunat_editados', 'envio.preparado', 'envio.confirmado', 'envio.ticket_recibido', 'envio.finalizado', 'envio.incierto', 'envio.verificado', 'envio.propuesta_aceptada', 'envio.preliminar_registrado', 'plataforma.escritura_cambiada', 'venta.corregida')"
         },
         "auditoria_entidad_formato": {
           "name": "auditoria_entidad_formato",
@@ -8122,12 +8106,6 @@
         "numero_documento": {
           "name": "numero_documento",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "apertura_auto_fallida_en": {
-          "name": "apertura_auto_fallida_en",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }

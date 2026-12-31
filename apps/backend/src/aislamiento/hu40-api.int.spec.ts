@@ -1108,6 +1108,23 @@ function casosCorregirVentas(): Caso[] {
     caso("POST", "/cero", { versionBase: 1 }),
     caso("POST", "/original", { versionBase: 1 }),
     caso("GET", "/versiones"),
+    // 072 (corte 2): «Convertir a soles» y «Ya están en soles».
+    caso("POST", "/moneda-montos", { versionBase: 1, decision: "convertir" }),
+    // 072 (corte 2): la vista en soles no lleva venta; un cliente de B responde 404 y no devuelve montos.
+    {
+      ruta: "POST /clientes/:clienteId/periodos/:periodo/ventas/vista-soles",
+      esperado: E404,
+      construir: (c) =>
+        idsDeCliente(c.ajeno).map((id) => ({
+          metodo: "POST" as const,
+          ruta: `/clientes/${id}/periodos/202610/ventas/vista-soles`,
+          cuerpo: { moneda: "USD", tipoCambio: "3.750", montos: { baseGravada: "100.00", igv: "18.00" } },
+        })),
+      extra: async (c, respuestas) => {
+        for (const r of respuestas) expect(r.body.montos, r.text).toBeUndefined();
+        await sinEfectosEnB(c);
+      },
+    },
   ];
 }
 

@@ -24,6 +24,7 @@ function venta(n: number, base: string, igv: string, total: string, estado: Fila
     estado,
     comprobante: { tipo: "01", serie: "F001", numero: String(n) },
     contraparte: { tipo: "6", numero: "20701000260" },
+    moneda: "PEN",
     fechaEmision: "2026-10-05",
     montos: {
       baseGravada: m(base),

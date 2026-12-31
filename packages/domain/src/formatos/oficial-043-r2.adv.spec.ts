@@ -64,10 +64,11 @@ describe("C-2 y C-4 en el RCE", () => {
 });
 
 describe("RVIE · umbral de 700 en USD y tipo de cambio", () => {
-  it("boleta USD 200.00 a 3.500 (= 700.00) pide cliente; 199.99 (= 699.97) no", () => {
+  // 072 (corte 2, R-6): la boleta USD del SIRE trae el total ya en soles; el umbral no lo multiplica otra vez por el TC.
+  it("boleta USD con total 700.00 en soles pide cliente; 699.99 no, aunque × 3.500 pase de 700", () => {
     const b = (bg: string) => venta({ baseGravada: bg }, { moneda: "USD", tipoCambio: "3.500" });
-    expect(aptoRvie(b("200.00")).errores.map((e) => e.codigo)).toContain("FALTA_NOMBRE_CLIENTE");
-    expect(aptoRvie(b("199.99")).errores.map((e) => e.codigo)).not.toContain("FALTA_NOMBRE_CLIENTE");
+    expect(aptoRvie(b("700.00")).errores.map((e) => e.codigo)).toContain("FALTA_NOMBRE_CLIENTE");
+    expect(aptoRvie(b("699.99")).errores.map((e) => e.codigo)).not.toContain("FALTA_NOMBRE_CLIENTE");
   });
 
   it("tipo de cambio con 4 decimales o de 2 enteros → no genera; 3.5 se escribe 3.500", () => {

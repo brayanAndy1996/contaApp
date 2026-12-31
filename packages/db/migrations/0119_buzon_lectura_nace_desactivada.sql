@@ -1,10 +1,10 @@
--- 0118_buzon_lectura_nace_desactivada (spec 075, T14-1; ronda adversarial T13). 0001–0117 no se editan (0117 ya puede estar aplicada).
--- La guarda de 0117 (cliente_lectura_buzon_guarda) es solo BEFORE UPDATE, y contapp_worker tiene INSERT en cliente (0002): podía crear
+-- 0119_buzon_lectura_nace_desactivada (antes 0118; renumerada al fusionar main) (spec 075, T14-1; ronda adversarial T13). 0001–0118 no se editan (0118 ya puede estar aplicada).
+-- La guarda de 0118 (cliente_lectura_buzon_guarda) es solo BEFORE UPDATE, y contapp_worker tiene INSERT en cliente (0002): podía crear
 -- un cliente YA autorizado, sin que nadie del estudio marcara la casilla y sin buzon.lectura_activada (CA-3).
 --   cliente_lectura_buzon_nace_desactivada  BEFORE INSERT (42501), para TODOS los roles: un cliente siempre nace con la casilla
 --                  desactivada (buzon_lectura_completa false, por y en NULL). Activarla es siempre un UPDATE de contapp_backend, que
---                  la guarda de 0117 permite y auditoria_capturar_cliente audita. Ningún camino de la app crea un cliente activo
---                  (crear e importar no nombran esas columnas). INSERT ... ON CONFLICT DO UPDATE que activa: lo rechaza la guarda de 0117.
+--                  la guarda de 0118 permite y auditoria_capturar_cliente audita. Ningún camino de la app crea un cliente activo
+--                  (crear e importar no nombran esas columnas). INSERT ... ON CONFLICT DO UPDATE que activa: lo rechaza la guarda de 0118.
 -- Costo: solo crea una función y un trigger (sin recorrer filas). La versión anterior de la app puede seguir en marcha.
 -- Volver atrás: DROP TRIGGER cliente_lectura_buzon_nace_desactivada ON cliente (y la función).
 CREATE OR REPLACE FUNCTION public.cliente_lectura_buzon_nace_desactivada() RETURNS trigger

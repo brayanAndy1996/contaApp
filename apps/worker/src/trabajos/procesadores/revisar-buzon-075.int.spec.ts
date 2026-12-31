@@ -16,7 +16,7 @@ import {
 } from "../../../test/trabajos.js";
 
 // Spec 075 · T15 (CA-1, CA-4) con PostgreSQL, Redis y BullMQ reales y un doble de `SolPortal`: la casilla la enciende el rol backend
-// y la revisión, con el rol worker, lee los candidatos, abre y guarda bajo RLS y los permisos de columna de 0117.
+// y la revisión, con el rol worker, lee los candidatos, abre y guarda bajo RLS y los permisos de columna de 0118.
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 
 let admin: ContappDb;

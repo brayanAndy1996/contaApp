@@ -5,12 +5,12 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 |---|---|---|---|---|---|---|---|
 | T1 | Pruebas shared: permiso, esquemas de la casilla, `presentarContenidoBuzon` (rojo) | tester | sonnet | — | ✓ | — | [x] |
-| T2 | Pruebas BD 0117: columnas, guarda, auditoría, permiso, candidatos y marca de fallo (rojo) | tester | sonnet | — ∥ | ✓ | — | [x] |
+| T2 | Pruebas BD 0118: columnas, guarda, auditoría, permiso, candidatos y marca de fallo (rojo) | tester | sonnet | — ∥ | ✓ | — | [x] |
 | T3 | Pruebas adaptador con SOL falso: apertura autorizada, varias aperturas en una sesión, `SolPortalSoloAutorizados` (rojo) | tester | sonnet | — ∥ | ✓ | — | [x] |
 | T4 | Pruebas worker: botón abrir, aperturas dentro de la revisión (un login), puerta (rojo) | tester | sonnet | — ∥ | ✓ | — | [x] |
 | T5 | Pruebas backend: endpoint de la casilla y 409 condicionado (rojo) | tester | sonnet | — ∥ | ✓ | — | [x] |
 | T6 | Implementar shared | backend | sonnet | T1 | ✓ | — | [x] |
-| T7 | Implementar migración 0117 y repositorio | backend | opus | T2, T6 | ✓ | — | [x] |
+| T7 | Implementar migración 0118 y repositorio | backend | opus | T2, T6 | ✓ | — | [x] |
 | T8 | Implementar puerto y adaptador | backend | opus | T3 ∥ T7 | ✓ | — | [x] |
 | T9 | Implementar worker (extraer `obtenerYGuardarMensaje`, aperturas en la revisión) | backend | opus | T4, T7, T8 | ✓ | — | [x] |
 | T10 | Implementar backend | backend | sonnet | T5, T7 ∥ T9 | ✓ | — | [x] |
@@ -29,7 +29,7 @@ Escalamientos: ninguno previsto. T7, T8, T9 y T14 en opus: SQL SECURITY DEFINER 
 - **Hacer**: `acceso/permisos-075.spec.ts` (catálogo, requisitos, Dueño/Admin sí; Contador/Asistente/Lectura no); `buzon/autorizacion.spec.ts` (`activa: true` sin `confirmo` inválido; claves extra rechazadas); `buzon/presentar.spec.ts` (CA-7 con valores sintéticos de la constancia coactiva; CA-8: no texto, `__proto__`, HTML, 1 MB, campo > 500).
 - **Hecho cuando**: las pruebas fallan por falta de implementación (no por error de sintaxis).
 
-## T2 · Pruebas BD 0117 (rojo)
+## T2 · Pruebas BD 0118 (rojo)
 - **Contexto**: `plan.md#contratos`, `packages/db/src/buzon/{escritura,solicitud}.spec.ts` (modelo), `packages/db/src/buzon/soporte-prueba.ts`.
 - **Hacer**: `packages/db/src/buzon/lectura-completa.spec.ts`: por omisión `false`; CHECK; `contapp_worker` no cambia la casilla (42501); auditoría antes/después y sin fila si no cambia; otro estudio no la lee ni cambia (RLS, CA-2); permiso en `acceso.permisos_asignables()`/`combinacion_valida()`. Candidatos: tope 10 (mayor rechazado), más recientes primero, solo sin contenido, excluye `apertura_auto_fallida_en`, solo el cliente y estudio del contexto; el worker fija `apertura_auto_fallida_en` y nada más nuevo.
 - **Hecho cuando**: rojo por la migración ausente.
@@ -54,9 +54,9 @@ Escalamientos: ninguno previsto. T7, T8, T9 y T14 en opus: SQL SECURITY DEFINER 
 - **Hacer**: permiso, requisitos, acciones de auditoría, `buzon/autorizacion.ts`, `buzon/presentar.ts` (D-6), `ClienteDto.lecturaBuzon`; exportar en los `index.ts`.
 - **Hecho cuando**: T1 en verde; `pnpm --filter @contapp/shared test` y typecheck sin errores.
 
-## T7 · Implementar 0117 y repositorio
+## T7 · Implementar 0118 y repositorio
 - **Contexto**: `plan.md#contratos`, `packages/db/migrations/{0045_auditoria_ronda_r1,0054_buzon_tablas,0106_envio_sire,0115_venta_version}.sql` (solo las secciones citadas), `packages/db/src/schema/{clientes,buzon,acceso,auditoria}.ts`, `packages/db/src/buzon/escritura.ts`.
-- **Hacer**: migración 0117 (+ `meta`), esquema drizzle, `packages/db/src/buzon/lectura-completa.ts` exportado en `buzon/index.ts`; constantes del dominio.
+- **Hacer**: migración 0118 (+ `meta`), esquema drizzle, `packages/db/src/buzon/lectura-completa.ts` exportado en `buzon/index.ts`; constantes del dominio.
 - **Hecho cuando**: T2 en verde; suites de `packages/db` sin regresiones.
 
 ## T8 · Implementar puerto y adaptador
@@ -106,5 +106,5 @@ Escalamientos: ninguno previsto. T7, T8, T9 y T14 en opus: SQL SECURITY DEFINER 
 
 ## T17 · Cerrar
 - **Contexto**: `tasks.md`, `docs/specs/ESTADO.md`.
-- **Hacer**: tras el acta de la prueba manual del usuario, commit, PR, `tasks.md` y `ESTADO.md` (siguiente migración libre 0118).
+- **Hacer**: tras el acta de la prueba manual del usuario, commit, PR, `tasks.md` y `ESTADO.md` (siguiente migración libre 0120).
 - **Hecho cuando**: PR abierto y tablero al día.

@@ -1,4 +1,4 @@
-// 075 · T13 · ronda adversarial de 0117 contra la BD real (CA-2, CA-3, CA-5, CA-6). Necesita DATABASE_URL y MIGRATIONS_DATABASE_URL.
+// 075 · T13 · ronda adversarial de 0118 contra la BD real (CA-2, CA-3, CA-5, CA-6). Necesita DATABASE_URL y MIGRATIONS_DATABASE_URL.
 // Ataques a la guarda `cliente_lectura_buzon_guarda` (solo BEFORE UPDATE): INSERT del worker con la casilla ya activa, upsert,
 // la excepción de la FK `on delete set null` usada por el dueño de la tabla para activar, y activación sin auditoría.
 import { randomBytes, randomUUID } from "node:crypto";
@@ -50,7 +50,7 @@ async function auditoriaLectura(id: string): Promise<string[]> {
   return r.rows.map((f) => f.accion as string);
 }
 
-describe("075 ADV · 0117 · la casilla no nace activa por la puerta de atrás", () => {
+describe("075 ADV · 0118 · la casilla no nace activa por la puerta de atrás", () => {
   // DEFECTO (media): la guarda es solo BEFORE UPDATE y contapp_worker tiene INSERT en `cliente` (0002:38, también en las
   // columnas nuevas). El worker puede crear un cliente YA autorizado: la revisión abriría y marcaría leídos sus no leídos sin
   // que nadie del estudio marcara la casilla, y sin auditoría `buzon.lectura_activada`. Plan 075: «solo contapp_backend cambia

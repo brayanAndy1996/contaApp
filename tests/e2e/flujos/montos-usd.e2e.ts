@@ -49,7 +49,12 @@ import {
   filaComparacion,
 } from "../soporte/selectores/lupa.js";
 import { dialogoAprender } from "../soporte/selectores/gastos.js";
-import { regionResumen, rutaVentas } from "../soporte/selectores/ventas.js";
+import {
+  filaDeVenta,
+  regionResumen,
+  rutaVentas,
+  totalDelResumen as totalDelResumenDeVentas,
+} from "../soporte/selectores/ventas.js";
 import { envejecerArchivo, guardarSugerenciaAnterior, sembrarComprasAntiguas, type CompraAntigua } from "../soporte/siembra-usd.js";
 import type { Siembra } from "../soporte/siembra.js";
 import { lineasDe, primeraEntradaZip } from "../soporte/zip.js";
@@ -531,7 +536,9 @@ test.describe("E-18 · compras en dólares con los montos en soles", () => {
     expect([despues!.sha256Txt, despues!.sha256Zip, despues!.lineas]).toEqual([v1.sha256Txt, v1.sha256Zip, v1.lineas]);
   });
 
-  test("el resumen de ventas avisa que las ventas en dólares están sin comprobar", async ({
+  // Spec 072 (corte 2, R-6): esta prueba esperaba el aviso «sin comprobar», que se quitó. La venta del SIRE en dólares (F002-1,
+  // US$ 236.00 a 3.300) ya viene en soles: se suma tal cual, sin aviso y sin multiplicar otra vez. Cifras: guía 07, paso 3.
+  test("el resumen de ventas suma la venta del SIRE en dólares en soles, sin aviso de montos", async ({
     siembra,
     sesiones,
     api,
@@ -541,10 +548,25 @@ test.describe("E-18 · compras en dólares con los montos en soles", () => {
     const { page } = await sesiones.paginaDe(preparado.estudio.dueno);
     await page.setViewportSize(ESCRITORIO);
     await page.goto(rutaVentas(preparado.cliente.id, PERIODO));
+    await expect(totalDelResumenDeVentas(page)).toHaveText([
+      "10",
+      "1385.00",
+      "249.30",
+      "150.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "1784.30",
+    ]);
+    await expect(regionResumen(page)).not.toContainText("sin comprobar");
+    await expect(regionResumen(page)).not.toContainText("por confirmar");
     await expect(regionResumen(page)).toContainText(
-      "Hay ventas en dólares y aún no está comprobado si sus montos ya vienen en soles.",
+      "Hay ventas en USD sin tipo de cambio: no se incluyen en el resumen.",
     );
-    await capturar(page, "1366-aviso-ventas");
+    const f002 = filaDeVenta(page, "F002-1");
+    for (const monto of ["660.00", "118.80", "778.80", "en soles"]) await expect(f002).toContainText(monto);
+    await capturar(page, "1366-resumen-ventas");
   });
 
   test("a 390 px: la grilla y el diálogo de convertir caben y funcionan", async ({ siembra, sesiones, api }) => {

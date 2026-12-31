@@ -59,12 +59,13 @@ describe("060 CA-1 · IGV de ventas estimado y gravadas con la nota de descuento
     expect(r.coeficiente).toMatchObject({ estado: "calculado", porcentaje: "75.00" });
   });
 
-  it("USD: el descuento se convierte con su tipo de cambio en el IGV y en las gravadas", async () => {
+  // 072 (corte 2, R-6): la nota del SIRE en USD ya trae sus descuentos en soles (US$ −10.00 y −1.80 a 3.700): mismas cifras.
+  it("USD: el descuento del SIRE, ya en soles, resta en el IGV y en las gravadas", async () => {
     const r = await vista([
       facturaVenta("F001", 1, "1000.00", "180.00"),
       fila("FC01", 1, {
         tipo: "07", moneda: "USD", tipoCambio: "3.700", baseGravada: "0.00", igv: "0.00",
-        descuentoBase: "-10.00", descuentoIgv: "-1.80", total: "-11.80",
+        descuentoBase: "-37.00", descuentoIgv: "-6.66", total: "-43.66",
       }),
     ]);
     expect(r.igvEstimado.igvVentas).toBe("173.34"); // 180.00 − 6.66

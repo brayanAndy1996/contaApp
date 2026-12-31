@@ -1,7 +1,7 @@
-// Spec 075 (0117, D-1, D-4, D-5): casilla «Activar buzón» del cliente (autorización para abrir en SUNAT los mensajes no leídos) y
+// Spec 075 (0118, D-1, D-4, D-5): casilla «Activar buzón» del cliente (autorización para abrir en SUNAT los mensajes no leídos) y
 // las aperturas automáticas de la revisión. Todo con la `tx` de withTenant: la RLS de `cliente` y `buzon_mensaje` acota al estudio.
 //   leer   backend y worker. El nombre de quien la activó solo lo ve el backend (el worker no tiene SELECT en `usuario`).
-//   fijar  solo backend (la guarda de 0117 rechaza a cualquier otro rol con 42501); quién = app.user_id, cuándo = now(). Sin cambio
+//   fijar  solo backend (la guarda de 0118 rechaza a cualquier otro rol con 42501); quién = app.user_id, cuándo = now(). Sin cambio
 //          no escribe (ni audita) y conserva quién y cuándo. Cliente inexistente o de otro estudio: BuzonRepoError P0002.
 //   candidatos / marca de fallo  worker. La marca es un ENFRIAMIENTO (D-5, enmienda T14 r2): el mensaje marcado hace menos de
 //          HORAS_ENFRIAMIENTO_APERTURA_BD no es candidato; pasado ese tiempo vuelve, detrás de los nunca marcados (así un mensaje
@@ -68,7 +68,7 @@ export async function leerLecturaCompleta(
   };
 }
 
-/** Activa o desactiva la casilla (solo backend). Audita el trigger de 0117 cuando cambia. */
+/** Activa o desactiva la casilla (solo backend). Audita el trigger de 0118 cuando cambia. */
 export async function fijarLecturaCompleta(
   tx: TxConsulta,
   clienteId: string,

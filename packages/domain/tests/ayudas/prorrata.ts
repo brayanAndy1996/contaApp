@@ -67,6 +67,8 @@ export const presentacion = (p: Partial<PresentacionPrueba> = {}): PresentacionP
 
 /** 060: los totales del SIRE traen aparte el descuento de la base. */
 export const SIN_DESCUENTO = { descuentoBase: "0.00" };
+/** 072 (corte 2, R-8): una fila USD que la prorrata debe convertir es una agregada sin confirmar (las del SIRE ya vienen en soles). */
+export const AGREGADA_USD = { moneda: "USD", origen: "manual", monedaMontos: null } as const;
 export const PEN_CERO = { ...SIN_DESCUENTO, baseGravada: "0.00", exonerada: "0.00", inafecta: "0.00" };
 
 /** Mes declarado con una sola presentación (original). */

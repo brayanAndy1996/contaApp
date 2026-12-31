@@ -24,7 +24,7 @@ observaciones**. Falta la prueba manual del usuario (T17).
   auditoría `buzon.lectura_activada`/`desactivada` con antes y después, `buzon_mensaje.apertura_auto_fallida_en` (UPDATE de columna para el
   worker), permiso en catálogo, `permisos_asignables` y `combinacion_valida`.
 - `0118_buzon_lectura_nace_desactivada`: `BEFORE INSERT`, todo cliente nace con la casilla desactivada (hallazgo de la ronda 1).
-- Sin choque con `main` (llega hasta 0116). **Siguiente libre: 0119.**
+- Renumeradas a 0118–0119 al fusionar `main` (su 0117 es de la spec 072). **Siguiente libre: 0120.**
 
 ## Revisión final (T16)
 Verificado sobre el diff `origin/main...HEAD` y las pruebas 075 de `sunat-sol` (41) y worker (69), en verde; resto en `verificacion.md`.
@@ -33,7 +33,7 @@ Verificado sobre el diff `origin/main...HEAD` y las pruebas 075 de `sunat-sol` (
   trabajo estrictos (`{mensajeId}` / `{}`): no hay dónde inyectarla. La puerta cierra listado y apertura de los no autorizados.
 - Una sesión por revisión: las aperturas van antes del `finally` con `cerrarSesionSol`; un error no limpio corta el lote.
 - Secretos y contenido: los logs de las aperturas llevan código, fase, `marcado` y detalle literal (`/^[a-z_]{1,40}$/`), nunca el mensaje.
-- RLS: todo dentro de `withTenant`; la casilla solo la cambia `contapp_backend` (guarda 0117 + 0118).
+- RLS: todo dentro de `withTenant`; la casilla solo la cambia `contapp_backend` (guarda 0118 + 0119).
 
 ### Observaciones (no bloquean el código)
 - **O-1 (corregida: guía 14 alineada con el enfriamiento de 24 h, los errores de cuenta y desactivar en archivados) · Guía 14 desfasada respecto de T14/T14 r2** (la guía se escribió en T12, antes de las rondas). Corregir antes de T17:

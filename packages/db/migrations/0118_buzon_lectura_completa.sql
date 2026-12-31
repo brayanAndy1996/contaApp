@@ -1,5 +1,5 @@
--- 0117_buzon_lectura_completa (spec 075, D-1, D-4, D-5; plan «Contratos»). Casilla «Activar buzón» del cliente y aperturas automáticas
--- de la revisión. 0001–0116 no se editan. DDL de drizzle-kit, reordenado (el NOT VALID es a mano); el resto, a mano y repetible.
+-- 0118_buzon_lectura_completa (antes 0117; renumerada al fusionar main, cuya 0117 es de la spec 072) (spec 075, D-1, D-4, D-5; plan «Contratos»). Casilla «Activar buzón» del cliente y aperturas automáticas
+-- de la revisión. 0001–0117 no se editan. DDL de drizzle-kit, reordenado (el NOT VALID es a mano); el resto, a mano y repetible.
 --   cliente        buzon_lectura_completa (NOT NULL DEFAULT false), buzon_lectura_por (FK usuario ON DELETE SET NULL: borrar a quien la
 --                  activó no la apaga) y buzon_lectura_en. CHECK cliente_buzon_lectura_coherente: activa si y solo si tiene cuándo.
 --   cliente_lectura_buzon_guarda  BEFORE UPDATE (42501): solo contapp_backend cambia esas 3 columnas (el worker tiene UPDATE de tabla en

@@ -6,6 +6,7 @@ import { Money } from "../dinero/index";
 import type { EstadoFilaVenta, FilaReemplazo, FilaReemplazoVenta } from "../prevalidacion/index";
 import { COLUMNAS_VENTA } from "../ventas/columnas";
 import type { ColumnaVenta } from "../ventas/columnas";
+import { monedaDeMontosVenta } from "../ventas/moneda-montos";
 import type { AvisoArchivo, CompraLeidaPlana, VentaLeidaPlana } from "./tipos";
 
 /** Máximo de la razón social en puntos de código (014 DU-25). */
@@ -68,10 +69,11 @@ function sinTipoDoc(v: VentaLeidaPlana): boolean {
   return v.tipoDocContraparte === "" || (v.tipoDocContraparte === "0" && v.docContraparte === "-");
 }
 
-/** Venta de 013 → fila de ventas: `excluida` → `excluida`; `manual` → `agregada`; `sire` → `original`. */
+/** Venta de 013 → fila de ventas: `excluida` → `excluida`; `manual` → `agregada`; `sire` → `original`. Los montos, en la moneda en que están (072). */
 export function ventaAFila(v: VentaLeidaPlana): FilaReemplazoVenta {
   const montos = {} as Record<ColumnaVenta, Money>;
-  for (const c of COLUMNAS_VENTA) montos[c] = Money.desde(v[c], v.moneda);
+  const monedaMontos = monedaDeMontosVenta(v);
+  for (const c of COLUMNAS_VENTA) montos[c] = Money.desde(v[c], monedaMontos);
   let estado: EstadoFilaVenta = "original";
   if (v.excluida) estado = "excluida";
   else if (v.origen === "manual") estado = "agregada";
@@ -82,6 +84,7 @@ export function ventaAFila(v: VentaLeidaPlana): FilaReemplazoVenta {
     contraparte: sinTipoDoc(v) ? { numero: v.docContraparte } : { tipo: v.tipoDocContraparte, numero: v.docContraparte },
     fechaEmision: v.fecha,
     montos,
+    moneda: v.moneda,
     tipoCambio: v.moneda === "PEN" ? null : v.tipoCambio,
     ...(v.datosOficiales === undefined ? {} : { datosOficiales: v.datosOficiales }),
   };

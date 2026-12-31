@@ -107,7 +107,7 @@ export const ACCIONES_AUDITORIA = [
   "plataforma.escritura_cambiada",
   // Spec 059b: corregir una venta, ponerla en 0.00 o volver al original (`datos = {periodo, accion}`, sin montos).
   "venta.corregida",
-  // Spec 075: casilla «Activar buzón» de la ficha del cliente (las registra el trigger de `cliente` de 0117; `datos = {antes, despues}`).
+  // Spec 075: casilla «Activar buzón» de la ficha del cliente (las registra el trigger de `cliente` de 0118; `datos = {antes, despues}`).
   "buzon.lectura_activada",
   "buzon.lectura_desactivada",
 ] as const;

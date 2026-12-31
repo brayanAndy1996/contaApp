@@ -52,6 +52,7 @@ const venta = (o: Partial<VentaFila> = {}): VentaFila => ({
   creadaEn: new Date("2026-10-06T00:00:00Z"),
   exclusion: null,
   version: 1,
+  monedaMontos: null, // 072
   corregida: false,
   ...o,
 });

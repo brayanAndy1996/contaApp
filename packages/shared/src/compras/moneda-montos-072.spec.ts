@@ -291,7 +291,8 @@ describe("versiones y envíos: avisosMoneda opcional", () => {
   });
 });
 
-describe("avisos de ventas en dólares sin comprobar", () => {
+// Corte 2 (plan-corte2, «Entrega B · Dominio»): ya no es «sin comprobar» (todo), sino «por confirmar» (solo las agregadas antiguas).
+describe("avisos de ventas en dólares por confirmar", () => {
   const cero = {
     baseGravada: CERO,
     igv: CERO,
@@ -308,8 +309,8 @@ describe("avisos de ventas en dólares sin comprobar", () => {
     baseIvap: CERO,
     ivap: CERO,
   };
-  it("resumen de ventas: usd_sin_comprobar, junto al de sin tipo de cambio", () => {
-    const avisos = ["usd_sin_tipo_cambio", "usd_sin_comprobar"];
+  it("resumen de ventas: usd_por_confirmar, junto al de sin tipo de cambio; el de antes ya no existe", () => {
+    const avisos = ["usd_sin_tipo_cambio", "usd_por_confirmar"];
     const r = {
       porTipo: [],
       total: { ...cero, cantidad: 0 },
@@ -323,8 +324,9 @@ describe("avisos de ventas en dólares sin comprobar", () => {
       columnasEnUso: [],
     };
     expect(datos("resumenVentasSchema", r).avisos).toEqual(avisos);
+    expect(ok("resumenVentasSchema", { ...r, avisos: ["usd_sin_comprobar"] })).toBe(false);
   });
-  it("prorrata, mes: usd_sin_comprobar", () => {
+  it("prorrata, mes: usd_por_confirmar", () => {
     const mes = {
       periodo: "202610",
       origen: "sire",
@@ -332,15 +334,16 @@ describe("avisos de ventas en dólares sin comprobar", () => {
       exportaciones: CERO,
       noGravadas: CERO,
       total: CERO,
-      avisos: ["usd_sin_comprobar"],
+      avisos: ["usd_por_confirmar"],
       declaracion: null,
       manual: null,
       versionManual: 0,
       sireCargado: true,
     };
-    expect(datos("mesVistaSchema", mes).avisos).toEqual(["usd_sin_comprobar"]);
+    expect(datos("mesVistaSchema", mes).avisos).toEqual(["usd_por_confirmar"]);
+    expect(ok("mesVistaSchema", { ...mes, avisos: ["usd_sin_comprobar"] })).toBe(false);
   });
-  it("prorrata, IGV estimado: ventas_usd_sin_comprobar", () => {
+  it("prorrata, IGV estimado: ventas_usd_por_confirmar", () => {
     const igv = {
       estado: "calculado",
       igvVentas: CERO,
@@ -351,8 +354,9 @@ describe("avisos de ventas en dólares sin comprobar", () => {
       resultado: CERO,
       situacion: "cero",
       estadoPeriodoCompras: "abierto",
-      avisos: ["ventas_usd_sin_comprobar"],
+      avisos: ["ventas_usd_por_confirmar"],
     };
-    expect(datos("igvEstimadoVistaSchema", igv).avisos).toEqual(["ventas_usd_sin_comprobar"]);
+    expect(datos("igvEstimadoVistaSchema", igv).avisos).toEqual(["ventas_usd_por_confirmar"]);
+    expect(ok("igvEstimadoVistaSchema", { ...igv, avisos: ["ventas_usd_sin_comprobar"] })).toBe(false);
   });
 });

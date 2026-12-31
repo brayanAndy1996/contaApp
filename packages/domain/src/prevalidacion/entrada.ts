@@ -72,7 +72,7 @@ export interface FilaVentaCopia {
   readonly comprobante: ComprobanteCopia;
   readonly contraparte: { readonly tipo: string | null; readonly numero: string };
   readonly fechaEmision: string;
-  /** La de las trece columnas (todas en la misma). */
+  /** La del documento (072); la de los montos, la misma en las trece columnas, es `montos.total.moneda`. */
   readonly moneda: Moneda;
   readonly montos: Readonly<Record<ColumnaVenta, Money>>;
   readonly tipoCambio: string | null;
@@ -87,7 +87,7 @@ export function esVentaCopia(f: FilaTxt): f is FilaVentaCopia {
   return "contraparte" in f;
 }
 
-/** Moneda del documento, la que va al TXT (072: en compras los montos pueden estar en soles; en ventas es la de sus montos). */
+/** Moneda del documento, la que va al TXT (072: los montos de un documento en USD pueden estar en soles). */
 export function monedaDe(f: FilaTxt): Moneda {
   return f.moneda;
 }
@@ -124,7 +124,7 @@ const REQUERIDAS_XML = ["proveedor", "comprobante", "moneda", ...MONTOS_XML, "gl
 const CLAVES_XML = [...REQUERIDAS_XML, "fechaEmision"];
 const CLAVES_CABECERA = ["rucDeclarante", "periodo", "libro", "razonSocialDeclarante"];
 const REQUERIDAS_CABECERA = ["rucDeclarante", "periodo", "libro"];
-const REQUERIDAS_FILA_VENTA = ["id", "estado", "comprobante", "contraparte", "fechaEmision", "montos", "tipoCambio"];
+const REQUERIDAS_FILA_VENTA = ["id", "estado", "comprobante", "contraparte", "fechaEmision", "moneda", "montos", "tipoCambio"];
 const CLAVES_FILA_VENTA = [...REQUERIDAS_FILA_VENTA, "datosOficiales"];
 const CLAVES_DATOS_OFICIALES = ["car", "fechaVencimiento", "damAnio", "modificado", "nombreContraparte"];
 const CLAVES_MODIFICADO = ["fecha", "tipo", "serie", "numero", "dam"];
@@ -346,7 +346,7 @@ function leerContraparte(o: unknown): { readonly tipo: string | null; readonly n
 }
 
 /** Las trece columnas, todas Money reales y en la misma moneda. */
-function leerMontosVenta(o: unknown): { moneda: Moneda; montos: Readonly<Record<ColumnaVenta, Money>> } {
+function leerMontosVenta(o: unknown): Readonly<Record<ColumnaVenta, Money>> {
   const v = leerObjeto(o, COLUMNAS_VENTA);
   const montos = {} as Record<ColumnaVenta, Money>;
   for (const c of COLUMNAS_VENTA) {
@@ -354,9 +354,8 @@ function leerMontosVenta(o: unknown): { moneda: Moneda; montos: Readonly<Record<
     if (!esMoneyReal(m)) invalida();
     montos[c] = m;
   }
-  const moneda = montos.total.moneda;
-  if (COLUMNAS_VENTA.some((c) => montos[c].moneda !== moneda)) invalida();
-  return { moneda, montos: Object.freeze(montos) };
+  if (COLUMNAS_VENTA.some((c) => montos[c].moneda !== montos.total.moneda)) invalida();
+  return Object.freeze(montos);
 }
 
 function leerFilaVenta(o: unknown): FilaVentaCopia {
@@ -368,7 +367,9 @@ function leerFilaVenta(o: unknown): FilaVentaCopia {
   const comprobante = leerComprobante(v.get("comprobante"));
   const contraparte = leerContraparte(v.get("contraparte"));
   const fechaEmision = texto(v.get("fechaEmision"));
-  const { moneda, montos } = leerMontosVenta(v.get("montos"));
+  const moneda = v.get("moneda");
+  if (!esMoneda(moneda)) return invalida();
+  const montos = leerMontosVenta(v.get("montos"));
   const tipoCambio = leerTipoCambio(v.get("tipoCambio"));
   const datosOficiales = leerDatosOficiales(v.get("datosOficiales"));
   return Object.freeze({

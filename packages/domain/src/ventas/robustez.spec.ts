@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { NUEVAS_EN_CERO } from "../../tests/ayudas/filas-venta";
 import { resumirVentas, validarFilaVenta } from "./index";
+import { AGREGADA_USD } from "../../tests/ayudas/prorrata";
 
 const buena = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
   tipo: "03",
@@ -66,7 +67,8 @@ describe("resumirVentas · tipo de cambio ilegible", () => {
       {
         clave: "01|F002|9",
         tipo: "01",
-        moneda: "USD",
+        // 072: agregada sin confirmar, la única fila USD que necesita su TC para sumar.
+        ...AGREGADA_USD,
         tipoCambio: "abc",
         ...NUEVAS_EN_CERO,
         baseGravada: "1.00",

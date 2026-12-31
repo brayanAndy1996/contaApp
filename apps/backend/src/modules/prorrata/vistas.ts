@@ -117,7 +117,10 @@ function armarMeses(d: DatosProrrata): {
                 descuentoBase: f.descuentoBase,
                 exonerada: f.exonerada,
                 inafecta: f.inafecta,
+                moneda: f.moneda,
                 tipoCambio: f.tipoCambio,
+                origen: f.origen,
+                monedaMontos: f.monedaMontos,
               })),
             },
     };
@@ -184,8 +187,9 @@ function sumaEnRango(suma: string): string {
 
 /**
  * IGV de ventas de M con las mismas filas y la misma conversión que el resumen de 013: las sumas PEN (hechas en SQL) entran como una
- * fila PEN y cada USD con su tipo de cambio como una fila USD; `resumirVentas` convierte columna por columna y las USD sin tipo de
- * cambio no suman, y lo avisa (H-026-2-6). Sus avisos (ese y el `usd_sin_comprobar` de 072) pasan al IGV estimado con `ventas_`.
+ * fila PEN y cada USD, como una fila USD con su tipo de cambio, su origen y su marca. `resumirVentas` decide con ellos si sus montos ya son
+ * soles o los convierte columna por columna (072, R-6 y R-8); las USD sin tipo de cambio no suman, y lo avisa (H-026-2-6). Sus avisos (ese
+ * y `usd_por_confirmar`) pasan al IGV estimado con `ventas_`.
  * 060a (R-7): el descuento de IGV sale aparte y lo resta el dominio. Solo entran esas dos columnas: una base que no cabe no impide
  * estimar el IGV (H-060-4), y exportación e IVAP no son IGV.
  */
@@ -196,13 +200,15 @@ function igvDeVentas(t: TotalesVentasPeriodo): { igv: Money; descuentoIgv: Money
     exportacion: cero, baseIvap: cero, ivap: cero, total: cero,
   };
   const filas: FilaResumenVenta[] = [
-    { ...base, clave: "pen", moneda: "PEN", igv: sumaEnRango(t.pen.igv), descuentoIgv: sumaEnRango(t.pen.descuentoIgv) },
+    { ...base, clave: "pen", moneda: "PEN", origen: "sire", monedaMontos: null, igv: sumaEnRango(t.pen.igv), descuentoIgv: sumaEnRango(t.pen.descuentoIgv) },
     ...t.usd.map(
       (f, i): FilaResumenVenta => ({
         ...base,
         clave: `usd-${i}`,
-        moneda: "USD",
+        moneda: f.moneda,
         tipoCambio: f.tipoCambio,
+        origen: f.origen,
+        monedaMontos: f.monedaMontos,
         igv: f.igv,
         descuentoIgv: f.descuentoIgv,
       }),
@@ -245,8 +251,8 @@ function aIgvVista(
     resultado: igv.resultado.toString(),
     situacion: igv.situacion,
     estadoPeriodoCompras: comprasM.estado,
-    // Sin aviso la clave se omite (el contrato la lee como lista vacía).
-    ...(ventas.avisos.length > 0 ? { avisos: ventas.avisos } : {}),
+    // Los avisos son de las ventas en dólares: sin ninguna en M la clave se omite, y el contrato la lee como lista vacía.
+    ...(ventasM.usd.length > 0 ? { avisos: ventas.avisos } : {}),
   };
 }
 

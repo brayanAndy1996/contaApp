@@ -146,3 +146,56 @@ export async function guardarSugerenciaAnterior(
     if (r.rowCount === 0) throw new Error("No hay sugerencia R-ISC que envejecer.");
   });
 }
+
+export interface VentaAntigua {
+  readonly serie: string;
+  readonly numero: number;
+  readonly tipoCambio: string;
+  /** Base gravada, IGV y total, en dólares tal como los guardaba la app anterior a la 072. */
+  readonly montos: MontosSembrados;
+}
+
+/**
+ * Ventas en dólares agregadas a mano antes de la 072: sin `moneda_montos`, o sea «por confirmar» (salvo en 0.00). La app ya no
+ * puede crearlas así. Facturas a un cliente del catálogo sintético, del día 12 del periodo.
+ */
+export async function sembrarVentasAntiguas(
+  cliente: Cliente,
+  periodo: string,
+  ventas: readonly VentaAntigua[],
+  creadaEn: Date = new Date(),
+): Promise<void> {
+  await conPool(async (c) => {
+    const d = await c.query<{ usuario_id: string }>(
+      `select usuario_id from membresia where tenant_id = $1 and rol = 'dueno' limit 1`,
+      [cliente.tenantId],
+    );
+    const usuarioId = d.rows[0]?.usuario_id;
+    if (usuarioId === undefined) throw new Error("Estudio sin Dueño.");
+    for (const v of ventas) {
+      const [base, igv, total] = v.montos;
+      await c.query(
+        `insert into venta (tenant_id, cliente_id, periodo, origen, clave, tipo, serie, numero, numero_n, fecha,
+                            tipo_doc_contraparte, doc_contraparte, nombre_contraparte, moneda, tipo_cambio, base_gravada, igv,
+                            exonerada, inafecta, isc, icbper, otros, total, creada_por, creada_en)
+         values ($1, $2, $3::text, 'manual', $4, '01', $5, $6::text, $7, to_date($3::text || '12', 'YYYYMMDD'), '6',
+                 '20700000011', 'PRUEBA CLIENTE S.A.C.', 'USD', $8, $9, $10, 0, 0, 0, 0, 0, $11, $12, $13)`,
+        [
+          cliente.tenantId,
+          cliente.id,
+          periodo,
+          `01|${v.serie}|${v.numero}`,
+          v.serie,
+          String(v.numero),
+          v.numero,
+          v.tipoCambio,
+          base,
+          igv,
+          total,
+          usuarioId,
+          creadaEn,
+        ],
+      );
+    }
+  });
+}

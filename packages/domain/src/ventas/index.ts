@@ -6,6 +6,8 @@ export type { ColumnaLayout, ErrorFilaVenta, FilaVentaValida, LayoutVentas, Resu
 export type { ColumnaVenta, ColumnaVentaOpcional, MontosVenta } from "./columnas";
 export { columnasEnUso } from "./en-uso";
 export { notaEquivalente } from "./equivalencia";
+export { monedaDeMontosVenta, ventaEnSoles, ventaPorConfirmar } from "./moneda-montos";
+export type { MontosVentaGuardados } from "./moneda-montos";
 export { corregirVenta } from "./corregir";
 export type {
   AvisoCorreccionVenta,

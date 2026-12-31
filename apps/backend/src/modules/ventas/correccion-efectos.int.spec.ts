@@ -198,7 +198,7 @@ describe("059 · Excel con lo vigente y «Versión»", () => {
     );
   };
 
-  it("montos vigentes, versión como entero y la excluida corregida en su hoja; USD en 0.00 sigue «Sin comprobar»", async () => {
+  it("montos vigentes, versión como entero y la excluida corregida en su hoja; la USD del SIRE dice «Soles»", async () => {
     const usd = factura(1, montos8("118.00", { baseGravada: "100.00", igv: "18.00" }), { serie: "U001", moneda: "USD", tipoCambio: "3.750" });
     const { c, ids } = await periodoCA([usd]);
     await corregir(c, ids[2]!, CA6);
@@ -216,7 +216,7 @@ describe("059 · Excel con lo vigente y «Versión»", () => {
     expect(titulos.slice(-3)).toEqual(["Origen", "Versión", "Motivo de exclusión"]);
     expect(celda(ventas, "F001", "12")).toMatchObject({ "Base gravada": 55000n, IGV: 9900n, Total: 64900n, "Versión": 200n });
     expect(celda(ventas, "F001", "10")).toMatchObject({ Total: 118000n, "Versión": 100n });
-    expect(celda(ventas, "U001", "1")).toMatchObject({ Total: 0n, "Versión": 200n, "Moneda de los montos": "Sin comprobar" });
+    expect(celda(ventas, "U001", "1")).toMatchObject({ Total: 0n, "Versión": 200n, "Moneda de los montos": "Soles" }); // 072 (corte 2): antes «Sin comprobar»
     expect(celda(hojas.find((h) => h.nombre === "Excluidas")!, "F001", "11")).toMatchObject({ Total: 0n, "Versión": 400n });
   });
 });

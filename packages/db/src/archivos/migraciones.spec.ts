@@ -285,19 +285,75 @@ describe("0116_venta_exportacion_ivap", () => {
   });
 });
 
-// Spec 075 (T14-1): 0118 hace que un cliente siempre nazca con la casilla «Activar buzón» desactivada (la guarda de 0117 era solo
-// BEFORE UPDATE). Las reglas reales las prueba src/buzon/lectura-completa-075.adv.spec.ts.
-describe("0118_buzon_lectura_nace_desactivada", () => {
-  const TAG = "0118_buzon_lectura_nace_desactivada";
+// Spec 072 corte 2 (B2, rojo): 0117 agrega la marca de la moneda de los montos de ventas y las acciones «convertir» y «confirmar»
+// (plan-corte2 «BD (0117)»). Las reglas reales las prueban tests/aislamiento/venta-moneda-072.spec.ts.
+describe("0117 · marca de moneda en ventas", () => {
+  const diario = () =>
+    JSON.parse(readFileSync(`${carpeta}/meta/_journal.json`, "utf8")) as {
+      entries: { idx: number; tag: string; breakpoints: boolean }[];
+    };
+  const tag = (): string => diario().entries.find((x) => x.tag.startsWith("0117_"))?.tag ?? "0117_sin_migracion";
 
-  it("existe, está en el diario y sigue a la 0117", () => {
+  it("existe, está en el diario y sigue a la 0116", () => {
+    const d = diario();
+    const i = d.entries.findIndex((x) => x.tag.startsWith("0117_"));
+    expect(i, "falta la migración 0117 (B4)").toBeGreaterThanOrEqual(0);
+    expect(d.entries[i]).toMatchObject({ idx: 117, breakpoints: true });
+    expect(d.entries[i - 1]?.tag).toBe("0116_venta_exportacion_ivap");
+    expect(existsSync(`${carpeta}/${tag()}.sql`)).toBe(true);
+  });
+
+  it("dos columnas text sin valor por defecto y sus CHECK NOT VALID: nada se reescribe", () => {
+    const sql = sinComentarios(leer(tag()));
+    expect(sql, "falta la 0117").not.toBe("");
+    for (const tabla of ["venta", "venta_version"]) {
+      const alta = new RegExp(`ALTER TABLE\\s+(?:"?public"?\\.)?"?${tabla}"?\\s+ADD COLUMN\\s+(?:IF NOT EXISTS\\s+)?"?moneda_montos"?[^;]*`, "i");
+      const columna = alta.exec(sql)?.[0];
+      expect(columna, `${tabla}.moneda_montos`).toBeDefined();
+      expect(columna).toMatch(/\btext\b/i);
+      expect(columna).not.toMatch(/DEFAULT|NOT NULL/i);
+      expect(sql, `${tabla}: CHECK`).toMatch(new RegExp(`${tabla}_moneda_montos_valida"?\\s+CHECK[^;]*'PEN'[^;]*NOT VALID`, "i"));
+    }
+  });
+
+  it("no toca datos, permisos, RLS ni índices", () => {
+    const sql = sinComentarios(leer(tag()));
+    expect(sql, "falta la 0117").not.toBe("");
+    expect(sql).not.toMatch(/^\s*(UPDATE|DELETE\s+FROM|INSERT\s+INTO)\b/im);
+    expect(sql).not.toMatch(/\b(GRANT)\b[^;]*\bON\b\s+(?:TABLE\s+)?(?:public\.)?"?venta/i);
+    expect(sql).not.toMatch(/ROW LEVEL SECURITY|CREATE POLICY|DROP POLICY|ALTER POLICY|DISABLE TRIGGER/i);
+    expect(sql).not.toMatch(/CREATE\s+(UNIQUE\s+)?INDEX|VALIDATE\s+CONSTRAINT/i);
+  });
+
+  it("toda función de `public` fija search_path, es de contapp_migrator y no la ejecuta PUBLIC", () => {
+    const sql = sinComentarios(leer(tag()));
+    const funciones = [...sql.matchAll(/CREATE\s+(?:OR REPLACE\s+)?FUNCTION\s+(?:public\.)?(\w+)\s*\(([\s\S]*?)\$\$/gi)];
+    expect(funciones.length, "falta la 0117 o su trigger").toBeGreaterThan(0);
+    for (const m of funciones) {
+      expect(m[0], `${m[1]}: search_path fijo`).toMatch(/SET\s+search_path\s*=\s*pg_catalog,\s*pg_temp/i);
+      expect(sql, `${m[1]}: dueño`).toMatch(
+        new RegExp(`ALTER FUNCTION\\s+(?:public\\.)?${m[1]}\\([^)]*\\)\\s+OWNER TO\\s+contapp_migrator`, "i"),
+      );
+      expect(sql, `${m[1]}: sin EXECUTE a PUBLIC`).toMatch(
+        new RegExp(`REVOKE ALL ON FUNCTION\\s+(?:public\\.)?${m[1]}\\([^)]*\\)\\s+FROM\\s+PUBLIC`, "i"),
+      );
+    }
+  });
+});
+
+// Spec 075 (T14-1): 0119 hace que un cliente siempre nazca con la casilla «Activar buzón» desactivada (la guarda de 0118 era solo
+// BEFORE UPDATE). Las reglas reales las prueba src/buzon/lectura-completa-075.adv.spec.ts.
+describe("0119_buzon_lectura_nace_desactivada", () => {
+  const TAG = "0119_buzon_lectura_nace_desactivada";
+
+  it("existe, está en el diario y sigue a la 0118", () => {
     expect(existsSync(`${carpeta}/${TAG}.sql`), `falta ${TAG}.sql`).toBe(true);
     const diario = JSON.parse(readFileSync(`${carpeta}/meta/_journal.json`, "utf8")) as {
       entries: { idx: number; tag: string; breakpoints: boolean }[];
     };
     const i = diario.entries.findIndex((x) => x.tag === TAG);
-    expect(diario.entries[i]).toMatchObject({ idx: 118, breakpoints: true });
-    expect(diario.entries[i - 1]?.tag).toBe("0117_buzon_lectura_completa");
+    expect(diario.entries[i]).toMatchObject({ idx: 119, breakpoints: true });
+    expect(diario.entries[i - 1]?.tag).toBe("0118_buzon_lectura_completa");
   });
 
   it("solo crea la guarda BEFORE INSERT en cliente: sin GRANT, sin datos, sin tocar RLS", () => {

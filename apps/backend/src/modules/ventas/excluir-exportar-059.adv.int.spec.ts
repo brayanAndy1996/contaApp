@@ -117,8 +117,9 @@ describe("ADV-059-1 · el mismo conjunto en resumen, previo, prorrata y Excel", 
       factura("F001", 1, { baseGravada: "1000.00", igv: "180.00", total: "1180.00" }),
       factura("F001", 2, CERO),
       factura("FC01", 1, { tipo: "07", baseGravada: "-200.00", igv: "-36.00", total: "-236.00" }),
-      factura("F002", 1, usd), // 375.50 + 67.59
-      factura("F002", 2, { ...usd, ...CERO, exonerada: "10.01", total: "10.01" }), // 37.58755 -> 37.59
+      // 072 (corte 2, R-6): las del SIRE ya vienen en soles (US$ 100.00 + 18.00 y 10.01 a 3.755): mismas cifras, sin convertir.
+      factura("F002", 1, { ...usd, baseGravada: "375.50", igv: "67.59", total: "443.09" }),
+      factura("F002", 2, { ...usd, ...CERO, exonerada: "37.59", total: "37.59" }),
       fila("B001", 1, { ...CERO, exonerada: "300.00", total: "300.00" }),
     ]);
     const manual = await pedir("POST", base(c.id), cuerpoVenta("F003", 1, { ...CON_RUC, baseGravada: "50.00", igv: "9.00", total: "59.00" }));
@@ -146,9 +147,9 @@ describe("ADV-059-1 · el mismo conjunto en resumen, previo, prorrata y Excel", 
     const x = await excel(c);
     expect(x.ventas.filas).toHaveLength(6);
     expect([suma(x.ventas, "Base gravada", "PEN"), suma(x.ventas, "IGV", "PEN"), suma(x.ventas, "Total", "PEN")]).toEqual([105000n, 18900n, 153900n]);
-    expect(suma(x.ventas, "Exonerada", "USD")).toBe(1001n);
+    expect(suma(x.ventas, "Exonerada", "USD")).toBe(3759n);
     expect(columna(x.excluidas, "Serie").sort()).toEqual(["F002", "FC01"]);
-    expect([suma(x.excluidas, "Total", "PEN"), suma(x.excluidas, "Total", "USD")]).toEqual([-23600n, 11800n]);
+    expect([suma(x.excluidas, "Total", "PEN"), suma(x.excluidas, "Total", "USD")]).toEqual([-23600n, 44309n]);
 
     await accion(c, ids[2]!, "restaurar");
     await accion(c, ids[3]!, "restaurar");
