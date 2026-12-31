@@ -18,7 +18,10 @@ import { aLecturaBuzonDto } from "./mapeo.js";
 export class AutorizacionBuzonService {
   constructor(@Inject(DB) private readonly db: Pick<ContappDb, "withTenant">) {}
 
-  /** `PUT /clientes/:clienteId/buzon/lectura-completa`. Activar sin `confirmo` es 400 `confirmacion_requerida`. */
+  /**
+   * `PUT /clientes/:clienteId/buzon/lectura-completa`. Activar sin `confirmo` es 400 `confirmacion_requerida`; activar un cliente
+   * archivado, 409 `cliente_archivado`. Desactivar se permite siempre.
+   */
   async fijar(sesion: SesionResuelta, alcance: Alcance, clienteCrudo: string, cuerpo: unknown): Promise<LecturaBuzonDto> {
     const b = lecturaCompletaSchema.safeParse(cuerpo);
     if (!b.success) {
@@ -28,7 +31,8 @@ export class AutorizacionBuzonService {
     const clienteId = clienteCrudo.toLowerCase();
     try {
       return await this.db.withTenant(contextoDe(sesion), async (tx) => {
-        await exigirCliente(tx, clienteId, alcance, true);
+        // T14-2: revocar la autorización siempre es posible (también en un archivado); activar un archivado sigue en 409.
+        await exigirCliente(tx, clienteId, alcance, b.data.activa);
         await fijarLecturaCompleta(tx, clienteId, b.data.activa);
         const lectura = await leerLecturaCompleta(tx, clienteId);
         if (lectura === null) throw new AccesoError("no_encontrado");

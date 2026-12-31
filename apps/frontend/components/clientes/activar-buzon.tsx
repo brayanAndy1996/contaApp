@@ -20,8 +20,8 @@ import {
 } from "../ui";
 
 // Casilla «Activar buzón» de la ficha del cliente (spec 075, A-2, A-3): autorización de lectura completa. Marcarla
-// pide confirmación; desmarcarla se aplica al momento. Sin `buzon.autorizar_lectura` o con el cliente archivado se ve
-// deshabilitada (solo comodidad: el backend valida).
+// pide confirmación; desmarcarla se aplica al momento. Sin `buzon.autorizar_lectura` se ve deshabilitada; con el cliente
+// archivado, solo se puede desmarcar (revocar siempre es posible, T14-2). Solo comodidad: el backend valida.
 
 export const PERMISO_BUZON_AUTORIZAR_LECTURA = "buzon.autorizar_lectura";
 
@@ -93,7 +93,8 @@ export function ActivarBuzon({
           id={idCasilla}
           type="checkbox"
           checked={lectura.activa}
-          disabled={!puede || archivado || ocupado}
+          // T14-2: en un archivado solo se puede desactivar (revocar siempre es posible); activarlo no.
+          disabled={!puede || ocupado || (archivado && !lectura.activa)}
           onChange={(e) => {
             if (e.target.checked) setConfirmando(true);
             else void guardar({ activa: false });

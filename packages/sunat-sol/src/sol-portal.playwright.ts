@@ -27,6 +27,7 @@ import {
 } from "@contapp/sunat";
 import type { Page } from "playwright";
 import { codificarCursor, decodificarCursor, posicionInicial, type PosicionBandeja, type PosicionCursor } from "./buzon/cursor.js";
+import { lecturaCompletaPropia } from "./autorizacion.js";
 import { canonizarCodigo, clasificarUrlContenido, esCodigoCanonico, leerDetalle, type FilaVisor, type PaginaVisor, type TipoMsj } from "./buzon/json.js";
 import { decidirLeido, type InfoMensaje } from "./buzon/leido.js";
 import { Visor, type Plazo } from "./buzon/visor.js";
@@ -264,8 +265,10 @@ export class PlaywrightSolPortal implements SolPortal {
           await t.cerrar();
         }
         // Con la sesión muerta, la navegación fallida del visor (`selector`/`pantalla_desconocida` por el renderer caído) es
-        // del navegador; un error con significado propio (marcado, no leído, datos) se conserva.
+        // del navegador, y también un error limpio (`ErrorDatos`, `no_leido`): quien llama los trata como «la sesión sigue» y
+        // otra llamada sería otro ingreso (075 T14-a). El marcado (alerta) se conserva.
         const deNavegacion =
+          limpio ||
           !(e instanceof ErrorSunat) ||
           e instanceof ErrorTransitorioSol ||
           (e instanceof ErrorPortalSol && ["selector", "pantalla_desconocida"].includes(e.detalle));
@@ -434,8 +437,9 @@ export class PlaywrightSolPortal implements SolPortal {
     // Nada que no sea un `codMensaje` canónico llega a SUNAT (ni a una URL): `07000099` no es otra forma de `7000099` (R2-H1).
     if (!esCodigoCanonico(idSunat)) throw new ErrorDatos();
     const { maxBytesAdjunto, maxBytesMensaje } = opciones;
-    // 075 (D-1): solo el booleano `true` autoriza (ni "true" ni 1); se lee una vez, al entrar.
-    const autorizada = opciones.lecturaCompleta === true;
+    // 075 (D-1): solo el booleano `true` PROPIO de estas opciones autoriza (ni "true" ni 1, ni heredado del prototipo, T14-4);
+    // se lee una vez, al entrar.
+    const autorizada = lecturaCompletaPropia(opciones);
     const tope = (x: unknown): boolean => typeof x === "number" && Number.isFinite(x) && x >= 0;
     if (!tope(maxBytesAdjunto) || !tope(maxBytesMensaje)) throw new ErrorDatos();
     // T13: mientras el valor «leído» de `indEstado` no esté confirmado en SOL real, P-1 queda cerrado sin tocar SUNAT
@@ -576,3 +580,4 @@ export class PlaywrightSolPortal implements SolPortal {
     return Promise.reject(new ErrorPortalSol("no_disponible"));
   }
 }
+

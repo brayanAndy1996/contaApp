@@ -10,6 +10,7 @@ import type {
   SolPortal,
 } from "@contapp/sunat";
 import { ErrorPortalSol } from "./errores.js";
+import { lecturaCompletaPropia } from "./autorizacion.js";
 
 const noDisponible = <T>(): Promise<T> => Promise.reject(new ErrorPortalSol("no_disponible"));
 
@@ -66,8 +67,5 @@ export class SolPortalSoloAutorizados implements SolPortal {
   }
 }
 
-/** Solo el booleano `true` autoriza (ni `"true"` ni `1`). Nunca lanza, aun con opciones raras. */
-function autorizada(opciones: unknown): boolean {
-  if (typeof opciones !== "object" || opciones === null) return false;
-  return (opciones as { lecturaCompleta?: unknown }).lecturaCompleta === true;
-}
+/** Solo el booleano `true` propio de las opciones autoriza (ni `"true"` ni `1`, ni heredado: T14-4). Nunca lanza. */
+const autorizada = (opciones: unknown): boolean => lecturaCompletaPropia(opciones);

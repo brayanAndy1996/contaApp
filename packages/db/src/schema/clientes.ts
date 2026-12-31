@@ -25,7 +25,8 @@ export const cliente = pgTable(
     // Archivado = baja lógica: no cuenta para el cupo ni se despacha; el RUC sigue ocupado (UNIQUE).
     archivadoAt: timestamp("archivado_at", { withTimezone: true }),
     // Spec 075 (0117, D-1): casilla «Activar buzón», autorización del estudio para abrir en SUNAT los mensajes no leídos. Solo la
-    // cambia contapp_backend (trigger cliente_lectura_buzon_guarda); quién y cuándo, del contexto de la petición.
+    // cambia contapp_backend (trigger cliente_lectura_buzon_guarda); quién y cuándo, del contexto de la petición. Un cliente siempre
+    // nace con la casilla desactivada (0118, trigger cliente_lectura_buzon_nace_desactivada, para todos los roles).
     buzonLecturaCompleta: boolean("buzon_lectura_completa").notNull().default(false),
     buzonLecturaPor: uuid("buzon_lectura_por").references(() => usuario.id, { onDelete: "set null" }),
     buzonLecturaEn: timestamp("buzon_lectura_en", { withTimezone: true }),

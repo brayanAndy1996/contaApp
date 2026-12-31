@@ -22,8 +22,11 @@
 //      del `finally` que la cierra: un ingreso y un «Salir») abre hasta TOPE_APERTURAS_REVISION mensajes sin contenido, los más
 //      recientes primero. Antes de cada uno vuelve a leer la autorización (si se apagó, el lote termina). Fallo limpio del
 //      adaptador (`ErrorDatos`, `no_leido`: la sesión sigue) o de storage/BD propio ⇒ sigue con el siguiente; otro error del
-//      adaptador cerró su sesión (otra llamada sería otro login) ⇒ el lote se detiene. Fallo determinista ⇒ el mensaje queda
-//      marcado (`apertura_auto_fallida_en`) y no se reintenta solo. También corta MS_APERTURAS_REVISION. Nunca tumba la revisión.
+//      adaptador cerró su sesión (otra llamada sería otro login) ⇒ el lote se detiene. Todo fallo del adaptador salvo los de
+//      credencial o cuenta (afectan a todos los mensajes) deja el mensaje marcado (`apertura_auto_fallida_en`): no se reintenta
+//      solo (queda el botón) y un mensaje «veneno» no encabeza todas las revisiones (T14-3); de storage/BD, solo el determinista.
+//      También cortan MS_APERTURAS_REVISION y una pausa del portal que pase su inactividad (MS_INACTIVIDAD_SESION_SOL: la
+//      sesión se habría cerrado sola y la apertura sería otro login, T14-b). Nunca tumba la revisión.
 // `resultado` = {nuevos, criticos, avisados, actualizados, pendientes, aperturas, aperturasFallidas}: solo conteos (D-10).
 import {
   actualizarConocidosBuzon,
@@ -59,6 +62,7 @@ import {
 import { SOL_BUZON_REVISAR } from "@contapp/queue";
 import type { StorageProvider } from "@contapp/storage";
 import { ErrorDatos, ErrorPortal, ErrorSunat, type CredencialSol, type SolPortal } from "@contapp/sunat";
+import { MS_INACTIVIDAD_SESION_SOL } from "@contapp/sunat-sol";
 import type { ServicioCredenciales } from "../../credenciales/descifrar-credencial.js";
 import type { Procesador, TrabajoEnCurso } from "../ejecutor.js";
 import { camposTrabajo, registrar, type LoggerTrabajos, type Notificador } from "../registro.js";
@@ -240,6 +244,8 @@ export function revisarBuzon(d: DepsRevisarBuzon): Procesador {
       // Sin sincronizar, o con un relleno pendiente, una muerte a mitad ya deja la captura siguiente en relleno.
       let marcado = cursorPendiente !== null || sincronizadoEn === null;
       let fin: { cursorPendiente: string | null; sincronizado: boolean };
+      /** Fin de la última llamada al portal (la sesión SOL cuenta su inactividad desde ahí). */
+      let ultimaLlamadaPortal = Date.now();
       try {
         for (;;) {
           // (3) Sin transacción abierta.
@@ -250,6 +256,7 @@ export function revisarBuzon(d: DepsRevisarBuzon): Procesador {
               ...(autorizada ? { lecturaCompleta: true } : {}),
             }),
           );
+          ultimaLlamadaPortal = Date.now();
           const conocidos = await d.db.withTenant(ctx, (tx) =>
             conocidosBuzon(
               tx,
@@ -335,7 +342,7 @@ export function revisarBuzon(d: DepsRevisarBuzon): Procesador {
       // (6) 075: aperturas en la misma sesión, antes del «Salir».
       const storage = d.storage;
       if (autorizada && storage !== undefined) {
-        const a = await abrirPendientes({ ...d, storage }, t, cred);
+        const a = await abrirPendientes({ ...d, storage }, t, cred, ultimaLlamadaPortal);
         r.aperturas = a.aperturas;
         r.aperturasFallidas = a.fallidas;
       }
@@ -347,7 +354,13 @@ export function revisarBuzon(d: DepsRevisarBuzon): Procesador {
 }
 
 /** 075 D-5: por qué terminó el lote de aperturas (solo para el log). */
-type CorteLote = "sin_candidatos" | "completo" | "desautorizada" | "tiempo" | "sesion" | "candidatos";
+type CorteLote = "sin_candidatos" | "completo" | "desautorizada" | "tiempo" | "inactividad" | "sesion" | "candidatos";
+
+/**
+ * Margen antes de MS_INACTIVIDAD_SESION_SOL: una apertura que empieza tan cerca del cierre por inactividad del adaptador podría
+ * encontrar la sesión ya cerrada (y abrir otra).
+ */
+const MARGEN_INACTIVIDAD_MS = 5_000;
 
 /** Detalle literal de un `ErrorPortal` del adaptador (p. ej. `no_leido`); nunca un texto libre. */
 function detallePortal(e: unknown): string | null {
@@ -360,12 +373,28 @@ function detallePortal(e: unknown): string | null {
 const esFalloLimpio = (e: unknown): boolean =>
   e instanceof ErrorDatos || detallePortal(e) === "no_leido";
 
-/** Fallo que se repetiría igual: el mensaje se marca y no se reintenta solo (queda el botón). */
+/** Fallo propio (storage/BD) que se repetiría igual: el mensaje se marca y no se reintenta solo (queda el botón). */
 const DETALLES_DETERMINISTAS = new Set(["formato", "buzon_demasiado_grande"]);
 const esFalloDeterminista = (e: unknown): boolean =>
   e instanceof ErrorDatos ||
   DETALLES_DETERMINISTAS.has(detallePortal(e) ?? "") ||
   (e instanceof ErrorSunat && e.codigo === ("marcado_por_sunat" as ErrorSunat["codigo"]));
+
+/**
+ * Fallos del adaptador que no son de ESE mensaje sino de la credencial o de la cuenta (afectan a todos): no se marcan, para que
+ * la revisión siguiente lo intente con la credencial corregida. `no_disponible`: la puerta o el adaptador aún cerrados.
+ */
+const DETALLES_DE_CUENTA = new Set(["captcha", "mfa_obligatorio", "perfil_insuficiente", "no_disponible"]);
+const esFalloDeCredencial = (e: unknown): boolean =>
+  (e instanceof ErrorSunat && e.clase === "credencial") || DETALLES_DE_CUENTA.has(detallePortal(e) ?? "");
+
+/**
+ * T14-3 (decisión del orquestador): en una apertura automática se marca el mensaje ante cualquier fallo del adaptador salvo los
+ * de credencial o cuenta (si no, un fallo que se repite en ese mensaje bloquearía el lote en todas las revisiones); ante un
+ * fallo propio de storage/BD, solo si es determinista.
+ */
+const debeMarcar = (e: unknown, fase: "portal" | "guardado"): boolean =>
+  fase === "portal" ? !esFalloDeCredencial(e) : esFalloDeterminista(e);
 
 /** Código para el log: el de `ErrorSunat` (literal) o uno fijo; nunca el mensaje del error. */
 const codigoDe = (e: unknown): string =>
@@ -378,6 +407,7 @@ async function abrirPendientes(
   d: DepsRevisarBuzon & { storage: StorageProvider },
   t: TrabajoEnCurso,
   cred: CredencialSol,
+  ultimaLlamadaPortal: number,
 ): Promise<{ aperturas: number; fallidas: number }> {
   const ctx = { tenantId: t.tenantId, trabajoId: t.id };
   const cuenta = { aperturas: 0, fallidas: 0 };
@@ -433,8 +463,13 @@ async function abrirPendientes(
       break;
     }
     if (actual.idSunat === null) continue; // ya obtenido por el botón, o ya no existe
+    // T14-b: la sesión del adaptador se cierra sola tras MS_INACTIVIDAD_SESION_SOL sin uso; otra llamada sería otro login.
+    if (Date.now() - ultimaLlamadaPortal >= MS_INACTIVIDAD_SESION_SOL - MARGEN_INACTIVIDAD_MS) {
+      corte = "inactividad";
+      break;
+    }
 
-    const seguimiento = { portalRespondio: false };
+    const seguimiento: { portalRespondio: boolean; respondioEn?: number } = { portalRespondio: false };
     try {
       await obtenerYGuardarMensaje(
         d,
@@ -443,11 +478,13 @@ async function abrirPendientes(
         { mensajeId, idSunat: actual.idSunat },
         { lecturaCompleta: true, seguimiento },
       );
+      ultimaLlamadaPortal = seguimiento.respondioEn ?? Date.now();
       cuenta.aperturas += 1;
     } catch (e) {
+      ultimaLlamadaPortal = seguimiento.respondioEn ?? Date.now();
       cuenta.fallidas += 1;
       const fase = seguimiento.portalRespondio ? "guardado" : "portal";
-      const marcar = esFalloDeterminista(e);
+      const marcar = debeMarcar(e, fase);
       let marcado = false;
       if (marcar)
         marcado = await d.db

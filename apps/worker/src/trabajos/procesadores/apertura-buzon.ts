@@ -60,7 +60,7 @@ export interface OpcionesApertura {
    * 075 D-5: quien llama sabe así si el fallo fue del adaptador (`portalRespondio` false) o propio, de storage o BD, después
    * de que el portal respondió (true).
    */
-  seguimiento?: { portalRespondio: boolean };
+  seguimiento?: { portalRespondio: boolean; respondioEn?: number };
 }
 
 /** Extensión del contenido guardado (siempre texto plano). */
@@ -105,9 +105,13 @@ export async function obtenerYGuardarMensaje(
   const recibido = await d.solPortal.obtenerMensaje(cred, m.idSunat, {
     maxBytesAdjunto: TOPE_ADJUNTO_BYTES,
     maxBytesMensaje: TOPE_MENSAJE_BYTES,
-    ...(o.lecturaCompleta === true ? { lecturaCompleta: true } : {}),
+    ...(Object.hasOwn(o, "lecturaCompleta") && o.lecturaCompleta === true ? { lecturaCompleta: true } : {}),
   });
-  if (o.seguimiento) o.seguimiento.portalRespondio = true;
+  if (o.seguimiento) {
+    o.seguimiento.portalRespondio = true;
+    // 075 T14-b: desde aquí cuenta la inactividad de la sesión del portal.
+    o.seguimiento.respondioEn = Date.now();
+  }
 
   // (3) Contenido y adjuntos preparados por el dominio.
   const texto =

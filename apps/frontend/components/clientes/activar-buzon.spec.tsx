@@ -98,14 +98,26 @@ describe("<ActivarBuzon />", () => {
   });
 
   it.each([
-    ["sin el permiso", ["clientes.ver", "buzon.ver"], false],
-    ["con el cliente archivado", PERMISOS, true],
-  ])("%s la casilla se ve deshabilitada", async (_caso, permisos, archivado) => {
+    ["sin el permiso", ["clientes.ver", "buzon.ver"], false, ACTIVA],
+    ["con el cliente archivado y la casilla desmarcada", PERMISOS, true, INACTIVA],
+  ])("%s la casilla se ve deshabilitada", async (_caso, permisos, archivado, inicial) => {
     const f = instalar(permisos);
-    const { casilla } = montar(ACTIVA, archivado);
+    const { casilla } = montar(inicial, archivado);
     await asentar();
     expect(casilla.disabled).toBe(true);
-    expect(casilla.checked).toBe(true);
+    expect(casilla.checked).toBe(inicial.activa);
     expect(f.de(RUTA)).toHaveLength(0);
+  });
+
+  // T14-2: revocar la autorización siempre es posible, también con el cliente archivado.
+  it("con el cliente archivado y la casilla activa se puede desactivar", async () => {
+    const f = instalar(PERMISOS, { status: 200, cuerpo: INACTIVA });
+    const { usuario, casilla } = montar(ACTIVA, true);
+    await habilitada(casilla);
+    await usuario.click(casilla);
+
+    await vi.waitFor(() => expect(casilla.checked).toBe(false));
+    expect(f.de(RUTA)[0]!.body).toEqual({ activa: false });
+    expect(casilla.disabled).toBe(true);
   });
 });

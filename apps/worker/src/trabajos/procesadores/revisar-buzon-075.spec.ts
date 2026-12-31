@@ -8,7 +8,7 @@
 //  - `resultado` suma `aperturas` (guardadas) y `aperturasFallidas`. `revisarBuzon` gana las deps `storage` y `logger` (`LoggerTrabajos`).
 import * as dominio from "@contapp/domain";
 import { ErrorCredencial, ErrorDatos, ErrorTransitorio } from "@contapp/sunat";
-import { ErrorMarcadoSol, ErrorPortalSol } from "@contapp/sunat-sol";
+import { ErrorMarcadoSol, ErrorPortalSol, MS_INACTIVIDAD_SESION_SOL } from "@contapp/sunat-sol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface Msg {
@@ -556,8 +556,11 @@ describe("075 · D-5 · fallos de una apertura", () => {
       "buzon_demasiado_grande",
       () => new ErrorPortalSol("buzon_demasiado_grande"),
     ],
+    // T14-3 (decisión del orquestador): todo fallo del adaptador salvo los de credencial marca el mensaje.
+    ["transitorio", () => new ErrorTransitorio()],
+    ["pantalla_desconocida", () => new ErrorPortalSol("pantalla_desconocida")],
   ])(
-    "fallo determinista (%s): el mensaje queda marcado para no reintentarse solo",
+    "fallo del adaptador (%s): el mensaje queda marcado para no reintentarse solo",
     async (_n, error) => {
       const a = conFallo(error());
       await a.correr();
@@ -567,8 +570,8 @@ describe("075 · D-5 · fallos de una apertura", () => {
   );
 
   it.each([
-    ["transitorio", () => new ErrorTransitorio()],
     ["credencial", () => new ErrorCredencial()],
+    ["captcha", () => new ErrorPortalSol("captcha")],
   ])(
     "fallo %s: no se marca (se reintenta en la revisión siguiente)",
     async (_n, error) => {
@@ -591,6 +594,36 @@ describe("075 · D-5 · fallos de una apertura", () => {
     const r = await a.correr();
     expect(a.abiertos()).toEqual(rango(1));
     expect(r).toMatchObject({ aperturas: 1, aperturasFallidas: 0 });
+  });
+
+  // T14-b: tras una pausa del portal más larga que su inactividad, la sesión SOL se cerró sola; otra apertura sería otro login.
+  it("el lote se corta si entre aperturas pasa la inactividad de la sesión SOL (sin otro login)", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
+    sembrar(5);
+    // La pausa cae DESPUÉS de la respuesta del portal (al guardar), cuando la sesión ya cuenta inactividad.
+    const guardar = h.guardarContenido.getMockImplementation()!;
+    h.guardarContenido.mockImplementation(async (tx, p) => {
+      vi.advanceTimersByTime(MS_INACTIVIDAD_SESION_SOL);
+      return guardar(tx, p);
+    });
+    const a = armar();
+    const r = await a.correr();
+    expect(a.abiertos()).toEqual(rango(1));
+    expect(r).toMatchObject({ aperturas: 1, aperturasFallidas: 0 });
+    expect(a.cuenta).toMatchObject({ logins: 1, salidas: 1 });
+  });
+
+  it("aperturas seguidas dentro de la inactividad: el lote sigue", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
+    sembrar(3);
+    const guardar = h.guardarContenido.getMockImplementation()!;
+    h.guardarContenido.mockImplementation(async (tx, p) => {
+      vi.advanceTimersByTime(MS_INACTIVIDAD_SESION_SOL / 4);
+      return guardar(tx, p);
+    });
+    const a = armar({ alObtener: () => void vi.advanceTimersByTime(MS_INACTIVIDAD_SESION_SOL / 2) });
+    const r = await a.correr();
+    expect(r).toMatchObject({ aperturas: 3, aperturasFallidas: 0 });
   });
 });
 
