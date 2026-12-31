@@ -14,6 +14,7 @@ import {
   DatosFiscales,
   DatosFiscalesLectura,
 } from "../../../../components/datos-fiscales";
+import { ActivarBuzon } from "../../../../components/clientes/activar-buzon";
 import { BannerEliminacion } from "../../../../components/clientes/banner-eliminacion";
 import { EliminarCliente } from "../../../../components/clientes/eliminar-cliente";
 import { RevisarBuzon } from "../../../../components/buzon/revisar-buzon";
@@ -53,6 +54,7 @@ import {
   editarCliente,
   reactivarCliente,
   type ClienteDto,
+  type LecturaBuzonDto,
 } from "../../../../lib/clientes";
 import { MENSAJES_AUDITORIA } from "../../../../lib/auditoria";
 import { MENSAJES_BUZON } from "../../../../lib/buzon";
@@ -208,6 +210,8 @@ function DetalleCliente() {
   const puedeVerAuditoria = usePuede("auditoria.ver");
   const [cliente, setCliente] = useState<ClienteDto | null>(null);
   const [cargado, setCargado] = useState(false);
+  // Spec 075: aparte de `cliente`, porque las respuestas de editar o archivar no traen `lecturaBuzon`.
+  const [lecturaBuzon, setLecturaBuzon] = useState<LecturaBuzonDto | null>(null);
   const [asigna, setAsigna] = useState(false);
   const [asignaciones, setAsignaciones] = useState<Asignacion[]>([]);
   const [miembros, setMiembros] = useState<Miembro[]>([]);
@@ -253,6 +257,7 @@ function DetalleCliente() {
         return;
       }
       setCliente(c.datos);
+      setLecturaBuzon(c.datos.lecturaBuzon ?? null);
       if (!tiene(yo, "clientes.asignar")) return;
       setAsigna(true);
       await Promise.all([
@@ -484,6 +489,15 @@ function DetalleCliente() {
       )}
       {cliente && puedeVerBuzon === true && (
         <RevisarBuzon clienteId={cliente.id} archivado={archivado} />
+      )}
+      {cliente && lecturaBuzon && (
+        <ActivarBuzon
+          key={cliente.id}
+          clienteId={cliente.id}
+          archivado={archivado}
+          lectura={lecturaBuzon}
+          onCambio={setLecturaBuzon}
+        />
       )}
       {cliente?.perfil && (
         <Card aria-label="Datos fiscales" className="w-full max-w-xl">

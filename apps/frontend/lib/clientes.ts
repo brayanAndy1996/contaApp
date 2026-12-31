@@ -5,6 +5,8 @@ import type {
   EliminacionClienteDto,
   EstadoCredencial,
   FiltrosClientes,
+  LecturaBuzonDto,
+  LecturaCompletaInput,
 } from "@contapp/shared";
 import { api, type RespuestaApi } from "./api";
 import { MENSAJES, mensajeDeError } from "./acceso";
@@ -12,7 +14,7 @@ import { MENSAJES, mensajeDeError } from "./acceso";
 // Llamadas HTTP de clientes (spec 007a, D7, D10). Solo envía y recibe lo del contrato de
 // `@contapp/shared`; no calcula nada de negocio. Los errores `{codigo}` llegan tal cual a la pantalla.
 
-export type { ClienteDto, EliminacionClienteDto, EstadoCredencial, FiltrosClientes };
+export type { ClienteDto, EliminacionClienteDto, EstadoCredencial, FiltrosClientes, LecturaBuzonDto };
 
 /** Texto visible de cada estado de credencial (solo estado; nunca un secreto). */
 export const ETIQUETA_ESTADO: Record<EstadoCredencial, string> = {
@@ -76,6 +78,16 @@ export const reactivarCliente = (
 ): Promise<RespuestaApi<ClienteDto>> =>
   api<ClienteDto>(`/clientes/${encodeURIComponent(id)}/reactivar`, {
     method: "POST",
+  });
+
+/** Casilla «Activar buzón» (spec 075). El permiso, la confirmación y la auditoría los valida el backend. */
+export const fijarLecturaCompleta = (
+  id: string,
+  datos: LecturaCompletaInput,
+): Promise<RespuestaApi<LecturaBuzonDto>> =>
+  api<LecturaBuzonDto>(`/clientes/${encodeURIComponent(id)}/buzon/lectura-completa`, {
+    method: "PUT",
+    body: datos,
   });
 
 // Eliminación definitiva de un cliente archivado (spec 037, CA-12, D-1, D-3). El plazo y la fecha de purga los calcula el

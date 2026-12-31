@@ -133,6 +133,9 @@ const ACCIONES: Record<AccionAuditoria, string> = {
   "buzon.adjunto_descargado": "Descargó un adjunto del buzón SOL",
   "buzon.atendido": "Marcó como atendido un mensaje del buzón SOL",
   "buzon.atencion_deshecha": "Deshizo la atención de un mensaje del buzón SOL",
+  // Spec 075: casilla «Activar buzón» de la ficha del cliente.
+  "buzon.lectura_activada": "Activó la lectura completa del buzón SOL",
+  "buzon.lectura_desactivada": "Desactivó la lectura completa del buzón SOL",
   "regla.historial_importado": "Importó el historial de un cliente",
   "regla.candidata_descartada": "Descartó una candidata del historial",
   "prorrata.declaraciones_obtenidas": "Obtuvo las declaraciones del PDT 621 para la prorrata",

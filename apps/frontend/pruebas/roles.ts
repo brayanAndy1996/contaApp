@@ -31,7 +31,7 @@ export const MENSAJES_ROLES = {
     `${n} miembros deberán activar el segundo factor (TOTP).`,
 } as const;
 
-/** Permisos que el formulario ofrece: el catálogo de 01 §4 sin `plan.gestionar` (CA-2): 23. */
+/** Permisos que el formulario ofrece: el catálogo de 01 §4 sin `plan.gestionar` (CA-2): 25 desde 075. */
 export const PERMISOS_OFRECIDOS = [
   "estudio.configurar",
   "usuarios.ver",
@@ -52,6 +52,7 @@ export const PERMISOS_OFRECIDOS = [
   "buzon.ver",
   "buzon.marcar_leido",
   "buzon.atender",
+  "buzon.autorizar_lectura",
   "reglas.ver",
   "reglas.gestionar",
   "prorrata.ver",
