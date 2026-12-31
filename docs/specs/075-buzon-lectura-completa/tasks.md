@@ -5,14 +5,14 @@ Leyenda: rol `arquitecto` · `backend` · `frontend` · `tester` · `adversario`
 | # | Tarea | Rol | Modelo | Depende de | TDD | ADV | Estado |
 |---|---|---|---|---|---|---|---|
 | T1 | Pruebas shared: permiso, esquemas de la casilla, `presentarContenidoBuzon` (rojo) | tester | sonnet | — | ✓ | — | [ ] |
-| T2 | Pruebas BD 0117: columnas, guarda, auditoría, permiso, `encolar_buzon_aperturas` (rojo) | tester | sonnet | — ∥ | ✓ | — | [ ] |
-| T3 | Pruebas adaptador con SOL falso y `SolPortalSoloAutorizados` (rojo) | tester | sonnet | — ∥ | ✓ | — | [ ] |
-| T4 | Pruebas worker: abrir, revisar, puerta en `adaptadores.module` (rojo) | tester | sonnet | — ∥ | ✓ | — | [ ] |
+| T2 | Pruebas BD 0117: columnas, guarda, auditoría, permiso, candidatos y marca de fallo (rojo) | tester | sonnet | — ∥ | ✓ | — | [ ] |
+| T3 | Pruebas adaptador con SOL falso: apertura autorizada, varias aperturas en una sesión, `SolPortalSoloAutorizados` (rojo) | tester | sonnet | — ∥ | ✓ | — | [ ] |
+| T4 | Pruebas worker: botón abrir, aperturas dentro de la revisión (un login), puerta (rojo) | tester | sonnet | — ∥ | ✓ | — | [ ] |
 | T5 | Pruebas backend: endpoint de la casilla y 409 condicionado (rojo) | tester | sonnet | — ∥ | ✓ | — | [ ] |
 | T6 | Implementar shared | backend | sonnet | T1 | ✓ | — | [ ] |
 | T7 | Implementar migración 0117 y repositorio | backend | opus | T2, T6 | ✓ | — | [ ] |
 | T8 | Implementar puerto y adaptador | backend | opus | T3 ∥ T7 | ✓ | — | [ ] |
-| T9 | Implementar worker | backend | opus | T4, T7, T8 | ✓ | — | [ ] |
+| T9 | Implementar worker (extraer `obtenerYGuardarMensaje`, aperturas en la revisión) | backend | opus | T4, T7, T8 | ✓ | — | [ ] |
 | T10 | Implementar backend | backend | sonnet | T5, T7 ∥ T9 | ✓ | — | [ ] |
 | T11 | Pantallas: casilla en la ficha y constancia legible | frontend | sonnet | T6 ∥ T7–T10 | — | — | [ ] |
 | T12 | Guía 14 | devops | haiku | — ∥ | — | — | [ ] |
@@ -30,18 +30,18 @@ Escalamientos: ninguno previsto. T7, T8, T9 y T14 en opus: SQL SECURITY DEFINER 
 - **Hecho cuando**: las pruebas fallan por falta de implementación (no por error de sintaxis).
 
 ## T2 · Pruebas BD 0117 (rojo)
-- **Contexto**: `plan.md#contratos`, `packages/db/src/buzon/{programacion,solicitud}.spec.ts` (modelo), `packages/db/src/buzon/soporte-prueba.ts`.
-- **Hacer**: `packages/db/src/buzon/lectura-completa.spec.ts`: por omisión `false`; CHECK; `contapp_worker` no cambia la columna (42501); auditoría antes/después y sin fila si no cambia; otro estudio no la lee ni cambia (RLS, CA-2); función: tope 10, más recientes primero, sin autorización 0, archivado 0, dedupe con `claveDedupe` de TS, excluye fallidas automáticas, cola llena sin error; permiso en `acceso.permisos_asignables()`/`combinacion_valida()`.
+- **Contexto**: `plan.md#contratos`, `packages/db/src/buzon/{escritura,solicitud}.spec.ts` (modelo), `packages/db/src/buzon/soporte-prueba.ts`.
+- **Hacer**: `packages/db/src/buzon/lectura-completa.spec.ts`: por omisión `false`; CHECK; `contapp_worker` no cambia la casilla (42501); auditoría antes/después y sin fila si no cambia; otro estudio no la lee ni cambia (RLS, CA-2); permiso en `acceso.permisos_asignables()`/`combinacion_valida()`. Candidatos: tope 10 (mayor rechazado), más recientes primero, solo sin contenido, excluye `apertura_auto_fallida_en`, solo el cliente y estudio del contexto; el worker fija `apertura_auto_fallida_en` y nada más nuevo.
 - **Hecho cuando**: rojo por la migración ausente.
 
 ## T3 · Pruebas adaptador (rojo)
-- **Contexto**: `plan.md#decisiones` D-1, D-2, `packages/sunat-sol/src/{buzon-obtener,buzon-p1-falso.adv}.spec.ts`, `packages/sunat-sol/test/sol-falso/escenarios.ts`.
-- **Hacer**: `buzon-lectura-completa-075.spec.ts`: sin opción, no leído ⇒ `no_leido` y `marcadosLeido` 0 (CA-6); con `lecturaCompleta: true` abre el no leído, `marcaLeido: true`, `updateLeido` aceptado; un solo permiso de lectura por llamada. `no-disponible-075.spec.ts`: `SolPortalSoloAutorizados` delega solo con la opción.
+- **Contexto**: `plan.md#decisiones` D-1, D-2, `packages/sunat-sol/src/{buzon-obtener,buzon-p1-falso.adv}.spec.ts`, `packages/sunat-sol/test/sol-falso/escenarios.ts:205-215`.
+- **Hacer**: `buzon-lectura-completa-075.spec.ts`: sin opción, no leído ⇒ `no_leido` y `marcadosLeido` 0 (CA-6); con `lecturaCompleta: true` abre el no leído, `marcaLeido: true`, `updateLeido` aceptado; un permiso de lectura por llamada; `listarMensajes` + 3 `obtenerMensaje` con la misma credencial ⇒ `sesionesCreadas` 1; tras `ErrorDatos`/`no_leido` la sesión sigue. `no-disponible-075.spec.ts`: `SolPortalSoloAutorizados` delega solo con la opción.
 - **Hecho cuando**: rojo por la opción y la clase ausentes.
 
 ## T4 · Pruebas worker (rojo)
-- **Contexto**: `plan.md#decisiones` D-2..D-5, `apps/worker/src/trabajos/procesadores/{abrir-mensaje-046,revisar-buzon-046}.spec.ts`, `apps/worker/src/trabajos/iniciar-046.spec.ts`, `apps/worker/test/buzon.ts`.
-- **Hacer**: abrir: autorización leída al ejecutar (desactivar tras encolar ⇒ `no_leido`, sin descifrar ni llamar al portal, CA-5); con autorización pasa `lecturaCompleta: true`. Revisar: autorizado ⇒ encola ≤ 10 tras captura correcta (CA-4); no autorizado ⇒ 0 (CA-1); error de captura ⇒ 0. Adaptadores: producción sin puerta ⇒ `SolPortalSoloAutorizados`. Logs sin clave ni contenido (CA-9).
+- **Contexto**: `plan.md#decisiones` D-2..D-5, `apps/worker/src/trabajos/procesadores/{abrir-mensaje-046,revisar-buzon-046,buzon-r3.int}.spec.ts`, `apps/worker/src/trabajos/iniciar-046.spec.ts`, `apps/worker/test/buzon.ts`.
+- **Hacer**: botón: autorización leída al ejecutar (apagada tras encolar ⇒ `no_leido` sin descifrar ni llamar al portal, CA-5). Revisión autorizada: ≤ 10 aperturas, más recientes primero, contenido guardado, no leído queda «Leído en SUNAT» (CA-4), un solo descifrado, un login y un `cerrarSesion`; no autorizada o captura con error ⇒ 0 (CA-1); casilla apagada a mitad ⇒ se detiene; fallo limpio ⇒ sigue; fallo no limpio ⇒ se detiene sin otro login; deterministas marcados; revisión `completado`. Producción sin puerta ⇒ `SolPortalSoloAutorizados`. Logs sin clave ni contenido (CA-9).
 - **Hecho cuando**: rojo.
 
 ## T5 · Pruebas backend (rojo)
@@ -55,8 +55,8 @@ Escalamientos: ninguno previsto. T7, T8, T9 y T14 en opus: SQL SECURITY DEFINER 
 - **Hecho cuando**: T1 en verde; `pnpm --filter @contapp/shared test` y typecheck sin errores.
 
 ## T7 · Implementar 0117 y repositorio
-- **Contexto**: `plan.md#contratos`, `packages/db/migrations/{0037_encolar_xml_obtener,0045_auditoria_ronda_r1,0055_buzon_programacion,0106_envio_sire,0115_venta_version}.sql` (solo las secciones citadas), `packages/db/src/schema/{clientes,acceso,auditoria}.ts`, `packages/db/src/trabajos/registro.ts:330`.
-- **Hacer**: migración 0117 (+ `meta`), esquema drizzle, `packages/db/src/buzon/lectura-completa.ts` exportado en `buzon/index.ts`.
+- **Contexto**: `plan.md#contratos`, `packages/db/migrations/{0045_auditoria_ronda_r1,0054_buzon_tablas,0106_envio_sire,0115_venta_version}.sql` (solo las secciones citadas), `packages/db/src/schema/{clientes,buzon,acceso,auditoria}.ts`, `packages/db/src/buzon/escritura.ts`.
+- **Hacer**: migración 0117 (+ `meta`), esquema drizzle, `packages/db/src/buzon/lectura-completa.ts` exportado en `buzon/index.ts`; constantes del dominio.
 - **Hecho cuando**: T2 en verde; suites de `packages/db` sin regresiones.
 
 ## T8 · Implementar puerto y adaptador
@@ -65,9 +65,9 @@ Escalamientos: ninguno previsto. T7, T8, T9 y T14 en opus: SQL SECURITY DEFINER 
 - **Hecho cuando**: T3 en verde; suites de `packages/sunat` y `packages/sunat-sol` sin regresiones (incluida la puerta 052).
 
 ## T9 · Implementar worker
-- **Contexto**: `plan.md#decisiones` D-2..D-5, `apps/worker/src/trabajos/procesadores/{abrir-mensaje,revisar-buzon}.ts`, `apps/worker/src/trabajos/encolar-xml.ts`, `apps/worker/src/adaptadores/adaptadores.module.ts:335-415`, `apps/worker/src/trabajos/iniciar.ts:445-465`.
-- **Hacer**: D-3 en abrir (dep `soloLeidos` desde `SOL_PORTAL`), D-4 en revisar, `encolar-aperturas.ts`, D-2 en adaptadores, `SolPortalLimitado` reenvía la opción.
-- **Hecho cuando**: T4 en verde; suites del worker de buzón sin regresiones.
+- **Contexto**: `plan.md#decisiones` D-2..D-5, `apps/worker/src/trabajos/procesadores/{abrir-mensaje,revisar-buzon,credencial-sol}.ts`, `apps/worker/src/adaptadores/adaptadores.module.ts:335-415`, `apps/worker/src/trabajos/iniciar.ts:445-465`.
+- **Hacer**: extraer `apertura-buzon.ts` (`obtenerYGuardarMensaje`, sin descifrar ni cerrar sesión) y usarlo en ambos procesadores; D-3 en abrir (dep `soloLeidos` desde `SOL_PORTAL`); D-4 y D-5 en revisar; D-2 en adaptadores; `SolPortalLimitado` reenvía la opción.
+- **Hecho cuando**: T4 en verde; suites del worker de buzón sin regresiones (incluidas las de `abrir-mensaje*`).
 
 ## T10 · Implementar backend
 - **Contexto**: `plan.md#contratos` (HTTP), `apps/backend/src/modules/buzon/{buzon.controller,solicitud.service,apoyo}.ts`, `apps/backend/src/modules/clientes/clientes.service.ts`.
@@ -86,7 +86,7 @@ Escalamientos: ninguno previsto. T7, T8, T9 y T14 en opus: SQL SECURITY DEFINER 
 
 ## T13 · Ronda adversarial
 - **Contexto**: `spec.md` (CA-5, CA-6, CA-8, CA-10), `plan.md`, diffs de T7–T11.
-- **Hacer**: atacar: abrir un no leído sin autorización (carrera desactivar/ejecutar, `lecturaCompleta` inyectada por parámetros, PATCH de clientes, worker escribiendo la columna, otro estudio, rol propio sin permiso), puerta cerrada listando a un no autorizado, tope y dedupe de la función, JSON hostil, fugas en logs. Hallazgos como `*.adv.spec.ts` en rojo.
+- **Hacer**: atacar: abrir un no leído sin autorización (carrera desactivar/ejecutar, `lecturaCompleta` inyectada por parámetros, PATCH de clientes, worker escribiendo la columna, otro estudio, rol propio sin permiso), puerta cerrada listando a un no autorizado, tope de candidatos, segundo login en una revisión (errores a mitad del lote), carrera casilla/lote, JSON hostil, fugas en logs. Hallazgos como `*.adv.spec.ts` en rojo.
 - **Hecho cuando**: hallazgos con severidad en `resultados.md` y sus `*.adv.spec.ts` escritos.
 
 ## T14 · Corregir hallazgos
