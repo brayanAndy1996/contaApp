@@ -5,15 +5,16 @@ import { describe, expect, it } from "vitest";
 import { Acumulado } from "../dinero/acumulado";
 import { MontoInvalidoError } from "../dinero/index";
 import { calcularProrrata, resolverMes, type FilaUsdSire, type MesProrrata, type TotalesSire } from "../index";
-import { SIN_DESCUENTO } from "../../tests/ayudas/prorrata";
+import { AGREGADA_USD, SIN_DESCUENTO } from "../../tests/ayudas/prorrata";
 
 const Z = "0.00";
 const TOPE = "999999999999.99";
 const VENTANA = ["202511", "202512", "202601", "202602", "202603", "202604", "202605", "202606", "202607", "202608", "202609", "202610"];
 const montos = (m: MesProrrata) => [m.gravadas, m.exportaciones, m.noGravadas, m.total].map(String);
-const sire = (pen: Partial<TotalesSire["pen"]>, usd: readonly Omit<FilaUsdSire, "descuentoBase">[] = []): TotalesSire => ({
+const sire = (pen: Partial<TotalesSire["pen"]>, usd: readonly Pick<FilaUsdSire, "baseGravada" | "exonerada" | "inafecta" | "tipoCambio">[] = []): TotalesSire => ({
   pen: { ...SIN_DESCUENTO, baseGravada: Z, exonerada: Z, inafecta: Z, ...pen },
-  usd: usd.map((f) => ({ ...SIN_DESCUENTO, ...f })),
+  // 072 (corte 2): filas agregadas sin confirmar, las únicas que la prorrata convierte.
+  usd: usd.map((f) => ({ ...SIN_DESCUENTO, ...AGREGADA_USD, ...f })),
 });
 const mesSire = (s: TotalesSire) => resolverMes({ periodo: "202601", declaraciones: [], manual: null, sire: s });
 const ventanaCon = (mes202601: MesProrrata): MesProrrata[] =>

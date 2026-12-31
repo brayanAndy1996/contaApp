@@ -1,12 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { leerFilasVentas, TIPO_DOC_AUSENTE, type Alcance, type ContappDb, type VentaFila } from "@contapp/db";
-import { Money } from "@contapp/domain";
+import { Money, monedaDeMontosVenta, type Moneda } from "@contapp/domain";
 import { motivoLegible } from "@contapp/shared";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
 import { contextoDe } from "../clientes/contexto.js";
 import { generarLibro, type CeldaXlsx, type ColumnaXlsx } from "../compras/escritor-xlsx.js";
-import { exigirCliente, periodoDe } from "./apoyo.js";
+import { exigirCliente, periodoDe, porConfirmar } from "./apoyo.js";
 
 /** Los 13 montos y los dos informativos (060a), en el orden de las columnas. */
 const MONTOS = [
@@ -27,7 +27,7 @@ const MONTOS = [
   ["opGratuitas", "Operaciones gratuitas"],
 ] as const;
 
-// Sin «(S/)»: no se sabe si el SIRE trae en soles las ventas en dólares (072 P-1); lo dice «Moneda de los montos».
+// Sin «(S/)»: una agregada por confirmar o una sin tipo de cambio sigue en dólares; lo dice «Moneda de los montos» (072).
 const COLUMNAS: readonly ColumnaXlsx[] = [
   { titulo: "Fecha", ancho: 12 },
   { titulo: "Tipo", ancho: 8 },
@@ -39,22 +39,34 @@ const COLUMNAS: readonly ColumnaXlsx[] = [
   { titulo: "Moneda del comprobante", ancho: 24 },
   { titulo: "Tipo de cambio", ancho: 14 },
   ...MONTOS.map(([, titulo]) => ({ titulo, ancho: 16 })),
-  { titulo: "Moneda de los montos", ancho: 22 },
+  { titulo: "Moneda de los montos", ancho: 28 },
   { titulo: "Origen", ancho: 10 },
   { titulo: "Versión", ancho: 9 },
   { titulo: "Motivo de exclusión", ancho: 32 },
 ];
 
 /** Un monto sin dato (FOB y gratuitas) es una celda vacía, nunca 0.00. */
-const monto = (valor: string | null | undefined, moneda: VentaFila["moneda"]): CeldaXlsx =>
+const monto = (valor: string | null | undefined, moneda: Moneda): CeldaXlsx =>
   valor == null ? null : { tipo: "monto", valor: Money.desde(valor, moneda).toString() };
 const texto = (valor: string | null): CeldaXlsx => (valor === null ? null : { tipo: "texto", valor });
+
+/**
+ * 072 (R-6, R-8). La moneda la decide solo `monedaDeMontosVenta`; aquí no se supone nada del SIRE (P-1). Una agregada a mano que no está por
+ * confirmar está en 0.00: con tipo de cambio, no hay nada en dólares.
+ */
+function monedaDeLosMontos(f: VentaFila, moneda: Moneda): string {
+  if (moneda === "PEN") return "Soles";
+  if (porConfirmar(f)) return "Por confirmar";
+  if (f.tipoCambio === null) return "Dólares (sin tipo de cambio)";
+  return f.origen === "manual" ? "Soles" : "Dólares";
+}
 
 /**
  * Una venta como fila del Excel, con sus montos vigentes (059b) y sin convertir. Cada monto pasa por `Money` (rango y escala de NUMERIC(14,2))
  * y se escribe desde su cadena exacta; el nombre y el motivo se neutralizan al escribirlos.
  */
 function filaExcel(f: VentaFila): CeldaXlsx[] {
+  const moneda = monedaDeMontosVenta(f);
   const consumidorFinal = f.docContraparte === "-" && (f.tipoDocContraparte ?? TIPO_DOC_AUSENTE) === TIPO_DOC_AUSENTE;
   return [
     texto(f.fecha),
@@ -66,8 +78,8 @@ function filaExcel(f: VentaFila): CeldaXlsx[] {
     texto(f.datosOficiales?.nombreContraparte ?? null),
     texto(f.moneda),
     texto(f.tipoCambio),
-    ...MONTOS.map(([k]) => monto(f[k], f.moneda)),
-    texto(f.moneda === "PEN" ? "Soles" : "Sin comprobar"),
+    ...MONTOS.map(([k]) => monto(f[k], moneda)),
+    texto(monedaDeLosMontos(f, moneda)),
     texto(f.origen === "manual" ? "Manual" : "SIRE"),
     { tipo: "entero", valor: f.version },
     texto(f.exclusion === null ? null : motivoLegible(f.exclusion.motivo)),

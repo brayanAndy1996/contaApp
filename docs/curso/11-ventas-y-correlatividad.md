@@ -195,7 +195,7 @@ Mientras no haya adaptador real del SIRE, o si el cliente trae su propio archivo
 
 Es como el borrador del asiento que revisas antes de mayorizar: la vista previa te deja ver los problemas sin comprometer el libro, y la confirmación no confía en la vista previa (revalida).
 
-El formato del archivo se detecta por el contenido: si empieza con `PK` es un `.xlsx`; si no, texto separado por `,` o `;` (D25). El lector es el de 007b (rechaza fórmulas, topes de tamaño y descompresión, XXE). Una fila legible pero descuadrada, o en USD sin tipo de cambio, sale **válida con advertencia** (`descuadre`, `tipo_cambio_requerido`, D22) y se puede confirmar; se guarda tal cual.
+El formato del archivo se detecta por el contenido: si empieza con `PK` es un `.xlsx`; si no, texto separado por `,` o `;` (D25). El lector es el de 007b (rechaza fórmulas, topes de tamaño y descompresión, XXE). Una fila legible pero descuadrada, o en USD sin tipo de cambio, sale **válida con advertencia** (`descuadre`, `tipo_cambio_requerido`, D22) y se puede confirmar; se guarda tal cual. Una fila en USD con tipo de cambio se guarda como del SIRE: sus montos se toman en soles y no se convierten (072, R-6).
 
 ### El layout provisional y H-013-5
 
@@ -221,27 +221,19 @@ Además, el valor se lee del entorno del servidor, **nunca** de la petición.
 
 `GET …/ventas` devuelve una página filtrada y ordenada en el servidor (tipo, serie, número), con `tamano` de 10, 25, 50 o `todas`. «Todas» entrega como máximo **5.000** filas con el aviso `todas_limitada` (D10). Los filtros de monto (`min`, `max`) llegan como cadenas decimales y se comparan en `NUMERIC(14,2)`, nunca como `number` (módulo 08).
 
-`GET …/ventas/resumen` agrupa por tipo de comprobante: cantidad, una suma por cada columna (incluidas exonerada e inafecta, para que un cliente de la Amazonía no vea ceros), IGV y total, **todo en soles** (D11). Las notas de crédito traen montos negativos y restan. Una venta en USD se convierte columna por columna. Las ventas en USD se siguen convirtiendo como antes hasta comprobar cómo las entrega SUNAT (072, corte 2).
+`GET …/ventas/resumen` agrupa por tipo de comprobante: cantidad, una suma por cada columna (incluidas exonerada e inafecta, para que un cliente de la Amazonía no vea ceros), IGV y total, **todo en soles** (D11). Las notas de crédito traen montos negativos y restan. Solo se convierte a soles una venta que está en dólares: la agregada a mano con tipo de cambio que aún no se confirmó (`monedaDeMontosVenta` la marca USD). Las ventas del SIRE con tipo de cambio ya son soles (072, R-6), y las que se confirmaron llevan la marca `PEN`.
 
-`packages/domain/src/ventas/resumen.ts:65-77`:
+`packages/domain/src/ventas/conversion.ts`: `columnaUsdEnSoles` convierte una columna en dólares, y `ventaUsdEnSoles` hace lo mismo con los doce componentes; el total es la suma de los convertidos. `resumirVentas` la usa solo para las filas que `monedaDeMontosVenta` marca en USD:
 
 ```ts
-/** Cada componente × tc con redondearSunat; el total es la suma de los componentes convertidos. */
-function enSolesUsd(f: FilaResumenVenta, tc: TipoCambio): Soles {
-  const m = {} as Record<ColumnaVenta, Money>;
-  for (const c of COMPONENTES_VENTA) {
-    // redondearSunat conserva la moneda (USD): se reexpresa en PEN por su cadena canónica.
-    m[c] = Money.desde(redondearSunat(Money.desde(f[c], "USD").por(tc)).toString(), "PEN");
-  }
-  m.total = Money.suma(
-    COMPONENTES_VENTA.map((c) => m[c]),
-    "PEN",
-  );
-  return m;
+/** Una columna USD (cadena canónica) × tc, redondeada con redondearSunat y reexpresada en PEN. */
+export function columnaUsdEnSoles(columna: string, tc: TipoCambio): Money {
+  // redondearSunat conserva la moneda (USD): se reexpresa en PEN por su cadena canónica.
+  return Money.desde(redondearSunat(Money.desde(columna, "USD").por(tc)).toString(), "PEN");
 }
 ```
 
-Es el mismo método de 010 D7 que viste en el módulo 08: redondear cada columna convertida y sumar después, para que el total en soles cuadre con sus partes. Una venta USD **sin** tipo de cambio no se suma: va a `sinConvertir` y la respuesta trae el aviso `usd_sin_tipo_cambio` (P-10). Es mejor un aviso visible que un total silenciosamente incompleto.
+Es el mismo método de 010 D7 que viste en el módulo 08: redondear cada columna convertida y sumar después, para que el total en soles cuadre con sus partes. Una venta USD **sin** tipo de cambio no se suma: va a `sinConvertir` y la respuesta trae el aviso `usd_sin_tipo_cambio` (P-10). Es mejor un aviso visible que un total silenciosamente incompleto. Si hay una agregada en dólares sin confirmar, la respuesta trae además `usd_por_confirmar` (072, R-8).
 
 ## 6. «No cuadra»
 
@@ -352,7 +344,7 @@ Piénsalo como un asiento de ajuste: el original no se borra, se anota encima lo
 
 ### En el dominio
 
-`corregirVenta(venta, montos, periodo)` (`packages/domain/src/ventas/corregir.ts`) recibe los **12 componentes**; el total es su suma. Rechaza dólares (`venta_en_dolares`), lo que no cabe en `NUMERIC(14,2)` (`fuera_de_rango`) y `sin_cambios`. Reenviar los mismos 12 cuando el total del SIRE no cuadraba **sí** es un cambio. Avisa sin bloquear: `nota_en_positivo` (una nota de crédito 07 u 87 con algún monto positivo), `venta_en_negativo` (otro comprobante con algún monto negativo, sin contar los descuentos), `ivap_no_cuadra` y `descuento_sin_igv` (hay descuento de base y no de IGV). El `periodo` dice si una nota de crédito es de un periodo anterior: en ella el IGV se mira sumado a su descuento (060, P-6 y P-7).
+`corregirVenta(venta, montos, periodo)` (`packages/domain/src/ventas/corregir.ts`) recibe los **12 componentes** en soles; el total es su suma. Una venta en dólares se corrige en soles, con la marca `PEN`, si tiene tipo de cambio válido y no está por confirmar; si no, rechaza con `montos_sin_confirmar` o `venta_sin_tipo_cambio`. Rechaza también lo que no cabe en `NUMERIC(14,2)` (`fuera_de_rango`) y `sin_cambios`. Reenviar los mismos 12 cuando el total del SIRE no cuadraba **sí** es un cambio. Avisa sin bloquear: `nota_en_positivo` (una nota de crédito 07 u 87 con algún monto positivo), `venta_en_negativo` (otro comprobante con algún monto negativo, sin contar los descuentos), `ivap_no_cuadra` y `descuento_sin_igv` (hay descuento de base y no de IGV). El `periodo` dice si una nota de crédito es de un periodo anterior: en ella el IGV se mira sumado a su descuento (060, P-6 y P-7).
 
 ### Las rutas
 
@@ -363,16 +355,16 @@ Piénsalo como un asiento de ajuste: el original no se borra, se anota encima lo
 | `POST …/cero` y `…/original` | `{ versionBase }`: versión en 0.00 o con los montos de `venta` | `sire.clasificar` |
 | `GET …/versiones` | La 1 y las siguientes, con autor y hora | `clientes.ver` |
 
-Orden de los rechazos: cuerpo (400) → cliente (404, 409 archivado) → periodo (403 revisado, 409 generado) → venta (404) → 409 `venta_excluida`, `venta_en_dolares` (solo al corregir), `version_obsoleta` → 400 `sin_cambios`. La vista aplica los mismos, menos `version_obsoleta`. Los `bloqueos` salen de `erroresDeFilaVenta`, la misma función del previo: avisan de que no se podrá generar, pero no impiden guardar.
+Orden de los rechazos: cuerpo (400) → cliente (404, 409 archivado) → periodo (403 revisado, 409 generado) → venta (404) → 409 `venta_excluida`, `version_obsoleta` y, al corregir, `montos_sin_confirmar` y `venta_sin_tipo_cambio` → 400 `sin_cambios`. La vista aplica los mismos, menos `version_obsoleta`. Los `bloqueos` salen de `erroresDeFilaVenta`, la misma función del previo: avisan de que no se podrá generar, pero no impiden guardar.
 
 ### Bloqueo y concurrencia
 
 `exigirEscrituraVentas` (bloqueo advisory del libro y `venta_periodo FOR SHARE`) → releer la venta vigente → comparar `versionBase` → insertar. Nada leído antes del bloqueo decide. La última barrera es la única `(tenant_id, venta_id, n)`: su `23505` se responde como `409 version_obsoleta`. Así, de dos correcciones desde la misma versión, entra una (módulo 02).
 
-### Lo que impone la BD (0115)
+### Lo que impone la BD (0115 y 0117)
 
 - `CHECK`: `n ≥ 2`; `cero` con todo en 0.00; total igual a la suma de los componentes (salvo `original`; son doce desde la 0116).
-- Trigger al insertar: venta del mismo cliente y periodo y sin exclusión vigente; `corregir`, solo en soles; `original`, con montos idénticos a `venta`; `n` es la última + 1.
+- Trigger al insertar: venta del mismo cliente y periodo, sin exclusión vigente y `n` la última + 1. En una venta en dólares (0117), `corregir` exige la marca `PEN` (montos en soles), tipo de cambio y que la venta no esté por confirmar; `convertir` y `confirmar` solo valen para una agregada por confirmar; `original`, con montos idénticos a `venta` y la marca de la versión original.
 - Nadie hace `UPDATE` ni `TRUNCATE`. Solo se borran las versiones de una venta agregada a mano (al quitarla) y las de un cliente en eliminación (purga, módulo 26).
 - RLS forzada, y auditoría `venta.corregida` con `{ periodo, accion }`, sin montos.
 
@@ -463,19 +455,20 @@ const m = (o) => ({ ...cero, ...o });
 console.log(d.cuadraVenta(m({ baseGravada: "100.00", igv: "18.00", total: "118.00" }), "PEN"),
             d.cuadraVenta(m({ baseGravada: "100.00", igv: "18.00", total: "118.01" }), "PEN"));
 const r = d.resumirVentas([
-  { clave: "01|F001|10", tipo: "01", moneda: "PEN", ...m({ baseGravada: "100.00", igv: "18.00", total: "118.00" }) },
-  { clave: "07|F001|1", tipo: "07", moneda: "PEN", ...m({ baseGravada: "-50.00", igv: "-9.00", total: "-59.00" }) },
-  { clave: "01|F002|5", tipo: "01", moneda: "USD", tipoCambio: "3.745", ...m({ baseGravada: "10.00", igv: "1.80", total: "11.80" }) },
-  { clave: "01|F002|6", tipo: "01", moneda: "USD", ...m({ baseGravada: "10.00", igv: "1.80", total: "11.80" }) }]);
+  { clave: "01|F001|10", tipo: "01", moneda: "PEN", origen: "sire", ...m({ baseGravada: "100.00", igv: "18.00", total: "118.00" }) },
+  { clave: "07|F001|1", tipo: "07", moneda: "PEN", origen: "sire", ...m({ baseGravada: "-50.00", igv: "-9.00", total: "-59.00" }) },
+  { clave: "01|F002|5", tipo: "01", moneda: "USD", origen: "sire", tipoCambio: "3.745", ...m({ baseGravada: "10.00", igv: "1.80", total: "11.80" }) },
+  { clave: "01|F002|6", tipo: "01", moneda: "USD", origen: "sire", ...m({ baseGravada: "10.00", igv: "1.80", total: "11.80" }) },
+  { clave: "01|F002|7", tipo: "01", moneda: "USD", origen: "manual", tipoCambio: "3.750", ...m({ baseGravada: "10.00", igv: "1.80", total: "11.80" }) }]);
 console.log(JSON.stringify({ porTipo: r.porTipo.map(t => [t.tipo, t.cantidad, t.baseGravada, t.igv, t.total]), total: r.total.total, sinConvertir: r.sinConvertir, avisos: r.avisos }));
 console.log(d.LAYOUT_VENTAS_PROVISIONAL.id, d.LAYOUT_VENTAS_PROVISIONAL.oficial, d.LAYOUT_VENTAS_PROVISIONAL.columnas.length);'
 # {"nuevas":["03|B001|293"],"iguales":1,"distintas":[{"clave":"03|B001|290","origenExistente":"sire","campos":["total"],"valoresSire":{"total":"120.00"}}]}
 # true false
-# {"porTipo":[["01",2,"137.45","24.74","162.19"],["07",1,"-50.00","-9.00","-59.00"]],"total":"103.19","sinConvertir":[{"clave":"01|F002|6","moneda":"USD"}],"avisos":["usd_sin_tipo_cambio","usd_sin_comprobar"]}
+# {"porTipo":[["01",3,"147.50","26.55","174.05"],["07",1,"-50.00","-9.00","-59.00"]],"total":"115.05","sinConvertir":[{"clave":"01|F002|6","moneda":"USD"}],"avisos":["usd_sin_tipo_cambio","usd_por_confirmar"]}
 # RVIE-IMPORTACION-PROVISIONAL false 21
 ```
 
-Comprueba a mano la factura USD: 10.00 × 3.745 = 37.45 y 1.80 × 3.745 = 6.741 → 6.74; total 44.19. Con la F001-10 (118.00) da 162.19 para el tipo 01. La nota de crédito resta: 162.19 − 59.00 = 103.19. La F002-6 sin tipo de cambio no suma y sale en `sinConvertir`.
+Comprueba a mano. La F002-5 es del SIRE con tipo de cambio: sus 10.00 + 1.80 ya son soles y se suman tal cual. La F002-7 es una agregada en dólares que aún no se confirmó: se convierte con su tipo de cambio, 10.00 × 3.750 = 37.50 y 1.80 × 3.750 = 6.75 (total 44.25), y el resumen avisa con `usd_por_confirmar`. Tipo 01: 100.00 + 10.00 + 37.50 = 147.50 de base; 18.00 + 1.80 + 6.75 = 26.55 de IGV; 118.00 + 11.80 + 44.25 = 174.05 de total. La nota de crédito resta: 174.05 − 59.00 = 115.05. La F002-6 sin tipo de cambio no suma y sale en `sinConvertir`.
 
 **C. Correr las pruebas de la correlatividad** (no necesitan BD):
 
@@ -514,7 +507,7 @@ console.log(JSON.stringify(d.corregirVenta(v, doce({ baseGravada: "-300.00", igv
 console.log(JSON.stringify(d.corregirVenta(v, doce({ baseIvap: "500.00", ivap: "20.02" })).avisos));'
 # true 377.60 []
 # false
-# sin_cambios venta_en_dolares
+# sin_cambios venta_sin_tipo_cambio
 # ["venta_en_negativo"]
 # ["ivap_no_cuadra"]
 ```
@@ -530,7 +523,7 @@ console.log(JSON.stringify(d.corregirVenta(v, doce({ baseIvap: "500.00", ivap: "
 ## Errores comunes
 
 - **«Importar me da 422 `layout_no_oficial` en el servidor de pruebas.»** El layout provisional solo se acepta con `NODE_ENV` exactamente `development` o `test`. `staging` o vacío fallan a propósito (D20).
-- **«Quiero corregir el total de una venta del SIRE.»** El total no se escribe: se corrigen los doce componentes y el total es su suma («Corregir montos» en la pantalla, solo en soles). Un `UPDATE` sobre `venta` lo rechaza el trigger `venta_inmutable`.
+- **«Quiero corregir el total de una venta del SIRE.»** El total no se escribe: se corrigen los doce componentes y el total es su suma («Corregir montos» en la pantalla; en una venta en dólares, los montos van en soles). Un `UPDATE` sobre `venta` lo rechaza el trigger `venta_inmutable`.
 - **«Me sale 409 `version_obsoleta`.»** Alguien cambió la venta antes que tú. Relee `…/versiones` y repite sobre lo nuevo.
 - **«Descargué otra vez y el total de la 290 sigue igual.»** Es lo esperado: complementar no pisa lo existente. Mira las diferencias de esa propuesta (`GET …/propuestas/:propuestaId/diferencias`). Con una venta corregida, la comparación es con `venta`, no con la versión vigente.
 - **«Agregué la B001-291 y da 409 `duplicado`.»** Ya existe una fila con esa clave (quizás `b001` o `00291`). Revisa la grilla antes de agregar.

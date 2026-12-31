@@ -41,6 +41,7 @@ const venta = (o: Partial<VentaFila> = {}): VentaFila => ({
   creadaEn: new Date("2026-10-06T00:00:00Z"),
   exclusion: null,
   version: 1, // 059b
+  monedaMontos: null, // 072
   corregida: false,
   ...o,
 });
@@ -165,5 +166,66 @@ describe("comparación SIRE contra XML (CA-2, CA-5)", () => {
   it("un XML simulado o real no trae quién lo subió", () => {
     const e = estadoXmlVenta(venta(), vigente(detalleXml(), { origen: "real", subidoPor: null }));
     expect(e).toEqual({ estado: "disponible", origen: "real" });
+  });
+});
+
+// Spec 072, corte 2 · B6 (rojo, CA-15, R-11): el XML en dólares se compara en soles con el tipo de cambio de la fila.
+describe("072 · lupa de ventas con el XML en dólares", () => {
+  const EN_SOLES = { moneda: "USD", tipoCambio: "3.750", baseGravada: "375.11", igv: "67.54", total: "442.65" } as const;
+  const XML_USD = detalleXml({ moneda: "USD" }, { gravado: "100.03", igv: "18.01", total: "118.04" });
+  const comparar = (v: VentaFila, xml: DetalleXml = XML_USD) => aDetalleVenta(v, RUC, vigente(xml));
+  const col = (d: ReturnType<typeof comparar>, columna: string) => d.comparacion.find((f) => f.columna === columna)!;
+  const difieren = (d: ReturnType<typeof comparar>) => d.comparacion.filter((f) => f.difiere).map((f) => f.columna);
+
+  it.each([
+    ["del SIRE", { origen: "sire", monedaMontos: null }],
+    ["agregada o convertida", { origen: "manual", monedaMontos: "PEN" }],
+  ] as const)("%s: muestra dólares y soles, y 375.11 + 67.54 contra US$ 100.03 + 18.01 no difiere", (_n, o) => {
+    const d = comparar(venta({ ...EN_SOLES, ...o }));
+    expect(detalleVentaSchema.safeParse(d).success).toBe(true);
+    expect(d.comparable).toBe(true);
+    expect(col(d, "bi")).toMatchObject({ sire: "375.11", xml: "375.11", xmlOriginal: "100.03", difiere: false });
+    expect(col(d, "igv")).toMatchObject({ sire: "67.54", xml: "67.54", xmlOriginal: "18.01", difiere: false });
+    expect(col(d, "total")).toMatchObject({ sire: "442.65", xml: "442.65", xmlOriginal: "118.04", difiere: false });
+    expect(difieren(d)).toEqual([]);
+  });
+
+  it("con base 375.12 no difiere; con 375.13 difiere la base", () => {
+    expect(difieren(comparar(venta({ ...EN_SOLES, baseGravada: "375.12", total: "442.66" })))).toEqual([]);
+    expect(difieren(comparar(venta({ ...EN_SOLES, baseGravada: "375.13", total: "442.67" })))).toEqual(["bi"]);
+  });
+
+  it("un céntimo por cada columna distinta de 0.00 que forma la cifra: base con descuento, ±0.02", () => {
+    const xml = detalleXml({ moneda: "USD" }, { gravado: "100.00", igv: "18.00", total: "118.00" });
+    const con = (baseGravada: string, total: string) =>
+      venta({ ...EN_SOLES, baseGravada, descuentoBase: "-25.00", igv: "67.50", total });
+    expect(col(comparar(con("400.02", "442.52"), xml), "bi")).toMatchObject({ sire: "375.02", xml: "375.00", difiere: false });
+    expect(col(comparar(con("400.03", "442.53"), xml), "bi")).toMatchObject({ sire: "375.03", difiere: true });
+  });
+
+  it("nota de crédito en negativo: se convierte con su signo", () => {
+    const xml = detalleXml({ moneda: "USD", raiz: "CreditNote" }, { gravado: "-20.00", igv: "-3.60", total: "-23.60" });
+    const d = comparar(venta({ tipo: "07", moneda: "USD", tipoCambio: "3.750", baseGravada: "-75.00", igv: "-13.50", total: "-88.50" }), xml);
+    expect(col(d, "total")).toMatchObject({ xml: "-88.50", xmlOriginal: "-23.60" });
+    expect(difieren(d)).toEqual([]);
+  });
+
+  it("por confirmar: los montos siguen en dólares y se comparan sin convertir", () => {
+    const d = comparar(venta({ origen: "manual", moneda: "USD", tipoCambio: "3.750", baseGravada: "100.03", igv: "18.01", total: "118.04" }));
+    expect(d.comparable).toBe(true);
+    expect(col(d, "bi")).toMatchObject({ sire: "100.03", xml: "100.03", difiere: false });
+    expect(col(d, "bi")).not.toHaveProperty("xmlOriginal");
+    expect(difieren(d)).toEqual([]);
+  });
+
+  it("si el XML no se puede convertir (monedas mezcladas), no es comparable y nada difiere", () => {
+    const d = comparar(venta(EN_SOLES), { ...XML_USD, monedaUnica: false });
+    expect(d.comparable).toBe(false);
+    expect(difieren(d)).toEqual([]);
+  });
+
+  it("una venta en soles con XML en dólares no se convierte", () => {
+    const d = comparar(venta());
+    expect(col(d, "bi")).not.toHaveProperty("xmlOriginal");
   });
 });

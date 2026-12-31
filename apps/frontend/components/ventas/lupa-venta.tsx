@@ -1,6 +1,6 @@
 "use client";
 
-import type { CabeceraVenta, DetalleVentaDto, VentaDto, XmlVenta } from "@contapp/shared";
+import type { CabeceraVenta, DetalleVentaDto, EstadoMontosVenta, VentaDto, XmlVenta } from "@contapp/shared";
 import { CircleAlert, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { MENSAJES } from "../../lib/acceso";
@@ -13,6 +13,7 @@ import {
   obtenerDetalleVenta,
   subirXmlVenta,
 } from "../../lib/lupa-ventas";
+import { MENSAJES_VENTAS, estaPorConfirmar } from "../../lib/ventas";
 import { ArmazonLupa } from "../lupa/armazon-lupa";
 import { ComparacionXml } from "../lupa/comparacion-xml";
 import { ItemsXml } from "../lupa/items-xml";
@@ -34,7 +35,14 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode })
   );
 }
 
-function CabeceraLupaVenta({ cabecera }: { cabecera: CabeceraVenta }) {
+function CabeceraLupaVenta({
+  cabecera,
+  estadoMontos,
+}: {
+  cabecera: CabeceraVenta;
+  /** Spec 072: en qué moneda están los montos de la fila; `undefined` si no se sabe (no se dice nada). */
+  estadoMontos?: EstadoMontosVenta;
+}) {
   const C = L.cabecera;
   const { contraparte } = cabecera;
   return (
@@ -59,7 +67,12 @@ function CabeceraLupaVenta({ cabecera }: { cabecera: CabeceraVenta }) {
           <span className="font-mono">{`${cabecera.serie}-${cabecera.numero}`}</span>
         </Dato>
         <Dato etiqueta={C.fecha}>{cabecera.fecha}</Dato>
-        <Dato etiqueta={C.moneda}>{cabecera.moneda}</Dato>
+        <Dato etiqueta={C.moneda}>
+          {cabecera.moneda}
+          {cabecera.moneda === "USD" && estadoMontos !== undefined && (
+            <span className="block text-xs text-tinta-suave">{MENSAJES_VENTAS.montosSoles.estado[estadoMontos]}</span>
+          )}
+        </Dato>
         <Dato etiqueta={C.tipoCambio}>
           <span className="cifras">{cabecera.tipoCambio ?? C.sinDato}</span>
         </Dato>
@@ -311,6 +324,14 @@ export function LupaVenta({
       ? `${datos.cabecera.serie}-${datos.cabecera.numero}`
       : "";
   const hayXml = datos?.xml.estado === "disponible";
+  // Spec 072: el XML en dólares llegó convertido a soles; sin tipo de cambio los montos de la fila no están en soles.
+  const convertido = datos?.comparacion.some((f) => f.xmlOriginal !== undefined) ?? false;
+  const estadoMontos: EstadoMontosVenta | undefined =
+    fila === undefined || datos?.cabecera.tipoCambio == null
+      ? undefined
+      : estaPorConfirmar(fila)
+        ? "por_confirmar"
+        : "en_soles";
 
   return (
     <ArmazonLupa
@@ -346,7 +367,7 @@ export function LupaVenta({
       )}
       {datos !== null && (
         <>
-          <CabeceraLupaVenta cabecera={datos.cabecera} />
+          <CabeceraLupaVenta cabecera={datos.cabecera} estadoMontos={estadoMontos} />
           <EstadoXmlVenta
             key={ventaId}
             clienteId={clienteId}
@@ -356,12 +377,17 @@ export function LupaVenta({
             puedeSubir={puedeSubir}
             alSubido={recargar}
           />
-          <ItemsXml items={datos.items} hayXml={hayXml} />
+          <ItemsXml items={datos.items} hayXml={hayXml} enDolares={convertido} />
           <ComparacionXml
             filas={datos.comparacion}
             hayXml={hayXml}
             columnas={L.columnas}
-            tituloSire={datos.cabecera.corregida ? L.columnaCorregida : undefined}
+            comparable={datos.comparable}
+            tipoCambio={datos.cabecera.tipoCambio}
+            textoNoSeCompara={L.noSeCompara}
+            tituloSire={
+              datos.cabecera.corregida ? (convertido ? L.columnaCorregidaSoles : L.columnaCorregida) : undefined
+            }
           />
           <InformativosLupaVenta informativos={datos.informativos} />
         </>

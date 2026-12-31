@@ -231,7 +231,8 @@ describe("059 CA-4 · periodo entero, fórmulas y dólares", () => {
     }
   });
 
-  it("una USD de 118.00 sale igual (sin convertir), con su tipo de cambio y «Sin comprobar»", async () => {
+  // 072 (corte 2): la del SIRE con tipo de cambio ya está en soles (antes «Sin comprobar»).
+  it("una USD del SIRE de 118.00 sale igual (sin convertir), con su tipo de cambio y «Soles»", async () => {
     const cli = await nuevoCliente();
     await sembrar(cli, [fila("F001", 1, { tipo: "01", moneda: "USD", tipoCambio: "3.750" })]);
     expect(filaDe(hoja(await libro(cli), "Ventas"), "F001", "1")).toMatchObject({
@@ -240,7 +241,7 @@ describe("059 CA-4 · periodo entero, fórmulas y dólares", () => {
       "Base gravada": c(10000n),
       IGV: c(1800n),
       Total: c(11800n),
-      "Moneda de los montos": "Sin comprobar",
+      "Moneda de los montos": "Soles",
     });
   });
 });

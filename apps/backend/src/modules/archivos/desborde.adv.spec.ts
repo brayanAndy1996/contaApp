@@ -21,6 +21,7 @@ function venta(igv: Money): FilaReemplazoVenta {
     estado: "agregada",
     comprobante: { tipo: "01", serie: "F001", numero: "1" },
     contraparte: { tipo: "6", numero: "20701000260" },
+    moneda: "PEN",
     fechaEmision: "2026-10-05",
     montos: {
       baseGravada: m("100.00"),

@@ -216,7 +216,7 @@ Al «Agregar compra» a mano ves la misma sección «Datos para SUNAT» con los 
 
 ### Corregir la fecha y el tipo de cambio
 
-Puedes corregir la **fecha de emisión** de una compra y, si es en dólares, su **tipo de cambio**. La propuesta del SIRE no se pierde: queda como estaba y cada corrección se ve en el «Historial». Esto es solo para compras: las ventas en dólares todavía no se corrigen ([módulo 07](07-ventas.md)).
+Puedes corregir la **fecha de emisión** de una compra y, si es en dólares, su **tipo de cambio**. La propuesta del SIRE no se pierde: queda como estaba y cada corrección se ve en el «Historial». Esto es solo para compras: en una venta en dólares se corrigen los montos, no la fecha ni el tipo de cambio ([módulo 07](07-ventas.md)).
 
 1. En la fila, haz clic en «Acciones» → **«Corregir fecha y tipo de cambio»**. En una compra en soles, la opción dice **«Corregir fecha»**.
 2. Se abre el diálogo con el comprobante en el título. Cambia la **«Fecha de emisión»** y, en una compra en dólares, el **«Tipo de cambio»**. Debajo de cada campo ves cómo está hoy, por ejemplo «Ahora: 27/12/2026. Hasta el fin del periodo.» o «Ahora: 3.700. De 1.000 a 9.999.».

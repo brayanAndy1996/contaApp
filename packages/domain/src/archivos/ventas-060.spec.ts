@@ -18,7 +18,8 @@ describe("060 · ventaAFila lleva los doce componentes", () => {
     ["PEN", null],
     ["USD", "3.300"],
   ] as const)("cada uno en su columna, en %s", (moneda, tipoCambio) => {
-    const fila = ventaAFila(leida({ ...DOCE_DISTINTOS, total: TOTAL_DOCE, moneda, tipoCambio }));
+    // 072 (R-6): montos en dólares solo en una agregada sin confirmar; los del SIRE con TC ya están en soles.
+    const fila = ventaAFila(leida({ ...DOCE_DISTINTOS, total: TOTAL_DOCE, origen: "manual", moneda, tipoCambio }));
     for (const c of [...DOCE, "total"] as const) {
       const m = (fila.montos as unknown as Record<string, { moneda: string }>)[c];
       expect(m?.moneda, c).toBe(moneda);

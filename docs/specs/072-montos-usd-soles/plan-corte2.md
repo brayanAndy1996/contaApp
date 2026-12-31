@@ -64,7 +64,7 @@ Resumen, grilla, alta, cruce SOL (prellena dólares), corrección, historial, lu
 1. **Detener:** «Imágenes» y `actualizar.sh` se lanzan a mano; fusionar no publica. El PR de B no se fusiona sin V0 «en soles». A sale sola.
 2. **V0 dice «en dólares»:** B no se publica; se rehacen R-6 y su CA. No hay nada que deshacer.
 3. **Publicar B:** respaldo, 0117, backend y worker juntos (`actualizar.sh`).
-4. **Se descubre después:** hacia adelante. Cambiar `monedaDeMontosVenta` devuelve las del SIRE al cálculo de hoy, sin tocar datos; lo corregido, convertido y agregado lleva `PEN` y sigue bien. Se revisa lo generado y declarado entretanto.
+4. **Se descubre después:** hacia adelante. Cambiar `monedaDeMontosVenta` devuelve las del SIRE al cálculo de hoy, sin tocar datos; además (B13): `ventas/corregir.ts` y `prevalidacion/ventas.ts` (dominio), `estadoMontos` (`ventas/apoyo.ts`), `archivos/avisos-moneda.ts`, `generar-archivo.ts` y los rótulos «en soles» del frontend; lo corregido, convertido y agregado lleva `PEN` y sigue bien. Se revisa lo generado y declarado entretanto.
 5. **No volver a la versión anterior:** convertiría otra vez lo marcado `PEN`.
 
 ## Riesgos

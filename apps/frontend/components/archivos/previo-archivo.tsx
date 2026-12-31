@@ -1,7 +1,7 @@
 "use client";
 
 import type { ExcluidaPrevioDto, PrevioArchivoDto } from "@contapp/shared";
-import { MENSAJES_ARCHIVO as M, nombreCodigoPrevio, type LibroArchivo } from "../../lib/archivos";
+import { MENSAJES_ARCHIVO as M, ayudaPorConfirmarDe, nombreCodigoPrevio, type LibroArchivo } from "../../lib/archivos";
 import { conMiles } from "../../lib/montos-compras";
 import { Alert, Button, cifra, enlace } from "../ui";
 
@@ -85,7 +85,7 @@ export function PrevioArchivo({
         )}
         {porConfirmar && (
           <Alert tono="aviso" role="note">
-            {M.ayudaMontosPorConfirmar}
+            {ayudaPorConfirmarDe(libro)}
           </Alert>
         )}
         {libro === "ventas" && previo.errores.length > 0 && (

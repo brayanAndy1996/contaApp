@@ -3,10 +3,12 @@
 import { COLUMNAS_VENTA_OPCIONALES, ventaAgregarSchema, type VentaAgregarInput } from "@contapp/shared";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MENSAJES } from "../../lib/acceso";
+import { MENSAJES_ALTA_SOLES as A, useVistaSolesVenta } from "../../lib/alta-soles";
 import { iguales } from "../../lib/montos-compras";
 import {
   COLUMNAS_MONTO_VENTA,
   COMPONENTES_FIJOS_VENTA,
+  COMPONENTES_VENTA,
   MENSAJES_VENTAS as M,
   agregarVenta,
   mensajeDeErrorVentas,
@@ -20,6 +22,7 @@ import {
   type CampoDatos,
   type ValoresDatosSunat,
 } from "../../lib/datos-sunat";
+import { AltaEnSoles } from "../compras/alta-en-soles";
 import { SeccionDatosSunat } from "../datos-sunat/seccion-datos-sunat";
 import { Alert, Button, Input, Label, Select } from "../ui";
 import type { SaltoElegido } from "./correlatividad-ventas";
@@ -27,7 +30,8 @@ import { GrupoOpcionales } from "./grupo-opcionales";
 
 // Formulario «Agregar venta» (spec 013, D9; RF-055, CA-8). Valida la forma con `ventaAgregarSchema` de shared
 // y envía los montos como cadenas. NO suma ni compara montos: si el total no cuadra o la clave se repite,
-// lo decide el servidor (400 y 409).
+// lo decide el servidor (400 y 409). Spec 072 (R-7): en USD se escriben los dólares y se ven los soles que convierte
+// el servidor; sin esa vista al día no se guarda.
 
 type Campo =
   | "tipo"
@@ -172,7 +176,28 @@ export function AgregarVenta({
     setDatosSunat((previos) => ({ ...previos, [campo]: valor }));
     if (campo === "nombreContraparte") setErrorNombre(undefined);
   };
-  const nombreObligatorio = exigeNombreCliente(valores.tipo, valores.moneda, valores.total, valores.exportacion);
+  const enDolares = valores.moneda === "USD";
+  const cuerpo = cuerpoDe(valores);
+  const soles = useVistaSolesVenta(
+    clienteId,
+    periodo,
+    enDolares
+      ? {
+          tipoCambio: valores.tipoCambio,
+          // Los componentes que viajan en el alta; el total en soles lo calcula el servidor.
+          montos: Object.fromEntries(COMPONENTES_VENTA.flatMap((c) => (c in cuerpo ? [[c, cuerpo[c]]] : []))),
+        }
+      : null,
+  );
+  // Con datos incompletos el botón queda activo para que al pulsarlo se explique qué falta.
+  const esperaSoles = enDolares && (soles.estado === "calculando" || soles.estado === "error");
+  // El umbral de S/ 700.00 se mira sobre el total en soles; hasta tenerlo, una boleta en USD no se marca.
+  const enSoles = soles.estado === "lista" ? soles.montos : null;
+  const nombreObligatorio = enDolares
+    ? enSoles
+      ? exigeNombreCliente(valores.tipo, "PEN", enSoles.total, enSoles.exportacion)
+      : exigeNombreCliente(valores.tipo, "USD", valores.total, valores.exportacion)
+    : exigeNombreCliente(valores.tipo, "PEN", valores.total, valores.exportacion);
   // Notas de crédito: sus montos van en negativo.
   const llevaSigno = ["07", "87"].includes(valores.tipo.trim());
 
@@ -189,12 +214,20 @@ export function AgregarVenta({
       return;
     }
     setErrorNombre(undefined);
+    if (enDolares && valores.tipoCambio.trim() === "") {
+      setError(M.tipoCambioObligatorio);
+      return;
+    }
     const analisis = ventaAgregarSchema.safeParse({
-      ...cuerpoDe(valores),
+      ...cuerpo,
       ...(oficiales.datos !== undefined ? { datosOficiales: oficiales.datos } : {}),
     });
     if (!analisis.success) {
       setError(M.datosInvalidos);
+      return;
+    }
+    if (enDolares && soles.estado !== "lista") {
+      setError(A.espera);
       return;
     }
     const datos: VentaAgregarInput = analisis.data;
@@ -279,6 +312,7 @@ export function AgregarVenta({
         {texto("tipoDoc", { ancho: "w-20" })}
         {texto("documento", { ancho: "w-48" })}
       </div>
+      {enDolares && <p className="m-0 text-sm text-tinta-media">{A.escribeEnDolares}</p>}
       <div className="flex flex-wrap gap-3">
         {MONTOS.map((m) => (
           <span key={m}>{texto(m, { ancho: "w-32", modo: "decimal", conSigno: llevaSigno })}</span>
@@ -293,6 +327,13 @@ export function AgregarVenta({
           ))}
         </div>
       </GrupoOpcionales>
+      {enDolares && (
+        <AltaEnSoles
+          vista={soles}
+          columnas={COMPONENTES_VENTA.map((c) => [c, M.campos[c]] as const)}
+          alReintentar={soles.reintentar}
+        />
+      )}
       <SeccionDatosSunat
         libro="ventas"
         tipo={valores.tipo}
@@ -303,7 +344,7 @@ export function AgregarVenta({
       />
       {error && <Alert tono="error">{error}</Alert>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={ocupado} className="max-lg:h-11">
+        <Button type="submit" disabled={ocupado || esperaSoles} className="max-lg:h-11">
           {M.agregar}
         </Button>
         <Button

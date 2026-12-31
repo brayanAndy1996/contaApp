@@ -4,7 +4,7 @@ import { ventaAgregarSchema } from "./esquemas.js";
 // Spec 013 (D9; CA-8; plan: Contratos shared y Rutas, `POST /` agregar). Contrato fijado por estas pruebas:
 //  - ventaAgregarSchema: cuerpo de agregar una venta a mano. Mismos nombres que `FilaVentaSire`:
 //    tipo (2 dígitos), serie (4 caracteres alfanuméricos), numero (cadena de dígitos, 1 a 20), fechaEmision
-//    (AAAA-MM-DD real), moneda (PEN|USD), tipoCambio (solo con USD; hasta 3 decimales, > 0), tipoDocContraparte
+//    (AAAA-MM-DD real), moneda (PEN|USD), tipoCambio (solo con USD y, desde 072 corte 2 R-7, obligatorio; hasta 3 decimales, > 0), tipoDocContraparte
 //    (opcional), docContraparte (`-` para consumidor final) y los 8 montos (baseGravada, igv, exonerada,
 //    inafecta, isc, icbper, otros, total) como cadenas decimales canónicas de NUMERIC(14,2) (la gramática
 //    de `Money`: signo opcional, sin ceros a la izquierda, hasta 2 decimales).
@@ -160,8 +160,14 @@ describe("ventaAgregarSchema: fecha", () => {
 });
 
 describe("ventaAgregarSchema: moneda y tipo de cambio (solo en USD)", () => {
-  it.each(["PEN", "USD"])("acepta la moneda %s", (moneda) => {
-    expect(ok(con({ moneda }))).toBe(true);
+  // 072 corte 2 (R-7, CA-11): antes USD se aceptaba sin tipo de cambio; ahora es obligatorio, como en compras.
+  it.each([{ moneda: "PEN" }, { moneda: "USD", tipoCambio: "3.750" }])("acepta la moneda $moneda", (documento) => {
+    expect(ok(con(documento))).toBe(true);
+  });
+  it("rechaza USD sin tipo de cambio y señala el campo", () => {
+    const r = ventaAgregarSchema.safeParse(con({ moneda: "USD" }));
+    expect(r.success).toBe(false);
+    expect(r.error?.issues.map((i) => i.path.join("."))).toEqual(["tipoCambio"]);
   });
   it.each(["EUR", "pen", "usd", "", "S/", null, 1])("rechaza la moneda %j", (moneda) => {
     expect(ok(con({ moneda }))).toBe(false);

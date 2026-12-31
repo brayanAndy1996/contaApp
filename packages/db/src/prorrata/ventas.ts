@@ -1,12 +1,13 @@
 // Totales de ventas por periodo para la prorrata (spec 026, R-2, R-5, R-7; CA-3, CA-5, CA-11). Una sola consulta agregada sobre los
 // periodos pedidos: las filas que cuentan son las de `leerFilasVentas` (013) sin exclusión vigente, de cualquier origen, con sus montos
 // vigentes (059b R-10: el mismo lateral que la grilla y el archivo). Las PEN se suman exactas en SQL (NUMERIC); las USD salen una por una
-// con su tipo de cambio (el dominio las convierte como `resumirVentas`). Spec 060a (R-7): los descuentos de base y de IGV salen aparte y los
-// suma el dominio; exportación e IVAP no salen (R-2b sigue hasta la 060b).
+// con su tipo de cambio, su origen y la marca de sus montos (072): en qué moneda están lo decide el dominio, no el SQL. Spec 060a (R-7): los
+// descuentos de base y de IGV salen aparte y los suma el dominio; exportación e IVAP no salen (R-2b sigue hasta la 060b).
 import type { TxConsulta } from "../compras/errores";
 import { porIndice } from "../compras/por-indice";
-import { LATERAL_VERSION_VIGENTE, montoVigente } from "../ventas/lectura";
+import { lateralVersionVigente, MARCA_VIGENTE, montoVigente } from "../ventas/lectura";
 import type { MontoVenta } from "../ventas/montos";
+import type { MarcaMonedaVenta, OrigenVenta } from "../ventas/tipos";
 import { consultarProrrata, esUuidProrrata, exigirPeriodos, ProrrataRepoError } from "./errores";
 
 /** Los montos que cuentan para la prorrata; los descuentos, «0.00» si no hay. */
@@ -19,7 +20,12 @@ export interface MontosVentasProrrata {
   descuentoIgv: string;
 }
 
+/** Una venta cuyo documento es en dólares; sus montos pueden estar en soles (`monedaDeMontosVenta` del dominio). */
 export interface FilaUsdProrrata extends MontosVentasProrrata {
+  moneda: "USD";
+  origen: OrigenVenta;
+  /** Spec 072 (0117): la marca de los montos vigentes. */
+  monedaMontos: MarcaMonedaVenta;
   /** «3.750» o `null` si la fila USD no trae tipo de cambio. */
   tipoCambio: string | null;
 }
@@ -30,6 +36,9 @@ export interface TotalesVentasPeriodo {
   pen: MontosVentasProrrata;
   usd: FilaUsdProrrata[];
 }
+
+/** Los que se piden de la versión vigente: con todo lo demás, la consulta pasa de su tiempo (CA-11). */
+const MONTOS: readonly MontoVenta[] = ["base_gravada", "igv", "exonerada", "inafecta", "descuento_base", "descuento_igv"];
 
 const sumaPen = (m: MontoVenta): string =>
   `coalesce(sum(${montoVigente(m)}) filter (where venta.moneda = 'PEN' and x.venta_id is null), 0.00)::text as ${m}`;
@@ -47,19 +56,15 @@ const SQL_TOTALES = `with pedidos as (
   from pedidos pe
   cross join lateral (
     select count(*) as filas,
-      ${sumaPen("base_gravada")},
-      ${sumaPen("igv")},
-      ${sumaPen("exonerada")},
-      ${sumaPen("inafecta")},
-      ${sumaPen("descuento_base")},
-      ${sumaPen("descuento_igv")},
+      ${MONTOS.map(sumaPen).join(",\n      ")},
       coalesce(json_agg(json_build_object('baseGravada', ${montoVigente("base_gravada")}::text, 'igv', ${montoVigente("igv")}::text,
         'exonerada', ${montoVigente("exonerada")}::text, 'inafecta', ${montoVigente("inafecta")}::text,
         'descuentoBase', ${montoVigente("descuento_base")}::text, 'descuentoIgv', ${montoVigente("descuento_igv")}::text,
+        'moneda', venta.moneda, 'origen', venta.origen, 'monedaMontos', ${MARCA_VIGENTE},
         'tipoCambio', venta.tipo_cambio::text)) filter (where venta.moneda = 'USD' and x.venta_id is null), '[]'::json) as usd
     from venta
     left join venta_exclusion x on x.tenant_id = venta.tenant_id and x.venta_id = venta.id and x.restaurada_en is null
-    ${LATERAL_VERSION_VIGENTE}
+    ${lateralVersionVigente(MONTOS)}
     where venta.cliente_id = $1 and venta.periodo = pe.periodo
   ) s`;
 

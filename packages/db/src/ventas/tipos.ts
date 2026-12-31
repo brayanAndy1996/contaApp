@@ -5,6 +5,8 @@ import type { DatosOficialesDb } from "../datos-oficiales";
 
 export type MonedaVenta = "PEN" | "USD";
 export type OrigenVenta = "sire" | "manual";
+/** Spec 072 (0117): `moneda_montos`. */
+export type MarcaMonedaVenta = "PEN" | null;
 
 /** Una venta lista para guardar (ya validada y con su clave normalizada, D17). */
 export interface VentaNueva {
@@ -51,12 +53,25 @@ export type VentaFila = VentaNueva & {
   numeroN: number | null;
   creadaPor: string | null;
   creadaEn: Date;
+  /**
+   * Spec 072 (0117): la marca de los montos de esta fila (los vigentes o los de `venta`, según la lectura). «PEN» = en soles; `null` = sin
+   * marca. No dice por sí sola en qué moneda están ni si están por confirmar: eso lo decide el dominio con el origen y el TC.
+   */
+  monedaMontos: MarcaMonedaVenta;
   /** Spec 012b (D12): la exclusión vigente de la venta; `null` si nunca se excluyó o se restauró. */
   exclusion: ExclusionLeida | null;
   /** Spec 059b: la versión de los montos de esta fila: la mayor `n` de `venta_version`, o 1 (los de `venta`) si no tiene ninguna. */
   version: number;
-  /** Spec 059b (R-10): algún monto vigente difiere del original. No es «tiene versiones»: al volver al original es `false`. */
+  /**
+   * Spec 059b (R-10): algún monto vigente difiere del original. No es «tiene versiones»: al volver al original es `false`. Tampoco lo es una
+   * convertida a soles (072): como en compras, cambió la moneda de los montos, no la venta.
+   */
   corregida: boolean;
+  /**
+   * Spec 072 (R-8): los montos vigentes o, en una venta en dólares, su marca difieren de los de `venta`: hay a qué volver, también tras
+   * convertir o confirmar. En soles la marca no dice nada y no cuenta. Toda lectura la trae; ausente vale `corregida`.
+   */
+  puedeVolverAlOriginal?: boolean;
 };
 
 /** Los 13 montos de una venta (12 componentes y el total), como cadenas. */
@@ -78,7 +93,8 @@ export type MontosVentaDb = Pick<
 >;
 
 // Spec 059b (R-7 a R-9): versiones de los montos. La 1 es la fila de `venta`.
-export type AccionVersionVenta = "corregir" | "cero" | "original";
+// 072: «convertir» («Convertir a soles») y «confirmar» («Ya están en soles») sacan de «por confirmar» a una agregada en dólares.
+export type AccionVersionVenta = "corregir" | "cero" | "original" | "convertir" | "confirmar";
 
 export interface DatosVersionVenta {
   clienteId: string;
@@ -93,6 +109,8 @@ export interface VersionVenta {
   n: number;
   accion: AccionVersionVenta;
   montos: MontosVentaDb;
+  /** Spec 072 (0117): la marca de esta versión; en la 1, la de `venta`. */
+  monedaMontos: MarcaMonedaVenta;
   /** En la 1, quien agregó la venta a mano; `null` si bajó del SIRE. */
   usuarioId: string | null;
   creadaEn: Date;

@@ -434,3 +434,47 @@ describe("<CruceSol /> · emitidas y excluidas por ti (059a)", () => {
     expect((within(despues).getByLabelText(M.campos.documento) as HTMLInputElement).value).toBe("87654321");
   });
 });
+
+// H-B11-1: SOL puede listar dos veces un mismo comprobante (la boleta 291 y su forma «00000291», misma clave
+// normalizada) y el servidor manda las dos. La tarjeta las muestra, siempre las mismas, sin repetir filas al releer.
+describe("<CruceSol /> · comprobantes con la misma clave (H-B11-1)", () => {
+  const CON_CEROS = { ...E291, numero: "00000291", fuente: "sistema_propio" as const };
+  const ambas = [CON_CEROS, E291];
+  const numeros = async (nombre: string) =>
+    (await lista(nombre))
+      .getAllByRole("listitem")
+      .map((i) => i.firstElementChild?.textContent);
+  const enAnulados = (e: typeof E291) => ({ ...e, estado: "anulado" as const });
+
+  it.each([
+    ["faltantes", C.listaFaltantes, (l: (typeof E291)[]) => cruceDe(l)],
+    ["anulados", C.listaAnulados, (l: (typeof E291)[]) => cruceDe([], l.map(enAnulados))],
+  ])("%s: al releer tras agregar o quitar se ven las dos, sin filas repetidas", async (_caso, nombre, de) => {
+    // Lecturas alternas: con y sin la factura USD, que va antes (tipo 01), como al agregarla y quitarla.
+    const f = instalarFetchCruce({ cruce: (vez) => de(vez % 2 === 1 ? [E_USD, ...ambas] : ambas) });
+    const tarjetaCon = (recarga: number) => (
+      <CruceSol clienteId={CLIENTE_ID} periodo={PERIODO} puedeCruzar puedeAgregar alAgregar={vi.fn()} recarga={recarga} />
+    );
+    const r = render(tarjetaCon(0));
+    const conUsd = ["F001-15", "B001-00000291", "B001-291"];
+    const sinUsd = ["B001-00000291", "B001-291"];
+    await vi.waitFor(async () => expect(await numeros(nombre)).toEqual(conUsd));
+    for (let recarga = 1; recarga <= 4; recarga += 1) {
+      r.rerender(tarjetaCon(recarga));
+      await vi.waitFor(() => expect(f.de(RUTA_LEER_CRUCE)).toHaveLength(recarga + 1));
+      await vi.waitFor(async () => expect(await numeros(nombre)).toEqual(recarga % 2 === 1 ? sinUsd : conUsd));
+    }
+  });
+
+  it("«Agregar» abre el formulario de la fila elegida, también al cambiar de una a la otra", async () => {
+    const { usuario } = montar({ cruce: cruceDe(ambas) });
+    const filas = async () => (await lista(C.listaFaltantes)).getAllByRole("button", { name: C.agregar });
+    const numero = async () =>
+      (within(await screen.findByRole("form", { name: M.formularioAgregar })).getByLabelText(M.campos.numero) as HTMLInputElement)
+        .value;
+    await usuario.click((await filas())[0]!);
+    expect(await numero()).toBe("00000291");
+    await usuario.click((await filas())[1]!);
+    expect(await numero()).toBe("291");
+  });
+});

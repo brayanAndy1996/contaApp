@@ -27,6 +27,7 @@ import {
   oraculoUsd,
   porClaveUsd,
   pruebasTraduccion,
+  sinMoneda,
   sembrarVentas,
   sembrarVolumen,
   ventana,
@@ -272,7 +273,7 @@ describe("mismas filas que leerFilasVentas: exclusiones (R-7, CA-5)", () => {
       ...SIN_DESCUENTO,
     });
     expect(t!.pen).toEqual(oraculoPen(filas));
-    expect([...t!.usd].sort(porClaveUsd)).toEqual(oraculoUsd(filas));
+    expect(sinMoneda(t!.usd).sort(porClaveUsd)).toEqual(oraculoUsd(filas));
     expect(t!.usd).toHaveLength(1);
   });
 
@@ -318,9 +319,11 @@ describe("mismas filas que leerFilasVentas: exclusiones (R-7, CA-5)", () => {
         descuentoBase: f.descuentoBase,
         descuentoIgv: f.descuentoIgv,
         tipoCambio: f.tipoCambio,
+        origen: f.origen,
+        monedaMontos: (f as { monedaMontos?: "PEN" | null }).monedaMontos ?? null,
       }))
       .sort(porClaveUsd);
-    expect([...t!.usd].sort(porClaveUsd)).toEqual(usdDe013);
+    expect(sinMoneda(t!.usd).sort(porClaveUsd)).toEqual(usdDe013);
   });
 
   it("un periodo con todas las ventas excluidas sigue cargado y suma cero", async () => {
@@ -345,7 +348,7 @@ describe("filas USD: una por fila con su tipo de cambio (R-2)", () => {
     const [t] = await totales(c, ["202610"]);
     expect(t!.pen.baseGravada).toBe("100.00");
     expect(t!.usd).toHaveLength(3);
-    expect([...t!.usd].sort(porClaveUsd)).toEqual(oraculoUsd(filas));
+    expect(sinMoneda(t!.usd).sort(porClaveUsd)).toEqual(oraculoUsd(filas));
     for (const f of t!.usd) {
       expect(typeof f.baseGravada).toBe("string");
       expect(f.tipoCambio === null || /^\d+\.\d{3}$/.test(f.tipoCambio)).toBe(
@@ -360,8 +363,11 @@ describe("filas USD: una por fila con su tipo de cambio (R-2)", () => {
       usd("50.00", "9.00", null),
     ]);
     const [t] = await totales(c, ["202610"]);
-    expect(t!.usd).toEqual([
+    expect(sinMoneda(t!.usd)).toEqual([
       {
+        // 072 corte 2: cada fila USD lleva origen y marca.
+        origen: "sire",
+        monedaMontos: null,
         baseGravada: "50.00",
         igv: "9.00",
         exonerada: "0.00",
@@ -407,7 +413,7 @@ describe("060a · descuentos aparte, sin exportación ni IVAP (R-7)", () => {
       descuentoIgv: "-18.02",
     });
     expect(t!.pen).toEqual(oraculoPen(filas));
-    expect(t!.usd).toEqual(oraculoUsd(filas));
+    expect(sinMoneda(t!.usd)).toEqual(oraculoUsd(filas));
   });
 });
 
@@ -500,7 +506,8 @@ describe("059b · la prorrata suma los montos vigentes (R-10, CA-6)", () => {
 
     const [t] = await totales(c, ["202610"]);
     expect(t!.pen).toEqual({ baseGravada: "1750.00", igv: "315.00", exonerada: "300.00", inafecta: "0.00", ...SIN_DESCUENTO });
-    expect(t!.usd).toEqual([{ ...CERO, tipoCambio: "3.750" }]);
+    // 072 corte 2: el «cero» sin marca de `versionarVenta` (versión anterior de la app) se lee PEN.
+    expect(sinMoneda(t!.usd)).toEqual([{ ...CERO, tipoCambio: "3.750", origen: "sire", monedaMontos: "PEN" }]);
 
     await versionarVenta(h.admin, h.A, c, "202610", b20!.id, "cero");
     expect((await totales(c, ["202610"]))[0]!.pen).toMatchObject({ baseGravada: "1750.00", exonerada: "0.00" });

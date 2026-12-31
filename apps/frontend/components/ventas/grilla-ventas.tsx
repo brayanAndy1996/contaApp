@@ -10,6 +10,7 @@ import {
   MENSAJES_VENTAS as M,
   NOMBRE_TIPO_COMPROBANTE,
   columnasVisiblesVenta,
+  estaPorConfirmar,
   type ColumnaMontoVenta,
 } from "../../lib/ventas";
 import {
@@ -78,6 +79,9 @@ function MenuVenta({
     </DropdownMenuItem>
   );
   const conEscrituras = escribe && !excluida;
+  // 072 (R-8, R-9): una por confirmar primero se confirma; sin tipo de cambio una venta en USD no se corrige.
+  const porConfirmar = estaPorConfirmar(v);
+  const corregible = !porConfirmar && (v.moneda === "PEN" || v.tipoCambio !== null);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -101,9 +105,12 @@ function MenuVenta({
           alAccion(accion, v);
         }}
       >
-        {conEscrituras && v.moneda === "PEN" && item("corregir", COR.corregir)}
+        {conEscrituras && porConfirmar && item("convertir", M.montosSoles.convertir)}
+        {conEscrituras && porConfirmar && item("ya_en_soles", M.montosSoles.yaEnSoles)}
+        {conEscrituras && corregible && item("corregir", COR.corregir)}
         {conEscrituras && item("cero", COR.cero)}
-        {conEscrituras && v.corregida && item("original", COR.volver)}
+        {/* 072: convertida o confirmada no es «Corregida», pero tiene a qué volver. */}
+        {conEscrituras && (v.puedeVolverAlOriginal ?? v.corregida) && item("original", COR.volver)}
         {item("historial", COR.historial)}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -139,6 +146,14 @@ function FilaVenta({
   const exclusion = (v as { exclusion?: VentaDto["exclusion"] }).exclusion ?? null;
   const clave = `${v.serie}-${v.numero}`;
   const alternar = exclusion ? alRestaurar : alExcluir;
+  const porConfirmar = estaPorConfirmar(v);
+  // 072: el comprobante es en dólares; aquí se dice en qué moneda están los montos de la fila (sin TC no se sabe convertir).
+  const rotuloMontos =
+    v.moneda !== "USD" || (v.tipoCambio === null && !porConfirmar)
+      ? null
+      : porConfirmar
+        ? M.montosSoles.celdaEnDolares
+        : M.montosSoles.celdaEnSoles;
   return (
     <TableRow
       style={{ height: ALTO_FILA }}
@@ -171,6 +186,11 @@ function FilaVenta({
         {!v.cuadra && (
           <Badge tono="error" className="ml-2 h-5 px-2 font-sans">
             {M.noCuadra}
+          </Badge>
+        )}
+        {porConfirmar && (
+          <Badge tono="aviso" className="ml-2 h-5 px-2 font-sans" title={M.montosSoles.ayudaPorConfirmar}>
+            {M.montosSoles.marca.por_confirmar}
           </Badge>
         )}
         {v.corregida && (
@@ -242,10 +262,29 @@ function FilaVenta({
         {v.tipoDocContraparte ? `${v.tipoDocContraparte} ` : ""}
         {v.docContraparte}
       </TableCell>
-      <TableCell className={CELDA}>{v.moneda}</TableCell>
+      <TableCell className={CELDA}>
+        <span className="block leading-4">{v.moneda}</span>
+        {rotuloMontos !== null && (
+          <span
+            className={`block text-xs leading-4 ${porConfirmar ? "font-semibold text-aviso" : "text-tinta-suave"}`}
+            title={M.montosSoles.estado[porConfirmar ? "por_confirmar" : "en_soles"]}
+          >
+            {rotuloMontos}
+          </span>
+        )}
+      </TableCell>
       <TableCell numerico className={CELDA}>{v.tipoCambio ?? ""}</TableCell>
       {montos.map((c) => (
-        <TableCell key={c} numerico className={CELDA}>{v[c]}</TableCell>
+        <TableCell key={c} numerico className={CELDA}>
+          {c === "total" && porConfirmar ? (
+            <>
+              <span className="block leading-4">{v[c]}</span>
+              <span className="block text-xs font-semibold leading-4 text-aviso">{M.montosSoles.totalEnDolares}</span>
+            </>
+          ) : (
+            v[c]
+          )}
+        </TableCell>
       ))}
     </TableRow>
   );
@@ -327,6 +366,13 @@ export function GrillaVentas({
   const columnas = [...COLUMNAS_FIJAS, ...montos.map((c) => M.campos[c])];
 
   return (
+    <>
+    {filas.some((f) => f.moneda === "USD") && (
+      <p className="m-0 text-sm text-tinta-suave">
+        {M.montosSoles.notaLista}
+        {filas.some(estaPorConfirmar) && ` ${M.montosSoles.notaPorConfirmar}`}
+      </p>
+    )}
     <div
       ref={contenedor}
       tabIndex={0}
@@ -392,5 +438,6 @@ export function GrillaVentas({
         </TableBody>
       </Table>
     </div>
+    </>
   );
 }

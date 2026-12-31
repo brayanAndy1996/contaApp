@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MENSAJES_VENTAS as MENSAJES_APP } from "../../../../../../lib/ventas";
 import { reiniciarSesion } from "../../../../../../lib/sesion";
 import {
   MENSAJES_ACCESO,
@@ -261,6 +262,8 @@ describe("/clientes/:id/ventas/importar · asistente de importación (013)", () 
       await vistaPrevia();
       expect(botonConfirmar().disabled).toBe(false);
       expect(screen.queryByText(M.corregirFilas)).toBeNull();
+      // 072 (B8, R-6): la vista previa avisa de que los montos del archivo se toman en soles.
+      expect(screen.getByText(MENSAJES_APP.avisoImportacionEnSoles)).toBeTruthy();
     });
 
     it("sin filas válidas tampoco se puede confirmar", async () => {

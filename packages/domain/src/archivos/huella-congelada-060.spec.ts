@@ -55,7 +55,10 @@ async function sha256(datos: Uint8Array | string): Promise<string> {
   return [...new Uint8Array(await subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const HUELLA = "7b91376f1e91c53746bd7eb024ec77e579d1415b7c54286a1955339a060ac15b";
+// 072 (corte 2): la venta USD del SIRE pasa a llevar `["USD","PEN"]` en el canon (sus montos están en soles), así que la huella
+// congelada es la del mismo periodo sin ella («en PEN no cambia»). Su línea del TXT sí se congela: no cambia (R-6).
+const SOLO_PEN = LEIDAS.filter((v) => v.moneda === "PEN");
+const HUELLA = "19f97265cae06242aeeab9d3702c196a69bf62c9c15ac8e30659f01060552079";
 const SHA_TXT = "5dfcbcb1ddc3110b5e0ad7d7ff8a7450d3e97620db0410c1aa65426ae57d2c81";
 
 const preparar = (leidas: readonly VentaLeidaPlana[] = LEIDAS) =>
@@ -73,8 +76,8 @@ describe("060 · CA-7: un periodo sin columnas nuevas no cambia", () => {
     );
   });
 
-  it("la huella (SHA-256 del canon) es la de antes de la 060", async () => {
-    expect(await sha256(preparar().canon)).toBe(HUELLA);
+  it("la huella (SHA-256 del canon) de las ventas en PEN es la de antes", async () => {
+    expect(await sha256(preparar(SOLO_PEN).canon)).toBe(HUELLA);
   });
 
   it("el SHA-256 del TXT y sus 6 líneas son los de antes de la 060", async () => {
@@ -87,7 +90,7 @@ describe("060 · CA-7: un periodo sin columnas nuevas no cambia", () => {
     for (const cero of ["0.00", "-0.00"]) {
       const nuevas = { descuentoBase: cero, descuentoIgv: cero, exportacion: cero, baseIvap: cero, ivap: cero };
       const leidas = LEIDAS.map((v): VentaLeidaPlana => ({ ...v, ...nuevas }));
-      expect(await sha256(preparar(leidas).canon), cero).toBe(HUELLA);
+      expect(await sha256(preparar(leidas.filter((v) => v.moneda === "PEN")).canon), cero).toBe(HUELLA);
       expect(await sha256(generarTxt(vigente(leidas), CABECERA).bytes), cero).toBe(SHA_TXT);
     }
   });

@@ -39,7 +39,7 @@ import {
 //
 // CONTRATO que fija para C8 (textos en `TEXTOS_059B`):
 //  - Cada fila: botón «Más» (nombre «Más acciones de B001-290») que abre un `menu` (`components/ui/dropdown-menu`).
-//    Ítems, en orden: «Corregir montos» (solo PEN), «Poner en 0.00», «Volver al original» (solo `corregida`), «Historial».
+//    Ítems, en orden: «Corregir montos» (PEN, o USD con TC y sin estar «Por confirmar», 072), «Poner en 0.00», «Volver al original» (solo `corregida`), «Historial».
 //    Excluida o sin `sire.clasificar` o cliente archivado: solo «Historial». Periodo bloqueado: las escrituras no se
 //    pueden usar (ausentes o deshabilitadas) e «Historial» sí.
 //  - `dialog` «Corregir montos B001-290» (el nombre empieza así y lleva el comprobante): 12 campos (060a) con las etiquetas de
@@ -538,7 +538,14 @@ describe("059b · «Corregir montos»", () => {
   it.each([
     ["CA-10: otra persona la cambió", 409, "version_obsoleta", T.versionObsoleta],
     ["la excluyeron", 409, "venta_excluida", T.ventaExcluida],
-    ["está en dólares", 409, "venta_en_dolares", T.ventaEnDolares],
+    // 072 (B8): `venta_en_dolares` salió del contrato; los rechazos de una venta en dólares son estos dos.
+    ["está por confirmar", 409, "montos_sin_confirmar", "Primero confirma si los montos están en dólares o en soles."],
+    [
+      "no tiene tipo de cambio",
+      409,
+      "venta_sin_tipo_cambio",
+      "La venta está en dólares y no tiene tipo de cambio: no se puede corregir. Exclúyela o corrígela en el origen.",
+    ],
     ["el periodo se generó", 409, "periodo_generado", M.errores.periodo_generado!],
     ["el periodo se revisó", 403, "periodo_revisado", M.errores.periodo_revisado!],
     ["ya no existe", 404, "no_encontrada", MENSAJES.noEncontrado],

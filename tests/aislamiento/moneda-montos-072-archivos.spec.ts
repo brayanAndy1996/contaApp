@@ -2,8 +2,9 @@
 //
 // CONTRATO que fija (plan 072, «Contratos: BD»; lo implementa T4):
 //   insertarVersion(tx, { …, montosEnSoles: true }) escribe `archivo_generado.montos_en_soles`.
-//   avisosMonedaDeArchivos(tx, ids) → Map<id, { agregadasEnDolares: boolean; impactoInexacto: boolean }>; solo archivos de compras
+//   avisosMonedaDeArchivos(tx, ids) → Map<id, { agregadasEnDolares: boolean; impactoInexacto: boolean }>; los archivos de compras
 //   con `montos_en_soles` vacío y según la versión vigente de cada compra en `generado_en`. Un id sin aviso puede no estar.
+//   Desde el corte 2, también los de ventas (`venta-moneda-072-archivos.spec.ts`).
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { abrirAdmin, exportado } from "./auth-soporte";
@@ -154,7 +155,8 @@ describe("avisosMonedaDeArchivos", () => {
     expect(m.size).toBe(0);
   });
 
-  it("el libro de ventas no avisa", async () => {
+  // 072 corte 2: el archivo de ventas ya avisa, pero solo por sus ventas (`venta-moneda-072-archivos.spec.ts`).
+  it("una compra en dólares no hace avisar al archivo de ventas", async () => {
     expect(await avisoDe((c) => agregada(c), { libro: "ventas" })).toEqual(NADA);
   });
 

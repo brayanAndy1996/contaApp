@@ -20,8 +20,8 @@ const TXT = fixtureSire(VENTAS_REAL);
 const NUEVAS = ["CAR SUNAT", "Fecha Vcto/Pago", "Fecha Emisión Doc Modificado", "Tipo CP Modificado", "Serie CP Modificado", "Nro CP Modificado", "Apellidos Nombres/ Razón Social"];
 // Las claves del `VentaDto` de hoy (agregar.int.spec.ts): sin datos nuevos no cambian.
 const COLUMNAS_DTO = [
-  "baseGravada", "baseIvap", "corregida", "cuadra", "descuentoBase", "descuentoIgv", "docContraparte", "exclusion", "exonerada", "exportacion", "fechaEmision", "icbper", "id", "igv", "inafecta", "isc", "ivap", "moneda",
-  "numero", "origen", "otros", "serie", "tipo", "tipoCambio", "tipoDocContraparte", "total", "version",
+  "baseGravada", "baseIvap", "corregida", "cuadra", "descuentoBase", "descuentoIgv", "docContraparte", "estadoMontos", "exclusion", "exonerada", "exportacion", "fechaEmision", "icbper", "id", "igv", "inafecta", "isc", "ivap", "moneda",
+  "numero", "origen", "otros", "puedeVolverAlOriginal", "serie", "tipo", "tipoCambio", "tipoDocContraparte", "total", "version",
 ];
 const DATOS = {
   fechaVencimiento: "2026-11-05",
@@ -148,6 +148,7 @@ describe("alta a mano de una venta (013): pide y guarda los datos nuevos (CA-7)"
     const r = await agregar(cuerpoVenta("F001", 79));
     expect(r.status, r.text).toBe(201);
     expect(Object.keys(r.body).sort()).toEqual(COLUMNAS_DTO);
+    expect(r.body).toMatchObject({ estadoMontos: "en_soles", puedeVolverAlOriginal: false });
     expect((await datosBd(c.id))["03|F001|79"]).toEqual(NULOS);
   });
 

@@ -245,6 +245,9 @@ const OPERACIONES_VENTA: Record<AccionVersionVenta, string> = {
   corregir: MENSAJES_CORREGIR_VENTA.accionesVersion.corregir,
   cero: MENSAJES_CORREGIR_VENTA.accionesVersion.cero,
   original: MENSAJES_CORREGIR_VENTA.accionesVersion.original,
+  // Spec 072: con los mismos nombres que la acción del menú, como en compras.
+  convertir: MENSAJES_COMPRAS.montosSoles.convertir,
+  confirmar: MENSAJES_COMPRAS.montosSoles.yaEnSoles,
 };
 
 /** Motivos de una credencial inválida y tipos de trabajo (a veces el motivo guarda el trabajo que la verificó). */

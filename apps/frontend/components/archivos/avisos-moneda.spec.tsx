@@ -27,12 +27,15 @@ const porConfirmar = {
   excluible: false,
 };
 
-const versiones = (avisosMoneda?: { agregadasEnDolares: boolean; impactoInexacto: boolean }) =>
+const versiones = (
+  avisosMoneda?: { agregadasEnDolares: boolean; impactoInexacto: boolean },
+  libro: "compras" | "ventas" = "compras",
+) =>
   render(
     <VersionesArchivo
       clienteId="c-1"
       periodo="202610"
-      libro="compras"
+      libro={libro}
       versiones={[{ ...versionDe(1), ...(avisosMoneda ? { avisosMoneda } : {}) }]}
       reabiertoTrasUltima={false}
     />,
@@ -43,6 +46,14 @@ describe("Versiones de archivo (072)", () => {
     versiones({ agregadasEnDolares: true, impactoInexacto: true });
     expect(screen.getByText(M.avisosMoneda.version.agregadasEnDolares)).toBeTruthy();
     expect(screen.getByText(M.avisosMoneda.version.impactoInexacto)).toBeTruthy();
+  });
+
+  it("en ventas los avisos hablan de ventas", () => {
+    versiones({ agregadasEnDolares: true, impactoInexacto: true }, "ventas");
+    expect(screen.getByText(M.avisosMonedaVentas.version.agregadasEnDolares)).toBeTruthy();
+    expect(screen.getByText(M.avisosMonedaVentas.version.impactoInexacto)).toBeTruthy();
+    expect(screen.queryByText(M.avisosMoneda.version.agregadasEnDolares)).toBeNull();
+    expect(screen.queryByText(M.avisosMoneda.version.impactoInexacto)).toBeNull();
   });
 
   it.each([
@@ -60,24 +71,35 @@ describe("Previo del archivo (072)", () => {
     expect(screen.getByText(M.codigosPrevio.MONTOS_POR_CONFIRMAR!)).toBeTruthy();
     expect(screen.getByText(M.ayudaMontosPorConfirmar)).toBeTruthy();
     expect(screen.queryByText("MONTOS_POR_CONFIRMAR")).toBeNull();
+    // La ayuda de errores de ventas no sale en compras.
+    expect(screen.queryByText(M.erroresVentasAyuda)).toBeNull();
+  });
+
+  it("ventas por confirmar: la ayuda habla de Ventas y la de errores ya no dice «solo ventas en soles»", () => {
+    render(<PrevioArchivo libro="ventas" previo={previoDe({ generable: false, errores: [porConfirmar] })} />);
+    expect(screen.getByText(M.ayudaMontosPorConfirmarVentas)).toBeTruthy();
+    expect(screen.queryByText(M.ayudaMontosPorConfirmar)).toBeNull();
+    expect(screen.getByText(M.erroresVentasAyuda)).toBeTruthy();
+    expect(M.erroresVentasAyuda).not.toContain("solo ventas en soles");
   });
 });
 
-describe("Ventas y prorrata sin comprobar (072)", () => {
+// 072, corte 2 (B8): el contrato cambió «sin comprobar» por «por confirmar» (`usd_por_confirmar`, `ventas_usd_por_confirmar`).
+describe("Ventas y prorrata por confirmar (072)", () => {
   it("resumen de ventas", () => {
-    const resumen = resumenDe([], {}, { avisos: ["usd_sin_comprobar"] as unknown as [] });
-    render(<ResumenVentas resumen={resumen as unknown as ResumenVentasConEstado} />);
-    expect(screen.getByText(V.avisoUsdSinComprobar)).toBeTruthy();
+    const resumen = resumenDe([], {}, { avisos: ["usd_por_confirmar"] });
+    render(<ResumenVentas resumen={{ ...resumen, porConfirmar: 2 } as unknown as ResumenVentasConEstado} />);
+    expect(screen.getByText(V.avisoUsdPorConfirmar(2))).toBeTruthy();
   });
 
   it("mes de la prorrata", () => {
-    const mes = mesDe("202610", { avisos: ["usd_sin_comprobar" as "usd_sin_tipo_cambio"] });
+    const mes = mesDe("202610", { avisos: ["usd_por_confirmar" as "usd_sin_tipo_cambio"] });
     render(<TablaMeses meses={[mes]} puedeGestionar={false} alIngresar={vi.fn()} alHistorial={vi.fn()} />);
-    expect(within(screen.getByRole("table")).getByText(P.avisosMes.usd_sin_comprobar)).toBeTruthy();
+    expect(within(screen.getByRole("table")).getByText(P.avisosMes.usd_por_confirmar)).toBeTruthy();
   });
 
   it("IGV estimado", () => {
-    render(<IgvEstimado igv={igvDe({ avisos: ["ventas_usd_sin_comprobar"] })} />);
-    expect(screen.getByText(P.avisosIgv.ventas_usd_sin_comprobar)).toBeTruthy();
+    render(<IgvEstimado igv={igvDe({ avisos: ["ventas_usd_por_confirmar"] })} />);
+    expect(screen.getByText(P.avisosIgv.ventas_usd_por_confirmar)).toBeTruthy();
   });
 });

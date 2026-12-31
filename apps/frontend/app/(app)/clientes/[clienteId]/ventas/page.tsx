@@ -13,6 +13,7 @@ import {
 import {
   TAMANOS_PAGINA_VENTAS,
   filtrosVentasSchema,
+  type DecisionMonedaMontos,
   type EstadoPeriodoRespuesta,
   type TamanoPaginaVentas,
 } from "@contapp/shared";
@@ -31,6 +32,7 @@ import {
 } from "../../../../../components/ui";
 import { AgregarVenta } from "../../../../../components/ventas/agregar-venta";
 import { ConfirmarAccion } from "../../../../../components/ventas/confirmar-accion";
+import { ConfirmarMontosVenta } from "../../../../../components/ventas/confirmar-montos-venta";
 import { CorregirVentaDialogo } from "../../../../../components/ventas/corregir-venta";
 import { CruceSol } from "../../../../../components/ventas/cruce-sol";
 import {
@@ -113,6 +115,7 @@ type AccionExclusion =
 /** Diálogo elegido en el menú «Más» (059b); «Poner en 0.00» llega además desde el de excluir. */
 type DialogoVenta =
   | { tipo: "corregir"; venta: VentaDto }
+  | { tipo: "montos"; decision: DecisionMonedaMontos; venta: VentaDto }
   | { tipo: "cero" | "original"; ventaId: string; clave: string }
   | { tipo: "historial"; ventaId: string; clave: string; origen: VentaDto["origen"] };
 
@@ -517,6 +520,8 @@ function Ventas() {
     setExclusion(null);
     const clave = `${v.serie}-${v.numero}`;
     if (accion === "corregir") setDialogoVenta({ tipo: accion, venta: v });
+    else if (accion === "convertir" || accion === "ya_en_soles")
+      setDialogoVenta({ tipo: "montos", decision: accion, venta: v });
     else if (accion === "historial") setDialogoVenta({ tipo: accion, ventaId: v.id, clave, origen: v.origen });
     else setDialogoVenta({ tipo: accion, ventaId: v.id, clave });
   }
@@ -1091,6 +1096,23 @@ function Ventas() {
       )}
 
       {/* Menú «Más» (059b). No dependen de `escribible`: si el periodo se bloquea con uno abierto, lo explica él. */}
+      {periodoValido && dialogoVenta?.tipo === "montos" && puedeClasificar && (
+        <ConfirmarMontosVenta
+          key={`m|${dialogoVenta.venta.id}|${dialogoVenta.decision}`}
+          clienteId={clienteId}
+          periodo={periodo}
+          venta={dialogoVenta.venta}
+          decision={dialogoVenta.decision}
+          bloqueo={bloqueo}
+          alTerminar={() =>
+            alCambiarMontos(
+              dialogoVenta.decision === "convertir" ? M.montosSoles.convertida : M.montosSoles.confirmada,
+            )
+          }
+          alCancelar={() => setDialogoVenta(null)}
+          alRechazo={alRechazarVersion}
+        />
+      )}
       {periodoValido && dialogoVenta?.tipo === "corregir" && puedeClasificar && (
         <CorregirVentaDialogo
           key={dialogoVenta.venta.id}

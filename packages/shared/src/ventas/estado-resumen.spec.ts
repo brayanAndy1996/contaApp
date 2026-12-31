@@ -22,6 +22,8 @@ const resumen = (extra: Record<string, unknown> = {}): Record<string, unknown> =
   estado: "abierto",
   excluidas: 0,
   columnasEnUso: [],
+  // 072 corte 2: cuántas ventas están por confirmar.
+  porConfirmar: 0,
   por: null,
   autor: null,
   en: null,

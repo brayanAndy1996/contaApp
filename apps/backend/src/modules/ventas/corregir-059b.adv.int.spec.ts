@@ -104,7 +104,8 @@ describe("ADV-059b-1 · un solo conjunto y una sola cifra en todas partes", () =
       factura("F001", 12, F001_12),
       fila("B001", 20, montos8("300.00", { exonerada: "300.00" })),
       factura("FC01", 1, montos8("-118.00", { baseGravada: "-100.00", igv: "-18.00" }), { tipo: "07" }),
-      factura("U001", 1, montos8("118.00", { baseGravada: "100.00", igv: "18.00" }), { moneda: "USD", tipoCambio: "3.750" }),
+      // 072 (R-6): la USD del SIRE ya viene en soles (US$ 100.00 + 18.00 a 3.750).
+      factura("U001", 1, montos8("442.50", { baseGravada: "375.00", igv: "67.50" }), { moneda: "USD", tipoCambio: "3.750" }),
       factura("F001", 13, montos8("119.00", { baseGravada: "100.00", igv: "18.00" })),
     ])) as [string, string, string, string, string, string, string];
     await modifica(nc, "F001", "10");
@@ -130,7 +131,7 @@ describe("ADV-059b-1 · un solo conjunto y una sola cifra en todas partes", () =
       expect(filas.reduce((s, f) => s + centavos(f[k]), 0n), `grilla ${k}`).toBe(centavos(total[k]));
     }
     const p = await previo(c);
-    // Original del SIRE: 180 + 36 + 90 - 18 + 18 × 3.75 + 18 = 373.50.
+    // Original del SIRE: 180 + 36 + 90 - 18 + 67.50 (USD en soles) + 18 = 373.50.
     expect(p).toMatchObject({ apto: true, resumen: { modificadas: 6, excluidas: 1, agregadas: 1, impactoIgv: { total: "-159.30" } } });
     const vista = await leer(rutaVista(c.id, M));
     expect(vista.ventana.find((x: any) => x.periodo === M)).toMatchObject({ gravadas: "1190.00", noGravadas: "250.00" });

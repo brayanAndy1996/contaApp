@@ -274,10 +274,11 @@ describe("060 R-6 · columnasEnUso: todo el periodo, fila por fila, excluidas in
     expect(res.total).toMatchObject({ exportacion: "0.00", baseIvap: "0.00", ivap: "0.00", total: "0.00" });
   });
 
-  it("USD: se convierte columna por columna; la que no tiene tipo de cambio no suma pero marca su columna en uso", async () => {
+  // 072 (corte 2, R-6): la del SIRE con tipo de cambio ya viene en soles (US$ 100.00 a 3.700).
+  it("USD: la del SIRE suma en soles; la que no tiene tipo de cambio no suma pero marca su columna en uso", async () => {
     const c = await nuevo();
     await sembrar(c, [
-      factura(1, { moneda: "USD", tipoCambio: "3.700", exportacion: "100.00", total: "100.00" }),
+      factura(1, { moneda: "USD", tipoCambio: "3.700", exportacion: "370.00", total: "370.00" }),
       factura(2, { moneda: "USD", descuentoBase: "-10.00", descuentoIgv: "-1.80", total: "-11.80" }),
     ]);
     const res = await get(c, "/resumen");

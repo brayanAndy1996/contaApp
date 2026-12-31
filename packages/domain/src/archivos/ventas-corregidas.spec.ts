@@ -81,7 +81,8 @@ describe("059b · modificadas de ventas", () => {
   });
 
   it("una USD puesta en 0.00 cuenta y resta su IGV en soles (−118.80)", () => {
-    const usd = ventaNum("01", "F002", "1", { moneda: "USD", tipoCambio: "3.300", montos: { baseGravada: "200.00", igv: "36.00" } });
+    // 072 (R-6): la del SIRE trae los montos en soles (200.00 + 36.00 a 3.300 = 660.00 + 118.80); no se convierten otra vez.
+    const usd = ventaNum("01", "F002", "1", { moneda: "USD", tipoCambio: "3.300", montos: { baseGravada: "660.00", igv: "118.80" } });
     const cero: FilaReemplazoVenta = { ...ventaNum("01", "F002", "1", { moneda: "USD", tipoCambio: "3.300", montos: {} }) };
     const r = resumir([usd], [cero]);
     expect(r.modificadas).toBe(1);

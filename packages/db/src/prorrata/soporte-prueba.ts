@@ -252,14 +252,17 @@ export interface FilaVentaSembrada {
   ivap?: string;
   /** `manual` no lleva propuesta. */
   origen?: "sire" | "manual";
+  /** Spec 072 (0117): marca de la moneda de los montos; sin ella la columna no se nombra. */
+  monedaMontos?: "PEN" | null;
   /** Excluida (exclusión vigente) o excluida y luego restaurada (vuelve a sumar). */
   exclusion?: "excluida" | "restaurada";
 }
 
 export interface FilaSembrada extends Required<
-  Omit<FilaVentaSembrada, "exclusion" | "tipoCambio" | "exportacion" | "baseIvap" | "ivap">
+  Omit<FilaVentaSembrada, "exclusion" | "tipoCambio" | "exportacion" | "baseIvap" | "ivap" | "monedaMontos">
 > {
   id: string;
+  monedaMontos: "PEN" | null;
   tipoCambio: string | null;
   exclusion: "excluida" | "restaurada" | null;
 }
@@ -337,14 +340,17 @@ export async function sembrarVentas(
         ["ivap", f.ivap],
       ] as const
     ).filter((x) => x[1] !== undefined);
+    // Spec 072 (0117): como las de arriba, solo se nombra si se informa.
+    const columnas: (readonly [string, string])[] = nuevas.map(([col, v]) => [col, v!] as const);
+    if (f.monedaMontos != null) columnas.push(["moneda_montos", f.monedaMontos]);
     await admin.query(
       // eslint-disable-next-line sql-crudo/sin-sql-crudo -- solo los nombres fijos de columna de arriba; los valores van en $n
       `insert into venta (id, tenant_id, cliente_id, periodo, propuesta_id, origen, clave, tipo, serie, numero, fecha,
          tipo_doc_contraparte, doc_contraparte, moneda, tipo_cambio, base_gravada, igv, exonerada, inafecta, isc, icbper, otros, total
-         ${nuevas.map(([col]) => `, ${col}`).join("")})
+         ${columnas.map(([col]) => `, ${col}`).join("")})
        values ($1::uuid, $2::uuid, $3::uuid, $4::char(6), $5::uuid, $6, $7, $8, 'F001', $9, ($4::text || '15')::date, '6', '20000000001', $10, $11::numeric,
          $12::numeric, $13::numeric, $14::numeric, $15::numeric, 7.77, 0.50, 3.33, $16::numeric
-         ${nuevas.map((_, i) => `, $${17 + i}::numeric`).join("")})`,
+         ${columnas.map((_, i) => `, $${17 + i}`).join("")})`,
       [
         id,
         e.tenantId,
@@ -362,7 +368,7 @@ export async function sembrarVentas(
         f.exonerada,
         f.inafecta,
         total,
-        ...nuevas.map((x) => x[1]),
+        ...columnas.map((x) => x[1]),
       ],
     );
     if (f.exclusion !== undefined) {
@@ -390,6 +396,7 @@ export async function sembrarVentas(
       descuentoBase: f.descuentoBase ?? "0.00",
       descuentoIgv: f.descuentoIgv ?? "0.00",
       origen,
+      monedaMontos: f.monedaMontos ?? null,
       exclusion: f.exclusion ?? null,
     });
   }
@@ -490,7 +497,18 @@ export interface FilaUsdEsperada {
   descuentoBase: string;
   descuentoIgv: string;
   tipoCambio: string | null;
+  /** Spec 072 (plan-corte2): el dominio decide la moneda de los montos con el origen y la marca. */
+  origen: "sire" | "manual";
+  monedaMontos: "PEN" | null;
 }
+
+/** Las filas USD que devuelve el repositorio, sin `moneda` (siempre USD: puede venir o no). */
+export const sinMoneda = (filas: readonly object[]): FilaUsdEsperada[] =>
+  filas.map((f) => {
+    const { moneda, ...resto } = f as FilaUsdEsperada & { moneda?: string };
+    if ((moneda ?? "USD") !== "USD") throw new Error(`una fila USD en ${moneda}`);
+    return resto;
+  });
 
 /** Filas USD que cuentan (sin exclusión vigente), con su tipo de cambio, en un orden canónico para comparar. */
 export function oraculoUsd(filas: readonly FilaSembrada[]): FilaUsdEsperada[] {
@@ -504,6 +522,8 @@ export function oraculoUsd(filas: readonly FilaSembrada[]): FilaUsdEsperada[] {
       descuentoBase: f.descuentoBase,
       descuentoIgv: f.descuentoIgv,
       tipoCambio: f.tipoCambio,
+      origen: f.origen,
+      monedaMontos: f.monedaMontos,
     }))
     .sort(porClaveUsd);
 }

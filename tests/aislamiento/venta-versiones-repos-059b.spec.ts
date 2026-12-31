@@ -359,20 +359,23 @@ describe("rechazos (R-11, CA-10)", () => {
     expect(await versiones(v)).toBe(0);
   });
 
-  it("redondeo USD: en dólares no se corrige; sí se pone en 0.00 y vuelve al original", async () => {
+  // 072 corte 2 (R-9, CA-14): antes «en dólares no se corrige» (059b R-11). Los montos guardados están en soles y ya se corrigen; una
+  // sin confirmar o sin tipo de cambio sigue rechazada (`venta-moneda-072-repos.spec.ts`).
+  it("redondeo USD: 0.50 + 0.10 con total 0.59 se corrige a 0.60; se pone en 0.00 y vuelve al original", async () => {
     const c = await ec.cliente(X);
-    const original = montos({ baseGravada: "0.15", igv: "0.03", total: "0.18" });
+    const original = montos({ baseGravada: "0.50", igv: "0.10", total: "0.59" });
     const v = await venta(c, original, { moneda: "USD", tipoCambio: "3.300" });
-    expect(await codigoRepo(corregir(c, v, montos({ baseGravada: "0.50", igv: "0.10", total: "0.60" })))).toBe("23514");
-    expect(await leer(c, v)).toMatchObject({ ...original, version: 1, corregida: false });
+    await corregir(c, v, montos({ baseGravada: "0.50", igv: "0.10", total: "0.60" }));
+    expect(await leer(c, v)).toMatchObject({ total: "0.60", moneda: "USD", tipoCambio: "3.300", version: 2, corregida: true });
 
-    await aCero(c, v);
+    await aCero(c, v, 2);
     const [t] = await comoX((tx) => leerTotalesVentasProrrata(tx, c.id, [PERIODO]));
     // 060a: la prorrata devuelve además los dos descuentos, aparte.
     const usd = { baseGravada: "0.00", igv: "0.00", exonerada: "0.00", inafecta: "0.00", descuentoBase: "0.00", descuentoIgv: "0.00" };
-    expect(t!.usd).toEqual([{ ...usd, tipoCambio: "3.300" }]);
-    await volver(c, v, 2);
-    expect(await leer(c, v)).toMatchObject({ ...original, version: 3, corregida: false });
+    // 072 corte 2: cada fila USD lleva además su origen y su marca (`moneda` es opcional: estas filas son siempre USD).
+    expect(t!.usd.map((f) => ({ ...f, moneda: undefined }))).toEqual([{ ...usd, tipoCambio: "3.300", origen: "sire", monedaMontos: "PEN" }]);
+    await volver(c, v, 3);
+    expect(await leer(c, v)).toMatchObject({ ...original, version: 4, corregida: false });
   });
 });
 

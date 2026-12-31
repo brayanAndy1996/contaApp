@@ -72,7 +72,7 @@ const VENTAS_HOY: FilaVentaSire[] = [
   filaV({ tipo: "03", serie: "B001", numero: "290", docContraparte: "-", fechaEmision: "2026-10-04", baseGravada: "100.00", igv: "18.00", total: "118.00" }),
   filaV({ tipo: "03", serie: "B001", numero: "292", docContraparte: "-", fechaEmision: "2026-10-04", baseGravada: "50.00", igv: "9.00", icbper: "0.50", total: "59.50" }),
   filaV({ tipo: "07", serie: "F001", numero: "1", tipoDocContraparte: "6", docContraparte: "20700000096", fechaEmision: "2026-10-10", baseGravada: "-50.00", igv: "-9.00", total: "-59.00" }),
-  filaV({ serie: "F002", numero: "1", tipoDocContraparte: "6", docContraparte: "20700000061", fechaEmision: "2026-10-11", moneda: "USD", tipoCambio: "3.300", baseGravada: "200.00", igv: "36.00", total: "236.00" }),
+  filaV({ serie: "F002", numero: "1", tipoDocContraparte: "6", docContraparte: "20700000061", fechaEmision: "2026-10-11", moneda: "USD", tipoCambio: "3.300", baseGravada: "660.00", igv: "118.80", total: "778.80" }), // 072: en soles (US$ 236.00 a 3.300)
   filaV({ serie: "F001", numero: "12", tipoDocContraparte: "6", docContraparte: "20700000100", fechaEmision: "2026-10-12", exonerada: "150.00", total: "150.00" }),
   filaV({ serie: "F001", numero: "13", tipoDocContraparte: "6", docContraparte: "20700000045", fechaEmision: "2026-10-13", inafecta: "80.00", total: "80.00" }),
 ];

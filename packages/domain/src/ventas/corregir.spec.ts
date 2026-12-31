@@ -7,8 +7,8 @@
 //     `db` o una VentaLeidaPlana entran tal cual; las claves de más se ignoran y no se muta)
 //   MontosCorregirVenta = los 7 componentes como cadenas (sin `total`)
 //   { ok: true; montos: MontosVenta (8, con 2 decimales; total = suma de los 7); avisos: "nota_en_positivo"[] }
-//   | { ok: false; rechazo: "venta_en_dolares" | "sin_cambios" | "fuera_de_rango" }
-//   «venta_en_dolares» va antes que «sin_cambios». «sin_cambios» compara los 8 montos resultantes con los vigentes.
+//   | { ok: false; rechazo: "montos_sin_confirmar" | "venta_sin_tipo_cambio" | "sin_cambios" | "fuera_de_rango" }
+//   072 (corte 2, R-9): los dos primeros sustituyen a `venta_en_dolares`. «sin_cambios» compara los 8 montos con los vigentes.
 //   «nota_en_positivo»: nota de crédito (07) que queda con montos positivos.
 //   «venta_en_negativo» (P-10, C10b): comprobante que no es nota de crédito (07 u 87) y queda con algún monto menor que 0.
 //   igvVentaCuadra(v: { tipo: string; fecha: string; baseGravada: string; igv: string; datosOficiales? }): boolean
@@ -36,7 +36,7 @@ type Componentes = Record<"baseGravada" | "igv" | "exonerada" | "inafecta" | "is
 type Venta = MontosVenta & { readonly tipo: string; readonly moneda: "PEN" | "USD" };
 type Resultado =
   | { readonly ok: true; readonly montos: MontosVenta; readonly avisos: readonly string[] }
-  | { readonly ok: false; readonly rechazo: "venta_en_dolares" | "sin_cambios" | "fuera_de_rango" };
+  | { readonly ok: false; readonly rechazo: "montos_sin_confirmar" | "venta_sin_tipo_cambio" | "sin_cambios" | "fuera_de_rango" };
 interface Cuadrable {
   readonly tipo: string;
   readonly fecha: string;
@@ -266,17 +266,14 @@ describe("P-10: un comprobante que no es nota de crédito en negativo avisa, sin
   });
 });
 
-describe("CA-10 y redondeo USD: una venta en dólares no se corrige (R-11)", () => {
-  const usd = venta({ tipo: "01", serie: "F002", numero: "5", moneda: "USD", tipoCambio: "3.300", baseGravada: "0.15", igv: "0.03" });
+// 072 (corte 2, R-9; cambia 059b R-11): una venta USD se corrige en soles. Solo se rechaza «por confirmar» (antes se confirma) o sin
+// TC; `venta_en_dolares` desaparece. CA-13 está en `ventas-usd-072.spec.ts`.
+describe("R-9 y redondeo USD: corregir una venta en dólares, en soles", () => {
+  const usd = venta({ tipo: "01", serie: "F002", numero: "5", moneda: "USD", tipoCambio: "3.300", baseGravada: "0.50", igv: "0.10", total: "0.59" });
 
-  it.each([
-    ["con otros montos", comp({ baseGravada: "0.50", igv: "0.10" })],
-    ["con los mismos", comp({ baseGravada: "0.15", igv: "0.03" })],
-    ["en 0.00", comp()],
-  ])("%s → «venta_en_dolares»", (_n, m) => {
-    expect(corregir(usd, m)).toEqual({ ok: false, rechazo: "venta_en_dolares" });
-    // Los soles siguen saliendo del redondeo por columna: 0.50 + 0.10 = 0.60, no 0.18 × 3.300 = 0.59.
-    expect(resumen([usd]).total).toMatchObject({ baseGravada: "0.50", igv: "0.10", total: "0.60" });
+  it("la del SIRE que no cuadraba (0.50 + 0.10 con total 0.59) se corrige a 0.60 sin convertir nada", () => {
+    const r = bien(usd, comp({ baseGravada: "0.50", igv: "0.10" }));
+    expect(r.montos).toEqual({ ...comp({ baseGravada: "0.50", igv: "0.10" }), total: "0.60" });
   });
 });
 

@@ -296,14 +296,17 @@ describe("059 · cuerpos inválidos y sin cambios", () => {
 });
 
 describe("059 CA-10 · USD, excluida y versión obsoleta", () => {
-  it("redondeo USD: en dólares, corregir y su vista son 409 venta_en_dolares (también con la versión mal)", async () => {
+  // 072 (corte 2, R-9): antes 409 venta_en_dolares. La USD con tipo de cambio se corrige en soles; moneda y TC no cambian.
+  it("redondeo USD: una del SIRE con tipo de cambio se corrige en soles (la versión mala sigue siendo 409)", async () => {
     const { c, ids } = await con([usd(1)]);
     const m = componentes({ baseGravada: "101.00", igv: "18.18" });
-    for (const r of [await corregir(contador, c, ids[0]!, m), await corregir(contador, c, ids[0]!, m, 7), await vista(contador, c, ids[0]!, m)]) {
-      expect(r.status, r.text).toBe(409);
-      expect(r.body).toEqual({ codigo: "venta_en_dolares" });
-    }
+    const mala = await corregir(contador, c, ids[0]!, m, 7);
+    expect([mala.status, mala.body]).toEqual([409, { codigo: "version_obsoleta" }]);
     await sinEfectos(c);
+    expect((await vista(contador, c, ids[0]!, m)).status).toBe(200);
+    const r = await corregir(contador, c, ids[0]!, m);
+    expect(r.status, r.text).toBe(200);
+    expect(r.body).toMatchObject({ total: "119.18", moneda: "USD", tipoCambio: "3.750", estadoMontos: "en_soles", version: 2 });
   });
 
   it("excluida: 409 venta_excluida en corregir, vista, 0.00 y original (va antes que USD y versión); el historial se sigue leyendo", async () => {

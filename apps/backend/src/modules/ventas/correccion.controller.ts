@@ -8,7 +8,7 @@ import { accesoDe } from "./apoyo.js";
 import { CorreccionVentasService } from "./correccion.service.js";
 
 /**
- * Corregir los montos de una venta (spec 059b). Escribir y la vista previa: `sire.clasificar`; el historial: `clientes.ver`. El
+ * Corregir los montos de una venta (spec 059b) y decidir en qué moneda están (072). Escribir y la vista previa: `sire.clasificar`; el historial: `clientes.ver`. El
  * alcance lo exige `ClienteScopeGuard`. El periodo y el cuerpo llegan crudos al servicio, que los valida.
  */
 @Controller("clientes/:clienteId/periodos/:periodo/ventas/:ventaId")
@@ -58,6 +58,21 @@ export class CorreccionVentasController {
     @Body() cuerpo: unknown,
   ): Promise<VentaDto> {
     return this.servicio.cero(sesion, ...accesoDe(req), clienteId, periodo, ventaId, cuerpo);
+  }
+
+  /** 072 (R-8): 200 `VentaDto` tras «Convertir a soles» o «Ya están en soles» una agregada en dólares por confirmar. */
+  @Permiso("sire.clasificar")
+  @Post("moneda-montos")
+  @HttpCode(200)
+  monedaMontos(
+    @Sesion() sesion: SesionResuelta,
+    @Req() req: PeticionAcceso,
+    @Param("clienteId") clienteId: string,
+    @Param("periodo") periodo: string,
+    @Param("ventaId") ventaId: string,
+    @Body() cuerpo: unknown,
+  ): Promise<VentaDto> {
+    return this.servicio.monedaMontos(sesion, ...accesoDe(req), clienteId, periodo, ventaId, cuerpo);
   }
 
   /** 200 `VentaDto` con los montos originales. */

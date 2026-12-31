@@ -70,14 +70,15 @@ describe("060 · CA-1: resumen del periodo con exportación, IVAP, exonerada y u
     expect(t.total).toBe(TOTAL_DOCE);
   });
 
+  // 072 (corte 2, R-6): las dos pruebas de redondeo pasan a una agregada sin confirmar; la del SIRE ya viene en soles.
   it("redondeo USD (caso real): cada columna nueva × 3.300 por separado; total 1.49 no sale de 0.45 × 3.300", () => {
-    const usd = leida({ tipo: "01", serie: "F002", numero: "5", moneda: "USD", tipoCambio: "3.300", baseGravada: "0.15", exportacion: "0.15", baseIvap: "0.15", total: "0.45" });
+    const usd = leida({ tipo: "01", serie: "F002", numero: "5", origen: "manual", moneda: "USD", tipoCambio: "3.300", baseGravada: "0.15", exportacion: "0.15", baseIvap: "0.15", total: "0.45" });
     const t = resumirVentas([conClave(usd)]).total;
     expect([t.baseGravada, col(t, "exportacion"), col(t, "baseIvap"), t.total]).toEqual(["0.50", "0.50", "0.50", "1.50"]);
   });
 
   it("redondeo USD: los descuentos se redondean alejándose de cero", () => {
-    const usd = leida({ tipo: "07", serie: "F002", numero: "6", moneda: "USD", tipoCambio: "3.300", descuentoBase: "-0.15", descuentoIgv: "-0.03", total: "-0.18" });
+    const usd = leida({ tipo: "07", serie: "F002", numero: "6", origen: "manual", moneda: "USD", tipoCambio: "3.300", descuentoBase: "-0.15", descuentoIgv: "-0.03", total: "-0.18" });
     const t = resumirVentas([conClave(usd)]).total;
     expect([col(t, "descuentoBase"), col(t, "descuentoIgv"), t.total]).toEqual(["-0.50", "-0.10", "-0.60"]);
   });
@@ -150,9 +151,10 @@ describe("060 · CA-3: corregir con los doce componentes", () => {
     expect(corregir(F1, doce({ descuentoBase: `-${max}`, descuentoIgv: "-0.01" }))).toEqual({ ok: false, rechazo: "fuera_de_rango" });
   });
 
-  it("una USD sigue sin corregirse", () => {
-    const usd = leida({ moneda: "USD", tipoCambio: "3.300", exportacion: "10.00", total: "10.00" });
-    expect(corregir(usd, doce({ exportacion: "11.00" }))).toEqual({ ok: false, rechazo: "venta_en_dolares" });
+  // 072 (corte 2, R-9): ya se corrigen las USD; la que sigue sin corregirse es la «por confirmar».
+  it("una USD por confirmar no se corrige", () => {
+    const usd = leida({ origen: "manual", moneda: "USD", tipoCambio: "3.300", exportacion: "10.00", total: "10.00" });
+    expect(corregir(usd, doce({ exportacion: "11.00" }))).toEqual({ ok: false, rechazo: "montos_sin_confirmar" });
   });
 });
 

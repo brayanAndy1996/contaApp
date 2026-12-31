@@ -13,21 +13,21 @@ Leyenda: la de `docs/specs/_plantilla/tasks.md`. Todas leen además `spec.md` (c
 | A4 | Ronda adversarial de A | adversario | opus | A2 | — | ✓ | 15, 16 | [x] |
 | A5 | Corregir hallazgos de A4 | backend | opus | A4 | — | — | — | [x] |
 | A6 | E2E y criterios de A | tester | sonnet | A3, A5 | — | — | 15, 16 | [x] |
-| A7 | Guía, curso y PR de A | devops | haiku | A6 | — | — | — | [~] |
-| B1 | Pruebas de dominio (rojo) | tester | sonnet | A2 | ✓ | — | 10 a 14 | [ ] |
-| B2 | Pruebas de BD y contratos (rojo) ∥ B3 | tester | sonnet | B1 | ✓ | — | 11 a 13, 17 | [ ] |
-| B3 | Dominio ∥ B2 | backend | opus | B1 | ✓ | — | 10 a 14 | [ ] |
-| B4 | Migración 0117 y `packages/db` ∥ B3, B5 | backend | opus | B2 | ✓ | — | 12, 13, 17 | [ ] |
-| B5 | Contratos en `shared` ∥ B3, B4 | backend | sonnet | B2 | ✓ | — | 11 a 13 | [ ] |
-| B6 | Fixtures y pruebas de backend y worker (rojo) | tester | sonnet | B3, B4, B5 | ✓ | — | 10 a 15, 17 | [ ] |
-| B7 | Backend, worker y mock | backend | opus | B6 | ✓ | — | 10 a 15, 17 | [ ] |
-| B8 | Pantallas de ventas y prorrata ∥ B6, B7 | frontend | sonnet | B5 | — | — | 10 a 15 | [ ] |
-| B9 | Ronda adversarial de B | adversario | opus | B7 | — | ✓ | 10 a 17 | [ ] |
-| B10 | Corregir hallazgos de B9 | backend | opus | B9 | — | — | — | [ ] |
-| B11 | E2E, datos antiguos y criterios | tester | sonnet | B8, B10 | — | — | 10 a 17 | [ ] |
-| B12 | Guía y curso ∥ B11 | devops | haiku | B8, B10 | — | — | — | [ ] |
-| B13 | Revisión final contra la spec | arquitecto | opus | A7, B11, B12 | — | — | 10 a 18 | [ ] |
-| B14 | Cierre y publicación | devops | haiku | **V0**, P-8, B13 | — | — | 18 | [ ] |
+| A7 | Guía, curso y PR de A | devops | haiku | A6 | — | — | — | [x] |
+| B1 | Pruebas de dominio (rojo) | tester | sonnet | A2 | ✓ | — | 10 a 14 | [x] |
+| B2 | Pruebas de BD y contratos (rojo) ∥ B3 | tester | sonnet | B1 | ✓ | — | 11 a 13, 17 | [x] |
+| B3 | Dominio ∥ B2 | backend | opus | B1 | ✓ | — | 10 a 14 | [x] |
+| B4 | Migración 0117 y `packages/db` ∥ B3, B5 | backend | opus | B2 | ✓ | — | 12, 13, 17 | [x] |
+| B5 | Contratos en `shared` ∥ B3, B4 | backend | sonnet | B2 | ✓ | — | 11 a 13 | [x] |
+| B6 | Fixtures y pruebas de backend y worker (rojo) | tester | sonnet | B3, B4, B5 | ✓ | — | 10 a 15, 17 | [x] |
+| B7 | Backend, worker y mock | backend | opus | B6 | ✓ | — | 10 a 15, 17 | [x] |
+| B8 | Pantallas de ventas y prorrata ∥ B6, B7 | frontend | sonnet | B5 | — | — | 10 a 15 | [x] |
+| B9 | Ronda adversarial de B | adversario | opus | B7 | — | ✓ | 10 a 17 | [x] |
+| B10 | Corregir hallazgos de B9 | backend | opus | B9 | — | — | — | [x] |
+| B11 | E2E, datos antiguos y criterios | tester | sonnet | B8, B10 | — | — | 10 a 17 | [x] |
+| B12 | Guía y curso ∥ B11 | devops | haiku | B8, B10 | — | — | — | [x] |
+| B13 | Revisión final contra la spec | arquitecto | opus | A7, B11, B12 | — | — | 10 a 18 | [x] |
+| B14 | Cierre y publicación | devops | haiku | **V0**, P-8, B13 | — | — | 18 | [~] |
 
 La 060b espera a B14. Escalamientos: —
 
@@ -109,6 +109,10 @@ La 060b espera a B14. Escalamientos: —
 ## B7 · Backend, worker y mock
 - **Contexto**: `apps/backend/src/modules/ventas/{ventas.service,ventas.controller,apoyo,errores,correccion.service,correccion.controller,detalle-venta,exportar.service,importar-propuesta.service}.ts`, `modules/prorrata/vistas.ts`, `modules/archivos/{previo,archivos.service}.ts`, `apps/worker/src/trabajos/procesadores/{generar-archivo,desborde-resumen}.ts`, `packages/sunat/src/pvsire/generar-sintetico.ts`
 - **Hacer**: altas con `ventaEnSoles`; las dos rutas; corregir en USD; lupa con `totalesEnSoles`; `montosEnSoles: true` en los dos libros; Excel: «Soles», «Por confirmar» o «Dólares (sin tipo de cambio)».
+- **De B5**: enviar siempre `estadoMontos` (ausente se lee «en soles»); B6 lo prueba en cada ruta.
+- **De B6** (decidido): `corregida` es falsa tras convertir o confirmar, como en compras. Campo nuevo `VentaDto.puedeVolverAlOriginal`: verdadero si los montos o la marca vigentes difieren de `venta`; la grilla lo usa para «Volver al original». Decidir sobre una que no está por confirmar: 409 `montos_ya_confirmados`, como en compras.
+- **De B4**: `crearVentaManual` marca `PEN` siempre: el alta USD debe pasar antes por `ventaEnSoles`. Rótulo «corregida» de una convertida o confirmada: como en compras.
+- **De B3**: compilar domain antes; `corregirVenta` no devuelve la marca: guardar `PEN` y pasarla a la fila que se valida después; `ventaEnSoles` no detecta una segunda conversión. No compilan además: pruebas `desborde*`, `desborde-resumen*`, `corregir-ventas-059b.adv`, `generar-archivo-059.adv`, `ronda2-060.adv`, worker `test/archivos.ts` (B6) y `sire-archivo/mapeo-ventas-060.adv` (B6).
 - **Hecho cuando**: B6 en verde; `git grep "desde(.*\.moneda" apps/` sin casos de ventas.
 
 ## B8 · Pantallas de ventas y prorrata
@@ -124,6 +128,7 @@ La 060b espera a B14. Escalamientos: —
 
 ## B10 · Corregir hallazgos de B9
 - **Contexto**: `*.adv.spec.ts` en rojo y los archivos que nombren
+- **Además**: CA-11 de `packages/db/src/prorrata/ventas.spec.ts` (150 ms) ya iba al límite (124 → 128 ms de mediana; 150-174 en local): mirar el CI y, si falla, optimizar la consulta, no subir el umbral.
 - **Hecho cuando**: en verde sin relajar pruebas.
 
 ## B11 · E2E, datos antiguos y criterios

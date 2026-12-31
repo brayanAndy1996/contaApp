@@ -29,6 +29,10 @@ export const MENSAJES_LUPA_VENTA = {
   reintentar: "Reintentar",
   /** Spec 059b: la columna «SIRE» de una venta corregida muestra los montos vigentes. */
   columnaCorregida: "Corregida",
+  /** Spec 072: con el XML convertido, la columna corregida también dice que está en soles. */
+  columnaCorregidaSoles: "Corregida (S/)",
+  /** Spec 072: la venta está en soles y el XML en dólares no se pudo convertir. */
+  noSeCompara: "No se compara: XML en dólares, venta en soles. El XML y sus ítems se muestran en dólares.",
 
   cabecera: {
     seccion: "Cabecera",

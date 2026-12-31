@@ -82,6 +82,8 @@ export const venta = pgTable(
     ivap: montoDesde0116("ivap"),
     valorFob: numeric("valor_fob", { precision: 14, scale: 2 }),
     opGratuitas: numeric("op_gratuitas", { precision: 14, scale: 2 }),
+    // Spec 072 (0117): 'PEN' = los montos están en soles. Vacía en las del SIRE y en las agregadas antes de la 0117.
+    monedaMontos: text("moneda_montos"),
   },
   (t) => [
     unique("venta_cliente_periodo_clave_unique").on(t.tenantId, t.clienteId, t.periodo, t.clave),
@@ -107,6 +109,7 @@ export const venta = pgTable(
     check("venta_periodo_formato", sql`${t.periodo} ~ '^[0-9]{4}(0[1-9]|1[0-2])$'`),
     check("venta_origen_valido", sql`${t.origen} IN ('sire', 'manual')`),
     check("venta_moneda_valida", sql`${t.moneda} IN ('PEN', 'USD')`),
+    check("venta_moneda_montos_valida", sql`${t.monedaMontos} IS NULL OR ${t.monedaMontos} = 'PEN'`),
     // propuesta_id es nulo si y solo si el origen es `manual` (D4).
     check(
       "venta_propuesta_segun_origen",
@@ -274,7 +277,8 @@ export const ventaExclusion = pgTable(
 
 // Spec 059b (R-7 a R-12). Versiones de los montos de una venta: la 1 es la fila de `venta`, que no cambia; corregir, poner en 0.00 y volver
 // al original insertan la siguiente con los 13 montos (060a: 12 componentes y el total). Vigente = la de mayor `n`. RLS, grants, triggers (venta del mismo cliente y periodo,
-// sin exclusión, `n` = última + 1, corregir solo en PEN, original idéntico a `venta`; nadie actualiza) y auditoría en 0115_venta_version y 0116.
+// sin exclusión, `n` = última + 1, reglas de una venta en dólares, original idéntico a `venta`; nadie actualiza) y auditoría en
+// 0115_venta_version, 0116 y 0117.
 export const ventaVersion = pgTable(
   "venta_version",
   {
@@ -304,6 +308,8 @@ export const ventaVersion = pgTable(
     exportacion: montoDesde0116("exportacion"),
     baseIvap: montoDesde0116("base_ivap"),
     ivap: montoDesde0116("ivap"),
+    // Spec 072 (0117): la marca de esta versión. Un «cero» sin marca vale 'PEN' (lo escribió la app anterior).
+    monedaMontos: text("moneda_montos"),
   },
   (t) => [
     unique("venta_version_venta_n_unique").on(t.tenantId, t.ventaId, t.n),
@@ -325,7 +331,8 @@ export const ventaVersion = pgTable(
     check("venta_version_periodo_formato", sql`${t.periodo} ~ '^[0-9]{4}(0[1-9]|1[0-2])$'`),
     // La versión 1 es la fila de `venta`.
     check("venta_version_n_desde_dos", sql`${t.n} >= 2`),
-    check("venta_version_accion_valida", sql`${t.accion} IN ('corregir', 'cero', 'original')`),
+    check("venta_version_accion_valida", sql`${t.accion} IN ('corregir', 'cero', 'original', 'convertir', 'confirmar')`),
+    check("venta_version_moneda_montos_valida", sql`${t.monedaMontos} IS NULL OR ${t.monedaMontos} = 'PEN'`),
     check(
       "venta_version_cero_en_cero",
       sql`${t.accion} <> 'cero' OR (${t.baseGravada} = 0 AND ${t.igv} = 0 AND ${t.exonerada} = 0 AND ${t.inafecta} = 0 AND ${t.isc} = 0 AND ${t.icbper} = 0 AND ${t.otros} = 0 AND ${t.descuentoBase} = 0 AND ${t.descuentoIgv} = 0 AND ${t.exportacion} = 0 AND ${t.baseIvap} = 0 AND ${t.ivap} = 0 AND ${t.total} = 0)`,

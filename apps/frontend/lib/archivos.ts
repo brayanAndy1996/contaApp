@@ -53,7 +53,7 @@ export const MENSAJES_ARCHIVO = {
   erroresOmitidos: (n: number) =>
     n === 1 ? "Y 1 error más que no se muestra." : `Y ${n} errores más que no se muestran.`,
   erroresVentasAyuda:
-    "Corrige los montos en la grilla (menú «Más»; solo ventas en soles) o excluye la venta con un motivo.",
+    "Corrige los montos en la grilla (menú «Más») o excluye la venta con un motivo. Una venta en USD se corrige escribiendo los montos en soles y necesita tipo de cambio; si está «Por confirmar», confírmala primero.",
   excluir: "Excluir",
   excluirComprobante: (comprobante: string) => `Excluir la venta ${comprobante}`,
   excluirVenta: (comprobante: string) => `Excluir la venta ${comprobante}`,
@@ -130,7 +130,31 @@ export const MENSAJES_ARCHIVO = {
         "El impacto en el IGV de este envío puede estar mal por las compras en dólares. Antes de declarar, revisa el IGV en el resumen de Compras.",
     },
   },
-  /** Spec 072 (P-2): qué hacer con el error `MONTOS_POR_CONFIRMAR`. */
+  /** Spec 072, corte 2: los mismos avisos en ventas (`avisosMonedaDe`). */
+  avisosMonedaVentas: {
+    version: {
+      agregadasEnDolares:
+        "Este archivo puede llevar ventas que agregaste en dólares sin pasar a soles. Confirma los montos en Ventas y genera el archivo de nuevo. Si ya lo subiste a SUNAT, revisa ese periodo.",
+      impactoInexacto:
+        "El impacto en el IGV calculado con este archivo puede estar mal por las ventas en dólares. Antes de declarar, revisa el IGV en el resumen de Ventas.",
+    },
+    confirmarEnvio: {
+      agregadasEnDolares:
+        "Antes de enviar: este archivo puede llevar ventas que agregaste en dólares sin pasar a soles. Cancela, confirma los montos en Ventas y genera el archivo de nuevo.",
+      impactoInexacto:
+        "El impacto en el IGV de este resumen puede estar mal por las ventas en dólares. Antes de enviar, compáralo con el resumen de Ventas.",
+    },
+    envio: {
+      agregadasEnDolares:
+        "El archivo de este envío puede llevar ventas que agregaste en dólares sin pasar a soles. Confirma los montos en Ventas; si estaban mal, genera y envía el archivo de nuevo.",
+      impactoInexacto:
+        "El impacto en el IGV de este envío puede estar mal por las ventas en dólares. Antes de declarar, revisa el IGV en el resumen de Ventas.",
+    },
+  },
+  /** Spec 072: en ventas no hay filtro de «por confirmar»; se buscan por la marca. */
+  ayudaMontosPorConfirmarVentas:
+    "Hay ventas agregadas en dólares sin confirmar. En Ventas, busca las marcadas «Por confirmar» y abre «Más» en cada una: si sus montos están en dólares, elige «Convertir a soles»; si ya están en soles, elige «Ya están en soles». Después vuelve a generar el archivo.",
+  /** Spec 072 (P-2): qué hacer con el error `MONTOS_POR_CONFIRMAR` en compras. */
   ayudaMontosPorConfirmar:
     "Hay compras agregadas en dólares sin confirmar. En Compras, filtra «Montos por confirmar» y revisa cada una: si sus montos están en dólares, elige «Convertir a soles»; si ya están en soles, elige «Ya están en soles». Después vuelve a generar el archivo.",
   /** Nombre en español de los códigos del previo que antes se mostraban crudos (spec 020, DT-6). */
@@ -189,6 +213,14 @@ export const MENSAJES_ARCHIVO = {
     respuesta_invalida: MENSAJES.errorGeneral,
   } as Readonly<Record<string, string>>,
 } as const;
+
+/** Spec 072: los avisos de moneda hablan del libro del archivo. */
+export const avisosMonedaDe = (libro: LibroArchivo) =>
+  libro === "ventas" ? MENSAJES_ARCHIVO.avisosMonedaVentas : MENSAJES_ARCHIVO.avisosMoneda;
+
+/** Spec 072 (P-2): qué hacer con `MONTOS_POR_CONFIRMAR` según el libro. */
+export const ayudaPorConfirmarDe = (libro: LibroArchivo): string =>
+  libro === "ventas" ? MENSAJES_ARCHIVO.ayudaMontosPorConfirmarVentas : MENSAJES_ARCHIVO.ayudaMontosPorConfirmar;
 
 export interface ErrorArchivo {
   ok: false;

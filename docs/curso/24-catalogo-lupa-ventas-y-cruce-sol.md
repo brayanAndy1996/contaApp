@@ -307,6 +307,8 @@ La base y el IGV van con su descuento porque el XML trae el neto. «Exportación
 
 Cada columna lleva `difiere`, calculado con `Money.igual`, no con `number`. La diferencia se resalta **con texto**, sin regla ni explicación: 011 es solo de compras.
 
+**XML en dólares y venta en soles (072, R-11).** Si el comprobante y su XML están en dólares y la venta ya está en soles (`monedaDeMontosVenta` = `PEN`: el SIRE con tipo de cambio, o una agregada ya confirmada), `xmlEnSoles` (`apps/backend/src/modules/ventas/detalle-venta.ts`) convierte el XML con el tipo de cambio de la venta antes de comparar, con `totalesEnSoles` (`packages/domain/src/ubl/en-soles.ts`). Entonces `xml` va en soles, `xmlOriginal` trae los dólares y `difiere` usa `difiereDelXml`: ±0.01 por cada columna distinta de 0.00 que forma la cifra. Si la conversión no es posible (tipo de cambio inválido, monedas mezcladas o desborde), `xml` queda como viene, ninguna columna difiere y `comparable` sale en falso: la pantalla dice «No se compara».
+
 Desde la 059, `venta` aquí son los montos **vigentes**: en una venta corregida, la columna «SIRE» se titula «Corregida».
 
 ### Identidad: ¿este XML es de esta venta?
@@ -429,7 +431,7 @@ Al calcular **al leer**, la tarjeta siempre usa las ventas **actuales**. Si agre
 
 «Agregar» no escribe la venta desde el cruce. Abre el formulario de **Agregar venta** de 013, **prellenado** con lo de SOL, y al enviar usa la ruta de siempre: con su permiso, su cuadre, su 409 por duplicado y los bloqueos de 012b (D-7). La venta nace con origen `manual`.
 
-Los componentes que SOL no dio quedan en `0.00` en el formulario para que el contador los complete (`lib/cruce-ventas.ts`, `componenteVacio`). Una nota de crédito 07 faltante se guarda **en negativo**, igual que en el SIRE (CA-2).
+Los componentes que SOL no dio quedan en `0.00` en el formulario para que el contador los complete (`lib/cruce-ventas.ts`, `componenteVacio`). Una nota de crédito 07 faltante se guarda **en negativo**, igual que en el SIRE (CA-2). Si el comprobante de SOL es en dólares, el formulario sale en USD con su tipo de cambio, y la vista «Se guardará en soles» muestra los montos convertidos antes de guardar (072, R-7).
 
 ### En pantalla
 

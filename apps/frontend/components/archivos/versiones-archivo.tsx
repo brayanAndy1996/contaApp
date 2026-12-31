@@ -8,6 +8,7 @@ import { AvisosMoneda } from "./avisos-moneda";
 import { Alert, Badge, Button } from "../ui";
 import {
   MENSAJES_ARCHIVO as M,
+  avisosMonedaDe,
   descargarVersionArchivo,
   nombreZipVersion,
   type LibroArchivo,
@@ -92,7 +93,7 @@ export function VersionesArchivo({
                   <Badge tono="aviso">{M.provisional}</Badge>
                 </p>
               )}
-              <AvisosMoneda avisos={v.avisosMoneda} textos={M.avisosMoneda.version} />
+              <AvisosMoneda avisos={v.avisosMoneda} textos={avisosMonedaDe(libro).version} />
               <Button
                 variant="secundario"
                 size="sm"

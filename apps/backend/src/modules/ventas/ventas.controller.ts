@@ -10,6 +10,7 @@ import type {
   SaltoJustificadoDto,
   VentaDto,
   VistaPreviaVentas,
+  VistaSolesVentaRespuesta,
 } from "@contapp/shared";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { Sesion } from "../auth/guards/decoradores.js";
@@ -139,7 +140,21 @@ export class VentasController {
     return this.importacion.confirmar(sesion, ...accesoDe(req), clienteId, periodo, cuerpo);
   }
 
-  /** 201 `VentaDto` de la venta agregada a mano. */
+  /** 072 (R-7): 200 `{ montos }`, los soles de un alta en dólares; no escribe nada. */
+  @Permiso("sire.clasificar")
+  @Post("vista-soles")
+  @HttpCode(200)
+  vistaSoles(
+    @Sesion() sesion: SesionResuelta,
+    @Req() req: PeticionAcceso,
+    @Param("clienteId") clienteId: string,
+    @Param("periodo") periodo: string,
+    @Body() cuerpo: unknown,
+  ): Promise<VistaSolesVentaRespuesta> {
+    return this.servicio.vistaSoles(sesion, accesoDe(req)[0], clienteId, periodo, cuerpo);
+  }
+
+  /** 201 `VentaDto` de la venta agregada a mano; en dólares se guarda en soles (072, R-7). */
   @Permiso("sire.clasificar")
   @Post()
   agregar(

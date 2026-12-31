@@ -1,5 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  confirmarVentaEnSoles,
+  convertirVentaASoles,
   corregirVenta as guardarCorreccion,
   leerClienteDto,
   leerVersionesVenta,
@@ -14,13 +16,16 @@ import {
 } from "@contapp/db";
 import {
   corregirVenta,
+  cuadraVenta,
   erroresDeFilaVenta,
+  monedaDeMontosVenta,
   ventaAFila,
   type CabeceraTxt,
   type RechazoCorreccionVenta,
 } from "@contapp/domain";
 import {
   corregirVentaSchema,
+  monedaMontosVentaSchema,
   ponerVentaEnCeroSchema,
   vistaCorregirVentaSchema,
   volverVentaAlOriginalSchema,
@@ -33,7 +38,17 @@ import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
 import { contextoDe } from "../clientes/contexto.js";
 import { autorDe, autoresDe } from "../compras/autor.js";
-import { aVentaDto, exigirCliente, exigirEscrituraVentas, montosDe, periodoDe, ventaDelPeriodo } from "./apoyo.js";
+import {
+  aVentaDto,
+  exigirCliente,
+  exigirEscrituraVentas,
+  montosDe,
+  montosEnSoles,
+  periodoDe,
+  porConfirmar,
+  puedeVolver,
+  ventaDelPeriodo,
+} from "./apoyo.js";
 import { VentasError } from "./errores.js";
 
 /** SQLSTATE `unique_violation`: `versionBase` ya no es la vigente (la única de 0115, última barrera). */
@@ -65,10 +80,12 @@ async function guardar(escritura: Promise<void>): Promise<void> {
 type Escritura = (tx: Tx, venta: VentaFila, datos: DatosVersionVenta) => Promise<void>;
 
 /**
- * Corregir los montos de una venta, ponerla en 0.00, volver al original e historial (spec 059b, R-7 a R-12). Orden: 400 (periodo y
- * cuerpo) -> guards (permiso, cliente) -> 409 `cliente_archivado` -> advisory del libro y estado del periodo (409 `periodo_generado`,
- * 403 `periodo_revisado`) -> 404 de la venta -> 409 `venta_excluida`, `venta_en_dolares` (solo corregir), `version_obsoleta` -> 400
- * `sin_cambios`. Nada leído antes del bloqueo decide. La auditoría la escribe el trigger de 0115. Ningún monto va a errores ni logs.
+ * Corregir los montos de una venta, ponerla en 0.00, volver al original e historial (spec 059b, R-7 a R-12) y decidir en qué moneda están
+ * los de una agregada en dólares (072, R-8). Orden: 400 (periodo y cuerpo) -> guards (permiso, cliente) -> 409 `cliente_archivado` ->
+ * advisory del libro y estado del periodo (409 `periodo_generado`, 403 `periodo_revisado`) -> 404 de la venta -> 409 `venta_excluida`,
+ * `version_obsoleta` -> 409 `montos_sin_confirmar` (corregir) o `montos_ya_confirmados` (decidir) -> 409 `venta_sin_tipo_cambio` (corregir
+ * y convertir) -> por último, los 400 de los montos: `sin_cambios` y `solicitud_invalida`. Nada leído antes del bloqueo decide. La auditoría
+ * la escribe el trigger de 0115 (`venta.corregida` con la acción, también «convertir» y «confirmar»). Ningún monto va a errores ni logs.
  */
 @Injectable()
 export class CorreccionVentasService {
@@ -88,10 +105,8 @@ export class CorreccionVentasService {
     if (!valor.success) throw new AccesoError("solicitud_invalida");
     const { versionBase, montos } = valor.data;
     return this.escribir(sesion, alcance, permisos, clienteId, periodo, ventaCruda, versionBase, async (tx, venta, datos) => {
-      const r = corregirVenta(venta, montos, periodo);
-      // Los dólares van antes que la versión; «sin cambios» y el desborde, después.
-      if (!r.ok && r.rechazo === "venta_en_dolares") throw rechazoHttp(r.rechazo);
       exigirVersion(venta, versionBase);
+      const r = corregirVenta(venta, montos, periodo);
       if (!r.ok) throw rechazoHttp(r.rechazo);
       await guardar(guardarCorreccion(tx, { ...datos, montos: r.montos }));
     });
@@ -118,6 +133,37 @@ export class CorreccionVentasService {
     });
   }
 
+  /**
+   * 072 (R-8): «Convertir a soles» (los montos × el tipo de cambio de la venta) o «Ya están en soles» (los mismos montos), en una versión
+   * nueva con la marca `PEN`. Solo una agregada por confirmar: así nada se convierte dos veces. Una cuyo total no es la suma no se puede
+   * confirmar tal cual: 400 `solicitud_invalida`, sin escribir nada.
+   */
+  async monedaMontos(
+    sesion: SesionResuelta,
+    alcance: Alcance,
+    permisos: ReadonlySet<string>,
+    clienteId: string,
+    periodoCrudo: string,
+    ventaCruda: string,
+    cuerpo: unknown,
+  ): Promise<VentaDto> {
+    const periodo = periodoDe(periodoCrudo);
+    const valor = monedaMontosVentaSchema.safeParse(cuerpo);
+    if (!valor.success) throw new AccesoError("solicitud_invalida");
+    const { versionBase, decision } = valor.data;
+    return this.escribir(sesion, alcance, permisos, clienteId, periodo, ventaCruda, versionBase, async (tx, venta, datos) => {
+      exigirVersion(venta, versionBase);
+      if (!porConfirmar(venta)) throw new VentasError("montos_ya_confirmados");
+      if (decision === "ya_en_soles") {
+        // Confirmar no cambia ningún monto y la BD no guarda un total que no es la suma: se convierte (el total se rehace) o se quita.
+        if (!cuadraVenta(venta, "PEN")) throw new AccesoError("solicitud_invalida");
+        return guardar(confirmarVentaEnSoles(tx, datos));
+      }
+      if (venta.tipoCambio === null) throw new VentasError("venta_sin_tipo_cambio");
+      return guardar(convertirVentaASoles(tx, { ...datos, montos: montosEnSoles(venta, venta) }));
+    });
+  }
+
   async original(
     sesion: SesionResuelta,
     alcance: Alcance,
@@ -133,7 +179,7 @@ export class CorreccionVentasService {
     const { versionBase } = valor.data;
     return this.escribir(sesion, alcance, permisos, clienteId, periodo, ventaCruda, versionBase, async (tx, venta, datos) => {
       exigirVersion(venta, versionBase);
-      if (!venta.corregida) throw new VentasError("sin_cambios");
+      if (!puedeVolver(venta)) throw new VentasError("sin_cambios");
       await guardar(volverVentaAlOriginal(tx, datos));
     });
   }
@@ -166,7 +212,8 @@ export class CorreccionVentasService {
         libro: "ventas",
         ...(cliente.razonSocial === "" ? {} : { razonSocialDeclarante: cliente.razonSocial }),
       };
-      const errores = erroresDeFilaVenta(cabecera, ventaAFila({ ...venta, ...r.montos, excluida: false }));
+      // Lo corregido son soles y se guarda con esa marca (072, R-9): `corregirVenta` devuelve los montos sin ella.
+      const errores = erroresDeFilaVenta(cabecera, ventaAFila({ ...venta, ...r.montos, monedaMontos: "PEN", excluida: false }));
       return {
         antes: montosDe(venta),
         despues: montosDe(r.montos),
@@ -199,6 +246,7 @@ export class CorreccionVentasService {
           n: v.n,
           accion: v.accion,
           montos: v.montos,
+          monedaMontos: monedaDeMontosVenta({ ...venta, monedaMontos: v.monedaMontos }),
           autor: autorDe(autores, v.usuarioId),
           en: v.creadaEn.toISOString(),
         })),

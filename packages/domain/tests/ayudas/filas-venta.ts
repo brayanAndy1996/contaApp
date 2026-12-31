@@ -37,30 +37,45 @@ export function montosVenta(moneda: Moneda, m: Parcial = { baseGravada: "100.00"
   return { ...comp, total } as Record<ColumnaVenta, Money>;
 }
 
-type Sobre = Partial<Omit<FilaReemplazoVenta, "montos">> & { moneda?: Moneda; montos?: Parcial };
+type Sobre = Partial<Omit<FilaReemplazoVenta, "montos">> & {
+  /** Moneda del documento (072, corte 2). */
+  moneda?: Moneda;
+  /** Moneda en que están los montos; por defecto, la de `monedaDeMontosVenta` para la fila (ver abajo). */
+  montosEn?: Moneda;
+  montos?: Parcial;
+};
 
-/** Boleta B001-290 de 100.00 + IGV 18.00 = 118.00 al consumidor final (sin tipo de documento, «-»). */
-export function filaVenta(over: Sobre = {}): FilaReemplazoVenta {
-  const { moneda = "PEN", montos, ...resto } = over;
+/** 072 (corte 2): la fila de ventas lleva la moneda del documento; la de los montos va en cada `Money`. */
+export type FilaVentaPrueba = FilaReemplazoVenta & { readonly moneda: Moneda };
+
+/**
+ * Boleta B001-290 de 100.00 + IGV 18.00 = 118.00 al consumidor final (sin tipo de documento, «-»). Con `moneda: "USD"` y tipo de
+ * cambio, los montos de una fila no agregada van en soles, como en `filas-reemplazo` (072, P-1: único sitio de las ayudas que lo
+ * supone); sin TC o agregada por confirmar, en dólares. `montosEn` lo fija a mano.
+ */
+export function filaVenta(over: Sobre = {}): FilaVentaPrueba {
+  const { moneda = "PEN", montosEn, montos, ...resto } = over;
+  const enQueEstan = moneda === "USD" && resto.estado !== "agregada" && (resto.tipoCambio ?? null) !== null ? "PEN" : moneda;
   return {
     id: "03-B001-290",
     estado: "original",
     comprobante: { tipo: "03", serie: "B001", numero: "290" },
     contraparte: { numero: "-" },
     fechaEmision: "2026-10-03",
-    montos: montosVenta(moneda, montos),
+    montos: montosVenta(montosEn ?? enQueEstan, montos),
+    moneda,
     tipoCambio: null,
     ...resto,
   };
 }
 
 /** Venta con id y número propios (`tipo`, `serie` y `numero` del comprobante; el id sale de ellos). */
-export function ventaNum(tipo: string, serie: string, numero: string, over: Sobre = {}): FilaReemplazoVenta {
+export function ventaNum(tipo: string, serie: string, numero: string, over: Sobre = {}): FilaVentaPrueba {
   return filaVenta({ id: `${tipo}-${serie}-${numero}`, comprobante: { tipo, serie, numero }, ...over });
 }
 
 /** Las 11 filas del fixture de ventas como `FilaReemplazoVenta` originales; fecha y contraparte genéricas. */
-export function filasFixtureVentas(): FilaReemplazoVenta[] {
+export function filasFixtureVentas(): FilaVentaPrueba[] {
   return FIXTURE_VENTAS_202610.map((f) =>
     ventaNum(f.tipo, f.serie, f.numero, {
       moneda: f.moneda,
@@ -81,8 +96,16 @@ export function filasFixtureVentas(): FilaReemplazoVenta[] {
 
 export const comoExcluida = (f: FilaReemplazoVenta): FilaReemplazoVenta => ({ ...f, estado: "excluida" });
 
-/** Venta tal como la entrega `packages/db` (cadenas), cuadrada y del SIRE. 060: con las cinco columnas nuevas en 0.00. */
-export function ventaLeida(over: Partial<VentaLeidaPlana> & Partial<MontosNuevos> = {}): VentaLeidaPlana {
+/** 072 (corte 2): `packages/db` entrega además la marca de los montos (`venta.moneda_montos` o la de la versión). */
+export type VentaLeidaPrueba = VentaLeidaPlana & { readonly monedaMontos: "PEN" | null };
+
+/**
+ * Venta tal como la entrega `packages/db` (cadenas), cuadrada y del SIRE. 060: con las cinco columnas nuevas en 0.00.
+ * 072: sin marca, como la fila del SIRE (la inserción no la escribe).
+ */
+export function ventaLeida(
+  over: Partial<VentaLeidaPlana> & Partial<MontosNuevos> & { readonly monedaMontos?: "PEN" | null } = {},
+): VentaLeidaPrueba {
   return {
     ...NUEVAS_EN_CERO,
     id: "v1",
@@ -94,6 +117,7 @@ export function ventaLeida(over: Partial<VentaLeidaPlana> & Partial<MontosNuevos
     tipoDocContraparte: "",
     docContraparte: "-",
     moneda: "PEN",
+    monedaMontos: null,
     tipoCambio: null,
     baseGravada: "100.00",
     igv: "18.00",

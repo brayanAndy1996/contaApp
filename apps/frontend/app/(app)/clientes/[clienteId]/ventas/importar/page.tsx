@@ -277,6 +277,9 @@ function Importar() {
           {vista.conAdvertencia > 0 && vista.conError === 0 && (
             <p className="m-0 text-sm text-tinta-media">{M.avisoAdvertencias}</p>
           )}
+          <Alert tono="aviso" role="note">
+            {M.avisoImportacionEnSoles}
+          </Alert>
           <Table>
             <TableHeader>
               <TableRow>

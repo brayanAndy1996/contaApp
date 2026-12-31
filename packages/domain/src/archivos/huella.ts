@@ -5,6 +5,7 @@
 // que dos entradas distintas no colisionan por concatenación. No entran los avisos (el `xml` de una compra),
 // el estado del periodo ni el motivo de una exclusión. La huella es `sha256Hex(canon)`, fuera del dominio.
 import { COLUMNAS_COMPRA } from "../comprobante/index";
+import type { Moneda } from "../dinero/index";
 import type { CabeceraTxt } from "../formatos/tipos";
 import { compararTexto, esVentaCopia, invalida, leerCabecera, leerFilasDe, leerObjeto } from "../prevalidacion/entrada";
 import type { DatosOficialesCopia, FilaCopia, FilaTxt, FilaVentaCopia } from "../prevalidacion/entrada";
@@ -27,6 +28,9 @@ function datos(d: DatosOficialesCopia): readonly unknown[] {
   return [d.car, d.fechaVencimiento, d.damAnio, [m.fecha, m.tipo, m.serie, m.numero, m.dam], d.nombreContraparte];
 }
 
+/** 072: la del documento y la de los montos, solo si difieren, para no invalidar las huellas anteriores. */
+const monedas = (documento: Moneda, montos: Moneda): Moneda | readonly Moneda[] => (documento === montos ? montos : [documento, montos]);
+
 function filaCompra(f: FilaCopia): readonly unknown[] {
   const { comprobante: c, proveedor: p, montos: m, origenUsd: o } = f;
   return [
@@ -39,8 +43,7 @@ function filaCompra(f: FilaCopia): readonly unknown[] {
     p.numero,
     p.razonSocial,
     f.fechaEmision,
-    // 072: solo cambia si difieren, para no invalidar las huellas anteriores.
-    f.moneda === m.moneda ? m.moneda : [f.moneda, m.moneda],
+    monedas(f.moneda, m.moneda),
     [...COLUMNAS_COMPRA.map((col) => m.obtener(col).toString()), m.total.toString()],
     f.tipoCambio,
     o === null ? null : [o.montos.moneda, ...COLUMNAS_COMPRA.map((col) => o.montos.obtener(col).toString()), o.montos.total.toString(), o.tipoCambio],
@@ -70,7 +73,7 @@ function filaVenta(f: FilaVentaCopia): readonly unknown[] {
     p.tipo,
     p.numero,
     f.fechaEmision,
-    f.moneda,
+    monedas(f.moneda, f.montos.total.moneda),
     montosVenta(f),
     f.tipoCambio,
     datos(f.datosOficiales),

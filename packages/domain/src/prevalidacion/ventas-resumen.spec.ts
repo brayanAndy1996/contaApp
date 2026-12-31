@@ -116,8 +116,9 @@ describe("resumirCambios de ventas · USD convertidas (010 D7)", () => {
     expect(r.filasSinConvertir).toEqual(["01-F002-2", "01-F002-3"]);
   });
 
-  it("una excluida USD con tipo de cambio resta su IGV convertido", () => {
-    const u = usd(1, "36.00", "3.300");
+  // 072 (R-6): una del SIRE ya trae el IGV en soles (36.00 × 3.300 = 118.80) y no se convierte otra vez.
+  it("una excluida USD del SIRE resta su IGV en soles, sin convertirlo", () => {
+    const u = usd(1, "118.80", "3.300", { montos: { baseGravada: "660.00", igv: "118.80" } });
     const r = resumir([u], [comoExcluida(u)]);
     expect(r.impactoIgv.total.toString()).toBe("-118.80");
   });

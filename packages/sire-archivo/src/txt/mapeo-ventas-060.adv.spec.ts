@@ -57,6 +57,7 @@ describe("060 adv · de la propuesta al archivo", () => {
     expect(r.cuadra).toBe(true);
     const leida = {
       ...r.fila, id: "f1", origen: "sire", fecha: r.fila.fechaEmision, tipoDocContraparte: r.fila.tipoDocContraparte ?? "", tipoCambio: null, excluida: false,
+      monedaMontos: null,
       datosOficiales: cruda.datosOficiales,
     } as VentaLeidaPlana;
     const cabecera = { rucDeclarante: ESPERADO.ruc, razonSocialDeclarante: "PRUEBA CONTRIBUYENTE SAC", periodo: "202610", libro: "ventas" } as const;
