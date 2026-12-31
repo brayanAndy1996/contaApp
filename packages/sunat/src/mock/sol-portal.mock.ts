@@ -511,7 +511,8 @@ export class MockSolPortal implements SolPortal {
 
   async listarMensajes(
     credencial: CredencialSol,
-    opciones: { cursor: string | null; limite: number },
+    // 075: `lecturaCompleta` se acepta y no cambia nada (el mock no distingue leídos de no leídos al abrir).
+    opciones: { cursor: string | null; limite: number; lecturaCompleta?: boolean },
   ): Promise<PaginaMensajesSol> {
     const ruc = credencial.ruc;
     const clave = credencial.claveSol;
@@ -549,7 +550,7 @@ export class MockSolPortal implements SolPortal {
   async obtenerMensaje(
     credencial: CredencialSol,
     idSunat: string,
-    opciones: { maxBytesAdjunto: number; maxBytesMensaje: number },
+    opciones: { maxBytesAdjunto: number; maxBytesMensaje: number; lecturaCompleta?: boolean },
   ): Promise<MensajeSol> {
     const ruc = credencial.ruc;
     const clave = credencial.claveSol;
