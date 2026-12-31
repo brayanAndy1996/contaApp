@@ -1,6 +1,6 @@
 # Plan 060b · Exportaciones e IVAP en la prorrata
 
-Manda `spec.md` (R-10 a R-12, CA-10 y CA-11). Nivel A. **Sin migración**: las columnas existen desde la 0116 y el coeficiente se calcula al leer. La 0118 sigue libre.
+Manda `spec.md` (R-10 a R-12, CA-10 y CA-11). Nivel A. **Sin migración**: las columnas existen desde la 0116 y el coeficiente se calcula al leer.
 
 ## Archivos
 | Ruta | Cambio |
@@ -48,7 +48,7 @@ Medido el 2026-12-31 (PostgreSQL 16, 12 × 5.000 ventas, con y sin exclusiones y
 | Variante | Frente a hoy |
 |---|---|
 | Solo añadir las columnas | +8 ms |
-| **Añadirlas y mover la exclusión** | **+2 ms** (hoy, 116 a 133; con todo corregido, 182) |
+| **Añadirlas y mover la exclusión** | **+3 ms** (hoy, 116 a 152; todo corregido, 180 a 255) |
 
 No se sube el umbral. Si CA-11 falla en el CI, se vuelve al arquitecto (índice en `venta_version`).
 
