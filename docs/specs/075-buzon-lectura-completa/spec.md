@@ -24,7 +24,8 @@ de notificación se ven como texto legible.
    desactivar quedan en la auditoría (quién, cuándo; antes y después).
 4. Con la casilla activa, después de cada revisión del buzón el worker trae el contenido de los mensajes que aún no lo
    tienen, **leídos y no leídos**, hasta un tope por revisión (P-3), los más recientes primero; el resto en las
-   revisiones siguientes. Cada apertura es un trabajo «Apertura de mensaje SOL» como hoy (con su auditoría).
+   revisiones siguientes. Las aperturas se hacen dentro del mismo trabajo de revisión, en la misma sesión SOL (un
+   ingreso y un «Salir»), y cada una deja su auditoría (enmienda aprobada por el usuario el 2026-12-31).
 5. «Abrir en SUNAT» de un no leído funciona en clientes autorizados (sigue pidiendo confirmación y `buzon.marcar_leido`).
    En clientes no autorizados todo sigue como en 046 (409 `no_leido`).
 6. El adaptador (`packages/sunat-sol`) solo abre un no leído si el trabajo trae la autorización vigente del cliente,
@@ -54,7 +55,8 @@ de notificación se ven como texto legible.
 - [ ] CA-1: Por omisión la casilla está desactivada y todo funciona como en 046 (no leído → 409, el worker no abre nada solo).
 - [ ] CA-2: Solo quien tiene `buzon.autorizar_lectura` la cambia; sin el permiso, 403 y casilla deshabilitada. Otro estudio no la ve ni la cambia (RLS).
 - [ ] CA-3: Activar exige la confirmación; activar y desactivar quedan en la auditoría con antes y después.
-- [ ] CA-4: Con la casilla activa, tras una revisión el worker encola la apertura de los mensajes sin contenido (hasta el tope), y cada uno termina con su contenido; un no leído queda «Leído en SUNAT».
+- [ ] CA-4: Con la casilla activa, una revisión abre hasta 10 mensajes sin contenido en un solo ingreso a SOL; cada uno
+  queda con su contenido y un no leído queda «Leído en SUNAT».
 - [ ] CA-5: Si la casilla se desactiva entre encolar y ejecutar, el trabajo no abre el no leído (`no_leido`, sin pedir nada a SUNAT).
 - [ ] CA-6: El adaptador nunca abre un no leído sin la autorización del trabajo (prueba con el SOL falso: `marcadosLeido` 0).
 - [ ] CA-7: Constancia JSON → texto legible sin llaves ni datos internos; otro JSON → aviso; texto normal → igual.
