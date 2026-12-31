@@ -316,6 +316,7 @@ describe("grants de la atencion (D-5): backend solo lee el historial; nadie escr
     expect(
       await columnasConPriv(admin, "contapp_worker", "buzon_mensaje", "UPDATE"),
     ).toEqual([
+      "apertura_auto_fallida_en", // 075 (0117): marca de apertura automática fallida
       "contenido_bytes",
       "contenido_obtenido_en",
       "contenido_ruta",

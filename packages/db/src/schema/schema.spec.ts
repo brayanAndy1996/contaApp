@@ -178,6 +178,8 @@ describe("esquema: claves foráneas (fk.reference())", () => {
   it("cliente referencia tenant(id)", () => {
     expect(destinos("cliente")).toEqual([
       { desde: ["tenant_id"], hacia: "tenant", columnasDestino: ["id"] },
+      // Ajuste de 075 (T7, plan «Contratos»): quién activó la lectura completa del buzón (ON DELETE SET NULL).
+      { desde: ["buzon_lectura_por"], hacia: "usuario", columnasDestino: ["id"] },
     ]);
   });
 

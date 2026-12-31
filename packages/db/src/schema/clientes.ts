@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { boolean, char, check, index, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { id, marcasDeTiempo, tenantIdPorDefecto } from "./comun";
-import { tenant } from "./plataforma";
+import { tenant, usuario } from "./plataforma";
 
 // Tabla de negocio de ejemplo (D1); 007 la amplía con su migración. RLS en 0002_rls_y_grants.
 export const cliente = pgTable(
@@ -24,6 +24,11 @@ export const cliente = pgTable(
     monedaHabitual: text("moneda_habitual").notNull().default("PEN"),
     // Archivado = baja lógica: no cuenta para el cupo ni se despacha; el RUC sigue ocupado (UNIQUE).
     archivadoAt: timestamp("archivado_at", { withTimezone: true }),
+    // Spec 075 (0117, D-1): casilla «Activar buzón», autorización del estudio para abrir en SUNAT los mensajes no leídos. Solo la
+    // cambia contapp_backend (trigger cliente_lectura_buzon_guarda); quién y cuándo, del contexto de la petición.
+    buzonLecturaCompleta: boolean("buzon_lectura_completa").notNull().default(false),
+    buzonLecturaPor: uuid("buzon_lectura_por").references(() => usuario.id, { onDelete: "set null" }),
+    buzonLecturaEn: timestamp("buzon_lectura_en", { withTimezone: true }),
     ...marcasDeTiempo(),
   },
   (t) => [
@@ -42,6 +47,7 @@ export const cliente = pgTable(
     check("cliente_regimen_valido", sql`${t.regimen} is null or ${t.regimen} in ('rg','rmt','rer','nrus')`),
     check("cliente_zona_valida", sql`${t.zona} in ('general','amazonia')`),
     check("cliente_moneda_habitual_valida", sql`${t.monedaHabitual} in ('PEN','USD')`),
+    check("cliente_buzon_lectura_coherente", sql`${t.buzonLecturaCompleta} = (${t.buzonLecturaEn} is not null)`),
     index("cliente_tenant_activos_idx").on(t.tenantId).where(sql`${t.archivadoAt} is null`),
   ],
 );
