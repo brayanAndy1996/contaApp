@@ -67,7 +67,7 @@ describe("CA-5 · lo que ve cada rol (HU-08)", () => {
   it("GET /clientes/:id devuelve el ClienteDto del cliente asignado y 404 si no lo está", async () => {
     const r = await b.llamar(asistente, "GET", `/clientes/${propios[0]}`);
     expect(r.status).toBe(200);
-    expect(Object.keys(r.body).sort()).toEqual(["archivado", "condicionContribuyente", "credenciales", "estadoContribuyente", "id", "perfil", "razonSocial", "responsable", "ruc"]); // 007a: ClienteDto
+    expect(Object.keys(r.body).sort()).toEqual(["archivado", "condicionContribuyente", "credenciales", "estadoContribuyente", "id", "lecturaBuzon", "perfil", "razonSocial", "responsable", "ruc"]); // 007a: ClienteDto; 075: lecturaBuzon
     const noAsignado = await b.llamar(asistente, "GET", `/clientes/${clientes[100]}`);
     expect(noAsignado.status).toBe(404);
     expect(noAsignado.body).toEqual({ codigo: "no_encontrado" });

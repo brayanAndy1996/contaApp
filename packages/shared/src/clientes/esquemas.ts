@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { LecturaBuzonDto } from "../buzon/autorizacion.js";
 import type { IndicadorBuzon } from "../buzon/bandeja.js";
 import { validarRuc } from "./ruc.js";
 
@@ -58,6 +59,8 @@ export interface ClienteDto {
   credenciales: { sol: EstadoCredencial; sire_api: EstadoCredencial };
   /** Spec 024 (D-9): solo con `buzon.ver`. */
   buzon?: IndicadorBuzon;
+  /** Spec 075: casilla «Activar buzón»; la trae `GET /clientes/:clienteId`. */
+  lecturaBuzon?: LecturaBuzonDto;
   /** Spec 037: solo si hay una eliminación pendiente; ausente si no. */
   eliminacion?: EliminacionClienteDto;
 }

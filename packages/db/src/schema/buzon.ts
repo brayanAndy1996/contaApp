@@ -113,6 +113,8 @@ export const buzonMensaje = pgTable(
     atendidoPor: uuid("atendido_por").references(() => usuario.id),
     // 0102 (spec 046, CA-11): número de documento del asunto (`extraerNumeroDocumento`); el worker lo escribe al insertar.
     numeroDocumento: text("numero_documento"),
+    // 0118 (spec 075, D-5): fallo determinista de una apertura automática; el mensaje deja de ser candidato (queda el botón).
+    aperturaAutoFallidaEn: timestamp("apertura_auto_fallida_en", { withTimezone: true }),
   },
   (t) => [
     unique("buzon_mensaje_id_sunat_unique").on(t.tenantId, t.clienteId, t.idSunat),

@@ -50,3 +50,4 @@ export type {
 } from "./adjunto";
 export { TOPE_TEXTO_PLANO, htmlATextoPlano } from "./texto-plano";
 export { idSunatValido, sanearTextoPortal } from "./saneo";
+export { HORAS_ENFRIAMIENTO_APERTURA, MS_APERTURAS_REVISION, TOPE_APERTURAS_REVISION } from "./apertura";

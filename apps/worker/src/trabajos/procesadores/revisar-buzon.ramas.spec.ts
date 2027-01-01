@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("@contapp/db", async (original) => ({
   ...(await original<typeof import("@contapp/db")>()),
+  leerLecturaCompleta: vi.fn(async () => ({ activa: false, activadaPor: null, activadaEn: null })), // 075: sin autorización
   estadoCredenciales: vi.fn(async () => [{ id: "cred-1", tipo: "sol" }]),
   leerEstadoBuzon: vi.fn(async () => h.estado),
   // T21 (H-023-2-4, H-023-2-1): reloj de la BD y marca de relleno, también dobles.

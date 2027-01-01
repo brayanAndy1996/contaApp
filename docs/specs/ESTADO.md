@@ -61,6 +61,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 | 050-sol-envio-vps | C | en curso | — | SOL real (clave y buzón) y envío a SUNAT listos en el VPS y apagados por defecto: imagen con Chromium+Xvfb, `worker-sol`, `activar-sol-real` y `activar-envio`. La «puerta» del buzón es una acción humana (acta). Pendiente: CA-3 en el CI y CA-4 a CA-6 en el VPS. Detalle: `050-*/spec.md` |
 | 051-ruc-real | B | borrador | — | Consulta RUC real con el padrón reducido de SUNAT; CIIU del cliente a mano o de pago (P-1, P-2 del usuario). Hasta entonces la razón social se escribe a mano. Detalle: `051-*/spec.md` |
 | 052-puerta-ajustes | A | hecha | — | Prueba `puerta`: mide los mensajes que el visor intenta abrir (no el más reciente), contador de Notificaciones `no_visto` y 16/19 en Mensajes (SOL oculta Mensajes vencidos). `puerta` real espera un mensaje nuevo; `SOL_PUERTA_BUZON` sin fijar. Cierre: `052-*/cierre.md` |
+| 075-buzon-lectura-completa | A | hecha | — | Revisión final aprobada con observaciones (O-1: guía 14 a corregir). Migraciones 0118–0119 (siguiente libre: 0120). H-075-1 abierto. Detalle: `075-*/cierre.md` |
 | 044-importar-archivo-sire | A | hecha | — | Mergeada en `main` (6586a1e, PR #15). Paquete `sire-archivo`; importar TXT/ZIP real en ventas y compras. Migraciones 0098–0099 (siguiente libre: 0100). Detalle: `044-*/cierre.md` |
 | 053-tasas-igv | A | hecha | — | Mergeada en `main` (b38589b, PR #34). Sin migraciones. Al desplegar: backend y worker juntos y «Volver a evaluar». Pendiente del contador: inicio del 10 % (D-8). Detalle: `053-*/cierre.md` |
 | 054-xml-cpe | A | borrador | T0 | XML real por la API `consultacpe`, no documentada. Bloqueada por T0: prueba del usuario en Postman. Detalle: `054-*/spec.md` |
@@ -76,6 +77,7 @@ Una línea por spec; el detalle de las cerradas está en `NNN-*/cierre.md` y los
 
 Los cerrados están en [HALLAZGOS.md](HALLAZGOS.md).
 
+- [075] H-075-1 · baja · abierto — backend y worker comparten el login `contapp_app`, miembro de `contapp_backend` y `contapp_worker` con SET: el worker podría `SET LOCAL ROLE contapp_backend` y activar la casilla «Activar buzón» (la guarda de 0118/0119 confía en `current_user`). Requiere separar los logins (arquitectura de roles de 0002). Prueba `it.fails` en `packages/db/src/buzon/lectura-completa-075r2.adv.spec.ts`. → `075-*/cierre.md`
 - [prorrata] posible 500 si el IGV de compras del mes pasa de 12 enteros (`compras/resumen.service.ts`, `igvVigente`). Visto en el código, sin reproducir.
 - [060] A-3 · a la espera de una propuesta real — un «-» en «Nro Final (Rango)» se rechaza como rango (antes también se rechazaba).
 - [072] H-A4-1 · media · corregido (7d6f0143) — `reglas/r-icb.ts:24,66`: con XML en USD convertido, si «otros tributos» trae el ICBPER un céntimo por debajo (1.87 frente a 1.88), R-ICB lo saca de otra columna y queda dos veces. A5.

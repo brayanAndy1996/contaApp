@@ -66,7 +66,7 @@ const retryAfter = (r: { headers: Record<string, unknown> }): number =>
   Number(r.headers["retry-after"]);
 
 describe("contrato de rutas del módulo buzón (D-8, CA-9)", () => {
-  it("las ocho rutas existen y declaran su permiso (buzon.ver; abrir, buzon.marcar_leido; atención de 024, buzon.atender)", () => {
+  it("las nueve rutas existen y declaran su permiso (buzon.ver; abrir, buzon.marcar_leido; atención de 024, buzon.atender; casilla de 075, buzon.autorizar_lectura)", () => {
     const rutas = rutasDeBuzon(b.v.b.c.p.b.h.app)
       .map((r) => `${r.metodo} ${r.ruta} ${r.permiso}`)
       .sort();
@@ -80,6 +80,7 @@ describe("contrato de rutas del módulo buzón (D-8, CA-9)", () => {
         "GET /clientes/:clienteId/buzon/mensajes/:mensajeId/adjuntos/:adjuntoId buzon.ver",
         "POST /clientes/:clienteId/buzon/mensajes/:mensajeId/abrir buzon.marcar_leido",
         "POST /clientes/:clienteId/buzon/revisar buzon.ver",
+        "PUT /clientes/:clienteId/buzon/lectura-completa buzon.autorizar_lectura",
       ].sort(),
     );
   });

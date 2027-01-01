@@ -687,6 +687,13 @@ export {
   marcarRellenoBuzon,
   marcarSolicitudBuzon,
   relojBdBuzon,
+  // Spec 075.
+  candidatosAperturaBuzon,
+  fijarLecturaCompleta,
+  leerLecturaCompleta,
+  marcarAperturaFallidaBuzon,
+  TOPE_APERTURAS_REVISION_BD,
+  HORAS_ENFRIAMIENTO_APERTURA_BD,
 } from "./buzon";
 export type {
   AccionAuditoriaBuzon,
@@ -705,6 +712,7 @@ export type {
   FiltroAtencionBuzon,
   FiltrosBandejaBuzon,
   IndicadorBuzon,
+  LecturaCompletaBuzon,
   MensajeBuzonFila,
   PosicionBandeja,
   ResultadoAtencionBuzon,

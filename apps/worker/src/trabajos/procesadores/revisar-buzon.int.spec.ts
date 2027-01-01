@@ -221,6 +221,9 @@ describe("CA-3, CA-4, CA-6: primera captura", () => {
       avisados: 3,
       actualizados: 0,
       pendientes: false,
+      // 075 (D-5): conteos de las aperturas automáticas; sin la casilla activa, ninguna.
+      aperturas: 0,
+      aperturasFallidas: 0,
     });
 
     const filas = await mensajesDe(admin, m.c.id);

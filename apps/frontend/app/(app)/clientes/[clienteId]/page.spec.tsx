@@ -140,6 +140,32 @@ describe("/clientes/[clienteId]", () => {
     expect(within(asia).getByRole("button", { name: "Quitar" })).toBeTruthy();
   });
 
+  it("con `lecturaBuzon` muestra «Activar buzón», y sigue tras archivar (esa respuesta no la trae) (spec 075)", async () => {
+    instalarFetchFalso(
+      rutas("dueno", CON_RESPONSABLE, {
+        "GET /api/acceso/yo": {
+          status: 200,
+          cuerpo: yoDe("dueno", ["clientes.ver", "clientes.archivar", "buzon.autorizar_lectura"]),
+        },
+        "GET /api/clientes/c-1": {
+          status: 200,
+          cuerpo: { ...CLIENTE, lecturaBuzon: { activa: false, activadaPor: null, activadaEn: null } },
+        },
+        "POST /api/clientes/c-1/archivar": { status: 200, cuerpo: { ...CLIENTE, archivado: true } },
+      }),
+    );
+    const usuario = userEvent.setup();
+    render(<Cliente />);
+    const casilla = (await screen.findByRole("checkbox", { name: "Activar buzón" })) as HTMLInputElement;
+    await vi.waitFor(() => expect(casilla.disabled).toBe(false));
+
+    await usuario.click(screen.getByRole("button", { name: "Archivar" }));
+    await usuario.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Confirmar" }));
+    await vi.waitFor(() =>
+      expect((screen.getByRole("checkbox", { name: "Activar buzón" }) as HTMLInputElement).disabled).toBe(true),
+    );
+  });
+
   it("«Registros del cliente» lleva a Compras, Ventas y Reglas aprendidas del cliente (spec 038, P-4)", async () => {
     instalarFetchFalso(
       rutas("dueno", CON_RESPONSABLE, {

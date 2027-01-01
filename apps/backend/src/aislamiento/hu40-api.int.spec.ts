@@ -1777,6 +1777,29 @@ function casosBuzon(): Caso[] {
         expect(n[0].n).toBe(0); // ningún «revisar» encolado
       },
     },
+    {
+      // 075 (CA-2): la casilla «Activar buzón». Con un cliente de B el Dueño de A recibe el mismo 404 (la asistente no tiene
+      // buzon.autorizar_lectura: 403 antes de mirar el cliente). Nada cambia en ningún estudio.
+      ruta: "PUT /clientes/:clienteId/buzon/lectura-completa",
+      esperado: { dueno: [404], asistente: [403] },
+      construir: (c) =>
+        idsDeCliente(c.ajeno).map((id) => ({
+          metodo: "PUT" as const,
+          ruta: `/clientes/${id}/buzon/lectura-completa`,
+          cuerpo: { activa: true, confirmo: true },
+        })),
+      antes: registrarAuditoriaBuzonAntes,
+      extra: async (c, respuestas) => {
+        for (const r of respuestas)
+          expect(r.body).toEqual(c.yo.rol === "dueno" ? NO_ENCONTRADO : { codigo: "permiso_denegado" });
+        const n = await h.sql("select count(*)::int n from cliente where id = any($1::uuid[]) and buzon_lectura_completa", [
+          [...c.mio.clientes, ...c.ajeno.clientes],
+        ]);
+        expect(n[0].n).toBe(0); // ninguna casilla quedó encendida
+        await buzonIntacto(c.ajeno);
+        expect(await auditoriaBuzon(c.ajeno.tenantId)).toBe(auditoriaBuzonAntes!.ajeno);
+      },
+    },
     /* ---------- 024: bandeja unificada y atención ---------- */
     {
       // La ruta no lleva ids en la URL: el alcance lo aplica la consulta. Con la query de B (clienteId, tenantId, un cursor con un

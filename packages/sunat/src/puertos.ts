@@ -116,16 +116,20 @@ export interface Declaracion621 {
  * `obtenerMensaje` sí puede hacerlo y lo declara en `marcaLeido`. `obtenerDeclaraciones621` devuelve TODAS las
  * presentaciones del periodo pedido (lista vacía = sin declaración). Lanza `ErrorCredencial`, `ErrorTransitorio`,
  * `ErrorDatos` o `ErrorPortal`.
+ *
+ * Spec 075 · `lecturaCompleta` (opcional): el estudio autorizó leer todo el buzón del cliente. Solo el valor `true`
+ * (estricto) autoriza: con él `obtenerMensaje` abre también un no leído (queda leído en SUNAT y lo declara con
+ * `marcaLeido: true`). Vale para ESA llamada, nunca para la siguiente. Sin ella, todo sigue como en 046.
  */
 export interface SolPortal {
   listarMensajes(
     credencial: CredencialSol,
-    opciones: { cursor: string | null; limite: number },
+    opciones: { cursor: string | null; limite: number; lecturaCompleta?: boolean },
   ): Promise<PaginaMensajesSol>;
   obtenerMensaje(
     credencial: CredencialSol,
     idSunat: string,
-    opciones: { maxBytesAdjunto: number; maxBytesMensaje: number },
+    opciones: { maxBytesAdjunto: number; maxBytesMensaje: number; lecturaCompleta?: boolean },
   ): Promise<MensajeSol>;
   obtenerDeclaraciones621(
     credencial: CredencialSol,

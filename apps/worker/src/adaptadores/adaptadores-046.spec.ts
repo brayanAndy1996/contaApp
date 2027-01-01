@@ -2,9 +2,9 @@
 //  - `SOL_PORTAL=playwright` (fuera de producción): `solPortal` es `PlaywrightSolPortal` (de `@contapp/sunat-sol`) construido con el `PoolNavegador`
 //    del proceso (el mismo de `Adaptadores.pool`); `solAuth` sigue siendo `PlaywrightSolAuth`;
 //  - `NODE_ENV=production` + `playwright` + `SOL_PUERTA_BUZON=AAAA-MM-DD` (fecha real del calendario): igual, el portal real;
-//  - `NODE_ENV=production` + `playwright` sin la puerta (ausente, vacía o con valor inválido): `solPortal` es el `SolPortalNoDisponible` de 045 (el buzón
-//    rechaza `no_disponible` sin lanzar Chromium), `solAuth` real (`PlaywrightSolAuth`) sigue activo y `crearAdaptadores` NO lanza; se registra un `warn`
-//    que nombra `SOL_PUERTA_BUZON` y nunca imprime su valor;
+//  - `NODE_ENV=production` + `playwright` sin la puerta (ausente, vacía o con valor inválido): 075 (P-2) `solPortal` es `SolPortalSoloAutorizados` sobre el
+//    real (el listado y la apertura sin `lecturaCompleta: true` siguen rechazando `no_disponible` sin lanzar Chromium), `solAuth` real (`PlaywrightSolAuth`)
+//    sigue activo y `crearAdaptadores` NO lanza; se registra un `warn` que nombra `SOL_PUERTA_BUZON` y nunca imprime su valor;
 //  - la puerta solo cuenta con `NODE_ENV=production` y `SOL_PORTAL=playwright`: fuera de producción no hace falta (ni su valor inválido avisa) y con
 //    `mock` el portal sigue siendo `MockSolPortal`;
 //  - `PlaywrightSolPortal` aún no existe (T5): se sustituye por una clase espía con `vi.mock`, como `PoolNavegador` en 045.
@@ -129,10 +129,10 @@ describe("046 · CA-1 · producción con playwright y la puerta", () => {
   ])("SOL_PUERTA_BUZON %s: el buzón queda no_disponible, SolAuth real sigue, el arranque no falla y el aviso nombra la variable sin su valor", async (_n, valor) => {
     const env = { ...PROD, ...(valor === undefined ? {} : { SOL_PUERTA_BUZON: valor }) };
     const { a, avisos, avisosPuerta } = crear(env);
-    // portal: el de 045, sin lanzar Chromium ni construir el real
-    expect(a.solPortal).toBeInstanceOf(sol.SolPortalNoDisponible!);
+    // portal: 075 (P-2) solo los autorizados llegan al real; sin lanzar Chromium
+    expect(a.solPortal).toBeInstanceOf(sol.SolPortalSoloAutorizados!);
     expect(a.solPortal).not.toBeInstanceOf(Espia());
-    expect(h.portales).toHaveLength(0);
+    expect(h.portales).toHaveLength(1);
     // SolAuth real
     expect(a.solAuth).toBeInstanceOf(sol.PlaywrightSolAuth!);
     expect((a as { pool?: unknown }).pool).toBeDefined();

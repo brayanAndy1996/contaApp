@@ -20,6 +20,7 @@ export const PERMISOS = [
   "buzon.ver",
   "buzon.marcar_leido",
   "buzon.atender",
+  "buzon.autorizar_lectura",
   "reglas.ver",
   "reglas.gestionar",
   "prorrata.ver",

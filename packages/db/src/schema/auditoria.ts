@@ -114,6 +114,10 @@ export const ACCIONES_AUDITORIA_BD = [
   // Spec 059b (0115): corregir los montos de una venta, ponerla en 0.00 o volver al original, por trigger sobre `venta_version` (actor
   // usuario; entidad venta; datos = {periodo, accion}, sin montos).
   "venta.corregida",
+  // Spec 075 (0118, CA-3): casilla «Activar buzón» del cliente, por rama de auditoria_capturar_cliente (actor usuario; entidad
+  // cliente; datos = {antes, despues}).
+  "buzon.lectura_activada",
+  "buzon.lectura_desactivada",
 ] as const;
 
 const lista = (valores: readonly string[]) => sql.raw(valores.map((v) => `'${v}'`).join(", "));

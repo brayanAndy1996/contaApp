@@ -448,17 +448,22 @@ export async function iniciarTrabajos(
               notificador,
             }),
             // 023: buzón SOL (descifran la credencial SOL del cliente).
+            // 075 (D-4): la revisión abre sola, en su misma sesión, los mensajes de un cliente autorizado (storage y logger).
             "sol.buzon.revisar": revisarBuzon({
               db,
               servicio,
               solPortal,
               notificador,
+              storage,
+              logger,
             }),
+            // 075 (D-3): con el portal real, un no leído solo se abre con la autorización vigente del cliente.
             "sol.buzon.abrir": abrirMensaje({
               db,
               servicio,
               solPortal,
               storage,
+              soloLeidos: process.env.SOL_PORTAL === "playwright",
             }),
             // 026: PDT 621 de los 12 periodos (cola `sol`, credencial SOL): lee fuera de transacción y escribe una vez.
             "sol.declaraciones.descargar": obtenerDeclaraciones({

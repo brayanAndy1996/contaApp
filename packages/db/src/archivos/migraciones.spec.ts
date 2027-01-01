@@ -340,3 +340,33 @@ describe("0117 · marca de moneda en ventas", () => {
     }
   });
 });
+
+// Spec 075 (T14-1): 0119 hace que un cliente siempre nazca con la casilla «Activar buzón» desactivada (la guarda de 0118 era solo
+// BEFORE UPDATE). Las reglas reales las prueba src/buzon/lectura-completa-075.adv.spec.ts.
+describe("0119_buzon_lectura_nace_desactivada", () => {
+  const TAG = "0119_buzon_lectura_nace_desactivada";
+
+  it("existe, está en el diario y sigue a la 0118", () => {
+    expect(existsSync(`${carpeta}/${TAG}.sql`), `falta ${TAG}.sql`).toBe(true);
+    const diario = JSON.parse(readFileSync(`${carpeta}/meta/_journal.json`, "utf8")) as {
+      entries: { idx: number; tag: string; breakpoints: boolean }[];
+    };
+    const i = diario.entries.findIndex((x) => x.tag === TAG);
+    expect(diario.entries[i]).toMatchObject({ idx: 119, breakpoints: true });
+    expect(diario.entries[i - 1]?.tag).toBe("0118_buzon_lectura_completa");
+  });
+
+  it("solo crea la guarda BEFORE INSERT en cliente: sin GRANT, sin datos, sin tocar RLS", () => {
+    const sql = sinComentarios(leer(TAG));
+    expect(sql, `falta ${TAG}.sql`).not.toBe("");
+    expect(sql).toMatch(/CREATE TRIGGER\s+cliente_lectura_buzon_nace_desactivada\s+BEFORE INSERT ON public\.cliente/i);
+    expect(sql).not.toMatch(/\bGRANT\b/i);
+    expect(sql).not.toMatch(/ROW LEVEL SECURITY|POLICY/i);
+    expect(sql).not.toMatch(/^\s*(UPDATE|DELETE\s+FROM|INSERT\s+INTO)\b/im);
+    const funcion = /FUNCTION\s+public\.cliente_lectura_buzon_nace_desactivada\(\)[\s\S]*?\$\$;/i.exec(sql)?.[0] ?? "";
+    expect(funcion).toMatch(/SET\s+search_path\s*=\s*pg_catalog,\s*pg_temp/i);
+    expect(funcion).toMatch(/SECURITY INVOKER/i);
+    expect(sql).toMatch(/ALTER FUNCTION\s+public\.cliente_lectura_buzon_nace_desactivada\(\)\s+OWNER TO\s+contapp_migrator/i);
+    expect(sql).toMatch(/REVOKE ALL ON FUNCTION\s+public\.cliente_lectura_buzon_nace_desactivada\(\)\s+FROM\s+PUBLIC/i);
+  });
+});

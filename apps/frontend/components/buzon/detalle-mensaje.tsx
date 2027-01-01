@@ -1,5 +1,6 @@
 "use client";
 
+import { presentarContenidoBuzon } from "@contapp/shared";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -35,7 +36,7 @@ import { cn } from "../../lib/utils";
 
 // Vista mínima de un mensaje del buzón (spec 023, CA-4, CA-8, P-1, P-9, D-4). El contenido llega como texto plano
 // ya convertido por el servidor y se muestra como texto de React (`whitespace-pre-wrap`): nunca se interpreta como
-// HTML. Los adjuntos se descargan por id. «Abrir en SUNAT» pide confirmación porque SUNAT puede marcar el mensaje como
+// HTML. Las constancias en JSON se presentan con `presentarContenidoBuzon` (spec 075, B-8). Los adjuntos se descargan por id. «Abrir en SUNAT» pide confirmación porque SUNAT puede marcar el mensaje como
 // leído; solo se ofrece con `buzon.marcar_leido` y mientras no haya contenido. Debajo va el bloque de atención
 // (spec 024): estado, historial y, con `buzon.atender`, marcar o deshacer.
 
@@ -53,6 +54,23 @@ const formatoTamano = (bytes: number): string =>
 // Sondeo acotado tras «Apertura encolada.» (T23a-5): cada 3 s, hasta 3 min; se detiene al llegar el contenido.
 const ESPERA_SONDEO_MS = 3000;
 const MAX_SONDEOS = 60;
+
+/** Contenido guardado del mensaje: constancia legible, aviso de formato no mostrable o el texto tal cual. */
+function ContenidoMensaje({ contenido }: { contenido: string }) {
+  const vista = presentarContenidoBuzon(contenido);
+  if (vista.tipo === "aviso") return <Alert tono="aviso">{vista.texto}</Alert>;
+  if (vista.tipo === "texto") return <div className="whitespace-pre-wrap break-words text-sm">{vista.texto}</div>;
+  return (
+    <section aria-label={vista.titulo} className="flex flex-col gap-2 break-words text-sm">
+      <h3 className="m-0 font-titulo text-base font-bold">{vista.titulo}</h3>
+      {vista.parrafos.map((parrafo, i) => (
+        <p key={i} className="m-0 whitespace-pre-wrap">
+          {parrafo}
+        </p>
+      ))}
+    </section>
+  );
+}
 
 export function DetalleMensaje({
   clienteId,
@@ -207,7 +225,7 @@ export function DetalleMensaje({
             {!puedeAbrir && <p className="m-0 text-sm text-tinta-suave">{M.sinPermisoAbrir}</p>}
           </>
         ) : (
-          <div className="whitespace-pre-wrap break-words text-sm">{contenido}</div>
+          <ContenidoMensaje contenido={contenido} />
         )}
 
         {ofrecerAbrir && (

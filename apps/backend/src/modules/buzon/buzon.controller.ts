@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Header, HttpCode, Inject, Param, Post, Query, Req, Res, StreamableFile } from "@nestjs/common";
+import { Body, Controller, Get, Header, HttpCode, Inject, Param, Post, Put, Query, Req, Res, StreamableFile } from "@nestjs/common";
 import type {
   AbrirMensajeRespuesta,
   AtencionDetalle,
   DetalleMensaje,
+  LecturaBuzonDto,
   PaginaMensajesBuzon,
   RevisarBuzonRespuesta,
 } from "@contapp/shared";
@@ -12,6 +13,7 @@ import { Permiso, type PeticionAcceso } from "../acceso/guards/decoradores.js";
 import { alcanceDe } from "../clientes/contexto.js";
 import { disposicionAdjunta, mimeSeguro } from "./apoyo.js";
 import { AtencionBuzonService } from "./atencion.service.js";
+import { AutorizacionBuzonService } from "./autorizacion.service.js";
 import { BandejaBuzonService } from "./bandeja.service.js";
 import { BuzonError } from "./errores.js";
 import { LecturaBuzonService } from "./lectura.service.js";
@@ -24,7 +26,7 @@ interface RespuestaHttp {
 }
 
 /**
- * Buzón SOL del cliente (spec 023, D-6, D-8). El permiso lo exige `PermisoGuard` (`buzon.ver`; abrir, `buzon.marcar_leido`) y el
+ * Buzón SOL del cliente (spec 023, D-6, D-8). El permiso lo exige `PermisoGuard` (`buzon.ver`; abrir, `buzon.marcar_leido`; la casilla, `buzon.autorizar_lectura`) y el
  * alcance `ClienteScopeGuard` (`:clienteId`: ajeno, no asignado e inexistente dan el mismo 404). Query y cuerpo llegan crudos al
  * servicio: el cuerpo se ignora y la query se valida con `@contapp/shared` (400 `solicitud_invalida`). Todo `no-store`.
  */
@@ -35,6 +37,7 @@ export class BuzonController {
     @Inject(LecturaBuzonService) private readonly lectura: LecturaBuzonService,
     @Inject(BandejaBuzonService) private readonly bandeja: BandejaBuzonService,
     @Inject(AtencionBuzonService) private readonly atencion: AtencionBuzonService,
+    @Inject(AutorizacionBuzonService) private readonly autorizacion: AutorizacionBuzonService,
   ) {}
 
   /** 202 `{ trabajo }` nuevo · 200 con el vivo · 409 · 429 `captura_reciente` con `Retry-After`. Solo encola: no llama a SUNAT. */
@@ -56,6 +59,19 @@ export class BuzonController {
       if (e instanceof BuzonError && e.reintentarEnSeg !== undefined) res.setHeader("Retry-After", String(e.reintentarEnSeg));
       throw e;
     }
+  }
+
+  /** Casilla «Activar buzón» (075): 200 con el estado · 400 `confirmacion_requerida` · 409 `cliente_archivado`. */
+  @Permiso("buzon.autorizar_lectura")
+  @Header("Cache-Control", "no-store")
+  @Put("lectura-completa")
+  fijarLecturaCompleta(
+    @Sesion() sesion: SesionResuelta,
+    @Req() req: PeticionAcceso,
+    @Param("clienteId") clienteId: string,
+    @Body() cuerpo: unknown,
+  ): Promise<LecturaBuzonDto> {
+    return this.autorizacion.fijar(sesion, alcanceDe(req.acceso), clienteId, cuerpo);
   }
 
   /** Bandeja fijada en el cliente (024, D-10): la lista de 023 con `cliente`, `atencion` y los filtros de la bandeja. */

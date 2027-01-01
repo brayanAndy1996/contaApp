@@ -10,6 +10,7 @@ import {
   editarCliente,
   indicadorBuzon,
   leerClienteDto,
+  leerLecturaCompleta,
   listarClientesFiltrado,
   reactivarCliente,
   RucDuplicadoError,
@@ -25,6 +26,7 @@ import {
 } from "@contapp/shared";
 import type { SesionResuelta } from "../auth/auth.service.js";
 import { DB } from "../auth/inyeccion.js";
+import { aLecturaBuzonDto } from "../buzon/mapeo.js";
 import { releerEfectivos, tiene, type MiembroEfectivo } from "../acceso/efectivo.js";
 import { AccesoError } from "../acceso/errores.js";
 import { EnviosError } from "../envios/errores.js";
@@ -111,8 +113,13 @@ export class ClientesService {
     });
   }
 
+  /** La ficha trae además el estado de la casilla «Activar buzón» (spec 075); el resto de respuestas de clientes no. */
   async leer(sesion: SesionResuelta, clienteId: string): Promise<ClienteDto> {
-    return noNulo(await this.db.withTenant(contextoDe(sesion), (tx) => leerClienteDto(tx, clienteId)));
+    return this.db.withTenant(contextoDe(sesion), async (tx) => {
+      const cliente = noNulo(await leerClienteDto(tx, clienteId));
+      const lectura = await leerLecturaCompleta(tx, clienteId);
+      return lectura === null ? cliente : { ...cliente, lecturaBuzon: aLecturaBuzonDto(lectura) };
+    });
   }
 
   async crear(sesion: SesionResuelta, cuerpo: unknown): Promise<ClienteDto> {

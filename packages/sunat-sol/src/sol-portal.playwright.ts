@@ -11,6 +11,9 @@
 // T13 (corrida `leer` del 2026-12-10): el contenido sale del detalle real (`msjMensaje` + gendoc de su `url` si es usable);
 // los adjuntos, solo como metadatos (`descargable: false`: `bajarArchivo` no se pide en 046); `updateLeido: true` en el
 // detalle → `ErrorMarcadoSol` (ALERTA, motivo propio `marcado_por_sunat`: T14-3). `codUsuario`/`nombUsuario` del detalle nunca se leen.
+// 075 (D-1) · Con `lecturaCompleta === true` (estricto, solo esa llamada) el estudio autorizó leer todo: se abre también un
+// no leído, `updateLeido` no es alerta y `marcaLeido` es `!leidoAntes || updateLeido`. Las guardas del visor y el permiso de
+// una sola lectura no cambian. Sin la opción, idéntico a 046 (CA-6).
 import {
   ErrorDatos,
   ErrorSunat,
@@ -24,6 +27,7 @@ import {
 } from "@contapp/sunat";
 import type { Page } from "playwright";
 import { codificarCursor, decodificarCursor, posicionInicial, type PosicionBandeja, type PosicionCursor } from "./buzon/cursor.js";
+import { lecturaCompletaPropia } from "./autorizacion.js";
 import { canonizarCodigo, clasificarUrlContenido, esCodigoCanonico, leerDetalle, type FilaVisor, type PaginaVisor, type TipoMsj } from "./buzon/json.js";
 import { decidirLeido, type InfoMensaje } from "./buzon/leido.js";
 import { Visor, type Plazo } from "./buzon/visor.js";
@@ -261,8 +265,10 @@ export class PlaywrightSolPortal implements SolPortal {
           await t.cerrar();
         }
         // Con la sesión muerta, la navegación fallida del visor (`selector`/`pantalla_desconocida` por el renderer caído) es
-        // del navegador; un error con significado propio (marcado, no leído, datos) se conserva.
+        // del navegador, y también un error limpio (`ErrorDatos`, `no_leido`): quien llama los trata como «la sesión sigue» y
+        // otra llamada sería otro ingreso (075 T14-a). El marcado (alerta) se conserva.
         const deNavegacion =
+          limpio ||
           !(e instanceof ErrorSunat) ||
           e instanceof ErrorTransitorioSol ||
           (e instanceof ErrorPortalSol && ["selector", "pantalla_desconocida"].includes(e.detalle));
@@ -301,7 +307,11 @@ export class PlaywrightSolPortal implements SolPortal {
 
   // ── Listado ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-  async listarMensajes(credencial: CredencialSol, opciones: { cursor: string | null; limite: number }): Promise<PaginaMensajesSol> {
+  /** 075: `lecturaCompleta` no cambia el listado (nunca abre ni marca nada). */
+  async listarMensajes(
+    credencial: CredencialSol,
+    opciones: { cursor: string | null; limite: number; lecturaCompleta?: boolean },
+  ): Promise<PaginaMensajesSol> {
     const { cursor, limite } = opciones;
     if (typeof limite !== "number" || !Number.isInteger(limite) || limite < 1) throw new ErrorDatos();
     // El cursor se valida antes de tocar SUNAT.
@@ -422,11 +432,14 @@ export class PlaywrightSolPortal implements SolPortal {
   async obtenerMensaje(
     credencial: CredencialSol,
     idSunat: string,
-    opciones: { maxBytesAdjunto: number; maxBytesMensaje: number },
+    opciones: { maxBytesAdjunto: number; maxBytesMensaje: number; lecturaCompleta?: boolean },
   ): Promise<MensajeSol> {
     // Nada que no sea un `codMensaje` canónico llega a SUNAT (ni a una URL): `07000099` no es otra forma de `7000099` (R2-H1).
     if (!esCodigoCanonico(idSunat)) throw new ErrorDatos();
     const { maxBytesAdjunto, maxBytesMensaje } = opciones;
+    // 075 (D-1): solo el booleano `true` PROPIO de estas opciones autoriza (ni "true" ni 1, ni heredado del prototipo, T14-4);
+    // se lee una vez, al entrar.
+    const autorizada = lecturaCompletaPropia(opciones);
     const tope = (x: unknown): boolean => typeof x === "number" && Number.isFinite(x) && x >= 0;
     if (!tope(maxBytesAdjunto) || !tope(maxBytesMensaje)) throw new ErrorDatos();
     // T13: mientras el valor «leído» de `indEstado` no esté confirmado en SOL real, P-1 queda cerrado sin tocar SUNAT
@@ -437,7 +450,7 @@ export class PlaywrightSolPortal implements SolPortal {
     try {
       return await this.enSesion(credencial, async (t, v) => {
         try {
-          return await this.abrirMensaje(t, v, idSunat, { maxBytesAdjunto, maxBytesMensaje }, paso);
+          return await this.abrirMensaje(t, v, idSunat, { maxBytesAdjunto, maxBytesMensaje }, paso, autorizada);
         } finally {
           // H1: ningún permiso de lectura sobrevive a la llamada, termine como termine.
           v.revocarLecturas();
@@ -463,22 +476,25 @@ export class PlaywrightSolPortal implements SolPortal {
     idSunat: string,
     _topes: { maxBytesAdjunto: number; maxBytesMensaje: number },
     paso: { actual: PasoLectura },
+    autorizada: boolean,
   ): Promise<MensajeSol> {
     paso.actual = "validar";
-    // Abrir un no leído lo marcaría en SUNAT (RF-126): no se pide nada.
-    if (t.vistos.get(idSunat)?.leido === false) throw new ErrorPortalSol("no_leido");
+    // Abrir un no leído lo marcaría en SUNAT (RF-126): sin autorización (075) no se pide nada.
+    if (!autorizada && t.vistos.get(idSunat)?.leido === false) throw new ErrorPortalSol("no_leido");
     if (t.abiertos.has(idSunat)) throw new ErrorDatos();
     // R2-H2: con o sin listado previo, se recorren todas las páginas de las dos bandejas (JSON nuevo) antes de decidir.
     // Solo pestañas y flechas del visor (nunca una fila): ver `Visor.irA`.
     paso.actual = "buscar";
     const previo = await this.recorrer(v, t, idSunat);
     if (previo === undefined) throw new ErrorDatos();
-    if (!previo.leido) throw new ErrorPortalSol("no_leido");
+    if (!autorizada && !previo.leido) throw new ErrorPortalSol("no_leido");
     // H3: justo antes de abrir, el leído se confirma en el JSON vigente (su página, pedida de nuevo).
     paso.actual = "confirmar";
     const info = await this.confirmar(v, t, idSunat, previo);
     if (info === undefined) throw new ErrorDatos();
-    if (!info.leido) throw new ErrorPortalSol("no_leido");
+    if (!autorizada && !info.leido) throw new ErrorPortalSol("no_leido");
+    // 075 (D-1): el leído de la sesión justo antes de abrir (H2/H3: ante la duda, no leído ⇒ `marcaLeido: true`).
+    const leidoAntes = info.leido;
     paso.actual = "autorizar";
     t.abiertos.add(idSunat);
     // Que el detalle automático del visor ya se haya abortado antes de abrir el permiso.
@@ -496,7 +512,8 @@ export class PlaywrightSolPortal implements SolPortal {
     const detalle = leerDetalle(det.texto, idSunat);
     // T13 · ALERTA: SUNAT dice que este detalle acaba de marcar el mensaje leído (la regla de leído falló). No se lee nada
     // más ni se reintenta (T14-3: clase `marcado`, motivo propio `marcado_por_sunat`); `fallo_lectura` y el contrato lo muestran.
-    if (detalle.updateLeido) throw new ErrorMarcadoSol();
+    // 075 (D-1): con autorización, abrir un no leído lo marca: no es alerta, se declara en `marcaLeido`.
+    if (detalle.updateLeido && !autorizada) throw new ErrorMarcadoSol();
     // T13: el contenido es `msjMensaje` y, si su `url` es usable (gendoc del mismo origen, ese código), ese documento.
     paso.actual = "contenido";
     const partes = detalle.mensaje === "" ? [] : [detalle.mensaje];
@@ -517,7 +534,8 @@ export class PlaywrightSolPortal implements SolPortal {
     // T13: los adjuntos salen solo como metadatos (`descargable: false`): `bajarArchivo` no se pide en 046 (su forma real no
     // se conoce; `maxBytesAdjunto`/`maxBytesMensaje` se validan igual, por el puerto).
     const adjuntos: AdjuntoSol[] = detalle.adjuntos.map((a) => ({ idSunat: a.id, nombre: a.nombre, descargable: false, tamanoKb: a.tamanoKb }));
-    return { idSunat, contenido: { formato: "html", cuerpo: partes.join("\n") }, adjuntos, marcaLeido: false };
+    const marcaLeido = autorizada && (!leidoAntes || detalle.updateLeido);
+    return { idSunat, contenido: { formato: "html", cuerpo: partes.join("\n") }, adjuntos, marcaLeido };
   }
 
   /**
@@ -562,3 +580,4 @@ export class PlaywrightSolPortal implements SolPortal {
     return Promise.reject(new ErrorPortalSol("no_disponible"));
   }
 }
+

@@ -68,16 +68,18 @@ const COMPRAS_044 = ["compras.propuesta_importada"];
 const ENVIOS_032 = ["envio.preparado", "envio.confirmado", "envio.ticket_recibido", "envio.finalizado", "envio.incierto", "envio.verificado", "envio.propuesta_aceptada", "envio.preliminar_registrado", "plataforma.escritura_cambiada"];
 // Spec 059b (C1): 1 acción de corregir ventas, incluye poner en 0.00 y volver al original (80 + 1 = 81).
 const VENTAS_059 = ["venta.corregida"];
+// Spec 075 (T6): 2 acciones de la casilla «Activar buzón» (81 + 2 = 83).
+const BUZON_075 = ["buzon.lectura_activada", "buzon.lectura_desactivada"];
 const BUZON_023 = ["buzon.contenido_obtenido", "buzon.captura_solicitada", "buzon.apertura_solicitada", "buzon.contenido_visto", "buzon.adjunto_descargado"];
 
 describe("ACCIONES_AUDITORIA", () => {
   it("es exactamente el catálogo de D-3, las 4 de la ronda R1, credencial.descifrada, sunat.envio y las 8 de 021, las 5 de 023, las 2 de 024, las 2 de 025, las 4 de 026, las 8 de 027, la de 028 y las 3 de 030", () => {
-    expect([...ACCIONES_AUDITORIA].sort()).toEqual([...CATALOGO_D3, ...RONDA_R1, ...EXTRAS, ...REGLAS_021, ...BUZON_023, ...BUZON_024, ...REGLAS_025, ...PRORRATA_026, ...GND_027, ...CORREO_028, ...ROLES_030, ...VENTAS_035, ...PLATAFORMA_033, ...CLIENTES_037, ...COMPRAS_044, ...ENVIOS_032, ...VENTAS_059].sort());
+    expect([...ACCIONES_AUDITORIA].sort()).toEqual([...CATALOGO_D3, ...RONDA_R1, ...EXTRAS, ...REGLAS_021, ...BUZON_023, ...BUZON_024, ...REGLAS_025, ...PRORRATA_026, ...GND_027, ...CORREO_028, ...ROLES_030, ...VENTAS_035, ...PLATAFORMA_033, ...CLIENTES_037, ...COMPRAS_044, ...ENVIOS_032, ...VENTAS_059, ...BUZON_075].sort());
   });
 
   it("no repite acciones", () => {
     expect(new Set(ACCIONES_AUDITORIA).size).toBe(ACCIONES_AUDITORIA.length);
-    expect(ACCIONES_AUDITORIA).toHaveLength(81); // 035: + 2 acciones ventas.cruce_*; 033: + 2 acciones plataforma.*; 037: + 2 acciones cliente.eliminacion_*; 044: + compras.propuesta_importada; 032: + 9 (8 envio.* y plataforma.escritura_cambiada); 059b: + venta.corregida
+    expect(ACCIONES_AUDITORIA).toHaveLength(83); // 075: + 2 acciones buzon.lectura_*; 035: + 2 acciones ventas.cruce_*; 033: + 2 acciones plataforma.*; 037: + 2 acciones cliente.eliminacion_*; 044: + compras.propuesta_importada; 032: + 9 (8 envio.* y plataforma.escritura_cambiada); 059b: + venta.corregida
   });
 
   it("todas son minúsculas con forma entidad.hecho", () => {

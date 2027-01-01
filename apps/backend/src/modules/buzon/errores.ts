@@ -6,13 +6,15 @@ import { HttpException, HttpStatus } from "@nestjs/common";
  * Códigos propios de las rutas del buzón (spec 023, D-6). `cliente_archivado` y `credencial_no_configurada` son de `AccesoError`;
  * aquí van la credencial inválida (409) y el enfriamiento de «Revisar ahora» (429, con `Retry-After`). Spec 024: `cursor_invalido`
  * y `comentario_requerido` (400) y `atenciones_ocupadas` (503, tras reintentar un interbloqueo). El 409 `atencion_cambiada` lleva
- * además el estado vigente, así que lo responde el controlador y no es un error.
+ * además el estado vigente, así que lo responde el controlador y no es un error. Spec 075: `confirmacion_requerida` (400) al activar
+ * la lectura completa sin `confirmo`.
  */
 export type CodigoBuzon =
   | "credencial_invalida"
   | "captura_reciente"
   | "cursor_invalido"
   | "comentario_requerido"
+  | "confirmacion_requerida"
   | "atenciones_ocupadas"
   | "no_leido"
   | "no_descargable";
@@ -22,6 +24,7 @@ const ESTADO: Record<CodigoBuzon, number> = {
   captura_reciente: HttpStatus.TOO_MANY_REQUESTS,
   cursor_invalido: HttpStatus.BAD_REQUEST,
   comentario_requerido: HttpStatus.BAD_REQUEST,
+  confirmacion_requerida: HttpStatus.BAD_REQUEST,
   atenciones_ocupadas: HttpStatus.SERVICE_UNAVAILABLE,
   no_leido: HttpStatus.CONFLICT,
   no_descargable: HttpStatus.CONFLICT,

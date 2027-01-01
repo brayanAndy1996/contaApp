@@ -51,7 +51,7 @@ import {
   PlaywrightSolPortal,
   PoolNavegador,
   SolEmitidosNoDisponible,
-  SolPortalNoDisponible,
+  SolPortalSoloAutorizados,
 } from "@contapp/sunat-sol";
 import { AlmacenTicketsRedis } from "../trabajos/token-sire/almacen-tickets-redis.js";
 import { loggerConsola, registrar, type EventoLog, type LoggerTrabajos } from "../trabajos/registro.js";
@@ -393,8 +393,10 @@ function puertaBuzonAbierta(env: Entorno): boolean {
  * Buzón SOL (spec 023, D-2); comparte `SOL_PORTAL` con `SolAuth`. `mock` (por omisión), con `SOL_MOCK_LATENCIA_MS` opcional (entero de
  * ms; un valor inválido falla nombrando la variable y sin imprimir el valor), o `playwright` (046): `PlaywrightSolPortal` sobre el `pool`
  * del proceso (sin `pool` crea uno propio, perezoso). Con `NODE_ENV=production` el buzón real exige la puerta `SOL_PUERTA_BUZON`
- * (P-5; decisión del usuario: bloquea SOLO el buzón): sin ella (ausente o inválida) el portal es `SolPortalNoDisponible`, se avisa con
- * un `warn` que nombra la variable (nunca su valor) y el arranque y `SolAuth` siguen. Fuera de producción no hace falta.
+ * (P-5; decisión del usuario: bloquea SOLO el buzón): sin ella (ausente o inválida) el portal es `SolPortalSoloAutorizados` sobre el
+ * real (075 D-2, P-2: solo los trabajos con `lecturaCompleta: true`, la autorización vigente del cliente, llegan a SUNAT; el resto
+ * responde `no_disponible` sin tocar la credencial), se avisa con un `warn` que nombra la variable (nunca su valor) y el arranque y
+ * `SolAuth` siguen. Fuera de producción no hace falta.
  */
 export function solPortalDesdeEntorno(
   env: Entorno,
@@ -402,16 +404,16 @@ export function solPortalDesdeEntorno(
   logger?: LoggerAdaptadores,
 ): SolPortal {
   if (modoSol(env) === "playwright") {
-    if (env.NODE_ENV === "production" && !puertaBuzonAbierta(env)) {
+    const sinPuerta = env.NODE_ENV === "production" && !puertaBuzonAbierta(env);
+    if (sinPuerta)
       logger?.warn(
-        "SOL_PORTAL=playwright en producción sin SOL_PUERTA_BUZON válida (AAAA-MM-DD): el buzón SOL responde no_disponible",
+        "SOL_PORTAL=playwright en producción sin SOL_PUERTA_BUZON válida (AAAA-MM-DD): el buzón SOL responde no_disponible salvo a los clientes autorizados",
       );
-      return new SolPortalNoDisponible();
-    }
     const permitidos = rucsPermitidosSol(env);
     try {
       const real = new PlaywrightSolPortal(pool ?? crearPoolSol(env));
-      return permitidos === null ? real : new SolPortalLimitado(real, permitidos);
+      const portal = permitidos === null ? real : new SolPortalLimitado(real, permitidos);
+      return sinPuerta ? new SolPortalSoloAutorizados(portal) : portal;
     } catch (e) {
       if (e instanceof ErrorConfiguracionSol)
         throw new ConfiguracionAdaptadoresError("SOL_PORTAL: configuración del navegador inválida", "SOL_PORTAL");

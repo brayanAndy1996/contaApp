@@ -52,3 +52,13 @@ export { indicadorBuzon } from "./indicador";
 export type { IndicadorBuzon } from "./indicador";
 export { aplicarAtencionBuzon } from "./atencion";
 export type { EntradaAtencionBuzon, ResultadoAtencionBuzon } from "./atencion";
+// Spec 075: casilla «Activar buzón» (backend la fija; backend y worker la leen) y aperturas automáticas de la revisión (worker).
+export {
+  candidatosAperturaBuzon,
+  fijarLecturaCompleta,
+  leerLecturaCompleta,
+  marcarAperturaFallidaBuzon,
+  TOPE_APERTURAS_REVISION_BD,
+  HORAS_ENFRIAMIENTO_APERTURA_BD,
+} from "./lectura-completa";
+export type { LecturaCompletaBuzon } from "./lectura-completa";
