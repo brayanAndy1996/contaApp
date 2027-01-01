@@ -166,8 +166,10 @@ describe("periodo: AAAAMM con mes 01 a 12 y sin futuro", () => {
 
   it("el mes en curso vale", async () => {
     const c = await nuevo();
-    const hoy = new Date();
-    const periodo = `${hoy.getFullYear()}${String(hoy.getMonth() + 1).padStart(2, "0")}`;
+    // Mes en curso en hora de Lima (UTC-5), como el servidor: con la hora local del runner (UTC) la prueba fallaba entre las 00:00
+    // y las 05:00 UTC del día 1 de cada mes (el mes «en curso» de UTC aún es futuro en Lima).
+    const lima = new Date(Date.now() - 5 * 3_600_000);
+    const periodo = `${lima.getUTCFullYear()}${String(lima.getUTCMonth() + 1).padStart(2, "0")}`;
     const r = await descargar(contador, c.id, periodo);
     expect(r.status, r.text).toBe(202);
   });
